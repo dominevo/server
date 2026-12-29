@@ -1289,14 +1289,13 @@ export class StreamBrokerManager {
   private readonly remoteBrokerTiers = new Map<string, CamProfile>()
   /**
    * Injected factory for the inner broker a `RemoteEncodedSourceBroker`
-   * drives. Production wraps the real `StreamBroker` — this leg never decodes
-   * audio locally, so the audio-codec cap is unused (mirrors the
-   * recommendation in `RemoteEncodedSourceBroker`'s doc comment).
+   * drives. Production wraps the real `StreamBroker`, which decodes the sound of
+   * the camera here when a consumer needs it decoded, as a local one does.
    * Tests substitute a fake via `setRemoteEncodedBrokerFactory` so no real
    * RTSP dial happens.
    */
   private createRemoteEncodedBroker: CreateStreamBroker = (deps) =>
-    new StreamBroker(deps.brokerId, deps.logger, null)
+    new StreamBroker(deps.brokerId, deps.logger, buildAudioCodecCapApi(this.api))
   /**
    * Transcode-pipeline manager — backs `getStreamWithCodec`. Lazily
    * created on first acquire, lives until `destroyAll`.

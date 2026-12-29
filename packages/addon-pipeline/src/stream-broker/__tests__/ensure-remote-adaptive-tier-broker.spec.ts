@@ -73,6 +73,7 @@ function makeFakeInnerBroker(): {
     status: 'streaming',
     suspended: false,
     setSourceProvider: vi.fn(),
+    relaySoundFrom: vi.fn(),
     start: vi.fn().mockResolvedValue(undefined),
     stop: vi.fn().mockResolvedValue(undefined),
     onDemandChange: vi.fn((cb: (active: boolean) => void) => {

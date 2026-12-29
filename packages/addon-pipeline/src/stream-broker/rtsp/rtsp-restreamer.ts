@@ -1,18 +1,18 @@
 import type { EncodedPacket, IScopedLogger } from '@dominevo/types'
+import { isExternalRestreamClient } from '../live-viewers.js'
 import { PacedRtpReplay } from '../paced-rtp-replay.js'
 import { preRollSpanBound } from '../pre-roll.js'
-import { AnnexBDeframer } from './annexb-deframer.js'
-import { deviceIdFromBrokerId } from './broker-device-id.js'
-import { g711AudioMediaBlock, type G711AudioTrack } from './audio/g711-silence.js'
-import { SentryAudioSilence } from './audio/sentry-audio-silence.js'
-import { appendAudioMediaBlock } from './egress-audio-sdp.js'
-import { admitJoinBurst } from './join-burst-admission.js'
-import { isExternalRestreamClient } from '../live-viewers.js'
-import type { RestreamIntent, RestreamSdpVariant } from './restream-intent.js'
-import { RtpPacketizer } from './rtp-packetizer.js'
 import { reportConsumerEvent } from '../stream-broker/broker-mem-probe.js'
 import { detachFromPool } from '../stream-broker/owned-buffer.js'
 import { holdPacket, isSlabView, releasePacket } from '../stream-broker/slab-pool.js'
+import { AnnexBDeframer } from './annexb-deframer.js'
+import { type G711AudioTrack, g711AudioMediaBlock } from './audio/g711-silence.js'
+import { SentryAudioSilence } from './audio/sentry-audio-silence.js'
+import { deviceIdFromBrokerId } from './broker-device-id.js'
+import { appendAudioMediaBlock } from './egress-audio-sdp.js'
+import { admitJoinBurst } from './join-burst-admission.js'
+import type { RestreamIntent, RestreamSdpVariant } from './restream-intent.js'
+import { RtpPacketizer } from './rtp-packetizer.js'
 import { type ClientDropReport, type RtpWriteOutcome, RtspSession } from './rtsp-session.js'
 import type { CodecParams, RtpPacket } from './rtsp-types.js'
 import { buildSdp } from './sdp-builder.js'
@@ -578,6 +578,15 @@ export class RtspRestreamer {
   }
 
   /**
+   * The sound of the stream alone; no `m=` section at all when it has none, `null` while the
+   * stream is not described yet. A sleeping camera answers with the shape it had when awake.
+   */
+  private getSoundSdp(): string | null {
+    const sdp = this.getSentrySdp()
+    return sdp === null ? null : keepMediaSections(sdp, 'audio')
+  }
+
+  /**
    * The SDP for a parsed dial's variant.
    *
    * One switch and not three call sites: the listen server reads the SDP twice
@@ -587,6 +596,7 @@ export class RtspRestreamer {
    */
   getSdpFor(variant: RestreamSdpVariant): string | null {
     if (variant === 'sentry') return this.getSentrySdp()
+    if (variant === 'sound') return this.getSoundSdp()
     if (variant === 'muted') return this.getMutedSdp()
     return this.getSdp()
   }
@@ -763,7 +773,8 @@ export class RtspRestreamer {
   }
 
   /**
-   * Sessions that count as LIVE INTENT — everything except a sentry dial.
+   * Sessions that count as LIVE INTENT — everything except a sentry dial, and
+   * except a relay's sound, whose pictures hold the camera on a dial of their own.
    *
    * The split exists so a continuous-pull client can hold a session open for ever
    * against a battery camera without keeping it awake (D173). For a broker with
@@ -773,7 +784,7 @@ export class RtspRestreamer {
   getLiveIntentSessionCount(): number {
     let n = 0
     for (const session of this.sessions.values()) {
-      if (!session.isPrestreamIntent()) n += 1
+      if (!session.isPrestreamIntent() && !session.isSoundOnly()) n += 1
     }
     return n
   }
@@ -821,7 +832,7 @@ export class RtspRestreamer {
 
   addSession(session: RtspSession): void {
     this.sessions.set(session.getSessionId(), session)
-    this.pendingKeyframe.add(session.getSessionId())
+    if (!session.isSoundOnly()) this.pendingKeyframe.add(session.getSessionId())
     this.logger?.info('RTSP client connected', {
       meta: { streamName: this.streamName, total: this.sessions.size },
     })
@@ -1892,26 +1903,17 @@ export class RtspRestreamer {
   }
 }
 
-/**
- * Strip audio media sections from an SDP string.
- * Returns a video-only SDP for muted RTSP sessions.
- *
- * SDP structure: session-level lines, then m= blocks.
- * We keep session-level lines and all m= blocks that aren't audio.
- */
+/** Strip the audio sections from an SDP: the video-only description for muted sessions. */
 function stripAudioFromSdp(sdpText: string): string {
-  const lines = sdpText.split(/\r?\n/)
-  const result: string[] = []
-  let inAudioSection = false
+  return keepMediaSections(sdpText, 'all-but-audio')
+}
 
-  for (const line of lines) {
-    if (line.startsWith('m=')) {
-      inAudioSection = line.startsWith('m=audio')
-    }
-    if (!inAudioSection) {
-      result.push(line)
-    }
-  }
-
-  return result.join('\r\n')
+/** The session-level lines of an SDP, and only the `m=` blocks that were asked for. */
+function keepMediaSections(sdpText: string, wanted: 'audio' | 'all-but-audio'): string {
+  let kept = true
+  const lines = sdpText.split(/\r?\n/).filter((line) => {
+    if (line.startsWith('m=')) kept = line.startsWith('m=audio') === (wanted === 'audio')
+    return kept
+  })
+  return lines.join('\r\n')
 }

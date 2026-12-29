@@ -1,9 +1,9 @@
-import * as net from 'node:net'
 import { randomBytes } from 'node:crypto'
-import { parseRestreamPath, sdpVariantFor, type RestreamSdpVariant } from './restream-intent.js'
-import { RtspSession } from './rtsp-session.js'
-import { RtspRestreamer } from './rtsp-restreamer.js'
+import * as net from 'node:net'
 import type { BrokerConsumerAttribution, IScopedLogger } from '@dominevo/types'
+import { parseRestreamPath, type RestreamSdpVariant, sdpVariantFor } from './restream-intent.js'
+import { RtspRestreamer } from './rtsp-restreamer.js'
+import { RtspSession } from './rtsp-session.js'
 
 /**
  * Attribution of the synthetic consumer a {@link BrokerWarmUp} subscribes:
@@ -400,7 +400,10 @@ export class RtspListenServer {
     // A sentry DESCRIBE is answered from whatever SDP exists; the picture
     // itself is the sentry pump's job, and the pump never dials.
     const sentryDial = declaration.intent === 'sentry'
-    const warmUp = brokerId && !sentryDial ? this.brokerWarmUps.get(brokerId) : undefined
+    // The sound of a relay does not open the camera either: its pictures do.
+    const soundDial = declaration.intent === 'relay-sound'
+    const warmUp =
+      brokerId && !sentryDial && !soundDial ? this.brokerWarmUps.get(brokerId) : undefined
     // A sentry gets the PICTURE window instead, and it is opened HERE rather
     // than at `addSession` because the SDP below is read first: a window that
     // waits for the session hands the consumer an empty SDP and it quits.
@@ -426,13 +429,15 @@ export class RtspListenServer {
     // from a stream (ffmpeg: "Invalid data found", exit 183) and a recorder
     // charged that to its restart-storm window. A 503 names a source that is
     // not serving right now, which is what it is.
-    const sdpReady = await this.waitForSdp(restreamer, sdpVariant, this.sdpWaitMs)
-    const sdp = restreamer.getSdpFor(sdpVariant) ?? restreamer.getSdp() ?? ''
+    // The sound of a relay is not waited for: it is asked again when the pictures came.
+    const waitMs = soundDial ? 0 : this.sdpWaitMs
+    const sdpReady = soundDial || (await this.waitForSdp(restreamer, sdpVariant, waitMs))
+    const sdp = restreamer.getSdpFor(sdpVariant) ?? (soundDial ? null : restreamer.getSdp()) ?? ''
     if (!sdpReady || sdp.length === 0) {
       releaseOnce()
-      this.logger?.warn('RTSP DESCRIBE refused: no SDP after the wait', {
+      this.logger?.[soundDial ? 'debug' : 'warn']('RTSP DESCRIBE refused: no SDP after the wait', {
         tags: { deviceId: deviceIdOfBroker(brokerId) },
-        meta: { brokerId, waitedMs: this.sdpWaitMs, variant: sdpVariant },
+        meta: { brokerId, waitedMs: waitMs, variant: sdpVariant },
       })
       socket.write(`RTSP/1.0 503 Service Unavailable\r\nCSeq: 1\r\n\r\n`)
       socket.destroy()

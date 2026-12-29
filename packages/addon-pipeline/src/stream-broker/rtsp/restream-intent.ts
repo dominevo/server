@@ -84,6 +84,16 @@ export const LIVE_HLS_PATH_SUFFIX = '/live-hls'
 export const RELAY_MUTED_PATH_SUFFIX = '/muted-relay'
 
 /**
+ * Path suffix for the SOUND of a stream alone, dialed by the relay of another node beside its
+ * picture dial (planning#1368, D1324).
+ *
+ * The answer describes no picture, and it comes at once: a stream that is not described yet is
+ * refused rather than waited for. Such a dial never opens the camera - the pictures do that - and
+ * it asks for no history.
+ */
+export const RELAY_SOUND_PATH_SUFFIX = '/sound-relay'
+
+/**
  * The SENTRY counterpart of a profile's restream.
  *
  * Every profile gets one, exactly as every profile gets a `/muted`: a consumer
@@ -120,7 +130,13 @@ export const PRE_ROLL_REQUEST_PREFIX = '/preroll-'
  * ASK for the pre-roll window. They differ in mute: detection is a video-only
  * decoder loopback, recording carries audio.
  */
-export type RestreamIntent = 'detection' | 'recording' | 'sentry' | 'live-hls' | 'relay'
+export type RestreamIntent =
+  | 'detection'
+  | 'recording'
+  | 'sentry'
+  | 'live-hls'
+  | 'relay'
+  | 'relay-sound'
 
 /**
  * What a dial DECLARED about itself: what it is, and how much history it wants.
@@ -300,6 +316,13 @@ export function parseRestreamPath(streamPath: string): ParsedRestreamPath {
       declaration: { intent: 'relay', preRollRequestMs: 0 },
     }
   }
+  if (rest.endsWith(RELAY_SOUND_PATH_SUFFIX)) {
+    return {
+      lookupPath: rest.slice(0, -RELAY_SOUND_PATH_SUFFIX.length),
+      muted: false,
+      declaration: { intent: 'relay-sound', preRollRequestMs: 0 },
+    }
+  }
   if (rest.endsWith(MUTED_PATH_SUFFIX)) {
     return {
       lookupPath: rest.slice(0, -MUTED_PATH_SUFFIX.length),
@@ -313,7 +336,8 @@ export function parseRestreamPath(streamPath: string): ParsedRestreamPath {
 /**
  * Which SDP variant a parsed dial is answered with.
  *
- * Three and not two, because the sentry's SDP is neither of the existing ones:
+ * `sound` is the audio section alone, for the relay of another node. The sentry's SDP is neither
+ * of the two older ones:
  * the FULL SDP is whatever the current connection produced — video-only while
  * the camera sleeps, since it is built from the placeholder frame — and the
  * MUTED one is video-only by construction. A sentry needs the video the
@@ -325,11 +349,12 @@ export function parseRestreamPath(streamPath: string): ParsedRestreamPath {
  * so the stall hazard the old mute was defending against cannot reach anybody
  * else.
  */
-export type RestreamSdpVariant = 'full' | 'muted' | 'sentry'
+export type RestreamSdpVariant = 'full' | 'muted' | 'sentry' | 'sound'
 
 /** The variant this dial is answered with. */
 export function sdpVariantFor(parsed: RestreamDialShape): RestreamSdpVariant {
   if (parsed.declaration.intent === 'sentry') return 'sentry'
+  if (parsed.declaration.intent === 'relay-sound') return 'sound'
   return parsed.muted ? 'muted' : 'full'
 }
 
@@ -437,6 +462,12 @@ export function withLiveHlsIntent(restreamUrl: string): string {
 export function withRelayIntent(restreamUrl: string): string {
   if (!restreamUrl.endsWith(MUTED_PATH_SUFFIX)) return restreamUrl
   return `${restreamUrl.slice(0, -MUTED_PATH_SUFFIX.length)}${RELAY_MUTED_PATH_SUFFIX}`
+}
+
+/** The dial for the sound of a relayed stream, from the muted url the relay acquired. */
+export function relaySoundUrlOf(restreamUrl: string): string | null {
+  if (!restreamUrl.endsWith(MUTED_PATH_SUFFIX)) return null
+  return `${restreamUrl.slice(0, -MUTED_PATH_SUFFIX.length)}${RELAY_SOUND_PATH_SUFFIX}`
 }
 
 /**

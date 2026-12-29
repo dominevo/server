@@ -10,9 +10,9 @@ import { nodePin } from '@dominevo/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  RemoteEncodedSourceBroker,
   type CreateStreamBroker,
   type IStreamBrokerWithSourceProvider,
+  RemoteEncodedSourceBroker,
 } from '../remote-encoded-source-broker.js'
 
 function mockLogger(): IScopedLogger {
@@ -72,6 +72,7 @@ function makeFakeApi(): FakeApi {
 interface FakeBroker {
   broker: IStreamBrokerWithSourceProvider
   setSourceProvider: ReturnType<typeof vi.fn>
+  relaySoundFrom: ReturnType<typeof vi.fn>
   start: ReturnType<typeof vi.fn>
   stop: ReturnType<typeof vi.fn>
   getSourceProvider: () => (() => StreamSource | null) | undefined
@@ -82,6 +83,7 @@ function makeFakeBroker(): FakeBroker {
   const setSourceProvider = vi.fn((provider: () => StreamSource | null) => {
     sourceProvider = provider
   })
+  const relaySoundFrom = vi.fn()
   const start = vi.fn().mockResolvedValue(undefined)
   const stop = vi.fn().mockResolvedValue(undefined)
   const broker = {
@@ -89,10 +91,18 @@ function makeFakeBroker(): FakeBroker {
     status: 'streaming',
     suspended: false,
     setSourceProvider,
+    relaySoundFrom,
     start,
     stop,
   } as unknown as IStreamBrokerWithSourceProvider
-  return { broker, setSourceProvider, start, stop, getSourceProvider: () => sourceProvider }
+  return {
+    broker,
+    setSourceProvider,
+    relaySoundFrom,
+    start,
+    stop,
+    getSourceProvider: () => sourceProvider,
+  }
 }
 
 function makeCreateBrokerFactory(): {
@@ -214,6 +224,10 @@ describe('RemoteEncodedSourceBroker', () => {
         type: 'rtsp',
         url: 'rtsp://192.168.10.9:8554/tok-abc/muted-relay',
       }),
+    )
+    // The sound is on a dial of its own (planning#1368).
+    expect(fakeBroker?.relaySoundFrom).toHaveBeenCalledWith(
+      'rtsp://192.168.10.9:8554/tok-abc/sound-relay',
     )
     await source.dispose()
   })

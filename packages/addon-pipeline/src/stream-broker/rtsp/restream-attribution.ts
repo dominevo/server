@@ -13,9 +13,9 @@
  * this: attributing a dial must never change whether it is a viewer.
  */
 import {
-  parseConsumerUserAgent,
   type BrokerConsumerAttribution,
   type BrokerConsumerKind,
+  parseConsumerUserAgent,
 } from '@dominevo/types'
 import type { RestreamIntent } from './restream-intent.js'
 
@@ -32,6 +32,7 @@ const INTENT_KIND: Readonly<Record<RestreamIntent, BrokerConsumerKind>> = {
   sentry: 'rtsp-listen',
   'live-hls': 'egress',
   relay: 'derived-broker',
+  'relay-sound': 'derived-broker',
 }
 
 const AGENT_PREFIX_KINDS: readonly (readonly [string, BrokerConsumerKind])[] = [
@@ -43,7 +44,12 @@ const AGENT_PREFIX_KINDS: readonly (readonly [string, BrokerConsumerKind])[] = [
 
 export function attributeRestreamClient(client: RestreamClientIdentity): BrokerConsumerAttribution {
   const base = {
-    media: client.muted ? ('video' as const) : ('both' as const),
+    media:
+      client.intent === 'relay-sound'
+        ? ('audio' as const)
+        : client.muted
+          ? ('video' as const)
+          : ('both' as const),
     remoteAddr: client.remoteAddr,
     ...(client.userAgent === null ? {} : { userAgent: client.userAgent }),
   }

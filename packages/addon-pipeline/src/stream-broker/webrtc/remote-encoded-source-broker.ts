@@ -40,7 +40,7 @@ import type {
 import { errMsg, nodePin } from '@dominevo/types'
 
 import { profileForStreamId } from '../../pipeline-runner/remote-restream.js'
-import { parseRestreamPath, withRelayIntent } from '../rtsp/restream-intent.js'
+import { parseRestreamPath, relaySoundUrlOf, withRelayIntent } from '../rtsp/restream-intent.js'
 import type {
   GopAttachHandle,
   GopAttachHandlers,
@@ -67,6 +67,8 @@ export interface RemoteEncodedBrokerDeps {
  */
 export interface IStreamBrokerWithSourceProvider extends IStreamBroker, TappableSound {
   setSourceProvider(provider: () => StreamSource | null): void
+  /** Where the sound of the relayed camera is, beside the pictures. See `StreamBroker.relaySoundFrom`. */
+  relaySoundFrom(url: string): void
   /**
    * Observe demand transitions. Fires `true` when the broker first gains
    * demand and `false` when it suspends after the idle grace. Signature
@@ -84,8 +86,8 @@ export interface IStreamBrokerWithSourceProvider extends IStreamBroker, Tappable
  * Constructs the inner `IStreamBroker`. Injected so tests substitute a fake
  * broker double and assert `setSourceProvider`/`start`/`stop` calls without a
  * real RTSP dial. Production callers pass a closure wrapping
- * `new StreamBroker(deps.brokerId, deps.logger, null)` — this leg never
- * decodes audio, so the audio-codec cap is unused.
+ * `new StreamBroker(...)`, with the audio codec for a sound that has to be
+ * decoded here (planning#1368).
  */
 export type CreateStreamBroker = (deps: RemoteEncodedBrokerDeps) => IStreamBrokerWithSourceProvider
 
@@ -264,6 +266,8 @@ export class RemoteEncodedSourceBroker {
       logger: this.logger.child(profile),
     })
     broker.setSourceProvider(() => source)
+    const soundUrl = relaySoundUrlOf(rtpSource.url)
+    if (soundUrl !== null) broker.relaySoundFrom(soundUrl)
     await broker.start(source)
 
     this.logger.info('remote-encoded source broker: owner restream acquired', {

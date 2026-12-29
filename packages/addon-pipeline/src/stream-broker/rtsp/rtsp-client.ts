@@ -1,10 +1,10 @@
-import * as net from 'node:net'
 import { createHash, randomUUID } from 'node:crypto'
+import * as net from 'node:net'
 import type { IScopedLogger } from '@dominevo/types'
 import { copyOwned, type PacketAllocator } from '../stream-broker/owned-buffer.js'
 import { INTERLEAVED_MAGIC } from './rtsp-types.js'
-import { parseSdp, extractVideoTrack, extractAudioTrack, resolveTrackUrl } from './sdp-parser.js'
-import type { ParsedSdp, SdpVideoTrack, SdpAudioTrack } from './sdp-parser.js'
+import type { ParsedSdp, SdpAudioTrack, SdpVideoTrack } from './sdp-parser.js'
+import { extractAudioTrack, extractVideoTrack, parseSdp, resolveTrackUrl } from './sdp-parser.js'
 
 // ── Types ───────────────────────────────────────────────────────────
 
@@ -21,6 +21,11 @@ export interface RtspClientOptions {
   readonly keepaliveIntervalMs?: number
   /** Logger instance. */
   readonly logger?: IScopedLogger
+  /**
+   * `stream` (default): the pictures, with the sound when the source has it. `sound`: the sound
+   * alone. `describe`: only ask what there is; nothing is set up and `connect` resolves.
+   */
+  readonly wants?: 'stream' | 'sound' | 'describe'
   /** Where interleaved packets are cut (the broker's slab pool); default `copyOwned`. */
   readonly packetAllocator?: PacketAllocator
 }
@@ -101,6 +106,7 @@ export class NativeRtspClient {
   private readonly logger: IScopedLogger | undefined
   private readonly callbacks: RtspClientCallbacks
   private readonly allocatePacket: PacketAllocator
+  private readonly wants: 'stream' | 'sound' | 'describe'
 
   /** Parsed SDP from DESCRIBE response. */
   private parsedSdp: ParsedSdp | null = null
@@ -142,6 +148,7 @@ export class NativeRtspClient {
     this.callbacks = callbacks
     this.allocatePacket = options.packetAllocator ?? copyOwned
     this.logger = options.logger
+    this.wants = options.wants ?? 'stream'
     this.connectTimeoutMs = options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS
     this.keepaliveIntervalMs = options.keepaliveIntervalMs ?? DEFAULT_KEEPALIVE_INTERVAL_MS
 
@@ -260,6 +267,11 @@ export class NativeRtspClient {
     return this.videoTrack
   }
 
+  /** Get the audio track info (available after DESCRIBE). */
+  getAudioTrack(): SdpAudioTrack | null {
+    return this.audioTrack
+  }
+
   /** Current client state. */
   getState(): RtspState {
     return this.state
@@ -298,6 +310,14 @@ export class NativeRtspClient {
       throw new Error(`DESCRIBE failed: ${describeResult.statusCode}`)
     }
 
+    if (this.wants === 'describe') return
+    if (this.wants === 'stream') await this.setupVideo()
+    else if (!this.audioTrack) throw new Error('No supported audio track in SDP')
+    await this.setupAudio()
+    await this.play()
+  }
+
+  private async setupVideo(): Promise<void> {
     if (!this.videoTrack) {
       throw new Error('No supported video track in SDP')
     }
@@ -318,14 +338,20 @@ export class NativeRtspClient {
       throw new Error(`SETUP video failed: ${videoSetupResult.statusCode}`)
     }
 
-    // Extract session ID from first SETUP response
-    const sessionHeader = videoSetupResult.headers.get('session')
+    this.adoptSession(videoSetupResult.headers)
+  }
+
+  /** The session ID comes with the first SETUP response. */
+  private adoptSession(headers: ReadonlyMap<string, string>): void {
+    const sessionHeader = headers.get('session')
     if (sessionHeader) {
       // Session header may contain timeout: "12345678;timeout=60"
       this.sessionId = sessionHeader.split(';')[0]!.trim()
     }
+  }
 
-    // Step 4: SETUP audio track (optional)
+  private async setupAudio(): Promise<void> {
+    // Step 4: SETUP audio track (optional, unless the sound is all that is wanted)
     if (this.audioTrack) {
       this.state = 'setup-audio'
       const audioControlUrl = resolveTrackUrl(
@@ -338,14 +364,21 @@ export class NativeRtspClient {
         Transport: `RTP/AVP/TCP;unicast;interleaved=${this.audioRtpChannel}-${this.audioRtcpChannel}`,
       })
 
-      if (audioSetupResult.statusCode !== 200) {
+      if (this.wants === 'sound') {
+        if (audioSetupResult.statusCode !== 200) {
+          throw new Error(`SETUP audio failed: ${audioSetupResult.statusCode}`)
+        }
+        this.adoptSession(audioSetupResult.headers)
+      } else if (audioSetupResult.statusCode !== 200) {
         this.logger?.warn('SETUP audio failed — continuing without audio', {
           meta: { statusCode: audioSetupResult.statusCode },
         })
         this.audioTrack = null
       }
     }
+  }
 
+  private async play(): Promise<void> {
     // Step 5: PLAY
     this.state = 'play'
     const playResult = await this.sendRequest('PLAY', this.url, {

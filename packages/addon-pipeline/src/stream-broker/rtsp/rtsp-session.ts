@@ -1,21 +1,21 @@
-import { attributeRestreamClient } from './restream-attribution.js'
-import {
-  CONSUMER_USER_AGENT_PREFIX,
-  parseConsumerUserAgent,
-  type BrokerConsumerAttribution,
-} from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
 import type { Socket } from 'node:net'
-import { writeHeld } from '../stream-broker/held-write.js'
+import {
+  type BrokerConsumerAttribution,
+  CONSUMER_USER_AGENT_PREFIX,
+  parseConsumerUserAgent,
+} from '@dominevo/types'
 import type { RestreamClientFacts } from '../live-viewers.js'
+import { writeHeld } from '../stream-broker/held-write.js'
 import { type GateDropStats, PictureGate } from './picture-gate.js'
-import { pictureCodecOf } from './rtp-picture-boundary.js'
+import { attributeRestreamClient } from './restream-attribution.js'
 import {
   isLiveEdgeOnlyDial,
   NO_DECLARATION,
   type RestreamDeclaration,
   type RestreamIntent,
 } from './restream-intent.js'
+import { pictureCodecOf } from './rtp-picture-boundary.js'
 import {
   INTERLEAVED_MAGIC,
   MAX_WRITE_BUFFER,
@@ -271,6 +271,11 @@ export class RtspSession {
     return this.declaration.intent === 'relay'
   }
 
+  /** Whether this dial is for the sound alone: its only track is the audio one. */
+  isSoundOnly(): boolean {
+    return this.declaration.intent === 'relay-sound'
+  }
+
   /**
    * Whether this dial asked for the STREAM without asking for the CAMERA.
    *
@@ -400,7 +405,7 @@ export class RtspSession {
    * reclaims it. A join burst never counts towards it.
    */
   sendRtp(packet: RtpPacket, prime = false, isKeyframe = false): RtpWriteOutcome {
-    if (!this.playing || this.closed) return 'not-playing'
+    if (!this.playing || this.closed || this.isSoundOnly()) return 'not-playing'
     const track = this.tracks[0]
     if (track === undefined) return 'not-playing'
 
@@ -457,7 +462,8 @@ export class RtspSession {
   /** Send an audio RTP packet via TCP interleaved framing on the audio track channel. */
   sendAudioRtp(packet: RtpPacket): RtpWriteOutcome {
     if (!this.playing || this.closed || this.muted) return 'not-playing'
-    if (this.tracks.length < 2) return 'not-playing' // no audio track set up
+    const track = this.tracks[this.isSoundOnly() ? 0 : 1]
+    if (track === undefined) return 'not-playing' // no audio track set up
 
     // Audio carries no keyframes, so it cannot tell "behind" from "gone" — it
     // may only drop. Video owns the liveness verdict; closing here would
@@ -471,7 +477,7 @@ export class RtspSession {
     }
 
     // An audio packet is an access unit of its own: it ends the cork at once.
-    this.writeInterleaved(this.tracks[1]!.rtpChannel, packet.data, true)
+    this.writeInterleaved(track.rtpChannel, packet.data, true)
     return 'written'
   }
 

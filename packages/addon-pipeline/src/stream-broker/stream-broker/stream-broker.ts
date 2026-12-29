@@ -56,6 +56,7 @@ import { AudioRtpDecoder, G711_SAMPLE_RATE } from '../rtsp/audio-rtp-decoder.js'
 import { deviceIdFromBrokerId } from '../rtsp/broker-device-id.js'
 import { FfmpegSourceReader } from '../rtsp/ffmpeg-source-reader.js'
 import { buildFfmpegSourceReaderArgs } from '../rtsp/ffmpeg-source-reader-args.js'
+import { RelaySoundLeg } from '../rtsp/relay-sound-leg.js'
 import { refusedRelayReason } from '../rtsp/restream-intent.js'
 import { Rfc4571Reader } from '../rtsp/rfc4571-reader.js'
 import { RtpAccessUnitTracker } from '../rtsp/rtp-access-unit-tracker.js'
@@ -295,6 +296,8 @@ export class StreamBroker implements IStreamBroker {
   private audioMuted = false
   /** The compressed sound of this source, for the live streams of our own protocol. */
   private readonly soundTaps = new SoundTaps(() => this.checkDemand())
+  /** Only on a relay of a camera of another node, whose pictures come without the sound. */
+  private relaySound: RelaySoundLeg | null = null
   /** Audio units dropped by the mute since the current dial. Surfaced in stats. */
   private audioMutedDropped = 0
   /**
@@ -1638,6 +1641,8 @@ export class StreamBroker implements IStreamBroker {
     this.annexBAssembler.reset()
     this.encodedCallbacks.clear()
     this.audioChunkPlane.dispose()
+    this.relaySound?.close()
+    this.relaySound = null
     this.soundTaps.end()
     this.resetRtpPreBuffer()
     this.packetPool.dispose()
@@ -1772,6 +1777,32 @@ export class StreamBroker implements IStreamBroker {
 
   tapSound(listener: SoundTapListener): SoundTap {
     return this.soundTaps.tapSound(listener)
+  }
+
+  /**
+   * This broker relays a camera of another node: its sound comes from `url`, and only while
+   * somebody here wants it. It goes the way the sound of a local camera goes.
+   */
+  relaySoundFrom(url: string): void {
+    const { onAudioTrack, onAudioRtp } = this.buildRtpStreamCallbacks('relay sound', () => {})
+    this.relaySound?.close()
+    this.relaySound = new RelaySoundLeg({
+      url,
+      deviceId: this.numericDeviceId,
+      ...(this.logger === undefined ? {} : { logger: this.logger }),
+      packetAllocator: this.packetAllocator,
+      onTrack: (track) => {
+        if (track !== null) {
+          onAudioTrack?.(track)
+          return
+        }
+        this.audioTrackInfo = null
+        this.audioRtpDecoder = null
+        this.soundTaps.setTrack(null)
+      },
+      onRtp: (packet) => onAudioRtp?.(packet, 0),
+    })
+    this.relaySound.begin()
   }
 
   /**
@@ -2115,6 +2146,7 @@ export class StreamBroker implements IStreamBroker {
   private checkDemand(): void {
     if (this.manualStop || this.stopping) return
 
+    this.relaySound?.want(this.hasAudioConsumer() || this.soundTaps.listening > 0)
     // Reconcile the audio-codec decode-session lifecycle on the same
     // consumer add/remove edges that drive suspend/resume.
     this.reconcileAudioConsumer()
@@ -4069,7 +4101,8 @@ export class StreamBroker implements IStreamBroker {
 
         // Switch restreamer to RTP passthrough mode
         this.rtspRestreamer.setCameraSdp(sdpText, track.codec, track.codecParams)
-        if (!/^m=audio/m.test(sdpText)) this.soundTaps.setTrack(null)
+        if (this.relaySound !== null) this.relaySound.begin()
+        else if (!/^m=audio/m.test(sdpText)) this.soundTaps.setTrack(null)
       },
 
       onVideoRtp: (rtpData) => {
@@ -4318,8 +4351,9 @@ export class StreamBroker implements IStreamBroker {
         if (this.stopping) return
         // Audio shares the same TCP interleaved socket as video — an
         // audio packet is equally good proof the source is alive, so
-        // it also resets the rolling activity watchdog.
-        this.kickRtpActivityWatchdog()
+        // it also resets the rolling activity watchdog. Not on a relay, whose
+        // sound has a socket of its own and proves nothing about the pictures.
+        if (this.relaySound === null) this.kickRtpActivityWatchdog()
         // Broker-side mute (D83). The CHEAPEST possible point: before the
         // native depacketizer, before the AAC/Opus decode session, before the
         // µ-law→PCM conversion the Opus egress needs. Nothing is decoded to be

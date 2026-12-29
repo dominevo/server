@@ -28,7 +28,7 @@
  * device's adaptive stream end-to-end instead of throwing
  * `"No broker for stream"`.
  */
-import { describe, it, expect, afterEach, vi } from 'vitest'
+
 import type {
   AddonApi,
   BrokerStats,
@@ -37,9 +37,10 @@ import type {
   Unsubscribe,
 } from '@dominevo/types'
 import { nodePin } from '@dominevo/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { WebrtcSessionProvider } from '../device-scoped-providers.js'
 import { StreamBroker } from '../stream-broker/stream-broker.js'
 import { StreamBrokerManager } from '../stream-broker/stream-broker-manager.js'
-import { WebrtcSessionProvider } from '../device-scoped-providers.js'
 import { BrokerWebrtcServer } from '../webrtc/broker-webrtc-server.js'
 import type { IStreamBrokerWithSourceProvider } from '../webrtc/remote-encoded-source-broker.js'
 
@@ -209,6 +210,7 @@ function makeFakeInnerBroker(): {
     status: 'streaming',
     suspended: false,
     setSourceProvider: vi.fn(),
+    relaySoundFrom: vi.fn(),
     start: vi.fn().mockResolvedValue(undefined),
     stop: vi.fn().mockResolvedValue(undefined),
     onDemandChange: vi.fn((cb: (active: boolean) => void) => {

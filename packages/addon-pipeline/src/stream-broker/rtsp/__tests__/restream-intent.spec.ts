@@ -29,10 +29,12 @@ import {
   MUTED_PATH_SUFFIX,
   parseRestreamPath,
   RECORDING_PRE_ROLL_REQUEST_MS,
+  relaySoundUrlOf,
+  sdpVariantFor,
   withDetectionIntent,
   withLiveHlsIntent,
-  withRelayIntent,
   withRecordingIntent,
+  withRelayIntent,
 } from '../restream-intent.js'
 
 describe('parseRestreamPath', () => {
@@ -243,5 +245,20 @@ describe('the relay dial of another node (planning#1368)', () => {
     for (const url of ['tok-abc', 'tok-abc/recording', 'tok-abc/muted-detection']) {
       expect(withRelayIntent(url)).toBe(url)
     }
+  })
+})
+
+describe('the dial for the sound of a relay (planning#1368)', () => {
+  it('comes from the muted url only, and is a sound-only dial of the same token', () => {
+    const url = relaySoundUrlOf('tok-abc/muted')
+    expect(url).toBe('tok-abc/sound-relay')
+    expect(relaySoundUrlOf('tok-abc')).toBeNull()
+    const parsed = parseRestreamPath('tok-abc/sound-relay')
+    expect(parsed).toEqual({
+      lookupPath: 'tok-abc',
+      muted: false,
+      declaration: { intent: 'relay-sound', preRollRequestMs: 0 },
+    })
+    expect(sdpVariantFor(parsed)).toBe('sound')
   })
 })
