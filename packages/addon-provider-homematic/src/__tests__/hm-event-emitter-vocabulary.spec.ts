@@ -235,6 +235,23 @@ describe('HmEventEmitterDevice, the declared vocabulary', () => {
     expect(h.emitted).toHaveLength(2)
   })
 
+  it('a key value that is no longer known is not a press', () => {
+    const f = makeFacade()
+    homematicFacades.set(INTEGRATION_ID, f.facade)
+    const h = makeCtx()
+    new HmEventEmitterDevice(h.ctx)
+    f.emit({
+      dpId: `${INTEGRATION_ID}:${ADDRESS}:1:VALUES:PRESS_SHORT`,
+      device: ADDRESS,
+      channel: `${ADDRESS}:1`,
+      parameter: 'PRESS_SHORT',
+      value: null,
+      prevValue: true,
+      ts: 1_790_000_000_000,
+    })
+    expect(h.emitted).toHaveLength(0)
+  })
+
   it('still delivers a press its vocabulary does not declare, and says so once', () => {
     const f = makeFacade()
     homematicFacades.set(INTEGRATION_ID, f.facade)

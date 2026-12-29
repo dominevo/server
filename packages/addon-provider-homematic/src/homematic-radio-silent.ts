@@ -15,13 +15,16 @@ export interface ValueChangedSource {
 /**
  * Feed a tracker from the library's `valueChanged`. The event's `ts` is epoch
  * milliseconds (the library stamps `Date.now()`), the unit the tracker keeps;
- * it is passed through untouched. Returns the unsubscribe function.
+ * it is passed through untouched. A value that turned `null` was forgotten by the
+ * library, not sent by a device. Returns the unsubscribe function.
  */
 export function attachRadioActivity(
   source: ValueChangedSource,
   tracker: RadioActivityTracker,
 ): () => void {
-  return source.on('valueChanged', (event) => tracker.record(event.dpId, event.ts))
+  return source.on('valueChanged', (event) => {
+    if (event.value !== null) tracker.record(event.dpId, event.ts)
+  })
 }
 
 /** No device event from an interface for this long is silence. */

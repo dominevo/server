@@ -206,7 +206,7 @@ const listeners = (library: FacadeHandle): Record<string, number> =>
 
 const NONE = { valueChanged: 0, ready: 0, connection: 0, deviceUpdated: 0 }
 /** What the session itself listens to on a running library. */
-const SESSION_ONLY = { ...NONE, valueChanged: 1 }
+const SESSION_ONLY = { ...NONE, valueChanged: 1, connection: 1 }
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -320,7 +320,7 @@ describe('firmware child: the library it listens to', () => {
     const built = await start(firmware)
     await ccuComesBack(session, BEFORE)
     expect(slice(built, 'update')).toMatchObject({ currentVersion: '1.0.0' })
-    expect(listeners(last(session))).toMatchObject({ ready: 1, connection: 1 })
+    expect(listeners(last(session))).toMatchObject({ ready: 1, connection: 2 })
   })
 
   it('kept across a change of connection: it follows the new library, and leaves the old', async () => {

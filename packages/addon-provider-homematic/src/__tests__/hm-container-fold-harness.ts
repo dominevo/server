@@ -10,11 +10,13 @@ import {
   type IDeviceRuntimeState,
 } from '@dominevo/types'
 import type {
+  ConnectionEvent,
   HmCustomEntity,
   HmDataPoint,
   HmDevice,
   Homematic,
   ValueChangedEvent,
+  ValueUnreadEvent,
 } from 'nodehomematic'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import type { HmSessionStatus } from '../homematic-integration-manager.js'
@@ -145,25 +147,17 @@ export interface FacadeHandle {
   readonly list: (devices: readonly HmDevice[]) => void
   /** The library lists the device and says so. */
   readonly announce: (name: 'deviceAdded' | 'deviceUpdated', device: HmDevice) => void
-  /** The library tells its device listeners that an interface changed state. */
-  readonly tellConnection: () => void
+  /** A value could not be read again; unless `kept`, the library forgets it first and says so after. */
+  readonly unread: (channel: string, parameter: string, kept?: boolean) => void
+  /** The CCU no longer lists the device. */
+  readonly remove: (address: string) => void
+  readonly tellConnection: (event: ConnectionEvent) => void
+  readonly fail: (error: Error) => void
   /** How many listeners are attached to an event right now. */
   readonly listenerCount: (name: string) => number
 }
 
-type Listener = (event: ValueChangedEvent) => void
-
-/** The device listeners of `connection` read no payload. */
-const CONNECTION_NEWS: ValueChangedEvent = {
-  dpId: '',
-  device: '',
-  channel: '',
-  parameter: '',
-  value: null,
-  prevValue: null,
-  ts: 0,
-}
-type DeviceListener = (event: { readonly device: string }) => void
+type Listener = (payload: unknown) => void
 
 /** The state of the CCU session, as the devices read it. */
 export function setSessionStatus(status: HmSessionStatus): void {
@@ -181,6 +175,7 @@ export function setSessionStatus(status: HmSessionStatus): void {
     getConnection: () => {
       throw new Error('not read here')
     },
+    isUnconfirmed: () => false,
   })
 }
 
@@ -224,8 +219,17 @@ function typeOf(points: readonly HmDataPoint[], parameter: string): string | und
 export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]): FacadeHandle {
   const calls: FacadeCall[] = []
   let current: readonly HmDevice[] = [device]
-  const deviceListeners = new Map<string, Set<DeviceListener>>()
-  const listeners = new Map<string, Listener[]>()
+  const listeners = new Map<string, Set<Listener>>()
+  const tell = (name: string, payload: unknown): void => {
+    for (const listener of [...(listeners.get(name) ?? [])]) listener(payload)
+  }
+  const push = (event: ValueChangedEvent): void => {
+    const points = current
+      .flatMap((known) => known.channels)
+      .find((channel) => channel.address === event.channel)?.dataPoints
+    current = current.map((known) => withPushedValue(known, event))
+    tell('valueChanged', { ...event, dpId: idOf(points ?? [], event.parameter) ?? event.dpId })
+  }
   const record =
     (method: string) =>
     async (address: string, channel: string): Promise<void> => {
@@ -234,19 +238,10 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
   const stub = {
     devices: () => [...current],
     customEntities: () => [...entities],
-    on: (name: string, listener: Listener & DeviceListener) => {
-      if (name === 'deviceAdded' || name === 'deviceUpdated') {
-        const heard = deviceListeners.get(name) ?? new Set<DeviceListener>()
-        deviceListeners.set(name, heard.add(listener))
-        return () => heard.delete(listener)
-      }
-      const list = listeners.get(name) ?? []
-      list.push(listener)
-      listeners.set(name, list)
-      return () => {
-        const index = list.indexOf(listener)
-        if (index !== -1) list.splice(index, 1)
-      }
+    on: (name: string, listener: Listener) => {
+      const heard = listeners.get(name) ?? new Set<Listener>()
+      listeners.set(name, heard.add(listener))
+      return () => heard.delete(listener)
     },
     switchTurnOn: record('switchTurnOn'),
     switchTurnOff: record('switchTurnOff'),
@@ -262,23 +257,41 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
   return {
     facade: stub as unknown as Homematic,
     calls,
-    emit: (event) => {
-      current = current.map((known) => withPushedValue(known, event))
-      for (const listener of listeners.get('valueChanged') ?? []) listener(event)
-    },
+    emit: push,
     list: (devices) => {
       current = devices
     },
     announce: (name, announced) => {
       current = [...current.filter((known) => known.address !== announced.address), announced]
-      for (const listener of deviceListeners.get(name) ?? []) {
-        listener({ device: announced.address })
+      tell(name, { device: announced.address, snapshot: announced, replaced: true })
+    },
+    unread: (channel, parameter, kept = false) => {
+      const owner = current.find((known) => known.channels.some((c) => c.address === channel))
+      const point = owner?.channels
+        .find((c) => c.address === channel)
+        ?.dataPoints.find((dp) => dp.parameter === parameter)
+      if (owner === undefined || point === undefined) throw new Error('no such data point')
+      const event: ValueUnreadEvent = {
+        dpId: point.id,
+        device: owner.address,
+        channel,
+        parameter,
+        prevValue: point.value,
+        kept,
+        ts: 2_000,
       }
+      const forgotten: ValueChangedEvent = { ...event, value: null }
+      if (!kept) current = current.map((known) => withPushedValue(known, forgotten))
+      tell('valueUnread', event)
+      if (!kept && point.value !== null) tell('valueChanged', forgotten)
     },
-    tellConnection: () => {
-      for (const listener of listeners.get('connection') ?? []) listener(CONNECTION_NEWS)
+    remove: (address) => {
+      current = current.filter((known) => known.address !== address)
+      tell('deviceRemoved', { device: address })
     },
-    listenerCount: (name) => listeners.get(name)?.length ?? deviceListeners.get(name)?.size ?? 0,
+    tellConnection: (event) => tell('connection', event),
+    fail: (error) => tell('error', error),
+    listenerCount: (name) => listeners.get(name)?.size ?? 0,
   }
 }
 

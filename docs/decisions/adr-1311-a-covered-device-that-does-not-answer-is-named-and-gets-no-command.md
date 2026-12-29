@@ -71,9 +71,10 @@ the same device all along.
   "The CCU" there is the interface the device is on: each interface (radio, wired, groups) has its
   own connection, and one that is back does not vouch for the devices of one still down. A device
   whose interface is not known is not vouched for while any interface is down (planning#1721).
-  The library waits for the first interface it lost before it looks at the next, so one loss puts
-  the others in doubt: their devices are only presumed online until their own interface answers or
-  pushes a value after the loss, and offline after a minute of silence (`HmInterfaceWatch`).
+  The library recovers each interface by itself and says `CONNECTED` only after it read the values
+  again; the addon asks the CCU nothing of its own. A value the library could not read again
+  (`valueUnread`), kept or not, puts the devices that show it (state, reachability, sabotage) back
+  to presumed until the CCU tells it, and an unread flag never clears a fault.
   A flag not read yet confirms nothing: after an outage the device is only presumed online, so it
   still does not answer here, until the CCU reports the flag. Connection settings that fail take
   the devices offline; a change that connects says nothing in between.

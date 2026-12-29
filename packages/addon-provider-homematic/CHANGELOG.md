@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A lock, motion sensor or other part of a Homematic device keeps following the CCU when the CCU was away at the start or its connection settings changed: before, it could show an old state until the addon restarted
-- After the CCU was away, a Homematic device reads online only once its values were read again; a lock, switch, cover, thermostat or motion sensor whose state could not be read, or that the CCU reports as unknown, stays not confirmed until the CCU tells it
-- When one interface of the CCU (radio, wired, groups) goes down, only its own devices read offline, and they stay offline until that interface is back; the devices of the other interfaces are not confirmed until their own interface has answered after the loss, and read offline after a minute without an answer
+- After the CCU was away, a Homematic device reads online only once its values were read again; a lock, switch, cover, thermostat or motion sensor whose state could not be read, or that the CCU reports as unknown, stays not confirmed until the CCU tells it. The same goes for its reachability and its sabotage contact
+- When one interface of the CCU (radio, wired, groups) goes down, only its own devices read offline, and they stay offline until that interface is back; a silent interface no longer keeps the integration from starting with the others, and its devices appear once it answers
 - A classic radio lock (HM-Sec) shows whether it is locked: before, it always read unlocked
+- A temperature, humidity, brightness, power, signal or battery value that could not be read again after a lost connection reads unknown instead of showing the old number
+- A device fault stays shown while the CCU cannot say whether it is still there: before, losing the value cleared it
 
 ## [0.1.31] - 2026-12-28
 

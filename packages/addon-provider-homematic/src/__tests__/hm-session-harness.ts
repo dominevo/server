@@ -36,48 +36,38 @@ export interface LibrarySource<T> {
   readonly build: (found: T) => FacadeHandle
 }
 
-/** How long a request to an interface that is away waits before it gives up. */
-const SILENCE_MS = 5_000
+/** The CCU as the next library finds it. */
+export interface Ccu<T> {
+  reachable: boolean
+  found: T
+  /** What the library tells before its start resolves. */
+  whileStarting?: (library: FacadeHandle) => void | Promise<void>
+}
 
 export interface Session<T> {
-  /** The interfaces that do not answer right now, by name. */
-  readonly away: Set<string>
-  /** The CCU as the next library finds it. */
-  readonly ccu: { reachable: boolean; found: T }
+  readonly ccu: Ccu<T>
   readonly registry: HmClientRegistry
   /** Every library the session built, in order. */
   readonly libraries: FacadeHandle[]
   /** The devices the addon sweeps when the session comes and goes. */
   readonly devices: OfflineTarget[]
   readonly connect: (host: string) => Promise<void>
-  /**
-   * The running library reports one interface: the session hears it first, as in production. Alone it
-   * is NOT what an outage looks like: the library reports the interfaces one after another
-   * (`runLibraryChecks`).
-   */
+  /** The running library reports one interface: the session hears it first, as in production. */
   readonly tell: (interfaceName: string, state: 'CONNECTED' | 'RECONNECTING' | 'FAILED') => void
   /** The running library reports an error of the session. */
   readonly fail: (error: Error) => void
 }
 
 export function openSession<T>(reachable: boolean, source: LibrarySource<T>): Session<T> {
-  const ccu = { reachable, found: source.found }
-  const away = new Set<string>()
+  const ccu: Ccu<T> = { reachable, found: source.found }
   const libraries: FacadeHandle[] = []
   const devices: OfflineTarget[] = []
-  const sessionListeners = new Set<(arg: unknown) => void>()
-  const errorListeners = new Set<(arg: unknown) => void>()
   const registry = new HmClientRegistry(new RecordingLogger(), {
     onConnected: (id) => void setIntegrationDevicesOnline(devices, id, true),
     onDisconnected: (id) => void setIntegrationDevicesOnline(devices, id, false),
     makeManager: (opts) =>
       new HmIntegrationManager({
         ...opts,
-        askInterface: async (_connection, name) => {
-          if (!away.has(name)) return true
-          await new Promise((resolve) => setTimeout(resolve, SILENCE_MS))
-          return false
-        },
         makeFacade: () => {
           const library = source.build(ccu.found)
           libraries.push(library)
@@ -85,35 +75,24 @@ export function openSession<T>(reachable: boolean, source: LibrarySource<T>): Se
           return {
             start: async () => {
               if (!ccu.reachable) throw new Error('connect ECONNREFUSED')
+              await ccu.whileStarting?.(library)
             },
             stop: async () => undefined,
             devices: () => library.facade.devices(),
-            on: (name, cb) => {
-              if (name === 'valueChanged') return library.facade.on('valueChanged', cb)
-              const heard = name === 'error' ? errorListeners : sessionListeners
-              heard.add(cb)
-              return () => void heard.delete(cb)
-            },
+            on: (name, cb) => library.facade.on(name, cb),
           }
         },
       }),
   })
   return {
-    away,
     ccu,
     registry,
     libraries,
     devices,
     connect: (host) => registry.upsert(INTEGRATION_ID, 'CCU', connection(host)),
-    fail: (error) => {
-      for (const cb of [...errorListeners]) cb(error)
-    },
-    tell: (interfaceName, state) => {
-      for (const cb of [...sessionListeners]) {
-        cb({ interfaceId: `${CENTRAL}-${interfaceName}`, state })
-      }
-      libraries.at(-1)?.tellConnection()
-    },
+    fail: (error) => libraries.at(-1)?.fail(error),
+    tell: (interfaceName, state) =>
+      libraries.at(-1)?.tellConnection({ interfaceId: `${CENTRAL}-${interfaceName}`, state }),
   }
 }
 

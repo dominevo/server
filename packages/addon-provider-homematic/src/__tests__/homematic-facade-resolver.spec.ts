@@ -14,6 +14,7 @@ function makeFacade(): Homematic {
 
 function makeSession(host: string): HmSessionView {
   return {
+    isUnconfirmed: () => false,
     getConnection: () => ({
       host,
       enableHmipRf: true,

@@ -10,7 +10,10 @@ import type { HmIntegrationManager } from './homematic-integration-manager.js'
  * The part of a session the devices read: its state and the connection it runs
  * with. Both the real {@link HmIntegrationManager} and test fakes satisfy it.
  */
-export type HmSessionView = Pick<HmIntegrationManager, 'getInfo' | 'getConnection'>
+export type HmSessionView = Pick<
+  HmIntegrationManager,
+  'getInfo' | 'getConnection' | 'isUnconfirmed'
+>
 
 /**
  * Per-integration registry that device classes use to reach the live
@@ -181,6 +184,11 @@ export class HmFacadeResolver {
   getSession(integrationId?: string | null): HmSessionView | null {
     if (integrationId === undefined || integrationId === null) return null
     return this.#sessions.get(integrationId) ?? null
+  }
+
+  /** Whether nobody can say if this value is still true (see `HmUnconfirmedValues`). */
+  isUnconfirmed(integrationId: string | undefined, dataPointId: string): boolean {
+    return this.getSession(integrationId)?.isUnconfirmed(dataPointId) ?? false
   }
 
   /** Subscribe a device to the state changes of one integration. Returns an unsubscribe fn. */

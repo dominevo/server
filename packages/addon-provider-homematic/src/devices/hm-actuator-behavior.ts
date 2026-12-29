@@ -419,7 +419,8 @@ export class HmActuatorBehavior {
     // source, never measured. It names the raw value and its type, because
     // the defect was exactly a type: `nodehomematic` hands the CONVERTED
     // enum member over, and this decoder was testing for the wire index.
-    if (next === null && (parameter === 'ACTIVITY_STATE' || parameter === 'DIRECTION')) {
+    const travel = parameter === 'ACTIVITY_STATE' || parameter === 'DIRECTION'
+    if (next === null && travel && value !== null) {
       this.host.ctx.logger.warn('Homematic cover: travel value not understood — state unchanged', {
         tags: { deviceId: this.host.id },
         meta: { deviceId: this.host.id, parameter, value, valueType: typeof value },

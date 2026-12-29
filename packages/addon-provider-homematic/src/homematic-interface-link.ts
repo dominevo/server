@@ -6,8 +6,8 @@ export interface HmInterfaceState {
   readonly link: HmInterfaceLink
 }
 
-/** `unconfirmed`: another interface was lost, and this one has not answered since. */
-export type HmInterfaceLink = 'up' | 'unconfirmed' | 'down'
+/** `down`: the interface does not answer, so what it last said of its devices is old. */
+export type HmInterfaceLink = 'up' | 'down'
 
 /**
  * Which of `names` a library interface id (`<central>-<interface>`) stands for. The library writes
@@ -25,9 +25,7 @@ export function interfaceNameOf(id: string, names: readonly string[]): string | 
 
 /** The worst link among some interfaces. */
 export function worstLink(interfaces: readonly HmInterfaceState[]): HmInterfaceLink {
-  const links = new Set(interfaces.map((state) => state.link))
-  if (links.has('down')) return 'down'
-  return links.has('unconfirmed') ? 'unconfirmed' : 'up'
+  return interfaces.some((state) => state.link === 'down') ? 'down' : 'up'
 }
 
 /**

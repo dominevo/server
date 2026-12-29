@@ -1,19 +1,23 @@
+import { EventEmitter } from 'node:events'
+import type { HomematicEventMap } from 'nodehomematic'
 import { it, expect, vi } from 'vitest'
 import { HmIntegrationManager } from '../homematic-integration-manager.js'
 
 function fakeFacade() {
-  const handlers: Record<string, (arg: unknown) => void> = {}
+  const events = new EventEmitter()
   return {
     start: vi.fn().mockResolvedValue(undefined),
     stop: vi.fn().mockResolvedValue(undefined),
     devices: vi.fn().mockReturnValue([{ address: 'ABC123', name: 'Lampada' }]),
-    on: (evt: string, cb: (arg: unknown) => void) => {
-      handlers[evt] = cb
-      return () => {
-        delete handlers[evt]
-      }
+    on: <K extends keyof HomematicEventMap>(
+      name: K,
+      listener: (payload: HomematicEventMap[K]) => void,
+    ) => {
+      events.on(name, listener)
+      return () => void events.off(name, listener)
     },
-    emit: (evt: string, arg: unknown) => handlers[evt]?.(arg),
+    emit: <K extends keyof HomematicEventMap>(name: K, payload: HomematicEventMap[K]) =>
+      void events.emit(name, payload),
   }
 }
 
@@ -47,7 +51,6 @@ it('starts the facade and reports connected, fires onConnected', async () => {
     connection: CONN,
     logger,
     makeFacade: () => facade,
-    askInterface: async () => true,
     onConnected,
     onDisconnected: vi.fn(),
   })
@@ -61,14 +64,8 @@ it('starts the facade and reports connected, fires onConnected', async () => {
 })
 
 /**
- * The live broker `hm_001` sat on `connecting` for 18 minutes after a clean
- * start with 47 devices enumerated (2026-09-05). `nodehomematic` publishes
- * CONNECTED on its INTERNAL bus inside `Central.start()`, BEFORE `#subscribe()`
- * mounts the bridge to the public `connection` event, and exposes no getter
- * for the current state — so the event this manager waited for never came.
- * The test above emitted it by hand, which is exactly the fake supplying what
- * production forgets to fetch. A start that RESOLVED is the proof: the
- * library rejects `start()` when any interface fails to init.
+ * An interface that is up when the start resolves gets no `connection` event, so the resolved
+ * start is the proof: the library rejects it only when no interface answers.
  */
 it('reports connected after a successful start even if the facade never emits `connection`', async () => {
   const facade = fakeFacade()
@@ -79,7 +76,6 @@ it('reports connected after a successful start even if the facade never emits `c
     connection: CONN,
     logger,
     makeFacade: () => facade,
-    askInterface: async () => true,
     onConnected,
     onDisconnected: vi.fn(),
   })
@@ -96,7 +92,6 @@ it('stop() disposes the facade and nulls it', async () => {
     connection: CONN,
     logger,
     makeFacade: () => facade,
-    askInterface: async () => true,
     onConnected: vi.fn(),
     onDisconnected: vi.fn(),
   })
@@ -114,7 +109,6 @@ it('getInfo reports kind homematic and the host in info', async () => {
     connection: CONN,
     logger,
     makeFacade: () => facade,
-    askInterface: async () => true,
     onConnected: vi.fn(),
     onDisconnected: vi.fn(),
   })
@@ -134,7 +128,6 @@ it('tells the devices that mirror the session about every state change', async (
     connection: CONN,
     logger,
     makeFacade: () => facade,
-    askInterface: async () => true,
     onConnected: vi.fn(),
     onDisconnected: vi.fn(),
     onStateChanged,
@@ -185,7 +178,6 @@ it('warns once, tagged with the integration, when the CCU returned no device nam
     connection: { ...CONN, username: 'Admin' },
     logger: { ...logger, warn },
     makeFacade: () => facade,
-    askInterface: async () => true,
     onConnected: vi.fn(),
     onDisconnected: vi.fn(),
   })
@@ -205,11 +197,30 @@ it('does not warn when the devices carry names', async () => {
     connection: CONN,
     logger: { ...logger, warn },
     makeFacade: () => facade,
-    askInterface: async () => true,
     onConnected: vi.fn(),
     onDisconnected: vi.fn(),
   })
   await mgr.start()
   expect(warn.mock.calls.some((c) => String(c[0]).includes('names unavailable'))).toBe(false)
   expect(mgr.getInfo().info).toMatchObject({ namesAvailable: true })
+})
+
+it('counts the devices of an interface that answers only later', async () => {
+  const facade = fakeFacade()
+  const mgr = new HmIntegrationManager({
+    id: 'int-1',
+    name: 'Casa',
+    connection: CONN,
+    logger,
+    makeFacade: () => facade,
+    onConnected: vi.fn(),
+    onDisconnected: vi.fn(),
+  })
+  await mgr.start()
+  expect(mgr.getInfo().info).toMatchObject({ deviceCount: 1 })
+  facade.emit('deviceAdded', { device: 'DEF456' })
+  facade.emit('deviceAdded', { device: 'ABC123' })
+  expect(mgr.getInfo().info).toMatchObject({ deviceCount: 2 })
+  facade.emit('deviceRemoved', { device: 'ABC123' })
+  expect(mgr.getInfo().info).toMatchObject({ deviceCount: 1 })
 })

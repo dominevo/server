@@ -1,18 +1,12 @@
-import {
-  type ConnectionEvent,
-  Homematic,
-  type HomematicEventMap,
-  type ValueChangedEvent,
-} from 'nodehomematic'
-import type { IScopedLogger } from '@dominevo/types'
+import { type ConnectionEvent, Homematic, type HomematicEventMap } from 'nodehomematic'
+import { errMsg, type IScopedLogger } from '@dominevo/types'
 import { enabledInterfaces, type HomematicConfig, toHomematicOptions } from './config.js'
-import { interfaceAnswers } from './homematic-connection-test.js'
 import {
   type HmInterfaceLink,
   type HmInterfaceState,
   interfaceNameOf,
 } from './homematic-interface-link.js'
-import { HmInterfaceWatch } from './homematic-interface-watch.js'
+import { HmUnconfirmedValues } from './homematic-unconfirmed-values.js'
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -36,23 +30,23 @@ export interface HmSessionInfo {
 }
 
 /**
- * Minimal facade surface the manager needs.
- *
- * Both the real {@link Homematic} class and the test stubs satisfy this
- * interface structurally — no cast required in either case.
- *
- * The `on` method uses a generic callback type `(arg: Payload) => void`
- * where `Payload` defaults to `unknown`. This keeps the interface
- * structurally compatible with both the test fakes (which use
- * `(arg: unknown) => void`) and any callable overloads from the real
- * facade. Inside the manager, concrete narrowing happens in the handler
- * wrappers; the type system does not need to see the event-map here.
+ * The part of the library the manager needs. The real {@link Homematic} and the test stubs both
+ * satisfy it structurally.
  */
 export interface HmFacadeLike {
   start(): Promise<void>
   stop(): Promise<void>
-  devices(): readonly { address: string; name: string | null }[]
-  on(event: string, cb: (arg: unknown) => void): () => void
+  devices(): readonly HmListedDevice[]
+  on<K extends keyof HomematicEventMap>(
+    event: K,
+    listener: (payload: HomematicEventMap[K]) => void,
+  ): () => void
+}
+
+/** What the manager reads of a device the library lists. */
+export interface HmListedDevice {
+  readonly address: string
+  readonly name: string | null
 }
 
 /** Constructor options for {@link HmIntegrationManager}. */
@@ -73,71 +67,6 @@ export interface HmIntegrationManagerOptions {
    * {@link Homematic} from `connection` via {@link toHomematicOptions}.
    */
   readonly makeFacade?: (config: HomematicConfig) => HmFacadeLike
-  /** Whether one interface of the CCU answers right now. Defaults to asking it over the network. */
-  readonly askInterface?: (config: HomematicConfig, name: string) => Promise<boolean>
-}
-
-// ---------------------------------------------------------------------------
-// Real-facade adapter
-// ---------------------------------------------------------------------------
-
-/**
- * Thin adapter that wraps the real `Homematic` class so that it satisfies
- * the `HmFacadeLike` interface. The real `Homematic.on` overloads are typed
- * with per-event payload types; `HmFacadeLike.on` uses `(arg: unknown) =>
- * void` to stay structurally compatible with test fakes. The adapter bridges
- * the two shapes without casts by forwarding the typed overloads internally.
- */
-class HomematicFacadeAdapter implements HmFacadeLike {
-  readonly #homematic: Homematic
-
-  constructor(homematic: Homematic) {
-    this.#homematic = homematic
-  }
-
-  start(): Promise<void> {
-    return this.#homematic.start()
-  }
-
-  stop(): Promise<void> {
-    return this.#homematic.stop()
-  }
-
-  devices(): readonly { address: string; name: string | null }[] {
-    return this.#homematic.devices()
-  }
-
-  on(event: string, cb: (arg: unknown) => void): () => void {
-    // We route only the events the manager subscribes to through their
-    // typed overloads; all other events are subscribed via the string
-    // overload at the top-level `HomematicEventMap` value type.
-    if (event === 'connection') {
-      return this.#homematic.on('connection', (payload: ConnectionEvent) => cb(payload))
-    }
-    if (event === 'error') {
-      return this.#homematic.on('error', (payload: HomematicEventMap['error']) => cb(payload))
-    }
-    if (event === 'valueChanged') {
-      return this.#homematic.on('valueChanged', (payload: ValueChangedEvent) => cb(payload))
-    }
-    // Fallback: subscribe via the string-indexed overload. TypeScript does
-    // not expose a plain `(event: string, cb) => void` overload on the real
-    // Homematic class — use the 'connection' overload as a safe channel and
-    // rely on the event-name guard above for all events the manager actually
-    // uses. Unreachable in practice.
-    return this.#homematic.on('connection', (payload: ConnectionEvent) => cb(payload))
-  }
-}
-
-/**
- * Wrap a real `Homematic` instance in the `HmFacadeLike` adapter. The
- * registry calls this so it can hand both the raw `Homematic` reference
- * (published on `homematicFacades` for device control) and the wrapped
- * `HmFacadeLike` (consumed by `HmIntegrationManager`) to the same
- * underlying connection without opening a second one.
- */
-export function wrapFacade(homematic: Homematic): HmFacadeLike {
-  return new HomematicFacadeAdapter(homematic)
 }
 
 // ---------------------------------------------------------------------------
@@ -165,13 +94,14 @@ export class HmIntegrationManager {
   readonly #onDisconnected: (integrationId: string) => void
   readonly #onStateChanged: (integrationId: string) => void
   readonly #makeFacade: (config: HomematicConfig) => HmFacadeLike
-  readonly #askInterface: (config: HomematicConfig, name: string) => Promise<boolean>
 
   #facade: HmFacadeLike | null = null
   #status: HmSessionStatus = 'disconnected'
-  /** The interfaces of the running library, which starts only when every one of them answered. */
-  #interfaces: HmInterfaceWatch | null = null
-  #deviceCount = 0
+  /** The interfaces of the running library, as its `connection` events tell; empty when none runs. */
+  #interfaces: ReadonlyMap<string, HmInterfaceLink> = new Map()
+  readonly #unconfirmed = new HmUnconfirmedValues()
+  /** The addresses the library lists; those of a silent interface come when it answers. */
+  #listed: ReadonlySet<string> = new Set()
   #namesAvailable = true
   #lastCheckedAt: number | null = null
   #error: string | null = null
@@ -189,9 +119,7 @@ export class HmIntegrationManager {
     this.#onStateChanged = options.onStateChanged ?? (() => undefined)
     this.#makeFacade =
       options.makeFacade ??
-      ((config: HomematicConfig): HmFacadeLike =>
-        new HomematicFacadeAdapter(new Homematic(toHomematicOptions(config))))
-    this.#askInterface = options.askInterface ?? interfaceAnswers
+      ((config: HomematicConfig): HmFacadeLike => new Homematic(toHomematicOptions(config)))
   }
 
   // ── Public accessors ────────────────────────────────────────────────────
@@ -211,7 +139,7 @@ export class HmIntegrationManager {
    * array when the facade is not yet started. Used by the registry and
    * Phase 2 device-wiring code to avoid reaching through `manager.facade`.
    */
-  devices(): readonly { address: string; name: string | null }[] {
+  devices(): readonly HmListedDevice[] {
     return this.#facade?.devices() ?? []
   }
 
@@ -225,6 +153,14 @@ export class HmIntegrationManager {
     return this.#connection
   }
 
+  /**
+   * Whether the library still holds a value of before a lost link that could not be read again, so
+   * nobody can say if it is true ({@link HmUnconfirmedValues}).
+   */
+  isUnconfirmed(dataPointId: string): boolean {
+    return this.#unconfirmed.has(dataPointId)
+  }
+
   /** Immutable snapshot of current manager state. */
   getInfo(): HmSessionInfo {
     return {
@@ -232,11 +168,11 @@ export class HmIntegrationManager {
       name: this.#name,
       kind: 'homematic',
       status: this.#status,
-      interfaces: this.#interfaces?.states() ?? [],
+      interfaces: this.#interfaceStates(),
       info: {
         host: this.#connection.host,
         tls: this.#connection.tls,
-        deviceCount: this.#deviceCount,
+        deviceCount: this.#listed.size,
         namesAvailable: this.#namesAvailable,
       },
       lastCheckedAt: this.#lastCheckedAt,
@@ -262,21 +198,18 @@ export class HmIntegrationManager {
 
     this.#status = 'connecting'
     this.#error = null
-    const connection = this.#connection
-    this.#interfaces = new HmInterfaceWatch({
-      names: enabledInterfaces(connection),
-      ask: (name) => this.#askInterface(connection, name),
-      onChange: (name, link) => this.#onInterfaceChanged(name, link),
-    })
+    // Up until the library says otherwise: an interface that answers its start gets no event.
+    this.#interfaces = new Map(enabledInterfaces(this.#connection).map((name) => [name, 'up']))
 
     const facade = this.#makeFacade(this.#connection)
     this.#facade = facade
+    // Before the start: the library tells the interfaces and values it could not read while it runs.
     this.#attachListeners(facade)
 
     await facade.start()
 
     const devices = facade.devices()
-    this.#deviceCount = devices.length
+    this.#listed = new Set(devices.map((device) => device.address))
     this.#namesAvailable = devices.length === 0 || devices.some((d) => (d.name ?? '').length > 0)
     if (!this.#namesAvailable) {
       const credentialsSet = this.#connection.username.length > 0
@@ -296,13 +229,9 @@ export class HmIntegrationManager {
     }
     this.#lastCheckedAt = Date.now()
     // A start that RESOLVED is the proof of connection, and the only one on
-    // offer: `nodehomematic` publishes CONNECTED on its internal bus inside
-    // `Central.start()`, BEFORE it mounts the bridge to the public
-    // `connection` event, and exposes no getter for the current state. The
-    // live session sat on `connecting` for 18 minutes with 47 devices
-    // enumerated (2026-09-05). A later `connection` event stays the authority
-    // for every transition after this one. An interface lost while the start was
-    // still finishing was told already, and stays lost.
+    // offer: the library tells no interface that was up when it started, and
+    // the start resolves as soon as one of them answered. One that did not
+    // answer was told as a `connection` event before.
     this.#error = null
     this.#status = this.#anyInterfaceUp() ? 'connected' : 'disconnected'
     if (this.#status === 'connected') this.#onConnected(this.#id)
@@ -310,7 +239,7 @@ export class HmIntegrationManager {
     this.#onStateChanged(this.#id)
     this.#logger.info('HmIntegrationManager: facade started', {
       tags: { integrationId: this.#id },
-      meta: { host: this.#connection.host, deviceCount: this.#deviceCount },
+      meta: { host: this.#connection.host, deviceCount: this.#listed.size },
     })
   }
 
@@ -323,8 +252,8 @@ export class HmIntegrationManager {
     const facade = this.#facade
     this.#facade = null
     this.#status = 'disconnected'
-    this.#interfaces?.stop()
-    this.#interfaces = null
+    this.#interfaces = new Map()
+    this.#unconfirmed.clear()
     this.#onStateChanged(this.#id)
 
     if (facade) {
@@ -352,31 +281,18 @@ export class HmIntegrationManager {
 
   // ── Private helpers ─────────────────────────────────────────────────────
 
+  #interfaceStates(): readonly HmInterfaceState[] {
+    return [...this.#interfaces].map(([name, link]) => ({ name, link }))
+  }
+
   #anyInterfaceUp(): boolean {
-    const states = this.#interfaces?.states() ?? []
-    return states.length === 0 || states.some((state) => state.link !== 'down')
+    const links = [...this.#interfaces.values()]
+    return links.length === 0 || links.includes('up')
   }
 
   /** The interface an id stands for: its name, or the raw id when no setting names it. */
   #interfaceOf(interfaceId: string): string {
     return interfaceNameOf(interfaceId, enabledInterfaces(this.#connection)) ?? interfaceId
-  }
-
-  /** What the library never reports: an interface in doubt, one that answers again, one gone silent. */
-  #onInterfaceChanged(name: string, link: HmInterfaceLink): void {
-    this.#lastCheckedAt = Date.now()
-    this.#logger.info('HmIntegrationManager: interface checked', {
-      tags: { integrationId: this.#id },
-      meta: { interface: name, link },
-    })
-    if (!this.#anyInterfaceUp()) {
-      this.#allInterfacesDown()
-    } else if (this.#status === 'disconnected') {
-      this.#status = 'connected'
-      this.#error = null
-      this.#onConnected(this.#id)
-    }
-    this.#onStateChanged(this.#id)
   }
 
   #allInterfacesDown(): void {
@@ -386,57 +302,59 @@ export class HmIntegrationManager {
 
   /** Wire facade event listeners and collect their disposers. */
   #attachListeners(facade: HmFacadeLike): void {
-    // The `HmFacadeLike.on` callback is typed as `(arg: unknown) => void`,
-    // so each handler receives an opaque value and narrows it via runtime
-    // type guards before use. This keeps the interface structurally
-    // compatible with both the real adapter and the test fakes.
     this.#unsubs.push(
-      facade.on('connection', (arg: unknown) => {
-        // Payload shape: { interfaceId: string; state: string }
-        // The CCU state machine emits 'CONNECTED' (uppercase) for the
-        // connected state — see nodehomematic ConnectionStateMachine.
-        if (!isConnectionArg(arg)) return
-        this.#lastCheckedAt = Date.now()
-        this.#interfaces?.told(this.#interfaceOf(arg.interfaceId), arg.state === 'CONNECTED')
-        if (arg.state === 'CONNECTED') {
-          this.#status = 'connected'
-          this.#error = null
-          this.#logger.info('HmIntegrationManager: interface connected', {
-            tags: { integrationId: this.#id },
-            meta: { interfaceId: arg.interfaceId },
-          })
-          this.#onConnected(this.#id)
-          this.#onStateChanged(this.#id)
-        } else {
-          this.#logger.info('HmIntegrationManager: interface disconnected', {
-            tags: { integrationId: this.#id },
-            meta: { interfaceId: arg.interfaceId, state: arg.state },
-          })
-          // The devices learn it from the state change: those of this interface go offline, the
-          // others wait for the answer of their own.
-          if (!this.#anyInterfaceUp()) this.#allInterfacesDown()
-          this.#onStateChanged(this.#id)
-        }
+      facade.on('connection', (event) => this.#onConnection(event)),
+      facade.on('valueUnread', (event) => this.#unconfirmed.unread(event)),
+      facade.on('valueChanged', (event) => this.#unconfirmed.told(event)),
+      facade.on('deviceAdded', ({ device }) => {
+        this.#listed = new Set([...this.#listed, device])
       }),
-
-      facade.on('valueChanged', (arg: unknown) => {
-        if (!isValueArg(arg)) return
-        const [head = ''] = arg.dpId.split(':')
-        this.#interfaces?.heard(this.#interfaceOf(head))
+      facade.on('deviceRemoved', ({ device }) => {
+        this.#listed = new Set([...this.#listed].filter((address) => address !== device))
+        this.#unconfirmed.forgetDevice(device)
       }),
-
-      facade.on('error', (arg: unknown) => {
-        const msg = arg instanceof Error ? arg.message : String(arg)
-        this.#status = 'error'
-        this.#error = msg
-        this.#lastCheckedAt = Date.now()
-        this.#logger.warn('HmIntegrationManager: facade error', {
-          tags: { integrationId: this.#id },
-          meta: { error: msg },
-        })
-        this.#onStateChanged(this.#id)
-      }),
+      facade.on('error', (error) => this.#onError(error)),
     )
+  }
+
+  /**
+   * One interface was lost or is back. The library says `CONNECTED` (uppercase) only after the
+   * values of that interface were read again.
+   */
+  #onConnection({ interfaceId, state }: ConnectionEvent): void {
+    this.#lastCheckedAt = Date.now()
+    const up = state === 'CONNECTED'
+    this.#interfaces = new Map(this.#interfaces).set(
+      this.#interfaceOf(interfaceId),
+      up ? 'up' : 'down',
+    )
+    this.#logger.info(
+      up
+        ? 'HmIntegrationManager: interface connected'
+        : 'HmIntegrationManager: interface disconnected',
+      { tags: { integrationId: this.#id }, meta: { interfaceId, state } },
+    )
+    if (up) {
+      this.#status = 'connected'
+      this.#error = null
+      this.#onConnected(this.#id)
+    } else {
+      this.#unconfirmed.forgetInterface(interfaceId)
+      // The devices of this interface go offline with the state change; the others stay.
+      if (!this.#anyInterfaceUp()) this.#allInterfacesDown()
+    }
+    this.#onStateChanged(this.#id)
+  }
+
+  #onError(error: Error): void {
+    this.#status = 'error'
+    this.#error = errMsg(error)
+    this.#lastCheckedAt = Date.now()
+    this.#logger.warn('HmIntegrationManager: facade error', {
+      tags: { integrationId: this.#id },
+      meta: { error: this.#error },
+    })
+    this.#onStateChanged(this.#id)
   }
 
   /** Call and clear all disposers. */
@@ -449,33 +367,4 @@ export class HmIntegrationManager {
       }
     }
   }
-}
-
-// ---------------------------------------------------------------------------
-// Private type guards
-// ---------------------------------------------------------------------------
-
-/** Payload shape for the facade's 'connection' event. */
-interface ConnectionArg {
-  readonly interfaceId: string
-  readonly state: string
-}
-
-/** The part of a `valueChanged` payload that names its interface: `<central>-<interface>:…`. */
-interface ValueArg {
-  readonly dpId: string
-}
-
-function isValueArg(arg: unknown): arg is ValueArg {
-  return typeof arg === 'object' && arg !== null && 'dpId' in arg && typeof arg.dpId === 'string'
-}
-
-function isConnectionArg(arg: unknown): arg is ConnectionArg {
-  return (
-    typeof arg === 'object' &&
-    arg !== null &&
-    'interfaceId' in arg &&
-    'state' in arg &&
-    typeof (arg as Record<string, unknown>)['state'] === 'string'
-  )
 }

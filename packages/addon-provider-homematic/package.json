@@ -111,7 +111,7 @@
     "dev:page": "vite -c vite.page.config.ts"
   },
   "dependencies": {
-    "nodehomematic": "^0.11.1"
+    "nodehomematic": "^0.12.0"
   },
   "peerDependencies": {
     "@dominevo/types": "*",

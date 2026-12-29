@@ -62,6 +62,7 @@ function makeFake(opts: ManagerFactoryOptions, failStarts: { left: number }): Fa
       return null
     },
     getConnection: () => connection,
+    isUnconfirmed: () => false,
     getInfo: () => ({
       id: opts.id,
       name: opts.name,
@@ -280,6 +281,7 @@ describe('start retry schedule', () => {
               failStart = reject
             }),
           getConnection: fake.getConnection,
+          isUnconfirmed: fake.isUnconfirmed,
           getInfo: fake.getInfo,
           facade: null,
         }

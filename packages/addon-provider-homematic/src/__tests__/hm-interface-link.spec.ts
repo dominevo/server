@@ -7,7 +7,6 @@ import { homematicFacades } from '../homematic-facade-resolver.js'
 import { deviceLink } from '../homematic-interface-link.js'
 import { INTEGRATION_ID, valueEvent } from './hm-container-fold-harness.js'
 import {
-  type Built,
   batteryChild,
   batteryDevice,
   expectConfirmed,
@@ -18,14 +17,7 @@ import {
   source,
   WIRED,
 } from './hm-interface-fixtures.js'
-import { runLibraryChecks } from './hm-library-checks.js'
 import { last, openSession } from './hm-session-harness.js'
-
-/** The library asks them in this order. */
-const ORDER = [RADIO, GROUPS, WIRED]
-const SECOND = 1_000
-/** Long enough for an interface that answers to say so. */
-const ANSWER = 10
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -63,13 +55,6 @@ async function house(unreachable = false) {
     nowhere: nowhere.device.online,
   })
   const session_ = () => homematicFacades.getSession(INTEGRATION_ID)?.getInfo().status
-  const cutAll = (): void => ORDER.forEach((name) => session.away.add(name))
-  /** Whether a device was ever shown offline, from now on. */
-  const offlineShown = (built: Built): boolean[] => {
-    const shown: boolean[] = []
-    built.h.runtime().subscribe(() => void shown.push(!built.device.online))
-    return shown
-  }
   return {
     session,
     radio,
@@ -77,8 +62,6 @@ async function house(unreachable = false) {
     group,
     nowhere,
     online,
-    cutAll,
-    offlineShown,
     status: session_,
   }
 }
@@ -155,112 +138,24 @@ describe('each device follows its own interface', () => {
   })
 })
 
-describe('an outage as the library tells it: one interface at a time', () => {
-  it('a short cut of everything: the others are not vouched for, then confirmed', async () => {
+describe('one mechanism: the library recovers each interface and says so', () => {
+  it('one interface down casts no doubt on the others, and nothing else asks the CCU', async () => {
     const h = await house()
-    runLibraryChecks(h.session, ORDER)
-    h.cutAll()
-    const shown = [h.offlineShown(h.wired), h.offlineShown(h.group)]
-    await vi.advanceTimersByTimeAsync(15 * SECOND)
-    expect(h.radio.device.online).toBe(false)
-    expectNotKnown(h.wired)
-    expectNotKnown(h.group)
-    await vi.advanceTimersByTimeAsync(5 * SECOND)
-    h.session.away.clear()
-    await vi.advanceTimersByTimeAsync(20 * SECOND)
-    // The library has reported nothing of these two, and never will.
-    expectConfirmed(h.wired)
-    expectConfirmed(h.group)
-    expect(h.radio.device.online).toBe(false)
-    await vi.advanceTimersByTimeAsync(60 * SECOND)
-    expectConfirmed(h.radio)
-    expect(shown.flat()).not.toContain(true)
-  })
-
-  it('a long cut of everything: offline, the integration too; each comes back by itself', async () => {
-    const h = await house()
-    runLibraryChecks(h.session, ORDER)
-    h.cutAll()
-    await vi.advanceTimersByTimeAsync(120 * SECOND)
-    expect(h.online()).toEqual({ radio: false, wired: false, group: false, nowhere: false })
-    expect(h.status()).toBe('disconnected')
-    await vi.advanceTimersByTimeAsync(480 * SECOND)
-    expect(h.online()).toEqual({ radio: false, wired: false, group: false, nowhere: false })
-    h.session.away.clear()
-    await vi.advanceTimersByTimeAsync(15 * SECOND)
-    // The library, which gave the first one up, is at the second by now: those two are its own.
-    expect(h.online()).toMatchObject({ radio: false, wired: true, nowhere: false })
-    expect(h.status()).toBe('connected')
-    expectConfirmed(h.wired)
-    await vi.advanceTimersByTimeAsync(180 * SECOND)
-    expectConfirmed(h.radio)
-    expectConfirmed(h.group)
-    expectConfirmed(h.nowhere)
-  })
-
-  it('only the first is away: the others are confirmed at once and stay so', async () => {
-    const h = await house()
-    h.session.away.add(RADIO)
     h.session.tell(RADIO, 'RECONNECTING')
-    expectNotKnown(h.wired)
-    await vi.advanceTimersByTimeAsync(ANSWER)
     expectConfirmed(h.wired)
     expectConfirmed(h.group)
-    const shown = h.offlineShown(h.wired)
-    await vi.advanceTimersByTimeAsync(600 * SECOND)
+    expect(vi.getTimerCount()).toBe(0)
+    h.session.tell(RADIO, 'FAILED')
+    await vi.advanceTimersByTimeAsync(600_000)
     expectConfirmed(h.wired)
-    expect(shown).not.toContain(true)
+    expectConfirmed(h.group)
     expect(h.radio.device.online).toBe(false)
   })
 
-  it('one that goes away while the library waits for the first is noticed', async () => {
-    const h = await house()
-    h.session.away.add(RADIO)
-    runLibraryChecks(h.session, ORDER)
-    await vi.advanceTimersByTimeAsync(20 * SECOND)
-    expectConfirmed(h.wired)
-    h.session.away.add(WIRED)
-    await vi.advanceTimersByTimeAsync(20 * SECOND)
-    expectNotKnown(h.wired)
-    expectConfirmed(h.group)
-  })
-
-  it('a push proves its own interface, not another one', async () => {
-    const h = await house()
-    h.cutAll()
-    h.session.tell(RADIO, 'RECONNECTING')
-    last(h.session).emit({
-      ...valueEvent(`${ON_WIRE}:0`, 'LOW_BAT', true),
-      dpId: `central-bidcos-wired:${ON_WIRE}:0:values:low_bat`.toLowerCase(),
-      device: ON_WIRE,
-    })
-    expectConfirmed(h.wired)
-    expectNotKnown(h.group)
-  })
-
-  it('a device the CCU cannot reach stays offline while its interface is in doubt', async () => {
+  it('a device the CCU cannot reach stays offline when another interface comes and goes', async () => {
     const h = await house(true)
+    for (const state of ['RECONNECTING', 'CONNECTED'] as const) h.session.tell(RADIO, state)
     expect(h.wired.device.online).toBe(false)
-    const shown = h.offlineShown(h.wired)
-    h.session.tell(RADIO, 'RECONNECTING')
-    await vi.advanceTimersByTimeAsync(60 * SECOND)
-    expect(h.wired.device.online).toBe(false)
-    expect(shown).not.toContain(false)
-  })
-
-  it('nobody asks any more once every interface is back, or the session ended', async () => {
-    const h = await house()
-    expect(vi.getTimerCount()).toBe(0)
-    h.session.tell(RADIO, 'RECONNECTING')
-    await vi.advanceTimersByTimeAsync(ANSWER)
-    expect(vi.getTimerCount()).toBe(1)
-    h.session.tell(RADIO, 'CONNECTED')
-    await vi.advanceTimersByTimeAsync(30 * SECOND)
-    expect(vi.getTimerCount()).toBe(0)
-    h.session.tell(RADIO, 'RECONNECTING')
-    await vi.advanceTimersByTimeAsync(ANSWER)
-    await h.session.registry.shutdown()
-    expect(vi.getTimerCount()).toBe(0)
   })
 })
 

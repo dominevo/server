@@ -228,10 +228,15 @@ export function mapFirmwareUpdate(
   }
 }
 
+/** The data point the device's reachability is read from, if it has one. */
+export function reachabilityPoint(device: Pick<HmDevice, 'channels'>): HmDataPoint | undefined {
+  const channel = findMaintenanceChannel(device)
+  return channel === undefined ? undefined : findParam(channel, REACHABILITY_PARAM)
+}
+
 /** Read the device's reachability from its MAINTENANCE channel. */
 export function readReachability(device: Pick<HmDevice, 'channels'>): HmReachability {
-  const channel = findMaintenanceChannel(device)
-  const point = channel === undefined ? undefined : findParam(channel, REACHABILITY_PARAM)
+  const point = reachabilityPoint(device)
   if (point === undefined) return 'not-reported'
   if (point.value === null) return 'not-read'
   return point.value ? 'unreachable' : 'reachable'

@@ -1,8 +1,9 @@
 import type { DeviceStatus, IDeviceRuntimeState, IScopedLogger } from '@dominevo/types'
-import type { HmDevice, Homematic, ValueChangedEvent } from 'nodehomematic'
+import type { HmDevice, Homematic, ValueChangedEvent, ValueUnreadEvent } from 'nodehomematic'
 import {
   type HmReachability,
   REACHABILITY_PARAM,
+  reachabilityPoint,
   readReachability,
 } from '../homematic-diagnostics-mapping.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
@@ -18,26 +19,26 @@ export interface HmReachOwner {
 
 /**
  * `not-listed`: the CCU is connected and does not know the device. `interface-down`: the CCU lost
- * the interface the device is on, so what it last said of the device is old.
- * `interface-unconfirmed`: another interface was lost and this one has not answered since.
+ * the interface the device is on, so what it last said of the device is old. `not-read`: a value
+ * that has to be known is not, or nobody can say whether it is still true.
  */
-type HmReachReading = HmReachability | 'not-listed' | 'interface-down' | 'interface-unconfirmed'
+type HmReachReading = HmReachability | 'not-listed' | 'interface-down'
 
-/** Readings that confirm nothing and deny nothing. */
-const PRESUMED: ReadonlySet<HmReachReading> = new Set(['not-read', 'interface-unconfirmed'])
+/** A value of the device, as an event tells it; `null` when it is no longer known. */
+export type HmValueNews = Pick<ValueChangedEvent, 'channel' | 'parameter' | 'value'>
 
 /** The state the owner shows, as the library holds it; an owner without one has none. */
 export interface HmStateReading {
-  /** The library lists the state of the owner on this device but holds no reading of it. */
+  /** The library lists the state of the owner on this device but nobody can vouch for a reading. */
   stateUnread(device: HmDevice): boolean
-  /** The CCU just told that it does not know the state. */
-  saysUnknown(event: ValueChangedEvent): boolean
+  /** This news says that the state is not known. */
+  saysUnknown(news: HmValueNews): boolean
 }
 
 /**
  * The ONE place that decides whether a Homematic device answers: the interface of the CCU it is on
- * is connected AND the CCU can reach the device. The container, a folded device and every child own one, so they cannot
- * disagree (planning#1717).
+ * is connected AND the CCU can reach the device. The container, a folded device and every child own
+ * one, so they cannot disagree (planning#1717).
  *
  * The owner passes every `markOnline(true)` through {@link verdict}, so the sweep of a CCU that
  * came back cannot revive a device out of reach. Only `device-status` is written: the last state a
@@ -54,8 +55,8 @@ export class HmReachWatch {
     private readonly owner: HmReachOwner,
     private readonly address: string,
     private readonly integrationId: string | undefined,
-    /** Every value event of the device, for an owner that reads its other flags too. */
-    private readonly onDeviceEvent: (event: ValueChangedEvent) => void = () => undefined,
+    /** Every value of the device, for an owner that reads its other flags too. */
+    private readonly onDeviceEvent: (news: HmValueNews) => void = () => undefined,
     private readonly state: HmStateReading | null = null,
   ) {}
 
@@ -87,13 +88,8 @@ export class HmReachWatch {
       this.log(reading, 'homematic device: offline, the CCU cannot reach it')
       return false
     }
-    if (PRESUMED.has(reading)) {
-      this.log(
-        reading,
-        reading === 'not-read'
-          ? 'homematic device: online not confirmed, reachability or state not read'
-          : 'homematic device: online not confirmed, its CCU interface has not answered yet',
-      )
+    if (reading === 'not-read') {
+      this.log(reading, 'homematic device: online not confirmed, reachability or state not read')
       this.presume()
       return null
     }
@@ -103,8 +99,8 @@ export class HmReachWatch {
 
   private refresh(): void {
     this.bind()
-    // An interface that is down or in doubt concerns its devices whatever the session says.
-    if (this.sessionStatus() === 'connected' || this.reading().startsWith('interface-')) {
+    // An interface that is down concerns its devices whatever the session says.
+    if (this.sessionStatus() === 'connected' || this.reading() === 'interface-down') {
       this.owner.markOnline(true)
     }
   }
@@ -117,6 +113,7 @@ export class HmReachWatch {
     this.facade = facade
     this.facadeUnsubs = [
       facade.on('valueChanged', (event) => this.onValue(event)),
+      facade.on('valueUnread', (event) => this.onUnread(event)),
       facade.on('deviceAdded', (event) => this.onListed(event.device)),
       facade.on('deviceUpdated', (event) => this.onListed(event.device)),
     ]
@@ -131,9 +128,18 @@ export class HmReachWatch {
   private onValue(event: ValueChangedEvent): void {
     if (event.device !== this.address) return
     this.onDeviceEvent(event)
-    const awaited = this.lastLogged !== null && PRESUMED.has(this.lastLogged)
+    const awaited = this.lastLogged === 'not-read'
     const reachability = event.parameter.toUpperCase() === REACHABILITY_PARAM
     if (awaited || reachability || this.state?.saysUnknown(event) === true) this.readAgain()
+  }
+
+  /** A value is no longer known, or kept without anybody knowing whether it is still true. */
+  private onUnread(event: ValueUnreadEvent): void {
+    if (event.device !== this.address) return
+    const news: HmValueNews = { channel: event.channel, parameter: event.parameter, value: null }
+    this.onDeviceEvent(news)
+    const reachability = event.parameter.toUpperCase() === REACHABILITY_PARAM
+    if (reachability || this.state?.saysUnknown(news) === true) this.readAgain()
   }
 
   /** The library lists the device anew: it may have been missing when the CCU connected. */
@@ -167,7 +173,10 @@ export class HmReachWatch {
     if (link === 'down') return 'interface-down'
     const reachability = readReachability(device)
     if (reachability === 'unreachable') return reachability
-    if (link === 'unconfirmed') return 'interface-unconfirmed'
+    const point = reachabilityPoint(device)
+    if (point !== undefined && homematicFacades.isUnconfirmed(this.integrationId, point.id)) {
+      return 'not-read'
+    }
     return this.state?.stateUnread(device) === true ? 'not-read' : reachability
   }
 

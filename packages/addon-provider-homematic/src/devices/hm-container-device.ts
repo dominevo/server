@@ -7,11 +7,12 @@ import {
   type DeviceContext,
   DeviceFeature,
   DeviceType,
+  type ErrorStatus,
   errMsg,
   resyncCapability,
   resyncThroughAdoption,
 } from '@dominevo/types'
-import type { HmDevice, HmValue, Homematic, ValueChangedEvent } from 'nodehomematic'
+import type { HmDevice, HmValue, Homematic } from 'nodehomematic'
 import { z } from 'zod'
 import { acknowledgeDeviceMessages } from '../ccu/ccu-fault-writes.js'
 import { mapMaintenanceChannel } from '../homematic-diagnostics-mapping.js'
@@ -40,7 +41,8 @@ import { deriveHmEntitySpecs, type HmEntitySpec } from './hm-entity-spec.js'
 import { publishKeyLinkStates, storedKeyLinkStates } from './hm-key-link-states.js'
 import { hmName } from './hm-name.js'
 import { hmPrimaryChildKeys, preferenceToStamp } from './hm-primary-child.js'
-import { HmReachWatch } from './hm-reach-watch.js'
+import { type HmValueNews, HmReachWatch } from './hm-reach-watch.js'
+import { deviceStateReading } from './hm-sabotage-reading.js'
 import { HmValueFeed } from './hm-value-feed.js'
 
 /**
@@ -172,8 +174,8 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       this,
       this.address,
       this.integrationId,
-      (event) => this.onMaintenanceEvent(event),
-      this.actuatorFeed,
+      (news) => this.onMaintenanceEvent(news),
+      deviceStateReading(this.integrationId, this.actuatorFeed),
     )
     // A device the CCU does not list (or not yet) is offline; any other keeps the seed, which
     // `reach` confirms or not once the device is active.
@@ -228,7 +230,10 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       return
     }
     this.maintenanceChannel = channel.address
-    for (const dp of channel.dataPoints) this.maintenanceValues.set(dp.parameter, dp.value)
+    for (const dp of channel.dataPoints) {
+      const known = !homematicFacades.isUnconfirmed(this.integrationId, dp.id)
+      this.maintenanceValues.set(dp.parameter, known ? dp.value : null)
+    }
     this.declareFaultTypes(maintenanceFaultTypes())
     this.registerErrorCap()
     this.publishFaults()
@@ -247,7 +252,7 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       throw new Error(`Homematic CCU not connected (integration ${this.integrationId})`)
     }
     const now = Date.now()
-    const active = deviceFaultReading(this.maintenanceValues, now).faults ?? []
+    const active = this.faultReading(now).faults ?? []
     if (!active.some((fault) => fault.code === faultCode)) return { outcome: 'not-active' }
     const result = await acknowledgeDeviceMessages(facade, this.address, faultCode)
     for (const failure of result.failures) {
@@ -275,7 +280,8 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     return { outcome: 'acknowledged' }
   }
 
-  private onMaintenanceEvent(event: ValueChangedEvent): void {
+  /** A flag that is no longer known keeps the fault it raised ({@link deviceFaultReading}). */
+  private onMaintenanceEvent(event: HmValueNews): void {
     if (this.maintenanceChannel === null || event.channel !== this.maintenanceChannel) return
     this.maintenanceValues.set(event.parameter.toUpperCase(), event.value)
     this.publishFaults()
@@ -295,9 +301,14 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     })
   }
 
+  private faultReading(now: number): ErrorStatus {
+    const shown = this.runtimeState.getCapState<ErrorStatus>('error')
+    return deviceFaultReading(this.maintenanceValues, now, shown?.faults)
+  }
+
   private publishFaults(): void {
     this.logBatteryFaultDropped()
-    const reading = deviceFaultReading(this.maintenanceValues, Date.now())
+    const reading = this.faultReading(Date.now())
     this.publishError(reading).catch((err: unknown) => {
       this.ctx.logger.warn('HmContainerDevice: could not publish the device fault', {
         tags: { deviceId: this.id },

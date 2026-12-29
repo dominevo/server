@@ -7,6 +7,7 @@ import {
 } from '@dominevo/types'
 import type { HmChannel, HmDevice } from 'nodehomematic'
 import { isBatteryOperatedDevice } from '../homematic-diagnostics-mapping.js'
+import { dropReading } from './hm-forget-reading.js'
 
 /**
  * The `battery` cap on a FUNCTIONAL Homematic child (a sensor or an actuator),
@@ -83,13 +84,17 @@ export function registerChildBatteryCap(
   return true
 }
 
-/** Fold one maintenance datapoint into the child's battery slice. */
+/**
+ * Fold one maintenance datapoint into the child's battery slice. `null` is a value that is no
+ * longer known: what the slice says of it goes, and nothing is written before a first reading.
+ */
 export function decodeBatteryPush(
   runtimeState: IDeviceRuntimeState,
   parameter: string,
   value: unknown,
   now: number,
 ): void {
+  if (value === null) return forgetBattery(runtimeState, parameter)
   const prev = runtimeState.getCapState<BatteryStatus>('battery') ?? COLD_BATTERY
   if (parameter === LOW_BAT && typeof value === 'boolean') {
     runtimeState.setCapState('battery', {
@@ -104,4 +109,11 @@ export function decodeBatteryPush(
   if (parameter === OPERATING_VOLTAGE && typeof value === 'number') {
     runtimeState.setCapState('battery', { ...prev, voltage: value, binary: true, lastUpdated: now })
   }
+}
+
+function forgetBattery(runtimeState: IDeviceRuntimeState, parameter: string): void {
+  if (parameter === OPERATING_VOLTAGE) return dropReading(runtimeState, 'battery', 'voltage')
+  const known = runtimeState.getCapState<BatteryStatus>('battery')
+  if (parameter !== LOW_BAT || known === undefined || known.level === null) return
+  runtimeState.setCapState('battery', { ...known, level: null, charging: 'unknown' })
 }

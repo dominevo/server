@@ -97,6 +97,7 @@ function connect(): void {
   homematicFacades.setSession(INT, {
     getInfo: () => ({ status: 'connected' }),
     getConnection: () => ({ host: '192.168.10.40', tls: false }),
+    isUnconfirmed: () => false,
   } as unknown as Parameters<typeof homematicFacades.setSession>[1])
 }
 

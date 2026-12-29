@@ -332,22 +332,31 @@ export function maintenanceFaultReading(
  * The reading the device's `error` cap publishes: `maintenanceFaultReading`
  * without the battery flags. A battery flag still counts as a known flag, so a
  * low-battery fault raised earlier is cleared by the next publish.
+ *
+ * `raised` is what the cap shows now: a flag that is no longer known (`null`)
+ * keeps its fault, which only a flag that reads off may clear.
  */
-export function deviceFaultReading(values: ReadonlyMap<string, HmValue>, now: number): ErrorStatus {
-  return readMaintenance(values, now, BATTERY_FAULT_KEYS)
+export function deviceFaultReading(
+  values: ReadonlyMap<string, HmValue>,
+  now: number,
+  raised: readonly DeviceFault[] = [],
+): ErrorStatus {
+  return readMaintenance(values, now, BATTERY_FAULT_KEYS, raised)
 }
 
 function readMaintenance(
   values: ReadonlyMap<string, HmValue>,
   now: number,
   omit: ReadonlySet<string>,
+  raised: readonly DeviceFault[] = [],
 ): ErrorStatus {
   const faults: DeviceFault[] = []
   let known = 0
   for (const [param, value] of values) {
-    const rule = maintenanceRuleOf(param, value)
+    const kept = value === null && raised.some((fault) => fault.code === param.toUpperCase())
+    const rule = maintenanceRuleOf(param, kept ? true : value)
     if (rule === null) continue
-    const on = truthy(value)
+    const on = kept || truthy(value)
     if (on === null) continue
     known += 1
     if (on && !omit.has(rule.key)) faults.push(toFault(rule))

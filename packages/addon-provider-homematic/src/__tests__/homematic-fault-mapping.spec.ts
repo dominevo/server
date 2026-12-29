@@ -159,6 +159,32 @@ describe('deviceFaultReading', () => {
   })
 })
 
+describe('deviceFaultReading, a flag that is no longer known', () => {
+  const raised = (param: string) =>
+    deviceFaultReading(new Map<string, HmValue>([[param, true]]), NOW)
+
+  it.each(['UNREACH', 'ERROR_SABOTAGE'])('%s keeps its fault, and only its own', (param) => {
+    const now = new Map<string, HmValue>([
+      [param, null],
+      ['DUTY_CYCLE', false],
+    ])
+    const kept = deviceFaultReading(now, NOW, raised(param).faults)
+    expect(kept).toMatchObject({ active: true, code: param })
+    expect(deviceFaultReading(now, NOW, raised('CONFIG_PENDING').faults).active).toBe(false)
+    expect(deviceFaultReading(now, NOW).active).toBe(false)
+  })
+
+  it('a flag that is off clears the fault', () => {
+    const off = new Map<string, HmValue>([['ERROR_SABOTAGE', false]])
+    expect(deviceFaultReading(off, NOW, raised('ERROR_SABOTAGE').faults).active).toBe(false)
+  })
+
+  it('no fault is kept for a number that is no fault', () => {
+    const code = new Map<string, HmValue>([['ERROR_CODE', null]])
+    expect(deviceFaultReading(code, NOW, raised('UNREACH').faults).active).toBeNull()
+  })
+})
+
 describe('the declared fault catalogs', () => {
   it('the gateway catalog lists every WatchDog code with its words', () => {
     const types = watchdogFaultTypes()

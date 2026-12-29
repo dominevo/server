@@ -15,6 +15,7 @@ import {
 import type { HmValue, ValueChangedEvent } from 'nodehomematic'
 import { HmChildDevice, hmChildSchema } from './hm-child-device.js'
 import { changeStamp, type HmValueOrigin } from './hm-change-stamp.js'
+import { blankReading } from './hm-forget-reading.js'
 
 /**
  * Diagnostic child config. `capabilities` carries exactly one diagnostic cap
@@ -112,6 +113,10 @@ export class HmDiagnosticDevice extends HmChildDevice<typeof hmDiagnosticSchema>
       const lastChangedAt = changeStamp(origin, now, prev.lastChangedAt, prev.on === value)
       this.runtimeState.setCapState('binary', { on: value, lastChangedAt })
       return
+    }
+    if (value === null) {
+      const field = this.capName === 'temperature-sensor' ? 'temperature' : 'value'
+      return blankReading(this.runtimeState, this.capName, field)
     }
     if (typeof value !== 'number') return
     const stored = this.toBase(value)

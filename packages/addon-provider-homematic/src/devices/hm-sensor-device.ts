@@ -22,6 +22,7 @@ import {
 import { COLD_MOTION } from './hm-cold-start.js'
 import { HM_BATTERY_CAP, decodeBatteryPush, registerChildBatteryCap } from './hm-battery.js'
 import { changeStamp, type HmValueOrigin } from './hm-change-stamp.js'
+import { blankReading, dropReading } from './hm-forget-reading.js'
 
 /** Sensor child config: the source channel + the cap(s) it registers. */
 export const hmSensorSchema = hmChildSchema.extend({
@@ -33,6 +34,21 @@ export const hmSensorSchema = hmChildSchema.extend({
   /** The one-time ambient-monitor role decision was taken for this device. */
   ambientRoleReviewed: z.boolean().optional(),
 })
+
+/** The measurements a sensor shows, by CCU parameter: the cap, and the field of its slice. */
+const MEASUREMENTS: ReadonlyMap<string, readonly [cap: string, field: string]> = new Map([
+  ['ACTUAL_TEMPERATURE', ['temperature-sensor', 'temperature']],
+  ['HUMIDITY', ['humidity-sensor', 'humidity']],
+  ['ILLUMINATION', ['ambient-light-sensor', 'illuminance']],
+])
+
+/** The same for the energy meter, whose slice leaves out a field it has no value for. */
+const POWER_FIELDS: ReadonlyMap<string, string> = new Map([
+  ['POWER', 'power'],
+  ['ENERGY_COUNTER', 'energy'],
+  ['VOLTAGE', 'voltage'],
+  ['CURRENT', 'current'],
+])
 
 export type HmSensorConfig = z.infer<typeof hmSensorSchema>
 
@@ -170,7 +186,20 @@ export class HmSensorDevice extends HmChildDevice<typeof hmSensorSchema> {
     this.decodeSensorPush(parameter, value, now)
   }
 
-  private decodeSensorPush(parameter: string, value: unknown, now: number): void {
+  /** The measurement is no longer known, so the last one is not shown as the present one. */
+  private forgetMeasurement(parameter: string): void {
+    const [cap, field] = MEASUREMENTS.get(parameter) ?? []
+    if (cap !== undefined && field !== undefined && this.caps.has(cap)) {
+      blankReading(this.runtimeState, cap, field)
+    }
+    const powerField = POWER_FIELDS.get(parameter)
+    if (powerField !== undefined && this.caps.has('power-meter')) {
+      dropReading(this.runtimeState, 'power-meter', powerField)
+    }
+  }
+
+  private decodeSensorPush(parameter: string, value: HmValue, now: number): void {
+    if (value === null) return this.forgetMeasurement(parameter)
     if (typeof value !== 'number') return
     if (this.caps.has('temperature-sensor') && parameter === 'ACTUAL_TEMPERATURE') {
       this.runtimeState.setCapState('temperature-sensor', {

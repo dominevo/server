@@ -98,6 +98,9 @@ async function callCap(
 class FakeSession {
   status: HmSessionStatus = 'connected'
   constructor(private readonly connection: Pick<HomematicConfig, 'host' | 'tls'>) {}
+  isUnconfirmed(): boolean {
+    return false
+  }
   getConnection(): HomematicConfig {
     return {
       host: this.connection.host,

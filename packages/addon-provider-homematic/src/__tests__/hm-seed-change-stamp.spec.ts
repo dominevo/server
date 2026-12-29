@@ -28,7 +28,10 @@ const CHANNEL = `${ADDRESS}:1`
 const DEVICE_ID = 4201
 const LIVE_TS = 1_790_000_000_000
 
-type Handler = (event: ValueChangedEvent) => void
+type Handler = (payload: unknown) => void
+
+/** The interface is back and its values were read again. */
+const BACK = { interfaceId: 'central-HmIP-RF', state: 'CONNECTED' }
 
 interface InfoRecord {
   readonly message: string
@@ -140,8 +143,8 @@ interface FacadeHandle {
 function makeFacade(initial: HmValue): FacadeHandle {
   let cached: HmValue = initial
   const handlers = new Map<string, Handler[]>()
-  const fire = (name: string, event: ValueChangedEvent): void => {
-    for (const handler of handlers.get(name) ?? []) handler(event)
+  const fire = (name: string, payload: unknown): void => {
+    for (const handler of handlers.get(name) ?? []) handler(payload)
   }
   const snapshot = (): HmDevice => {
     const device = {
@@ -204,7 +207,7 @@ function makeFacade(initial: HmValue): FacadeHandle {
       cached = value
       fire('valueChanged', event(value, ts))
     },
-    reconnect: () => fire('connection', event(cached, 0)),
+    reconnect: () => fire('connection', BACK),
   }
 }
 
@@ -290,8 +293,8 @@ function makeLinkFacade(spec: SeedDatapointSpec): LinkFacade {
       }
       const changed = value !== current
       current = value
-      for (const name of changed ? ['valueChanged', 'connection'] : ['connection'])
-        for (const handler of handlers.get(name) ?? []) handler(event)
+      if (changed) for (const handler of handlers.get('valueChanged') ?? []) handler(event)
+      for (const handler of handlers.get('connection') ?? []) handler(BACK)
     },
   }
 }

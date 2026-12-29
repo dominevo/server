@@ -122,19 +122,22 @@ describe('RadioActivityTracker', () => {
     const tracker = new RadioActivityTracker(START)
     const listeners: Array<(payload: ValueChangedEvent) => void> = []
     attachRadioActivity({ on: (_event, listener) => (listeners.push(listener), () => {}) }, tracker)
-    const emit = (ts: number): void =>
+    const emit = (ts: number, value: boolean | null = true): void =>
       listeners.forEach((listener) =>
         listener({
           dpId: eventId(hmip(1)),
           device: hmip(1),
           channel: `${hmip(1)}:1`,
           parameter: 'STATE',
-          value: true,
+          value,
           prevValue: false,
           ts,
         }),
       )
     emit(NOW - 20 * MIN)
+    expect(tracker.reading(hmipDevices, NOW).active).toBe(true)
+    // The library forgot a value: the radio said nothing.
+    emit(NOW - 2 * MIN, null)
     expect(tracker.reading(hmipDevices, NOW).active).toBe(true)
     emit(NOW - MIN)
     expect(tracker.reading(hmipDevices, NOW).active).toBe(false)

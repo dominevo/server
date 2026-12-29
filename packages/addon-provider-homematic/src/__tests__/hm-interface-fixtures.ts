@@ -17,6 +17,7 @@ import {
   kindFixture,
   makeDeviceCtx,
   makeFacade,
+  valueEvent,
 } from './hm-container-fold-harness.js'
 import { CENTRAL, type Session } from './hm-session-harness.js'
 import { hmDataPoint, hmDevice } from './hm-test-fixtures.js'
@@ -117,9 +118,8 @@ export function doorLock(value: HmValue): HmDevice {
 
 /** A library that lists these devices. */
 export function listing(devices: readonly HmDevice[]): FacadeHandle {
-  const [first] = devices
-  if (first === undefined) throw new Error('no device')
-  const handle = makeFacade(first, kindFixture('lock').entities)
+  const { device, entities } = kindFixture('lock')
+  const handle = makeFacade(device, entities)
   handle.list(devices)
   return handle
 }
@@ -220,3 +220,72 @@ export function shownAsFresh(built: Built, cap: string, field: string): unknown[
   })
   return shown
 }
+
+/** Every state a wrong "still so" would be dangerous for, before and after it changed unseen. */
+export const STATES = [
+  {
+    name: 'lock child',
+    build: lockChild,
+    cap: 'lock-control',
+    field: 'state',
+    old: 'locked',
+    now: 'unlocked',
+    before: doorLock('LOCKED'),
+    after: doorLock('UNLOCKED'),
+    unread: doorLock(null),
+    news: valueEvent(ACTUATOR_CHANNEL, 'LOCK_STATE', 'UNLOCKED'),
+    lost: valueEvent(ACTUATOR_CHANNEL, 'LOCK_STATE', 'UNKNOWN'),
+  },
+  {
+    name: 'folded lock',
+    build: foldedLock,
+    cap: 'lock-control',
+    field: 'state',
+    old: 'locked',
+    now: 'unlocked',
+    before: doorLock('LOCKED'),
+    after: doorLock('UNLOCKED'),
+    unread: doorLock(null),
+    news: valueEvent(ACTUATOR_CHANNEL, 'LOCK_STATE', 'UNLOCKED'),
+    lost: valueEvent(ACTUATOR_CHANNEL, 'LOCK_STATE', 'UNKNOWN'),
+  },
+  {
+    name: 'low battery',
+    build: () => batteryChild(ADDRESS),
+    cap: 'binary',
+    field: 'on',
+    old: false,
+    now: true,
+    before: batteryDevice(ADDRESS, RADIO, false),
+    after: batteryDevice(ADDRESS, RADIO, true),
+    unread: batteryDevice(ADDRESS, RADIO, null),
+    news: valueEvent(`${ADDRESS}:0`, 'LOW_BAT', true),
+    lost: valueEvent(`${ADDRESS}:0`, 'LOW_BAT', null),
+  },
+  {
+    name: 'motion',
+    build: motionChild,
+    cap: 'motion',
+    field: 'detected',
+    old: false,
+    now: true,
+    before: motionDevice(false),
+    after: motionDevice(true),
+    unread: motionDevice(null),
+    news: valueEvent(`${ADDRESS}:1`, 'MOTION', true),
+    lost: valueEvent(`${ADDRESS}:1`, 'MOTION', null),
+  },
+  {
+    name: 'classic lock',
+    build: lockChild,
+    cap: 'lock-control',
+    field: 'state',
+    old: 'locked',
+    now: 'unlocked',
+    before: classicLock(false),
+    after: classicLock(true),
+    unread: classicLock(null),
+    news: valueEvent(ACTUATOR_CHANNEL, 'STATE', true),
+    lost: valueEvent(ACTUATOR_CHANNEL, 'STATE', null),
+  },
+] as const

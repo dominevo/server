@@ -222,10 +222,10 @@ export class HmEventEmitterDevice extends HmChildDevice<typeof hmEventEmitterSch
     const isPress = HM_KEY_PRESS_SET.has(parameter)
     const isKey = isPress || this.keyChannelAddresses().has(channel)
     if (!isKey) return
-    // A press is the datapoint asserting; the matching reset (value false) is
-    // not a new press. One debug line per received PRESS_*. A key-channel
+    // A press is the datapoint asserting; the matching reset (value false) and a
+    // value that is no longer known (null) are not a new press. One debug line per received PRESS_*. A key-channel
     // value that decodes to nothing is logged too (D391).
-    const accepted = isPress && !(typeof value === 'boolean' && value === false)
+    const accepted = isPress && value !== null && value !== false
     if (!accepted) {
       this.ctx.logger.debug('Homematic key channel value changed but decoded to no press', {
         tags: { deviceId: this.ctx.id },

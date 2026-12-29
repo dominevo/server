@@ -1,10 +1,6 @@
 import { Homematic } from 'nodehomematic'
 import { errMsg, type IScopedLogger } from '@dominevo/types'
-import {
-  HmIntegrationManager,
-  wrapFacade,
-  type HmSessionInfo,
-} from './homematic-integration-manager.js'
+import { HmIntegrationManager, type HmSessionInfo } from './homematic-integration-manager.js'
 import { sameConnection, toHomematicOptions, type HomematicConfig } from './config.js'
 import { homematicFacades } from './homematic-facade-resolver.js'
 import { disposeCcuCallLimiter } from './hm-ccu-call-limiter.js'
@@ -16,7 +12,14 @@ import { attachRadioActivity, RadioActivityTracker } from './homematic-radio-sil
  */
 export type ManagerLike = Pick<
   HmIntegrationManager,
-  'start' | 'stop' | 'applyConnection' | 'devices' | 'facade' | 'getInfo' | 'getConnection'
+  | 'start'
+  | 'stop'
+  | 'applyConnection'
+  | 'devices'
+  | 'facade'
+  | 'getInfo'
+  | 'getConnection'
+  | 'isUnconfirmed'
 >
 
 /** Options the registry hands to a manager factory. */
@@ -117,7 +120,7 @@ export class HmClientRegistry {
         const tracker = new RadioActivityTracker(Date.now())
         homematicFacades.setRadioActivity(opts.id, tracker)
         attachRadioActivity(raw, tracker)
-        return wrapFacade(raw)
+        return raw
       },
     })
   }

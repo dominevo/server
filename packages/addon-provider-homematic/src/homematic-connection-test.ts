@@ -30,17 +30,13 @@ export type CcuPost = (
   url: string,
   body: string,
   contentType: string,
-  authorization?: string,
 ) => Promise<{ readonly status: number; readonly text: string }>
 
 /** Production {@link CcuPost}: one bounded `fetch`. */
-export const httpPost: CcuPost = async (url, body, contentType, authorization) => {
+export const httpPost: CcuPost = async (url, body, contentType) => {
   const response = await fetch(url, {
     method: 'POST',
-    headers: {
-      'Content-Type': contentType,
-      ...(authorization !== undefined ? { Authorization: authorization } : {}),
-    },
+    headers: { 'Content-Type': contentType },
     body,
     signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
   })
@@ -94,35 +90,6 @@ function jsonRpcEnvelope(method: string, params: Record<string, string>): string
   return JSON.stringify({ method, params, jsonrpc: '1.1', id: 0 })
 }
 
-/** Where one interface serves XML-RPC, or null for a name the library does not know. */
-function interfaceUrl(input: Pick<CcuProbeInput, 'host' | 'tls'>, name: string): string | null {
-  const endpoint = INTERFACE_ENDPOINTS[name]
-  if (endpoint === undefined) return null
-  const port = input.tls ? endpoint.tlsPort : endpoint.port
-  return `${input.tls ? 'https' : 'http'}://${input.host}:${port}${endpoint.path}`
-}
-
-/**
- * Whether one interface answers right now, whatever the others do and whatever the library is
- * waiting for. Signed like the library's own calls. A silence of {@link PROBE_TIMEOUT_MS} is a no.
- */
-export async function interfaceAnswers(
-  input: Pick<CcuProbeInput, 'host' | 'tls' | 'username' | 'password'>,
-  name: string,
-  post: CcuPost = httpPost,
-): Promise<boolean> {
-  const url = interfaceUrl(input, name)
-  if (url === null) return false
-  const login = Buffer.from(`${input.username}:${input.password}`).toString('base64')
-  const authorization = input.username.length > 0 ? `Basic ${login}` : undefined
-  try {
-    const reply = await post(url, XML_RPC_PROBE, 'text/xml', authorization)
-    return isXmlRpcAnswer(reply.status, reply.text)
-  } catch {
-    return false
-  }
-}
-
 /**
  * Ask a real CCU: every enabled interface is asked for its XML-RPC methods (the
  * channel the library pushes events over), and the WebUI JSON-RPC is signed in
@@ -138,10 +105,15 @@ export async function probeCcu(
   const foreign: string[] = []
   const failures: string[] = []
   for (const name of input.interfaces) {
-    const url = interfaceUrl(input, name)
-    if (url === null) continue
+    const endpoint = INTERFACE_ENDPOINTS[name]
+    if (endpoint === undefined) continue
+    const port = input.tls ? endpoint.tlsPort : endpoint.port
     try {
-      const reply = await post(url, XML_RPC_PROBE, 'text/xml')
+      const reply = await post(
+        `${scheme}://${input.host}:${port}${endpoint.path}`,
+        XML_RPC_PROBE,
+        'text/xml',
+      )
       if (isXmlRpcAnswer(reply.status, reply.text)) answered.push(name)
       else foreign.push(name)
     } catch (err) {

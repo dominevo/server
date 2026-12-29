@@ -9,11 +9,12 @@ import type {
 } from 'nodehomematic'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import type { HmValueOrigin } from './hm-change-stamp.js'
+import type { HmValueNews } from './hm-reach-watch.js'
 
 /**
- * A value handler. `origin` says whether the value is a live CCU event or a replay of
- * the cached value (`seed`) — the one fact a decoder needs to know whether it may stamp
- * a CHANGE time (`hm-change-stamp.ts`).
+ * A value handler. A `null` value is one that is not known (any more). `origin` says whether the
+ * value is a live CCU event or a replay of the cached value (`seed`) — the one fact a decoder needs
+ * to know whether it may stamp a CHANGE time (`hm-change-stamp.ts`).
  */
 export type HmValueHandler = (event: ValueChangedEvent, origin: HmValueOrigin) => void
 
@@ -50,6 +51,7 @@ function syntheticEvent(
   address: string,
   channel: HmChannel,
   dp: HmDataPoint,
+  value: HmValue,
   ts: number,
 ): ValueChangedEvent {
   return {
@@ -57,7 +59,7 @@ function syntheticEvent(
     device: address,
     channel: channel.address,
     parameter: dp.parameter,
-    value: dp.value,
+    value,
     prevValue: null,
     ts,
   }
@@ -65,14 +67,16 @@ function syntheticEvent(
 
 /**
  * The value feed of one Homematic entity: facade and device resolution, the
- * `valueChanged` listener scoped to the entity's channels, the seed replay on
- * `ready` / `connection`, and the preferred status source. It is mounted by every
+ * `valueChanged` / `valueUnread` listeners scoped to the entity's channels, the seed replay on
+ * `ready` / `CONNECTED`, and the preferred status source. It is mounted by every
  * accessory child (`HmChildDevice`) and, once a container folds into its actuator
  * (planning#1445), by the container itself.
  */
 export class HmValueFeed {
-  private valueChangedUnsub: (() => void) | null = null
+  private valueUnsubs: ReadonlyArray<() => void> = []
   private attachedFacade: Homematic | null = null
+  /** The values of {@link attachedFacade} were read once. */
+  private seeded = false
   /** {@link entityChannels} of {@link attachedFacade}, until it lists its devices anew. */
   private knownChannels: HmEntityChannels | null = null
   private seedTriggerUnsubs: ReadonlyArray<() => void> = []
@@ -118,10 +122,14 @@ export class HmValueFeed {
     }
     // Re-attaching onto the same facade is a no-op; onto a new one (the library connected
     // after a restore) the old listeners go first.
-    if (this.attachedFacade === facade) return
+    if (this.attachedFacade === facade) {
+      // It listed nothing of the device yet when it was attached: nobody replays those values.
+      if (!this.seeded) this.seed()
+      return
+    }
     this.detach()
     this.attachedFacade = facade
-    this.valueChangedUnsub = facade.on('valueChanged', (event) => {
+    const accept = (event: ValueChangedEvent): void => {
       if (event.device !== address) return
       if (!this.ownsEventChannel(event)) return
       ctx.logger.debug('Homematic value change accepted', {
@@ -129,13 +137,21 @@ export class HmValueFeed {
         meta: { address, channel: event.channel, parameter: event.parameter },
       })
       handle(event, 'live')
-    })
+    }
+    this.valueUnsubs = [
+      facade.on('valueChanged', accept),
+      // Kept or not, the value is not known now. `valueChanged` says it of one that was forgotten.
+      facade.on('valueUnread', ({ kept, ...point }) => {
+        if (kept || point.prevValue === null) accept({ ...point, value: null })
+      }),
+    ]
     // The library seeds current values at startup SILENTLY (no `valueChanged`),
-    // then publishes `ready`; after a reconnect it fires `connection`. An entity
+    // then publishes `ready`; after a lost link it says CONNECTED once the values were
+    // read again. In any other state it holds the old ones. An entity
     // that only listens to `valueChanged` would otherwise show nothing until a
     // value actually CHANGES (e.g. until the operator actuates the cover). So we
     // replay the current cached values through the same handler on `ready` /
-    // `connection`, plus once immediately in case seeding already completed.
+    // CONNECTED, plus once immediately in case seeding already completed.
     this.seedTriggerUnsubs = [
       facade.on('deviceAdded', () => this.forgetChannels()),
       facade.on('deviceUpdated', () => this.forgetChannels()),
@@ -143,9 +159,16 @@ export class HmValueFeed {
         this.forgetChannels()
         this.seed()
       }),
-      facade.on('connection', () => this.seed()),
+      facade.on('connection', ({ state }) => {
+        if (state === 'CONNECTED') this.seed()
+      }),
     ]
     this.seed()
+  }
+
+  /** What is known of a data point now: a value nobody can vouch for is `null` like an unread one. */
+  private knownValue(dp: HmDataPoint): HmValue {
+    return homematicFacades.isUnconfirmed(this.options.integrationId, dp.id) ? null : dp.value
   }
 
   /**
@@ -157,7 +180,7 @@ export class HmValueFeed {
     if (owned === undefined) return false
     const telling = device.channels.flatMap((channel) =>
       channel.dataPoints
-        .map((dp) => ({ channel, dp, told: tellsState(dp.parameter, dp.value) }))
+        .map((dp) => ({ channel, dp, told: tellsState(dp.parameter, this.knownValue(dp)) }))
         .filter(({ told }) => told !== null),
     )
     if (telling.length === 0) return false
@@ -165,14 +188,14 @@ export class HmValueFeed {
     const own = telling.filter(
       ({ channel, dp }) =>
         accepted.includes(channel.address) &&
-        this.isPreferredSource(syntheticEvent(address, channel, dp, 0), device),
+        this.isPreferredSource(syntheticEvent(address, channel, dp, dp.value, 0), device),
     )
     return own.length > 0 && !own.some(({ told }) => told === true)
   }
 
-  /** The CCU just told that it does not know the state the owner shows. */
-  saysUnknown(event: ValueChangedEvent): boolean {
-    return this.options.tellsState(event.parameter, event.value) === false
+  /** This news says that the state the owner shows is not known. */
+  saysUnknown(news: HmValueNews): boolean {
+    return this.options.tellsState(news.parameter, news.value) === false
   }
 
   private forgetChannels(): void {
@@ -181,17 +204,17 @@ export class HmValueFeed {
 
   /** Unsubscribe every listener, best-effort. */
   detach(): void {
-    for (const unsub of [this.valueChangedUnsub, ...this.seedTriggerUnsubs]) {
-      if (!unsub) continue
+    for (const unsub of [...this.valueUnsubs, ...this.seedTriggerUnsubs]) {
       try {
         unsub()
       } catch {
         // best-effort — device is being torn down regardless
       }
     }
-    this.valueChangedUnsub = null
+    this.valueUnsubs = []
     this.seedTriggerUnsubs = []
     this.attachedFacade = null
+    this.seeded = false
     this.forgetChannels()
   }
 
@@ -339,9 +362,10 @@ export class HmValueFeed {
   /**
    * Replay this entity's CURRENT cached datapoint values through the registered
    * value handler. Reads the live `HmDevice` snapshot (the library backfills the
-   * seeded values onto its datapoints) and feeds each non-null value on THIS
-   * entity's channel as a synthetic change — reusing the owner's decoders so the
-   * slice reflects reality without waiting for a live change.
+   * seeded values onto its datapoints) and feeds each value on THIS entity's
+   * channel as a synthetic change (`null` included: an old number must go),
+   * reusing the owner's decoders so the slice reflects reality without waiting
+   * for a live change.
    *
    * A replay says what a value is, not when it changed, so it reaches the
    * handler as `origin: 'seed'` and its change time is decided against the last
@@ -357,6 +381,7 @@ export class HmValueFeed {
     if (handle === null || this.options.channel === undefined) return
     const device = this.resolveHmDevice()
     if (device === null) return
+    this.seeded = true
     const now = Date.now()
     // The SAME channel set the live path accepts. Seeding only the command
     // channel is why a restart left the cover reading its last commanded
@@ -366,8 +391,8 @@ export class HmValueFeed {
       const ownedChannel = accepted.includes(channel.address)
       for (const dp of channel.dataPoints ?? []) {
         if (!ownedChannel && !this.options.readsForeignDatapoint(channel, dp.parameter)) continue
-        if (dp.value === null || dp.value === undefined) continue
-        const event = syntheticEvent(this.options.address, channel, dp, now)
+        const value = this.knownValue(dp) ?? null
+        const event = syntheticEvent(this.options.address, channel, dp, value, now)
         // Same preference as the live path, or the seed would replay the
         // receiver's LEVEL over the transmitter's and undo itself.
         if (!this.isPreferredSource(event, device)) continue
