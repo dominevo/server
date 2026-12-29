@@ -47,7 +47,8 @@ export const MANY_CAMERA_CHAIN: readonly ChainLink[] = [
   },
   {
     file: SESSION,
-    wants: /reachOfCommand\(command, open\.showing\)[\s\S]*?showing: shows/,
+    wants:
+      /const showing = open\.media\?\.showing \?\? open\.showing\s+const \{ asks, shows \} = reachOfCommand\(command, showing\)[\s\S]*?showing: shows/,
     lost: 'a command is not judged by what the stream shows now',
   },
   {

@@ -99,10 +99,11 @@ describe('positions', () => {
       slow.ask({ t: 'scrubTo', stream: 1, atMs: AT + index * 10_000 })
       await slow.run(16)
     }
-    await slow.run(1_100)
+    // The first word that one arrived is a whole round trip away: until then there are two.
+    await slow.run(1_980)
     const stills = slow.page.units(1).filter(({ header }) => header.flags.still)
-    expect(slow.runs().length - before).toBeLessThanOrEqual(2)
-    expect(stills.length).toBeLessThanOrEqual(2)
+    expect(slow.runs().length - before).toBe(2)
+    expect(stills).toHaveLength(2)
   })
 
   it('warm reads the place and shows nothing; the seek after it reads nothing first', async () => {
@@ -300,6 +301,7 @@ describe('a recording the device cannot play', () => {
     expect(rig.said('refused')).toMatchObject([{ command: 'open', reason, fallback: false }])
     expect(rig.said('refused')[0]?.codec).toMatch(/^hvc1/)
     expect(rig.page.media).toEqual([])
+    expect(rig.lines('media stream refused')).toEqual([])
     expect(rig.lines('media stream: a recording is refused')).toMatchObject([
       { deviceId: CAMERA, meta: { command: 'open', reason } },
     ])

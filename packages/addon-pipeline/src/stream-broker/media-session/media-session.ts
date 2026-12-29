@@ -5,6 +5,7 @@ import {
   type HubMessage,
   type IScopedLogger,
   MEDIA_FEATURES,
+  type MediaFeature,
   type MediaByeReason,
   type MediaLimits,
   type MediaReachKind,
@@ -128,7 +129,7 @@ export class MediaSession {
     this.cancelHelloCheck = this.clock.after(HELLO_MAX_MS, () => {
       if (!this.greeted) this.close('protocol-error', 'no hello in time')
     })
-    this.say({ t: 'welcome', limits: deps.limits, features: [...MEDIA_FEATURES] })
+    this.say({ t: 'welcome', limits: deps.limits, features: this.features })
   }
 
   /** @param total bytes of everything sent on this carrier that reached the other side. */
@@ -209,9 +210,10 @@ export class MediaSession {
         tags: { deviceId: open.deviceId },
         meta: { stream, command, asks, reason: 'not-found' },
       })
-      refuse('not-found')
+      if (asks !== showing) return refuse('not-found')
       // What it shows now is not for this person any more.
-      if (asks !== showing || !this.streams.has(stream)) return
+      refuse('not-found')
+      if (!this.streams.has(stream)) return
       this.endStream(stream, 'access-changed', `not in the ${asks} reach any more`)
       return this.say({ t: 'ended', stream, reason: 'closed', fallback: false })
     }
@@ -534,6 +536,11 @@ export class MediaSession {
       tags: { deviceId: open.deviceId },
       meta: { stream, reason, detail, carrier: this.deps.carrier.kind, ...did },
     })
+  }
+
+  /** What this connection serves: recordings only where this host can read them. */
+  private get features(): MediaFeature[] {
+    return MEDIA_FEATURES.filter((word) => word !== 'recorded' || this.deps.recorded !== undefined)
   }
 
   private say(message: HubMessage): void {

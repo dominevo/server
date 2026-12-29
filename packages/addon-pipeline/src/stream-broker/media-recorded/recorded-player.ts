@@ -58,6 +58,8 @@ interface Drag {
   /** Where footage goes on, as the page was told last; `undefined`: a picture was shown since. */
   gapSaid: number | null | undefined
   isGapLogged: boolean
+  /** A picture of it left already: until then what waits is of the time before the drag. */
+  hasPicture: boolean
 }
 
 /** One feeder of the timeline, as this host sees it. */
@@ -259,7 +261,13 @@ export class TimelinePlayer implements RecordedPlayer {
     this.climb.cancel()
     this.steps = []
     this.begin('scrubStart', null, dragId)
-    this.drag = { id: dragId, refusal: null, gapSaid: undefined, isGapLogged: false }
+    this.drag = {
+      id: dragId,
+      refusal: null,
+      gapSaid: undefined,
+      isGapLogged: false,
+      hasPicture: false,
+    }
     if (this.isStopped) this.setRateNow(this.targetRate)
     this.isStopped = false
     this.send({ t: 'setProfile', profile: this.playable(LOWEST, this.positionMs) })
@@ -478,8 +486,13 @@ export class TimelinePlayer implements RecordedPlayer {
     if (reader.isBlocked) return
     this.announce(reader)
     if (role !== 'prime') this.positionMs = epochMs
-    if (this.drag !== null) this.drag.gapSaid = undefined
-    const begins = unit.cut === null ? null : unit.cut === 'seek' ? 'now' : 'in-turn'
+    const { drag } = this
+    const waitsItsTurn = unit.cut === 'scrub' && drag?.hasPicture === true
+    if (drag !== null) {
+      drag.gapSaid = undefined
+      drag.hasPicture = true
+    }
+    const begins = unit.cut === null ? null : waitsItsTurn ? 'in-turn' : 'now'
     const rate = unit.rate === 0 ? this.speed : unit.rate
     this.input.events.unit({ data, codec, keyframe, epochMs, rate, role, begins })
   }

@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A coming day has one way to be said in notifications, "Tomorrow (Wed, Dec 30)"; a closed notification says such a heading without its date rather than half of it
 - Which "Opens on" choices a rule can make is answered in one place for every editor
+### Changed
+
+- The live and playback protocol says in its welcome whether the hub serves recordings
 
 ## [0.1.182] - 2026-12-29
 

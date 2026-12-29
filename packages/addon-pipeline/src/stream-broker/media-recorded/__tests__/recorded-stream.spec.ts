@@ -30,6 +30,7 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
     const rig = new RecordedRig(HOUR, { carrier })
     rig.openAt(AT)
     await rig.run(400)
+    expect(rig.said('welcome')).toMatchObject([{ features: ['auto', 'recorded'] }])
     expect(rig.said('opened')).toMatchObject([
       { profiles: ['high', 'low'], served: 'low', codecPath: 'as-is', recorded: true },
     ])
@@ -69,6 +70,9 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
     rig.ask({ t: 'goLive', stream: 1 })
     await rig.run(300)
     expect(again.closed).toBe(false)
+    const { length } = rig.recorder.reads
+    await rig.run(20_000)
+    expect(rig.recorder.reads).toHaveLength(length)
     expect(rig.runs().map(({ source }) => source)).toEqual(['live', 'recorded', 'live'])
     expect(rig.said('opened')).toHaveLength(1)
     expect(rig.said('refused')).toEqual([])

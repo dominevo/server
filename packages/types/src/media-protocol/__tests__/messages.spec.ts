@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { MEDIA_CLOSE_CODES, mediaByeReasonOf } from '../close.js'
 import { decodeMediaMessage, encodeMediaMessage, wrapMediaRun } from '../header.js'
-import { type HubMessage, decodeHubMessage } from '../hub-messages.js'
+import {
+  type HubMessage,
+  MEDIA_FEATURES,
+  decodeHubMessage,
+  featuresKnownBy,
+} from '../hub-messages.js'
 import { MEDIA_TEXT_MAX_CHARS } from '../limits.js'
 import { encodeMediaText } from '../message-text.js'
 import { type PageMessage, decodePageMessage } from '../page-messages.js'
@@ -276,6 +281,7 @@ describe('text messages', () => {
   it.each([
     ['a word it does not know', ['moon', 'auto'], ['auto']],
     ['none it knows', ['moon'], []],
+    ['recordings beside it', ['auto', 'recorded'], ['auto', 'recorded']],
     ['as many as there may be', Array.from({ length: 32 }, () => 'm'.repeat(64)), []],
     ['too many', Array.from({ length: 33 }, () => 'auto'), undefined],
     ['one that is too long', ['auto', 'm'.repeat(65)], undefined],
@@ -288,6 +294,13 @@ describe('text messages', () => {
       ok: true,
       value: { t: 'welcome', limits: { streams: 4 }, features: read },
     })
+  })
+
+  it('a page from before the recordings leaves their word out and keeps the rest', () => {
+    const golden = '{"t":"welcome","limits":{"streams":4},"features":["auto","recorded"]}'
+    const features = [...MEDIA_FEATURES]
+    expect(encodeMediaText({ t: 'welcome', limits: { streams: 4 }, features })).toBe(golden)
+    expect(featuresKnownBy(['auto']).parse(JSON.parse(golden).features)).toEqual(['auto'])
   })
 
   it('writes the golden texts of "Automatic"', () => {

@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A detection or audio model is downloaded only when the disk has room for it; without room for an update, the model already on the node stays in use.
 - A classifier or audio model without its labels is not run; it is fetched as soon as there is room
 - Detection starts with little space even when the node's default detector is missing, if another object detector is on the disk
+### Changed
+
+- Live video over one connection (off by default) shows recordings too: it can start at a moment in the past, go from live to a recording and back, be dragged along the timeline, paused, stepped and played at another speed
 
 ## [0.1.46] - 2026-12-29
 

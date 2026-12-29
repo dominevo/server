@@ -24,14 +24,18 @@ export type MediaLimits = z.infer<typeof MediaLimitsSchema>
 export const MEDIA_FEATURES = [
   /** `open` with `profile: 'auto'` for a live picture, with all that belongs to it (D1316). */
   'auto',
+  /** A start in a recording, and every command of the timeline. Without it no camera has recordings here. */
+  'recorded',
 ] as const
 export type MediaFeature = (typeof MEDIA_FEATURES)[number]
 
-/** A word the reader does not know is left out. */
-const KnownFeaturesSchema = z
-  .array(z.string().min(1).max(64))
-  .max(32)
-  .transform((words) => MEDIA_FEATURES.filter((feature) => words.includes(feature)))
+/** What a reader with this list makes of the words of a hub: one it does not know is left out. */
+export const featuresKnownBy = <T extends string>(known: readonly T[]) =>
+  z
+    .array(z.string().min(1).max(64))
+    .max(32)
+    .transform((words) => known.filter((feature) => words.includes(feature)))
+const KnownFeaturesSchema = featuresKnownBy(MEDIA_FEATURES)
 
 /** The words of the live and talk planes, and what only this protocol can refuse. */
 export const MediaRefusalWordSchema = openWordSchema([
