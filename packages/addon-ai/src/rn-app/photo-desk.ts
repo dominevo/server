@@ -13,7 +13,8 @@ export function photoDeskOf(photos: KitPhotos | null): PhotoDesk {
       const found = await photos.find(ids)
       return found.flatMap(({ id, state }) => (state === 'gone' ? [id] : []))
     },
-    keep: async (ids) => photos?.keep(ids),
+    // Without them none of a chat is drawn or sent, and that is what is said.
+    keep: async (ids) => photos === null || (await photos.keep(ids)),
     // One that stays is deleted with its person.
     discard: (ids) => void photos?.remove(ids),
   }

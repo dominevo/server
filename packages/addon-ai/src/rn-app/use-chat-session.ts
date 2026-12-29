@@ -13,8 +13,8 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { type Answerer, answererOf } from './chat-answerer.js'
-import { type ChatState, photoIdsOf, turnsToSend } from './chat-model.js'
-import { type ChatPick, pickOf } from './chat-pick.js'
+import { type ChatState, hasPhotos, turnsToSend } from './chat-model.js'
+import { type ChatPick, type Looking, pickOf } from './chat-pick.js'
 import {
   type ChatAi,
   type ChatSession,
@@ -54,6 +54,8 @@ export interface ChatView {
   readonly photos: KitPhotos | null
   /** Who looks at the photos of this chat, when it is not who answers; `null` also while there is no photo. */
   readonly photoEye: PhotoEye | null
+  /** Who looks at the photos of this chat for a model that cannot; `null`: there is no photo in it. */
+  readonly looking: Looking | null
   /** Nobody has said who answers for too long. */
   readonly late: boolean
   /** Asks who answers again. */
@@ -196,6 +198,12 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
     }
   }, [checking, asked])
 
+  const eye = readPhotoEye(listed)
+  // While an answer is written, of that answer: a pick or a photo changed meanwhile is for the next one.
+  const { run } = state
+  const looksFor = run === null ? pick : (run.pick ?? pick)
+  const looked = hasPhotos(run === null ? state : { ...state, photos: [] })
+
   const askAgain = (): void => {
     setAsked((count) => count + 1)
     // The shell reads again only when it is asked from a tap; a render repeats what it knows.
@@ -215,10 +223,8 @@ export function useChatSession(askHome: ChatSessionDeps['askHome']): ChatView {
     availabilityOf: (of) => kitAi.availability(chatRequirement(kitAi, { ...asking, pick: of })),
     service,
     photos: kitPhotos,
-    photoEye:
-      photoIdsOf(state).every((id) => state.lost.includes(id)) || pick === null
-        ? null
-        : photoEyeOf(pick, choices ?? [], readPhotoEye(listed)),
+    photoEye: looked && looksFor !== null ? photoEyeOf(looksFor, choices ?? [], eye) : null,
+    looking: hasPhotos(state) ? { eye } : null,
     late: checking && lateFor === asked,
     askAgain,
     openSettings: () => kitAi.openSettings(),

@@ -14,6 +14,8 @@ import type { ChatStore, Removal, SaveProblem } from './chat-store.js'
 export interface ChatKeeper {
   /** Why the chat on the screen is not saved as it is; `null` = it is, or there is nothing to save. */
   readonly problem: () => SaveProblem | null
+  /** The photos of the chat on the screen that this phone did not keep when it was last saved. */
+  readonly unkept: () => readonly string[]
   readonly subscribe: (listener: () => void) => () => void
   /** What the chat on the screen is called in the store, also while no save of it went well; `null` = no save was asked, or it is empty. */
   readonly current: () => string | null
@@ -40,18 +42,24 @@ export interface ChatKeeperDeps {
   readonly store: () => ChatStore | null
   readonly newId: () => string
   readonly photos: () => KeptPhotos
+  /** How many photos of a chat that was saved were not kept: for the log. */
+  readonly notKept: (count: number) => void
 }
 
 /** The photos of the person on this phone. One that is not kept is deleted when the app starts again. */
 export interface KeptPhotos {
-  readonly keep: (ids: readonly string[]) => Promise<unknown>
+  /** `false`: not all of them are kept. */
+  readonly keep: (ids: readonly string[]) => Promise<boolean>
   readonly discard: (ids: readonly string[]) => void
 }
 
 const same = (a: readonly Exchange[], b: readonly Exchange[]): boolean =>
   a.length === b.length && a.every((exchange, index) => exchange === b[index])
 
-export function createChatKeeper({ session, store, newId, photos }: ChatKeeperDeps): ChatKeeper {
+const NO_PHOTOS: readonly string[] = []
+
+export function createChatKeeper(deps: ChatKeeperDeps): ChatKeeper {
+  const { session, store, newId, photos, notKept } = deps
   let last = session.state()
   let id: string | null = null
   /** As they were given to the store, or came from it. */
@@ -61,16 +69,25 @@ export function createChatKeeper({ session, store, newId, photos }: ChatKeeperDe
   /** The run whose question was given to it. */
   let begun: number | null = null
   let problem: SaveProblem | null = null
+  let unkept = NO_PHOTOS
   let deleted = false
   let muted = false
   let used: ChatStore | null = null
   let pending: Promise<unknown> = Promise.resolve()
   const listeners = new Set<() => void>()
 
+  const tell = (): void => {
+    for (const listener of [...listeners]) listener()
+  }
   const setProblem = (next: SaveProblem | null): void => {
     if (problem === next) return
     problem = next
-    for (const listener of [...listeners]) listener()
+    tell()
+  }
+  const setUnkept = (next: readonly string[]): void => {
+    if (unkept.join('\n') === next.join('\n')) return
+    unkept = next
+    tell()
   }
   const wait = (task: Promise<unknown>): void => {
     pending = Promise.allSettled([pending, task])
@@ -81,6 +98,20 @@ export function createChatKeeper({ session, store, newId, photos }: ChatKeeperDe
     const needed = new Set(photoIdsOf(session.state()))
     const free = ids.filter((photo) => !needed.has(photo))
     if (free.length > 0) photos().discard(free)
+  }
+
+  /** Each alone, so one that cannot be kept is known by its id. */
+  const keepPhotos = async (ids: readonly string[]): Promise<readonly string[]> => {
+    const kept = await Promise.all(
+      ids.map((photo) =>
+        photos()
+          .keep([photo])
+          .catch(() => false),
+      ),
+    )
+    const lost = ids.filter((_photo, index) => kept[index] !== true)
+    if (lost.length > 0) notKept(lost.length)
+    return lost
   }
 
   const put = (to: ChatStore, { exchanges, pick, conversation }: ChatState): void => {
@@ -97,9 +128,11 @@ export function createChatKeeper({ session, store, newId, photos }: ChatKeeperDe
         .then(async (result) => {
           const ids = exchanges.flatMap((exchange) => exchange.photos.map((photo) => photo.id))
           // Only what a file names is kept, so none stays that no chat could delete.
-          if (result === 'saved' && ids.length > 0) await photos().keep(ids)
+          const lost = result === 'saved' ? await keepPhotos(ids) : null
           // Of a chat left or deleted meanwhile there is nothing to say here.
-          if (id === chat && result !== 'closed') setProblem(result === 'saved' ? null : result)
+          if (id !== chat || result === 'closed') return
+          if (lost !== null) setUnkept(lost)
+          setProblem(result === 'saved' ? null : result)
         }),
     )
   }
@@ -157,6 +190,7 @@ export function createChatKeeper({ session, store, newId, photos }: ChatKeeperDe
     givenTo = last.pick
     begun = null
     deleted = false
+    setUnkept(NO_PHOTOS)
     setProblem(null)
   })
 
@@ -169,6 +203,7 @@ export function createChatKeeper({ session, store, newId, photos }: ChatKeeperDe
 
   return {
     problem: () => problem,
+    unkept: () => unkept,
     subscribe: (listener) => {
       listeners.add(listener)
       return () => void listeners.delete(listener)

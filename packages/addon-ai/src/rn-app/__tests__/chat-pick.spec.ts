@@ -36,7 +36,7 @@ describe('who can be picked', () => {
     const now = { state: 'unavailable', reason: 'model-not-available' } as const
     const options = pickOptions({ choices: [HOUSE], picked, now, ownFirst: true })
     expect(options.filter((option) => option.picked)).toEqual([
-      { pick: picked, picked: true, why: 'gone', choice: null },
+      { pick: picked, picked: true, why: 'gone', choice: null, eye: null },
     ])
   })
 
@@ -47,7 +47,7 @@ describe('who can be picked', () => {
   ])('one missing from the list is gone only when that is the reason: %j', (now, why) => {
     const picked = { id: 'm9', label: 'Betulla' }
     const options = pickOptions({ choices: [], picked, now, ownFirst: true })
-    expect(options.at(-1)).toEqual({ pick: picked, picked: true, why, choice: null })
+    expect(options.at(-1)).toEqual({ pick: picked, picked: true, why, choice: null, eye: null })
   })
 
   it('an id is never made up or read: it keeps the name of the list, or none', () => {

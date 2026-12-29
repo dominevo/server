@@ -92,6 +92,19 @@ describe('every state has its words, in both languages', () => {
     }
   })
 
+  it('a photo that could not be read is named, alone or not, in the last message or before', () => {
+    const at = { failure: { status: 'error' }, limit: null, partial: false } as const
+    const keys = [1, 2].flatMap((count) =>
+      [true, false].map((last) => {
+        const note = failureNote({ ...at, photo: { n: count, count, last } }, NOW, 'it', IN_APP)
+        hasWords(note)
+        expect(note).toMatchObject({ vars: { n: count, total: count }, action: 'retry' })
+        return note.key
+      }),
+    )
+    expect(new Set(keys).size).toBe(4)
+  })
+
   it('a refusal and a message too long are not asked again as they are', () => {
     for (const failure of FAILURES) {
       const { action } = failureNote({ failure, limit: null, partial: false }, NOW, 'it', IN_APP)

@@ -20,6 +20,7 @@ export function usePickSheet({
   choices,
   usual,
   availabilityOf,
+  looking,
 }: ChatView): PickSheetView {
   const text = useChatText()
   // Of which chat: with another one it is closed.
@@ -46,6 +47,7 @@ export function usePickSheet({
           picked: pick,
           now: availabilityOf(pick),
           ownFirst,
+          looking,
         })}
         onClose={() => setOpenFor(null)}
         onPick={(next) => void choose(next)}

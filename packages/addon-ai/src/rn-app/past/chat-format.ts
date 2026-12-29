@@ -17,6 +17,7 @@ import type {
   Exchange,
   KeptEnd,
   PastExchange,
+  UnreadPhoto,
 } from '../chat-model.js'
 import {
   type CameraPicture,
@@ -239,12 +240,20 @@ function readLimit(value: unknown): ReachedLimit | null {
   return kind === 'unknown' ? { kind } : null
 }
 
+function readUnreadPhoto(value: unknown): UnreadPhoto | null {
+  const n = numberOf(field(value, 'n'))
+  const count = numberOf(field(value, 'count'))
+  return n === null || count === null ? null : { n, count, last: field(value, 'last') === true }
+}
+
 function readKeptEnd(value: unknown): KeptEnd | null {
   const kind = field(value, 'kind')
   if (kind === 'stopped') return { kind }
   if (kind !== 'failed') return null
+  const photo = readUnreadPhoto(field(value, 'photo'))
   return {
     kind,
+    ...(photo === null ? {} : { photo }),
     failure: readFailure(field(value, 'failure')),
     limit: readLimit(field(value, 'limit')),
   }

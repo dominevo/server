@@ -485,6 +485,7 @@ interface LabelledProps {
   readonly label: string
   readonly testID?: string
   readonly kind?: string
+  readonly icon?: string
   readonly disabled?: boolean
   readonly busy?: boolean
   readonly onPress: () => void
@@ -581,8 +582,18 @@ export const kit = {
   withAlpha: (color: string) => color,
   Section: ({ title, testID, children }: Common & { readonly title?: string }): ReactNode =>
     createElement('section', { 'data-testid': testID }, createElement('h3', null, title), children),
-  MenuRow: ({ label, testID, onPress }: LabelledProps): ReactNode =>
-    createElement('button', { type: 'button', 'data-testid': testID, onClick: onPress }, label),
+  MenuRow: ({ label, testID, icon, disabled, onPress }: LabelledProps): ReactNode =>
+    createElement(
+      'button',
+      {
+        type: 'button',
+        'data-testid': testID,
+        'data-icon': icon,
+        'aria-disabled': disabled,
+        onClick: disabled === true ? undefined : onPress,
+      },
+      label,
+    ),
   DataListRow: ({ title, subtitle, testID, selection }: PickRowProps): ReactNode =>
     createElement(
       'button',

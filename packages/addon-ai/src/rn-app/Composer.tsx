@@ -165,6 +165,8 @@ const styles = StyleSheet.create({
     maxHeight: LINES * MESSAGE_TEXT.lineHeight + 2 * FIELD_PADDING,
     paddingVertical: FIELD_PADDING,
     textAlignVertical: 'top',
+    // A browser draws its own ring unless it has a style: the border of the box says where the keyboard is.
+    outlineStyle: 'solid',
     outlineWidth: 0,
   },
   mirror: { opacity: 0, overflow: 'hidden' },

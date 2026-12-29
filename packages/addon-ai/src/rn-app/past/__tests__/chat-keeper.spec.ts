@@ -13,7 +13,8 @@ let files: FakeFiles
 let store: ChatStore | null
 let session: ChatSession
 let keeper: ChatKeeper
-let photos: { readonly kept: string[]; readonly gone: string[] }
+let photos: { readonly kept: string[]; readonly gone: string[]; readonly refused: string[] }
+let unkept: number[]
 
 const storeOf = (of: FakeFiles): ChatStore =>
   createChatStore({ files: of, now: () => T0, trouble: () => undefined })
@@ -72,13 +73,23 @@ beforeEach(() => {
     wait: () => new Promise(() => undefined),
     photos: () => ({ gone: async () => [], discard: (of) => void photos.gone.push(...of) }),
   })
-  photos = { kept: [], gone: [] }
+  photos = { kept: [], gone: [], refused: [] }
+  unkept = []
   const discard = (of: readonly string[]): void => void photos.gone.push(...of)
   keeper = createChatKeeper({
     session,
     store: () => store,
     newId: () => `n${(ids += 1)}`,
-    photos: () => ({ keep: async (of) => photos.kept.push(...of), discard }),
+    photos: () => ({
+      keep: async (of) => {
+        if (of.includes('broken')) throw new Error('no')
+        const well = of.filter((id) => !photos.refused.includes(id))
+        photos.kept.push(...well)
+        return well.length === of.length
+      },
+      discard,
+    }),
+    notKept: (count) => void unkept.push(count),
   })
 })
 
@@ -425,6 +436,26 @@ describe('the photos of a chat', () => {
     await turn()
     await keeper.settled()
     expect(photos.kept).toEqual(['leaf'])
+  })
+
+  it('one that could not be is known, and each save tries again', async () => {
+    photos.refused.push('leaf')
+    session.attach([
+      { ...LEAF, id: 'broken' },
+      { ...LEAF, id: 'cat' },
+    ])
+    await askWithPhoto()
+    await keeper.settled()
+    expect(photos.kept).toEqual(['cat'])
+    expect(keeper.unkept()).toEqual(['broken', 'leaf'])
+    expect(unkept).toEqual([2])
+    photos.refused.length = 0
+    engine.finish('Un basilico.')
+    await turn()
+    await keeper.settled()
+    expect(keeper.unkept()).toEqual(['broken'])
+    session.renew()
+    expect(keeper.unkept()).toEqual([])
   })
 
   it('go with it, open on the screen or not', async () => {

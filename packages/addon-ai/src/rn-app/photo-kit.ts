@@ -43,7 +43,7 @@ export type UseKitPhotos = (namespace: string) => KitPhotos
 /** The name is the kit's promise of the shape, as for every export of it. */
 export const isPhotosHook = (value: unknown): value is UseKitPhotos => typeof value === 'function'
 
-/** The most photos of a message: what the hub takes in one question. */
+/** The most photos of a chat: the hub counts those of the whole conversation, which goes with every question. */
 export const MOST_PHOTOS = 4
 
 /** The model that looks at the photos for one that cannot. */

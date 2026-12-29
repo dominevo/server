@@ -112,6 +112,89 @@ describe('a message with photos', () => {
   })
 })
 
+describe('the consent for photos that were sent before', () => {
+  const NEEDED = { state: 'consent-needed', reach: 'hub-cloud' } as const
+  const open = (): void =>
+    session.open({
+      conversation: 'c',
+      pick: 'auto',
+      exchanges: [{ ...said('Che cos’è?', 'Un gatto.'), photos: [CAT] }],
+    })
+  const FIRST = { role: 'person', text: 'Che cos’è?', images: ['cat'] }
+
+  it.each([
+    'declined',
+    'granted',
+  ] as const)('asked again: nothing goes before the yes (%s)', async (answer) => {
+    open()
+    engine.answer = NEEDED
+    session.redo()
+    await heard()
+    expect(engine.runs).toEqual([])
+    expect(engine.consentsFor).toMatchObject([{ conversation: 'c', turns: [FIRST] }])
+    engine.consent(answer)
+    await heard()
+    expect(engine.runs.map(({ input }) => input.turns)).toEqual(
+      answer === 'granted' ? [[FIRST]] : [],
+    )
+    if (answer === 'declined')
+      expect(session.state().exchanges[0]?.answer).toMatchObject({ parts: [{ text: 'Un gatto.' }] })
+  })
+
+  it.each([
+    'declined',
+    'granted',
+  ] as const)('gone on with: nothing goes before the yes (%s)', async (answer) => {
+    open()
+    engine.answer = NEEDED
+    await send('E poi?')
+    expect(engine.runs).toEqual([])
+    const turns = [
+      FIRST,
+      { role: 'assistant', text: 'Un gatto.' },
+      { role: 'person', text: 'E poi?' },
+    ]
+    expect(engine.consentsFor).toMatchObject([{ conversation: 'c', turns }])
+    engine.consent(answer)
+    await heard()
+    expect(engine.runs.map(({ input }) => input.turns)).toEqual(answer === 'granted' ? [turns] : [])
+    expect(session.state().draft).toBe(answer === 'granted' ? '' : 'E poi?')
+  })
+
+  it('needed only once it was sent: a redo brings its answer back, and the photo stays', async () => {
+    open()
+    session.redo()
+    await heard()
+    engine.fail({ status: 'consent-needed', reach: 'hub-cloud', for: 'images' })
+    await heard()
+    expect(session.state().exchanges).toMatchObject([
+      { photos: [CAT], answer: { parts: [{ text: 'Un gatto.' }] } },
+    ])
+    expect(session.state()).toMatchObject({ run: null, notice: { kind: 'kept' } })
+    expect(engine.runs).toHaveLength(1)
+  })
+})
+
+describe('a photo that could not be read when it was sent', () => {
+  const failedWith = async (photo: string): Promise<unknown> => {
+    const failure = { status: 'error', photo } as const
+    engine.fail(failure)
+    await heard()
+    const answer = session.state().exchanges.at(-1)?.answer
+    return answer?.phase === 'ended' && answer.end.kind === 'failed' ? answer.end.photo : undefined
+  }
+
+  it('is known by its place, in the last message or in one before', async () => {
+    session.attach([CAT, LEAF])
+    await send('Che cosa sono?')
+    expect(await failedWith('leaf')).toEqual({ n: 2, count: 2, last: true })
+    await send('E poi?')
+    expect(await failedWith('cat')).toEqual({ n: 1, count: 2, last: false })
+    await send('E ora?')
+    expect(await failedWith('of-nobody')).toBeUndefined()
+  })
+})
+
 describe('a photo that is not on the phone any more', () => {
   const open = (): void =>
     session.open({

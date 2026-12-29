@@ -1,6 +1,6 @@
 /**
  * PickRows — one of a list, as a card of radios with a line under each name; the viewer's own row of a choice has no
- * second line. One that cannot be picked is dimmed, and its line says why.
+ * second line. One that cannot be picked is dimmed with its line, which says why.
  */
 import { useKitTheme } from '@dominevo/viewer-kit'
 import React, { useState } from 'react'
@@ -52,8 +52,14 @@ function PickRow({ option, first, onPick }: PickRowProps): React.JSX.Element {
       <View style={styles.words}>
         <Text style={[SMALL_TEXT, styles.title, { color: ink }]}>{title}</Text>
         {detail === '' ? null : (
-          // The reason is read, not dimmed away with the name.
-          <Text style={[styles.detail, { color: colors.foregroundMuted }]}>{detail}</Text>
+          <Text
+            style={[
+              styles.detail,
+              { color: disabled ? colors.foregroundDisabled : colors.foregroundMuted },
+            ]}
+          >
+            {detail}
+          </Text>
         )}
       </View>
     </Pressable>

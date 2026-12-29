@@ -88,9 +88,11 @@ export function ChatScreen(): React.JSX.Element {
     () => [...state.photos, ...state.exchanges.flatMap(({ photos }) => photos)],
     [state.photos, state.exchanges],
   )
+  const past = usePastPage(session, view.past, follow.resume)
   const photoViews = usePhotoViews({
     kit: view.photos,
     shown: shownPhotos,
+    unkept: past.unkept,
     onLost: session.lost,
   })
   const step = useStable((to: AnswerStep) => {
@@ -100,7 +102,6 @@ export function ChatScreen(): React.JSX.Element {
   // Of which chat: when it goes with its person, they go too.
   const [settingsOf, setSettingsOf] = useState<number | null>(null)
   const inSettings = settingsOf === state.chatId
-  const past = usePastPage(session, view.past, follow.resume)
   const { show } = past
   const covered = past.page !== null || inSettings
   const send = (): void => {

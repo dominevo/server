@@ -36,10 +36,11 @@ const sources = (): (string | null)[] =>
 const isOff = (id: string): boolean => view.getByTestId(id).getAttribute('aria-disabled') === 'true'
 const add = async (...ids: string[]): Promise<void> => {
   await press('chat-add')
-  await press('action-library')
+  await press('chat-add-library')
   await act(async () => host.photos.picked(photosOf(...ids)))
   await lands()
 }
+const icon = (id: string): string | null => view.getByTestId(id).getAttribute('data-icon')
 const send = async (text: string): Promise<void> => {
   type(text)
   await press('chat-send')
@@ -60,12 +61,15 @@ describe('adding a photo', () => {
   it('asks from where, waits, and draws it above the field with a way to take it back', async () => {
     await mount()
     await press('chat-add')
-    expect(words('sheet')).toBe('Scatta una fotoLibreria foto')
-    await press('action-camera')
-    expect(view.queryByTestId('sheet')).toBeNull()
+    expect(words('chat-add-sheet')).toBe(
+      'AggiungiScatta una fotoLibreria fotoFino a 4 foto per chat',
+    )
+    expect(['camera', 'library'].map((id) => icon(`chat-add-${id}`))).toEqual(['camera', 'image'])
+    await press('chat-add-camera')
+    expect(view.queryByTestId('chat-add-sheet')).toBeNull()
     expect(host.photos.asked).toEqual([{ source: 'camera', max: 4 }])
     type('Che pianta è?')
-    expect(view.getByTestId('chat-photo-adding')).toBeTruthy()
+    expect(view.getByTestId('chat-photo-adding').querySelector('[data-spinner]')).not.toBeNull()
     expect([isOff('chat-send'), isOff('chat-add')]).toEqual([true, true])
     await act(async () => host.photos.picked(photosOf('leaf')))
     await lands()
@@ -81,19 +85,45 @@ describe('adding a photo', () => {
     await mount()
     fireEvent.click(view.getByTestId('chat-add'))
     expect(host.photos.asked).toEqual([{ source: 'library', max: 4 }])
-    expect(view.queryByTestId('sheet')).toBeNull()
+    expect(view.queryByTestId('chat-add-sheet')).toBeNull()
   })
 
   it('no more than four; closed without one, nothing is said', async () => {
     await mount()
     await add('a', 'b', 'c')
     await press('chat-add')
-    await press('action-library')
+    await press('chat-add-library')
     expect(host.photos.asked.at(-1)).toEqual({ source: 'library', max: 1 })
     await act(async () => host.photos.picked(NOTHING))
     expect(view.queryByTestId('chat-notice')).toBeNull()
     await add('d')
-    expect(isOff('chat-add')).toBe(true)
+    await press('chat-add')
+    expect(words('chat-add-sheet')).toContain('In questa chat ci sono già 4 foto')
+    expect([isOff('chat-add-camera'), isOff('chat-add-library')]).toEqual([true, true])
+  })
+
+  it('counts the photos already in the chat, and in a new one there is room again', async () => {
+    host.photos.sources = ['library']
+    await mount()
+    const one = async (id: string): Promise<void> => {
+      await press('chat-add')
+      await act(async () => host.photos.picked(photosOf(id)))
+      await lands()
+    }
+    for (const id of ['a', 'b', 'c']) await one(id)
+    await send('Che cosa sono?')
+    host.engine.finish('Tre foglie.')
+    await lands()
+    await one('d')
+    expect(host.photos.asked.at(-1)).toEqual({ source: 'library', max: 1 })
+    // One place to take them from: there is no list to choose from, but the reason is said in it.
+    await press('chat-add')
+    expect(host.photos.asked).toHaveLength(4)
+    expect(isOff('chat-add-library')).toBe(true)
+    await press('chat-photo-remove')
+    await press('action-new')
+    await press('chat-add')
+    expect(host.photos.asked.at(-1)).toEqual({ source: 'library', max: 4 })
   })
 
   it('no button where this device has no way to give one', async () => {
@@ -105,7 +135,7 @@ describe('adding a photo', () => {
   it('one that comes after the app went belongs to nobody', async () => {
     await mount()
     await press('chat-add')
-    await press('action-library')
+    await press('chat-add-library')
     view.unmount()
     await act(async () => host.photos.picked(photosOf('late')))
     await lands()
@@ -117,13 +147,13 @@ describe('one that is not added', () => {
   it.each([
     ['type-not-supported', 'non è una foto'],
     ['too-large', 'troppo grande'],
-    ['too-many', 'al massimo 4 foto'],
+    ['too-many', 'Una chat può avere al massimo 4 foto'],
     ['storage-full', 'spazio'],
     ['failed', 'non è stata aggiunta'],
   ] as const)('%s is said, and those that fit are there', async (problem, said) => {
     await mount()
     await press('chat-add')
-    await press('action-library')
+    await press('chat-add-library')
     await act(async () => host.photos.picked({ ...photosOf('a'), problems: [problem] }))
     await lands()
     expect(words('chat-notice')).toContain(said)
@@ -134,7 +164,7 @@ describe('one that is not added', () => {
     await mount()
     const refuse = async (): Promise<void> => {
       await press('chat-add')
-      await press('action-camera')
+      await press('chat-add-camera')
       await act(async () => host.photos.picked({ images: [], problems: ['permission-denied'] }))
       await lands()
     }
@@ -191,6 +221,47 @@ describe('sent', () => {
   })
 })
 
+describe('one that the phone cannot keep, or read', () => {
+  it('not kept: it is logged and said on its message, until it is', async () => {
+    host.photos.unkept.add('cat')
+    await mount()
+    await add('leaf', 'cat')
+    await send('Che cosa sono?')
+    expect(words('chat-photo-why')).toBe('Una foto non è più su questo dispositivo.')
+    expect(host.logged).toContainEqual(['chat', 'photos of a chat were not kept', { count: 1 }])
+    expect(JSON.stringify(host.logged)).not.toContain('cat')
+    host.photos.unkept.clear()
+    host.engine.finish('Un basilico e un gatto.')
+    await lands()
+    expect(view.queryByTestId('chat-photo-why')).toBeNull()
+  })
+
+  it('not kept, of the chat before: the new one says nothing of it', async () => {
+    host.photos.unkept.add('cat')
+    await mount()
+    await add('cat')
+    await send('Che cos’è?')
+    host.engine.finish('Un gatto.')
+    await lands()
+    await press('action-new')
+    await add('leaf')
+    await send('E questo?')
+    expect(view.queryByTestId('chat-photo-why')).toBeNull()
+  })
+
+  it('not read when it was sent: the photo is named, and the message can be sent again', async () => {
+    await mount()
+    await add('leaf', 'cat')
+    await send('Che cosa sono?')
+    const failure = { status: 'error', photo: 'cat' } as const
+    host.engine.fail(failure)
+    await lands()
+    expect(words('chat-failed')).toContain('La foto 2 di 2 non si può leggere')
+    await press('chat-failed-action')
+    expect(host.engine.runs).toHaveLength(2)
+  })
+})
+
 describe('a chat opened again', () => {
   const kept = async (): Promise<void> => {
     await mount()
@@ -240,6 +311,46 @@ describe('who looks at them', () => {
     expect(view.queryByTestId('chat-photo-eye')).toBeNull()
   })
 
+  it('while an answer is written it says who looks for that one, whatever is picked meanwhile', async () => {
+    const { engine } = host
+    const eye = { label: 'Lince', reach: 'hub-local', provider: null } as const
+    const choices = [engine.model('m1', 'Quercia 30'), engine.model('m2', 'Faggio', { images })]
+    engine.offer(choices)
+    const group = [{ ability: 'chat', choices, seeing: eye } as const]
+    engine.chatChoices = () => group
+    await mount()
+    await add('leaf')
+    await send('Che pianta è?')
+    await press('chat-who')
+    await press('chat-pick-m2')
+    expect(words('chat-who')).toBe('Risponde il tuo hub ›')
+    expect(words('chat-photo-eye')).toBe('Le foto le guarda Lince, sul tuo hub')
+    engine.finish('Un basilico.')
+    await lands()
+    expect(words('chat-who')).toBe('Risponde Faggio ›')
+    expect(view.queryByTestId('chat-photo-eye')).toBeNull()
+    await send('E poi?')
+    await press('chat-who')
+    await press('chat-pick-m1')
+    expect(view.queryByTestId('chat-photo-eye')).toBeNull()
+  })
+
+  it('a photo added while an answer without any is written is not said to be looked at yet', async () => {
+    const { engine } = host
+    const eye = { label: 'Lince', reach: 'hub-local', provider: null } as const
+    const group = [
+      { ability: 'chat', choices: [engine.model('m1', 'Quercia 30')], seeing: eye } as const,
+    ]
+    engine.chatChoices = () => group
+    await mount()
+    await send('Ciao')
+    await add('leaf')
+    expect(view.queryByTestId('chat-photo-eye')).toBeNull()
+    engine.finish('Ciao.')
+    await lands()
+    expect(words('chat-photo-eye')).toBe('Le foto le guarda Lince, sul tuo hub')
+  })
+
   const images = { maxPerRun: 4, maxBytes: 1 }
   const seeing = { label: 'Lince', reach: 'hub-cloud', provider: 'Nuvola Esempio' } as const
 
@@ -258,8 +369,26 @@ describe('who looks at them', () => {
     await add('leaf')
     expect(words('chat-photo-eye')).toBe('Le foto le guarda Lince, online: Nuvola Esempio')
     await press('chat-who')
+    expect(words('chat-pick-m1')).toBe('Quercia 30Il tuo hub · le foto le guarda Lince, online')
+    expect(words('chat-pick-m2')).toBe('FaggioIl tuo hub · guarda le foto')
     await press('chat-pick-m2')
     expect(view.queryByTestId('chat-photo-eye')).toBeNull()
+  })
+
+  it('nobody looks for a model that cannot: it is off and says so, with a photo there and not without', async () => {
+    const { engine } = host
+    const choices = [engine.model('m1', 'Quercia 30'), engine.model('m2', 'Faggio', { images })]
+    const group = [{ ability: 'chat', choices, seeing: null } as const]
+    engine.chatChoices = () => group
+    await mount()
+    await press('chat-who')
+    expect([words('chat-pick-m1'), isOff('chat-pick-m1')]).toEqual(['Quercia 30Il tuo hub', false])
+    await add('leaf')
+    expect([words('chat-pick-m1'), isOff('chat-pick-m1')]).toEqual([
+      'Quercia 30Non può guardare le foto',
+      true,
+    ])
+    expect(isOff('chat-pick-m2')).toBe(false)
   })
 
   it('nobody can: it is said, and another one can be picked', async () => {

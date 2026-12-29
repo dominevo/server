@@ -31,7 +31,7 @@ export function SentPhotos({
   const text = useChatText()
   const views = useContext(PhotoViewsContext)
   const states = photos.map(({ id }) => views.of(id)?.state)
-  const gone = states.filter((state) => state === 'gone').length
+  const gone = photos.filter(({ id }, at) => states[at] === 'gone' || views.unkept(id)).length
   const unread = states.includes('unread')
   const lines = photos.flatMap((_photo, at) => (at % 2 === 0 ? [photos.slice(at, at + 2)] : []))
   return (

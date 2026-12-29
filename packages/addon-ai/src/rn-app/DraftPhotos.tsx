@@ -1,7 +1,7 @@
 /** DraftPhotos — the photos about to be sent, above the field, each with a way to take it back. */
-import { Icon, SkeletonBox, useKitTheme } from '@dominevo/viewer-kit'
+import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import React from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import type { ChatPhoto } from './chat-model.js'
 import { PhotoView } from './PhotoView.js'
 import { ICON, RADIUS, SPACING } from './tokens.js'
@@ -15,7 +15,7 @@ export interface DraftPhotosProps {
 }
 
 export function DraftPhotos({ photos, adding, onRemove }: DraftPhotosProps): React.JSX.Element {
-  const { colors } = useKitTheme()
+  const { colors, mode } = useKitTheme()
   const text = useChatText()
   return (
     <View testID="chat-draft-photos" style={styles.root}>
@@ -30,10 +30,11 @@ export function DraftPhotos({ photos, adding, onRemove }: DraftPhotosProps): Rea
             onPress={() => onRemove(photo.id)}
             style={[
               styles.cross,
-              { backgroundColor: colors.background, borderColor: colors.border },
+              // The page's colours the other way round, seen on any photo; the edge parts it from one as light or dark.
+              { backgroundColor: colors.foreground, borderColor: colors.background },
             ]}
           >
-            <Icon name="x" size={ICON.sm} color={colors.foreground} />
+            <Icon name="x" size={ICON.sm} color={colors.background} />
           </Pressable>
         </View>
       ))}
@@ -43,9 +44,13 @@ export function DraftPhotos({ photos, adding, onRemove }: DraftPhotosProps): Rea
           accessible
           accessibilityLabel={text('chat.photo.adding')}
           aria-live="polite"
-          style={[styles.thumb, styles.wait, { borderColor: colors.border }]}
+          style={[
+            styles.thumb,
+            styles.wait,
+            { backgroundColor: mode === 'dark' ? colors.neutralFill : colors.border },
+          ]}
         >
-          <SkeletonBox style={styles.fill} />
+          <ActivityIndicator size="small" color={colors.foreground} />
         </View>
       ) : null}
     </View>
@@ -59,9 +64,7 @@ const HIT = 40
 const styles = StyleSheet.create({
   root: { flexDirection: 'row', gap: SPACING.lg, paddingTop: SPACING.sm },
   thumb: { width: THUMB, height: THUMB },
-  // On a dark page the skeleton alone is hardly seen.
-  wait: { borderWidth: 1, borderRadius: RADIUS.xl, overflow: 'hidden' },
-  fill: { position: 'relative', flex: 1, borderRadius: 0 },
+  wait: { borderRadius: RADIUS.xl, alignItems: 'center', justifyContent: 'center' },
   cross: {
     position: 'absolute',
     top: -SPACING.md,

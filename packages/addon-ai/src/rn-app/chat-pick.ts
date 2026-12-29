@@ -5,6 +5,7 @@
  * came: none is made, read or shown here. A model that is gone stays the pick, and nobody takes its place.
  */
 import type { AiAvailability, AiChatChoice, AiUnavailableReason } from '@dominevo/viewer-kit'
+import type { PhotoEye } from './photo-kit.js'
 
 export interface ChatModel {
   readonly id: string
@@ -25,12 +26,19 @@ export function pickOf(id: string, choices: readonly AiChatChoice[]): ChatPick {
 /** Why an entry cannot be picked: a reason of the kit, or its hub answered and does not offer it any more. */
 export type WhyNot = AiUnavailableReason | 'gone'
 
+/** There are photos in the chat: who looks at them for a model that cannot, or `null` when nobody does. */
+export interface Looking {
+  readonly eye: PhotoEye | null
+}
+
 export interface PickOption {
   readonly pick: ChatPick
   readonly picked: boolean
   readonly why: WhyNot | null
   /** `null`: Automatic, or a model that is not in the list. */
   readonly choice: AiChatChoice | null
+  /** Another model that looks at the photos of the chat for this one; `null`: none has to, or there are none. */
+  readonly eye: PhotoEye | null
 }
 
 export interface PickList {
@@ -40,6 +48,8 @@ export interface PickList {
   readonly now: AiAvailability
   /** Models of the person's own accounts come before those of the house. */
   readonly ownFirst: boolean
+  /** Absent: no photo is in question. */
+  readonly looking?: Looking | null
 }
 
 /** This device, then the hub's in its order, one side before the other. */
@@ -56,21 +66,30 @@ function whyMissing(now: AiAvailability): WhyNot | null {
   return now.reason === 'model-not-available' ? 'gone' : now.reason
 }
 
-export function pickOptions({ choices, picked, now, ownFirst }: PickList): readonly PickOption[] {
+/** A model of the hub that sees no photo. This device's own is the kit's to judge: it sends nothing to another one. */
+const isBlind = ({ reach, images }: AiChatChoice): boolean => reach !== 'device' && images === null
+
+export function pickOptions(list: PickList): readonly PickOption[] {
+  const { choices, picked, now, ownFirst, looking = null } = list
   const pickedId = pickId(picked)
   const listed = inOrder(choices, ownFirst).map((choice): PickOption => {
     const { id, label, availability } = choice
+    const why = availability.state === 'unavailable' ? availability.reason : null
+    const helped = why === null && looking !== null && isBlind(choice)
     return {
       pick: { id, label },
       picked: id === pickedId,
-      why: availability.state === 'unavailable' ? availability.reason : null,
+      why: helped && looking.eye === null ? 'images-not-supported' : why,
       choice,
+      eye: helped ? looking.eye : null,
     }
   })
   const isMissing = picked !== 'auto' && !choices.some(({ id }) => id === pickedId)
   return [
-    { pick: 'auto', picked: picked === 'auto', why: null, choice: null },
+    { pick: 'auto', picked: picked === 'auto', why: null, choice: null, eye: null },
     ...listed,
-    ...(isMissing ? [{ pick: picked, picked: true, why: whyMissing(now), choice: null }] : []),
+    ...(isMissing
+      ? [{ pick: picked, picked: true, why: whyMissing(now), choice: null, eye: null }]
+      : []),
   ]
 }

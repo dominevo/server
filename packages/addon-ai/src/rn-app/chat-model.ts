@@ -23,7 +23,16 @@ import type {
 import { type ReachedLimit, reachedLimit } from './chat-limit.js'
 import type { ChatPick } from './chat-pick.js'
 import type { PhotoProblem } from './photo-kit.js'
-import type { ChangeEnding, ChangeResult, HomeLook } from './home-looks.js'
+import { type ChangeEnding, type ChangeResult, field, type HomeLook } from './home-looks.js'
+
+/** Which photo could not be read when it was to be sent. */
+export interface UnreadPhoto {
+  /** Its place in its message, from 1, and how many that message has. */
+  readonly n: number
+  readonly count: number
+  /** Of the message that was being sent, not of one before. */
+  readonly last: boolean
+}
 
 /** An end that may come without a word. */
 export type KeptEnd =
@@ -33,6 +42,8 @@ export type KeptEnd =
       readonly failure: AiFailure
       /** Set when a limit is why. */
       readonly limit: ReachedLimit | null
+      /** Set when a photo that could not be read is why. */
+      readonly photo?: UnreadPhoto
     }
 
 export type AnswerEnd =
@@ -295,6 +306,10 @@ export function photoIdsOf({ photos, exchanges, run }: ChatState): readonly stri
   return [...photos, ...all.flatMap((exchange) => exchange.photos)].map(({ id }) => id)
 }
 
+/** Some photo of this chat, or of the message being written, is still to be looked at. */
+export const hasPhotos = (state: ChatState): boolean =>
+  photoIdsOf(state).some((id) => !state.lost.includes(id))
+
 /** What an engine wrote, as parts. */
 export function partsOf(text: string): readonly AnswerPart[] {
   return text === '' ? [] : [{ kind: 'markup', text }]
@@ -379,6 +394,19 @@ function handedBack(state: ChatState, run: ChatRun, failure: AiFailure): ChatSta
   }
 }
 
+/** The photo a failure names: newer than the kit's typings, so read by its name. */
+function unreadPhoto({ exchanges }: ChatState, failure: AiFailure): UnreadPhoto | null {
+  const id = field(failure, 'photo')
+  const index = exchanges.findLastIndex(({ photos }) => photos.some((photo) => photo.id === id))
+  const photos = exchanges[index]?.photos ?? []
+  if (photos.length === 0) return null
+  return {
+    n: photos.findIndex((photo) => photo.id === id) + 1,
+    count: photos.length,
+    last: index === exchanges.length - 1,
+  }
+}
+
 function settled(
   state: ChatState,
   run: ChatRun,
@@ -387,11 +415,14 @@ function settled(
 ): ChatState {
   if (outcome.status === 'cancelled') return ended(state, { kind: 'stopped' })
   if (outcome.status !== 'done') {
+    const photo = unreadPhoto(state, outcome)
     return (
       handedBack(state, run, outcome) ??
       ended(state, {
         kind: 'failed',
-        failure: outcome,
+        ...(photo === null ? {} : { photo }),
+        // Of the photo its place is kept, not its id.
+        failure: photo === null ? outcome : { status: 'error' },
         limit: outcome.status === 'limit-reached' ? reachedLimit(outcome.retryAfterMs, now) : null,
       })
     )

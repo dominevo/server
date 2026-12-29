@@ -15,6 +15,8 @@ export class FakePhotos implements KitPhotos {
   readonly removed: string[] = []
   readonly gone = new Set<string>()
   readonly unread = new Set<string>()
+  /** The phone cannot keep these. */
+  readonly unkept = new Set<string>()
   /** Where a photo is; the viewer may move it. */
   folder = 'file:///photos'
   settingsOpened = 0
@@ -38,8 +40,8 @@ export class FakePhotos implements KitPhotos {
       }),
     )
   keep = (ids: readonly string[]): Promise<boolean> => {
-    this.kept.push(...ids)
-    return Promise.resolve(true)
+    this.kept.push(...ids.filter((id) => !this.unkept.has(id)))
+    return Promise.resolve(!ids.some((id) => this.unkept.has(id)))
   }
   remove = (ids: readonly string[]): Promise<boolean> => {
     this.removed.push(...ids)

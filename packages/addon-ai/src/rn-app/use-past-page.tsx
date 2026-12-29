@@ -14,6 +14,8 @@ import type { Past } from './use-past-chats.js'
 export interface PastPage {
   /** Why the chat on the screen is not saved. */
   readonly problem: SaveProblem | null
+  /** Its photos that this phone did not keep. */
+  readonly unkept: readonly string[]
   /** `null`: no chat is kept here, so there is no list. */
   readonly show: (() => void) | null
   readonly renew: () => Promise<void>
@@ -23,6 +25,8 @@ export interface PastPage {
 
 const noSubscription = (): (() => void) => () => undefined
 const noProblem = (): null => null
+const NONE: readonly string[] = []
+const noneUnkept = (): readonly string[] => NONE
 
 export function usePastPage(session: ChatSession, past: Past, onOpened: () => void): PastPage {
   const text = useChatText()
@@ -33,6 +37,11 @@ export function usePastPage(session: ChatSession, past: Past, onOpened: () => vo
     kept?.keeper.subscribe ?? noSubscription,
     kept?.keeper.problem ?? noProblem,
     kept?.keeper.problem ?? noProblem,
+  )
+  const unkept = useSyncExternalStore(
+    kept?.keeper.subscribe ?? noSubscription,
+    kept?.keeper.unkept ?? noneUnkept,
+    kept?.keeper.unkept ?? noneUnkept,
   )
   // Whose list is open: with another person it is closed.
   const [listed, setListed] = useState<ChatStore | null>(null)
@@ -125,6 +134,7 @@ export function usePastPage(session: ChatSession, past: Past, onOpened: () => vo
   }
   return {
     problem,
+    unkept,
     show: kept === null ? null : show,
     renew,
     page:

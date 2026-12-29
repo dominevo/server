@@ -366,8 +366,12 @@ The Chat of the viewer, where one writes, adds photos and reads text: a React Na
   - `photo-desk.ts` says how long one lives: it is kept once the chat that names it is saved, and removed with that chat,
     when taken back, or when the app is left without sending. One that is gone stays in its place with the words for it,
     and is not sent again, because the hub refuses a run that names it.
-  - `photo-eye.ts` names who looks at them when the model of the chat cannot. The yes for a service online is the
-    shell's own sheet. Four photos at most in one conversation, the hub's own limit.
+    One the phone could not keep is logged (only how many) and its message says so with the same words, though it is
+    still drawn and sent until the app is left. One that cannot be read when it is to be sent is named by its place.
+  - `photo-eye.ts` names who looks at them when the model of the chat cannot, and the list of who answers says it on
+    each such model; with nobody to look, `chat-pick.ts` makes them unavailable. The yes for a service online is the
+    shell's own sheet. Four photos at most in one conversation, the hub's own limit: `AddSheet.tsx` says when it is
+    reached.
 - **Markdown is read and drawn by the app itself** (`markup/`), with no dependency and nothing of the kit above its
   `hostApi`. `blocks.ts`, `inline.ts`, `href.ts` and `table.ts` are pure; the `.tsx` files only draw. The instructions of
   the chat (`chat-instructions.ts`) allow Markdown and forbid HTML and pictures, but nothing relies on the model obeying.

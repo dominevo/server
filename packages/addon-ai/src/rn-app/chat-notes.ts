@@ -5,7 +5,7 @@
 import type { AiFailure, AiUnavailableReason, KitTextVars } from '@dominevo/viewer-kit'
 import type { Answerer } from './chat-answerer.js'
 import type { ReachedLimit } from './chat-limit.js'
-import type { ChatNotice, KeptEnd } from './chat-model.js'
+import type { ChatNotice, KeptEnd, UnreadPhoto } from './chat-model.js'
 import { MOST_PHOTOS } from './photo-kit.js'
 
 /** `who`: another model for this chat. */
@@ -87,16 +87,24 @@ export function unavailableNote(reason: AiUnavailableReason, place: NotePlace): 
 export interface FailedRun {
   readonly failure: AiFailure
   readonly limit: ReachedLimit | null
+  readonly photo?: UnreadPhoto | undefined
   /** Some words had arrived. */
   readonly partial: boolean
 }
 
+/** Which photo, by its place: alone in its message it needs no number. */
+function photoNote({ n, count, last }: UnreadPhoto): Note {
+  const key = `chat.failed.photo${last ? '' : '.before'}${count === 1 ? '' : '.of'}`
+  return { key, vars: { n, total: count }, nextKey: 'chat.failed.photo.next', action: 'retry' }
+}
+
 export function failureNote(
-  { failure, limit, partial }: FailedRun,
+  { failure, limit, partial, photo }: FailedRun,
   now: number,
   locale: string,
   place: NotePlace,
 ): Note {
+  if (photo !== undefined) return photoNote(photo)
   switch (failure.status) {
     case 'refused':
       return { key: 'chat.failed.refused', action: null }

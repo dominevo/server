@@ -66,10 +66,11 @@ describe('what the app keeps', () => {
     expect(naming('useKitFiles')).toEqual(['kit-parts.ts', 'use-past-chats.ts'])
     expect(naming('logger')).toEqual(['use-past-chats.ts'])
     const keeping = readFileSync(`${DIR}/use-past-chats.ts`, 'utf8')
-    // A file's name and a reason (`StoreTrouble`), and nothing else.
+    // A file's name and a reason (`StoreTrouble`), how many photos were not kept, and nothing else.
     expect(keeping.match(/logger\b.*/g)).toEqual([
       "logger } from '@dominevo/viewer-kit'",
       "logger.warn('chat', 'a kept chat', trouble),",
+      "logger.warn('chat', 'photos of a chat were not kept', { count }),",
     ])
     expect(keeping).toContain('PAST?.useKitFiles')
   })

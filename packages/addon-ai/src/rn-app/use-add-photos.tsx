@@ -4,8 +4,9 @@
  */
 import { useConfirm } from '@dominevo/viewer-kit'
 import React, { useEffect, useRef, useState } from 'react'
+import { AddSheet } from './AddSheet.js'
+import { turnsToSend } from './chat-model.js'
 import type { ChatSession } from './chat-session.js'
-import { ActionSheet } from './kit-parts.js'
 import { type KitPhotos, MOST_PHOTOS, type PhotosAdded, type PhotoSource } from './photo-kit.js'
 import type { ChatView } from './use-chat-session.js'
 import { useChatText } from './use-chat-text.js'
@@ -13,7 +14,7 @@ import { useChatText } from './use-chat-text.js'
 export interface AddPhotos {
   /** `null`: no photo can be added here, and there is no button. */
   readonly open: (() => void) | null
-  /** No more fit, or one is being made ready. */
+  /** One is being made ready. When no more fit it still opens, and says so. */
   readonly disabled: boolean
   readonly adding: boolean
   readonly sheet: React.JSX.Element | null
@@ -35,7 +36,10 @@ export function useAddPhotos({
     here.current = true
     return () => void (here.current = false)
   }, [])
-  const room = MOST_PHOTOS - state.photos.length
+  // The hub counts those of the whole conversation, as it is sent.
+  const inChat = turnsToSend(state).flatMap(({ images }) => images ?? []).length
+  const room = Math.max(0, MOST_PHOTOS - inChat)
+  const full = room === 0
   const sources = kit?.sources ?? []
   if (kit === null || sources.length === 0)
     return { open: null, disabled: true, adding: false, sheet: null }
@@ -72,23 +76,16 @@ export function useAddPhotos({
   }
   const [only, ...others] = sources
   return {
-    open: () => (only !== undefined && others.length === 0 ? pick(only) : setShown(true)),
-    disabled: adding || room <= 0,
+    open: () => (only !== undefined && others.length === 0 && !full ? pick(only) : setShown(true)),
+    disabled: adding,
     adding,
     sheet: (
-      <ActionSheet
-        testID="chat-add-sheet"
+      <AddSheet
         visible={shown}
-        title={text('chat.photo.add')}
+        sources={sources}
+        full={full}
         onClose={() => setShown(false)}
-        actions={sources.map((source) => ({
-          id: source,
-          label: text(`chat.photo.from.${source}`),
-          ...(source === 'camera'
-            ? {}
-            : { description: text('chat.photo.most', { max: MOST_PHOTOS }) }),
-          onPress: () => pick(source),
-        }))}
+        onPick={pick}
       />
     ),
   }

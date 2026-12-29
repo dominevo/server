@@ -83,6 +83,15 @@ describe('written and read again', () => {
       } as const,
     ],
     [
+      'a photo that could not be read',
+      {
+        kind: 'failed',
+        failure: { status: 'error' },
+        limit: null,
+        photo: { n: 2, count: 3, last: false },
+      } as const,
+    ],
+    [
       'the hub lost',
       {
         kind: 'failed',

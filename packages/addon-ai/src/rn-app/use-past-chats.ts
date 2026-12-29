@@ -49,7 +49,15 @@ export function usePastChats(session: ChatSession, photos: () => KeptPhotos): Pa
   )
   const now = useRef<ChatStore | null>(store)
   const [keeper] = useState(() =>
-    PAST === null ? null : createChatKeeper({ session, store: () => now.current, newId, photos }),
+    PAST === null
+      ? null
+      : createChatKeeper({
+          session,
+          store: () => now.current,
+          newId,
+          photos,
+          notKept: (count) => logger.warn('chat', 'photos of a chat were not kept', { count }),
+        }),
   )
   const forget = useCallback(
     () => (keeper === null ? session.leave() : keeper.forget()),
