@@ -192,8 +192,8 @@ it('starts the engine without the one model that has no room, and fetches it onc
 })
 
 /** A detector of the real catalog, complete on this node's disk. */
-function putDetectorOnDisk(): ModelCatalogEntry {
-  const entry = getStepDefinition('object-detection').models.find(
+function putDetectorOnDisk(stepId = STEP.addonId): ModelCatalogEntry {
+  const entry = getStepDefinition(stepId).models.find(
     ({ formats }) => formats.onnx !== undefined && !formats.onnx.isDirectory,
   )
   if (entry === undefined) throw new Error('no onnx detector in the catalog')
@@ -285,6 +285,8 @@ it('fetches a model once for two that run it', async () => {
 
 it('says why the engine has no root detector, and clears it when the model arrives', async () => {
   freeBytes = GIB / 2
+  // It finds parcels in a zone; no camera detects people or vehicles with it.
+  putDetectorOnDisk('package-detection')
   const provider = world()
   provider['currentEngine'] = { runtime: 'python', backend: 'onnx', format: 'onnx', device: 'cpu' }
   provider['nodeDefaultSteps'] = async () => [STEP]

@@ -1,5 +1,5 @@
 /**
- * Whether this node has any detector a camera could run on an engine of `format` (D1322). A model
+ * Whether this node has any object detector a camera could run on an engine of `format` (D1322). A model
  * without room stops the engine only when the answer is no: the node default is not the model any
  * camera runs (D927), so its absence says nothing about the cameras.
  */
@@ -9,7 +9,7 @@ import * as path from 'node:path'
 import { collectModelFiles } from '@dominevo/server/system/addon-utils'
 import type { ModelCatalogEntry, ModelFormat } from '@dominevo/types'
 import type { CustomModelsByStep } from '../shared/custom-model-catalog.js'
-import { withSetBuild } from './engine/coral-cocompiled-set.js'
+import { ROOT_DETECTOR_STEP_ID, withSetBuild } from './engine/coral-cocompiled-set.js'
 import { isModelLabelsFile } from './engine/engine-factory.js'
 import { EDGETPU_COCOMPILED_SETS } from './registry/edgetpu-cocompiled-sets.js'
 import { ALL_STEPS } from './registry/step-definitions.js'
@@ -48,7 +48,7 @@ export function hasDetectorOnDisk(
   format: ModelFormat,
   custom: CustomModelsByStep,
 ): boolean {
-  return ALL_STEPS.filter(({ slot }) => slot === 'detector').some(({ id, models }) =>
+  return ALL_STEPS.filter(({ id }) => id === ROOT_DETECTOR_STEP_ID).some(({ id, models }) =>
     [...models, ...(custom.get(id) ?? [])]
       .flatMap((entry) => buildsOf(id, entry, format))
       .some((entry) => isUsable(modelsDir, entry, format)),

@@ -62,7 +62,7 @@ again at once.
    are there, a warning names the one that has no room and the state of the engine
    lists it (`configIssues`) until it arrives. This holds for the default detector of
    the node too: it is not the model any camera runs (D927), so its absence stops no
-   camera. Lack of room keeps the engine from starting only when no detector it can
+   camera. Lack of room keeps the engine from starting only when no object detector it can
    run is on the disk: the engine and the camera status then show the reason. Any
    other failure to fetch a model still keeps the engine from starting.
 

@@ -810,7 +810,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
   private configIssues: readonly string[] = []
 
   /**
-   * The models of the node default the disk has no room for, `step/model` to why (D1322). Shown
+   * The models of the node default the disk has no room for, `step/model` to why (D1322). Told
    * with {@link configIssues}; asked for again under the model back-off until they are here.
    */
   private roomRefusals: ReadonlyMap<string, string> = new Map()

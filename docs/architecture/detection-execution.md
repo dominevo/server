@@ -679,7 +679,7 @@ button, Model Studio, the home AI) keeps the limit in full.
 A refused model costs its step and the steps under it. The engine starts without it, with a warning
 that names the step, the model, the node and the space, and `getEngineProvisioning` lists it in
 `configIssues`. This includes the default detector of the node, which is not the model any camera runs
-(D927). Only when no detector the engine can run is on the disk (`detector-on-disk.ts`) does the engine
+(D927). Only when no object detector the engine can run is on the disk (`detector-on-disk.ts`) does the engine
 stay in `failed` with the reason, which the camera status shows. Any other failed download still keeps
 the engine from starting. Each dispatch goes on with the other steps; a camera whose own detector is
 refused logs `model load for dispatch failed` with its device tag. The provisioning, the missing
