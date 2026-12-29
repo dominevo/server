@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-core-apps",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "The core native apps of the shell drawer: Calendar and Intercom.",
   "keywords": [
     "dominevo",
@@ -41,7 +41,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.244"
+      "server": ">=0.1.252"
     }
   },
   "files": [

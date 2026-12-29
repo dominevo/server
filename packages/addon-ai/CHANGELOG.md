@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-29
+
 ### Changed
 
 - Chat: each person can connect their own AI account (Claude, OpenAI, Gemini and others), choose its models and remove it. The section appears once the hub supports it.

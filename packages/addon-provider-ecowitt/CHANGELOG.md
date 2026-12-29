@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-29
+
 ### Changed
 
 - The weather station carries its light level, wind chill, heat index, hourly and total rain, and the battery of its main hardware

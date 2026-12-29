@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.123] - 2026-12-29
+
 ### Added
 
 - A rule can name the camera that leads a device linked to several: its picture comes first, and the live view and the controls open on it.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.210] - 2026-12-29
+
 ### Changed
 
 - Of a weather station, the day and night setting offers only the light level

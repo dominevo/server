@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-ecowitt",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Ecowitt weather-station device-provider addon for Dominevo — wraps the @apocaliss92/nodewitt local-poll / push client",
   "keywords": [
     "dominevo",
