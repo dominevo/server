@@ -59,16 +59,20 @@ again at once.
    (logged once), the last known limit is used, or the default. A silent hub is
    waited for once, for five seconds, and asked again only after half a minute.
 7. **A refused model costs its own step.** The engine starts with the models that
-   are there and a warning names the one that has no room. Only the root detector
-   keeps the engine from starting: nothing runs without it, so the engine and the
-   camera status show the reason until the model arrives. Any other failure to fetch
-   a model still keeps the engine from starting.
+   are there, a warning names the one that has no room and the state of the engine
+   lists it (`configIssues`) until it arrives. This holds for the default detector of
+   the node too: it is not the model any camera runs (D927), so its absence stops no
+   camera. Lack of room keeps the engine from starting only when no detector it can
+   run is on the disk: the engine and the camera status then show the reason. Any
+   other failure to fetch a model still keeps the engine from starting.
 
 ## Consequences
 
 - A model can be refused. The error names the model, the node, what it needs, what
-  must stay free and what is free. The existing back-off asks again, so freeing
-  space heals it without a restart.
+  must stay free and what is free. A back-off asks again, for detection and for
+  audio, so freeing space heals it without a restart.
+- A camera whose own detector is refused on an engine that runs says so in its log
+  line only: the camera status has no field for it.
 - A writer has to ask. A new one takes a room from `modelRoomsFor(ctx, modelsDir)`.
 - The disk of a node that is offline is unknown (`capacity: null`), never zero, and
   the health tile and Admin Home leave this type out: the other types already tell those

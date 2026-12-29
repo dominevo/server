@@ -676,12 +676,15 @@ the first byte and as the file grows. A model detection, audio or text search ne
 the limit of the folder, down to 1 GiB free, with a warning. A model a person asked for (the download
 button, Model Studio, the home AI) keeps the limit in full.
 
-A refused root detector keeps the engine in `failed` with the reason, which the camera status shows,
-and the back-off of the provisioning asks again. Any other refused model costs its step and the steps
-under it: the engine starts without it, with a warning that names the step, the model, the node and
-the space (any other failed download still keeps the engine from starting). Each dispatch goes on with
-the other steps, and the per-model back-off asks again. Freeing space heals both without a restart. A
-refused download is not retried three times at once.
+A refused model costs its step and the steps under it. The engine starts without it, with a warning
+that names the step, the model, the node and the space, and `getEngineProvisioning` lists it in
+`configIssues`. This includes the default detector of the node, which is not the model any camera runs
+(D927). Only when no detector the engine can run is on the disk (`detector-on-disk.ts`) does the engine
+stay in `failed` with the reason, which the camera status shows. Any other failed download still keeps
+the engine from starting. Each dispatch goes on with the other steps; a camera whose own detector is
+refused logs `model load for dispatch failed` with its device tag. The provisioning, the missing
+defaults, the models of a dispatch and the audio model are each asked for again under a back-off, so
+freeing space heals them without a restart. A refused download is not retried three times at once.
 
 When only the newer revision or a small extra file does not fit, a model in use stays on the complete
 copy on the disk, unless the missing file is its labels (`roomNeeding`): then it is refused. A
