@@ -718,6 +718,43 @@ describe('TimedRunService', () => {
       expect(again.commands).toEqual([])
     })
 
+    describe('the status tells an area that an off is owed', () => {
+      const until = async (h: ReturnType<typeof harness>) =>
+        (await h.service.getStatus({ deviceId: HEATER }))?.activeUntil
+
+      it('while an off that is due has not reached the device', async () => {
+        const h = harness({ on: { [HEATER]: false } })
+        await h.service.turnOnFor({ deviceId: HEATER, seconds: 90 })
+        let arrive: () => void = () => undefined
+        h.gate.wait = new Promise<void>((resolve) => {
+          arrive = resolve
+        })
+        h.clock.now = T0 + 90_000
+        for (const timer of h.live()) timer.fire()
+        expect(await until(h)).toBe(T0 + 90_000)
+        arrive()
+        await h.service.settled()
+        expect(await until(h)).toBeNull()
+      })
+
+      it('after a start, before the stored deadlines were read back', async () => {
+        const h = harness({ seed: { [HEATER]: row(T0 + 10_000) } })
+        expect(await until(h)).toBe(T0 + 10_000)
+        await released(h)
+        expect(await until(h)).toBeNull()
+      })
+
+      it('a stored deadline that cannot be read is an error, never "nothing pending"', async () => {
+        const h = harness({ seed: { [HEATER]: row(T0 + 10_000) } })
+        Object.assign(h.store.api, {
+          get: async () => {
+            throw new Error('the disk is busy')
+          },
+        })
+        await expect(until(h)).rejects.toThrow('the disk is busy')
+      })
+    })
+
     it('a hub restarted BEFORE it: the stored deadline is found, and is not armed by the late read', async () => {
       const h = harness({ seed: { [HEATER]: row(T0 + 10_000) } })
       const all = h.store.api.all

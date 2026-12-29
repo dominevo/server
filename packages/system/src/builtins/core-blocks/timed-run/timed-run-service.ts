@@ -564,9 +564,12 @@ export class TimedRunService implements ITimedRunProvider {
     )
   }
 
+  /** An off that is due, or stored and not read back yet, is owed like a pending one (D1315). */
   private async statusOf(deviceId: number): Promise<TimedRunStatus> {
-    const row = this.pending.get(deviceId)
+    const stored = this.reconciled ? null : await this.deps.rows.get(deviceId)
     const limit = await this.limitOf(deviceId)
+    // read after the awaits: a deadline that fired meanwhile is in `due`
+    const row = this.pending.get(deviceId) ?? this.due.get(deviceId) ?? stored
     return {
       activeUntil: row?.activeUntil ?? null,
       requestedBy: row?.requestedBy ?? null,
