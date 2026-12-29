@@ -10,6 +10,7 @@
  * and the retrain dataset are NOT device data and stay: the cascade exempts the
  * former, and nothing here touches the latter.
  */
+import { repointSelector, selectionEcho } from '@dominevo/types'
 import type {
   DeviceDataEntry,
   DeviceReference,
@@ -22,6 +23,7 @@ import type {
   EventPruneCounts,
   IDeviceRemovalHookProvider,
   IScopedLogger,
+  RepointSelector,
   TrackCascadeCounts,
 } from '@dominevo/types'
 
@@ -59,11 +61,12 @@ export interface AnalyticsRemovalDeps {
    * what its own prune would do. Throws when the centre cannot answer.
    */
   readonly describeNotificationUse: (deviceId: number) => Promise<readonly DeviceReference[]>
-  /** Move the centre's rules and mutes from one device onto another. Throws when it cannot answer. */
+  /** Move the centre's rules and mutes `selects` accepts from one device onto another. Throws when it cannot answer. */
   readonly repointNotificationUse: (
     from: number,
     to: number,
     dryRun: boolean,
+    selects: RepointSelector,
   ) => Promise<readonly DeviceRepointedReference[]>
 }
 
@@ -124,8 +127,10 @@ export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceR
               input.fromDeviceId,
               input.toDeviceId,
               input.dryRun,
+              repointSelector(input),
             )),
           ],
+          ...selectionEcho(input),
         }
       } catch (err: unknown) {
         return {

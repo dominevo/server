@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- When a device goes back to a container, only the exposures it had taken from its child return to the child
+
 ## [0.1.6] - 2026-12-22
 
 ### Changed

@@ -8,6 +8,7 @@
  * is a NEW endpoint there: every re-point carries that in its `detail`.
  */
 
+import { repointSelector, selectionEcho } from './repoint-selection.js'
 import { carryExposedName, type ExposedNameStore } from './export-name.js'
 import type {
   DeviceDataEntry,
@@ -136,7 +137,12 @@ export function createExportRemovalHook(deps: ExportRemovalDeps): ExportRemovalH
       const { fromDeviceId: from, toDeviceId: to, dryRun } = input
       let held: readonly ExportExposure[]
       try {
-        held = (await deps.exposures()).filter((e) => e.deviceId === from)
+        const selects = repointSelector(input)
+        held = (await deps.exposures()).filter(
+          (e) =>
+            e.deviceId === from &&
+            selects({ owner: deps.owner, kind: 'export', refId: `${e.instanceId}:${from}` }),
+        )
       } catch (err: unknown) {
         return failure(err)
       }
@@ -176,7 +182,7 @@ export function createExportRemovalHook(deps: ExportRemovalDeps): ExportRemovalH
           })
         }
       }
-      return { read: 'ok', error: null, references }
+      return { read: 'ok', error: null, references, ...selectionEcho(input) }
     },
   }
 }

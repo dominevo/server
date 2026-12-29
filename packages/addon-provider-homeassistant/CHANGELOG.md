@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The export list says why a weather station is not exported
+- When a device goes back to a container, only the exposures it had taken from its child return to the child
 
 ## [0.1.23] - 2026-12-28
 

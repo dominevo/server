@@ -425,6 +425,21 @@ describe('core-blocks device-removal-hook', () => {
       expect(w.removed).toEqual([])
     })
 
+    it('a selection moves only the generated triggers it names', async () => {
+      const w = world([trigger('child', 32, [motion(8)]), trigger('own', 32, [motion(9)])])
+      const result = await w.hook.repointDeviceReferences?.({
+        fromDeviceId: 32,
+        toDeviceId: 40,
+        dryRun: false,
+        only: {
+          refs: [{ owner: 'core-blocks', kind: 'automation', refId: 'child' }],
+          recordedFor: 9,
+        },
+      })
+      expect(result?.references.map((r) => r.refId)).toEqual(['child'])
+      expect([...w.saved.keys()]).toEqual(['child'])
+    })
+
     it('a detection list swaps the id and never lists the new device twice', async () => {
       const detect: LinkedTriggerSource = {
         kind: 'detection',

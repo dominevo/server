@@ -180,7 +180,27 @@ describe('pipeline-analytics device-removal-hook', () => {
           dryRun: true,
         }),
       ).toEqual({ read: 'ok', error: null, references: [MOVED] })
-      expect(calls).toEqual([[4483, 12, true]])
+      expect(calls.map((args) => args.slice(0, 3))).toEqual([[4483, 12, true]])
+    })
+
+    it('hands the centre the selection and says it honoured it', async () => {
+      const accepted: boolean[] = []
+      const h = hook({
+        repointNotificationUse: async (_from, _to, _dryRun, selects) => {
+          for (const refId of ['r1', 'r2']) {
+            accepted.push(selects({ owner: MOVED.owner, kind: MOVED.kind, refId }))
+          }
+          return [MOVED]
+        },
+      })
+      const out = await h.provider.repointDeviceReferences?.({
+        fromDeviceId: 4483,
+        toDeviceId: 12,
+        dryRun: true,
+        only: { refs: [{ owner: MOVED.owner, kind: MOVED.kind, refId: 'r1' }], recordedFor: 3 },
+      })
+      expect(accepted).toEqual([true, false])
+      expect(out?.selected).toBe(true)
     })
 
     it('a centre that cannot answer is failed, never an empty ok', async () => {

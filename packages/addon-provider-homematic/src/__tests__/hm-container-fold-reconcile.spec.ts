@@ -11,6 +11,7 @@ import { homematicFacades } from '../homematic-facade-resolver.js'
 import {
   ACTUATOR_CHANNEL,
   ADDRESS,
+  buttonsOnlyFixture,
   INTEGRATION_ID,
   kindFixture,
   makeDeviceCtx,
@@ -75,8 +76,20 @@ describe('a container persists the facts its fold is built from', () => {
     })
   })
 
-  it('writes nothing for a device with two actuators', async () => {
+  it('writes both actuators of a device that has two: each is a form it can take', async () => {
     const fixture = twoSwitchesFixture()
+    homematicFacades.set(INTEGRATION_ID, makeFacade(fixture.device, fixture.entities).facade)
+    const harness = makeDeviceCtx({ type: DeviceType.Container, config: { ...BASE } })
+    await track(new HmContainerDevice(harness.ctx)).onActivate()
+    expect(harness.derivedSpecs).toHaveLength(1)
+    expect(harness.derivedSpecs[0]?.config).toMatchObject({
+      actuators: [{ key: ACTUATOR_KEY }, { key: `act-${ADDRESS}:4` }],
+      actuatorsConfirmed: false,
+    })
+  })
+
+  it('writes nothing for a device with buttons only', async () => {
+    const fixture = buttonsOnlyFixture()
     homematicFacades.set(INTEGRATION_ID, makeFacade(fixture.device, fixture.entities).facade)
     const harness = makeDeviceCtx({ type: DeviceType.Container, config: { ...BASE } })
     await track(new HmContainerDevice(harness.ctx)).onActivate()

@@ -89,4 +89,22 @@ describe('matter-broker removal hook re-point', () => {
     }
     expect(writes).toEqual([])
   })
+
+  it('hands the recorded settings back to the child and keeps the rest', async () => {
+    const { hook, stores } = build(new Map([[1, { label: 'Renamed since', own: 7 }]]))
+    const only = {
+      refs: [{ owner: 'matter-broker', kind: 'device-link' as const, refId: 'label' }],
+      recordedFor: 9,
+    }
+    const result = await hook.repointDeviceReferences?.({
+      fromDeviceId: 1,
+      toDeviceId: 2,
+      dryRun: false,
+      only,
+    })
+    expect(result?.references.map((r) => [r.refId, r.outcome])).toEqual([['label', 'repointed']])
+    expect(result?.selected).toBe(true)
+    expect(stores.get(2)).toEqual({ label: 'Renamed since' })
+    expect(stores.get(1)).toEqual({ label: undefined, own: 7 })
+  })
 })

@@ -19,6 +19,7 @@ import type {
   IDeviceRemovalHookProvider,
   IScopedLogger,
 } from '@dominevo/types'
+import { repointSelector, selectionEcho } from '@dominevo/types'
 import { clearPairingFiles, hasPairingState } from './accessory-publisher.js'
 import type { ExposedConfigEntry, HapBridgeExportsBody, KeptPairing } from './hap-export-records.js'
 import { accessoryUuidFor, SUPPORTED_MAPPER_KINDS } from './mappers/kind.js'
@@ -136,8 +137,10 @@ export function createHapRemovalHook(deps: HapRemovalDeps): HapRemovalHook {
       const { fromDeviceId: from, toDeviceId: to, dryRun } = input
       const log = deps.logger.withTags({ deviceId: from })
       const references: DeviceRepointedReference[] = []
+      const selects = repointSelector(input)
       try {
         for (const [bridgeId, body] of await deps.exposures()) {
+          if (!selects({ owner: HAP_OWNER, kind: 'export', refId: `${bridgeId}:${from}` })) continue
           const move = moveExposureRecord(body, from, to)
           if (move === null) continue
           const base = {
@@ -184,7 +187,7 @@ export function createHapRemovalHook(deps: HapRemovalDeps): HapRemovalHook {
           references: [],
         }
       }
-      return { read: 'ok', error: null, references }
+      return { read: 'ok', error: null, references, ...selectionEcho(input) }
     },
     listDeviceData: async (): Promise<readonly DeviceDataEntry[]> => {
       const entries: DeviceDataEntry[] = []

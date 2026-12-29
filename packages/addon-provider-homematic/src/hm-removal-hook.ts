@@ -1,3 +1,4 @@
+import { returnSelectedSettings } from '@dominevo/types'
 import type {
   DeviceDataEntry,
   DeviceRemovedResult,
@@ -48,6 +49,8 @@ export function createHmRemovalHook(deps: HmRemovalHookDeps): IDeviceRemovalHook
     onDeviceRemoved: async (): Promise<DeviceRemovedResult> => ({ counts: {} }),
     listDeviceData: async (): Promise<readonly DeviceDataEntry[]> => [],
     repointDeviceReferences: async (input: DeviceRepointInput): Promise<DeviceRepointResult> => {
+      // The way back (planning#1462): the parent hands the listed settings to the child created again.
+      if (input.only !== undefined) return returnSelectedSettings(deps, input)
       const { fromDeviceId: from, toDeviceId: to, dryRun } = input
       const rows = await deps.listRows()
       const child = rows.find((r) => r.id === from)

@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Which "Opens on" choices a rule can make is answered in one place for every editor
 
 ## [0.1.182] - 2026-12-29
+### Added
+
+- A re-point can name the references it moves, and the result of a change of form says what is created, moved, kept and lost
 
 ### Changed
 

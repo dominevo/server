@@ -35,11 +35,16 @@ export function resyncThroughAdoption(
       }
       return deviceManager.getDeviceForms.query({ deviceId })
     },
-    setForm: async ({ deviceId, key, dryRun }) => {
+    setForm: async ({ deviceId, key, dryRun, stamp }) => {
       if (deviceId !== ownDeviceId) {
         throw new Error(`setForm: deviceId mismatch, expected ${ownDeviceId}, got ${deviceId}`)
       }
-      return deviceManager.setDeviceForm.mutate({ deviceId, key, dryRun })
+      return deviceManager.setDeviceForm.mutate({
+        deviceId,
+        key,
+        dryRun,
+        ...(stamp === undefined ? {} : { stamp }),
+      })
     },
   }
 }

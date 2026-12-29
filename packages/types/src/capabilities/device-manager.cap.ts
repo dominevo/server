@@ -164,6 +164,8 @@ export const ContainerFoldRepointedSchema = z.object({
         kind: z.string(),
         label: z.string(),
         outcome: z.string(),
+        /** The parent was already named by the same thing before the fold: it stays when the device goes back. */
+        shared: z.boolean().optional(),
       }),
     )
     .readonly(),
@@ -804,17 +806,78 @@ export const ContainerFoldReportSchema = z.object({
 export type ContainerFoldReport = z.infer<typeof ContainerFoldReportSchema>
 
 /**
+ * Why a reference stays on the device that goes back to a container (planning#1462). `merged`: the
+ * fold joined it with one the device already had. `shared`: the same thing already named the device
+ * before the fold. `own`: it was made since the fold, or was never the child's. `unrecorded`: the
+ * fold kept no record of what it moved, so nothing can be told apart. `cannot-move`: it is the
+ * child's, and its owner cannot move it (`detail` says why).
+ */
+export const DEVICE_FORM_STAY_REASONS = [
+  'merged',
+  'shared',
+  'own',
+  'unrecorded',
+  'cannot-move',
+] as const
+
+export const DeviceFormStaySchema = z.object({
+  kind: z.string(),
+  owner: z.string(),
+  refId: z.string(),
+  label: z.string(),
+  reason: z.enum(DEVICE_FORM_STAY_REASONS),
+  detail: z.string().nullable(),
+})
+
+export type DeviceFormStay = z.infer<typeof DeviceFormStaySchema>
+
+/**
+ * The way back of a folded device (planning#1462): what is created, which references move to it,
+ * which stay and why, and what the fold already lost. The device keeps its id, its name, its room
+ * and the history recorded while it was folded.
+ */
+export const DeviceFormBackSchema = z.object({
+  /** The form the device leaves. */
+  from: z.string(),
+  /** The child device that is created again, with a new id. */
+  creates: z.object({
+    key: z.string(),
+    type: z.enum(DeviceType),
+    label: z.string(),
+    stableId: z.string(),
+  }),
+  moves: z.array(DeviceRepointedReferenceSchema).readonly(),
+  stays: z.array(DeviceFormStaySchema).readonly(),
+  /** `false`: the fold kept no record of what it moved, so no reference moves back. */
+  recorded: z.boolean(),
+  /** The addons whose settings of the child were dropped when it was folded: they do not come back. */
+  lost: z.array(z.string()).readonly(),
+  /** Exports that see a new device, because the exported id is derived from the device id. */
+  externalIdentityChange: z.array(z.string()).readonly(),
+  /** The created child, once it exists; `null` in a preview. */
+  childDeviceId: z.number().int().positive().nullable(),
+})
+
+export type DeviceFormBack = z.infer<typeof DeviceFormBackSchema>
+
+/**
  * What `setForm` answers (planning#1459). `refused` carries every reason, the
  * fold's own and the form's, and nothing was stored. `dry-run` stored nothing by
- * construction. `applied` stored the choice.
+ * construction. `applied` stored the choice. `pending` stored it too, but a step is
+ * still waiting (`refusals` says for what); the hub finishes it by itself, also after a
+ * restart.
  */
 export const SetDeviceFormResultSchema = z.object({
-  status: z.enum(['dry-run', 'refused', 'applied']),
+  status: z.enum(['dry-run', 'refused', 'applied', 'pending']),
   /** The choice now stored: the key asked for once applied, what was there before otherwise. */
   choice: z.string().nullable(),
   refusals: z.array(z.string()).readonly(),
   /** The fold's report: what moves, what is lost, what refuses. `null` when no fold was judged. */
   report: ContainerFoldReportSchema.nullable(),
+  /** The way back, for a device that is folded now; it happens before `report`. `null` otherwise. */
+  back: DeviceFormBackSchema.nullable(),
+  /** Names this preview: pass it to the apply, which refuses when the state changed since. */
+  stamp: z.string().nullable(),
 })
 
 export type SetDeviceFormResult = z.infer<typeof SetDeviceFormResultSchema>
@@ -2819,9 +2882,11 @@ export const deviceManagerCapability = {
      * Change the form a device takes (one of those `getDeviceForms` lists). A form that folds a
      * child device into its parent is checked first with the same rules as an automatic fold; a
      * refusal stores nothing and is returned as the answer, not as an error. `dryRun` changes
-     * nothing.
+     * nothing. A device that is folded goes back first: the child is created again and receives
+     * what the fold took from it. That needs the `stamp` of a dry run, and is refused when the
+     * state changed since.
      *
-     * See planning#1459.
+     * See planning#1459 and planning#1462.
      */
     setDeviceForm: method(SetDeviceFormInputSchema, SetDeviceFormResultSchema, {
       kind: 'mutation',

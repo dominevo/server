@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Talking over ONVIF starts over by itself when the camera no longer takes the voice
 - A camera that cannot play the sound of a talker is asked again ever more rarely, up to once a minute, and the log says it once
+- When a device goes back to a container, only the exposures it had taken from its child return to the child
 
 ## [0.1.6] - 2026-12-22
 

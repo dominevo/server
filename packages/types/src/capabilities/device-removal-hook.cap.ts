@@ -155,6 +155,24 @@ export const DeviceRepointInputSchema = z.object({
    * caps too), not against the container it is now. Absent: the target as it is.
    */
   targetBecomes: z.enum(DeviceType).optional(),
+  /**
+   * Move ONLY these references (planning#1462: a folded device going back returns what the fold
+   * took, nothing else). `recordedFor` is the device id they were recorded under: a `refId` built
+   * from the device carries that id. Match with `repointSelector`, and answer `selected: true`.
+   */
+  only: z
+    .object({
+      refs: z
+        .array(z.object({ owner: z.string(), kind: z.string(), refId: z.string() }))
+        .readonly(),
+      recordedFor: PositiveInt,
+    })
+    .optional(),
+  /**
+   * A dry run only: `toDeviceId` does not exist yet and will be created with this identity. An
+   * owner that looks the target up uses this instead of failing on a device it cannot find.
+   */
+  targetIdentity: z.object({ addonId: z.string(), stableId: z.string() }).optional(),
 })
 
 export type DeviceRepointInput = z.infer<typeof DeviceRepointInputSchema>
@@ -173,6 +191,11 @@ export const DeviceRepointResultSchema = z.object({
   read: z.enum(['ok', 'failed']),
   error: z.string().nullable(),
   references: z.array(DeviceRepointedReferenceSchema),
+  /**
+   * `true` when the owner honoured `only`. Absent from an answer to a call that carried it: an
+   * older owner that would move everything, so the caller must not let it write.
+   */
+  selected: z.boolean().optional(),
 })
 
 export type DeviceRepointResult = z.infer<typeof DeviceRepointResultSchema>
@@ -206,7 +229,7 @@ export const deviceRemovalHookCapability = {
      * its stores. Idempotent: a second run finds nothing left to move. A
      * reference that cannot be moved safely (hand-edited code, an identity the
      * outside world keys on) is `cannot-repoint`, never silently dropped.
-     * `dryRun` only reports. Optional — an addon that does not answer is
+     * `dryRun` only reports. `only` limits the move to the listed references. Optional — an addon that does not answer is
      * reported `not-implemented` by the caller.
      */
     repointDeviceReferences: optionalMethod(DeviceRepointInputSchema, DeviceRepointResultSchema, {

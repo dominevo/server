@@ -144,7 +144,7 @@ describe('the fold is declared after two separate reads agree', () => {
     const rewritten = harnessB.derivedSpecs[0]?.config
     expect(rewritten?.['actuators']).toHaveLength(2)
     expect(rewritten?.['actuatorsConfirmed']).toBe(false)
-    // Read 3 agrees with two: still nothing to declare, and nothing worth confirming.
+    // Read 3 agrees with two: confirmed, so both are forms to pick. Still no fold of its own.
     const harnessC = makeDeviceCtx({
       type: DeviceType.Container,
       config: { ...BASE, ...rewritten },
@@ -152,7 +152,7 @@ describe('the fold is declared after two separate reads agree', () => {
     const c = track(new HmContainerDevice(harnessC.ctx))
     await c.onActivate()
     expect(c.getContainerFold()).toBeNull()
-    expect(harnessC.derivedSpecs).toEqual([])
+    expect(harnessC.derivedSpecs.map((spec) => spec.config)).toEqual([{ actuatorsConfirmed: true }])
   })
 })
 

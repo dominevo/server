@@ -5,6 +5,7 @@ import type {
   CameraOccupancySnapshot,
   DeviceReference,
   DeviceRepointedReference,
+  RepointSelector,
   INotificationOwnHistoryProvider,
   INotificationSendProvider,
   INotificationRulesProvider,
@@ -4637,8 +4638,9 @@ export class NotificationCenter implements NcEventConsumer {
     from: number,
     to: number,
     dryRun: boolean,
+    selects?: RepointSelector,
   ): Promise<readonly DeviceRepointedReference[]> {
-    return this.pruner.repointDeviceReferences(from, to, dryRun, NC_OWNER_ADDON_ID)
+    return this.pruner.repointDeviceReferences(from, to, dryRun, NC_OWNER_ADDON_ID, selects)
   }
 
   /**

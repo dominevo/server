@@ -23,7 +23,6 @@ import {
   COMPOSER_ADDON_ID,
   CORE_BLOCKS_ADDON_ID,
   type Composition,
-  type DeviceType,
   type CompositionSourceRef,
   type CoreBlock,
   capUnitResolver,
@@ -34,6 +33,7 @@ import {
   type DeviceRemovedInput,
   type DeviceRemovedResult,
   type DeviceRepointedReference,
+  type DeviceRepointInput,
   type DeviceRepointResult,
   type DeviceUseResult,
   generateAutomationBlock,
@@ -51,6 +51,9 @@ import {
   type TemplateInputValues,
   readRecipeLiteral,
   reexpandAutomationInstance,
+  repointSelector,
+  type RepointSelector,
+  selectionEcho,
   type UnitResolver,
 } from '@dominevo/types'
 import type { ActionsStore } from './actions-store.js'
@@ -355,16 +358,17 @@ function secondCustomizationOf(
 /** The compositions (and the Customize links stored inside them) naming `from`. */
 async function repointCompositions(
   deps: CoreBlocksRemovalDeps,
-  from: number,
-  to: number,
-  dryRun: boolean,
-  targetBecomes: DeviceType | undefined,
+  input: DeviceRepointInput,
+  selects: RepointSelector,
   out: DeviceRepointedReference[],
 ): Promise<void> {
+  const { fromDeviceId: from, toDeviceId: to, dryRun, targetBecomes } = input
   const fromRef = await deps.refOfDevice(from)
   if (fromRef === null)
     throw new Error(`device ${from} has no identity row to match compositions by`)
-  const toRef = await deps.refOfDevice(to)
+  // A dry run may name a target that is created later (planning#1462): its identity is known, its row is not.
+  const future = dryRun ? input.targetIdentity : undefined
+  const toRef = future ?? (await deps.refOfDevice(to))
   if (toRef === null)
     throw new Error(`device ${to} has no identity row to re-point compositions to`)
   const postFold: PostFoldTarget | undefined =
@@ -381,6 +385,7 @@ async function repointCompositions(
       refId: block.id,
       label: block.name,
     }
+    if (!selects(base)) continue
     if (fate.kind === 'hand-written' || fate.kind === 'unreadable') {
       const detail =
         fate.kind === 'hand-written'
@@ -405,7 +410,9 @@ async function repointCompositions(
     }
     try {
       if (dryRun) {
-        await deps.checkComposition(block, fate.composition, postFold)
+        // The device created later takes the form its parent has now, so the composition is judged as it stands.
+        if (future === undefined) await deps.checkComposition(block, fate.composition, postFold)
+        else await deps.checkComposition(block, composition, undefined)
         out.push({ ...base, outcome: 'would-repoint', detail: `device ${from} becomes ${to}` })
         continue
       }
@@ -428,13 +435,14 @@ async function repointCompositions(
 /** The internal actions whose steps name `from`, and the camera's own action links. */
 async function repointActions(
   deps: CoreBlocksRemovalDeps,
-  from: number,
-  to: number,
-  dryRun: boolean,
+  input: DeviceRepointInput,
+  selects: RepointSelector,
   out: DeviceRepointedReference[],
 ): Promise<void> {
+  const { fromDeviceId: from, toDeviceId: to, dryRun } = input
   const owner = CORE_BLOCKS_ADDON_ID
-  for (const action of await deps.actions.repointStepDevices(from, to, dryRun)) {
+  const selectsAction = (refId: string): boolean => selects({ owner, kind: 'action', refId })
+  for (const action of await deps.actions.repointStepDevices(from, to, dryRun, selectsAction)) {
     if (action.outcome === 'unreadable' || action.outcome === 'changed-meanwhile') {
       deps.logger.warn('core-blocks: an action was not re-pointed', {
         tags: { deviceId: from },
@@ -459,8 +467,9 @@ async function repointActions(
     refId: `links:${from}`,
     label: 'the actions linked to the device',
   }
+  if (!selects(base)) return
   try {
-    const links = await deps.actions.repointLinks(from, to, dryRun)
+    const links = await deps.actions.repointLinks(from, to, dryRun, input.only !== undefined)
     if (links !== null) {
       out.push({
         ...base,
@@ -529,13 +538,16 @@ async function recipesNaming(
 async function repointRecipes(
   deps: CoreBlocksRemovalDeps,
   units: UnitResolver,
-  from: number,
-  to: number,
-  dryRun: boolean,
+  input: DeviceRepointInput,
+  selects: RepointSelector,
   out: DeviceRepointedReference[],
 ): Promise<void> {
+  const { fromDeviceId: from, toDeviceId: to, dryRun } = input
+  const selectsBlock = (refId: string): boolean =>
+    selects({ owner: CORE_BLOCKS_ADDON_ID, kind: 'automation', refId })
   const naming = await recipesNaming(deps, from)
   for (const { read, detail } of naming.unknown) {
+    if (!selectsBlock(read.block.id)) continue
     out.push({
       kind: 'automation',
       owner: CORE_BLOCKS_ADDON_ID,
@@ -546,6 +558,7 @@ async function repointRecipes(
     })
   }
   for (const { read } of naming.found) {
+    if (!selectsBlock(read.block.id)) continue
     const base = {
       kind: 'automation' as const,
       owner: CORE_BLOCKS_ADDON_ID,
@@ -594,12 +607,15 @@ async function repointRecipes(
 /** The schedulers of the fold. */
 async function repointSchedulers(
   deps: CoreBlocksRemovalDeps,
-  from: number,
-  to: number,
-  dryRun: boolean,
+  input: DeviceRepointInput,
+  selects: RepointSelector,
   out: DeviceRepointedReference[],
 ): Promise<void> {
-  for (const change of await deps.schedulers.repoint(from, to, dryRun)) {
+  const { fromDeviceId: from, toDeviceId: to, dryRun } = input
+  const changes = await deps.schedulers.repoint(from, to, dryRun, (refId) =>
+    selects({ owner: CORE_BLOCKS_ADDON_ID, kind: 'scheduler', refId }),
+  )
+  for (const change of changes) {
     out.push({
       kind: 'scheduler',
       owner: CORE_BLOCKS_ADDON_ID,
@@ -899,12 +915,10 @@ export function createCoreBlocksRemovalHook(
       }
       return { read: 'ok', error: null, references }
     },
-    repointDeviceReferences: async ({
-      fromDeviceId,
-      toDeviceId,
-      dryRun,
-      targetBecomes,
-    }): Promise<DeviceRepointResult> => {
+    repointDeviceReferences: async (input): Promise<DeviceRepointResult> => {
+      const { fromDeviceId, toDeviceId, dryRun } = input
+      const selects = repointSelector(input)
+      const echo = selectionEcho(input)
       const references: DeviceRepointedReference[] = []
       try {
         for (const ref of linkedTriggers(deps.blocks())) {
@@ -916,6 +930,7 @@ export function createCoreBlocksRemovalHook(
             refId: ref.block.id,
             label: ref.block.name,
           }
+          if (!selects(base)) continue
           if (fate.kind === 'hand-edited' || fate.kind === 'unreadable') {
             const detail =
               fate.kind === 'hand-edited'
@@ -955,15 +970,15 @@ export function createCoreBlocksRemovalHook(
             references.push({ ...base, outcome: 'cannot-repoint', detail: errorText(error) })
           }
         }
-        await repointCompositions(deps, fromDeviceId, toDeviceId, dryRun, targetBecomes, references)
-        await repointActions(deps, fromDeviceId, toDeviceId, dryRun, references)
-        await repointSchedulers(deps, fromDeviceId, toDeviceId, dryRun, references)
-        await repointRecipes(deps, units, fromDeviceId, toDeviceId, dryRun, references)
+        await repointCompositions(deps, input, selects, references)
+        await repointActions(deps, input, selects, references)
+        await repointSchedulers(deps, input, selects, references)
+        await repointRecipes(deps, units, input, selects, references)
       } catch (error: unknown) {
         // What was already written stays reported: a failure after earlier writes is partial.
-        return { read: 'failed', error: errorText(error), references }
+        return { read: 'failed', error: errorText(error), references, ...echo }
       }
-      return { read: 'ok', error: null, references }
+      return { read: 'ok', error: null, references, ...echo }
     },
     listDeviceData: async (): Promise<readonly DeviceDataEntry[]> => {
       const counts = new Map<number, number>()

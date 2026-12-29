@@ -1771,6 +1771,18 @@ export {
 } from './device/container-primary-child.js'
 export { CONTAINER_FORM_KEY } from './device/container-primary-child.js'
 export {
+  repointSelector,
+  type RepointReferenceKey,
+  type RepointSelector,
+  sameReference,
+  selectionEcho,
+} from './device/repoint-selection.js'
+export {
+  returnSelectedSettings,
+  type SettingsBackDeps,
+  type SettingsBackRow,
+} from './device/repoint-settings-back.js'
+export {
   DeviceFormSchema,
   DeviceFormsDeclarationSchema,
   DeviceFormsSchema,

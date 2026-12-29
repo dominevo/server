@@ -5,7 +5,7 @@
  * is never read as "nothing to move" (D315, D393).
  */
 
-import type { DeviceRepointResult } from '@dominevo/types'
+import type { DeviceRepointInput, DeviceRepointResult } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   LINKED_IDS_CONFIG_KEY,
@@ -290,6 +290,91 @@ describe('repointDeviceReferences', () => {
     expect(
       (await h.provider.getDevice({ deviceId: parent }))?.primaryChildEntityId ?? null,
     ).toBeNull()
+  })
+
+  // The selection is the hub's own (the fold asks for it): the public method does not list `only`.
+  describe('a selection', () => {
+    const only = {
+      refs: [{ owner: 'core-blocks', kind: 'automation' as const, refId: 'block-1' }],
+      recordedFor: 9,
+    }
+
+    it('an owner that could not read is failed, not one that cannot select: it is asked again', async () => {
+      const hook = fakeHook('core-blocks')
+      hook.repoint = { read: 'failed', error: 'blocks not loaded', references: [] }
+      const h = await setup({ hooks: [hook] })
+      const from = await registerCamera(h, 'provider-rtsp', 'parent')
+      const to = await registerCamera(h, 'provider-rtsp', 'child')
+      const input: DeviceRepointInput = {
+        fromDeviceId: from,
+        toDeviceId: to,
+        dryRun: false,
+        only,
+      }
+      const report = await h.provider.repointDeviceReferences(input)
+      expect(report.providers).toContainEqual({
+        addonId: 'core-blocks',
+        read: 'failed',
+        error: 'blocks not loaded',
+      })
+      expect(hook.repointCalls.map((c) => c.dryRun)).toEqual([true])
+    })
+
+    it('an owner that does not honour it is never asked to write, and an unnamed owner is not asked', async () => {
+      const old = fakeHook('core-blocks')
+      old.repoint = OWNED
+      const unnamed = fakeHook('export-hap')
+      unnamed.repoint = OWNED
+      const h = await setup({ hooks: [old, unnamed] })
+      const from = await registerCamera(h, 'provider-rtsp', 'parent')
+      const to = await registerCamera(h, 'provider-rtsp', 'child')
+      const input: DeviceRepointInput = {
+        fromDeviceId: from,
+        toDeviceId: to,
+        dryRun: false,
+        only,
+      }
+      const report = await h.provider.repointDeviceReferences(input)
+      expect(old.repointCalls.map((c) => c.dryRun)).toEqual([true])
+      expect(unnamed.repointCalls).toEqual([])
+      expect(report.providers).toContainEqual({
+        addonId: 'core-blocks',
+        read: 'not-implemented',
+        error: null,
+      })
+    })
+
+    it('moves back only the recorded camera list, and the primary child the fold cleared', async () => {
+      const h = await setup({ hooks: [] })
+      const parent = await registerCamera(h, 'provider-rtsp', 'parent')
+      const child = await registerCamera(h, 'provider-rtsp', 'parent-lock')
+      const recorded = await registerCamera(h, 'provider-rtsp', 'cam')
+      const own = await registerCamera(h, 'provider-rtsp', 'cam-two')
+      for (const cam of [recorded, own]) {
+        await h.settings.writeDeviceStore(cam, { [LINKED_IDS_CONFIG_KEY]: [parent] })
+      }
+      const input: DeviceRepointInput = {
+        fromDeviceId: parent,
+        toDeviceId: child,
+        dryRun: false,
+        only: {
+          refs: [
+            { owner: 'device-manager', kind: 'device-link', refId: String(recorded) },
+            { owner: 'device-manager', kind: 'device-link', refId: String(parent) },
+          ],
+          recordedFor: 9,
+        },
+      }
+      const report = await h.provider.repointDeviceReferences(input)
+      expect(report.references.map((r) => r.refId).sort()).toEqual(
+        [String(recorded), String(parent)].sort(),
+      )
+      expect((await h.settings.readDeviceStore(recorded))[LINKED_IDS_CONFIG_KEY]).toEqual([child])
+      expect((await h.settings.readDeviceStore(own))[LINKED_IDS_CONFIG_KEY]).toEqual([parent])
+      expect((await h.provider.getDevice({ deviceId: parent }))?.primaryChildEntityId).toBe(
+        'parent-lock',
+      )
+    })
   })
 
   it('refuses to re-point a device onto itself', async () => {

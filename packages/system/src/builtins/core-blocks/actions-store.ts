@@ -270,18 +270,21 @@ export class ActionsStore {
   /**
    * Re-point the device ids the steps of every internal action name, `from` to `to` (planning#1204).
    * A step's `devices` target and a notification button are rewritten; a body that would no longer
-   * parse is left as it is and reported `unreadable`. A dry run writes nothing.
+   * parse is left as it is and reported `unreadable`. A dry run writes nothing. `selects` limits the
+   * move to the actions (by id) it accepts.
    */
   async repointStepDevices(
     from: number,
     to: number,
     dryRun: boolean,
+    selects: (actionId: string) => boolean = () => true,
   ): Promise<readonly ActionStepsRepoint[]> {
     const out: ActionStepsRepoint[] = []
     let cursor: string | undefined
     do {
       const page = await this.actions.query({ ...(cursor === undefined ? {} : { cursor }) })
       for (const listed of page.records) {
+        if (!selects(internalActionId(listed.id))) continue
         if (!repointDeviceIds(canonicalStoredStepTargets(listed.data.steps), from, to).changed) {
           continue
         }
@@ -347,8 +350,15 @@ export class ActionsStore {
   /**
    * Move the actions camera `from` links onto camera `to`, merged with the ones it already links.
    * Null when `from` links nothing. The save carries `to`'s stamp, so a concurrent edit refuses it.
+   * `leaves` also empties the links of `from`: a fold leaves them to die with the child it removes,
+   * but the parent of a device that goes back stays, and would keep a second copy.
    */
-  async repointLinks(from: number, to: number, dryRun: boolean): Promise<LinksRepoint | null> {
+  async repointLinks(
+    from: number,
+    to: number,
+    dryRun: boolean,
+    leaves = false,
+  ): Promise<LinksRepoint | null> {
     const source = await this.linksStateOf(from)
     if (source.actionIds.length === 0) return null
     const target = await this.linksStateOf(to)
@@ -358,6 +368,7 @@ export class ActionsStore {
       ...target.notificationHiddenActionIds,
       ...source.notificationHiddenActionIds,
     ])
+    if (leaves) await this.setLinks(from, [], source.updatedAt, [])
     return { outcome: 'repointed', moved }
   }
 

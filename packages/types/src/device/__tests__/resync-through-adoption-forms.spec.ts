@@ -16,6 +16,8 @@ function client(): {
     choice: null,
     refusals: ['blocked'],
     report: null,
+    back: null,
+    stamp: null,
   }))
   return {
     query,
@@ -39,6 +41,18 @@ describe('resyncThroughAdoption forms', () => {
     expect(query).toHaveBeenCalledWith({ deviceId: 7 })
     expect(mutate).toHaveBeenCalledWith({ deviceId: 7, key: 'ep1', dryRun: true })
     expect(result?.refusals).toEqual(['blocked'])
+  })
+
+  it('forwards the stamp of the preview the operator confirmed', async () => {
+    const { api, mutate } = client()
+    const provider = resyncThroughAdoption(api, 7)
+    await provider.setForm?.({ deviceId: 7, key: 'container', dryRun: false, stamp: 'abc' })
+    expect(mutate).toHaveBeenCalledWith({
+      deviceId: 7,
+      key: 'container',
+      dryRun: false,
+      stamp: 'abc',
+    })
   })
 
   it('refuses a call for another device', async () => {

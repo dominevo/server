@@ -2692,7 +2692,14 @@ Enum: `"ok" \| "low" \| "empty" \| "full" \| "replace"`
 - `type`: `"camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"`
 - `primaryChildKey`: `string`
 - `appliedAt?`: `number`
-- `repointed?`: `{ childDeviceId: number; childStableId: string; references: ({ owner: string; refId: string; kind: string; label: string; outcome: string })[]; settingsLost: string[] }`
+- `repointed?`: `ContainerFoldRepointedSchema`
+
+### `ContainerFoldRepointedSchema`
+
+- `childDeviceId`: `number`
+- `childStableId`: `string`
+- `references`: `({ owner: string; refId: string; kind: string; label: string; outcome: string; shared?: boolean })[]`
+- `settingsLost`: `string[]`
 
 ### `ControlKindSchema`
 
@@ -3352,12 +3359,15 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `toDeviceId`: `number`
 - `dryRun`: `boolean`
 - `targetBecomes?`: `"camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"`
+- `only?`: `{ refs: ({ owner: string; kind: string; refId: string })[]; recordedFor: number }`
+- `targetIdentity?`: `{ addonId: string; stableId: string }`
 
 ### `DeviceRepointResultSchema`
 
 - `read`: `"ok" \| "failed"`
 - `error`: `string \| null`
 - `references`: `DeviceRepointedReferenceSchema[]`
+- `selected?`: `boolean`
 
 ### `DeviceRunDetailSchema`
 

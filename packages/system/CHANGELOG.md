@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A command that a person made through the assistant keeps the person's name and says it came through the assistant.
 - The live view inside a notification can use the live video connection, for its one camera
 - The answer that somebody already talks through a camera has a text in English and Italian
+- A device that became its child can go back to a container, or change from one form to another, with one preview of what moves and what stays
 
 ### Changed
 
@@ -442,6 +443,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An automation saved while the hub regenerates it from its template keeps what was saved
 - An automation whose "Run code" step may stop working when its code is written again is left as it is at the start, when its template changes and when a device is replaced or removed, and the log says why; one already on the new code is updated like any other
 - A disk that fills up or a file that cannot be written during a download ends the download with its reason instead of stopping the process
+- A change of form cut short by a restart finishes by itself, and a fold that fails gives back the references it had moved
 
 ## [1.2.537] - 2026-11-01
 

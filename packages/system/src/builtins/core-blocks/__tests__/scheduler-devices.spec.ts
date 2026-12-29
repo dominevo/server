@@ -168,6 +168,15 @@ describe('scheduler devices — the fold', () => {
     expect(reloads()).toBe(0)
   })
 
+  it('a selection moves only the schedulers it accepts', async () => {
+    const { w, devices } = await setup()
+    const child = await w.store.create(input())
+    const own = await w.store.create(input({ name: 'Two' }))
+    const out = await devices.repoint(OLD, NEW, false, (id) => id === child.id)
+    expect(out.map((o) => o.schedulerId)).toEqual([child.id])
+    expect(JSON.stringify(await w.store.get(own.id))).toContain(String(OLD))
+  })
+
   it('counts the schedulers naming each device', async () => {
     const { w, devices } = await setup()
     await w.store.create(input())

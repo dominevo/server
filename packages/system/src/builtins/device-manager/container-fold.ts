@@ -3,7 +3,7 @@
  *
  * A provider declares that its container can become one device (a Matter node
  * exposing one lock endpoint is one lock). Device-manager applies the declaration
- * by itself (`createFoldAutopilot`): a register of the parent or of its child, and
+ * by itself (`fold-autopilot.ts`): a register of the parent or of its child, and
  * a boot pass, run it. A clean dry run is applied; one that is not clean applies
  * nothing, warns once per changed set of blockers, and is retried by the next
  * register. Every step can be run again: a crash anywhere leaves a state the next
@@ -15,10 +15,11 @@
  *     removing it would cascade to them and nothing re-points them.
  *  3. Refuse when a required owner could not answer, or a reference cannot be
  *     re-pointed.
- *  4. Re-point for real, BEFORE the child goes: its removal hooks delete the
- *     automations that target it and the exports that carry it.
- *  5. Under the meta write lock, stamp `appliedAt` and add the child's key to
- *     `foldedChildKeys` on the parent. That durable list, not the tombstone (a
+ *  4. Write the journal (`formChange`: which references are about to move), then re-point for
+ *     real, BEFORE the child goes: its removal hooks delete the automations that target it and
+ *     the exports that carry it. A fold withdrawn after this gives the references back.
+ *  5. Under the meta write lock, stamp `appliedAt`, record what moved, clear the journal and
+ *     add the child's key to `foldedChildKeys` on the parent. That durable list, not the tombstone (a
  *     5-minute in-memory fence), is what keeps a provider restart from spawning
  *     the child again.
  *  6. Remove the child through the normal removal (live teardown, tombstone, hooks).
@@ -31,141 +32,31 @@ import {
   type ContainerFoldDeclaration,
   type ContainerFoldRecord,
   type ContainerFoldRepointed,
+  type ContainerFoldRepointedReference,
   type ContainerFoldReport,
-  type DeviceRepointInput,
+  type DeviceRepointedReference,
   type DeviceRepointReport,
+  type DeviceUse,
   errMsg,
+  sameReference,
 } from '@dominevo/types'
-import { DEVICE_MANAGER_REPOINT_OWNER } from './device-repoint.js'
+import { type ChildRow, emitMetaChanged, resolveChild } from './container-child.js'
+import {
+  CHILD_HAS_CHILDREN,
+  type ContainerFoldDeps,
+  refusalsOf,
+} from './container-fold-refusals.js'
+import { moveBack, unreadUse } from './container-move-back.js'
+import { CHANGE_UNDER_WAY } from './container-unfold.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { remove } from './device-queries.js'
-
-/**
- * Owners whose references a fold would destroy if left behind: each must answer
- * `ok` when it is installed, else the apply refuses. "Installed" comes from the
- * addon roster, never from the capability list: an owner that is installed but has
- * not registered its hook yet (a forked addon coming up after device-manager) is
- * absent from that list and would read as "holds nothing" while it holds the
- * child's exports and automations. An owner that is not installed holds nothing.
- */
-export const REPOINT_REQUIRED: ReadonlySet<string> = new Set([
-  DEVICE_MANAGER_REPOINT_OWNER,
-  'core-blocks',
-  'pipeline-analytics',
-  'export-hap',
-  'export-alexa',
-  'export-google',
-  'export-onvif',
-  'homeassistant-export',
-  // Carries an endpoint child's per-device settings onto the node that folds into it.
-  'matter-broker',
-  // Carries an actuator child's per-device settings onto the container that folds into it.
-  'provider-homematic',
-])
-
-/**
- * Owners whose references a PHONE merge would strand (planning#1301): two records of one phone
- * become one, and the removed record's app target, automations and notification rules must have
- * moved first. `core-notifier` holds the groups that name the phone; the personal devices hold the
- * mutes, call lists and watches. Judged against the roster, like the fold's owners.
- */
-export const PHONE_MERGE_REPOINT_REQUIRED: ReadonlySet<string> = new Set([
-  DEVICE_MANAGER_REPOINT_OWNER,
-  'core-blocks',
-  'pipeline-analytics',
-  'core-notifier',
-  'provider-personal-devices',
-])
-
-export interface ContainerFoldDeps {
-  /** The C1 helper, bound to the owners and the settings store. */
-  readonly repoint: (input: DeviceRepointInput) => Promise<DeviceRepointReport>
-  /** The addon ids installed on the hub (the roster, not the capability list). A failure throws: not known is not none. */
-  readonly installedAddons: () => Promise<ReadonlySet<string>>
-}
 
 export interface ContainerFoldInput {
   readonly deviceId: number
   readonly dryRun: boolean
   /** Judge THIS declaration instead of the stored one (a form the operator is trying: planning#1459). Never with `dryRun: false`. */
   readonly foldOverride?: ContainerFoldDeclaration
-}
-
-interface ChildRow {
-  readonly id: number
-  readonly meta: PersistedDeviceMeta
-}
-
-/** `${parent.stableId}-${key}`, soft-linked to the parent: the accessory convention (`childLayout`). */
-async function resolveChild(
-  pctx: ProviderContext,
-  parent: PersistedDeviceMeta,
-  key: string,
-): Promise<ChildRow | null> {
-  const ids = await pctx.metaStore.directChildIds(parent.id)
-  if (ids.length === 0) return null
-  const rows = await pctx.metaStore.rows.getMany([...ids])
-  for (const id of ids) {
-    const row = rows.get(id)
-    if (row === undefined) continue
-    if (row.meta.stableId === `${parent.stableId}-${key}` && row.meta.linkDeviceId === parent.id) {
-      return { id, meta: row.meta }
-    }
-  }
-  return null
-}
-
-/** The refusal prefix for a child that owns children: removal would cascade to them. */
-export const CHILD_HAS_CHILDREN = 'child-has-children'
-
-/** The refusal prefix for a required owner that is installed but has not registered its hook yet. */
-export const OWNER_NOT_READY = 'owner-not-ready'
-
-/**
- * The refusal prefix for a required owner that answered `failed` or `cannot`: it is there but could
- * not judge (its template store is not ready, say). Its readiness is the retry, as for `owner-not-ready`.
- */
-export const OWNER_FAILED = 'owner-failed'
-
-/** The refusal prefix for per-device settings that could not be listed: unknown is not nothing (D315). */
-export const SETTINGS_UNKNOWN = 'settings-unknown'
-
-/** Why an apply must not go ahead, from one re-point report. Empty means it may. */
-export function refusalsOf(
-  report: DeviceRepointReport,
-  installed: ReadonlySet<string>,
-  required: ReadonlySet<string> = REPOINT_REQUIRED,
-): readonly string[] {
-  const out: string[] = []
-  for (const owner of required) {
-    if (owner === DEVICE_MANAGER_REPOINT_OWNER || !installed.has(owner)) continue
-    if (!report.providers.some((p) => p.addonId === owner)) {
-      out.push(
-        `${OWNER_NOT_READY}:${owner}: it is installed but has not registered its device-removal-hook yet`,
-      )
-    }
-  }
-  for (const entry of report.settingsLost) {
-    if (entry.startsWith('unknown:')) {
-      out.push(
-        `${SETTINGS_UNKNOWN}: the child's per-device settings could not be listed (${entry})`,
-      )
-    }
-  }
-  for (const provider of report.providers) {
-    if (provider.read !== 'ok' && required.has(provider.addonId)) {
-      const why =
-        provider.read === 'failed' ? (provider.error ?? 'it failed') : 'it cannot re-point'
-      out.push(`${OWNER_FAILED}:${provider.addonId} could not answer (${provider.read}): ${why}`)
-    }
-  }
-  for (const ref of report.references) {
-    if (ref.outcome === 'cannot-repoint') {
-      out.push(`${ref.owner}: ${ref.label} (${ref.refId}) cannot be re-pointed: ${ref.detail}`)
-    }
-  }
-  return out
 }
 
 function report(
@@ -184,6 +75,134 @@ function report(
   }
 }
 
+/** The references a report moves, as the fold records them. */
+function recordedReferences(
+  references: readonly DeviceRepointedReference[],
+  childId: number,
+  parentId: number,
+  parentUse: DeviceUse,
+): readonly ContainerFoldRepointedReference[] {
+  return references
+    .filter((ref) => ref.outcome !== 'cannot-repoint')
+    .map((ref) => {
+      const shared = parentUse.references.some((used) =>
+        sameReference(ref, childId, used, parentId),
+      )
+      return {
+        owner: ref.owner,
+        refId: ref.refId,
+        kind: ref.kind,
+        label: ref.label,
+        outcome: ref.outcome === 'would-repoint' ? 'repointed' : ref.outcome,
+        ...(shared ? { shared: true } : {}),
+      }
+    })
+}
+
+/** `first`, then what `then` adds: an entry already recorded is never replaced by a later reading of it. */
+function unionReferences(
+  first: readonly ContainerFoldRepointedReference[],
+  then: readonly ContainerFoldRepointedReference[],
+): readonly ContainerFoldRepointedReference[] {
+  const added = then.filter(
+    (ref) =>
+      !first.some((f) => f.owner === ref.owner && f.kind === ref.kind && f.refId === ref.refId),
+  )
+  return [...first, ...added]
+}
+
+/** What an EARLIER, interrupted run of this same fold said it was moving. */
+function carriedFrom(
+  meta: PersistedDeviceMeta,
+  key: string,
+  childId: number,
+): readonly ContainerFoldRepointedReference[] {
+  const change = meta.formChange
+  if (change?.step !== 'fold' || change.key !== key) return []
+  return change.moved.childDeviceId === childId ? change.moved.references : []
+}
+
+/**
+ * Write the journal BEFORE the first reference moves (planning#1462): a run killed after the
+ * re-point is resumed with nothing left on the child, and this is what it then records. Answers the
+ * entries of an earlier run, or `withdrawn` when the pick changed since the judging.
+ */
+async function beginFold(
+  pctx: ProviderContext,
+  parentId: number,
+  key: string,
+  child: ChildRow,
+  planned: ContainerFoldRepointed,
+): Promise<readonly ContainerFoldRepointedReference[] | 'withdrawn'> {
+  return await pctx.metaStore.withMetaWriteLock(async () => {
+    const row = await pctx.metaStore.rows.get(parentId)
+    if (row === null || row.meta.fold === undefined || disagreesWithChoice(row.meta))
+      return 'withdrawn'
+    const carried = carriedFrom(row.meta, key, child.id)
+    const references = unionReferences(carried, planned.references)
+    if (references.length > carried.length) {
+      await pctx.metaStore.rows.patch(parentId, {
+        formChange: {
+          step: 'fold',
+          startedAt: Date.now(),
+          key,
+          moved: { ...planned, references },
+        },
+      })
+    }
+    return carried
+  })
+}
+
+/**
+ * Give back what an interrupted or withdrawn fold moved, when the row no longer asks for that fold
+ * (planning#1462): the child was kept, so its references return to it. Answers what still stands in
+ * the way, empty when nothing does.
+ */
+export async function undoWithdrawnFold(
+  pctx: ProviderContext,
+  deps: ContainerFoldDeps,
+  parentId: number,
+): Promise<readonly string[]> {
+  const logger = pctx.host.ctx.logger
+  const row = await pctx.metaStore.rows.get(parentId)
+  const change = row?.meta.formChange
+  if (row === null || row === undefined || change?.step !== 'fold') return []
+  const fold = row.meta.fold
+  const stillWanted = fold?.primaryChildKey === change.key && !disagreesWithChoice(row.meta)
+  if (stillWanted) return []
+  const child = await resolveChild(pctx, row.meta, change.key)
+  if (child !== null) {
+    const result = await moveBack(deps, {
+      parentId,
+      childId: child.id,
+      moved: change.moved,
+      dryRun: false,
+    })
+    if (result.waiting.length > 0) return result.waiting
+    logger.warn('container fold: withdrawn after its re-point, the references went back', {
+      tags: { deviceId: parentId },
+      meta: {
+        childDeviceId: child.id,
+        movedBack: result.moves.length,
+        stayed: result.immovable.map((ref) => `${ref.owner}: ${ref.refId}: ${ref.detail}`),
+      },
+    })
+  } else {
+    logger.warn('container fold: withdrawn, but the child is gone: its references stay here', {
+      tags: { deviceId: parentId },
+      meta: { childKey: change.key, references: change.moved.references.length },
+    })
+  }
+  await pctx.metaStore.withMetaWriteLock(async () => {
+    const now = await pctx.metaStore.rows.get(parentId)
+    if (now?.meta.formChange?.step !== 'fold' || now.meta.formChange.key !== change.key) return
+    await pctx.metaStore.rows.patch(parentId, { formChange: null })
+  })
+  return []
+}
+
+/** Stamp the fold: the commit point. Clears the journal in the same write. */
 async function recordFold(
   pctx: ProviderContext,
   parentId: number,
@@ -200,11 +219,17 @@ async function recordFold(
     const next: ContainerFoldRecord = {
       ...fold,
       appliedAt: fold.appliedAt ?? Date.now(),
-      repointed: fold.repointed ?? repointed,
+      // A resumed run of a stamped fold adds what it moved, and never replaces what was recorded.
+      repointed: {
+        ...repointed,
+        references: unionReferences(fold.repointed?.references ?? [], repointed.references),
+        settingsLost: [...(fold.repointed ?? repointed).settingsLost],
+      },
     }
     await pctx.metaStore.rows.patch(parentId, {
       fold: next,
       foldedChildKeys: keys.includes(childKey) ? [...keys] : [...keys, childKey],
+      formChange: null,
     })
     return next
   })
@@ -263,16 +288,18 @@ const CHOICE_OVERTOOK =
  * per-device settings and tags are not carried (the settings are listed as lost
  * by the re-point).
  */
+const CARRIED_FIELDS = ['location', 'areaId', 'name', 'display', 'tileChoice'] as const
+
 async function carryChildIdentity(
   pctx: ProviderContext,
   parentId: number,
   childId: number,
 ): Promise<void> {
-  await pctx.metaStore.withMetaWriteLock(async () => {
+  const carried = await pctx.metaStore.withMetaWriteLock(async () => {
     const rows = await pctx.metaStore.rows.getMany([parentId, childId])
     const parent = rows.get(parentId)?.meta
     const child = rows.get(childId)?.meta
-    if (parent === undefined || child === undefined) return
+    if (parent === undefined || child === undefined) return {}
     const patch: Partial<PersistedDeviceMeta> = {}
     const parentHasRoom =
       (parent.locationId !== undefined && parent.locationId !== null) ||
@@ -295,9 +322,13 @@ async function carryChildIdentity(
     // The tile choice made on the child it stood in for (planning#1420), the same way as the icon.
     if (parent.tileChoice === undefined && child.tileChoice !== undefined)
       patch.tileChoice = child.tileChoice
-    if (Object.keys(patch).length === 0) return
-    await pctx.metaStore.rows.patch(parentId, patch)
+    if (Object.keys(patch).length > 0) await pctx.metaStore.rows.patch(parentId, patch)
+    return patch
   })
+  // Said the way each setter says it, so a page that is open on the parent reads it again.
+  for (const field of CARRIED_FIELDS) {
+    if (carried[field] !== undefined) emitMetaChanged(pctx, parentId, field, carried[field])
+  }
 }
 
 /** Reload the parent at its provider and say whether it now carries the declared type. */
@@ -356,6 +387,15 @@ export async function runContainerFold(
     })
   }
   const writes = !input.dryRun && input.foldOverride === undefined
+  if (writes) {
+    const standing =
+      parent.formChange?.step === 'back'
+        ? [CHANGE_UNDER_WAY]
+        : await undoWithdrawnFold(pctx, deps, parent.id)
+    if (standing.length > 0) {
+      return report(parent, fold, { status: 'refused', refusals: [...standing] })
+    }
+  }
   if (writes && (await dropDisagreeingFold(pctx, parent.id, 'start'))) {
     return report(parent, fold, { status: 'refused', refusals: [CHOICE_OVERTOOK] })
   }
@@ -403,7 +443,10 @@ export async function runContainerFold(
     dryRun: true,
     targetBecomes: fold.type,
   })
-  const previewRefusals = refusalsOf(preview, installed)
+  // What the parent already is named by, read before anything moves: such a reference is shared.
+  const parentUse = await deps.usedBy(parent.id)
+  const holders = new Set(preview.references.map((ref) => ref.owner))
+  const previewRefusals = [...refusalsOf(preview, installed), ...unreadUse(parentUse, holders)]
   if (input.dryRun) {
     return report(parent, fold, {
       status: 'dry-run',
@@ -429,6 +472,33 @@ export async function runContainerFold(
       refusals: [CHOICE_OVERTOOK],
     })
   }
+  const movedOf = (
+    references: readonly DeviceRepointedReference[],
+    settingsLost: readonly string[],
+  ): ContainerFoldRepointed => ({
+    childDeviceId: child.id,
+    childStableId: child.meta.stableId,
+    references: recordedReferences(references, child.id, parent.id, parentUse),
+    settingsLost: [...settingsLost],
+  })
+  const carried = await beginFold(
+    pctx,
+    parent.id,
+    fold.primaryChildKey,
+    child,
+    movedOf(preview.references, preview.settingsLost),
+  )
+  if (carried === 'withdrawn') {
+    logger.warn('container fold: the pick changed just before the re-point, nothing is applied', {
+      tags: { deviceId: parent.id },
+      meta: { childDeviceId: child.id },
+    })
+    return report(parent, fold, {
+      status: 'refused',
+      childDeviceId: child.id,
+      refusals: [CHOICE_OVERTOOK],
+    })
+  }
   // Re-point first: the child's removal hooks delete what still points at it.
   const done = await deps.repoint({
     fromDeviceId: child.id,
@@ -446,29 +516,21 @@ export async function runContainerFold(
     })
   }
 
+  const doneNow = movedOf(done.references, done.settingsLost)
   const recorded = await recordFold(pctx, parent.id, fold.primaryChildKey, {
-    childDeviceId: child.id,
-    childStableId: child.meta.stableId,
-    references: done.references
-      .filter((ref) => ref.outcome === 'repointed' || ref.outcome === 'merged')
-      .map((ref) => ({
-        owner: ref.owner,
-        refId: ref.refId,
-        kind: ref.kind,
-        label: ref.label,
-        outcome: ref.outcome,
-      })),
-    settingsLost: [...done.settingsLost],
+    ...doneNow,
+    references: unionReferences(carried, doneNow.references),
   })
   if (recorded === 'withdrawn') {
     pctx.host.ctx.logger.warn(
       'container fold: the declaration was withdrawn while it was being applied, the child is kept',
       { tags: { deviceId: parent.id }, meta: { childDeviceId: child.id } },
     )
+    const standing = await undoWithdrawnFold(pctx, deps, parent.id)
     return report(parent, fold, {
       status: 'refused',
       childDeviceId: child.id,
-      refusals: [CHOICE_OVERTOOK],
+      refusals: [CHOICE_OVERTOOK, ...standing],
       repoint: done,
     })
   }
@@ -480,151 +542,4 @@ export async function runContainerFold(
   await remove(pctx, { deviceId: child.id })
 
   return await reloadAndCheck(pctx, parent, recorded, child.id, done)
-}
-
-/** Why a pass was run: a register runs a parent that has not been applied, and reloads an applied one once; a boot reloads again. */
-export type FoldPassReason = 'register' | 'boot'
-
-export interface FoldAutopilot {
-  /** A device registered: it may be a parent with a declaration, or the child one waits for. */
-  onRegistered(deviceIds: readonly (number | null | undefined)[]): void
-  /** A `device-removal-hook` provider became ready: re-judge the parents that waited for an owner. */
-  onOwnerReady(): void
-  /** The boot pass over every parent with a declaration; resolves when each has been judged. */
-  reconcile(deviceIds: readonly number[]): Promise<void>
-  /** What applying `fold` to a device would do, judged without storing it or changing anything. */
-  preview(deviceId: number, fold: ContainerFoldDeclaration): Promise<ContainerFoldReport>
-  /** Apply the declaration stored on a device now, behind any pass already running, and say what happened. */
-  apply(deviceId: number): Promise<ContainerFoldReport>
-}
-
-/**
- * Applies a declared fold without an operator (planning#1204, amended). A clean
- * run is applied; a run that is not clean applies nothing and warns ONCE for that
- * set of blockers (the next pass with the same blockers stays quiet, a changed
- * set warns again). No timer: the triggers are the declaration arriving through a
- * register, the child's own register, and the boot pass. An applied fold is
- * frozen and never run again by a register.
- */
-export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDeps): FoldAutopilot {
-  const logger = pctx.host.ctx.logger
-  /** The blockers last warned about, per parent. */
-  const warned = new Map<number, string>()
-  /** One pass at a time per parent: a trigger during a pass queues behind it. */
-  const chain = new Map<number, Promise<void>>()
-  /** Parents a register already reloaded once in this process. */
-  const reloadTried = new Set<number>()
-  /** Parents whose last refusal was an owner that was not ready: that owner's readiness retries them. */
-  const waitingForOwner = new Set<number>()
-
-  const judge = async (deviceId: number, reason: FoldPassReason): Promise<void> => {
-    const row = await pctx.metaStore.rows.get(deviceId)
-    const fold = row?.meta.fold
-    if (row === null || row === undefined || fold === undefined) {
-      warned.delete(deviceId)
-      waitingForOwner.delete(deviceId)
-      return
-    }
-    // Applied is frozen. What is left to do is a child a crash left behind, or a reload
-    // that did not land (a fold stamped at the first register, an older provider): a
-    // register reloads once per process and the boot pass again, because the reload
-    // itself registers the parent and a provider that keeps building the old type would
-    // otherwise loop.
-    if (fold.appliedAt !== undefined) {
-      if (row.meta.type === fold.type) {
-        warned.delete(deviceId)
-        return
-      }
-      if (reason === 'register' && reloadTried.has(deviceId)) return
-    }
-    const result = await runContainerFold(pctx, deps, { deviceId, dryRun: false })
-    if (result.status === 'child-missing') {
-      // Nothing left to fold: stop waiting for an owner on its behalf.
-      waitingForOwner.delete(deviceId)
-      return
-    }
-    if (result.status === 'refused') {
-      if (
-        result.refusals.some((r) => r.startsWith(OWNER_NOT_READY) || r.startsWith(OWNER_FAILED))
-      ) {
-        waitingForOwner.add(deviceId)
-      } else waitingForOwner.delete(deviceId)
-      const signature = [...result.refusals].sort().join('\n')
-      if (warned.get(deviceId) === signature) return
-      warned.set(deviceId, signature)
-      logger.warn('container fold not applied: it is blocked, nothing changed', {
-        tags: { deviceId },
-        meta: {
-          childDeviceId: result.childDeviceId,
-          declaredType: result.declaredType,
-          blockedBy: result.refusals,
-        },
-      })
-      return
-    }
-    warned.delete(deviceId)
-    waitingForOwner.delete(deviceId)
-    reloadTried.add(deviceId)
-    if (result.status === 'already-applied') return
-    logger.info('container fold applied', {
-      tags: { deviceId },
-      meta: {
-        status: result.status,
-        childDeviceId: result.childDeviceId,
-        settingsLost: result.repoint?.settingsLost ?? [],
-        externalIdentityChange: result.repoint?.externalIdentityChange ?? [],
-      },
-    })
-  }
-
-  const schedule = (deviceId: number, reason: FoldPassReason): Promise<void> => {
-    const prior = chain.get(deviceId) ?? Promise.resolve()
-    const next = prior
-      .then(() => judge(deviceId, reason))
-      .catch((err: unknown) => {
-        logger.error('container fold: the pass failed, the next register retries it', {
-          tags: { deviceId },
-          meta: { error: errMsg(err) },
-        })
-      })
-    chain.set(deviceId, next)
-    void next.then(() => {
-      if (chain.get(deviceId) === next) chain.delete(deviceId)
-    })
-    return next
-  }
-
-  return {
-    onRegistered(deviceIds) {
-      for (const id of new Set(deviceIds)) {
-        if (typeof id === 'number') void schedule(id, 'register')
-      }
-    },
-    onOwnerReady() {
-      for (const id of [...waitingForOwner]) void schedule(id, 'register')
-    },
-    async reconcile(deviceIds) {
-      await Promise.all(deviceIds.map((id) => schedule(id, 'boot')))
-    },
-    preview(deviceId, fold) {
-      return runContainerFold(pctx, deps, { deviceId, dryRun: true, foldOverride: fold })
-    },
-    apply(deviceId) {
-      const prior = chain.get(deviceId) ?? Promise.resolve()
-      const run = prior.then(() => runContainerFold(pctx, deps, { deviceId, dryRun: false }))
-      const settled = run.then(
-        () => undefined,
-        () => undefined,
-      )
-      chain.set(deviceId, settled)
-      void settled.then(() => {
-        if (chain.get(deviceId) === settled) chain.delete(deviceId)
-      })
-      return run.then((result) => {
-        reloadTried.add(deviceId)
-        warned.delete(deviceId)
-        return result
-      })
-    },
-  }
 }

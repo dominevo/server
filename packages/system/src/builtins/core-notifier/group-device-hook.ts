@@ -20,6 +20,8 @@ import {
   type IScopedLogger,
   NOTIFIER_GROUP_ADDON_ID,
   NOTIFIER_GROUP_KIND,
+  repointSelector,
+  selectionEcho,
   type Target,
 } from '@dominevo/types'
 import { validateGroupMembers } from './group-instances.js'
@@ -182,11 +184,17 @@ export function createGroupDeviceHook(deps: GroupDeviceHookDeps): GroupDeviceHoo
   async function repointDeviceReferences(input: DeviceRepointInput): Promise<DeviceRepointResult> {
     const references: DeviceRepointedReference[] = []
     try {
+      const selects = repointSelector(input)
       for (const listed of (await groups.list()).filter(isGroup)) {
+        if (
+          !selects({ owner: NOTIFIER_GROUP_ADDON_ID, kind: 'notification-rule', refId: listed.id })
+        ) {
+          continue
+        }
         const done = await deps.writes(listed.id, () => repointGroup(listed.id, input))
         if (done !== null) references.push(done)
       }
-      return { read: 'ok', error: null, references }
+      return { read: 'ok', error: null, references, ...selectionEcho(input) }
     } catch (error: unknown) {
       return { read: 'failed', error: errorText(error), references }
     }

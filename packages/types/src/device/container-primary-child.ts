@@ -108,11 +108,16 @@ export interface ContainerFoldRepointedReference {
   readonly label: string
   /** What happened to it: `repointed`, or `merged` into one the parent already had. */
   readonly outcome: string
+  /**
+   * The parent was already named by the same thing before the fold (planning#1462): it is as much the
+   * parent's as the child's, so it stays on the parent when the device goes back. Absent = it was not.
+   */
+  readonly shared?: boolean | undefined
 }
 
 /**
- * What the apply took from the folded child, kept so a second step (planning#1462) can
- * move it back: the child's identity and every reference that was re-pointed. Settings
+ * What the apply took from the folded child, kept so the way back (planning#1462) can
+ * return it: the child's identity and every reference that was re-pointed. Settings
  * the child held were cleared with it and are listed as lost, never copied.
  */
 export interface ContainerFoldRepointed {

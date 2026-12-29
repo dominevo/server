@@ -61,7 +61,7 @@ import { AreaStore } from './area-store.js'
 import { type BindingsStoreMemo, createBindingsStoreMemo } from './bindings-store-memo.js'
 import { installClaimedStatusOverlay } from './claimed-status-overlay.js'
 import { startCommandHolds } from './command-holds-wiring.js'
-import { createFoldAutopilot, type FoldAutopilot } from './container-fold.js'
+import { createFoldAutopilot, type FoldAutopilot } from './fold-autopilot.js'
 import { getDeviceForms, setDeviceForm } from './device-forms.js'
 import {
   type AggregationDeps,
@@ -126,7 +126,7 @@ import {
   type SettingsScopeAccess,
   settingsScopes,
 } from './device-removal-hooks.js'
-import { repointDeviceReferences } from './device-repoint.js'
+import { describeOwnLinks, repointDeviceReferences } from './device-repoint.js'
 import { DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
 import { searchDevices } from './device-search.js'
 import { makeSearchCapSources, registryCapKind, shippedKindNames } from './device-search-sources.js'
@@ -1294,6 +1294,13 @@ export class DeviceManagerAddon extends BaseAddon {
         const roster = await api.addons.list.query({})
         return new Set(roster.map((item) => item.manifest.id))
       },
+      usedBy: async (deviceId) => {
+        const use = await getDeviceUse({ api: this.ctx.api, logger: this.ctx.logger }, deviceId)
+        return {
+          ...use,
+          references: [...use.references, ...(await describeOwnLinks(pctx, deviceId))],
+        }
+      },
     })
     // A removal-hook owner that comes up after this addon is the retry for a fold that waited for it.
     this.subscribe({ category: EventCategory.SystemReadyState }, (event) => {
@@ -1877,10 +1884,14 @@ export class DeviceManagerAddon extends BaseAddon {
     }, DEVICE_MANAGER_CALL_CENSUS_WINDOW_MS)
     this.callCensusTimer.unref()
 
-    // Parents whose declaration is not applied yet get their pass now; it runs behind the
+    // Parents whose declaration is not applied yet, or whose change of form was cut short, get their pass now; it runs behind the
     // boot (a slow owner must not hold it) and a blocked one waits for its next register.
     void foldAutopilot
-      .reconcile(bootRows.filter((row) => row.meta.fold !== undefined).map((row) => row.meta.id))
+      .reconcile(
+        bootRows
+          .filter((row) => row.meta.fold !== undefined || row.meta.formChange !== undefined)
+          .map((row) => row.meta.id),
+      )
       .catch((err: unknown) => {
         this.ctx.logger.warn('container fold boot pass failed', {
           meta: { error: errMsg(err) },

@@ -193,5 +193,34 @@ describe('export-hap device-removal-hook', () => {
         ['cannot-repoint', 'record locked'],
       ])
     })
+
+    it('a selection moves only the bridges it names, recorded under the id the device had', async () => {
+      const moved: string[] = []
+      const hook = createHapRemovalHook({
+        logger,
+        exposures: async () =>
+          new Map([
+            ['hap-one', exposing(['720'])],
+            ['hap-two', exposing(['720'])],
+          ]),
+        forgetDevice: async () => {},
+        moveExposure: async (bridgeId, from, to) => {
+          moved.push(`${bridgeId}:${from}->${to}`)
+          return { body: EMPTY, merged: false }
+        },
+      })
+      const out = await hook.repointDeviceReferences({
+        fromDeviceId: 720,
+        toDeviceId: 820,
+        dryRun: false,
+        only: {
+          refs: [{ owner: 'export-hap', kind: 'export', refId: 'hap-one:620' }],
+          recordedFor: 620,
+        },
+      })
+      expect(moved).toEqual(['hap-one:720->820'])
+      expect(out.references.map((r) => r.refId)).toEqual(['hap-one:720'])
+      expect(out.selected).toBe(true)
+    })
   })
 })

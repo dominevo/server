@@ -47,7 +47,7 @@ export const DeviceFormsSchema = z.object({
   current: z.string(),
   /** What the operator picked; `null` is automatic. */
   choice: z.string().nullable(),
-  /** `false` once a fold is applied: a second step (planning#1462) moves it back. */
+  /** `false` while a change of form is under way. */
   changeable: z.boolean(),
   /** Why the device cannot change form; `null` while it can. */
   reason: z.string().nullable(),
@@ -65,6 +65,11 @@ export const SetDeviceFormInputSchema = z.object({
   /** The form to take: an accessory `childKey` a form lists, or `container`. */
   key: NonEmptyString,
   dryRun: z.boolean(),
+  /**
+   * The `stamp` of the dry run the operator confirmed. Required to apply a change on a device that
+   * is folded; anywhere else optional, and checked when given.
+   */
+  stamp: NonEmptyString.optional(),
 })
 
 /** The provider's forms plus the container form, which is always last and never the provider's to define. */

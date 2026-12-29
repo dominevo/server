@@ -5,6 +5,7 @@ import {
   type ConfigUISchemaWithValues,
   type ContainerFoldDeclaration,
   type DeviceContext,
+  type DeviceForm,
   DeviceFeature,
   DeviceType,
   type ErrorStatus,
@@ -31,6 +32,7 @@ import { channelIndexFromAddress } from './hm-cold-start.js'
 import {
   certainFold,
   foldedActuatorOf,
+  formsOfActuators,
   type HmActuatorFact,
   hmActuatorFactSchema,
   hmActuatorFactsOf,
@@ -64,7 +66,7 @@ export const hmContainerSchema = z.object({
    * The actuators this device is made of, persisted from the live device so the fold
    * (planning#1445) is decided and built from stored facts: once the only actuator folds
    * into the container its child is gone, and the type, channel and kind live here.
-   * Absent until the device was read live with exactly one actuator.
+   * Absent until the device was read live with at least one actuator.
    */
   actuators: z.array(hmActuatorFactSchema).optional(),
   /**
@@ -434,6 +436,17 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     return certainFold(this.config.values.actuators, hmActuatorFactsOf(this.liveSpecs(hmDevice)))
   }
 
+  /**
+   * The forms the operator may pick (planning#1462): one per actuator, read from the persisted facts
+   * so a device that already folded offers the others too. A set no second read has confirmed offers
+   * nothing yet.
+   */
+  override getContainerForms(): readonly DeviceForm[] {
+    const { actuators, actuatorsConfirmed } = this.config.values
+    if (actuators === undefined || (!this.folded && actuatorsConfirmed !== true)) return []
+    return formsOfActuators(actuators)
+  }
+
   private liveSpecs(hmDevice: HmDevice): readonly HmEntitySpec[] {
     const custom =
       this.facade?.customEntities()?.filter((entity) => entity.device === this.address) ?? []
@@ -562,8 +575,8 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
    * (planning#1445). Three outcomes of one read:
    *  - the facts are absent or differ: write the live ones, UNCONFIRMED (this read wrote them,
    *    so it cannot also vouch for them);
-   *  - the facts agree and name exactly one actuator, but no earlier read confirmed them:
-   *    this is that second read, so write the confirmation (the rebuild then declares the fold);
+   *  - the facts agree and name at least one actuator, but no earlier read confirmed them:
+   *    this is that second read, so write the confirmation (the rebuild then declares the fold and the forms);
    *  - nothing to say: no write.
    * A folded device refreshes only the absorbed actuator's capabilities (a battery gained or
    * lost). A real change rebuilds this instance, whose reconcile then finds the facts current.
@@ -587,10 +600,10 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     live: readonly HmActuatorFact[],
   ): ActuatorFactsPatch | null {
     if (stored === undefined) {
-      return live.length === 1 ? { actuators: live, actuatorsConfirmed: false } : null
+      return live.length > 0 ? { actuators: live, actuatorsConfirmed: false } : null
     }
     if (!sameActuatorFacts(stored, live)) return { actuators: live, actuatorsConfirmed: false }
-    if (live.length === 1 && this.config.values.actuatorsConfirmed !== true) {
+    if (live.length > 0 && this.config.values.actuatorsConfirmed !== true) {
       return { actuatorsConfirmed: true }
     }
     return null

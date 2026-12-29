@@ -3,7 +3,12 @@
  * endpoint with it — the servers stop and the book gives the port, MAC and uuid back. A plain
  * unexpose KEEPS the endpoint so the NVR recognises the camera when it returns.
  */
-import { carryExposedName, type ExposedNameStore } from '@dominevo/types'
+import {
+  carryExposedName,
+  type ExposedNameStore,
+  repointSelector,
+  selectionEcho,
+} from '@dominevo/types'
 import type {
   DeviceDataEntry,
   DeviceRepointedReference,
@@ -73,13 +78,16 @@ export function createOnvifRemovalHook(deps: OnvifRemovalDeps): OnvifRemovalHook
     repointDeviceReferences: async (input: DeviceRepointInput): Promise<DeviceRepointResult> => {
       const { fromDeviceId: from, toDeviceId: to, dryRun } = input
       const log = deps.logger.withTags({ deviceId: from })
-      const held = deps.book.listAll().filter((e) => e.deviceId === from)
       const refOf = (instanceId: string): Omit<DeviceRepointedReference, 'outcome' | 'detail'> => ({
         kind: 'export',
         owner: 'export-onvif',
         refId: `${instanceId}:${from}`,
         label: `ONVIF endpoint of instance ${instanceId}`,
       })
+      const selects = repointSelector(input)
+      const held = deps.book
+        .listAll()
+        .filter((e) => e.deviceId === from && selects(refOf(e.instanceId)))
       /** Serve an endpoint again; the reason it did not start, or null. Never throws. */
       const serveQuietly = async (
         instanceId: string,
@@ -108,6 +116,7 @@ export function createOnvifRemovalHook(deps: OnvifRemovalDeps): OnvifRemovalHook
             outcome: 'would-repoint' as const,
             detail: KEPT,
           })),
+          ...selectionEcho(input),
         }
       }
       // Which instances already held the target: their endpoint was kept, `from`'s was released.
@@ -117,7 +126,11 @@ export function createOnvifRemovalHook(deps: OnvifRemovalDeps): OnvifRemovalHook
       let failure: unknown = null
       try {
         for (const e of held) await deps.stop(e.instanceId, from)
-        await deps.book.moveDevice(from, to)
+        await deps.book.moveDevice(
+          from,
+          to,
+          held.map((e) => e.instanceId),
+        )
       } catch (err: unknown) {
         failure = err
         log.warn('ONVIF endpoints NOT all re-pointed', { meta: { to, error: String(err) } })
@@ -163,7 +176,7 @@ export function createOnvifRemovalHook(deps: OnvifRemovalDeps): OnvifRemovalHook
               : `${KEPT}; but its servers did not start: ${started}`,
         })
       }
-      return { read: 'ok', error: null, references }
+      return { read: 'ok', error: null, references, ...selectionEcho(input) }
     },
     listDeviceData: async (): Promise<readonly DeviceDataEntry[]> =>
       deps.book.listAll().map((e) => ({ store: 'onvif-endpoint', deviceId: e.deviceId, count: 1 })),

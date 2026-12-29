@@ -3,6 +3,7 @@ import {
   type CompositionSourceRef,
   type CoreBlock,
   createRecordsAccess,
+  type DeviceRepointInput,
   type DeviceRepointResult,
   repointDeviceIds,
 } from '@dominevo/types'
@@ -222,12 +223,47 @@ describe('ActionsStore re-pointing', () => {
     expect(await store.repointLinks(FROM, TO, false)).toEqual({ outcome: 'repointed', moved: 1 })
     expect(await store.linksOf(TO)).toEqual(['internal:shared', 'internal:own', 'internal:x'])
     expect(await store.repointLinks(99, TO, false)).toBeNull()
+    // The folded child is removed next, so its links are left to go with it.
+    expect(await store.linksOf(FROM)).toEqual(['internal:x', 'internal:shared'])
+  })
+
+  it('a device that stays gives its links away instead of sharing them', async () => {
+    const store = await storeWorld()
+    await store.setLinks(FROM, ['internal:x'], 0)
+    expect(await store.repointLinks(FROM, TO, true, true)).toMatchObject({
+      outcome: 'would-repoint',
+    })
+    expect(await store.linksOf(FROM)).toEqual(['internal:x'])
+    await store.repointLinks(FROM, TO, false, true)
+    expect(await store.linksOf(TO)).toEqual(['internal:x'])
+    expect(await store.linksOf(FROM)).toEqual([])
+    expect(await store.repointLinks(FROM, TO, false, true)).toBeNull()
+  })
+
+  it('re-points only the actions a selection accepts', async () => {
+    const store = await storeWorld()
+    const press = () => ({
+      name: 'press',
+      steps: [
+        {
+          kind: 'command' as const,
+          target: { kind: 'devices' as const, ids: [FROM] },
+          actionId: 'button.press',
+        },
+      ],
+    })
+    const child = await store.create(press())
+    const own = await store.create(press())
+    const out = await store.repointStepDevices(FROM, TO, false, (id) => id === child.id)
+    expect(out.map((r) => r.actionId)).toEqual([child.id])
+    expect(JSON.stringify((await store.get(own.id))?.steps)).toContain(`[${FROM}]`)
   })
 })
 
 function hookWorld(blocks: CoreBlock[], opts: { refuse?: string } = {}) {
   const writes: Array<{ blockId: string; composition: Composition }> = []
   const calls: string[] = []
+  const checked: Composition[] = []
   const hook = createCoreBlocksRemovalHook({
     blocks: () => blocks,
     composed: memoryComposedDevices(new Map()),
@@ -235,7 +271,9 @@ function hookWorld(blocks: CoreBlock[], opts: { refuse?: string } = {}) {
     retireClaims: async () => {},
     saveCode: async () => {},
     refOfDevice: async (id) => REFS.get(id) ?? null,
-    checkComposition: async () => {},
+    checkComposition: async (_block, composition) => {
+      checked.push(composition)
+    },
     rewriteComposition: async (b, composition) => {
       if (opts.refuse !== undefined) throw new Error(opts.refuse)
       writes.push({ blockId: b.id, composition })
@@ -257,9 +295,12 @@ function hookWorld(blocks: CoreBlock[], opts: { refuse?: string } = {}) {
     templatePayload: async () => null,
     logger: logger(),
   })
-  const run = async (dryRun: boolean): Promise<DeviceRepointResult | undefined> =>
-    hook.repointDeviceReferences?.({ fromDeviceId: FROM, toDeviceId: TO, dryRun })
-  return { run, writes, calls }
+  const run = async (
+    dryRun: boolean,
+    more: Partial<DeviceRepointInput> = {},
+  ): Promise<DeviceRepointResult | undefined> =>
+    hook.repointDeviceReferences?.({ fromDeviceId: FROM, toDeviceId: TO, dryRun, ...more })
+  return { run, writes, calls, checked }
 }
 
 describe('core-blocks re-points compositions and actions', () => {
@@ -313,6 +354,44 @@ describe('core-blocks re-points compositions and actions', () => {
     const result = await w.run(false)
     expect(w.writes).toEqual([])
     expect(result?.references[0]).toMatchObject({ refId: 'c1', outcome: 'cannot-repoint' })
+  })
+
+  it('a selection moves only the compositions and links it names, and says it honoured it', async () => {
+    const w = hookWorld([
+      block('c1', linked(HOST_REF, METER_REF)),
+      block('own', linked(METER_REF, HOST_REF)),
+    ])
+    const result = await w.run(false, {
+      only: {
+        refs: [
+          { owner: 'core-blocks', kind: 'composition', refId: 'c1' },
+          { owner: 'core-blocks', kind: 'action', refId: 'links:9' },
+        ],
+        recordedFor: 9,
+      },
+    })
+    expect(w.writes.map((write) => write.blockId)).toEqual(['c1'])
+    expect(result?.references.map((r) => r.refId)).toContain(`links:${FROM}`)
+    expect(result?.references.map((r) => r.refId)).not.toContain('own')
+    expect(result?.selected).toBe(true)
+    const none = await hookWorld([block('c1', linked(HOST_REF, METER_REF))]).run(false, {
+      only: { refs: [], recordedFor: 9 },
+    })
+    expect(none?.references.map((r) => r.refId)).not.toContain('c1')
+    expect(none?.references.map((r) => r.refId)).not.toContain(`links:${FROM}`)
+  })
+
+  it('a dry run onto a device created later is judged with its known identity', async () => {
+    const now = linked(HOST_REF, METER_REF)
+    const w = hookWorld([block('c1', now)])
+    const later = { toDeviceId: 777 }
+    expect((await w.run(true, later))?.read).toBe('failed')
+    const result = await w.run(true, { ...later, targetIdentity: TO_REF })
+    expect(result?.references[0]).toMatchObject({ refId: 'c1', outcome: 'would-repoint' })
+    expect(w.checked).toEqual([now])
+    // A write needs the device: a remembered identity is not enough.
+    expect((await w.run(false, { ...later, targetIdentity: TO_REF }))?.read).toBe('failed')
+    expect(w.writes).toEqual([])
   })
 
   it('a device with no identity row answers failed, never an empty ok', async () => {

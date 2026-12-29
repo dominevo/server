@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- When a node goes back to a container, the settings taken from its child return to the child
+
 ## [0.1.26] - 2026-12-28
 
 ### Fixed

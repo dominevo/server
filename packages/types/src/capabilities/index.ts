@@ -787,6 +787,8 @@ export {
 export type {
   CleanupDeletedDevicesResult,
   ContainerFoldReport,
+  DeviceFormBack,
+  DeviceFormStay,
   DeviceInfo,
   DeviceManagerApplyInitialMetaInput,
   DeviceOwner,
@@ -815,6 +817,7 @@ export {
   ConfigEntrySchema,
   ContainerFoldDeclarationSchema,
   ContainerFoldRecordSchema,
+  ContainerFoldRepointedSchema,
   DEVICE_CHILDREN_BATCH_MAX,
   DEVICE_TOMBSTONE_RETENTION_MS,
   DeviceInfoSchema,

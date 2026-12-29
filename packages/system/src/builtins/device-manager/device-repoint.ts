@@ -16,13 +16,18 @@
  * a node that folds into its lock).
  */
 import {
+  type DeviceReference,
   type DeviceRepointedReference,
   type DeviceRepointInput,
+  type DeviceRepointResult,
   type DeviceType,
   type DeviceRepointReport,
   type DeviceUseProvider,
   errMsg,
   type IScopedLogger,
+  repointSelector,
+  type RepointReferenceKey,
+  type RepointSelector,
   StaleStampError,
 } from '@dominevo/types'
 import { isCapMethodAbsent } from '@dominevo/types/addon'
@@ -70,29 +75,49 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   })
 }
 
+interface AskInput {
+  readonly from: number
+  readonly to: number
+  readonly dryRun: boolean
+  readonly targetBecomes: DeviceType | undefined
+  readonly only: DeviceRepointInput['only']
+  readonly targetIdentity: DeviceRepointInput['targetIdentity']
+}
+
 async function ask(
   api: RemovalHookApi,
   addonId: string,
-  input: {
-    readonly from: number
-    readonly to: number
-    readonly dryRun: boolean
-    readonly targetBecomes: DeviceType | undefined
-  },
+  input: AskInput,
   timeoutMs: number,
   logger: IScopedLogger,
 ): Promise<ProviderAnswer> {
-  try {
-    const result = await withTimeout(
+  const call = (dryRun: boolean): Promise<DeviceRepointResult> =>
+    withTimeout(
       api.deviceRemovalHook.repointDeviceReferences.mutate({
         addonId,
         fromDeviceId: input.from,
         toDeviceId: input.to,
-        dryRun: input.dryRun,
+        dryRun,
         ...(input.targetBecomes === undefined ? {} : { targetBecomes: input.targetBecomes }),
+        ...(input.only === undefined ? {} : { only: input.only }),
+        ...(input.targetIdentity === undefined ? {} : { targetIdentity: input.targetIdentity }),
       }),
       timeoutMs,
     )
+  try {
+    // An owner that does not know `only` would move everything the device holds: a dry run shows
+    // whether it honours the selection, and the write is sent only to one that does.
+    const probe = input.only === undefined ? null : await call(true)
+    // A read that FAILED says nothing about that: it is a failure, asked again later.
+    if (probe !== null && probe.read === 'ok' && probe.selected !== true) {
+      logger.warn('device re-point: an owner cannot move a selection, nothing was asked of it', {
+        tags: { deviceId: input.from },
+        meta: { addonId, to: input.to },
+      })
+      return { provider: { addonId, read: 'not-implemented', error: null }, references: [] }
+    }
+    const result =
+      probe !== null && (input.dryRun || probe.read === 'failed') ? probe : await call(input.dryRun)
     if (result.read === 'failed') {
       logger.warn('device re-point: an owner could not read', {
         tags: { deviceId: input.from },
@@ -169,6 +194,10 @@ const LINK_LIST_KEYS: readonly { readonly key: string; readonly label: string }[
   { key: LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY, label: 'hidden in notifications' },
 ]
 
+function ownKey(refId: string): RepointReferenceKey {
+  return { kind: 'device-link', owner: DEVICE_MANAGER_REPOINT_OWNER, refId }
+}
+
 function ownReference(
   refId: string,
   label: string,
@@ -196,12 +225,13 @@ async function repointLinkedLists(
   from: number,
   to: number,
   dryRun: boolean,
+  selects: RepointSelector,
   out: DeviceRepointedReference[],
 ): Promise<void> {
   const logger = pctx.host.ctx.logger
   const ids = await pctx.settings.listDeviceStoreIds()
   for (const cameraId of ids) {
-    if (cameraId === from) continue
+    if (cameraId === from || !selects(ownKey(String(cameraId)))) continue
     const blob = await pctx.settings.readDeviceStore(cameraId)
     const hits = LINK_LIST_KEYS.filter(({ key }) => idList(blob, key).includes(from))
     if (hits.length === 0) continue
@@ -271,17 +301,66 @@ async function repointPrimaryChild(
   return [ownReference(String(to), label, 'repointed', 'cleared: the parent becomes the device')]
 }
 
+/**
+ * The way back of {@link repointPrimaryChild} (planning#1462): the parent `from` is a container
+ * again and stands for the child created again, unless a pick was made since.
+ */
+async function returnPrimaryChild(
+  pctx: ProviderContext,
+  input: DeviceRepointInput,
+  selects: RepointSelector,
+): Promise<readonly DeviceRepointedReference[]> {
+  const { fromDeviceId: parentId, toDeviceId: childId, dryRun } = input
+  const refId = String(parentId)
+  if (!selects(ownKey(refId))) return []
+  const label = `Primary child of device ${parentId}`
+  const detail = 'set again: the container stands for its child'
+  return await pctx.metaStore.withMetaWriteLock(async () => {
+    const parent = await pctx.metaStore.rows.get(parentId)
+    if (parent === null || (parent.meta.primaryChildEntityId ?? null) !== null) return []
+    if (dryRun) return [ownReference(refId, label, 'would-repoint', detail)]
+    const child = await pctx.metaStore.rows.get(childId)
+    if (child === null) throw new Error(`device ${childId} does not exist yet`)
+    await pctx.metaStore.rows.patch(parentId, { primaryChildEntityId: child.meta.stableId })
+    return [ownReference(refId, label, 'repointed', detail)]
+  })
+}
+
+/** The cameras whose linked-device lists name the device, as `describeDeviceUse` names a reference. */
+export async function describeOwnLinks(
+  pctx: ProviderContext,
+  deviceId: number,
+): Promise<readonly DeviceReference[]> {
+  const out: DeviceReference[] = []
+  for (const cameraId of await pctx.settings.listDeviceStoreIds()) {
+    if (cameraId === deviceId) continue
+    const blob = await pctx.settings.readDeviceStore(cameraId)
+    if (!LINK_LIST_KEYS.some(({ key }) => idList(blob, key).includes(deviceId))) continue
+    out.push({
+      ...ownKey(String(cameraId)),
+      kind: 'device-link',
+      label: `Linked devices of device ${cameraId}`,
+      effect: 'rewritten',
+    })
+  }
+  return out
+}
+
 async function ownStores(
   pctx: ProviderContext,
-  from: number,
-  to: number,
-  dryRun: boolean,
+  input: DeviceRepointInput,
 ): Promise<ProviderAnswer> {
+  const { fromDeviceId: from, toDeviceId: to, dryRun } = input
+  const selects = repointSelector(input)
   // Filled as it goes: a failure after earlier writes still reports what was already moved.
   const written: DeviceRepointedReference[] = []
   try {
-    await repointLinkedLists(pctx, from, to, dryRun, written)
-    written.push(...(await repointPrimaryChild(pctx, from, to, dryRun)))
+    await repointLinkedLists(pctx, from, to, dryRun, selects, written)
+    written.push(
+      ...(input.only === undefined
+        ? await repointPrimaryChild(pctx, from, to, dryRun)
+        : await returnPrimaryChild(pctx, input, selects)),
+    )
     return {
       provider: { addonId: DEVICE_MANAGER_REPOINT_OWNER, read: 'ok', error: null },
       references: written,
@@ -315,22 +394,36 @@ export async function repointDeviceReferences(
 ): Promise<DeviceRepointReport> {
   const api = deps.api
   if (api === undefined) throw new Error('device re-point: no api on this context')
-  const { fromDeviceId: from, toDeviceId: to, dryRun, targetBecomes } = input
+  const { fromDeviceId: from, toDeviceId: to, dryRun, targetBecomes, only, targetIdentity } = input
   if (from === to) throw new Error('device re-point: a device cannot be re-pointed onto itself')
   // Failing to enumerate the implementers throws: an empty answer would read as "nothing to move".
   const listed = await api.addons.listCapabilityProviders.query({
     capName: DEVICE_REMOVAL_HOOK_CAP,
   })
   const timeoutMs = deps.timeoutMs ?? DEVICE_REPOINT_TIMEOUT_MS
+  // A selection concerns the owners it names, nobody else.
+  const asked =
+    only === undefined
+      ? listed
+      : listed.filter((p) => only.refs.some((ref) => ref.owner === p.addonId))
   const [own, ...answers] = await Promise.all([
-    ownStores(pctx, from, to, dryRun),
-    ...listed.map((p) =>
-      ask(api, p.addonId, { from, to, dryRun, targetBecomes }, timeoutMs, deps.logger),
+    ownStores(pctx, input),
+    ...asked.map((p) =>
+      ask(
+        api,
+        p.addonId,
+        { from, to, dryRun, targetBecomes, only, targetIdentity },
+        timeoutMs,
+        deps.logger,
+      ),
     ),
   ])
   const all = own === undefined ? answers : [own, ...answers]
   const references = all.flatMap((a) => a.references)
-  const settingsLost = await lostSettings(deps.settings, from).catch((err: unknown) => {
+  // The source of a selection is not removed, so its settings are not lost.
+  const settingsScopes =
+    only === undefined ? lostSettings(deps.settings, from) : Promise.resolve([])
+  const settingsLost = await settingsScopes.catch((err: unknown) => {
     deps.logger.warn('device re-point: the settings of the source could not be listed', {
       tags: { deviceId: from },
       meta: { error: errMsg(err) },

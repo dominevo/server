@@ -14,7 +14,10 @@
  * duplicate's push row, remove the device.
  */
 import type { IScopedLogger } from '@dominevo/types'
-import { PHONE_MERGE_REPOINT_REQUIRED, refusalsOf } from '../device-manager/container-fold.js'
+import {
+  PHONE_MERGE_REPOINT_REQUIRED,
+  refusalsOf,
+} from '../device-manager/container-fold-refusals.js'
 import type {
   PersonalDeviceHandle,
   PersonalDeviceMergePorts,

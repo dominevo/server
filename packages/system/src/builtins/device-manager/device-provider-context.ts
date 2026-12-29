@@ -43,7 +43,7 @@ import type { RemovalFence } from './removal-fence.js'
 import type { SecretConfigPathRegistry } from './secret-config-paths.js'
 import type { SeedMode } from './device-state-mirror.js'
 import type { MirrorWriteHold } from './mirror-row-writer.js'
-import type { FoldAutopilot } from './container-fold.js'
+import type { FoldAutopilot } from './fold-autopilot.js'
 import type { FeatureDeriver } from './feature-deriver.js'
 import type { IdentityLinkReconciler } from './identity-link-reconciler.js'
 

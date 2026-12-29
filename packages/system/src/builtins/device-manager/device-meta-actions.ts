@@ -60,7 +60,7 @@ import { hasOwner, type PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { removalHookStep } from './device-removal-hooks.js'
 import { splitRuntimeBlob } from './field-ownership.js'
-import { resolveDeclaredFold } from './device-forms.js'
+import { formsOfDeclaredFold, resolveDeclaredFold } from './device-forms.js'
 import { resolveInheritedAreaId, resolveInheritedLocation } from './location-alignment.js'
 import { migrateDevice as runMigrateDevice } from './migrate-device.js'
 import {
@@ -462,6 +462,7 @@ export async function registerDevice(
     filledRole,
     inheritedOwner,
     withoutOwner,
+    staleForm,
   } = await pctx.metaStore.withMetaWriteLock(async () => {
     // Persist the full meta record. The kernel's `create()`
     // shortcut writes operator-supplied `name` + `location`
@@ -504,10 +505,14 @@ export async function registerDevice(
     // The features a driver reports are only its claim for the families that
     // are not derived yet; a `derived` one is the kernel's, so a re-register
     // keeps what the row already holds (#459).
+    // A device going back to a container is one until its change is finished (planning#1462): the old
+    // instance may register once more in the form it left, and its type must not land on the row.
+    const goingBack = existingMeta?.formChange?.step === 'back'
+    const storedType = goingBack ? DeviceType.Container : type
     const settledFeatures = reconcileReportedFeatures(existingMeta?.features, featuresArr)
     const fingerprint = canonicalDeviceFingerprint({
       deviceId: id,
-      deviceType: type,
+      deviceType: storedType,
       features: settledFeatures,
     })
     // Write-time location inheritance (D352): a child adopted AFTER its
@@ -553,7 +558,7 @@ export async function registerDevice(
       deviceId: id,
       addonId,
       stableId,
-      type,
+      type: storedType,
       // Name + user-named flag resolved above (#17). `resolvedName`
       // preserves an operator rename and otherwise takes the fresh
       // provider name; `wasUserNamed` stamps the decision durably.
@@ -575,11 +580,14 @@ export async function registerDevice(
     // re-aim the fold at a different child.
     // A device that lists forms sends its own rule as `fold`; what takes effect is the operator's
     // choice, which only the core holds, resolved here under the lock (a register built before the
-    // pick must not beat it). One that lists none sends its declaration, which is final.
+    // pick must not beat it).
+    // A provider that lists none but declares a fold can still be moved between the two (planning#1462):
+    // its one form is read off the declaration, and from then on the operator's choice rules it too.
+    const forms = input.forms ?? formsOfDeclaredFold(existingMeta?.formOptions, input.fold)
     const declaredFold =
-      input.forms === undefined
+      forms === undefined
         ? input.fold
-        : resolveDeclaredFold(pctx, id, input.forms, input.fold, existingMeta?.formChoice)
+        : resolveDeclaredFold(pctx, id, forms, input.fold, existingMeta?.formChoice)
     if (declaredFold !== undefined) {
       const prior = existingMeta?.fold
       const declared =
@@ -619,10 +627,10 @@ export async function registerDevice(
     // changed list lands, a register that names none keeps what was known. The CHOICE among them is
     // the core's and is not in the registration statement, so nothing here can change it.
     if (
-      input.forms !== undefined &&
-      JSON.stringify(input.forms) !== JSON.stringify(existingMeta?.formOptions)
+      forms !== undefined &&
+      JSON.stringify(forms) !== JSON.stringify(existingMeta?.formOptions)
     ) {
-      await pctx.metaStore.rows.patch(id, { formOptions: input.forms })
+      await pctx.metaStore.rows.patch(id, { formOptions: forms })
     }
     // The template alias (D1021) is stamped ONCE, from the name known at the
     // first registration, and never follows a rename. A row that already carries
@@ -701,6 +709,7 @@ export async function registerDevice(
       inheritedAreaId,
       areaFilledIds,
       filledRole: roleToFill,
+      staleForm: goingBack && type !== DeviceType.Container,
     }
   })
 
@@ -874,6 +883,7 @@ export async function registerDevice(
 
   // A declared container fold applies by itself (planning#1204): this device may be the
   // parent that just declared it, or the child a declaration was waiting for.
+  if (staleForm) pctx.foldAutopilot?.onStaleForm(id)
   pctx.foldAutopilot?.onRegistered([id, parentDeviceId])
 }
 

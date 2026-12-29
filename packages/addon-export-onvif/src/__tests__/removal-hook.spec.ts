@@ -163,4 +163,20 @@ describe('onvif device-removal-hook', () => {
     expect(book.get('b', 11)).toBeDefined()
     expect(served.sort()).toEqual(['a:21', 'b:11'])
   })
+
+  it('a selection moves only the endpoints it names; the others keep serving', async () => {
+    const { book, hook, stopped } = await world()
+    const out = await hook.repointDeviceReferences({
+      fromDeviceId: 11,
+      toDeviceId: 21,
+      dryRun: false,
+      only: { refs: [{ owner: 'export-onvif', kind: 'export', refId: 'a:9' }], recordedFor: 9 },
+    })
+    expect(out.references.map((r) => [r.refId, r.outcome])).toEqual([['a:11', 'repointed']])
+    expect(out.selected).toBe(true)
+    expect(stopped).toEqual(['a:11'])
+    expect(book.get('a', 21)).toBeDefined()
+    expect(book.get('b', 11)).toBeDefined()
+    expect(book.get('b', 21)).toBeUndefined()
+  })
 })

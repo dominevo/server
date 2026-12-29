@@ -18,6 +18,7 @@ import type {
   RoleDisplayDefault,
   TileChoice,
 } from '@dominevo/types'
+import type { FormChange } from './form-change.js'
 import { canonicalIconKey, LOCATION_DESCRIPTION_MAX } from '@dominevo/types'
 
 /**
@@ -218,6 +219,8 @@ export interface PersistedDeviceMeta {
   formOptions?: DeviceFormsDeclaration
   /** The operator's pick: an accessory `childKey` or `container`. Core-owned; a register never writes it. Absent = the provider's own rule. */
   formChoice?: string
+  /** The change of form under way (planning#1462): written before its first step, cleared by its last. */
+  formChange?: FormChange
   /** Semantic role string (`DeviceRole`), stamped at create via `setRole`.
    *  Optional: only present for accessory children that carry a known role
    *  (e.g. 'numeric-sensor', 'binary-sensor'). `null` clears a previous role. */

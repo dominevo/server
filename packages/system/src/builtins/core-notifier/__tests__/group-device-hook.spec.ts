@@ -164,4 +164,21 @@ describe('group device hook', () => {
     const out = await hook.describeDeviceUse({ deviceId: FROM })
     expect(out.references.map((r) => [r.refId, r.effect])).toEqual([['g', 'kept']])
   })
+
+  it('a selection moves only the groups it names', async () => {
+    const { hook, writes } = harness([
+      group('g', [{ targetId: A }]),
+      group('own', [{ targetId: A }]),
+    ])
+    const out = await hook.repointDeviceReferences({
+      ...input,
+      only: {
+        refs: [{ owner: 'core-notifier', kind: 'notification-rule', refId: 'g' }],
+        recordedFor: 3,
+      },
+    })
+    expect(out.references.map((r) => r.refId)).toEqual(['g'])
+    expect(out.selected).toBe(true)
+    expect(writes).toEqual(['g'])
+  })
 })

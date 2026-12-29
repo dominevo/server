@@ -126,7 +126,13 @@ export interface SchedulerDevices {
   naming(deviceId: number): Promise<readonly Scheduler[]>
   /** Every device id a scheduler names, with how many schedulers name it (listDeviceData). */
   countByDevice(): Promise<ReadonlyMap<number, number>>
-  repoint(from: number, to: number, dryRun: boolean): Promise<readonly SchedulerRepointed[]>
+  /** `selects` limits the move to the schedulers (by id) it accepts; absent, every one. */
+  repoint(
+    from: number,
+    to: number,
+    dryRun: boolean,
+    selects?: (schedulerId: string) => boolean,
+  ): Promise<readonly SchedulerRepointed[]>
   drop(deviceId: number): Promise<readonly SchedulerDropped[]>
 }
 
@@ -150,10 +156,11 @@ export function createSchedulerDevices(deps: SchedulerDevicesDeps): SchedulerDev
       return counts
     },
 
-    repoint: async (from, to, dryRun) => {
+    repoint: async (from, to, dryRun, selects) => {
       const out: SchedulerRepointed[] = []
       let written = 0
       for (const scheduler of await deps.store.list()) {
+        if (selects !== undefined && !selects(scheduler.id)) continue
         const change = schedulerRepointed(scheduler, from, to)
         if (change === null) continue
         const base = { schedulerId: scheduler.id, name: scheduler.name }

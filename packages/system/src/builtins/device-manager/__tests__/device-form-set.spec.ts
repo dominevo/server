@@ -153,7 +153,7 @@ describe('setDeviceForm', () => {
     expect(await metaOf(h, child)).toBeNull()
     expect(hook.repointCalls.map((c) => c.dryRun)).toEqual([true, true, false])
     const forms = await h.provider.getDeviceForms({ deviceId: parent })
-    expect(forms).toMatchObject({ current: 'ep1', choice: 'ep1', changeable: false })
+    expect(forms).toMatchObject({ current: 'ep1', choice: 'ep1', changeable: true })
   })
 
   it('records what the apply moved off the child, and a later register keeps it', async () => {
@@ -229,7 +229,7 @@ describe('setDeviceForm', () => {
     expect((await metaOf(h, parent))?.fold).toBeUndefined()
   })
 
-  it('refuses a device that is already folded', async () => {
+  it('refuses to move a folded device without the preview the operator confirmed', async () => {
     const { h, parent } = await fixture({ repoint: MOVED })
     await h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
 
@@ -388,7 +388,7 @@ describe('setDeviceForm', () => {
       expect(result.status).toBe('refused')
       // Refused at the write, on the row as it is under the lock: not by a later apply that found no child.
       expect(result.report).toBeNull()
-      expect(result.refusals.join(' ')).toContain('moving it back')
+      expect(result.refusals.join(' ')).toContain('state-changed')
       const meta = await metaOf(h, parent)
       expect(meta?.fold?.appliedAt).toBe(appliedAt)
       expect(meta?.formChoice).toBeUndefined()

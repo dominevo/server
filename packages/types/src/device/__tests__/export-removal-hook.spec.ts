@@ -184,4 +184,17 @@ describe('createExportRemovalHook', () => {
     expect(failed.references[0]?.outcome).toBe('repointed')
     expect(failed.references[0]?.detail).toContain('could not be carried: store down')
   })
+
+  it('a selection moves only the exposures it names and says it honoured it', async () => {
+    const h = harness([SKILL_A, { ...SKILL_A, instanceId: 'c' }])
+    const out = await h.hook.repointDeviceReferences({
+      fromDeviceId: 5,
+      toDeviceId: 9,
+      dryRun: false,
+      only: { refs: [{ owner: 'export-test', kind: 'export', refId: 'c:3' }], recordedFor: 3 },
+    })
+    expect(out.references.map((r) => r.refId)).toEqual(['c:5'])
+    expect(out.selected).toBe(true)
+    expect(h.held().map((e) => `${e.instanceId}:${e.deviceId}`)).toEqual(['a:5', 'c:9'])
+  })
 })

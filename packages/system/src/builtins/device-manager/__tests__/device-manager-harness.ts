@@ -68,6 +68,10 @@ export interface FakeHook {
   repointHangs?: boolean
   /** Every `repointDeviceReferences` call that reached the hook. */
   readonly repointCalls: DeviceRepointInput[]
+  /** Answer a re-point from the call itself (an owner with real references); wins over `repoint`. */
+  answerRepoint?: (input: DeviceRepointInput) => DeviceRepointResult
+  /** Answer `describeDeviceUse` from the device asked about; wins over `use`. */
+  answerUse?: (deviceId: number) => DeviceUseResult
   /** Runs inside each `repointDeviceReferences` call, after it was counted: a spec holds a call open here. */
   onRepoint?: (input: DeviceRepointInput) => Promise<void>
 }
@@ -252,6 +256,8 @@ export interface SetupOptions {
   readonly alerts?: Map<string, Alert>
   /** A fake provider's `reloadDevice` throws while this is set. */
   readonly reloadFails?: { current: boolean }
+  /** What a fake provider's `reloadDevice` does: build the device again from its stored meta. */
+  readonly onReload?: (input: ReloadCall) => Promise<void>
   /** The persisted state of a PREVIOUS addon instance: a restart reads it back. */
   readonly persisted?: {
     readonly settings: HarnessSettings
@@ -390,6 +396,7 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
           reloadCalls.push({ addonId, stableId: input.stableId })
           if (opts.reloadFails?.current === true) throw new Error('provider reload failed')
           timeline.push(`reload:${addonId}:${input.stableId}`)
+          await opts.onReload?.({ addonId, stableId: input.stableId })
           return { deviceId: 0 }
         },
       },
@@ -495,6 +502,7 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
             if (hook === undefined) throw new Error(`no hook ${input.addonId}`)
             if (hook.useHangs === true) return new Promise<never>(() => {})
             if (hook.useThrows !== undefined) throw hook.useThrows
+            if (hook.answerUse !== undefined) return hook.answerUse(input.deviceId)
             if (hook.use === undefined) {
               throw new Error(
                 'Capability "device-removal-hook" provider does not implement "describeDeviceUse"',
@@ -512,11 +520,16 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
               toDeviceId: input.toDeviceId,
               dryRun: input.dryRun,
               ...(input.targetBecomes === undefined ? {} : { targetBecomes: input.targetBecomes }),
+              ...(input.only === undefined ? {} : { only: input.only }),
+              ...(input.targetIdentity === undefined
+                ? {}
+                : { targetIdentity: input.targetIdentity }),
             }
             hook.repointCalls.push(call)
             if (hook.onRepoint !== undefined) await hook.onRepoint(call)
             if (hook.repointHangs === true) return new Promise<never>(() => {})
             if (hook.repointThrows !== undefined) throw hook.repointThrows
+            if (hook.answerRepoint !== undefined) return hook.answerRepoint(call)
             if (hook.repoint === undefined) {
               throw new Error(
                 'Capability "device-removal-hook" provider does not implement "repointDeviceReferences"',

@@ -236,6 +236,22 @@ describe('recipe automations — the fold', () => {
     expect(again?.references).toEqual([])
   })
 
+  it('a selection re-points only the automations it names', async () => {
+    const w = await world([wide('child'), wide('own')])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+      only: {
+        refs: [{ owner: 'core-blocks', kind: 'automation', refId: 'child' }],
+        recordedFor: 9,
+      },
+    })
+    expect(out?.references.map((r) => r.refId)).toEqual(['child'])
+    expect(JSON.stringify(recipeOf(w.blocks, 'own'))).toContain(String(OLD))
+    expect(JSON.stringify(recipeOf(w.blocks, 'child'))).not.toContain(String(OLD))
+  })
+
   it('re-expands an instance of a template with the device moved in its values', async () => {
     const w = await world([instance('t1', OLD, [OTHER])], { tpl: MOTION })
     const out = await w.hook.repointDeviceReferences?.({

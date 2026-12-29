@@ -49,6 +49,7 @@ import type {
   LogTags,
   NcAlarmSettings,
   NcAlarmSettingsPatch,
+  RepointSelector,
 } from '@dominevo/types'
 import type { NcDeviceDirectory } from './device-directory.js'
 import type { NcDeviceMuteStore } from './device-mute-store.js'
@@ -212,12 +213,14 @@ export class NcDeletedSubjectPruner {
    * re-read fresh right before its write, like the prune, and a row whose
    * write failed is `cannot-repoint` with the reason — never silent. Throws,
    * naming the store, when one has not been read yet (unknown, never unused).
+   * `selects` limits the move to the references it accepts (planning#1462).
    */
   repointDeviceReferences(
     from: number,
     to: number,
     dryRun: boolean,
     owner: string,
+    selects: RepointSelector = () => true,
   ): Promise<readonly DeviceRepointedReference[]> {
     const d = this.deps
     const unread = [
@@ -234,7 +237,7 @@ export class NcDeletedSubjectPruner {
     const result: DeviceRepointedReference[] = []
     const run = this.chain.then(async () => {
       const plan = planDeviceRepoint(this.snapshot(false), from, to)
-      result.push(...(await this.applyRepoint(plan, from, to, dryRun, owner)))
+      result.push(...(await this.applyRepoint(plan, from, to, dryRun, owner, selects)))
     })
     this.chain = run.catch(() => undefined)
     return run.then(() => result)
@@ -246,6 +249,7 @@ export class NcDeletedSubjectPruner {
     to: number,
     dryRun: boolean,
     owner: string,
+    selects: RepointSelector,
   ): Promise<readonly DeviceRepointedReference[]> {
     const { rules, timelapse, summary, mutes, logger } = this.deps
     const out: DeviceRepointedReference[] = []
@@ -276,6 +280,7 @@ export class NcDeletedSubjectPruner {
       merged: boolean,
       write: () => Promise<boolean>,
     ): Promise<void> => {
+      if (!selects({ owner, kind, refId })) return
       if (dryRun) return report(kind, refId, label, done(merged), 'would move onto the target')
       try {
         if (await write()) report(kind, refId, label, done(merged), 'moved onto the target')

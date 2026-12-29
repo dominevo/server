@@ -48,6 +48,8 @@ describe('resync forms', () => {
         choice: null,
         refusals: ['owner-not-ready'],
         report,
+        back: null,
+        stamp: null,
       }).success,
     ).toBe(true)
   })

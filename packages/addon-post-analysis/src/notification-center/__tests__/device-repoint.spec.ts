@@ -81,4 +81,23 @@ describe('NcDeletedSubjectPruner.repointDeviceReferences', () => {
     expect(h.mutes.isMuted(TO)).toBe(true)
     expect(await h.pruner.repointDeviceReferences(FROM, TO, false, OWNER)).toEqual([])
   })
+
+  it('a selection moves only the references it accepts', async () => {
+    const h = await makePruneHarness()
+    await Promise.all([h.rules.load(), h.timelapse.load(), h.summary.load(), h.mutes.load()])
+    const child = await h.rules.create(rule('x', { conditions: { devices: [FROM] } }), 'admin')
+    const own = await h.rules.create(rule('y', { conditions: { devices: [FROM] } }), 'admin')
+    await h.mutes.setMuted(FROM, true)
+    const done = await h.pruner.repointDeviceReferences(
+      FROM,
+      TO,
+      false,
+      OWNER,
+      (ref) => ref.refId === child.id,
+    )
+    expect(done.map((r) => r.refId)).toEqual([child.id])
+    expect(h.rules.get(child.id)?.conditions.devices).toEqual([TO])
+    expect(h.rules.get(own.id)?.conditions.devices).toEqual([FROM])
+    expect(h.mutes.isMuted(FROM)).toBe(true)
+  })
 })

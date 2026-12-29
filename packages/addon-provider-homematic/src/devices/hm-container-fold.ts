@@ -1,10 +1,11 @@
-import { type ContainerFoldDeclaration, DeviceRole } from '@dominevo/types'
+import { type ContainerFoldDeclaration, type DeviceForm, DeviceRole } from '@dominevo/types'
 import { z } from 'zod'
 import {
   deviceTypeOfActuatorKind,
   type HmActuatorFacts,
   hmActuatorKindSchema,
 } from './hm-actuator-behavior.js'
+import { channelIndexFromAddress } from './hm-cold-start.js'
 import type { HmEntitySpec } from './hm-entity-spec.js'
 
 /**
@@ -77,6 +78,25 @@ export function certainFold(
   const only = persisted.length === 1 ? persisted[0] : undefined
   if (only === undefined) return null
   return { type: deviceTypeOfActuatorKind(only.kind), primaryChildKey: only.key }
+}
+
+/**
+ * The forms the device can take: one per persisted actuator. Several are told apart by their
+ * channel. Built from stored facts only, so a gateway that is away does not withdraw them.
+ */
+export function formsOfActuators(facts: readonly HmActuatorFact[]): readonly DeviceForm[] {
+  return facts.map((fact) => {
+    const type = deviceTypeOfActuatorKind(fact.kind)
+    const label = `${type.charAt(0).toUpperCase()}${type.slice(1)}`
+    return {
+      key: fact.key,
+      type,
+      label:
+        facts.length === 1
+          ? label
+          : `${label}, channel ${channelIndexFromAddress(fact.channel) ?? fact.channel}`,
+    }
+  })
 }
 
 /** The facts the behaviour mounts, for the actuator the stored fold absorbed (null when it is gone). */

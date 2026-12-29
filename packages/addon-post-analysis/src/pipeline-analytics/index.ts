@@ -6751,12 +6751,12 @@ export default class PipelineAnalyticsAddon
         }
         return center.describeDeviceUse(deviceId)
       },
-      repointNotificationUse: async (from, to, dryRun) => {
+      repointNotificationUse: async (from, to, dryRun, selects) => {
         const center = this.notificationCenter
         if (center === null) {
           throw new Error('the notification centre is not running on this node')
         }
-        return center.repointDeviceReferences(from, to, dryRun)
+        return center.repointDeviceReferences(from, to, dryRun, selects)
       },
     })
     return this.removalHookImpl
