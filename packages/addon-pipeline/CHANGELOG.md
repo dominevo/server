@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.47] - 2026-12-29
+
 ### Changed
 
 - Recordings on the live protocol: seek, scrub, step, speeds and the way back to live on one stream
