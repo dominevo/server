@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ConfirmDialogProvider, useConfirm, usePrompt } from '../confirm-dialog'
-import { settlePrompt } from '../device-card/__tests__/settle-prompt'
+import { holdClock, settlePrompt } from '../device-card/__tests__/settle-prompt'
 
 afterEach(cleanup)
 
@@ -75,6 +75,7 @@ describe('a key that is still held when the question opens', () => {
 
 describe('a question asked of what is pressed in passing', () => {
   it('is not answered by the second press of a double one, and is by a later press', async () => {
+    holdClock()
     const { answers, at } = await ask('door')
     fireEvent.keyDown(at, { key: 'Enter' })
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))

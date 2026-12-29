@@ -5,7 +5,10 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import '../../../i18n'
-import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
+import {
+  holdClock,
+  settlePrompt,
+} from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 import { dimmerOn } from '../../__fixtures__/controls'
 import { lockLocked } from '../../__fixtures__/tiles'
 import { type CommandEffects, type TileCommands, useCommands } from '../use-tile-commands'
@@ -74,6 +77,7 @@ afterEach(() => {
 })
 
 it('the second of two quick presses does not answer the question of the first', async () => {
+  holdClock()
   draw(lockLocked(1))
   fireEvent.click(screen.getByText('press'))
   await settled()
@@ -87,6 +91,7 @@ it('the second of two quick presses does not answer the question of the first', 
 })
 
 it('the second of two quick Enters does not either', async () => {
+  holdClock()
   draw(lockLocked(1))
   fireEvent.click(screen.getByText('press'))
   await settled()
