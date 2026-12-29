@@ -10,7 +10,13 @@ import type {
   ScopedSettingsScope,
   ProviderRegistration,
 } from '@dominevo/types'
-import { modelRoomsFor, resolveModelsDir } from '@dominevo/types/node'
+import {
+  isModelFolderFullError,
+  type ModelFolderFullError,
+  type ModelRooms,
+  modelRoomsFor,
+  resolveModelsDir,
+} from '@dominevo/types/node'
 import {
   AUDIO_BACKEND_CHOICES,
   BaseAddon,
@@ -36,6 +42,7 @@ import { AudioDeviceAttachments } from '../../audio-device-attachments.js'
 import type { AudioClassifySubmission } from '../../audio-classify-queue.js'
 import { AudioClassifyQueue } from '../../audio-classify-queue.js'
 import { AudioBackendExitedError } from '../../audio-subprocess-channel.js'
+import { modelLoadBackoffMs } from '../../../detection-pipeline/engine/model-load-governor.js'
 import { pickNodePlatformArch } from '../../../shared/node-topology-platform.js'
 import { readProcessMemory } from '../../../shared/process-memory.js'
 import {
@@ -182,6 +189,12 @@ export class AudioAnalyzerProvider implements IAudioAnalyzer {
   /** Single-flight guard for the lazy spawn — concurrent first-calls await the
    *  same build instead of spawning the subprocess twice. */
   private pipelineInitPromise: Promise<IAudioPipeline> | null = null
+  /** The model had no room (D1322): until `retryAtMs` a window is refused without asking anybody. */
+  private roomRefusal: {
+    readonly err: ModelFolderFullError
+    readonly failures: number
+    readonly retryAtMs: number
+  } | null = null
   /** Backend the NEXT lazy init will build (kept in sync with the operator's
    *  effective choice via `reconfigureBackend`). */
   private desiredBackend: AudioBackend
@@ -324,11 +337,12 @@ export class AudioAnalyzerProvider implements IAudioAnalyzer {
     const live = this.pipeline
     if (live) return live
     if (this.pipelineInitPromise) return this.pipelineInitPromise
+    const refusal = this.roomRefusal
+    if (refusal !== null && Date.now() < refusal.retryAtMs) throw refusal.err
 
     const backend = this.desiredBackend
     const init = (async (): Promise<IAudioPipeline> => {
-      this.log.info('audio pipeline lazy init (first classify)', { meta: { backend } })
-      const built = await this.pipelineFactory(backend)
+      const built = await this.buildOrBackOff(backend)
       // Disposed while we were building — tear the fresh pipeline down instead
       // of leaking a subprocess past shutdown.
       if (this.disposed) {
@@ -346,6 +360,26 @@ export class AudioAnalyzerProvider implements IAudioAnalyzer {
       return await init
     } finally {
       this.pipelineInitPromise = null
+    }
+  }
+
+  /** Build the pipeline; one refused for lack of room is not asked for again until its back-off passes. */
+  private async buildOrBackOff(backend: AudioBackend): Promise<IAudioPipeline> {
+    try {
+      const built = await this.pipelineFactory(backend)
+      this.roomRefusal = null
+      return built
+    } catch (err: unknown) {
+      // A backend chosen meanwhile starts clean.
+      if (isModelFolderFullError(err) && backend === this.desiredBackend) {
+        const failures = (this.roomRefusal?.failures ?? 0) + 1
+        const retryInMs = modelLoadBackoffMs(failures)
+        this.roomRefusal = { err, failures, retryAtMs: Date.now() + retryInMs }
+        this.log.warn('no room for the audio model: sounds are not classified until there is', {
+          meta: { backend, error: err.message, failures, retryInMs },
+        })
+      }
+      throw err
     }
   }
 
@@ -496,8 +530,8 @@ export class AudioAnalyzerProvider implements IAudioAnalyzer {
       submission = await this.classifyWindow(chunk)
     } catch (err: unknown) {
       const timedOut = err instanceof AudioInferenceTimeoutError
-      // A timeout already wrote its own line, tagged, when it tripped.
-      if (!timedOut) this.reportClassifyError(chunk, err)
+      // A timeout and a refusal for lack of room already wrote their own line, one per attempt.
+      if (!timedOut && !isModelFolderFullError(err)) this.reportClassifyError(chunk, err)
       return {
         classification: undefined,
         classifyOutcome: { state: 'not-classified', reason: timedOut ? 'timeout' : 'error' },
@@ -833,6 +867,7 @@ export class AudioAnalyzerProvider implements IAudioAnalyzer {
    */
   async reconfigureBackend(next: AudioBackend): Promise<void> {
     this.desiredBackend = next
+    this.roomRefusal = null
     if (!this.pipeline) {
       // Nothing running yet — the next classify lazily builds with `next`.
       this.backendName = next
@@ -890,6 +925,8 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
    * broker DEMAND, not merely a leak.
    */
   private attachments: AudioDeviceAttachments | null = null
+  /** One for the life of the addon: what it knows of the hub's limit outlives a failed attempt (D1322). */
+  private modelRooms: ModelRooms | null = null
 
   constructor() {
     super(DEFAULT_AUDIO_ANALYZER_CONFIG)
@@ -1212,6 +1249,7 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
       this.provider = null
     }
     this.activeBackend = null
+    this.modelRooms = null
   }
 
   /**
@@ -1223,15 +1261,10 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
   private async buildPipeline(backend: AudioBackend): Promise<IAudioPipeline> {
     const logger = this.ctx.logger as IScopedLogger
     const modelsDir = await resolveModelsDir(this.ctx.nodeDataDir)
-    logger.info('audio-analyzer: resolving pipeline', {
-      meta: {
-        operatorChoice: this.config.audioBackend,
-        effectiveBackend: backend,
-      },
-    })
     const pythonPath =
       backend === 'yamnet-onnx' ? ((await this.ctx.deps.ensurePython()) ?? undefined) : undefined
-    const rooms = modelRoomsFor(this.ctx, modelsDir)
+    this.modelRooms ??= modelRoomsFor(this.ctx, modelsDir)
+    const rooms = this.modelRooms
     const p = await createAudioPipeline(modelsDir, logger, {
       backend,
       pythonPath,
@@ -1239,6 +1272,12 @@ export class AudioAnalyzerAddon extends BaseAddon<AudioAnalyzerGlobalConfig> {
       room: (modelId) => rooms.of('running', modelId),
     })
     await p.initialize()
+    logger.info('audio-analyzer: pipeline started', {
+      meta: {
+        operatorChoice: this.config.audioBackend,
+        effectiveBackend: backend,
+      },
+    })
     return p
   }
 

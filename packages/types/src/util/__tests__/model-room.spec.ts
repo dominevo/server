@@ -51,6 +51,14 @@ describe('the room of the models folder', () => {
     expect(String(refusal)).toMatch(/detector-a on node garage/)
   })
 
+  it('names a small need in MB, never as nothing', async () => {
+    const { ensure } = room('requested', disk(5 * GIB))
+    await expect(ensure(2 * 1024 ** 2)).rejects.toThrow(
+      /it needs 2\.0 MB, 5\.0 GB must stay free and 5\.0 GB is free/,
+    )
+    await expect(ensure(10)).rejects.toThrow(/it needs 0\.1 MB/)
+  })
+
   it('lets a model in use go below the limit down to 1 GB, and says so once', async () => {
     const { ensure, warn } = room('running', disk(2 * GIB))
     await ensure(GIB / 2)

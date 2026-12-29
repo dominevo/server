@@ -8,6 +8,8 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+// eslint-disable-next-line no-restricted-imports -- the files of a model are the downloader's to name (build-time dep, as in the provider)
+import { collectModelFiles } from '@dominevo/server/system/addon-utils'
 import type {
   IEventBus,
   IScopedLogger,
@@ -19,6 +21,7 @@ import { createModelRooms } from '@dominevo/types/node'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { EngineFactory } from '../engine/engine-factory.js'
 import { DetectionPipelineProvider } from '../provider.js'
+import { getStepDefinition } from '../registry/step-definitions.js'
 
 const GIB = 1024 ** 3
 const MODEL: ModelCatalogEntry = {
@@ -44,6 +47,7 @@ const STEP: PipelineDefaultStep = {
 let modelsDir = ''
 let freeBytes = 0
 let fetches = 0
+let started: DetectionPipelineProvider[] = []
 const warn = vi.fn()
 const logger: IScopedLogger = {
   debug: () => undefined,
@@ -61,6 +65,7 @@ function world(eventBus: IEventBus | null = null): DetectionPipelineProvider {
     logger,
     eventBus,
   )
+  started.push(provider)
   provider['resolveModelEntry'] = async () => MODEL
   provider['modelRooms'] = createModelRooms({
     modelsDir,
@@ -82,7 +87,9 @@ beforeEach(() => {
     return new Response('weights')
   })
 })
-afterEach(() => {
+afterEach(async () => {
+  await Promise.all(started.map((provider) => provider.shutdown()))
+  started = []
   vi.unstubAllGlobals()
   fs.rmSync(modelsDir, { recursive: true, force: true })
 })
@@ -182,6 +189,98 @@ it('starts the engine without the one model that has no room, and fetches it onc
   } finally {
     time.mockRestore()
   }
+})
+
+/** A detector of the real catalog, complete on this node's disk. */
+function putDetectorOnDisk(): ModelCatalogEntry {
+  const entry = getStepDefinition('object-detection').models.find(
+    ({ formats }) => formats.onnx !== undefined && !formats.onnx.isDirectory,
+  )
+  if (entry === undefined) throw new Error('no onnx detector in the catalog')
+  for (const file of collectModelFiles(entry, 'onnx')) {
+    fs.writeFileSync(path.join(modelsDir, file), '[]')
+  }
+  return entry
+}
+
+it('runs the detector of a camera while the node default and another have no room', async () => {
+  const mine = putDetectorOnDisk()
+  const other: ModelCatalogEntry = {
+    ...MODEL,
+    id: 'other-model',
+    formats: { onnx: { url: 'https://example.com/other-model.onnx', sizeMB: 100 } },
+  }
+  freeBytes = GIB / 2
+  const provider = world()
+  const engine = { runtime: 'python', backend: 'onnx', format: 'onnx', device: 'cpu' } as const
+  provider['currentEngine'] = engine
+  provider['nodeDefaultSteps'] = async () => [STEP]
+  provider['resolveModelEntry'] = async (_step, modelId) =>
+    [MODEL, mine, other].find(({ id }) => id === modelId)
+  provider['verifyEngine'] = async () => undefined
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  try {
+    provider['startProvisioningForCurrentEngine']()
+    await vi.waitFor(() =>
+      expect(['ready', 'failed']).toContain(provider.getEngineProvisioning().state),
+    )
+    expect(provider.getEngineProvisioning()).toMatchObject({
+      state: 'ready',
+      configIssues: [expect.stringMatching(/^object-detection: no room for root-model on node/)],
+    })
+    expect(provider.getEngineProvisioning().error).toBeUndefined()
+
+    const factory = new EngineFactory({ engine, modelsDir, logger, pythonPath: '' })
+    const loaded = new Set<string>()
+    factory.needsPoolUpdate = (step) => !loaded.has(step.modelId)
+    factory.loadAdditional = async (added) => added.forEach((step) => void loaded.add(step.modelId))
+    const dispatch = (modelId: string, deviceId: number) =>
+      provider['loadDispatchModels'](
+        [{ ...STEP, modelId }],
+        factory,
+        'onnx',
+        { deviceId },
+        'partial',
+      )
+    expect(await dispatch(mine.id, 1)).toEqual([])
+    expect([...loaded]).toEqual([mine.id])
+    // The camera whose own detector was refused is told why, on a line of its own.
+    expect(await dispatch(other.id, 2)).toHaveLength(1)
+    expect(warn).toHaveBeenCalledWith(
+      'model load for dispatch failed',
+      expect.objectContaining({
+        tags: { deviceId: 2 },
+        meta: expect.objectContaining({ error: expect.stringMatching(/no room for other-model/) }),
+      }),
+    )
+
+    // Still full: asked again, told once.
+    const told = () => warn.mock.calls.filter(([line]) => /no room for the model/.test(line)).length
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(told()).toBe(1)
+    expect(provider.getEngineProvisioning().configIssues).toHaveLength(1)
+
+    freeBytes = 10 * GIB
+    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.waitFor(() =>
+      expect(provider.getEngineProvisioning()).not.toHaveProperty('configIssues'),
+    )
+    expect(onDisk()).toBe(true)
+    expect(await dispatch(other.id, 2)).toEqual([])
+    expect(provider.getEngineProvisioning().state).toBe('ready')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('fetches a model once for two that run it', async () => {
+  freeBytes = 10 * GIB
+  const provider = world()
+  await Promise.all([
+    provider['ensureStepModelArtifact'](STEP, 'onnx'),
+    provider['ensureStepModelArtifact'](STEP, 'onnx'),
+  ])
+  expect(fetches).toBe(1)
 })
 
 it('says why the engine has no root detector, and clears it when the model arrives', async () => {

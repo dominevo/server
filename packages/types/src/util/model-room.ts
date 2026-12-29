@@ -6,11 +6,11 @@
  * A disk that cannot be read refuses nothing and is logged (D393). Node-only: `@dominevo/types/node`.
  */
 import { mkdir, statfs } from 'node:fs/promises'
-import { nodePin, toNodeId, type NodePinnedRequestOptions } from '../cap-call-context.js'
+import { type NodePinnedRequestOptions, nodePin, toNodeId } from '../cap-call-context.js'
 import type { AddonContext } from '../interfaces/addon.js'
 import type { IScopedLogger } from '../interfaces/logging.js'
-import { MODELS_LOCATION_TYPE } from '../interfaces/storage-location-declaration.js'
 import { gbToBytes } from '../interfaces/storage-location.js'
+import { MODELS_LOCATION_TYPE } from '../interfaces/storage-location-declaration.js'
 
 /** The limit of a node nobody edited, in the unit of the Storage page. */
 export const DEFAULT_MODELS_KEEP_FREE_GB = 5
@@ -45,7 +45,12 @@ export interface DiskSpace {
   readonly totalBytes: number | null
 }
 
-const gb = (bytes: number): string => `${(bytes / 1024 ** 3).toFixed(1)} GB`
+/** In MB below 0.1 GB, where one decimal of a GB would say nothing is needed. */
+function sizeText(bytes: number): string {
+  const gb = bytes / 1024 ** 3
+  if (gb >= 0.1 || bytes <= 0) return `${gb.toFixed(1)} GB`
+  return `${Math.max(0.1, bytes / 1024 ** 2).toFixed(1)} MB`
+}
 
 export interface ModelFolderFullFacts {
   readonly model: string
@@ -65,8 +70,8 @@ export class ModelFolderFullError extends Error {
 
   constructor({ model, nodeId, needBytes, keepFreeBytes, freeBytes }: ModelFolderFullFacts) {
     super(
-      `no room for ${model} on node ${nodeId}: it needs ${gb(needBytes)}, ` +
-        `${gb(keepFreeBytes)} must stay free and ${gb(freeBytes)} is free`,
+      `no room for ${model} on node ${nodeId}: it needs ${sizeText(needBytes)}, ` +
+        `${sizeText(keepFreeBytes)} must stay free and ${sizeText(freeBytes)} is free`,
     )
     this.name = FULL
     this.needBytes = needBytes

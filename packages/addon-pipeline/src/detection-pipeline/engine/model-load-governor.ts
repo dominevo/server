@@ -24,6 +24,10 @@
 export const MODEL_LOAD_BACKOFF_INITIAL_MS = 5_000
 /** The back-off doubles per consecutive failure up to this. */
 export const MODEL_LOAD_BACKOFF_MAX_MS = 5 * 60_000
+/** How long to wait after the `failures`-th failure in a row; the audio model and the node default use it too. */
+export function modelLoadBackoffMs(failures: number): number {
+  return Math.min(MODEL_LOAD_BACKOFF_MAX_MS, MODEL_LOAD_BACKOFF_INITIAL_MS * 2 ** (failures - 1))
+}
 /** Timeouts of ONE model on ONE device, inside the window, before it is refused there. */
 export const COMPILE_TIMEOUTS_BEFORE_REFUSAL = 2
 /** Timeouts older than this no longer count toward a refusal. */
@@ -137,10 +141,7 @@ export class ModelLoadGovernor {
     }
     const previousEntry = perPool.get(model)
     const failures = (previousEntry?.failures ?? 0) + 1
-    const retryInMs = Math.min(
-      MODEL_LOAD_BACKOFF_MAX_MS,
-      MODEL_LOAD_BACKOFF_INITIAL_MS * 2 ** (failures - 1),
-    )
+    const retryInMs = modelLoadBackoffMs(failures)
     this.generation += 1
     const generation = this.generation
     perPool.set(model, {

@@ -13,6 +13,7 @@ import {
   adoptModelRevisions,
   deleteModelFromDisk,
   ensureModel,
+  getModelFilePath,
   isModelDownloaded,
 } from '@dominevo/server/system/addon-utils'
 import type {
@@ -86,6 +87,7 @@ import {
   unknownStepsNamed,
 } from './cluster-model-switch-log.js'
 import { resolveDefaultDetectionModel } from './default-detection-model.js'
+import { hasDetectorOnDisk } from './detector-on-disk.js'
 import {
   BenchmarkPools,
   benchmarkKeyOf,
@@ -114,7 +116,11 @@ import {
   closureVersionFromRunnerPath,
   createInferenceTimeoutGuard,
 } from './engine/inference-timeout-guard.js'
-import { ModelLoadGovernor, type ModelLoadVerdict } from './engine/model-load-governor.js'
+import {
+  ModelLoadGovernor,
+  type ModelLoadVerdict,
+  modelLoadBackoffMs,
+} from './engine/model-load-governor.js'
 import { StepVariantLoadError } from './engine/pipeline-model-manager.js'
 import { createDetectionPoolMemoryGuard, type GuardedPool } from './engine/pool-memory-guard.js'
 import {
@@ -804,6 +810,17 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
   private configIssues: readonly string[] = []
 
   /**
+   * The models of the node default the disk has no room for, `step/model` to why (D1322). Shown
+   * with {@link configIssues}; asked for again under the model back-off until they are here.
+   */
+  private roomRefusals: ReadonlyMap<string, string> = new Map()
+  private roomRetry: ReturnType<typeof setTimeout> | null = null
+  /** Bumped when the default is fetched anew or the provider stops: an older fetch says nothing. */
+  private roomRun = 0
+  /** One download per file for what the node runs: a dispatch and the retry above may want the same. */
+  private readonly runningDownloads = new Map<string, Promise<void>>()
+
+  /**
    * True when `init()` found no persisted engine choice (first boot).
    * `setApi()` reads this flag and auto-picks the best supported runtime
    * using probe data (hardware + bestScore hint), persists the selection,
@@ -1466,8 +1483,9 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
    * Per-node engine-provisioning snapshot. The cap routes `{ nodeId }` for
    * provider resolution only (the router strips it); each node returns its
    * own local machine state. Cold (pre-`setApi`) provider → `idle`. Merges
-   * in Gate A's `configIssues` (see {@link recomputeConfigIssues}) when
-   * non-empty — additive, never overrides the provisioner's own fields.
+   * in Gate A's `configIssues` (see {@link recomputeConfigIssues}) and the
+   * models without room ({@link roomRefusals}) when non-empty — additive,
+   * never overrides the provisioner's own fields.
    */
   getEngineProvisioning(): EngineProvisioningState {
     const base: EngineProvisioningState = this.provisioner?.state ?? {
@@ -1475,7 +1493,8 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       device: null,
       state: 'idle',
     }
-    return this.configIssues.length ? { ...base, configIssues: [...this.configIssues] } : base
+    const issues = [...this.configIssues, ...this.roomRefusals.values()]
+    return issues.length > 0 ? { ...base, configIssues: issues } : base
   }
 
   /**
@@ -1499,13 +1518,45 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
    * provisioning format by temporarily projecting the current engine onto
    * `format` for the download fan-out.
    *
-   * A model the disk has no room for costs its own step (D1322): each dispatch drops that step and
-   * asks for its model again under the per-model back-off. Only the root detector costs the engine:
-   * nothing runs without it, so the provisioning state carries the reason and its own back-off.
+   * A model the disk has no room for costs its own step (D1322), the default detector included: a
+   * camera may run another one (D927). The engine fails only when no detector it can run is on the
+   * disk; the provisioning state then carries the reason and its own back-off. Otherwise it starts,
+   * {@link getEngineProvisioning} names what is missing, and the model is asked for again.
    */
   private async ensureModelsForCurrentSteps(format: ModelFormat): Promise<void> {
+    this.stopRoomRetry()
+    this.roomRefusals = new Map()
+    await this.fetchDefaultModels(format, this.roomRun, 1)
+  }
+
+  private stopRoomRetry(): void {
+    this.roomRun += 1
+    if (this.roomRetry !== null) clearTimeout(this.roomRetry)
+    this.roomRetry = null
+  }
+
+  private scheduleRoomRetry(format: ModelFormat, run: number, attempt: number): void {
+    this.roomRetry = setTimeout(() => {
+      this.fetchDefaultModels(format, run, attempt + 1).catch((err: unknown) => {
+        if (run !== this.roomRun) return
+        // The engine is running: this costs it nothing, and what was missing stays named.
+        this.log.warn('a model that had no room could not be fetched', {
+          meta: { format, error: errMsg(err) },
+        })
+        this.scheduleRoomRetry(format, run, attempt + 1)
+      })
+    }, modelLoadBackoffMs(attempt))
+    this.roomRetry.unref()
+  }
+
+  private async fetchDefaultModels(
+    format: ModelFormat,
+    run: number,
+    attempt: number,
+  ): Promise<void> {
     const steps = await this.nodeDefaultSteps()
     if (!steps || steps.length === 0) return
+    const refusals = new Map<string, string>()
     for (const step of flattenSteps(steps)) {
       if (!step.enabled) continue
       const modelEntry = await this.resolveModelEntry(step.addonId, step.modelId)
@@ -1514,7 +1565,16 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
       try {
         await this.downloadWithRetry(modelEntry, format, 3, 'running')
       } catch (err) {
-        if (!isModelFolderFullError(err) || steps.includes(step)) throw err
+        if (!isModelFolderFullError(err)) throw err
+        if (
+          steps.includes(step) &&
+          !hasDetectorOnDisk(this.modelsDir, format, await this.getCustomModels())
+        ) {
+          throw err
+        }
+        const key = `${step.addonId}/${modelEntry.id}`
+        refusals.set(key, `${step.addonId}: ${err.message}`)
+        if (this.roomRefusals.has(key)) continue
         const { nodeId, needBytes, keepFreeBytes, freeBytes } = err
         this.log.warn('no room for the model of a step: the engine starts without it', {
           meta: {
@@ -1528,6 +1588,9 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
         })
       }
     }
+    if (run !== this.roomRun) return
+    this.roomRefusals = refusals
+    if (refusals.size > 0) this.scheduleRoomRetry(format, run, attempt)
   }
 
   /**
@@ -3884,11 +3947,30 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
     }
   }
 
+  /** Two askers of a model the node runs share one download; one a person asked for is its own. */
+  private downloadWithRetry(
+    entry: ModelCatalogEntry,
+    format: ModelFormat,
+    maxRetries: number,
+    use: ModelUse,
+    onProgress?: import('@dominevo/server/system').DownloadProgressCallback,
+  ): Promise<void> {
+    if (use === 'requested') return this.fetchWithRetry(entry, format, maxRetries, use, onProgress)
+    const file = getModelFilePath(this.modelsDir, entry, format) ?? entry.id
+    const joined = this.runningDownloads.get(file)
+    if (joined !== undefined) return joined
+    const work = this.fetchWithRetry(entry, format, maxRetries, use, onProgress).finally(() =>
+      this.runningDownloads.delete(file),
+    )
+    this.runningDownloads.set(file, work)
+    return work
+  }
+
   /**
    * Download a model with retry + exponential backoff. A full folder is not retried here: seconds
    * do not free a disk, and the per-model back-off of the caller asks again later (D1322).
    */
-  private async downloadWithRetry(
+  private async fetchWithRetry(
     entry: import('@dominevo/types').ModelCatalogEntry,
     format: import('@dominevo/types').ModelFormat,
     maxRetries: number,
@@ -4334,6 +4416,7 @@ export class DetectionPipelineProvider implements IPipelineExecutorProvider {
   }
 
   async shutdown(): Promise<void> {
+    this.stopRoomRetry()
     this.poolMemoryGuard?.stop()
     this.poolMemoryGuard = null
     this.inferenceTimeoutGuard?.stop()

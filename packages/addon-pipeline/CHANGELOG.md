@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A detection or audio model is downloaded only when the disk has room for it; without room for an update, the model already on the node stays in use.
+- A classifier or audio model without its labels is not run; it is fetched as soon as there is room
 
 ## [0.1.46] - 2026-12-29
 
