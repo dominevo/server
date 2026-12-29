@@ -4,6 +4,9 @@
  *
  * "Automatic" is the hub's where its `HubWord` names the feature `auto`: then `onServed` tells with
  * `auto` where it stands, and `reduced: 'link-slow'` that the link carries no more.
+ *
+ * Sound has an element of its own beside the picture's, which always stays muted. `isMuted` of the
+ * player, or `setMuted` of its session, is the only switch; `onSound` tells what became of it.
  */
 export {
   type Acquired,
@@ -32,6 +35,9 @@ export {
   type MissingFunction,
   type OpenedPicture,
   type OpeningReport,
+  type SoundNews,
+  type SoundReport,
+  type SoundState,
   type SystemLimit,
   type Trouble,
   type TryingAgain,

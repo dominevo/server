@@ -1,6 +1,14 @@
-import { joinNalUnits, type VideoConfig } from '@dominevo/types/media-protocol'
+import { type AudioConfig, joinNalUnits, type VideoConfig } from '@dominevo/types/media-protocol'
 import { describe, expect, it } from 'vitest'
-import { codecRecordOf, videoFragment, videoInitSegment, videoMimeOf } from '../index'
+import {
+  audioFragment,
+  audioInitSegment,
+  audioMimeOf,
+  codecRecordOf,
+  videoFragment,
+  videoInitSegment,
+  videoMimeOf,
+} from '../index'
 
 const bytes = (hex: string): Uint8Array =>
   Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16))
@@ -113,5 +121,50 @@ describe('segments', () => {
     const later = videoFragment(8, { ...sample, keyframe: false })
     const [laterMoof] = boxesIn(later)
     expect(u32At(at(laterMoof?.body ?? new Uint8Array(), 'traf', 'trun'), 20)).toBe(0x01010000)
+  })
+})
+
+describe('sound', () => {
+  // Written by another muxer for a 16 kHz tone: ITS decoder description, but for how many bits a
+  // second there are, which nobody reads.
+  const SPECIFIC = '140856e500'
+  const aac: AudioConfig = {
+    codec: 'aac',
+    sampleRate: 16_000,
+    channels: 1,
+    codecString: 'mp4a.40.2',
+    specificConfig: bytes(SPECIFIC),
+  }
+
+  it('describes one track that counts in samples', () => {
+    const init = audioInitSegment(aac) ?? new Uint8Array()
+    expect(boxesIn(init).map((box) => box.type)).toEqual(['ftyp', 'moov'])
+    const media = at(init, 'moov', 'trak', 'mdia')
+    expect(u32At(at(media, 'mdhd'), 12)).toBe(16_000)
+    expect(String.fromCharCode(...at(media, 'hdlr').subarray(8, 12))).toBe('soun')
+    expect(at(media, 'minf', 'smhd')).toHaveLength(8)
+    const entry = at(at(media, 'minf', 'stbl', 'stsd').subarray(8), 'mp4a')
+    expect([u32At(entry, 16) >>> 16, u32At(entry, 24) >>> 16]).toEqual([1, 16_000])
+    expect(hexOf(at(entry.subarray(28), 'esds'))).toBe(
+      `0000000003808080250000000480808017401500${'0000'.repeat(5)}0580808005${SPECIFIC}068080800102`,
+    )
+  })
+
+  it('puts one frame in a fragment, at its sample', () => {
+    const payload = bytes('21aabb')
+    const fragment = audioFragment(3, { atSamples: 0x1_0000_0400, samples: 1024, payload })
+    const [moof, mdat] = boxesIn(fragment)
+    expect(hexOf(mdat?.body ?? new Uint8Array())).toBe('21aabb')
+    const track = at(moof?.body ?? new Uint8Array(), 'traf')
+    expect([u32At(at(track, 'tfdt'), 4), u32At(at(track, 'tfdt'), 8)]).toEqual([1, 0x400])
+    expect([u32At(at(track, 'trun'), 12), u32At(at(track, 'trun'), 16)]).toEqual([1024, 3])
+  })
+
+  it('has no segment for a config whose frames cannot be counted', () => {
+    expect(audioInitSegment({ ...aac, specificConfig: bytes('14') })).toBeNull()
+  })
+
+  it('asks a media source with the exact string of the camera', () => {
+    expect(audioMimeOf('mp4a.40.2')).toBe('audio/mp4; codecs="mp4a.40.2"')
   })
 })

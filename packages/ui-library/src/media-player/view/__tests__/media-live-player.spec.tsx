@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveSession } from '../live-session'
 import { MediaLivePlayer } from '../media-live-player'
-import { flush, type Rig, rig } from './view-rig'
+import { accepts, flush, type Rig, rig } from './view-rig'
 
 const OUTSIDE = 'pictureInPictureElement'
 
@@ -135,4 +135,41 @@ it('wakes a camera for a person only: opened by one, and asked again by one', as
   mounted(byPerson)
   await flush()
   expect(intents(byPerson)).toEqual(['play'])
+})
+
+it('is muted until the page says otherwise, and tells what becomes of the sound', async () => {
+  const view = rig({ onOpen: (open, socket) => accepts(open, socket, { audio: true }) })
+  // jsdom has none of them.
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined)
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+  const states: string[] = []
+  const player = (sound: { readonly isMuted?: boolean }): ReactElement => (
+    <MediaLivePlayer
+      link={view.link}
+      camera={615}
+      quality="low"
+      measureLink={view.measureLink}
+      onSound={({ state }) => states.push(state)}
+      onHandOver={view.events.handOver}
+      {...sound}
+    />
+  )
+  const page = render(player({}))
+  await flush()
+  const asked = (): readonly boolean[] =>
+    view.hub
+      .last()
+      .said('setAudio')
+      .map(({ on }) => on)
+  expect(view.opens().map(({ audio }) => audio)).toEqual([false])
+  page.rerender(player({ isMuted: false }))
+  await flush()
+  expect(asked()).toEqual([true])
+  page.rerender(player({ isMuted: true }))
+  await flush()
+  expect(asked()).toEqual([true, false])
+  expect(states).toEqual(['muted', 'waiting', 'muted'])
+  // The picture's own element never makes a sound.
+  expect(page.container.querySelector('video')?.muted).toBe(true)
 })

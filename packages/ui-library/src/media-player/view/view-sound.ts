@@ -1,0 +1,245 @@
+/**
+ * The sound of a view, and the one owner of mute: while it is muted no sound is asked of the hub, and
+ * there is no element that could make any. It outlives the streams and the picture's own element, so
+ * a change of quality or of connection keeps what the person chose. Nothing here stops a picture.
+ */
+import type { AudioConfig } from '@dominevo/types/media-protocol'
+import { RetryPace, STEADY_MS } from '../connection'
+import {
+  type MediaSourceChoice,
+  type PictureMoment,
+  type PicturePart,
+  type SoundLimit,
+  SoundSink,
+} from '../sink'
+import { NO_SOUND_YET, type SoundNews, type SoundReport, type SoundWord } from './sound-news'
+
+/** What a person does that a browser takes for a wish to hear something. */
+const TOUCHES = ['pointerup', 'touchend', 'click', 'keydown'] as const
+/** An element that broke at once would break again at once. */
+const FAILED_LEAST_MS = 1_000
+/** The device does not play it: another element would not either. */
+const CANNOT: ReadonlySet<string> = new Set<SoundLimit>(['codec', 'no usable config'])
+
+export interface ViewSoundInput {
+  /** `null`: this browser has no media source, and the view is not shown here at all. */
+  readonly choice: MediaSourceChoice | null
+  readonly isMuted: boolean
+  readonly makeElement: () => HTMLAudioElement
+  /** What is on the screen. */
+  readonly pictureNow: () => PictureMoment | null
+  /** Sound is wanted, or not any more: the streams of the view tell the hub. */
+  readonly changed: () => void
+  readonly tell: (news: SoundNews) => void
+  /** From the start of the view. */
+  readonly sinceStart: () => number
+  readonly now: () => number
+  readonly random?: () => number
+}
+
+type Said = Pick<SoundNews, 'state' | 'reason'>
+
+export class ViewSound {
+  private isMuted: boolean
+  /** One for the life of the view: a browser that let a person start it lets it start again. */
+  private element: HTMLAudioElement | null = null
+  private sink: SoundSink | null = null
+  private readonly pace: RetryPace
+  private againTimer: ReturnType<typeof setTimeout> | null = null
+  private failure: string | null = null
+  private word: SoundWord = { isThere: null, isSent: null, reason: null }
+  private isHeard = false
+  private isBlocked = false
+  private heardSince: number | null = null
+  private report: SoundReport = NO_SOUND_YET
+  private said: Omit<SoundNews, 'report'> | null = null
+  private touches: AbortController | null = null
+  private hasBegun = false
+  private isOver = false
+
+  constructor(private readonly input: ViewSoundInput) {
+    this.isMuted = input.isMuted
+    this.pace = new RetryPace(input.random)
+  }
+
+  /** Of the hub: sound is sent only while somebody listens. */
+  get isAsked(): boolean {
+    return this.hasBegun && !this.isOver && !this.isMuted && this.failure === null
+  }
+
+  /** The view starts. */
+  begin(): void {
+    this.hasBegun = true
+    if (!this.isMuted) this.starts()
+  }
+
+  /** Unmuted again while the browser wants a touch: it is tried once more. */
+  setMuted(isMuted: boolean): void {
+    if (this.isOver) return
+    if (isMuted === this.isMuted) {
+      if (!isMuted) this.sink?.tryAgain()
+      return
+    }
+    this.isMuted = isMuted
+    if (!this.hasBegun) return
+    if (!isMuted) return this.starts()
+    this.stops()
+    this.input.changed()
+    this.tell()
+  }
+
+  /** Of the stream that is shown. */
+  hubSaid(word: SoundWord): void {
+    this.word = word.isThere === null ? { ...word, isThere: this.word.isThere } : word
+    if (this.hasBegun) this.tell()
+  }
+
+  config(part: PicturePart, config: AudioConfig): void {
+    this.sink?.config(part, config)
+  }
+
+  frame(part: PicturePart, timeMs: number, payload: Uint8Array): void {
+    this.sink?.frame(part, timeMs, payload)
+  }
+
+  /** What was sent already is not heard any more. What is sent later is. */
+  silence(): void {
+    if (this.sink === null) return
+    this.dropSink()
+    this.makeSink()
+    this.tell()
+  }
+
+  close(): void {
+    if (this.isOver) return
+    this.stops()
+    this.isOver = true
+    if (this.report.askedMs !== null) this.say({ state: 'ended', reason: null })
+  }
+
+  private starts(): void {
+    this.report = { ...NO_SOUND_YET, askedMs: this.input.sinceStart() }
+    this.pace.reset()
+    // The element first, in the touch that asked for it.
+    this.makeSink()
+    this.input.changed()
+    this.tell()
+  }
+
+  private stops(): void {
+    if (this.againTimer !== null) clearTimeout(this.againTimer)
+    this.againTimer = null
+    this.failure = null
+    this.dropSink()
+  }
+
+  private makeSink(): void {
+    const { choice, makeElement, pictureNow, now } = this.input
+    if (choice === null) return
+    this.element ??= makeElement()
+    this.sink = new SoundSink(
+      this.element,
+      choice,
+      pictureNow,
+      {
+        heard: (isHeard) => this.onHeard(isHeard),
+        blocked: (isBlocked) => this.onBlocked(isBlocked),
+        failed: (detail) => this.onFailed(detail),
+      },
+      now,
+    )
+  }
+
+  private dropSink(): void {
+    this.measured()
+    const { sink } = this
+    this.sink = null
+    this.isHeard = false
+    this.heardSince = null
+    this.waitsForTouch(false)
+    sink?.close()
+  }
+
+  private onHeard(isHeard: boolean): void {
+    this.isHeard = isHeard
+    this.heardSince = isHeard ? this.input.now() : null
+    const { askedMs, heardAfterMs } = this.report
+    if (isHeard && heardAfterMs === null && askedMs !== null) {
+      this.report = { ...this.report, heardAfterMs: this.input.sinceStart() - askedMs }
+    }
+    this.tell()
+  }
+
+  private onBlocked(isBlocked: boolean): void {
+    this.waitsForTouch(isBlocked)
+    this.tell()
+  }
+
+  private waitsForTouch(waits: boolean): void {
+    this.isBlocked = waits
+    this.touches?.abort()
+    this.touches = null
+    if (!waits) return
+    this.touches = new AbortController()
+    const { signal } = this.touches
+    for (const touch of TOUCHES) {
+      // Before the page does anything with it, which may be to stop it.
+      const options = { signal, capture: true }
+      document.addEventListener(touch, () => this.sink?.tryAgain(), options)
+    }
+  }
+
+  private onFailed(detail: string): void {
+    const { heardSince } = this
+    if (heardSince !== null && this.input.now() - heardSince >= STEADY_MS) this.pace.reset()
+    this.dropSink()
+    this.failure = detail
+    // Nobody listens until then.
+    this.input.changed()
+    this.tell()
+    if (CANNOT.has(detail)) return
+    this.againTimer = setTimeout(() => {
+      this.againTimer = null
+      this.failure = null
+      this.makeSink()
+      this.input.changed()
+      this.tell()
+    }, this.pace.next(FAILED_LEAST_MS))
+  }
+
+  private measured(): void {
+    if (this.sink === null) return
+    const { offsetMs, restarts } = this.sink
+    this.report = {
+      ...this.report,
+      offsetMs: offsetMs ?? this.report.offsetMs,
+      restarts: Math.max(restarts, this.report.restarts),
+    }
+  }
+
+  private get now(): Said {
+    if (this.isMuted) return { state: 'muted', reason: null }
+    if (this.failure !== null) return { state: 'failed', reason: this.failure }
+    if (this.word.isThere === false) return { state: 'silent', reason: 'no-track' }
+    const { isSent, reason } = this.word
+    // `not-asked` is the answer to what was asked before.
+    if (isSent === false && reason !== 'not-asked') return { state: 'silent', reason }
+    if (this.isBlocked) return { state: 'blocked', reason: null }
+    return { state: this.isHeard ? 'heard' : 'waiting', reason: null }
+  }
+
+  /** Each change once. */
+  private tell(): void {
+    const { state, reason } = this.now
+    const { said, word } = this
+    const isSame = said?.state === state && said.reason === reason
+    if (isSame && said.isThere === word.isThere) return
+    this.say({ state, reason })
+  }
+
+  private say(now: Said): void {
+    this.measured()
+    this.said = { ...now, isThere: this.word.isThere }
+    this.input.tell({ ...this.said, report: this.report })
+  }
+}

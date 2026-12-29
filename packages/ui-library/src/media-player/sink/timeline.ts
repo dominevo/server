@@ -18,11 +18,25 @@ export interface PlacedPicture {
   readonly durationMs: number
 }
 
-export interface PictureOrigin {
-  /** Which stream it is of. */
+/**
+ * One run of one stream: its pictures and its sound have one clock. Told apart by identity, so that no
+ * two of them are ever taken for the same, whichever sink they are of.
+ */
+export interface PicturePart {
   readonly feed: number
+}
+
+export interface PictureOrigin {
+  readonly part: PicturePart
+  /** On the timeline of the stream. */
+  readonly timeMs: number
   /** When the camera took it, epoch ms. `null`: not known. */
   readonly capturedAtMs: number | null
+}
+
+interface PlacedOrigin {
+  readonly startMs: number
+  readonly origin: PictureOrigin
 }
 
 export class SinkTimeline {
@@ -30,16 +44,18 @@ export class SinkTimeline {
   private feed: number | null = null
   private newestMs = 0
   private usualMs = FIRST_MS
-  private origins: { readonly startMs: number; readonly origin: PictureOrigin }[] = []
+  private origins: PlacedOrigin[] = []
 
-  place(timeMs: number, origin: PictureOrigin): PlacedPicture {
-    const passed = this.feed === origin.feed ? timeMs - this.newestMs : this.usualMs
+  place(origin: PictureOrigin): PlacedPicture {
+    const { timeMs } = origin
+    const { feed } = origin.part
+    const passed = this.feed === feed ? timeMs - this.newestMs : this.usualMs
     // A camera of two pictures a second has long intervals, not silences.
     const durationMs = Math.round(
       Math.max(1, Math.min(passed, Math.max(LONGEST_MS, 2 * this.usualMs))),
     )
-    if (this.feed === origin.feed) this.usualMs += (Math.min(passed, 2_000) - this.usualMs) / 8
-    this.feed = origin.feed
+    if (this.feed === feed) this.usualMs += (Math.min(passed, 2_000) - this.usualMs) / 8
+    this.feed = feed
     this.newestMs = timeMs
     const startMs = this.endMs
     this.endMs += durationMs
@@ -60,8 +76,20 @@ export class SinkTimeline {
 
   /** The picture that is shown at this media time. */
   originAt(mediaSeconds: number): PictureOrigin | null {
+    return this.placedAt(mediaSeconds)?.origin ?? null
+  }
+
+  /** The time of the stream at this media time, between two pictures as well. */
+  timeAt(mediaSeconds: number): Pick<PictureOrigin, 'part' | 'timeMs'> | null {
+    const placed = this.placedAt(mediaSeconds)
+    if (placed === undefined) return null
+    const { part, timeMs } = placed.origin
+    return { part, timeMs: timeMs + Math.max(0, mediaSeconds * 1000 - placed.startMs) }
+  }
+
+  private placedAt(mediaSeconds: number): PlacedOrigin | undefined {
     // Some browsers report the time a hair early.
     const ms = mediaSeconds * 1000 + 1
-    return this.origins.findLast(({ startMs }) => startMs <= ms)?.origin ?? null
+    return this.origins.findLast(({ startMs }) => startMs <= ms)
   }
 }

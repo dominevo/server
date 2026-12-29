@@ -1,2 +1,10 @@
+export {
+  type AacFraming,
+  aacFramingOf,
+  audioFragment,
+  audioInitSegment,
+  audioMimeOf,
+  type AudioSample,
+} from './audio-track'
 export { type CodecRecord, codecRecordOf, videoMimeOf } from './codec-record'
 export { type VideoSample, videoFragment, videoInitSegment } from './video-track'

@@ -1,0 +1,46 @@
+/** What a view says of its sound: whether it is heard, why not, and how it went. */
+
+/**
+ * `muted`: none is asked for. `waiting`: it is on its way. `heard`: it comes out of the element.
+ * `blocked`: the browser wants a touch in the page first; the next one, or the next `setMuted(false)`,
+ * tries again. `silent`: the hub sends none, `reason` says why. `failed`: the element broke, and the
+ * view makes another one in a while. `ended`: the view is over.
+ */
+export type SoundState = 'muted' | 'waiting' | 'heard' | 'blocked' | 'silent' | 'failed' | 'ended'
+
+/** From one unmuting to the next: enough for one line in the log. */
+export interface SoundReport {
+  /** From the start of the view. `null`: sound was never asked for. */
+  readonly askedMs: number | null
+  /** From then to the first sound. `null`: there was none. */
+  readonly heardAfterMs: number | null
+  /** Sound against the picture, as last seen; positive: the sound is ahead. */
+  readonly offsetMs: number | null
+  /** Times the sound started again to be at the picture. */
+  readonly restarts: number
+}
+
+export interface SoundNews {
+  readonly state: SoundState
+  /** Why it is `silent` or `failed`. */
+  readonly reason: string | null
+  /** The camera has sound that can be asked for. `null`: the hub has not said yet. */
+  readonly isThere: boolean | null
+  readonly report: SoundReport
+}
+
+/** What the hub said last of the sound of a stream. */
+export interface SoundWord {
+  /** `null`: nothing yet. */
+  readonly isThere: boolean | null
+  /** Is it being sent. `null`: not said yet. */
+  readonly isSent: boolean | null
+  readonly reason: string | null
+}
+
+export const NO_SOUND_YET: SoundReport = {
+  askedMs: null,
+  heardAfterMs: null,
+  offsetMs: null,
+  restarts: 0,
+}

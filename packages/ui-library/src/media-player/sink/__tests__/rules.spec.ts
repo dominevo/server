@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DecoderAnswers, findMediaSource } from '../media-source'
 import { StallWatch } from '../stalls'
 import { steer, type SteeringInput } from '../steering'
-import { SinkTimeline } from '../timeline'
+import { type PictureOrigin, SinkTimeline } from '../timeline'
 
 describe('where the playhead belongs', () => {
   const live: SteeringInput = {
@@ -44,11 +44,12 @@ describe('where the playhead belongs', () => {
 })
 
 describe('the timeline', () => {
-  const origin = { feed: 1, capturedAtMs: null }
+  const part = { feed: 1 }
+  const of = (timeMs: number): PictureOrigin => ({ part, timeMs, capturedAtMs: null })
   it('puts picture after picture without a hole, and never drifts', () => {
     const timeline = new SinkTimeline()
     const times = [0, 40, 95, 120, 160, 260, 300]
-    const placed = times.map((timeMs) => timeline.place(timeMs, origin))
+    const placed = times.map((timeMs) => timeline.place(of(timeMs)))
     placed.slice(1).forEach((picture, index) => {
       const before = placed[index]
       expect(picture.startMs).toBe((before?.startMs ?? 0) + (before?.durationMs ?? 0))
@@ -57,22 +58,27 @@ describe('the timeline', () => {
   })
   it('does not make up for a silence, but keeps the pace of a slow camera', () => {
     const quick = new SinkTimeline()
-    for (const at of [0, 40, 80]) quick.place(at, origin)
-    expect(quick.place(5_080, origin).durationMs).toBe(200)
+    for (const at of [0, 40, 80]) quick.place(of(at))
+    expect(quick.place(of(5_080)).durationMs).toBe(200)
     const slow = new SinkTimeline()
-    for (let at = 0; at < 20_000; at += 500) slow.place(at, origin)
-    expect(slow.place(20_000, origin).durationMs).toBe(500)
+    for (let at = 0; at < 20_000; at += 500) slow.place(of(at))
+    expect(slow.place(of(20_000)).durationMs).toBe(500)
   })
   it('knows the picture under a media time, and which stream it is of', () => {
     const timeline = new SinkTimeline()
-    timeline.place(0, { feed: 1, capturedAtMs: 1_000 })
-    const next = timeline.place(9_000, { feed: 2, capturedAtMs: 1_040 })
-    expect(timeline.originAt(0.01)).toEqual({ feed: 1, capturedAtMs: 1_000 })
+    const other = { feed: 2 }
+    timeline.place({ part, timeMs: 0, capturedAtMs: 1_000 })
+    const next = timeline.place({ part: other, timeMs: 9_000, capturedAtMs: 1_040 })
+    expect(timeline.originAt(0.01)).toEqual({ part, timeMs: 0, capturedAtMs: 1_000 })
     expect(timeline.originAt(next.startMs / 1000 - 0.0005)).toEqual({
-      feed: 2,
+      part: other,
+      timeMs: 9_000,
       capturedAtMs: 1_040,
     })
     expect(timeline.originAt(-1)).toBeNull()
+    // Between two pictures the time of the stream goes on.
+    expect(timeline.timeAt(0.02)).toEqual({ part, timeMs: 20 })
+    expect(timeline.timeAt(next.startMs / 1000 + 0.03)?.timeMs).toBeCloseTo(9_030)
   })
 })
 

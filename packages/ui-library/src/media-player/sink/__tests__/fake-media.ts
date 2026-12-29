@@ -8,21 +8,55 @@ const text = (bytes: Uint8Array, at: number): string =>
 interface Entry {
   readonly start: number
   readonly end: number
+  /** Of sound only: the first two bytes of the frame that is played there. */
+  readonly mark?: number
 }
 
-/** Media time of every picture in an append. */
-function picturesIn(data: Uint8Array): readonly Entry[] {
+interface Read {
+  /** Of every sample in an append, in ms. */
+  readonly entries: readonly Entry[]
+  readonly timescale: number
+}
+
+const PICTURE_SCALE = 1000
+
+/** Pictures are in ms; a track of sound says in what it counts. */
+function samplesIn(data: Uint8Array, known: number): Read {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
-  const found: Entry[] = []
+  const entries: Entry[] = []
+  let timescale = known
   let start = 0
+  const ms = (units: number): number => (units * 1000) / timescale
   for (let at = 4; at < data.length - 4; at += 1) {
-    if (text(data, at) === 'tfdt') start = view.getUint32(at + 12)
+    if (text(data, at) === 'mdhd') timescale = view.getUint32(at + 16)
+    if (text(data, at) === 'tfdt') start = Number(view.getBigUint64(at + 8))
     if (text(data, at) === 'trun') {
-      found.push({ start, end: start + view.getUint32(at + 16) })
+      entries.push({ start: ms(start), end: ms(start + view.getUint32(at + 16)) })
+    }
+    const last = entries.at(-1)
+    if (
+      timescale !== PICTURE_SCALE &&
+      text(data, at) === 'mdat' &&
+      last !== undefined &&
+      at + 6 <= data.length
+    ) {
+      entries.splice(-1, 1, { ...last, mark: view.getUint16(at + 4) })
     }
   }
-  return found
+  return { entries, timescale }
 }
+
+/** A browser sees no hole where there is less than that. */
+const HOLE_MS = 0.5
+
+const rangesOf = (entries: readonly Entry[]): readonly Entry[] =>
+  entries
+    .toSorted((one, other) => one.start - other.start)
+    .reduce<readonly Entry[]>((ranges, entry) => {
+      const last = ranges.at(-1)
+      if (last === undefined || entry.start - last.end > HOLE_MS) return [...ranges, entry]
+      return [...ranges.slice(0, -1), { start: last.start, end: Math.max(last.end, entry.end) }]
+    }, [])
 
 export class FakeSourceBuffer extends EventTarget {
   updating = false
@@ -34,18 +68,18 @@ export class FakeSourceBuffer extends EventTarget {
   }[] = []
   readonly types: string[]
   fullOnce = false
+  private timescale = PICTURE_SCALE
+  private ranges: readonly Entry[] = []
   constructor(mime: string) {
     super()
     this.types = [mime]
   }
   get buffered(): TimeRanges {
-    const [first] = this.entries
-    const last = this.entries.at(-1)
-    const range = first === undefined || last === undefined ? null : { first, last }
+    const { ranges } = this
     return {
-      length: range === null ? 0 : 1,
-      start: () => (range?.first.start ?? 0) / 1000,
-      end: () => (range?.last.end ?? 0) / 1000,
+      length: ranges.length,
+      start: (index) => (ranges[index]?.start ?? 0) / 1000,
+      end: (index) => (ranges[index]?.end ?? 0) / 1000,
     }
   }
   changeType(mime: string): void {
@@ -56,7 +90,8 @@ export class FakeSourceBuffer extends EventTarget {
       this.fullOnce = false
       throw new DOMException('full', 'QuotaExceededError')
     }
-    const pictures = picturesIn(data)
+    const { entries: pictures, timescale } = samplesIn(data, this.timescale)
+    this.timescale = timescale
     this.entries = [...this.entries, ...pictures]
     this.appends.push({
       bytes: data.length,
@@ -71,6 +106,7 @@ export class FakeSourceBuffer extends EventTarget {
   }
   private update(): void {
     this.updating = true
+    this.ranges = rangesOf(this.entries)
     queueMicrotask(() => {
       this.updating = false
       this.dispatchEvent(new Event('updateend'))
@@ -123,6 +159,7 @@ export function fakeScreen(
   URL.revokeObjectURL = () => undefined
   const video = document.createElement('video')
   let given: unknown = null
+  let mine: FakeMediaSource | null = null
   let playhead = 0
   let waiting: readonly VideoFrameRequestCallback[] = []
   Object.defineProperties(video, {
@@ -138,7 +175,10 @@ export function fakeScreen(
       set: (value: unknown) => {
         if (value !== null && takes === 'address') throw new TypeError('not a stream')
         given = value
-        if (value !== null) opens()
+        if (value === null) return
+        const source = sources.find((one) => one === value)
+        mine = source ?? null
+        queueMicrotask(() => source?.open())
       },
     },
     paused: { get: () => false },
@@ -157,7 +197,7 @@ export function fakeScreen(
     },
   })
   const source = (): FakeMediaSource => {
-    const last = sources.at(-1)
+    const last = mine ?? sources.at(-1)
     if (last === undefined) throw new Error('no media source')
     return last
   }

@@ -106,7 +106,10 @@ describe('the picture of a stream', () => {
     feed.config(h264)
     feed.picture(picture(0, { keyframe: true }))
     await flush()
+    // The sound of the source before must not be taken for that of the new one.
+    const before = feed.part
     feed.restarts()
+    expect(feed.part).not.toBe(before)
     feed.config(other)
     feed.picture(picture(40))
     feed.picture(picture(90_000, { keyframe: true }))

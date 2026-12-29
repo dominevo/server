@@ -4,6 +4,7 @@ import type { HubLink } from '../connection'
 import type { DecoderAnswers, MediaSourceChoice } from '../sink'
 import type { ClimbReport } from './climb'
 import type { HandOverReason } from './reasons'
+import type { SoundNews } from './sound-news'
 import type { Trouble, TryingAgain } from './trouble-log'
 import type { AttachCost, OpenedPicture, WaitingFor } from './view-stream'
 
@@ -46,6 +47,8 @@ export interface LiveSessionEvents {
   /** Once, at the first picture on the screen. */
   drawn(report: OpeningReport): void
   climbed(report: ClimbReport): void
+  /** Each time the sound of the view changes: whether it is heard, and why not. */
+  sound(news: SoundNews): void
   /** One failure, and when the next attempt is made. */
   trouble(trouble: Trouble): void
   /** The video element is about to lose its picture: the owner draws it until the next one. */
@@ -61,6 +64,10 @@ export interface LiveSessionInput {
   readonly video: HTMLVideoElement
   readonly camera: number
   readonly quality: MediaQuality
+  /** Default: `true`. Later it is `setMuted`. */
+  readonly isMuted?: boolean
+  /** What the sound comes out of. Default: an element of its own, in no page. */
+  readonly makeAudioElement?: () => HTMLAudioElement
   /** `false`: the view opens by itself, and wakes no camera. */
   readonly isAsked?: boolean
   /** `null`: this browser has no media source. */

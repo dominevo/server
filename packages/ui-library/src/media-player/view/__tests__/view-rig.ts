@@ -10,6 +10,7 @@ import { type Mock, vi } from 'vitest'
 import { type FakeHub, type FakeSocket, fakeHub } from '../../connection/__tests__/fake-hub'
 import { HubLink, type Ticket } from '../../connection'
 import { type FakeScreen, fakeScreen } from '../../sink/__tests__/fake-media'
+import { type FakeSpeaker, fakeSpeaker } from '../../sink/__tests__/fake-speaker'
 import { LiveSession } from '../live-session'
 import type { LiveSessionEvents } from '../session-types'
 
@@ -38,6 +39,9 @@ export interface RigOptions {
   readonly isAsked?: boolean
   /** What the hub names in its `welcome`. By default nothing: an older hub. */
   readonly features?: () => readonly MediaFeature[]
+  /** Given: a view that opens with sound, or is unmuted later. */
+  readonly isMuted?: boolean
+  readonly speaker?: FakeSpeaker
   readonly viewSize?: () => MediaViewSize | null
 }
 
@@ -127,6 +131,7 @@ export function rig(options: RigOptions = {}): Rig {
     served: vi.fn<LiveSessionEvents['served']>(),
     drawn: vi.fn<LiveSessionEvents['drawn']>(),
     climbed: vi.fn<LiveSessionEvents['climbed']>(),
+    sound: vi.fn<LiveSessionEvents['sound']>(),
     trouble: vi.fn<LiveSessionEvents['trouble']>(),
     blanked: vi.fn<LiveSessionEvents['blanked']>(),
     denied: vi.fn<LiveSessionEvents['denied']>(),
@@ -145,6 +150,8 @@ export function rig(options: RigOptions = {}): Rig {
       viewSize: options.viewSize ?? ((): MediaViewSize => ({ width: 393, height: 221 })),
       events,
       random: () => 0,
+      ...(options.isMuted === undefined ? {} : { isMuted: options.isMuted }),
+      makeAudioElement: () => (options.speaker ?? fakeSpeaker()).audio,
       ...(options.isAsked === undefined ? {} : { isAsked: options.isAsked }),
     })
   const session = make()

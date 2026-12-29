@@ -13,6 +13,7 @@ import { lastPictureOf } from './last-picture'
 import { LiveSession } from './live-session'
 import type { HandOverReason } from './reasons'
 import type { LiveViewState, OpeningReport } from './session-types'
+import type { SoundNews } from './sound-news'
 import type { Trouble } from './trouble-log'
 import type { OpenedPicture } from './view-stream'
 
@@ -24,6 +25,11 @@ export interface MediaLivePlayerProps {
   readonly quality: MediaQuality
   /** Asked only on a hub that does not decide "Automatic" itself. */
   readonly measureLink: () => Promise<number | undefined>
+  /**
+   * The one switch for the sound. Default: muted. In the touch that unmutes it, call `setMuted` of the
+   * session as well: a browser may want that, and this arrives a moment later.
+   */
+  readonly isMuted?: boolean
   /** Shared by the players of a page. */
   readonly answers?: DecoderAnswers
   /** Shown until the first picture is drawn. */
@@ -42,6 +48,7 @@ export interface MediaLivePlayerProps {
   readonly onServed?: (picture: OpenedPicture) => void
   readonly onDrawn?: (report: OpeningReport) => void
   readonly onClimb?: (report: ClimbReport) => void
+  readonly onSound?: (news: SoundNews) => void
   readonly onTrouble?: (trouble: Trouble) => void
   readonly onHandOver: (
     reason: HandOverReason,
@@ -73,6 +80,7 @@ const isWatchedOutside = (video: HTMLVideoElement): boolean =>
 
 export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
   const { link, camera, quality, posterUrl, reconnectSignal = 0, className = '' } = props
+  const isMuted = props.isMuted !== false
   const latest = useRef(props)
   latest.current = props
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -103,6 +111,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
       video,
       camera,
       quality: latest.current.quality,
+      isMuted: latest.current.isMuted !== false,
       isAsked: latest.current.isAsked !== false,
       ...(answers === undefined ? {} : { answers }),
       measureLink: () => latest.current.measureLink(),
@@ -121,6 +130,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
           setDrawn(true)
           latest.current.onDrawn?.(report)
         },
+        sound: (news) => latest.current.onSound?.(news),
         climbed: (report) => latest.current.onClimb?.(report),
         trouble: (trouble) => latest.current.onTrouble?.(trouble),
         // Emptied twice before a new picture: the first still is the last picture.
@@ -163,6 +173,8 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
   }, [link, camera])
 
   useEffect(() => sessionRef.current?.setQuality(quality), [quality])
+
+  useEffect(() => sessionRef.current?.setMuted(isMuted), [isMuted])
 
   useEffect(() => {
     if (signalRef.current === reconnectSignal) return

@@ -33,6 +33,7 @@ import {
 } from './session-types'
 import { TroubleLog, type TryingAgain } from './trouble-log'
 import { type OpenedPicture, type StreamFailure, ViewStream, type WaitingFor } from './view-stream'
+import { ViewSound } from './view-sound'
 import { WAKING_ASK_MS, WakePass } from './wake-pass'
 
 /** A tap on a connection that may be dead: no sign of life by then, and another one is made. */
@@ -86,6 +87,7 @@ export class LiveSession {
   private againTimer: ReturnType<typeof setTimeout> | null = null
   private wasDrawn = false
   private readonly wake: WakePass
+  private readonly sound: ViewSound
   /** Nothing is tried until a person asks. */
   private hasEnded = false
   private askedAgain = false
@@ -109,6 +111,20 @@ export class LiveSession {
     this.trouble = new TroubleLog(this.now, (state) => this.tell(state), input.random)
     this.wake = new WakePass(this.now)
     this.qualityPace = new RetryPace(input.random)
+    this.sound = new ViewSound({
+      choice: this.choice,
+      isMuted: input.isMuted !== false,
+      makeElement: input.makeAudioElement ?? ((): HTMLAudioElement => new Audio()),
+      pictureNow: () => this.sink?.moment ?? null,
+      changed: () => {
+        this.main?.fitsSound()
+        this.next?.stream.fitsSound()
+      },
+      tell: (news) => input.events.sound(news),
+      sinceStart: () => this.since(),
+      now: this.now,
+      ...(input.random === undefined ? {} : { random: input.random }),
+    })
     this.stopMoving = input.link.onMoved(() => this.change(this.profile, 'new-address'))
   }
 
@@ -119,6 +135,7 @@ export class LiveSession {
     this.sink = this.sinkOf(this.choice)
     this.trouble.begins()
     if (this.input.isAsked !== false) this.wake.asked()
+    this.sound.begin()
     void this.attach(true)
   }
 
@@ -172,6 +189,14 @@ export class LiveSession {
     }
     // What is shown stays until the link was measured.
     void this.tryToClimb(this.main)
+  }
+
+  /**
+   * The one switch for the sound of the view; it starts muted. Call it again, best from a touch, when
+   * the browser blocked it. The picture's own element always stays muted.
+   */
+  setMuted(isMuted: boolean): void {
+    this.sound.setMuted(isMuted)
   }
 
   private get isChoiceMissing(): boolean {
@@ -268,6 +293,7 @@ export class LiveSession {
   private stop(): void {
     this.isOver = true
     this.attempt += 1
+    this.sound.close()
     this.stopMoving()
     this.stopAsking()
     this.attaching?.abort()
@@ -339,6 +365,7 @@ export class LiveSession {
     this.stopAsking()
     this.closeStreams()
     if (this.climb === 'trying') this.climb = 'none'
+    this.sound.silence()
     this.sink?.close()
     this.sink = null
     this.input.events.denied()
@@ -482,6 +509,7 @@ export class LiveSession {
       connection,
       sink,
       answers,
+      sound: this.sound,
       camera: input.camera,
       profile,
       view: profile === 'auto' ? input.viewSize() : null,
@@ -491,6 +519,9 @@ export class LiveSession {
         opened: () => this.wake.opened(),
         waiting: (waitedFor) => this.onWaiting(stream, waitedFor),
         served: (picture) => this.onServed(stream, picture),
+        sound: () => {
+          if (stream === this.main) this.sound.hubSaid(stream.soundWord)
+        },
         shown: () => undefined,
         attached: ({ source }) => {
           if (stream !== this.main || this.report.attach !== null) return
@@ -580,6 +611,7 @@ export class LiveSession {
     stream.nowShown()
     this.isShowing()
     if (stream.picture !== null) this.input.events.served(stream.picture)
+    this.sound.hubSaid(stream.soundWord)
     if (cause !== 'climb') {
       this.climbFrom(stream)
       return this.fitsView()

@@ -7,10 +7,12 @@
 import type { VideoConfig } from '@dominevo/types/media-protocol'
 import { videoFragment, videoInitSegment, videoMimeOf } from '../fmp4'
 import { AppendQueue, type Segment } from './append-queue'
+import { giveSource } from './element-source'
 import type { MediaSourceChoice } from './media-source'
+import type { PictureMoment } from './sound-sink'
 import { type StandingPicture, StallWatch } from './stalls'
 import { steer } from './steering'
-import { SinkTimeline } from './timeline'
+import { type PicturePart, SinkTimeline } from './timeline'
 import { watchPictures } from './watch-pictures'
 
 const TICK_MS = 250
@@ -34,6 +36,8 @@ export interface LivePicture {
 
 export interface PictureFeed {
   readonly id: number
+  /** What its pictures belong to now. Another one from `restarts` on. */
+  readonly part: PicturePart
   config(config: VideoConfig): void
   picture(picture: LivePicture): void
   /** Its source starts again: from a keyframe, with a burst. */
@@ -52,6 +56,7 @@ export interface LiveSinkEvents {
 
 interface FeedState {
   readonly id: number
+  part: PicturePart
   codec: VideoConfig | null
   /** The config changed since the last picture handed over. */
   isNewConfig: boolean
@@ -62,26 +67,9 @@ interface FeedState {
   wasShown: boolean
 }
 
-/**
- * The source itself, wherever the browser takes one: in a page from a file, as in an app, WebKit
- * refuses the address of a source at once (`media 4`). The others only take the address.
- * @returns the address, when one was needed.
- */
-function handOver(source: MediaSource, video: HTMLVideoElement): string | null {
-  try {
-    video.srcObject = source
-    return null
-  } catch {
-    const address = URL.createObjectURL(source)
-    video.src = address
-    return address
-  }
-}
-
 export class LiveSink {
   private readonly source: MediaSource
-  /** `null`: the element has the source itself. */
-  private readonly address: string | null
+  private readonly takeBack: () => void
   private readonly queue: AppendQueue
   private readonly timeline = new SinkTimeline()
   private readonly stalls = new StallWatch()
@@ -115,9 +103,7 @@ export class LiveSink {
     const { signal } = this.listeners
     this.source.addEventListener('sourceopen', () => this.queue.pump(), { signal })
     video.addEventListener('error', () => this.videoFailed(video.error?.code ?? 0), { signal })
-    // A managed source is refused by a video that could be sent to another screen.
-    video.disableRemotePlayback = true
-    this.address = handOver(this.source, video)
+    this.takeBack = giveSource(this.source, video)
     this.stopWatching = watchPictures(video, (mediaSeconds) => this.onScreen(mediaSeconds))
     this.tick = setInterval(() => this.onTick(), TICK_MS)
   }
@@ -127,6 +113,7 @@ export class LiveSink {
     this.lastFeed += 1
     const state: FeedState = {
       id: this.lastFeed,
+      part: { feed: this.lastFeed },
       codec: null,
       isNewConfig: false,
       needsKeyframe: true,
@@ -137,12 +124,16 @@ export class LiveSink {
     this.feeds = [...this.feeds, state]
     return {
       id: state.id,
+      get part() {
+        return state.part
+      },
       config: (config) => {
         state.codec = config
         state.isNewConfig = true
       },
       picture: (picture) => this.take(state, picture),
       restarts: () => {
+        state.part = { feed: state.id }
         state.needsKeyframe = true
         state.isCaughtUp = false
         state.collected = []
@@ -171,6 +162,17 @@ export class LiveSink {
     return this.capturedAtMs
   }
 
+  /**
+   * Where the playhead is on the timeline of the stream that is on the screen, for the sound. `null`:
+   * no picture yet, or the playhead is about to be brought to the newest one.
+   */
+  get moment(): PictureMoment | null {
+    const { video } = this
+    if (this.isClosed || !this.isSettled || video.seeking) return null
+    const shown = this.timeline.timeAt(video.currentTime)
+    return shown === null ? null : { ...shown, rate: video.playbackRate }
+  }
+
   /** What stands between now and the picture is known: do not count it as a stall. */
   excuseStall(): void {
     this.stalls.excuse(this.now())
@@ -191,10 +193,7 @@ export class LiveSink {
     this.stopWatching()
     this.queue.close()
     this.feeds = []
-    if (this.address === null) this.video.srcObject = null
-    else URL.revokeObjectURL(this.address)
-    this.video.removeAttribute('src')
-    this.video.load()
+    this.takeBack()
   }
 
   private take(feed: FeedState, picture: LivePicture): void {
@@ -231,8 +230,9 @@ export class LiveSink {
     const segments = pictures.flatMap((picture): Segment[] => {
       const config = this.configBefore(feed, picture)
       if (config === 'unusable') return []
-      const { startMs, durationMs } = this.timeline.place(picture.timeMs, {
-        feed: feed.id,
+      const { startMs, durationMs } = this.timeline.place({
+        part: feed.part,
+        timeMs: picture.timeMs,
         capturedAtMs: picture.capturedAtMs,
       })
       this.fragments += 1
@@ -260,8 +260,8 @@ export class LiveSink {
     this.stalls.shown(this.now())
     if (origin === null) return
     this.capturedAtMs = origin.capturedAtMs
-    if (this.takeoverAt !== null && origin.feed === this.active?.id) this.takeoverAt = null
-    const feed = this.feeds.find(({ id }) => id === origin.feed)
+    if (this.takeoverAt !== null && origin.part.feed === this.active?.id) this.takeoverAt = null
+    const feed = this.feeds.find(({ id }) => id === origin.part.feed)
     if (feed === undefined || feed.wasShown) return
     feed.wasShown = true
     this.events.shown(feed.id)

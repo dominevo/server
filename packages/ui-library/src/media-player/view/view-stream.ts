@@ -9,6 +9,7 @@ import {
   type MediaQuality,
   type MediaRefusalWord,
   type MediaViewSize,
+  decodeAudioConfig,
   decodeVideoConfig,
 } from '@dominevo/types/media-protocol'
 import type {
@@ -18,6 +19,11 @@ import type {
   StreamMessage,
 } from '../connection'
 import type { DecoderAnswers, LiveSink, PictureFeed } from '../sink'
+import type { SoundWord } from './sound-news'
+import type { ViewSound } from './view-sound'
+
+/** Sound plays at normal speed only. */
+const SOUND_RATE = 1
 
 export const PICTURE_MAX_MS = 5_000
 /** From the moment the hub said why it takes long; the hub gives up first. */
@@ -55,6 +61,8 @@ export interface ViewStreamEvents {
   waiting(what: WaitingFor): void
   /** At the start, and each time the picture served changes. */
   served(picture: OpenedPicture): void
+  /** The hub said something of the sound. */
+  sound(): void
   shown(): void
   attached(cost: AttachCost): void
   failed(failure: StreamFailure): void
@@ -64,6 +72,7 @@ export interface ViewStreamInput {
   readonly connection: MediaConnection
   readonly sink: LiveSink
   readonly answers: DecoderAnswers
+  readonly sound: Pick<ViewSound, 'isAsked' | 'config' | 'frame'>
   readonly camera: number
   /** `auto`: only on a hub that decides. */
   readonly profile: MediaQuality
@@ -96,6 +105,9 @@ export class ViewStream {
   /** What the hub said the picture waits for, as long as it does. */
   waitingFor: WaitingFor | null = null
   isShown = false
+  soundWord: SoundWord = { isThere: null, isSent: null, reason: null }
+  /** What the hub was asked for last. */
+  private isSoundAsked = false
   private handle: MediaStreamHandle | null = null
   private run: Run | null = null
   private questions = 0
@@ -134,6 +146,7 @@ export class ViewStream {
     const start = { kind: 'live', intent } as const
     const { accept } = answers
     const { view } = this
+    this.isSoundAsked = this.input.sound.isAsked
     this.handle.send({
       t: 'open',
       camera,
@@ -141,9 +154,17 @@ export class ViewStream {
       profile,
       accept,
       ...(profile === 'auto' && view !== null ? { view } : {}),
-      audio: false,
+      audio: this.isSoundAsked,
       talk: false,
     })
+  }
+
+  /** Asks for the sound, or not any more: before the answer to the `open` there is nobody to ask. */
+  fitsSound(): void {
+    const { isAsked } = this.input.sound
+    if (this.isOver || this.soundWord.isThere !== true || isAsked === this.isSoundAsked) return
+    this.isSoundAsked = isAsked
+    this.handle?.send({ t: 'setAudio', on: isAsked })
   }
 
   /** The picture is on the screen. */
@@ -169,6 +190,8 @@ export class ViewStream {
         this.wait(PICTURE_MAX_MS, 'no picture')
         this.input.events.opened()
         this.serves(message, message.profiles)
+        this.hears({ ...this.soundWord, isThere: message.audio })
+        this.fitsSound()
         return
       }
       case 'profile':
@@ -188,6 +211,8 @@ export class ViewStream {
         this.run = { number, atMs, rate, ptsBase }
         return
       }
+      case 'audio':
+        return this.hears({ ...this.soundWord, isSent: message.on, reason: message.reason })
       case 'attach':
         return events.attached(message)
       case 'refused':
@@ -215,7 +240,13 @@ export class ViewStream {
     this.handle?.send({ t: 'accept', yes: canPlay ? [codec] : [], no: canPlay ? [] : [codec] })
   }
 
+  private hears(word: SoundWord): void {
+    this.soundWord = word
+    this.input.events.sound()
+  }
+
   private refused({ command, reason, codec, retryAfterS }: RefusedMessage): void {
+    if (command === 'setAudio') return this.hears({ ...this.soundWord, isSent: false, reason })
     // Only the opening is asked for here.
     if (command !== 'open') return
     if (reason === 'codec-unasked' && codec !== undefined && this.questions < CODEC_QUESTIONS_MAX) {
@@ -241,11 +272,24 @@ export class ViewStream {
       const parameterSets = value.parameterSets.map((set) => set.slice())
       this.feed.config({ ...value, parameterSets })
     }
+    if (header.kind === 'audio-config' || header.kind === 'audio-frame') {
+      return this.heard(header, payload)
+    }
     if (header.kind !== 'video-unit') return
     this.firstPictureAt ??= this.input.now()
     const { timeMs, flags } = header
     const { keyframe, burst } = flags
     this.feed.picture({ timeMs, keyframe, burst, capturedAtMs: this.momentOf(timeMs), payload })
+  }
+
+  private heard({ kind, timeMs }: MediaHeader, payload: Uint8Array): void {
+    if (this.run !== null && this.run.rate !== SOUND_RATE) return
+    const { sound } = this.input
+    if (kind === 'audio-frame') return sound.frame(this.feed.part, timeMs, payload)
+    const config = decodeAudioConfig(payload)
+    if (!config.ok) return
+    const specificConfig = config.value.specificConfig.slice()
+    sound.config(this.feed.part, { ...config.value, specificConfig })
   }
 
   private momentOf(timeMs: number): number | null {
