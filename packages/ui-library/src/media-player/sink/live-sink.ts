@@ -62,9 +62,26 @@ interface FeedState {
   wasShown: boolean
 }
 
+/**
+ * The source itself, wherever the browser takes one: in a page from a file, as in an app, WebKit
+ * refuses the address of a source at once (`media 4`). The others only take the address.
+ * @returns the address, when one was needed.
+ */
+function handOver(source: MediaSource, video: HTMLVideoElement): string | null {
+  try {
+    video.srcObject = source
+    return null
+  } catch {
+    const address = URL.createObjectURL(source)
+    video.src = address
+    return address
+  }
+}
+
 export class LiveSink {
   private readonly source: MediaSource
-  private readonly address: string
+  /** `null`: the element has the source itself. */
+  private readonly address: string | null
   private readonly queue: AppendQueue
   private readonly timeline = new SinkTimeline()
   private readonly stalls = new StallWatch()
@@ -100,8 +117,7 @@ export class LiveSink {
     video.addEventListener('error', () => this.videoFailed(video.error?.code ?? 0), { signal })
     // A managed source is refused by a video that could be sent to another screen.
     video.disableRemotePlayback = true
-    this.address = URL.createObjectURL(this.source)
-    video.src = this.address
+    this.address = handOver(this.source, video)
     this.stopWatching = watchPictures(video, (mediaSeconds) => this.onScreen(mediaSeconds))
     this.tick = setInterval(() => this.onTick(), TICK_MS)
   }
@@ -175,7 +191,8 @@ export class LiveSink {
     this.stopWatching()
     this.queue.close()
     this.feeds = []
-    URL.revokeObjectURL(this.address)
+    if (this.address === null) this.video.srcObject = null
+    else URL.revokeObjectURL(this.address)
     this.video.removeAttribute('src')
     this.video.load()
   }

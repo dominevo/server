@@ -126,7 +126,7 @@ export class LiveSession {
       {
         shown: (feed) => this.onShown(feed),
         stalled: (feed, standing) => this.onStanding(feed, standing),
-        failed: (detail, codec) => this.onBroken(choice, detail, codec),
+        failed: (detail, codec) => this.onBroken(detail, codec),
       },
       this.now,
     )
@@ -659,14 +659,17 @@ export class LiveSession {
     this.failed({ reason: 'frozen', detail: null, leastMs: 0 })
   }
 
-  /** The buffer or the decoder gave up: another player in the same element. */
-  private onBroken(choice: MediaSourceChoice, detail: string, codec: string | null): void {
+  /**
+   * The buffer or the decoder gave up: another player in the same element, made with the next stream.
+   * Not before: an element that fails at once would fail again and again, without the pause.
+   */
+  private onBroken(detail: string, codec: string | null): void {
     // A decoder that said yes and broke is not asked for the same again.
     if (codec !== null) this.answers.failed(codec)
     this.closeStreams()
     this.input.events.blanked()
     this.sink?.close()
-    this.sink = this.sinkOf(choice)
+    this.sink = null
     this.failed({ reason: 'buffer-error', detail, leastMs: 0 })
   }
 

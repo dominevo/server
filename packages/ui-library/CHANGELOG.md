@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The own live connection shows its picture in the iPhone app, and a player that fails waits before it tries again
+
 ## [0.1.136] - 2026-12-29
 
 ### Changed

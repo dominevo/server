@@ -55,7 +55,7 @@ describe('a picture that is frozen', () => {
     ])
     expect(view.events.handOver).not.toHaveBeenCalled()
     // The last picture is still there.
-    expect(view.screen.video.hasAttribute('src')).toBe(true)
+    expect(view.screen.video.srcObject).not.toBeNull()
   })
 
   it('that freezes again and again is opened ever more slowly', async () => {
@@ -227,6 +227,25 @@ describe('what a failure says of the codec', () => {
       { yes: [codec], no: [] },
     ])
     expect(answers.accept).toEqual({ yes: [codec], no: [] })
+  })
+
+  it('one failure for each pause, from an element that fails every time', async () => {
+    const view = rig()
+    const given = Object.getOwnPropertyDescriptor(view.screen.video, 'srcObject')
+    Object.defineProperty(view.screen.video, 'srcObject', {
+      ...given,
+      set: (value: unknown) => {
+        given?.set?.(value)
+        if (value !== null) setTimeout(() => breaks(view, 4), 1)
+      },
+    })
+    view.session.start()
+    await flush(60_000)
+    expect(new Set(troubles(view).map(String))).toEqual(new Set(['buffer-error,media 4']))
+    expect(troubles(view).length).toBeGreaterThan(1)
+    expect(troubles(view).length).toBeLessThan(12)
+    expect(view.events.handOver).not.toHaveBeenCalled()
+    view.session.close()
   })
 
   it('that it cannot be played after a decode error', async () => {

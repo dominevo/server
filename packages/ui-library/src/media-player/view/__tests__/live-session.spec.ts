@@ -220,7 +220,7 @@ describe('another quality', () => {
     view.session.setQuality('high')
     await flush()
     expect(view.openStreams()).toEqual([2])
-    expect(view.screen.video.hasAttribute('src')).toBe(true)
+    expect(view.screen.video.srcObject).not.toBeNull()
     expect(view.events.handOver).not.toHaveBeenCalled()
   })
 })
@@ -387,9 +387,9 @@ describe('to the other transport', () => {
     view.session.start()
     await view.drawn()
     view.session.handOver('sound')
-    expect(view.screen.video.hasAttribute('src')).toBe(true)
+    expect(view.screen.video.srcObject).not.toBeNull()
     view.session.close()
-    expect(view.screen.video.hasAttribute('src')).toBe(false)
+    expect(view.screen.video.srcObject).toBeNull()
   })
 
   it('not while a camera wakes or is being converted', async () => {

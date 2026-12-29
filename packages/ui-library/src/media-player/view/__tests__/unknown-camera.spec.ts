@@ -50,7 +50,7 @@ it('goes at once, is asked for slowly on new connections, and its picture comes 
   await flush(10)
   expect(lastState(view)).toEqual(UNKNOWN)
   expect(view.events.denied).toHaveBeenCalledTimes(1)
-  expect(view.screen.video.hasAttribute('src')).toBe(false)
+  expect(view.screen.video.srcObject).toBeNull()
   expect(view.hub.sockets).toHaveLength(2)
   await flush(25_000)
   expect(view.hub.sockets).toHaveLength(2)

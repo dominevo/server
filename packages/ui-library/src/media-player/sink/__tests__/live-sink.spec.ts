@@ -21,8 +21,7 @@ const picture = (timeMs: number, more: Partial<LivePicture> = {}): LivePicture =
 })
 const flush = async (): Promise<void> => void (await vi.advanceTimersByTimeAsync(0))
 
-async function opened(now: () => number = () => performance.now()) {
-  const screen = fakeScreen()
+async function opened(now: () => number = () => performance.now(), screen = fakeScreen()) {
   const events = {
     shown: vi.fn<LiveSinkEvents['shown']>(),
     stalled: vi.fn<LiveSinkEvents['stalled']>(),
@@ -49,6 +48,27 @@ beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+describe('the source and the video element', () => {
+  const none = { shown: () => undefined, stalled: () => undefined, failed: () => undefined }
+
+  it('gives the source itself: a page from a file gets no picture from an address', () => {
+    const screen = fakeScreen()
+    const sink = new LiveSink(screen.video, screen.choice, none)
+    expect(screen.video.srcObject).toBe(screen.source())
+    expect(screen.video.hasAttribute('src')).toBe(false)
+    sink.close()
+    expect(screen.video.srcObject).toBeNull()
+  })
+
+  it('gives its address where the element takes nothing else', () => {
+    const screen = fakeScreen(undefined, 'address')
+    const sink = new LiveSink(screen.video, screen.choice, none)
+    expect(screen.video.getAttribute('src')).toBe('blob:one')
+    sink.close()
+    expect(screen.video.hasAttribute('src')).toBe(false)
+  })
 })
 
 describe('the picture of a stream', () => {
@@ -170,15 +190,15 @@ describe('the picture of a stream', () => {
     screen.video.dispatchEvent(new Event('error'))
     expect(events.failed).toHaveBeenCalledExactlyOnceWith('media 3', 'avc1.64000b')
     // The last picture stays until the owner lets go.
-    expect(screen.video.hasAttribute('src')).toBe(true)
+    expect(screen.video.srcObject).not.toBeNull()
     sink.close()
-    expect(screen.video.hasAttribute('src')).toBe(false)
+    expect(screen.video.srcObject).toBeNull()
   })
 })
 
 describe('what a sink holds', () => {
   it('goes with it: the address of the source and the tick', async () => {
-    const { sink } = await opened()
+    const { sink } = await opened(undefined, fakeScreen(undefined, 'address'))
     const revoked = vi.spyOn(URL, 'revokeObjectURL')
     expect(vi.getTimerCount()).toBe(1)
     sink.close()

@@ -99,7 +99,11 @@ export interface FakeScreen {
   readonly choice: MediaSourceChoice
 }
 
-export function fakeScreen(canPlay: (mime: string) => boolean = () => true): FakeScreen {
+/** @param takes what the video element accepts: WebKit the source, the others its address only. */
+export function fakeScreen(
+  canPlay: (mime: string) => boolean = () => true,
+  takes: 'source' | 'address' = 'source',
+): FakeScreen {
   const sources: FakeMediaSource[] = []
   // The browser's own classes are what the sink is typed with; only these members are used.
   class Source extends FakeMediaSource {
@@ -111,12 +115,14 @@ export function fakeScreen(canPlay: (mime: string) => boolean = () => true): Fak
   }
   vi.stubGlobal('MediaSource', Source)
   // A browser opens the source once a video element points to it.
+  const opens = (): void => queueMicrotask(() => sources.at(-1)?.open())
   URL.createObjectURL = () => {
-    queueMicrotask(() => sources.at(-1)?.open())
+    opens()
     return 'blob:one'
   }
   URL.revokeObjectURL = () => undefined
   const video = document.createElement('video')
+  let given: unknown = null
   let playhead = 0
   let waiting: readonly VideoFrameRequestCallback[] = []
   Object.defineProperties(video, {
@@ -124,6 +130,15 @@ export function fakeScreen(canPlay: (mime: string) => boolean = () => true): Fak
       get: () => playhead,
       set: (value: number) => {
         playhead = value
+      },
+    },
+    srcObject: {
+      configurable: true,
+      get: () => given,
+      set: (value: unknown) => {
+        if (value !== null && takes === 'address') throw new TypeError('not a stream')
+        given = value
+        if (value !== null) opens()
       },
     },
     paused: { get: () => false },

@@ -81,7 +81,7 @@ function page() {
 
 const nothingLeft = ({ cover, video, view }: ReturnType<typeof page>): void => {
   expect(cover()).toBeNull()
-  expect(video.hasAttribute('src')).toBe(false)
+  expect(video.srcObject).toBeNull()
   expect(view.openStreams()).toEqual([])
 }
 const said = ({ states }: ReturnType<typeof page>): unknown => states.at(-1)
@@ -104,7 +104,7 @@ it.each([
 it('under a picture: the hub ends the connection, and refuses the next one', async () => {
   const shown = page()
   await shown.settle()
-  expect(shown.video.hasAttribute('src')).toBe(true)
+  expect(shown.video.srcObject).not.toBeNull()
   shown.hub.no = 'not-found'
   shown.view.hub.last().say({ t: 'bye', reason: 'access-changed' })
   await shown.settle(1_000)
@@ -151,7 +151,7 @@ it('for another quality: the picture of the old one goes too', async () => {
     isFinal: false,
   })
   expect(view.openStreams()).toEqual([])
-  expect(view.screen.video.hasAttribute('src')).toBe(false)
+  expect(view.screen.video.srcObject).toBeNull()
 })
 
 it('and a person who may again, and asks, sees it: without the still of before', async () => {
@@ -161,7 +161,7 @@ it('and a person who may again, and asks, sees it: without the still of before',
   shown.hub.no = null
   await shown.retry(1)
   await shown.settle()
-  expect(shown.video.hasAttribute('src')).toBe(true)
+  expect(shown.video.srcObject).not.toBeNull()
   expect(shown.cover()).toBeNull()
   expect(shown.view.openStreams()).toHaveLength(1)
 })

@@ -49,11 +49,11 @@ it('closes its stream, and its picture, when it leaves the page', async () => {
   const { page, video } = mounted(view)
   await flush()
   expect(view.openStreams()).toEqual([1])
-  expect(video.hasAttribute('src')).toBe(true)
+  expect(video.srcObject).not.toBeNull()
   page.unmount()
   await flush()
   expect(view.openStreams()).toEqual([])
-  expect(video.hasAttribute('src')).toBe(false)
+  expect(video.srcObject).toBeNull()
 })
 
 it('is away once the small window over a hidden page is closed, and not before', async () => {
