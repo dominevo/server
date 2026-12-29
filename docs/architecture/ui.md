@@ -1145,6 +1145,10 @@ that reason. Hrefs come only from `lib/customization-routes.ts`.
   (`triggers/link-areas.ts`, `AreaFields.tsx`, planning#1710): they are chosen
   here, never drawn, and a deleted one stays in the link and is shown as such
   ([D1312](../decisions/adr-1312-off-when-the-area-is-empty-is-read-from-the-zone-count-and-never-waits-for-ever.md)).
+  "Turn on" has one row beside it, "Turn off" (`components/device-do-action/TurnOffField.tsx`):
+  never, after a time, or when the area is empty (offered while an area limits the link). The
+  same row serves the automation steps, the template inputs and the remote buttons
+  ([D1315](../decisions/adr-1315-a-timed-turn-on-is-one-action-its-deadline-is-stored-and-it-never-turns-off-what-a-person-turned-on.md)).
 - No explanation paragraph and no decision id reaches the operator in this
   namespace: `customize-i18n.spec.ts` guards en/it parity and the second.
 - The preview is `evaluateCompositionField`, the composer's own function; `rose` /

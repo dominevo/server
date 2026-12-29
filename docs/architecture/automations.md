@@ -38,7 +38,7 @@ export default function block(ctx: AddonContext) {
 | `rule-tree.ts` | what the `when` tree reads, kept in memory, and the edge of a tree of states only |
 | `triggers.ts` | each trigger: its subscription, its timer, its filter |
 | `build-steps.ts`, `code-steps.ts` | the recipe's steps, for the step runner that actions use too |
-| `device-commands.ts` | who a step acts on, the call, "on for a time" |
+| `device-commands.ts` | who a step acts on, the call, "Turn on" with its "Turn off" (a time is the hub's, an empty area is held here) |
 | `run-ledger.ts` | what goes to the hub: the start of a run, the traces, the holds |
 | `hub-reads.ts`, `pauses.ts`, `cron.ts`, `recipe-facts.ts` | what the others read, wait for and know of the recipe |
 | `host.ts` | all it needs from its process: block id, hub client, bus, logger, clock, network |

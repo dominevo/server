@@ -754,7 +754,7 @@ the inputs; the expansion is one pure function, used by the editor and the hub.
   "Triggered by" on the commanded device, "Controls" on the one that fires it
   ([D1086](../decisions/adr-1086-an-operator-linked-trigger-is-an-automation-template-instance-on-the-target.md),
   [D1251](../decisions/adr-1251-a-linked-trigger-is-edited-from-both-ends-by-one-hook-and-one-side-writes-it.md)).
-- **An "on for" step may count from when an area of the picture is empty**
+- **A "Turn on" may turn off again when an area of the picture is empty**
   (`onFor.whenAreaEmpty`, `automation/area-presence.ts`): the camera's own count
   per area is read while the hold runs, unknown is not empty, and three bounds
   end it anyway
@@ -1122,7 +1122,12 @@ running source: an appliance on a plug keeps its power while idle. The quick-run
 a timed-run device is per device (`timed-run` status `quickRun`, edited through the derived
 form), bounded by the type's maximum. See D1020.
 
-A timed run ("on for N") is offered on EVERY device that has a `switch` (D1097): the
+"Turn on" with "Turn off after a time" is `timedRun.turnOnFor` for every runner (links,
+automations, actions, schedules): the deadline is a stored row, it replaces one already pending,
+and a device that is on with none pending was turned on by a person and is left alone. See
+[D1315](../decisions/adr-1315-a-timed-turn-on-is-one-action-its-deadline-is-stored-and-it-never-turns-off-what-a-person-turned-on.md).
+
+A timed run (the Run button) is offered on EVERY device that has a `switch` (D1097): the
 `timed-run` wrapper declares `bindsWhenDeviceHas: ['switch']` and pet fountains by type, and
 `getBindings` derives it per call, so a device that gains its switch after boot gets it with
 no restart. Limits come only from `switchRunLimitOf(type, role)`; over the maximum is refused.

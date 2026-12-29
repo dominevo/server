@@ -4,7 +4,7 @@
 
 # Decisions
 
-1272 architecture decision records. One file per decision, never
+1273 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1287,6 +1287,7 @@ that rots.
 | D1312 | ["Off when the area is empty" is read from the zone count, and never waits for ever](adr-1312-off-when-the-area-is-empty-is-read-from-the-zone-count-and-never-waits-for-ever.md) | ✅ accepted | 2026-12-28 |
 | D1313 | [The hub proves its identity with a key of its own, for the address that was dialled and the way the caller came](adr-1313-the-hub-proves-its-identity-with-a-key-of-its-own-for-the-address-and-the-way-a-caller-came.md) | ✅ accepted | 2026-12-28 |
 | D1314 | [A link that swings is paused by the engine, then follows its origin once](adr-1314-a-link-that-swings-is-paused-by-the-engine.md) | ✅ accepted | 2026-12-29 |
+| D1315 | [A timed "Turn on" is one action, its deadline is stored, and it never turns off what a person turned on](adr-1315-a-timed-turn-on-is-one-action-its-deadline-is-stored-and-it-never-turns-off-what-a-person-turned-on.md) | ✅ accepted | 2026-12-29 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
