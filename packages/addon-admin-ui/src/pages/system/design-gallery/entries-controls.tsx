@@ -159,10 +159,14 @@ export const CONTROL_ENTRIES: readonly GalleryEntry[] = [
   )),
   matrixEntry(
     'Select',
-    { State: ['default', 'disabled'], Content: ['placeholder', 'selected'] },
+    {
+      State: ['default', 'disabled'],
+      Content: ['placeholder', 'selected'],
+      Options: ['label', 'label and line'],
+    },
     (c) => (
       <Select
-        options={[...FX.options]}
+        options={[...(c['Options'] === 'label' ? FX.options : FX.optionsWithLines)]}
         value={c['Content'] === 'selected' ? 'a' : ''}
         placeholder={FX.placeholder}
         disabled={c['State'] === 'disabled'}

@@ -55,7 +55,7 @@ export function selectRows(trigger: HTMLElement): SelectRowSnapshot[] {
   const rows = Array.from(list?.querySelectorAll<HTMLElement>('[role="option"]') ?? []).map(
     (el) => ({
       value: el.dataset.value ?? '',
-      label: el.textContent ?? '',
+      label: (el.querySelector('[data-option-label]') ?? el).textContent ?? '',
       disabled: el.getAttribute('aria-disabled') === 'true',
     }),
   )

@@ -22,6 +22,7 @@ import {
 } from '../core/selector-keyboard'
 import { filterSelectorOptions, partitionSelected } from '../core/selector-model'
 import { selectorA11y } from '../core/selector-a11y'
+import { OptionLines, optionLineAria } from './OptionLines'
 import type {
   SelectorGroup,
   SelectorKind,
@@ -148,6 +149,8 @@ export interface SelectorListProps {
    * `${listId}-${index}`.
    */
   readonly hostFocus?: boolean
+  /** The second line of a row wraps, and stays readable on a disabled row. Default: one line. */
+  readonly wrapDetail?: boolean
 }
 
 function CheckBox({ check }: { readonly check: SelectorCheck }): JSX.Element {
@@ -323,16 +326,19 @@ export function SelectorList(props: SelectorListProps): JSX.Element {
     const isMulti = kind === 'multi'
     const isSelected = kind === 'single' && props.selected.includes(option.value)
     const parent = option.children !== undefined && option.children.length > 0
+    const rowId = `${listId}-${String(index)}`
+    const wrapped = props.wrapDetail === true && option.detail !== undefined && !windowed
     return (
       <div
         key={row.key}
-        id={`${listId}-${String(index)}`}
+        id={rowId}
         data-row="option"
         data-value={option.value}
         role={roles.optionRole}
         {...(kind === 'menu' ? {} : { 'aria-selected': isMulti ? row.check === true : isSelected })}
         {...(isMulti && parent ? { 'aria-checked': row.check } : {})}
         aria-disabled={option.disabled === true ? true : undefined}
+        {...(wrapped ? optionLineAria(rowId, option.detail) : {})}
         onMouseDown={(e) => e.preventDefault()}
         onMouseEnter={() => option.disabled !== true && onActiveChange(index)}
         onClick={() => activate(index)}
@@ -341,7 +347,7 @@ export function SelectorList(props: SelectorListProps): JSX.Element {
           rowClass,
           row.depth > 0 && (compact ? 'pl-8' : 'pl-6'),
           option.disabled === true
-            ? 'cursor-not-allowed text-foreground-disabled opacity-50'
+            ? cn('cursor-not-allowed text-foreground-disabled', !wrapped && 'opacity-50')
             : cn(
                 'cursor-pointer',
                 option.tone === 'danger' ? 'text-danger' : 'text-foreground',
@@ -352,20 +358,24 @@ export function SelectorList(props: SelectorListProps): JSX.Element {
       >
         {isMulti && <CheckBox check={row.check} />}
         {option.iconId !== undefined && props.renderIcon?.(option.iconId)}
-        <span className="min-w-0 flex-1">
-          {props.renderOption !== undefined ? (
-            props.renderOption(option)
-          ) : (
-            <>
-              <span className="block truncate">{option.label}</span>
-              {option.detail !== undefined && !windowed && (
-                <span className="block truncate text-label text-foreground-muted">
-                  {option.detail}
-                </span>
-              )}
-            </>
-          )}
-        </span>
+        {wrapped ? (
+          <OptionLines id={rowId} label={option.label} detail={option.detail} />
+        ) : (
+          <span className="min-w-0 flex-1">
+            {props.renderOption !== undefined ? (
+              props.renderOption(option)
+            ) : (
+              <>
+                <span className="block truncate">{option.label}</span>
+                {option.detail !== undefined && !windowed && (
+                  <span className="block truncate text-label text-foreground-muted">
+                    {option.detail}
+                  </span>
+                )}
+              </>
+            )}
+          </span>
+        )}
         {option.count !== undefined && (
           <span className="shrink-0 tabular-nums text-label text-foreground-muted">
             {option.count}

@@ -1,5 +1,6 @@
 const LISTBOX_GAP_PX = 4
 const LISTBOX_MAX_HEIGHT_PX = 224 // max-h-56
+const TWO_LINE_LISTBOX_MAX_HEIGHT_PX = 336 // max-h-84
 const VIEWPORT_MARGIN_PX = 8
 const MIN_LISTBOX_HEIGHT_PX = 96
 
@@ -35,6 +36,8 @@ export function listboxAnchorStyle(coords: ListboxCoords): ListboxAnchorStyle {
 export interface ListboxPositionOptions {
   /** A trigger narrower than this still gets a list this wide (clamped to the viewport). */
   readonly minWidth?: number
+  /** Rows carry a second line: the list may be taller, and takes the side that has the room. */
+  readonly twoLineRows?: boolean
 }
 
 /**
@@ -52,10 +55,13 @@ export function computeListboxCoords(
   const width = Math.min(Math.max(rect.width, options.minWidth ?? 0), maxWidth)
   const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_MARGIN_PX
   const spaceAbove = rect.top - VIEWPORT_MARGIN_PX
-  const preferBelow = spaceBelow >= Math.min(LISTBOX_MAX_HEIGHT_PX, spaceAbove) || spaceBelow >= 120
+  const twoLineRows = options.twoLineRows === true
+  const tallest = twoLineRows ? TWO_LINE_LISTBOX_MAX_HEIGHT_PX : LISTBOX_MAX_HEIGHT_PX
+  const preferBelow =
+    spaceBelow >= Math.min(tallest, spaceAbove) || (!twoLineRows && spaceBelow >= 120)
   const maxHeight = Math.max(
     MIN_LISTBOX_HEIGHT_PX,
-    Math.min(LISTBOX_MAX_HEIGHT_PX, preferBelow ? spaceBelow : spaceAbove),
+    Math.min(tallest, preferBelow ? spaceBelow : spaceAbove),
   )
   const left = Math.max(
     VIEWPORT_MARGIN_PX,

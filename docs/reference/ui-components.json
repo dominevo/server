@@ -20699,6 +20699,12 @@
           "type": "boolean",
           "optional": true,
           "doc": "A text field outside the list keeps the keyboard focus (a combobox, as in the tag input): the list takes no focus and handles no keys, the h"
+        },
+        {
+          "name": "wrapDetail",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The second line of a row wraps, and stays readable on a disabled row. Default: one line."
         }
       ]
     },

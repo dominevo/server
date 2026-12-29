@@ -19,6 +19,7 @@ import { useSelectorPresentation } from '../hooks/use-selector-presentation'
 import { isSearchable } from '../selector/core/selector-model'
 import type { SelectorOption } from '../selector/core/selector-types'
 import { SelectorList, buildSelectorRows, type SelectorRow } from '../selector/web/SelectorList'
+import { OptionLines, optionLineAria } from '../selector/web/OptionLines'
 import { useSelectorLabels } from '../selector/web/use-selector-labels'
 import { AnchoredSheet } from './anchored-sheet'
 import {
@@ -34,6 +35,8 @@ export interface SelectOption {
   value: string
   label: string
   disabled?: boolean
+  /** A second line under the label: what the option does or, when it is disabled, why. It wraps. */
+  detail?: string
 }
 
 /** What a `Select` reports: the shape of the native event that callers read (`e.target.value`). */
@@ -99,6 +102,7 @@ function buildSheetRows(
       value: entry.value,
       label: entry.label,
       ...(entry.disabled ? { disabled: true } : {}),
+      ...(entry.detail !== undefined ? { detail: entry.detail } : {}),
     }
     if (last !== undefined && last.group === entry.group) last.options.push(option)
     else runs.push({ group: entry.group, options: [option] })
@@ -239,6 +243,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
         })
       }
 
+      const twoLineRows = entries.some((entry) => entry.detail !== undefined)
       useLayoutEffect(() => {
         if (!open || sheet) {
           setCoords(null)
@@ -247,7 +252,9 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
         const update = (): void => {
           const trigger = triggerRef.current
           if (trigger !== null) {
-            setCoords(computeListboxCoords(trigger, { minWidth: LISTBOX_MIN_WIDTH_PX }))
+            setCoords(
+              computeListboxCoords(trigger, { minWidth: LISTBOX_MIN_WIDTH_PX, twoLineRows }),
+            )
           }
         }
         update()
@@ -260,7 +267,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
           window.removeEventListener('resize', update)
           window.removeEventListener('scroll', onScroll, true)
         }
-      }, [open, sheet])
+      }, [open, sheet, twoLineRows])
 
       useEffect(() => {
         if (!open || sheet) return
@@ -393,6 +400,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
             role="option"
             aria-selected={isSelected}
             aria-disabled={entry.disabled || undefined}
+            {...optionLineAria(`${listId}-${index}`, entry.detail)}
             data-index={index}
             data-value={entry.value}
             className={cn(
@@ -407,7 +415,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
             onMouseEnter={() => !entry.disabled && setHighlight(index)}
             onClick={() => choose(index)}
           >
-            <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+            <OptionLines id={`${listId}-${index}`} label={entry.label} detail={entry.detail} />
             {isSelected && <Check className="h-3.5 w-3.5 shrink-0" />}
           </div>,
         )
@@ -471,6 +479,7 @@ export const Select: ForwardRefExoticComponent<SelectProps & RefAttributes<HTMLB
                 presentation="sheet"
                 labels={labels}
                 listId={listId}
+                wrapDetail
                 searchable={searchable}
                 query={query}
                 onQueryChange={(q) => {

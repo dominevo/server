@@ -5,6 +5,8 @@ export interface SelectEntry {
   readonly value: string
   readonly label: string
   readonly disabled: boolean
+  /** A second line under the label; it wraps. */
+  readonly detail?: string
   /** The `<optgroup label>` this row sits under, if any. */
   readonly group: string | null
 }
@@ -13,6 +15,7 @@ export interface SelectOptionInput {
   readonly value: string
   readonly label: string
   readonly disabled?: boolean
+  readonly detail?: string
 }
 
 /** Plain text of a node, the way a native `<option>` would render it. */
@@ -59,6 +62,7 @@ export function parseSelectEntries(
     value: o.value,
     label: o.label,
     disabled: o.disabled === true,
+    ...(o.detail !== undefined ? { detail: o.detail } : {}),
     group: null,
   }))
   collect(children, null, out)

@@ -54,4 +54,18 @@ describe('computeListboxCoords', () => {
     expect(coords.top).toBe(136 + GAP)
     expect(listboxAnchorStyle(coords)).toEqual({ top: 140, left: coords.left })
   })
+
+  it('gives rows with a second line a taller list, and leaves the others as they were', () => {
+    setViewport(1024, 800)
+    expect(computeListboxCoords(triggerAt(100)).maxHeight).toBe(224)
+    expect(computeListboxCoords(triggerAt(100), { twoLineRows: true }).maxHeight).toBe(336)
+  })
+
+  it('opens a taller list above when only that side has room for it', () => {
+    setViewport(1024, 800)
+    expect(computeListboxCoords(triggerAt(600)).placement).toBe('below')
+    const tall = computeListboxCoords(triggerAt(600), { twoLineRows: true })
+    expect(tall.placement).toBe('above')
+    expect(tall.maxHeight).toBe(336)
+  })
 })

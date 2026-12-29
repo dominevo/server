@@ -44,6 +44,16 @@ export const FX = {
     { value: 'b', label: 'Sub stream' },
     { value: 'c', label: 'Snapshot', disabled: true },
   ],
+  optionsWithLines: [
+    { value: 'a', label: 'Main stream', detail: 'The full picture, for a large screen.' },
+    { value: 'b', label: 'Sub stream', detail: 'A smaller picture, for a phone.' },
+    {
+      value: 'c',
+      label: 'Snapshot',
+      detail: 'This camera sends no still pictures. Turn them on in its settings.',
+      disabled: true,
+    },
+  ],
 } as const
 // i18n-ignore-end;
 
