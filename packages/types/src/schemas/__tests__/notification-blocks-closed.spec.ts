@@ -122,6 +122,19 @@ describe('a closed notification that carries a list', () => {
     ])
   })
 
+  it('says a day in words without its date in brackets where both have no room', () => {
+    const second = (title: string): string | undefined =>
+      said(
+        'Agenda',
+        list({ rows: [{ title: 'Dentist' }] }, { title, rows: [{ title: 'Bins' }] }),
+      ).body.split('\n')[1]
+    expect(second('Domani (mer 30 dic)')).toBe('Domani Bins')
+    expect(second('Tra 2 giorni (gio 31 dic)')).toBe('Tra 2 giorni Bins')
+    expect(second('In 2 days (Thu, Dec 31)')).toBe('In 2 days Bins')
+    // One that fits is said whole.
+    expect(second('Barn (north)')).toBe('Barn (north) Bins')
+  })
+
   it('puts danger first, then warning, and keeps the order otherwise', () => {
     const far = list({
       rows: [

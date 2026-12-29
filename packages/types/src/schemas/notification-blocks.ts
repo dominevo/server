@@ -362,13 +362,24 @@ export const NotificationClosedLinesSchema = z.object({
 })
 export type NotificationClosedLines = z.infer<typeof NotificationClosedLinesSchema>
 
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
+
+/**
+ * The heading of a section in front of a row. One too long is said without what it ends with in
+ * brackets, "Tomorrow" of "Tomorrow (Wed, Dec 30)": whole words rather than half a date.
+ */
+function closedSection(section: string): string {
+  const whole = oneLine(section)
+  if (whole.length <= CLOSED_SECTION_MAX) return whole
+  const bracket = whole.endsWith(')') ? whole.lastIndexOf(' (') : -1
+  return cutText(bracket > 0 ? whole.slice(0, bracket) : whole, CLOSED_SECTION_MAX)
+}
+
 const urgencyOf = ({ urgency }: ClosedRow): number => urgencyRankOf(urgency)
 
 /** `max`: the characters of the lines of the screen this row may fill. */
 function closedLine(row: ClosedRow, max: number): string {
-  const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
-  const section =
-    row.section === undefined ? undefined : cutText(oneLine(row.section), CLOSED_SECTION_MAX)
+  const section = row.section === undefined ? undefined : closedSection(row.section)
   const around = [section, row.before, row.after].filter((part) => part !== undefined)
   const left = max - around.reduce((sum, part) => sum + part.length + 1, 0)
   const title = cutText(oneLine(row.title), Math.max(left, CLOSED_TITLE_MIN))

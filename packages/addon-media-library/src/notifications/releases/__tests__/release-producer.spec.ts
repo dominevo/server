@@ -45,11 +45,11 @@ describe("tomorrow's releases", () => {
     expect(sent).toMatchObject({
       occurrenceKey: `rel:v1:release-tomorrow:ann:${String(W0)}`,
       recipients: [{ kind: 'target', targetId: 'ann-phone' }],
-      title: 'Tomorrow: North Harbour and The Paper Lantern',
+      title: 'Tomorrow (Mon, Jun 8): North Harbour and The Paper Lantern',
       body: 'North Harbour, 2 episodes · Season 2 · episodes 4–5\nThe Paper Lantern · Movie',
       translations: {
         it: {
-          title: 'Domani: North Harbour e The Paper Lantern',
+          title: 'Domani (lun 8 giu): North Harbour e The Paper Lantern',
           body: 'North Harbour, 2 episodi · Stagione 2 · episodi 4–5\nThe Paper Lantern · Film',
         },
       },
@@ -64,7 +64,7 @@ describe("tomorrow's releases", () => {
     for (const id of [1, 2, 3]) await w.movie(id, `Film ${String(id)}`, '2026-06-08')
     await w.save('tomorrow', 'ann')
     await w.tickAt(W0 + MIN)
-    expect(w.raised[0]?.title).toBe('Tomorrow: 3 releases')
+    expect(w.raised[0]?.title).toBe('Tomorrow (Mon, Jun 8): 3 releases')
     await w.tickAt(W0 + DAY + MIN)
     expect(w.raised).toHaveLength(1)
     expect(w.said('nothing comes out')).toBe(1)
@@ -76,7 +76,7 @@ describe("tomorrow's releases", () => {
     await w.save('tomorrow', 'ann')
     await w.movie(2, 'Late News', '2026-06-08')
     await w.tickAt(W0 + MIN)
-    expect(w.raised[0]?.title).toBe('Tomorrow: Late News and Moving Film')
+    expect(w.raised[0]?.title).toBe('Tomorrow (Mon, Jun 8): Late News and Moving Film')
     await w.movie(1, 'Moving Film', '2026-06-11')
     await w.tickAt(W0 + HOUR)
     expect(w.raised).toHaveLength(1)
@@ -103,7 +103,7 @@ describe("tomorrow's releases", () => {
     await w.tickAt(W0 + HOUR + 2 * MIN)
     expect(w.raised).toEqual([])
     await w.tickAt(W0 + DAY - HOUR + MIN)
-    expect(w.raised.map((r) => r.title)).toEqual(['Tomorrow: Next Film'])
+    expect(w.raised.map((r) => r.title)).toEqual(['Tomorrow (Tue, Jun 9): Next Film'])
   })
 })
 
@@ -135,9 +135,9 @@ describe('a movie that is in cinemas', () => {
     })
     expect(week?.body).toBe(
       [
-        'Monday, June 8',
+        'Tomorrow (Mon, Jun 8)',
         'The Paper Lantern · Movie, in cinemas',
-        'Thursday, June 11',
+        'In 4 days (Thu, Jun 11)',
         'The Paper Lantern · Movie',
       ].join('\n'),
     )
@@ -154,9 +154,9 @@ describe('the releases of the week', () => {
     expect(w.raised[0]).toMatchObject({
       title: 'Next 7 days: North Harbour and The Paper Lantern',
       body: [
-        'Monday, June 8',
+        'Tomorrow (Mon, Jun 8)',
         'North Harbour · Season 2 · episode 4',
-        'Wednesday, June 10',
+        'In 3 days (Wed, Jun 10)',
         'The Paper Lantern · Movie',
         'Sunday, June 14',
         'North Harbour · Season 2 · episode 5',
@@ -182,7 +182,7 @@ describe('the releases of the week', () => {
     await w.tickAt(W0 + MIN)
     expect(w.raised.map((r) => r.title).toSorted()).toEqual([
       'Next 7 days: 4 releases',
-      'Tomorrow: 4 releases',
+      'Tomorrow (Mon, Jun 8): 4 releases',
     ])
   })
 })
@@ -218,7 +218,7 @@ describe('a pass with several people', () => {
     await w.tickAt(W0 + MIN)
     await w.movie(3, 'A New Film', '2026-06-09')
     await w.tickAt(W0 + DAY + MIN)
-    expect(w.raised.at(-1)?.title).toBe('Tomorrow: A Later Film and A New Film')
+    expect(w.raised.at(-1)?.title).toBe('Tomorrow (Tue, Jun 9): A Later Film and A New Film')
   })
 })
 
@@ -232,8 +232,8 @@ describe('what a person may not know', () => {
     await w.save('tomorrow', 'ben')
     await w.tickAt(W0 + MIN)
     const of = (phone: string) => w.raised.find((r) => JSON.stringify(r.recipients).includes(phone))
-    expect(of('ann-phone')?.title).toBe('Tomorrow: Hidden Film and Open Film')
-    expect(of('ben-phone')?.title).toBe('Tomorrow: Open Film')
+    expect(of('ann-phone')?.title).toBe('Tomorrow (Mon, Jun 8): Hidden Film and Open Film')
+    expect(of('ben-phone')?.title).toBe('Tomorrow (Mon, Jun 8): Open Film')
     expect(JSON.stringify(of('ben-phone'))).not.toMatch(/Hidden|:1:/)
     expect(JSON.stringify(w.log.lines)).not.toContain('Film')
   })
@@ -291,7 +291,7 @@ describe('what a person may not know', () => {
     })
     expect(saved.status).toBe('saved')
     await w.tickAt(W0 + MIN)
-    expect(w.raised.map((r) => r.title)).toEqual(['Tomorrow: Open Film'])
+    expect(w.raised.map((r) => r.title)).toEqual(['Tomorrow (Mon, Jun 8): Open Film'])
   })
 })
 
@@ -406,8 +406,8 @@ describe('the poster', () => {
     w.answer = () => QUEUED
     await w.tickAt(W0 + 10 * MIN)
     expect(w.raised.map((r) => [r.title, r.media?.[0]?.artifactId])).toEqual([
-      ['Tomorrow: A Film', 'art-1'],
-      ['Tomorrow: Another Film', 'art-2'],
+      ['Tomorrow (Mon, Jun 8): A Film', 'art-1'],
+      ['Tomorrow (Mon, Jun 8): Another Film', 'art-2'],
     ])
     expect([...w.kept.values()]).toEqual([['art-2']])
   })

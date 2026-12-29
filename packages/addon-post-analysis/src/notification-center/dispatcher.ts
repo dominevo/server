@@ -66,6 +66,7 @@ import { collectMediaReaders } from './media-readers.js'
 import { deliveredEverywhere } from './replace-cover.js'
 import { type DebugStillPlace, debugStillPlace, isUndrawn, placeDebugStill } from './debug-still.js'
 import { deliverableNotification } from './deliverable-fields.js'
+import { DRAIN_ETA_AT_PARAM, localizedDrainEstimate } from './drain-estimate.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
 import { nameMediaByDelivery } from './app-delivery.js'
 import { freezeReviewSet, type NcReviewSetPort, type NcReviewSource } from './review-freeze.js'
@@ -3539,6 +3540,7 @@ export class NcDispatcher {
       undefined,
       cycleFacts,
       deviceLabel,
+      this.now(),
     )
     // The count a system sentence pluralises on, frozen at intake — "3 cameras
     // armed" is one row's fact, and re-counting anything at delivery would let
@@ -5905,6 +5907,7 @@ function systemEventParamsForTemplate(
     attention: _attention,
     actionId: _actionId,
     itemKey: _itemKey,
+    [DRAIN_ETA_AT_PARAM]: _etaAtMs,
     ...rest
   } = params
   return Object.fromEntries(
@@ -5948,6 +5951,8 @@ export function buildTemplateVars(
   cycle?: NcApplianceCycleFacts,
   /** The name with its translated type; absent leaves `{{deviceLabel}}` on the bare name. */
   deviceLabel?: string,
+  /** When the text leaves, for the days it counts from; a row that left keeps that moment. */
+  nowMs: number = entry.updatedAt,
 ): Readonly<Record<string, string>> {
   const subject = entry.payload.subject
   const occupancy = subject.occupancy
@@ -6147,6 +6152,7 @@ export function buildTemplateVars(
       : {}),
     ...systemEventParamsForTemplate(systemEvent?.textParams),
     ...localizedRowParams(texts, systemEvent?.textParams),
+    ...localizedDrainEstimate(texts, systemEvent?.textParams, { nowMs, timeZone }),
     // Per node, in the reader's language. A row queued without its facts keeps the list it froze.
     ...updateListParam(texts, systemEvent?.updates),
     ...commandActionLabel(texts, systemEvent?.textParams?.['actionId']),

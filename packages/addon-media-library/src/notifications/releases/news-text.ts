@@ -6,11 +6,11 @@ import { notifyCountText, notifyText, type TextVars } from '../texts.js'
 import type { DateNews } from './release-dates.js'
 import {
   cutTitle,
-  longDay,
   moreLine,
   namesOrCount,
   RELEASE_LINES_MAX,
   type ReleaseWords,
+  saidDay,
   shortDay,
 } from './release-lines.js'
 
@@ -45,17 +45,26 @@ function lineOf(locale: Locale, group: readonly DateNews[], today: string): stri
   const [first] = group
   if (first === undefined) return ''
   const { what, season, episode, opens, from, to } = first
+  const day =
+    to === null ? null : saidDay(locale, to, today, what === 'moved' ? shortDay : undefined)
   const vars: TextVars = {
     season: season ?? '',
     episode: episode ?? '',
     count: group.length,
     from: from === null ? '' : shortDay(locale, from, today),
     to: to === null ? '' : shortDay(locale, to, today),
-    day: to === null ? '' : longDay(locale, to, today),
+    day: day?.text ?? '',
   }
+  // Only these name a day to come; a near one is no "on Wednesday", and has a sentence of its own.
+  const said = (key: string): string =>
+    notifyText(
+      locale,
+      day !== null && day.form !== 'date' && /\.(dated|moved)$/.test(key) ? `${key}.near` : key,
+      vars,
+    )
   if (season === null) {
     const where = first.isCinema === true ? 'cinema' : 'movie'
-    return notifyText(locale, `release.news.${where}.${what}`, vars)
+    return said(`release.news.${where}.${what}`)
   }
   // An episode that opened its season when it was listed, and does not any more: the season is new, and
   // the day of this episode is not when it starts.
@@ -63,11 +72,10 @@ function lineOf(locale: Locale, group: readonly DateNews[], today: string): stri
     return notifyText(locale, 'release.news.season.announced', vars)
   }
   if (opens) {
-    const said = what === 'announced' && to !== null ? 'dated' : what
-    return notifyText(locale, `release.news.season.${said}`, vars)
+    return said(`release.news.season.${what === 'announced' && to !== null ? 'dated' : what}`)
   }
   const many = group.length > 1 ? 'episodes' : 'episode'
-  return notifyText(locale, `release.news.${many}.${what}`, vars)
+  return said(`release.news.${many}.${what}`)
 }
 
 /** `news` without what has no line in some language; `leftOut` is told why. */
@@ -93,11 +101,14 @@ function joinedLine(
   { name, isRead, homeDate, cinemaDate }: JoinedMovie,
   today: string,
 ): string {
-  const line = (what: string, day?: string): string =>
-    notifyText(locale, `release.news.collection.${what}`, {
+  const line = (what: string, date?: string): string => {
+    const day = date === undefined ? null : saidDay(locale, date, today)
+    const key = day === null || day.form === 'date' ? what : `${what}.${day.form}`
+    return notifyText(locale, `release.news.collection.${key}`, {
       name: cutTitle(name),
-      day: day === undefined ? '' : longDay(locale, day, today),
+      day: day?.text ?? '',
     })
+  }
   if (homeDate !== null) return homeDate > today ? line('home', homeDate) : line('out')
   if (cinemaDate !== null) return line('cinema', cinemaDate)
   return line(isRead ? 'undated' : 'one')

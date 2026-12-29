@@ -130,3 +130,53 @@ describe('formatCalendarEventsBody', () => {
     expect(body).not.toContain('All day')
   })
 })
+
+describe('the days in words (planning#1740)', () => {
+  // Tue 2026-12-29 07:00 on the hub's clock.
+  const now = new Date(2026, 11, 29, 7).getTime()
+  const events = [0, 1, 2, 6, 7].map((days) => {
+    const startMs = new Date(2026, 11, 29 + days, 9).getTime()
+    return ev({ id: String(days), title: 'Event', startMs, endMs: startMs + 3_600_000 })
+  })
+  const headings = (texts: NcTextCatalog): readonly string[] =>
+    formatCalendarEventsBody(texts, events, now, 14)
+      .split('\n')
+      .filter((line) => !line.startsWith('•') && line !== CALENDAR_EVENTS_DAY_DELIMITER)
+
+  it('are said up to six days ahead', () => {
+    expect(headings(IT)).toEqual([
+      'Oggi (mar 29 dic)',
+      '★ Domani (mer 30 dic)',
+      'Tra 2 giorni (gio 31 dic)',
+      'Tra 6 giorni (lun 4 gen)',
+      'mar 5 gen',
+    ])
+    expect(headings(EN)).toEqual([
+      'Today (Tue, Dec 29)',
+      '★ Tomorrow (Wed, Dec 30)',
+      'In 2 days (Thu, Dec 31)',
+      'In 6 days (Mon, Jan 4)',
+      'Tue, Jan 5',
+    ])
+  })
+
+  it("the hub's own wording, saved with the date, keeps working", () => {
+    const own = new NcTextCatalog({
+      language: 'it',
+      overrides: {
+        it: {
+          'calendar-events.day.today': 'Oggi — {{date}}',
+          'calendar-events.day.tomorrow': 'DOMANI {{date}}',
+          'calendar-events.day.other': '> {{date}}',
+        },
+      },
+    })
+    expect(headings(own)).toEqual([
+      'Oggi — mar 29 dic',
+      'DOMANI mer 30 dic',
+      '> gio 31 dic',
+      '> lun 4 gen',
+      '> mar 5 gen',
+    ])
+  })
+})

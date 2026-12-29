@@ -710,9 +710,9 @@
     "other": "{{count}} events upcoming"
   },
   "calendar-events.empty": "No events in the next {{horizonDays}} day(s).",
-  "calendar-events.day.today": "Today — {{date}}",
-  "calendar-events.day.tomorrow": "★ Tomorrow — {{date}}",
-  "calendar-events.day.other": "{{date}}",
+  "calendar-events.day.today": "{{day}}",
+  "calendar-events.day.tomorrow": "★ {{day}}",
+  "calendar-events.day.other": "{{day}}",
   "calendar-events.line.timed": "• {{when}} {{title}}{{where}}",
   "calendar-events.line.allDay": "• All day {{title}}{{where}}",
   "calendar-events.where": " @ {{location}}",

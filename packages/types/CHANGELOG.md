@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ai-assist has the methods of people's own AI accounts and removeUser; a record kind named personal-… is left out of the administrator's generic reads
 - An addon is told whether a person signed in themselves on every data-plane request (ownSession)
 - An addon that predates a method is recognised as lacking it, not as a failed call; the own AI accounts say whether the person may use the assistant and when a typed key has no credit left
+- A coming day has one way to be said in notifications, "Tomorrow (Wed, Dec 30)"; a closed notification says such a heading without its date rather than half of it
 
 ## [0.1.181] - 2026-12-29
 ### Added

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Release notifications say a near day in words, with the date in brackets: "Season 2 comes tomorrow (Wed, Dec 30)"
+
 ## [0.1.64] - 2026-12-28
 
 ### Changed

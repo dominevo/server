@@ -624,7 +624,7 @@ describe('a digest drawn (planning#1607)', () => {
         count: 1,
         rows: [{ title: 'Shift', detail: 'Office', color: '#112233' }],
       },
-      { title: expect.stringMatching(/Jun 3/), rows: [{ title: 'Bins', value: 'All day' }] },
+      { title: 'In 2 days (Wed, Jun 3)', rows: [{ title: 'Bins', value: 'All day' }] },
     ])
     expect(judgeNotificationBlocks(blocks).ok).toBe(true)
   })
@@ -636,7 +636,8 @@ describe('a digest drawn (planning#1607)', () => {
     ])
     expect(w.raised[0]?.bodyRepeatsContent).toBe(true)
     const closed = notificationBlocksClosed(blocks ?? [])
-    expect(closed.body).toMatch(/^\d\d:\d\d [AP]M Shift\nWed, Jun 3 \d\d:\d\d [AP]M Bins$/)
+    // The date in brackets has no room there, the words have.
+    expect(closed.body).toMatch(/^\d\d:\d\d [AP]M Shift\nIn 2 days \d\d:\d\d [AP]M Bins$/)
     const title = w.raised[0]?.translations?.['en']?.title
     // The title holds the number already.
     expect(closedNotificationText(title, closed).title).toBe('2 events upcoming')

@@ -2830,6 +2830,7 @@ export {
 
 // ── Notification degrade engine (pure, capability-gated) ────────────
 export { cutWithEllipsis } from './notification/character-cut.js'
+export { calendarDate, comingDay, type ComingDay } from './notification/coming-day.js'
 export {
   type BesideBody,
   type PreparedAction,

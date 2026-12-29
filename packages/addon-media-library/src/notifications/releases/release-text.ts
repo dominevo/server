@@ -8,7 +8,7 @@ import { runsOf } from '../ready-message.js'
 import { notifyCountText, notifyText } from '../texts.js'
 import {
   cutTitle,
-  longDay,
+  dayHeading,
   moreLine,
   namesOrCount,
   RELEASE_LINES_MAX,
@@ -93,28 +93,36 @@ export function releaseLine(locale: Locale, { name, episodes, isCinema }: Releas
   return `${what} · ${episodesText(locale, episodes)}`
 }
 
-function dayHeading(locale: Locale, day: string): string {
-  const text = longDay(locale, day)
-  return `${text.slice(0, 1).toLocaleUpperCase(locale)}${text.slice(1)}`
-}
-
-function titleOf(locale: Locale, kind: ComingKind, groups: readonly ReleaseGroup[]): string {
+function titleOf(
+  locale: Locale,
+  kind: ComingKind,
+  groups: readonly ReleaseGroup[],
+  today: string,
+): string {
   const names = new Map(groups.map(({ title, name }) => [title.followId, name]))
   const what = namesOrCount(locale, names.values(), 'release.count', groups.length)
-  return notifyText(locale, `release.${kind}.title`, { what })
+  const day = groups[0]?.day ?? today
+  return notifyText(locale, `release.${kind}.title`, {
+    what,
+    day: dayHeading(locale, day, today),
+  })
 }
 
-/** The message about `groups`, at least one of them; the week names the day over its releases. */
+/**
+ * The message about `groups`, at least one of them, read on `today`; the week names the day over its
+ * releases, the day before says it in its title.
+ */
 export function releaseWords(
   locale: Locale,
   kind: ComingKind,
   groups: readonly ReleaseGroup[],
+  today: string,
 ): ReleaseWords {
   const shown = groups.slice(0, RELEASE_LINES_MAX)
   const lines = shown.flatMap((group, at) => {
     const newDay = kind === 'week' && group.day !== shown[at - 1]?.day
-    return [...(newDay ? [dayHeading(locale, group.day)] : []), releaseLine(locale, group)]
+    return [...(newDay ? [dayHeading(locale, group.day, today)] : []), releaseLine(locale, group)]
   })
   const more = moreLine(locale, groups.length - shown.length)
-  return { title: titleOf(locale, kind, groups), body: [...lines, ...more].join('\n') }
+  return { title: titleOf(locale, kind, groups, today), body: [...lines, ...more].join('\n') }
 }

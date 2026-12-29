@@ -1,9 +1,10 @@
 /**
  * The words and the drawing of one digest: today and tomorrow first, then the other days of the
- * horizon. Days and hours are the hub's own, as they were when the notification centre sent these digests.
+ * horizon, the near ones in words (planning#1740). Days and hours are the hub's own, as they were when the notification centre sent these digests.
  */
 import {
   calendarEventLocalSpan,
+  comingDay,
   type CalendarEvent,
   type Locale,
   type NotificationBlocks,
@@ -12,6 +13,8 @@ import { calendarDayBlocks, type CalendarColorOf } from '../calendar-blocks.js'
 import { calendarCountText, calendarText } from '../calendar-texts.js'
 
 const DAY_DELIMITER = '────────'
+/** In the text only: a drawn list shows its first day by itself. */
+const TOMORROW_MARK = '★ '
 const MAX_EVENT_LINES = 40
 /** The send door's limit on a body. */
 export const DIGEST_BODY_MAX = 4000
@@ -71,21 +74,14 @@ function byDay(events: readonly CalendarEvent[], nowMs: number): readonly DayOfE
   return [...days.values()].toSorted((a, b) => a.startMs - b.startMs)
 }
 
-function dayHeading(
-  locale: Locale,
-  day: DayOfEvents,
-  today: string,
-  tomorrow: string,
-  tomorrowKey = 'digest.tomorrow',
-): string {
-  const date = new Intl.DateTimeFormat(locale, {
+function dayHeading(locale: Locale, day: DayOfEvents, today: string): string {
+  const near = comingDay(locale, day.key, today)
+  if (near !== null) return near.heading
+  return new Intl.DateTimeFormat(locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
   }).format(day.startMs)
-  if (day.key === today) return calendarText(locale, 'digest.today', { date })
-  if (day.key === tomorrow) return calendarText(locale, tomorrowKey, { date })
-  return date
 }
 
 /** The body, uncut. `events` are in the order they start. */
@@ -106,7 +102,8 @@ export function digestBody(
   const push = (day: DayOfEvents): void => {
     if (left === 0) return
     const shown = day.events.slice(0, left)
-    lines.push(dayHeading(locale, day, today, tomorrow))
+    const mark = day.key === tomorrow ? TOMORROW_MARK : ''
+    lines.push(`${mark}${dayHeading(locale, day, today)}`)
     lines.push(...shown.map((event) => eventLine(locale, event)))
     left -= shown.length
   }
@@ -153,10 +150,9 @@ export function digestBlocks(
   colorOf: CalendarColorOf,
 ): NotificationBlocks | undefined {
   const today = dayKey(nowMs)
-  const tomorrow = dayKey(nextDay(startOfDay(nowMs)))
   return calendarDayBlocks(
     byDay(events, nowMs).map((day) => ({
-      heading: dayHeading(locale, day, today, tomorrow, 'digest.tomorrowDrawn'),
+      heading: dayHeading(locale, day, today),
       count: day.events.length,
       span: { startMs: day.startMs, endMs: nextDay(day.startMs) },
       events: day.events,

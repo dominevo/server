@@ -102,6 +102,7 @@ import {
   subjectFromTrack,
 } from './rule-engine.js'
 import type { AddonUpdateComplete } from './addon-update-complete.js'
+import { drainEstimateParams } from './drain-estimate.js'
 
 /**
  * Who built the event. Telemetry only — see the module docblock for why this
@@ -1762,10 +1763,7 @@ export function incomingFromSystemEvent(
                   rateBytesPerMs === undefined
                     ? 'unknown'
                     : ((rateBytesPerMs * 86_400_000) / 1_000_000_000).toFixed(2),
-                etaDate:
-                  estimatedEmptyAtMs === undefined
-                    ? 'unknown'
-                    : new Date(estimatedEmptyAtMs).toISOString().slice(0, 10),
+                ...drainEstimateParams(estimatedEmptyAtMs),
               }),
         },
         ...(nodeId !== undefined ? { nodeId } : {}),

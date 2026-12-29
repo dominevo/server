@@ -194,6 +194,7 @@ describe('a save', () => {
 })
 
 describe('the words', () => {
+  const TODAY = '2026-06-07'
   const film = (id: number, day = '2026-06-08'): FollowRelease => ({
     entry: {
       kind: 'movie',
@@ -209,8 +210,8 @@ describe('the words', () => {
 
   it('list a bounded number, and count the others', () => {
     const many = Array.from({ length: RELEASE_LINES_MAX + 3 }, (_, i) => film(i))
-    const { title, body } = releaseWords('it', 'tomorrow', groupReleases(many))
-    expect(title).toBe('Domani: 13 uscite')
+    const { title, body } = releaseWords('it', 'tomorrow', groupReleases(many), TODAY)
+    expect(title).toBe('Domani (lun 8 giu): 13 uscite')
     expect(body.split('\n')).toHaveLength(RELEASE_LINES_MAX + 1)
     expect(body).toMatch(/e altre 3$/)
   })
@@ -220,7 +221,7 @@ describe('the words', () => {
     ['it', "e un'altra"],
   ] as const)('one release left out is said in the singular (%s)', (locale, end) => {
     const many = Array.from({ length: RELEASE_LINES_MAX + 1 }, (_, i) => film(i))
-    const { body } = releaseWords(locale, 'tomorrow', groupReleases(many))
+    const { body } = releaseWords(locale, 'tomorrow', groupReleases(many), TODAY)
     expect(body.split('\n').at(-1)).toBe(end)
   })
 
@@ -236,8 +237,8 @@ describe('the words', () => {
         releaseDate: '2026-06-08',
       },
     }
-    const words = releaseWords('en', 'tomorrow', groupReleases([release]))
-    expect(words.title).toBe(`Tomorrow: ${'x'.repeat(78)}…`)
+    const words = releaseWords('en', 'tomorrow', groupReleases([release]), TODAY)
+    expect(words.title).toBe(`Tomorrow (Mon, Jun 8): ${'x'.repeat(78)}…`)
   })
 
   it('a very long title keeps the message inside the limits of the send door', () => {
@@ -253,7 +254,7 @@ describe('the words', () => {
         },
       }),
     )
-    const { title } = releaseWords('en', 'week', groupReleases(long))
+    const { title } = releaseWords('en', 'week', groupReleases(long), TODAY)
     expect(title.length).toBeLessThanOrEqual(200)
   })
 

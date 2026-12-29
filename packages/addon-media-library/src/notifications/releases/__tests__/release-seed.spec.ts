@@ -163,7 +163,7 @@ it('one who loses the role is sent only what anybody may have', async () => {
   w.health = () => ({ disks: [disk] })
   await w.tickAt(W0 + DAY + MIN)
   expect(w.raised.map((r) => r.title)).toEqual([
-    'Tomorrow: North Harbour',
+    'Tomorrow (Tue, Jun 9): North Harbour',
     'Next 7 days: North Harbour',
   ])
 })

@@ -7,7 +7,7 @@
  * language the rest of the notification centre speaks.
  */
 
-import { calendarEventLocalSpan, type CalendarEvent } from '@dominevo/types'
+import { calendarEventLocalSpan, comingDay, type CalendarEvent } from '@dominevo/types'
 import { ncClockText } from '../clock-text.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 
@@ -56,11 +56,12 @@ function dayHeadingFor(
 ): string {
   const key = localDayKey(dayStartMs)
   const date = dayDateLabel(texts, dayStartMs)
-  if (key === todayKey) return texts.text({ key: 'calendar-events.day.today', vars: { date } })
-  if (key === tomorrowKey) {
-    return texts.text({ key: 'calendar-events.day.tomorrow', vars: { date } })
-  }
-  return texts.text({ key: 'calendar-events.day.other', vars: { date } })
+  // `day` is the near day in words with its date (planning#1740); wording a hub saved with `date`
+  // alone still gets it.
+  const vars = { date, day: comingDay(texts.language, key, todayKey)?.heading ?? date }
+  if (key === todayKey) return texts.text({ key: 'calendar-events.day.today', vars })
+  if (key === tomorrowKey) return texts.text({ key: 'calendar-events.day.tomorrow', vars })
+  return texts.text({ key: 'calendar-events.day.other', vars })
 }
 
 function formatEventLine(texts: NcTextCatalog, event: CalendarEvent): string {

@@ -1,5 +1,5 @@
 /** The parts every release notification is written with: names, a bounded body, and dates in words. */
-import { cutWithEllipsis, type Locale } from '@dominevo/types'
+import { comingDay, cutWithEllipsis, type Locale } from '@dominevo/types'
 import { notifyCountText } from '../texts.js'
 
 /** The most lines a body lists; the others are a number. */
@@ -57,4 +57,32 @@ export function shortDay(locale: Locale, day: string, today: string): string {
     month: 'long',
     ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
   }).format(noonOf(day))
+}
+
+/** Which sentence a day needs around it: a date, today or tomorrow, or a number of days. */
+export type SaidForm = 'date' | 'near' | 'inDays'
+
+export interface SaidDay {
+  readonly form: SaidForm
+  readonly text: string
+}
+
+/** `day` inside a sentence: in words when it is near (planning#1740), else as `far` writes it. */
+export function saidDay(
+  locale: Locale,
+  day: string,
+  today: string,
+  far: typeof shortDay = longDay,
+): SaidDay {
+  const near = comingDay(locale, day, today)
+  if (near === null) return { form: 'date', text: far(locale, day, today) }
+  return { form: near.daysAhead < 2 ? 'near' : 'inDays', text: near.text }
+}
+
+/** The day at the start of a line. */
+export function dayHeading(locale: Locale, day: string, today: string): string {
+  const near = comingDay(locale, day, today)
+  if (near !== null) return near.heading
+  const text = longDay(locale, day)
+  return `${text.slice(0, 1).toLocaleUpperCase(locale)}${text.slice(1)}`
 }

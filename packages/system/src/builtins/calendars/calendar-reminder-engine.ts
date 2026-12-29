@@ -17,6 +17,7 @@
  * That is logged when it starts, when it changes and when it ends, not at every try.
  */
 import {
+  DEFAULT_LOCALE,
   OPEN_APP_CALENDAR,
   calendarAccessOf,
   keepInFrontField,
@@ -26,11 +27,15 @@ import {
   refusalReason,
   sameMisses,
   SUPPORTED_LOCALES,
+  calendarDate,
+  comingDay,
   usableDestinations,
   type CalendarEvent,
   type CalendarPerson,
+  type ComingDay,
   type DestinationMiss,
   type IScopedLogger,
+  type Locale,
   type MyCalendarNotifications,
   type RuleDelivery,
   type NotificationBlocks,
@@ -191,7 +196,31 @@ function outcomeOf(
   return { kind: 'settled', state: 'blocked', reason: refused.join(',') }
 }
 
-function whenText(body: CalendarReminderLedgerBody, locale: string, timeZone: string): string {
+/** Whose words, in which zone, and the moment they are read at. */
+interface ReminderReading {
+  readonly locale: Locale
+  readonly timeZone: string
+  readonly readAtMs: number
+}
+
+/** The day of the event in words, when it is near (planning#1740). */
+function nearDay(
+  { allDay, startMs }: CalendarReminderLedgerBody,
+  { locale, timeZone, readAtMs }: ReminderReading,
+): ComingDay | null {
+  // An all-day event is a calendar date, the same everywhere; today is a date of the hub's zone.
+  const day = calendarDate(startMs, allDay ? 'UTC' : timeZone)
+  return comingDay(locale, day, calendarDate(readAtMs, timeZone))
+}
+
+function whenText(body: CalendarReminderLedgerBody, reading: ReminderReading): string {
+  const { locale, timeZone } = reading
+  const near = nearDay(body, reading)
+  if (near !== null) {
+    if (body.allDay) return near.heading
+    const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone })
+    return `${near.heading}, ${clock.format(body.startMs)}`
+  }
   if (body.allDay) {
     // An all-day event is a calendar date, the same everywhere.
     return new Intl.DateTimeFormat(locale, {
@@ -211,8 +240,8 @@ function whenText(body: CalendarReminderLedgerBody, locale: string, timeZone: st
   }).format(body.startMs)
 }
 
-function bodyText(body: CalendarReminderLedgerBody, locale: string, timeZone: string): string {
-  const when = whenText(body, locale, timeZone)
+function bodyText(body: CalendarReminderLedgerBody, reading: ReminderReading): string {
+  const when = whenText(body, reading)
   return body.location !== undefined && body.location.trim() !== ''
     ? `${when} · ${body.location}`
     : when
@@ -228,15 +257,17 @@ export function reminderNotification(
   colorOf: CalendarColorOf,
 ): NotificationRaiseInput {
   const title = body.title.trim() === '' ? 'Calendar' : body.title.slice(0, 200)
+  // Handed over ahead, it is held until it is due: the day it is read on is that one, not today.
+  const reading = { timeZone, readAtMs: Math.max(body.dueMs, nowMs) }
   return {
     occurrenceKey: key,
     recipients: [...recipients],
     title,
-    body: bodyText(body, 'en', timeZone),
+    body: bodyText(body, { ...reading, locale: DEFAULT_LOCALE }),
     translations: Object.fromEntries(
       SUPPORTED_LOCALES.map((locale) => {
-        const blocks = reminderBlocks(body, title, { locale, colorOf, timeZone })
-        const words = { title, body: bodyText(body, locale, timeZone) }
+        const blocks = reminderBlocks(body, title, { ...reading, locale, colorOf })
+        const words = { title, body: bodyText(body, { ...reading, locale }) }
         return [locale, blocks === undefined ? words : { ...words, blocks }]
       }),
     ),
@@ -253,16 +284,18 @@ export function reminderNotification(
 function reminderBlocks(
   body: CalendarReminderLedgerBody,
   title: string,
-  drawing: DayDrawing & { readonly timeZone: string },
+  drawing: DayDrawing & ReminderReading,
 ): NotificationBlocks | undefined {
-  const heading = new Intl.DateTimeFormat(drawing.locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    // An all-day event is a calendar date, the same everywhere.
-    timeZone: body.allDay ? 'UTC' : drawing.timeZone,
-  }).format(body.startMs)
-  const brief = bodyText(body, drawing.locale, drawing.timeZone)
+  const heading =
+    nearDay(body, drawing)?.heading ??
+    new Intl.DateTimeFormat(drawing.locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      // An all-day event is a calendar date, the same everywhere.
+      timeZone: body.allDay ? 'UTC' : drawing.timeZone,
+    }).format(body.startMs)
+  const brief = bodyText(body, drawing)
   return calendarDayBlocks([{ heading, events: [{ ...body, title, brief }] }], drawing)
 }
 

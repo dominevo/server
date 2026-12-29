@@ -209,7 +209,7 @@ describe('is kept back', () => {
     await w.save('tomorrow', 'ann')
     w.limited = ['ann']
     await evening()
-    expect(w.raised.map(({ title }) => title)).toEqual(['Tomorrow: Harbour 8'])
+    expect(w.raised.map(({ title }) => title)).toEqual(['Tomorrow (Mon, Jun 8): Harbour 8'])
   })
 
   it('collections that cannot be read are not "nothing new": the message stays owed', async () => {

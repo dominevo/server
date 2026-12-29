@@ -118,7 +118,7 @@ async function comingContent(
   const message: ReleaseMessageContent = {
     targetIds: null,
     after: null,
-    wordsIn: (locale) => releaseWords(locale, kind, groups),
+    wordsIn: (locale) => releaseWords(locale, kind, groups, today),
     subjectIds: groups.map(({ title }) => releaseSubjectId(title)),
     pictured:
       only === undefined || others.length > 0

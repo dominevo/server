@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest'
 import { targetsHub, type TargetsHub } from '../../shared/__tests__/targets-hub.js'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { CalendarNotifyStore } from '../calendar-notify-store.js'
-import { CalendarReminderEngine } from '../calendar-reminder-engine.js'
+import { CalendarReminderEngine, reminderNotification } from '../calendar-reminder-engine.js'
 import { CalendarReminderExceptions } from '../calendar-reminder-exceptions.js'
 import { CalendarReminderLedger } from '../calendar-reminder-ledger.js'
 import { allDayDueMs, reminderKey } from '../calendar-reminder-plan.js'
@@ -1403,7 +1403,7 @@ describe('a reminder drawn (planning#1607)', () => {
         kind: 'list',
         sections: [
           {
-            title: expect.stringMatching(/Monday/),
+            title: 'Today (Mon, Jun 1)',
             rows: [
               {
                 title: 'Dentist',
@@ -1422,5 +1422,128 @@ describe('a reminder drawn (planning#1607)', () => {
     expect(judgeNotificationBlocks(words?.blocks).ok).toBe(true)
     // The words a phone without the drawing reads are the ones of before.
     expect(words?.body).toContain('High street')
+  })
+})
+
+describe('the day of a reminder in words (planning#1740)', () => {
+  const ROME = 'Europe/Rome'
+  interface Said {
+    readonly startMs: number
+    readonly dueMs: number
+    readonly nowMs?: number
+    readonly allDay?: boolean
+    readonly timeZone?: string
+  }
+  function said({ startMs, dueMs, nowMs = dueMs - MIN, allDay = false, timeZone = ROME }: Said) {
+    const { translations } = reminderNotification(
+      'k',
+      {
+        userId: 'ann',
+        calendarId: CAL,
+        eventId: 'e1',
+        eventKey: 'src:e1',
+        occurrenceStartMs: startMs,
+        dueMs,
+        state: 'planned',
+        title: 'Dentist',
+        startMs,
+        endMs: startMs + HOUR,
+        allDay,
+        absentReads: 0,
+        updatedAt: nowMs,
+      },
+      [{ kind: 'target', targetId: 'tv' }],
+      nowMs,
+      timeZone,
+      () => '#112233',
+    )
+    const drawn = (['it', 'en'] as const).map((locale) => {
+      const words = translations?.[locale]
+      const block = words?.blocks?.[0]
+      const section = block?.kind === 'list' ? block.sections[0] : undefined
+      // Closed, a phone reads the same line.
+      expect(section?.rows[0]?.brief).toBe(words?.body)
+      return { body: words?.body, heading: section?.title }
+    })
+    return { it: drawn[0], en: drawn[1] }
+  }
+
+  it('an all-day event of the next day, told the evening before', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    const startMs = Date.UTC(2026, 5, 3)
+    w.source = [timed('e1', startMs, { allDay: true, endMs: startMs + DAY })]
+    await w.engine.sync('far')
+    w.now = Date.UTC(2026, 5, 2, 17, 0) - 30_000
+    await w.engine.fire()
+    expect(w.raised[0]?.body).toBe('Tomorrow (Wed, Jun 3)')
+    expect(w.raised[0]?.translations?.['it']?.body).toBe('Domani (mer 3 giu)')
+  })
+
+  it('handed over before midnight and delivered on the day itself: today', async () => {
+    const w = await world()
+    await w.rules.save('ann', rule(), T0)
+    // Tue 00:30 in Rome, due at midnight.
+    w.source = [timed('e1', Date.UTC(2026, 5, 1, 22, 30))]
+    await w.engine.sync('far')
+    w.now = Date.UTC(2026, 5, 1, 21, 59, 30)
+    await w.engine.fire()
+    expect(w.raised[0]?.notBefore).toBe(Date.UTC(2026, 5, 1, 22, 0))
+    expect(w.raised[0]?.translations?.['it']?.body).toBe('Oggi (mar 2 giu), 00:30')
+  })
+
+  it('one that leaves late counts from when it leaves', () => {
+    const dueMs = Date.UTC(2026, 5, 1, 21, 55)
+    const startMs = Date.UTC(2026, 5, 2, 7, 0)
+    expect(said({ startMs, dueMs }).it?.body).toBe('Domani (mar 2 giu), 09:00')
+    expect(said({ startMs, dueMs, nowMs: dueMs + 10 * MIN }).it?.body).toBe(
+      'Oggi (mar 2 giu), 09:00',
+    )
+  })
+
+  it('names the day and the hour, in words and drawn', () => {
+    const { it: italian, en } = said({
+      startMs: Date.UTC(2026, 11, 30, 8, 0),
+      dueMs: Date.UTC(2026, 11, 29, 8, 0),
+    })
+    expect(italian).toEqual({
+      body: 'Domani (mer 30 dic), 09:00',
+      heading: 'Domani (mer 30 dic)',
+    })
+    expect(en).toEqual({
+      body: expect.stringMatching(/^Tomorrow \(Wed, Dec 30\), 09:00/),
+      heading: 'Tomorrow (Wed, Dec 30)',
+    })
+  })
+
+  it('an all-day event is its calendar date in a zone behind UTC too', () => {
+    const allDay = { startMs: Date.UTC(2026, 5, 3), allDay: true, timeZone: 'America/Los_Angeles' }
+    // 19:00 of the day before there, when UTC is on the 3rd already.
+    expect(said({ ...allDay, dueMs: Date.UTC(2026, 5, 3, 2, 0) }).it).toEqual({
+      body: 'Domani (mer 3 giu)',
+      heading: 'Domani (mer 3 giu)',
+    })
+    expect(said({ ...allDay, dueMs: Date.UTC(2026, 5, 3, 16, 0) }).it?.body).toBe(
+      'Oggi (mer 3 giu)',
+    )
+  })
+
+  it('counts dates, not hours, over the night of a clock change', () => {
+    expect(
+      said({ startMs: Date.UTC(2026, 9, 26, 22, 30), dueMs: Date.UTC(2026, 9, 24, 22, 10) }).it
+        ?.body,
+    ).toBe('Domani (lun 26 ott), 23:30')
+    expect(
+      said({ startMs: Date.UTC(2026, 2, 29, 22, 10), dueMs: Date.UTC(2026, 2, 28, 22, 50) }).it
+        ?.body,
+    ).toBe('Tra 2 giorni (lun 30 mar), 00:10')
+  })
+
+  it('six days ahead is a number of days, also over the end of the year; seven is a date', () => {
+    const dueMs = Date.UTC(2026, 11, 29, 8, 0)
+    const at = (days: number) => said({ startMs: dueMs + days * DAY, dueMs })
+    expect(at(6).it?.body).toBe('Tra 6 giorni (lun 4 gen), 09:00')
+    expect(at(6).en?.body).toMatch(/^In 6 days \(Mon, Jan 4\), 09:00/)
+    expect(at(7).it).toEqual({ body: 'mar 5 gen, 09:00', heading: 'Martedì 5 gennaio' })
   })
 })

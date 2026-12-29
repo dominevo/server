@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The text search model is downloaded only when the disk of its node has room for it.
+- The calendar digest and the estimated end of a storage drain say a near day in words, with the date in brackets
 
 ## [0.1.122] - 2026-12-29
 
