@@ -14,17 +14,17 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**320 units · 12627 source files · 309 units claimed by at least one document (12586 files).**
+**320 units · 12677 source files · 309 units claimed by at least one document (12636 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
 | `packages/addon-waste-collections` | 1031 | — | `addons/addon-waste-collections.md` _(covers)_, `decisions/adr-0827-waste-schedules-use-vendored-hacs-python-core-full-catalog.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-10-18 |
-| `scripts` | 876 | `tooling` | `architecture/benchmark.md` _(covers)_, `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md`, `ui/design-workflow.md` _(covers)_, +178 more, 15 ADRs | 2026-12-28 |
+| `scripts` | 924 | `tooling` | `ui/design-workflow.md` _(covers)_, `architecture/benchmark.md` _(covers)_, `ui/design-inventory.md` _(covers)_, +179 more, 15 ADRs | 2026-12-29 |
 | `packages/system/src/builtins` | 870 | `alerts-and-health`, `auth`, `automations`, `device-model`, `device-surfaces`, `logging`, `remote-access`, `secrets`, `services`, `storage` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md`, +298 more, 25 ADRs | 2026-12-28 |
 | `packages/addon-admin-ui/src/components` | 826 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +100 more, 3 ADRs | 2026-12-26 |
 | `packages/ui-library/src/composites` | 790 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +72 more, 4 ADRs | 2026-12-23 |
 | `packages/addon-post-analysis/src/pipeline-analytics` | 520 | `post-analysis`, `recognition` | `architecture/post-analysis.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +178 more, 27 ADRs | 2026-12-02 |
-| `packages/addon-post-analysis/src/notification-center` | 395 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +130 more, 27 ADRs | 2026-11-12 |
+| `packages/addon-post-analysis/src/notification-center` | 396 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +130 more, 27 ADRs | 2026-11-12 |
 | `packages/types/src/capabilities` | 327 | `capabilities`, `cloud-training`, `secrets` | `architecture/capabilities.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +322 more, 43 ADRs | 2026-12-28 |
 | `packages/addon-pipeline/src/stream-broker` | 298 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +76 more, 21 ADRs | 2026-11-26 |
 | `packages/addon-admin-ui/src/pages` | 275 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +56 more, 8 ADRs | 2026-12-28 |
@@ -49,7 +49,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-pipeline` | 70 | `detection-execution`, `tooling` | `architecture/detection-execution.md`, `decisions/adr-0742-a-coreml-package-is-loaded-once-in-a-child-before-the-pool-loads-it-and-a-yolo26-coreml-export-is-static.md`, `decisions/adr-0823-onnx-webgpu-holds-one-inference-session-per-os-process.md`, +20 more | 2026-12-22 |
 | `packages/addon-ai/src/rn-app` | 69 | `ai` | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +1 more | 2026-08-28 |
 | `packages/addon-pipeline/src/pipeline-runner` | 68 | `pipeline-orchestration`, `zones` | `architecture/data-planes.md`, `architecture/detection-execution.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +46 more, 14 ADRs | 2026-12-22 |
-| `packages/types/src/notification` | 66 | `notification-center` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `design/2026-08-19-viewer-notification-rule-parity.md` _(covers)_, `architecture/notifications.md`, +46 more, 3 ADRs | 2026-12-27 |
+| `packages/types/src/notification` | 67 | `notification-center` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `design/2026-08-19-viewer-notification-rule-parity.md` _(covers)_, `architecture/notifications.md`, +46 more, 3 ADRs | 2026-12-27 |
 | `server/backend/src/auth` | 66 | `auth` | `architecture/authentication.md`, `decisions/adr-0858-the-native-app-signs-in-through-dedicated-hub-app-flows-never-the-admin-ui.md`, `decisions/adr-1276-a-relayed-request-from-an-unknown-proxy-is-never-the-home-network.md`, +32 more, 1 ADR | 2026-12-26 |
 | `packages/addon-pipeline/src/detection-pipeline` | 64 | `detection-execution` | `architecture/data-planes.md` _(covers)_, `architecture/detection-execution.md`, `decisions/adr-1013-one-instance-model.md`, +54 more, 5 ADRs | 2026-12-22 |
 | `hf` | 62 | `cloud-training` | `architecture/cloud-training.md` | 2026-10-14 |
@@ -298,7 +298,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/werift-turn-fix` | 2 | `stream-broker` | — | — |
 | `server/backend/src/i18n` | 2 | — | `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md` | — |
 | `server/backend/src/ui-serving` | 2 | — | `decisions/adr-0876-the-hub-serves-the-viewer-and-admin-ui-from-a-lazy-single-flight-resolution-that-follows-the-provider.md` | — |
-| `tools` | 2 | — | `ui/design-workflow.md` _(covers)_ | 2026-12-13 |
+| `tools` | 2 | — | `ui/design-workflow.md` _(covers)_ | 2026-12-29 |
 | `packages/addon-admin-ui/src/services` | 1 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-23 |
 | `packages/addon-admin-ui/src/types` | 1 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-23 |
 | `packages/addon-ai/src/stream` | 1 | `ai` | `addons/addon-ai.md` _(covers)_, `architecture/ai-for-people.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-28 |

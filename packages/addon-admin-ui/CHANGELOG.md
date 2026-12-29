@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- "Turn on" has one "Turn off" row: never, after a time, or when the area is empty. "Run for minutes" and "Run for seconds" are gone from the menus of links, automations, templates and remote buttons.
+- The header of a step says when a "Turn on" goes off again, and a notification button no longer offers a time it cannot keep.
+- The rule editor shows which commands a rule speaks about, and saving a rule no longer drops its command or addon event filters
+- Saving a notification rule keeps "only known faces" and "any readable plate"; before, the rule was silently widened to everybody and every vehicle
+- Saving or duplicating a rule keeps what its notifications open on, for the rule and for each destination
+
 ## [0.1.206] - 2026-12-29
 
 ### Changed
@@ -26,11 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a player that plays is "In riproduzione" in Italian, the lights of a room say how many are on in the same words at every size, and a state nobody knows is no longer cut in a small chart
 - Dashboards: the numbers of a chart have the decimal comma in Italian, also at the point under the pointer
 - Dashboards: a widget added from the catalogue has a style from the start, and a camera of "Create from a room" its picture
-- "Turn on" has one "Turn off" row: never, after a time, or when the area is empty. "Run for minutes" and "Run for seconds" are gone from the menus of links, automations, templates and remote buttons.
-- The header of a step says when a "Turn on" goes off again, and a notification button no longer offers a time it cannot keep.
-- The rule editor shows which commands a rule speaks about, and saving a rule no longer drops its command or addon event filters
-- Saving a notification rule keeps "only known faces" and "any readable plate"; before, the rule was silently widened to everybody and every vehicle
-- Saving or duplicating a rule keeps what its notifications open on, for the rule and for each destination
 
 ## [0.1.205] - 2026-12-28
 

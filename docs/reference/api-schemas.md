@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1871 shared schemas.**
+**1872 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7650,7 +7650,7 @@ Enum: `"unknown-notification" \| "expired" \| "not-allowed" \| "bad-value"`
 
 ### `NcRuleClearableKeySchema`
 
-Enum: `"template" \| "schedule" \| "targetUsers" \| "snoozeOptions" \| "snoozeAllowGlobal" \| "actions" \| "confirm" \| "groupingSec" \| "replaces" \| "waitForEnhancement" \| "groupIdleSec"`
+Enum: `"template" \| "schedule" \| "targetUsers" \| "snoozeOptions" \| "snoozeAllowGlobal" \| "actions" \| "confirm" \| "groupingSec" \| "replaces" \| "opensOn" \| "waitForEnhancement" \| "groupIdleSec"`
 
 ### `NcRuleInputSchema`
 
@@ -7676,6 +7676,7 @@ Enum: `"template" \| "schedule" \| "targetUsers" \| "snoozeOptions" \| "snoozeAl
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
 - `keepInFrontMin?`: `0 \| 1 \| 2 \| 5`
+- `opensOn?`: `"live" \| "clip" \| "debug"`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -7730,6 +7731,7 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
 - `keepInFrontMin?`: `0 \| 1 \| 2 \| 5`
+- `opensOn?`: `"live" \| "clip" \| "debug"`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -7745,7 +7747,7 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `systemEventDelivery?`: `NcSystemEventDeliverySchema`
 - `targets`: `NcRuleTargetSchema[]`
 - `targetUsers?`: `string[]`
-- `targetOverrides?`: `NcTargetOverridesSchema`
+- `targetOverrides?`: `StoredNcTargetOverridesSchema`
 - `media?`: `NcMediaPolicySchema = {}`
 - `throttle?`: `NcThrottleSchema = {"cooldownSec":60,"scope":"rule-device"}`
 - `replaces?`: `NcReplacesSchema`
@@ -7759,6 +7761,7 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `groupingSec?`: `number`
 - `groupWithinSec?`: `number`
 - `keepInFrontMin?`: `0 \| 1 \| 2 \| 5`
+- `opensOn?`: `"live" \| "clip" \| "debug"`
 - `offerAlertAction?`: `boolean`
 - `tags?`: `string[]`
 - `tagIds?`: `string[]`
@@ -7958,6 +7961,7 @@ Enum: `"none" \| "image" \| "clip" \| "gif"`
 - `attachment?`: `NcTargetAttachmentSchema`
 - `actions?`: `boolean`
 - `debugTools?`: `boolean`
+- `opensOn?`: `"live" \| "clip" \| "debug" \| null`
 
 ### `NcTargetOverridesSchema`
 
@@ -8902,6 +8906,7 @@ Enum: `"caller-required" \| "unknown-target" \| "target-disabled" \| "no-target"
 - `deliveryRef?`: `string`
 - `review?`: `string`
 - `reviewCount?`: `string`
+- `opensOn?`: `"live" \| "clip" \| "debug"`
 - `content?`: `string`
 - `closed?`: `{ title?: string; body: string }`
 - `undrawnBody?`: `string`
@@ -11938,6 +11943,10 @@ Enum: `"off" \| "on" \| "opt-in"`
 - `uploadId`: `string`
 - `offset`: `number`
 - `data`: `<custom>`
+
+### `StoredNcTargetOverridesSchema`
+
+`Record<string, { template?: { title?: string; body?: string }; schedule?: NcScheduleSchema; priority?: number; attachment?: NcTargetAttachmentSchema; actions?: boolean; debugTools?: boolean; opensOn?: "live" \| "clip" \| "debug" \| null }>`
 
 ### `StreamCodecSchema`
 

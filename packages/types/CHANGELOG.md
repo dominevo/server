@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- "Run for minutes" and "Run for seconds" are one action now: "Turn on", which can turn the device off again after a time or when the area is empty.
+- A remote button saved with "Run for" is a "Turn on" with a time.
+- A light held until an area is empty always goes off again, whatever moment its timer ran out
+- An "until the area is empty" light whose second "on" failed, or was reported late, always goes off when the area is empty
+- A notification rule can say what the opened notification shows first (opensOn: live, clip or debug), with an override per destination
+
 ## [0.1.178] - 2026-12-29
 
 ### Changed
@@ -19,11 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The contract of the hub proof, with test vectors and what an app checks, address by address; the enrollment link carries the fingerprint of the hub's key
 - A dashboard tile in the Chart style counts as reading the history of its device, like the chart widget, when the hub judges who may save or share it
 - A device tile that says a number beside its unit (21,4 °C) writes it with the decimal sign of the reader's language
-- "Run for minutes" and "Run for seconds" are one action now: "Turn on", which can turn the device off again after a time or when the area is empty.
-- A remote button saved with "Run for" is a "Turn on" with a time.
-- A light held until an area is empty always goes off again, whatever moment its timer ran out
-- An "until the area is empty" light whose second "on" failed, or was reported late, always goes off when the area is empty
-- A notification rule can say what the opened notification shows first (opensOn: live, clip or debug), with an override per destination
 
 ## [0.1.177] - 2026-12-28
 
