@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import { DeployStageRegistry } from '../deploy-stage-registry'
 
@@ -49,5 +49,50 @@ describe('DeployStageRegistry', () => {
     // Advance time past TTL
     t = 1201
     expect(r.peekExists(s.id)).toBe(false)
+  })
+})
+
+describe('an archive nobody collects', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  // The registry's own clock stands still: only the timer can let the archive go.
+  const now = (): number => 1000
+
+  it('is let go when its time passes, with nobody asking', () => {
+    const r = new DeployStageRegistry({ ttlMs: 100, now })
+    const s = r.stage(buf)
+    vi.advanceTimersByTime(99)
+    expect(r.peekExists(s.id)).toBe(true)
+    vi.advanceTimersByTime(1)
+    expect(r.peekExists(s.id)).toBe(false)
+  })
+
+  it('one that is collected leaves no timer behind', () => {
+    const r = new DeployStageRegistry({ ttlMs: 100 })
+    const s = r.stage(buf)
+    expect(vi.getTimerCount()).toBe(1)
+    r.consume(s.id, s.token)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('a wrong token neither frees it nor stops its timer', () => {
+    const r = new DeployStageRegistry({ ttlMs: 100, now })
+    const s = r.stage(buf)
+    r.consume(s.id, 'wrong')
+    expect(r.peekExists(s.id)).toBe(true)
+    vi.advanceTimersByTime(100)
+    expect(r.peekExists(s.id)).toBe(false)
+  })
+
+  it('its timer does not keep the process alive', () => {
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    new DeployStageRegistry({ ttlMs: 100 }).stage(buf)
+    const [timer] = timers.mock.results.map(({ value }) => value)
+    expect(timer?.hasRef()).toBe(false)
   })
 })

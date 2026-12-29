@@ -5,6 +5,8 @@ interface StageEntry {
   readonly buffer: Buffer
   readonly sha256: string
   readonly expiresAt: number
+  /** Lets the archive go at `expiresAt`, whether or not anybody asks for it. */
+  readonly expiry: NodeJS.Timeout
 }
 
 export interface StagedBundle {
@@ -17,7 +19,8 @@ export interface StagedBundle {
 /**
  * In-memory, single-use, TTL-bounded store of staged addon tarballs the hub
  * serves to agents over HTTP. One entry per deploy target; the token is
- * consumed on the first successful read so a bundle URL is never reusable.
+ * consumed on the first successful read so a bundle URL is never reusable. An
+ * archive nobody collects is let go when its time passes.
  */
 export class DeployStageRegistry {
   private readonly entries = new Map<string, StageEntry>()
@@ -30,12 +33,12 @@ export class DeployStageRegistry {
   }
 
   stage(buffer: Buffer): StagedBundle {
-    // Reclaim abandoned (never-consumed) entries before inserting a new one.
-    this.sweepExpired()
     const id = randomUUID()
     const token = randomUUID()
     const sha256 = createHash('sha256').update(buffer).digest('hex')
-    this.entries.set(id, { token, buffer, sha256, expiresAt: this.now() + this.ttlMs })
+    const expiry = setTimeout(() => this.entries.delete(id), this.ttlMs)
+    expiry.unref()
+    this.entries.set(id, { token, buffer, sha256, expiresAt: this.now() + this.ttlMs, expiry })
     return { id, token, sha256, bytes: buffer.length }
   }
 
@@ -43,14 +46,14 @@ export class DeployStageRegistry {
     const entry = this.entries.get(id)
     if (!entry) return null
     if (this.now() > entry.expiresAt) {
-      this.entries.delete(id)
+      this.release(id, entry)
       return null
     }
     // Constant-time comparison: different byte lengths → not equal (no timing oracle).
     const entryBuf = Buffer.from(entry.token)
     const tokenBuf = Buffer.from(token)
     if (entryBuf.length !== tokenBuf.length || !timingSafeEqual(entryBuf, tokenBuf)) return null
-    this.entries.delete(id) // single-use
+    this.release(id, entry) // single-use
     return entry.buffer
   }
 
@@ -58,14 +61,14 @@ export class DeployStageRegistry {
     const e = this.entries.get(id)
     if (!e) return false
     if (this.now() > e.expiresAt) {
-      this.entries.delete(id)
+      this.release(id, e)
       return false
     }
     return true
   }
 
-  sweepExpired(): void {
-    const t = this.now()
-    for (const [id, e] of this.entries) if (t > e.expiresAt) this.entries.delete(id)
+  private release(id: string, { expiry }: StageEntry): void {
+    clearTimeout(expiry)
+    this.entries.delete(id)
   }
 }
