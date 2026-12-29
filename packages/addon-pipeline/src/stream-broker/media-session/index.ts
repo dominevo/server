@@ -13,6 +13,7 @@ export type {
   LiveOpening,
   LiveOpenRequest,
   LivePictures,
+  LiveSound,
   OpenedFacts,
   OpeningWait,
   OpenRefusal,

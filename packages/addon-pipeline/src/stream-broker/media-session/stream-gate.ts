@@ -52,6 +52,9 @@ export function reachOfCommand(command: StreamCommand['t'], showing: MediaReachK
     case 'resume':
     case 'step':
       return { asks: stored, shows: stored }
+    // Sound asks for the camera again: the right to it may be gone since the stream was opened.
+    case 'setAudio':
+      return { asks: showing, shows: showing }
     default:
       return { asks: null, shows: showing }
   }

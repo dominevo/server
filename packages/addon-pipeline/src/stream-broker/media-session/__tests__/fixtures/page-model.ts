@@ -58,6 +58,12 @@ export class PageModel {
     )
   }
 
+  sound(stream: number): readonly ReceivedMedia[] {
+    return this.media.filter(
+      ({ header }) => header.stream === stream && header.kind.startsWith('audio-'),
+    )
+  }
+
   said<T extends HubMessage['t']>(t: T): readonly Extract<HubMessage, { t: T }>[] {
     return this.texts.filter((text): text is Extract<HubMessage, { t: T }> => text.t === t)
   }

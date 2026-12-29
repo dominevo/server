@@ -160,6 +160,19 @@ describe('sound that cannot leave', () => {
   })
 })
 
+describe('sound that is not wanted any more', () => {
+  it('does not leave, and the pictures of its stream do', () => {
+    fill()
+    const lane = scheduler.openLane()
+    const waiting = [sound(1), sound(1)]
+    for (const frame of waiting) lane.sound(frame)
+    lane.pictures([item(1, 'video-unit')])
+    expect(lane.dropSound()).toEqual(waiting)
+    drain()
+    expect(names()).toEqual(['1 video-unit'])
+  })
+})
+
 describe('what is held back', () => {
   it('no more than the limit is with the carrier, and it goes on as soon as something arrived', () => {
     const lane = scheduler.openLane()

@@ -130,6 +130,8 @@ export interface StreamLane<P extends OutgoingPicture> {
    * was due it would only push the rest back. @returns what will not leave.
    */
   sound(item: OutgoingSound): readonly OutgoingSound[]
+  /** Gives the sound up that waits. One frame that is leaving still does. */
+  dropSound(): readonly OutgoingSound[]
   still(item: Outgoing): void
   /**
    * Gives waiting pictures up, a half-sent one included: the next picture of the stream replaces it
@@ -225,6 +227,7 @@ export class MediaScheduler {
             waiting.reduce((sum, { bytes }) => sum + bytes, 0) > SOUND_WAITING_MAX_BYTES,
         )
       },
+      dropSound: () => lane.sound.shedOldest(() => true),
       still: (item) => push(lane.stills, item),
       dropPictures: (keep) => pictures.clear(keep),
       dropRest: () => {

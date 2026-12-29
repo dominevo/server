@@ -17,6 +17,7 @@ import {
 import { FakeClock } from './fake-clock.js'
 import { PageModel } from './page-model.js'
 import { PARAMETER_SETS, type SyntheticCamera } from './synthetic-camera.js'
+import type { SyntheticSound } from './synthetic-sound.js'
 
 export const CARRIERS = { 'web-socket': WebSocketModel, 'data-channel': DataChannelModel } as const
 /** A judge that lets this connection watch everything. */
@@ -65,6 +66,8 @@ export class SessionRig {
   readonly session: MediaSession
   readonly logger: ReturnType<typeof specLogger>
   readonly cameras = new Map<number, SyntheticCamera>()
+  /** By camera. One that has none is opened without. */
+  readonly sounds = new Map<number, SyntheticSound>()
 
   constructor(
     carrier: CarrierName,
@@ -111,7 +114,10 @@ export class SessionRig {
     if (source === undefined)
       return { ok: false, refusal: { reason: 'not-found', fallback: false } }
     const attach = (handlers: GopAttachHandlers) => source.attach(handlers, runs)
-    return { ok: true, opened: OPENED, attach, release: () => {} }
+    const sound = this.sounds.get(camera)
+    const release = (): void => sound?.release()
+    if (sound === undefined) return { ok: true, opened: OPENED, attach, release }
+    return { ok: true, opened: { ...OPENED, audio: true }, attach, release, sound }
   }
 
   /** Moves the clock in steps, and lets promises settle in between. */
@@ -124,9 +130,14 @@ export class SessionRig {
   }
 
   /** Opens a stream as a page does, and waits for the hub to have it. */
-  async open(stream: number, camera: number, source: SyntheticCamera): Promise<void> {
+  async open(
+    stream: number,
+    camera: number,
+    source: SyntheticCamera,
+    audio = false,
+  ): Promise<void> {
     this.cameras.set(camera, source)
-    this.page.say(openLive(stream, camera))
+    this.page.say({ ...openLive(stream, camera), audio })
     await this.run(10)
   }
 

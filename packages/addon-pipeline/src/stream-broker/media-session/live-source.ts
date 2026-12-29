@@ -1,4 +1,5 @@
 import type { HubMessage, MediaAccept, MediaRefusalWord, PageMessage } from '@dominevo/types'
+import type { SoundListener, SoundListening } from '../camera-sound/sound-frame.js'
 import type {
   GopAttachHandle,
   GopAttachHandlers,
@@ -31,6 +32,14 @@ export interface LivePictures {
   /** `StreamBroker.attachFromCurrentGop`, with who is asking. */
   attach(handlers: GopAttachHandlers): GopAttachHandle
   /** Nobody will attach: what was prepared for it can go. */
+  release(): void
+}
+
+/** The sound of the camera, for a stream that may ask for it now or later. */
+export interface LiveSound {
+  /** Nothing is started for it before this. At most one at a time. */
+  listen(listener: SoundListener): SoundListening
+  /** The stream is over. Whoever attaches calls it; {@link LivePictures.release} does it too. */
   release(): void
 }
 
@@ -89,6 +98,8 @@ export type LiveOpening =
       readonly ok: true
       readonly opened: OpenedFacts
       readonly later?: FullPictureLater
+      /** Absent: no command about sound is served. */
+      readonly sound?: LiveSound
       /** Only for `auto`: the session goes up and down between them. */
       readonly auto?: QualitySteps
     } & LivePictures)

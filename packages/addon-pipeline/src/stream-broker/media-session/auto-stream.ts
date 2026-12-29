@@ -156,7 +156,7 @@ export class AutoStream implements MediaStream {
   }
 
   command(message: StreamCommand): boolean {
-    if (message.t !== 'accept') return this.context.live.command()
+    if (message.t !== 'accept') return this.context.live.command(message)
     this.takeAnswer({ yes: message.yes, no: message.no })
     return true
   }

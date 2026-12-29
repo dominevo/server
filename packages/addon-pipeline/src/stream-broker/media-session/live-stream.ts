@@ -15,12 +15,15 @@ import {
 } from './limits.js'
 import type { SessionLog } from './line-budget.js'
 import type { LinkMeter } from './link-meter.js'
-import type { AckMessage, MediaStream, StreamEnd } from './media-stream.js'
+import type { LiveSound } from './live-source.js'
+import type { AckMessage, MediaStream, StreamCommand, StreamEnd } from './media-stream.js'
+import { PictureClock } from './picture-clock.js'
 import { PictureLedger } from './picture-ledger.js'
 import type { OutgoingPicture, StreamLane } from './scheduler.js'
 import type { SessionClock } from './session-clock.js'
 import { StandStill, type StandStillReason } from './stand-still.js'
 import { StreamLine } from './stream-line.js'
+import { StreamSound } from './stream-sound.js'
 import type { PlacedPicture } from './stream-timeline.js'
 import { type VideoUnit, VideoUnits } from './video-units.js'
 
@@ -40,6 +43,9 @@ export interface LiveStreamContext {
   readonly onNotRewritten: (reason: string) => void
   /** The start of a run is out, or was given up: what is sent from here on is live. */
   readonly onCaughtUp?: () => void
+  readonly sound?: LiveSound
+  /** The stream was opened with sound. */
+  readonly withSound?: boolean
 }
 
 /** What the queue and the ledger need to know of a picture besides its bytes. */
@@ -125,12 +131,19 @@ export class LiveStream implements MediaStream {
   private readonly standStill = new StandStill()
   /** It stands still because the link is behind. Else because of the page, or of a picture. */
   private isLinkBehind = false
+  private readonly pictures = new PictureClock()
+  private readonly sound: StreamSound | null
   private counts = NOTHING_YET
   private closed = false
 
   constructor(private readonly context: LiveStreamContext) {
     this.openedAt = context.clock.now()
     this.line = context.line ?? new StreamLine(context.stream)
+    const { sound, withSound = false } = context
+    this.sound =
+      sound === undefined
+        ? null
+        : new StreamSound({ ...context, sound, pictures: this.pictures }, withSound)
     this.delivery = new DeliveryRecord((at) => context.meter.hasArrived(at), this.openedAt)
   }
 
@@ -248,9 +261,10 @@ export class LiveStream implements MediaStream {
     this.counts = { ...this.counts, pageBufferMs: message.bufferMs }
   }
 
-  /** A live stream serves no command so far. */
-  command(): boolean {
-    return false
+  command(message: StreamCommand): boolean {
+    if (message.t !== 'setAudio' || this.sound === null) return false
+    this.sound.set(message.on)
+    return true
   }
 
   close(): Readonly<Record<string, unknown>> {
@@ -259,6 +273,7 @@ export class LiveStream implements MediaStream {
     this.catchUp = null
     this.handle?.close()
     this.keepPictures()
+    const sound = this.sound?.close() ?? {}
     this.context.lane.close()
     const now = this.context.clock.now()
     const openMs = Math.round(now - this.openedAt)
@@ -268,6 +283,7 @@ export class LiveStream implements MediaStream {
       ...stood,
       unconfirmedMs: Math.round(this.ledger.unconfirmedMs),
       openMs,
+      ...sound,
     }
   }
 
@@ -308,9 +324,12 @@ export class LiveStream implements MediaStream {
     const newestMs = held.reduce((newest, unit) => Math.max(newest, unit.mediaMs), 0)
     const atMs = Math.max(0, Math.round(clock.wallNow() - newestMs))
     const ptsBase = this.line.timeline.beginRun()
+    this.pictures.begin(ptsBase + newestMs, clock.now())
     say({ t: 'run', stream, run: this.run, source: 'live', atMs, rate: 1, ptsBase })
     say({ t: 'state', stream, state: 'live' })
     // The carrier may break at any message, and then this stream is closed by now.
+    if (this.closed) return
+    this.sound?.begin(this.run, ptsBase)
     if (this.closed) return
 
     const items: LivePicture[] = []
@@ -338,6 +357,7 @@ export class LiveStream implements MediaStream {
 
   private takeLive(unit: GopAttachUnit): void {
     const placed = this.line.timeline.place(unit.mediaMs)
+    this.pictures.came(placed.timeMs, this.context.clock.now())
     const picture = this.read(unit)
     if (picture === null) {
       if (this.standsStill('unreadable picture')) this.leaveOut([placed])
@@ -495,6 +515,7 @@ export class LiveStream implements MediaStream {
     const { clock, lane } = this.context
     const firstPictureMs = this.counts.firstPictureMs ?? Math.round(clock.now() - this.openedAt)
     this.counts = { ...this.counts, sent: this.counts.sent + 1, firstPictureMs }
+    this.sound?.pictureSent()
     if (this.catchUp !== null && lane.waitingPictures === 0) this.endCatchUp('caught up')
   }
 
@@ -538,6 +559,7 @@ export class LiveStream implements MediaStream {
     if (outcome === 'interrupted') return
     if (!this.attachSaid) say({ t: 'attach', stream, ...cost })
     this.attachSaid = true
+    this.sound?.startIsOver()
     if (!this.closed) this.context.onCaughtUp?.()
   }
 }

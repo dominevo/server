@@ -54,6 +54,12 @@ export const SOUND_WAITING_MAX_MS = 1_000
 /** The same in bytes, whatever the frames say of their length. */
 export const SOUND_WAITING_MAX_BYTES = 64 * 1024
 
+/**
+ * Sound on its way that did not arrive yet. It is so light that a line which carries nothing takes half
+ * a minute of it before {@link CARRIER_WAITING_MAX_BYTES} says stop.
+ */
+export const SOUND_UNCONFIRMED_MAX_MS = 1_500
+
 /** An opener that did not answer by then is not waited for. */
 export const OPENING_MAX_MS = 10_000
 

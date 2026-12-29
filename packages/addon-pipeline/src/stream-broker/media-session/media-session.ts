@@ -32,6 +32,7 @@ import type {
   LiveOpener,
   LiveOpening,
   LiveOpenRequest,
+  LiveSound,
   OpeningWait,
   OpenRefusal,
   OpenRequest,
@@ -205,7 +206,9 @@ export class MediaSession {
     if (open === undefined) return refuse('bad-request')
     const showing = open.media?.showing ?? open.showing
     const { asks, shows } = reachOfCommand(command, showing)
-    if (asks !== null && !this.deps.gate.mayPlay(open.deviceId, asks)) {
+    // Silence is always given.
+    const isSilence = message.t === 'setAudio' && !message.on
+    if (asks !== null && !isSilence && !this.deps.gate.mayPlay(open.deviceId, asks)) {
       this.log.info('media stream command refused', {
         tags: { deviceId: open.deviceId },
         meta: { stream, command, asks, reason: 'not-found' },
@@ -416,7 +419,7 @@ export class MediaSession {
     let auto: AutoStream | null = null
     // What comes later is the picture to begin with: it is not taken for a step.
     const onCaughtUp = (): void => (later === undefined ? auto?.begin() : undefined)
-    const live = this.liveStream(stream, request.camera, place, onCaughtUp)
+    const live = this.liveStream(request, opening.sound, place, onCaughtUp)
     if (steps !== undefined) {
       auto = this.autoStream(request, live, steps, opening.opened)
     }
@@ -489,8 +492,8 @@ export class MediaSession {
   }
 
   private liveStream(
-    stream: number,
-    deviceId: number,
+    { stream, camera: deviceId, audio: withSound }: LiveOpenRequest,
+    sound: LiveSound | undefined,
     place: Pick<LivePlace, 'lane'> & Partial<Pick<LivePlace, 'line'>>,
     onCaughtUp: () => void,
   ): LiveStream {
@@ -504,6 +507,7 @@ export class MediaSession {
       say: (message) => this.say(message),
       end: (end) => this.streamFailed(stream, end),
       onCaughtUp,
+      ...(sound === undefined ? {} : { sound, withSound }),
       onNotRewritten: (reason) => this.deps.notRewritten.note(deviceId, reason),
     })
   }
