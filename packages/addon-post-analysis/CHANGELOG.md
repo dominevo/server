@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.124] - 2026-12-29
+
 ### Added
 
 - The rule editor of the Notifications app has "Opens on", for event rules and timelapses: first attachment, live, clip or GIF, debug tools; a choice that is not possible says why

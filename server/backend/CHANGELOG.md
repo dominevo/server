@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.253] - 2026-12-29
+
 ### Added
 
 - The models folder of every node is a storage location: its size, the free space of its disk and a limit on the space to keep free, which stops downloads and never deletes a model.
