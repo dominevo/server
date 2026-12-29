@@ -10,12 +10,19 @@
  */
 import { mkdir, readdir, realpath, statfs } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import type { IFilesystemBrowseProvider } from '@dominevo/types'
+import type { IFilesystemBrowseProvider, ModelsFolder } from '@dominevo/types'
 import { assertBrowsablePath, assertWithinAllowedRoots } from './path-guard.js'
 
 export class FilesystemBrowseProvider implements IFilesystemBrowseProvider {
   /** allowedRoots is injected (read from addon config) so it stays per-node + testable. */
-  constructor(private readonly allowedRoots: () => readonly string[]) {}
+  constructor(
+    private readonly allowedRoots: () => readonly string[],
+    private readonly modelsFolder: () => Promise<ModelsFolder>,
+  ) {}
+
+  async getModelsFolder(): Promise<ModelsFolder> {
+    return this.modelsFolder()
+  }
 
   async listAllowedRoots(): Promise<readonly string[]> {
     return [...this.allowedRoots()]

@@ -680,6 +680,7 @@
   "featureProbe.getStatus": "device",
   "filesystemBrowse.browse": "admin",
   "filesystemBrowse.createDir": "admin",
+  "filesystemBrowse.getModelsFolder": "admin",
   "filesystemBrowse.listAllowedRoots": "admin",
   "flood.getStatus": "device",
   "gas.getStatus": "device",

@@ -205,7 +205,7 @@ Singleton or collection providers, addressed without a device.
 | `face-gallery` | 17 | — | — | — | — | `pipeline-analytics` |
 | `failure-contribution` | 1 | — | — | — | ✓ | `pipeline-runner` `pipeline-analytics` `provider-hikvision` `provider-reolink` |
 | `fan-presets` | 4 | — | — | — | — | `core-blocks` |
-| `filesystem-browse` | 3 | — | — | — | ✓ | `filesystem-storage` |
+| `filesystem-browse` | 4 | — | — | — | ✓ | `filesystem-storage` |
 | `geocoder` | 3 | — | — | — | — | `geocoder` |
 | `hero-layout` | 8 | — | — | — | — | `core-blocks` |
 | `home-change` | 5 | — | — | — | — | — |

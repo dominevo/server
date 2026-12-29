@@ -8332,6 +8332,13 @@ export function createCapRouter_filesystemBrowse(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.browse(methodInput as any)
       }),
+    getModelsFolder: adminProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(filesystemBrowseCapability.methods.getModelsFolder.output)
+      .query(async ({ input, ctx }) => {
+        const p = resolveProvider('filesystem-browse', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
+        return p.getModelsFolder()
+      }),
     createDir: adminProcedure
       .input(filesystemBrowseCapability.methods.createDir.input.loose())
       .output(filesystemBrowseCapability.methods.createDir.output)

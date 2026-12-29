@@ -668,6 +668,7 @@
   "fanPresets.setPresets": "admin",
   "filesystemBrowse.browse": "admin",
   "filesystemBrowse.createDir": "admin",
+  "filesystemBrowse.getModelsFolder": "admin",
   "filesystemBrowse.listAllowedRoots": "admin",
   "geocoder.getStatus": "protected",
   "geocoder.reverse": "protected",

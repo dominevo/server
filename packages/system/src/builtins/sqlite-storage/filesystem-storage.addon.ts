@@ -1,8 +1,14 @@
 import { homedir } from 'node:os'
 import type { ProviderRegistration } from '@dominevo/types'
-import { BaseAddon, filesystemBrowseCapability, storageProviderCapability } from '@dominevo/types'
+import {
+  BaseAddon,
+  filesystemBrowseCapability,
+  normalizeNodeId,
+  storageProviderCapability,
+} from '@dominevo/types'
 import { FilesystemBrowseProvider } from './filesystem-browse-provider.js'
 import { FilesystemStorageProvider } from './filesystem-storage-provider.js'
+import { createModelsFolderReader } from './models-folder.js'
 
 interface FilesystemStorageConfig {
   readonly rootPath: string
@@ -48,7 +54,14 @@ export class FilesystemStorageAddon extends BaseAddon<FilesystemStorageConfig> {
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     this.provider = new FilesystemStorageProvider()
-    const browse = new FilesystemBrowseProvider(() => this.config.storageAllowedRoots)
+    const browse = new FilesystemBrowseProvider(
+      () => this.config.storageAllowedRoots,
+      createModelsFolderReader({
+        nodeDataDir: this.ctx.nodeDataDir,
+        nodeId: normalizeNodeId(this.ctx.kernel.localNodeId),
+        logger: this.ctx.logger,
+      }),
+    )
     this.ctx.logger.info('Filesystem storage-provider initialized')
     return [
       { capability: storageProviderCapability, provider: this.provider },

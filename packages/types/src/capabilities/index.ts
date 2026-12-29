@@ -1115,6 +1115,8 @@ export {
 export {
   filesystemBrowseCapability,
   type IFilesystemBrowseProvider,
+  type ModelsFolder,
+  ModelsFolderSchema,
 } from './filesystem-browse.cap.js'
 export {
   AGENT_MDNS_QUERY_NAME,

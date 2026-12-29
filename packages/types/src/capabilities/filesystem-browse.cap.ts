@@ -22,6 +22,20 @@ const BrowseResultSchema = z.object({
   totalBytes: z.number(),
 })
 
+/**
+ * The folder a node keeps its AI models in, and the disk under it. A figure the node could not read
+ * is `null`, never 0 (D393). `heldBytes` is counted in the background: `null` until the first count.
+ */
+export const ModelsFolderSchema = z.object({
+  path: z.string(),
+  totalBytes: z.number().nullable(),
+  freeBytes: z.number().nullable(),
+  /** Equal for two folders of one volume of one node; `null` when it could not be told. */
+  volumeId: z.string().nullable(),
+  heldBytes: z.number().nullable(),
+})
+export type ModelsFolder = z.infer<typeof ModelsFolderSchema>
+
 export const filesystemBrowseCapability = {
   name: 'filesystem-browse',
   scope: 'system',
@@ -39,6 +53,10 @@ export const filesystemBrowseCapability = {
     }),
     /** Immediate subdirectories of any absolute `path` + free/total bytes. Read-only. */
     browse: method(z.object({ path: z.string() }), BrowseResultSchema, {
+      auth: 'admin',
+    }),
+    /** The folder this node keeps its AI models in, the space of its disk and what the models take. */
+    getModelsFolder: method(z.void(), ModelsFolderSchema, {
       auth: 'admin',
     }),
     /** Create a subdirectory (within an allowed root). Returns its absolute path. */

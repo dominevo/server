@@ -56,9 +56,11 @@ import {
   settingsStoreCapability,
   storageCapability,
   storageMigrationCapability,
+  nodePin,
   nodeRemovalHookCapability,
 } from '@dominevo/types'
 import { z } from 'zod'
+import { MODELS_LOCATION_TYPE } from '@dominevo/types/node'
 import { buildStorageLocationRegistry } from '../../kernel/storage-location-registry.js'
 import { LocationRepointer, type RepointTarget } from './location-repointer.js'
 import { canProbeOccupancyLocally, resolveRefusalFor } from './access-guards.js'
@@ -73,7 +75,7 @@ import type { DrainProgress } from './drain-ratchet.js'
 import { SqliteDrainStateStore } from './drain-state-store.js'
 import { nodeOwnsItsDataStore, resolveHubSettingsForward } from './hub-settings-forward.js'
 import { findLocalDirectoryOccupancy } from './location-occupancy.js'
-import { LocationOccupancySlice } from './location-occupancy-slice.js'
+import { type LocationOwnedBytes, LocationOccupancySlice } from './location-occupancy-slice.js'
 import { resolveMinFreePercent } from './location-protection.js'
 import {
   freePercentOf,
@@ -110,6 +112,7 @@ import {
   StorageOrchestratorService,
 } from './storage-orchestrator.service.js'
 import { createNodeRemovalHook } from './node-removal.js'
+import { PerNodeLocations } from './per-node-locations.js'
 import type { DrainPlanEntry } from './storage-pressure-manager.js'
 import { drainCompletionOf, StoragePressureManager } from './storage-pressure-manager.js'
 import {
@@ -173,11 +176,14 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
         this.ctx.kernel.capabilityRegistry?.getCollection<IStorageOccupancyProvider>(
           STORAGE_OCCUPANCY_CAP_NAME,
         ) ?? [],
-      locationIds: () => this.service?.listLocations().map((loc) => loc.id) ?? [],
+      // A node reports its own models folder; no occupancy provider knows it.
+      locationIds: () => this.service?.evictableLocations().map((loc) => loc.id) ?? [],
       now: () => Date.now(),
     })
     return this.occupancySlice
   }
+  /** The models folder of every node, kept by the hub only (D1322). */
+  private modelsFolders: PerNodeLocations | null = null
   private pressureTimer: ReturnType<typeof setInterval> | null = null
   /** Who queries the settings door, per census window. */
   private readonly settingsQueryCensus = createSettingsQueryCensus()
@@ -310,15 +316,14 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
         // last completed refresh and kicks a background one when it is stale.
         // A `listLocations` never awaits a provider fan-out.
         this.occupancy.serveAndRevalidate()
+        this.modelsFolders?.serveAndRevalidate()
         return Promise.all(
           rows.map(async (loc) => ({
             ...this.redacted(loc),
             // ABSENT MEANS UNKNOWN (D315). No `?? 0` on this path, ever — a
             // location nobody reports for must not look like a location that
             // holds nothing.
-            ...(this.occupancy.ownedFor(loc.id) !== undefined
-              ? { owned: this.occupancy.ownedFor(loc.id) }
-              : {}),
+            ...(this.ownedOf(loc) !== undefined ? { owned: this.ownedOf(loc) } : {}),
             // Capacity is reported for every location this node can still
             // READ. The gate used to be `isLocationEnabled`, written when
             // enabled meant "we write here" and skipping the statfs of a
@@ -328,7 +333,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
             // the operator saw "capacity unknown" on the disk they were
             // draining. A `disabled` location is one the system does not
             // touch at all, and that one still reports nothing.
-            capacity: mayReadLocation(loc) ? await this.localCapacityOf(loc) : null,
+            capacity: mayReadLocation(loc) ? await this.capacityOf(loc) : null,
             ...this.pressureField(loc.id),
           })),
         )
@@ -609,6 +614,9 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
       history: () => migration.history(),
     }
 
+    // The hub keeps one models row per node; an agent has no location table (D1322).
+    if (this.locationsKind !== null) this.modelsFolders = this.createModelsFolders(service)
+
     // Eager seed pass — seeds defaults from the addon-declared storage
     // locations the kernel aggregated at boot. Idempotent via the
     // `hasAnyLocationOfType` gate.
@@ -634,7 +642,16 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
         // `seedFromDeclarations`.
         void this.seedFromDeclarations()
       })
-      this.seedSubscriptionDisposers.push(unsub)
+      this.seedSubscriptionDisposers.push(
+        unsub,
+        eventBus.subscribe({ category: EventCategory.AgentOnline }, () => {
+          void this.modelsFolders?.pass()
+        }),
+        eventBus.subscribe({ category: EventCategory.AgentOffline }, (event) => {
+          const agentId = event.data['agentId']
+          if (typeof agentId === 'string') this.modelsFolders?.nodeOffline(agentId)
+        }),
+      )
     }
 
     // Catch the race where settings-store registered between the ctor-time
@@ -684,6 +701,8 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     this.pressureTimer = setInterval(() => {
       void this.runPressureSweep()
       void this.recordLocationHistory()
+      // A node that did not answer yet (still booting, just updated) is asked again.
+      void this.modelsFolders?.pass()
     }, PRESSURE_SWEEP_INTERVAL_MS)
 
     this.settingsQueryTimer = setInterval(() => {
@@ -828,6 +847,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
       this.settingsQueryTimer = null
     }
     this.pressureManager = null
+    this.modelsFolders = null
     this.service?.clearSessions()
     this.service = null
     this.migration = null
@@ -992,12 +1012,12 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
       for (const loc of svc.listLocations()) {
         // ONE writer per location: the node it lives on; a node-agnostic one is the hub's.
         if (!mayReadLocation(loc) || (loc.nodeId ?? HUB_NODE_ID) !== localNode) continue
-        const capacity = await this.localCapacityOf(loc).catch(() => null)
+        const capacity = await this.capacityOf(loc).catch(() => null)
         readings.push({
           locationId: loc.id,
           nodeId: localNode,
           capacity,
-          ownedBytes: this.occupancy.ownedFor(loc.id)?.bytes,
+          ownedBytes: this.ownedOf(loc)?.bytes,
         })
       }
       await recorder.record(readings, Date.now())
@@ -1577,6 +1597,47 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     }
   }
 
+  /** The figures of a location: a node's own report for its models folder, a local statfs otherwise. */
+  private async capacityOf(
+    loc: StorageLocation,
+  ): Promise<{ totalBytes: number; availableBytes: number; volumeId?: string } | null> {
+    if (this.service?.isPerNode(loc.type) !== true) return this.localCapacityOf(loc)
+    return this.modelsFolders?.capacityOf(loc.nodeId ?? HUB_NODE_ID) ?? null
+  }
+
+  private ownedOf(loc: StorageLocation): LocationOwnedBytes | undefined {
+    if (this.service?.isPerNode(loc.type) !== true) return this.occupancy.ownedFor(loc.id)
+    return this.modelsFolders?.ownedOf(loc.nodeId ?? HUB_NODE_ID)
+  }
+
+  private createModelsFolders(service: StorageOrchestratorService): PerNodeLocations {
+    return new PerNodeLocations({
+      type: MODELS_LOCATION_TYPE,
+      service,
+      nodes: () => this.answeringNodes(),
+      read: (nodeId) =>
+        nodeId === HUB_NODE_ID
+          ? this.ctx.api.filesystemBrowse.getModelsFolder.query()
+          : this.ctx.api.filesystemBrowse.getModelsFolder.query(undefined, nodePin(nodeId)),
+      logger: this.ctx.logger,
+      onChanged: (row) => this.announceLocationsChanged(row.id, row.type, 'upsert'),
+    })
+  }
+
+  /** The hub and every agent online now. An unread node list leaves the hub, which is always here. */
+  private async answeringNodes(): Promise<readonly string[]> {
+    try {
+      const { nodes } = await this.ctx.api.nodes.directory.query()
+      const agents = nodes.filter((node) => node.isOnline && !node.isHub).map((node) => node.id)
+      return [HUB_NODE_ID, ...agents]
+    } catch (err) {
+      this.ctxIfReady?.logger.debug('storage-orchestrator: the node list could not be read', {
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      return [HUB_NODE_ID]
+    }
+  }
+
   /** locationId → the last unmeasurable reason logged for it. */
   private readonly capacityUnknownLogged: Map<string, string> = new Map()
 
@@ -1830,6 +1891,7 @@ export class StorageOrchestratorAddon extends BaseAddon<StorageOrchestratorConfi
     this.declarersSeen = declarers ?? null
     this.seedAnswered = seedOutcome.deferred === undefined
     this.evaluateWritability()
+    void this.modelsFolders?.pass()
   }
 
   /**
