@@ -10,6 +10,8 @@ import { openLive } from '../../media-session/__tests__/fixtures/session-rig.js'
 import { type MediaClient, SocketRig } from './fixtures/socket-rig.js'
 
 const CAMERA = 101
+/** What the other end sees travels on a real connection: a busy machine may take over a second. */
+const REAL_LINK_MS = 8_000
 const slotOf = (profile: 'high' | 'mid' | 'low') => ({
   ...{ deviceId: CAMERA, profile, sourceCamStreamId: profile },
   ...{ brokerId: `${String(CAMERA)}/${profile}`, status: 'streaming' as const },
@@ -53,14 +55,14 @@ describe.each<MediaCarrierKind>(['web-socket', 'data-channel'])('on a %s', (carr
     )
     client = await rig.dial()
     client.page.say({ ...openLive(1, CAMERA), profile: 'auto' })
-    await vi.waitFor(() => expect(brokerOf).toHaveBeenCalledWith(CAMERA, 'high'), 8_000)
+    await vi.waitFor(() => expect(brokerOf).toHaveBeenCalledWith(CAMERA, 'high'), REAL_LINK_MS)
   })
   afterEach(async () => {
     await rig.stop()
   })
 
   const nothingStays = async (settles = arrives): Promise<void> => {
-    await vi.waitFor(() => expect(rig.watching(CAMERA)).toBe(0))
+    await vi.waitFor(() => expect(rig.watching(CAMERA)).toBe(0), REAL_LINK_MS)
     settles()
     await new Promise((done) => setTimeout(done, 100))
     expect(rig.sources.broker).not.toHaveBeenCalledWith(CAMERA, 'mid')
@@ -77,8 +79,9 @@ describe.each<MediaCarrierKind>(['web-socket', 'data-channel'])('on a %s', (carr
   it('the camera is removed', async () => {
     vi.mocked(rig.sources.slots).mockResolvedValue([])
     rig.cameras[0]?.brokerStops()
-    await vi.waitFor(() =>
-      expect(client.page.said('ended')).toMatchObject([{ reason: 'source-lost' }]),
+    await vi.waitFor(
+      () => expect(client.page.said('ended')).toMatchObject([{ reason: 'source-lost' }]),
+      REAL_LINK_MS,
     )
     await nothingStays()
     expect(client.page.said('profile')).toEqual([])

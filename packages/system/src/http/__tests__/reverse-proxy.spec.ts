@@ -1,5 +1,5 @@
 import { createServer, type IncomingHttpHeaders, request, type Server } from 'node:http'
-import { dataPlaneCallerOf } from '@dominevo/types'
+import { CALLER_OWN_SESSION_HEADER, dataPlaneCallerOf } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import { proxyToUpstream } from '../reverse-proxy.js'
 
@@ -288,6 +288,7 @@ describe('proxyToUpstream', () => {
       'x-dominevo-user-feature': 'ai.assist',
       'x-dominevo-share-kind': 'grid-view',
       'x-dominevo-share-devices': '1,2',
+      [CALLER_OWN_SESSION_HEADER]: '1',
       'x-dominevo-lang': 'it',
     }
     await fetch(`http://127.0.0.1:${proxyPort}/file/1`, { headers: forged })
@@ -299,6 +300,7 @@ describe('proxyToUpstream', () => {
       username: null,
       isAdmin: false,
       deviceBinding: null,
+      ownSession: false,
       feature: null,
       ticket: null,
     })

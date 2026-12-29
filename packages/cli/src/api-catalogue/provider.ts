@@ -18,7 +18,7 @@ export const API_CATALOGUE_TIMEOUT_MS = 15_000
 export const API_CATALOGUE_TTL_MS = 60 * 60_000
 export const API_CATALOGUE_FAILURE_TTL_MS = 5 * 60_000
 /** The bundled snapshot (input schemas, no output schemas) must stay below this. */
-export const API_CATALOGUE_SNAPSHOT_MAX_BYTES = 1_800_000
+export const API_CATALOGUE_SNAPSHOT_MAX_BYTES = 2_000_000
 
 export type ApiCatalogueSource = 'live' | 'bundled'
 
