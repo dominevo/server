@@ -8,6 +8,8 @@ import type {
 import { HF_REPO, MODEL_FORMATS, hfModelUrl } from '@dominevo/types/addon'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { once } from 'node:events'
+import { pipeline } from 'node:stream/promises'
 import { createHash } from 'node:crypto'
 import { HOSTED_MODEL_REVISIONS } from './hosted-model-revisions.js'
 
@@ -148,6 +150,11 @@ export interface DownloadFileOptions {
   readonly maxRedirects?: number
   readonly timeoutMs?: number
   readonly maxBytes?: number
+  /**
+   * Asked before the first byte is written (`written` 0, with the size the server announced or
+   * `null`) and again before each piece. A throw ends the download and leaves nothing behind.
+   */
+  readonly beforeWrite?: (written: number, total: number | null) => void | Promise<void>
   readonly fetchImpl?: typeof fetch
 }
 
@@ -166,6 +173,53 @@ function isRedirectStatus(status: number): boolean {
 
 function resolveRedirectUrl(current: string, location: string): URL {
   return new URL(location, current)
+}
+
+/**
+ * Write a response body to a file, taking from the network only what the disk takes. An error of
+ * either side rejects once, with the file closed: the caller may remove it at once.
+ */
+async function writeBody(
+  body: ReadableStream<Uint8Array>,
+  filePath: string,
+  total: number,
+  { beforeWrite, maxBytes, onProgress }: DownloadFileOptions,
+): Promise<void> {
+  const announced = total > 0 ? total : null
+  const reader = body.getReader()
+  try {
+    await beforeWrite?.(0, announced)
+  } catch (err) {
+    void reader.cancel().catch(() => undefined)
+    throw err
+  }
+  const file = fs.createWriteStream(filePath)
+  // A read that waits for a silent server would otherwise hold the failure of the disk back.
+  file.once('error', () => void reader.cancel().catch(() => undefined))
+
+  async function* pieces(): AsyncGenerator<Uint8Array> {
+    let downloaded = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return
+      if (downloaded > 0) await beforeWrite?.(downloaded, announced)
+      downloaded += value.length
+      if (maxBytes !== undefined && downloaded > maxBytes) {
+        throw new Error(`Downloaded ${downloaded} bytes exceeds the ${maxBytes}-byte limit`)
+      }
+      yield value
+      onProgress?.(downloaded, total)
+    }
+  }
+
+  try {
+    await pipeline(pieces, file)
+  } catch (err) {
+    void reader.cancel().catch(() => undefined)
+    throw err
+  } finally {
+    if (!file.closed) await once(file, 'close')
+  }
 }
 
 /**
@@ -264,30 +318,7 @@ export async function downloadFile(
     }
 
     const total = parseInt(response.headers.get('content-length') ?? '0', 10)
-    let downloaded = 0
-
-    const fileStream = fs.createWriteStream(tmpPath)
-    const reader = response.body.getReader()
-
-    try {
-      for (;;) {
-        const { done, value } = (await reader.read()) as { done: boolean; value?: Uint8Array }
-        if (done || !value) break
-        downloaded += value.length
-        if (opts.maxBytes !== undefined && downloaded > opts.maxBytes) {
-          throw new Error(`Downloaded ${downloaded} bytes exceeds the ${opts.maxBytes}-byte limit`)
-        }
-        fileStream.write(value)
-        opts.onProgress?.(downloaded, total)
-      }
-    } finally {
-      fileStream.end()
-      await new Promise<void>((resolve, reject) => {
-        fileStream.on('finish', resolve)
-        fileStream.on('error', reject)
-      })
-    }
-
+    await writeBody(response.body, tmpPath, total, opts)
     fs.renameSync(tmpPath, destPath)
     return destPath
   } catch (err) {
