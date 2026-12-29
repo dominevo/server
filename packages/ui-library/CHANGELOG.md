@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The device value picker can be limited to the fields a form accepts
 - The weather station card shows the outdoor light level beside the solar radiation
 
 ## [0.1.135] - 2026-12-29

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- What uses a device can now name the day and night setting
 - The weather station can report light, wind chill, heat index, black globe, WBGT, hourly rain and total rain
 
 ## [0.1.181] - 2026-12-29

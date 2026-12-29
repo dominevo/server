@@ -106,6 +106,7 @@ import {
 } from './composition-api.js'
 import { describeCompositionSources } from './composition-sources.js'
 import { CoreBlockStore } from './core-block-store.js'
+import { withDaylightUse } from './daylight/daylight-device-use.js'
 import { DaylightPhaseService } from './daylight/daylight-phase-service.js'
 import { createCoreBlocksRemovalHook, recordsComposedDevices } from './device-removal.js'
 import { extractSettingsSchema } from './extract-settings-schema.js'
@@ -1669,7 +1670,7 @@ export class CoreBlocksAddon extends BaseAddon {
       },
       logger: log,
     })
-    const hook = this.withClimateWindowRemoval(baseHook)
+    const hook = withDaylightUse(this.withClimateWindowRemoval(baseHook), this.requireDaylight())
     // A burst of registrations (boot) is ONE read, a moment after the last one.
     let pending: ReturnType<typeof setTimeout> | null = null
     this.subscribe({ category: EventCategory.DeviceRegistered }, () => {

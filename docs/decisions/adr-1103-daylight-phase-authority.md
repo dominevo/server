@@ -30,6 +30,12 @@ answers and the reason is logged once, with the device. A time spec of kind
 `phase` (`day`/`night` plus an offset in minutes) follows the sensor transition
 when there is one and the sun otherwise.
 
+A sensor source names a light level and nothing else: `DAYLIGHT_LIGHT_FIELDS` lists the
+fields, the admin card offers only those and `setSettings` refuses the rest
+(planning#1735). A new sensor under the same threshold, hysteresis and dwell keeps
+the verdict in force, so a setting moved to another address of the same reading does
+not jump; any other change starts from nothing.
+
 A transition is announced as `daylight.phase-changed`, which is telemetry (D8,
 D49): every consumer reads `getPhase` when it judges (the scheduler on each load,
 a step guard on each call, a generated block on each site refresh), and the

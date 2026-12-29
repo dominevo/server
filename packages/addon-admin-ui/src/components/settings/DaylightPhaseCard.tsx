@@ -23,7 +23,7 @@ import {
   useDaylightPhaseGetPhase,
   useDaylightPhaseSetSettings,
 } from '@dominevo/ui-library'
-import { baseUnitForQuantity } from '@dominevo/types'
+import { baseUnitForQuantity, DAYLIGHT_LIGHT_FIELDS } from '@dominevo/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -39,9 +39,10 @@ import { usePageSaveSection } from './page-save'
 
 const DAYLIGHT_KEY = [['daylightPhase']]
 const LUX_BASE = baseUnitForQuantity('illuminance')
-// A weather station reports its light level on its own slice, with no light sensor beside it.
+// A weather station reports its light level on its own slice, beside readings that are not light:
+// `DAYLIGHT_LIGHT_FIELDS` names the one that is, and the hub refuses any other.
 const SENSOR_REQUIRES = {
-  caps: ['ambient-light-sensor', 'weather-station'],
+  caps: Object.keys(DAYLIGHT_LIGHT_FIELDS),
   mode: 'any',
 } as const
 
@@ -80,7 +81,7 @@ export function DaylightPhaseCard() {
 
   const pendingCount = saved === null || draft === null ? 0 : pendingChanges(saved, draft)
   const problem =
-    draft !== null && draft.source === 'sensor' && draft.sensor === null
+    draft !== null && draft.source === 'sensor' && settingsOfDraft(draft) === null
       ? t('settings.daylight.pickSensor', 'Pick the light sensor to save.')
       : undefined
   const hosted = usePageSaveSection('daylight', {
@@ -180,6 +181,7 @@ export function DaylightPhaseCard() {
                 <SettingRow label={t('settings.daylight.sensor', 'Sensor')}>
                   <DeviceValuePicker
                     requires={SENSOR_REQUIRES}
+                    onlyFields={DAYLIGHT_LIGHT_FIELDS}
                     recentKey="daylight-sensor"
                     testId="daylight-sensor"
                     className="w-full max-w-sm"

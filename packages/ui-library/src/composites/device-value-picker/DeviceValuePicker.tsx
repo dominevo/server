@@ -26,6 +26,7 @@ import {
   removeValue,
   splitChips,
   toggleValue,
+  type AcceptedFields,
 } from './device-value-picker-model'
 import { useRecentDevices } from './use-recent-devices'
 import { useResolvedDevices } from './use-device-value-search'
@@ -51,6 +52,8 @@ interface DeviceValuePickerCommon {
   readonly fixedTypes?: readonly string[]
   readonly excludeIds?: readonly number[]
   readonly excludeTypes?: readonly string[]
+  /** Per capability, the only field paths the form accepts (a station's light, not its rain). */
+  readonly onlyFields?: AcceptedFields
   /** Remembers what this field offered last time (per field). */
   readonly recentKey?: string
   readonly placeholder?: string
@@ -175,6 +178,7 @@ export function DeviceValuePicker(props: DeviceValuePickerProps): JSX.Element {
         fixedTypes={props.fixedTypes}
         excludeIds={props.excludeIds}
         excludeTypes={props.excludeTypes}
+        onlyFields={props.onlyFields}
         kind={kind}
         multiple={props.multiple === true}
         picked={pickedList}
@@ -194,6 +198,7 @@ export function DeviceValuePicker(props: DeviceValuePickerProps): JSX.Element {
       fixedTypes={props.fixedTypes}
       excludeIds={props.excludeIds}
       excludeTypes={props.excludeTypes}
+      onlyFields={props.onlyFields}
       kind={kind}
       multiple={props.multiple === true}
       picked={pickedList}

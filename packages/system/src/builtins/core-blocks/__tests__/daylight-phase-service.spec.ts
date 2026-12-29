@@ -18,7 +18,7 @@ const ROME: SiteReading = {
 const SENSOR: DaylightSensorSettings = {
   source: 'sensor',
   deviceId: 9,
-  cap: 'illuminance-sensor',
+  cap: 'ambient-light-sensor',
   fieldPath: 'illuminance',
   darkBelow: 20,
   hysteresis: 30,
@@ -224,9 +224,64 @@ describe('DaylightPhaseService', () => {
     h.clock.t = t + 10 * MIN
     await h.service.getPhase({}) // the dark condition starts here
     h.clock.t = t + 30 * MIN
-    await h.service.onDeviceState(77, 'illuminance-sensor')
+    await h.service.onDeviceState(77, 'ambient-light-sensor')
     expect(h.emitted).toHaveLength(0)
-    await h.service.onDeviceState(9, 'illuminance-sensor')
+    await h.service.onDeviceState(9, 'ambient-light-sensor')
     expect(h.emitted.at(-1)?.phase).toBe('night')
+  })
+
+  describe('the same reading under another address', () => {
+    const MOVED: DaylightSensorSettings = {
+      ...SENSOR,
+      deviceId: 12,
+      cap: 'weather-station',
+    }
+    /** A night the sensor decided, with the light now inside the band (20 to 50): no history reads it as day. */
+    async function nightInTheBand() {
+      const t = Date.parse('2026-01-14T11:00:00Z')
+      const h = await build(t)
+      h.lux.value = 5
+      await h.service.setSettings(SENSOR)
+      h.lux.value = 30
+      h.clock.t = t + 5 * MIN
+      expect((await h.service.getPhase({})).phase).toMatchObject({ phase: 'night', since: t })
+      return { ...h, t }
+    }
+
+    it('keeps the verdict and announces nothing when only the address changes', async () => {
+      const h = await nightInTheBand()
+      const status = await h.service.setSettings(MOVED)
+      expect(status.phase).toEqual({ phase: 'night', since: h.t, source: 'sensor' })
+      expect(status.configured).toEqual(MOVED)
+      expect(h.emitted).toEqual([])
+    })
+
+    it('holds the verdict when the new address does not answer yet', async () => {
+      const h = await nightInTheBand()
+      h.lux.value = null
+      const status = await h.service.setSettings(MOVED)
+      expect(status.phase).toMatchObject({ phase: 'night', source: 'sensor' })
+      expect(h.emitted).toEqual([])
+    })
+
+    it('starts from nothing when the rule changes with the address', async () => {
+      const h = await nightInTheBand()
+      const status = await h.service.setSettings({ ...MOVED, darkBelow: 10, hysteresis: 5 })
+      expect(status.phase?.phase).toBe('day')
+    })
+  })
+
+  it.each([
+    ['weather-station', 'temperature'],
+    ['weather-station', 'lastFetchedAt'],
+    ['ambient-light-sensor', 'lastFetchedAt'],
+    ['climate-control', 'illuminance'],
+  ])('refuses %s.%s: it is not a light level, and nothing is stored', async (cap, fieldPath) => {
+    const h = await build(Date.parse('2026-01-14T11:00:00Z'))
+    await h.service.setSettings(SENSOR)
+    await expect(h.service.setSettings({ ...SENSOR, cap, fieldPath })).rejects.toThrow(
+      /not a light level/,
+    )
+    expect(await h.service.readStoredSettings()).toEqual(SENSOR)
   })
 })

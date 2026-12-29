@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+
+interface PickerProps {
+  readonly requires?: { readonly caps?: readonly string[] }
+  readonly onlyFields?: Readonly<Record<string, readonly string[]>>
+  readonly onChange: (picked: { deviceId: number; cap: string; path: string } | null) => void
+}
 
 const state = vi.hoisted(() => ({
+  picker: null as PickerProps | null,
   query: { data: undefined, isError: false } as { data: unknown; isError: boolean },
   setSettings: vi.fn(),
 }))
@@ -12,7 +19,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     ...actual,
     useDaylightPhaseGetPhase: () => state.query,
     useDaylightPhaseSetSettings: () => ({ mutateAsync: state.setSettings, isPending: false }),
-    DeviceValuePicker: () => <div data-testid="picker" />,
+    DeviceValuePicker: (props: PickerProps) => {
+      state.picker = props
+      return <div data-testid="picker" />
+    },
   }
 })
 vi.mock('@tanstack/react-query', async () => {
@@ -123,5 +133,51 @@ describe('DaylightPhaseCard', () => {
     fireEvent.click(saves[0] as HTMLElement)
     await waitFor(() => expect(state.setSettings).toHaveBeenCalledTimes(1))
     expect(state.setSettings.mock.calls[0]?.[0]).toMatchObject({ source: 'sensor', darkBelow: 55 })
+  })
+
+  describe('a weather station as the source', () => {
+    const pick = (path: string): void =>
+      act(() => state.picker?.onChange({ deviceId: 12, cap: 'weather-station', path }))
+    const openCard = (): void => {
+      state.setSettings.mockReset()
+      state.setSettings.mockResolvedValue(undefined)
+      answer({
+        phase: { phase: 'day', since: 1, source: 'sensor' },
+        configured: { ...SENSOR },
+        fallbackReason: null,
+        checkedAt: 1,
+      })
+      render(<DaylightPhaseCard />)
+    }
+
+    it('offers only its light level', () => {
+      openCard()
+      expect(state.picker?.requires?.caps).toContain('weather-station')
+      expect(state.picker?.onlyFields).toEqual({
+        'ambient-light-sensor': ['illuminance'],
+        'weather-station': ['illuminance'],
+      })
+    })
+
+    it('saves the light level of the station', async () => {
+      openCard()
+      pick('illuminance')
+      fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+      await waitFor(() =>
+        expect(state.setSettings).toHaveBeenCalledWith({
+          ...SENSOR,
+          deviceId: 12,
+          cap: 'weather-station',
+        }),
+      )
+    })
+
+    it('does not save another reading of the station', () => {
+      openCard()
+      pick('temperature')
+      expect(screen.getByText(/Pick the light sensor to save/i)).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
+      expect(state.setSettings).not.toHaveBeenCalled()
+    })
   })
 })

@@ -181,6 +181,27 @@ describe('DeviceValuePicker', () => {
     })
   })
 
+  it('offers only the fields the form accepts: a device left with one is picked by its row', () => {
+    const onChange = vi.fn()
+    render(
+      <DeviceValuePicker
+        requires={requires}
+        onlyFields={{ 'temperature-sensor': ['humidity'] }}
+        value={null}
+        onChange={onChange}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /select value/i }))
+    // Cucina has no accepted field at all, so it is not a choice.
+    expect(screen.queryByRole('option', { name: /Cucina/ })).toBeNull()
+    fireEvent.click(screen.getByRole('option', { name: /Stazione meteo/ }))
+    expect(onChange).toHaveBeenCalledWith({
+      deviceId: 2,
+      cap: 'temperature-sensor',
+      path: 'humidity',
+    })
+  })
+
   it('opens a second level for a device with several values (inline: back page)', () => {
     const onChange = openSingle()
     fireEvent.click(screen.getByRole('option', { name: /Stazione meteo/ }))

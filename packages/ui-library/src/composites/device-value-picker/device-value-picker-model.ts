@@ -347,12 +347,36 @@ export function derivePickerState(input: {
 /** Client-side exclusions the server query cannot express (the host device, containers). */
 export function excludeItems(
   items: readonly DeviceSearchItem[],
-  exclude: { readonly ids?: readonly number[]; readonly types?: readonly string[] },
+  exclude: {
+    readonly ids?: readonly number[]
+    readonly types?: readonly string[]
+    readonly onlyFields?: AcceptedFields
+  },
 ): readonly DeviceSearchItem[] {
   const ids = exclude.ids ?? []
   const types = exclude.types ?? []
-  if (ids.length === 0 && types.length === 0) return items
-  return items.filter((i) => !ids.includes(i.id) && !types.includes(i.type))
+  const accepted = acceptedValues(items, exclude.onlyFields)
+  if (ids.length === 0 && types.length === 0) return accepted
+  return accepted.filter((i) => !ids.includes(i.id) && !types.includes(i.type))
+}
+
+/** Per capability, the field paths a form accepts; a capability that is not named keeps them all. */
+export type AcceptedFields = Readonly<Record<string, readonly string[]>>
+
+/**
+ * The devices with only the values the form accepts. A device that offered values and is left with
+ * none is not a choice; one that is not compatible in the first place stays as it was (greyed).
+ */
+function acceptedValues(
+  items: readonly DeviceSearchItem[],
+  only: AcceptedFields | undefined,
+): readonly DeviceSearchItem[] {
+  if (only === undefined) return items
+  return items.flatMap((item) => {
+    const values = item.values.filter((v) => only[v.cap]?.includes(v.path) ?? true)
+    if (values.length === item.values.length) return [item]
+    return values.length === 0 ? [] : [{ ...item, values }]
+  })
 }
 
 // ─── recents ────────────────────────────────────────────────────────────

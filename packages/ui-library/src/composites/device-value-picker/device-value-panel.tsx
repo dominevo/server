@@ -11,6 +11,7 @@ import { INPUT_SHELL } from '../device-picker/SelectedChip'
 import { DeviceValueRail, DeviceValueRailFrame } from './device-value-rail'
 import { DeviceRows, ListState, ValuesPage } from './device-value-rows'
 import {
+  type AcceptedFields,
   buildSections,
   derivePickerState,
   excludeItems,
@@ -40,6 +41,7 @@ export interface DeviceValuePanelProps {
   readonly fixedTypes?: readonly string[]
   readonly excludeIds?: readonly number[]
   readonly excludeTypes?: readonly string[]
+  readonly onlyFields?: AcceptedFields
   readonly kind: PickKind
   readonly multiple: boolean
   readonly picked: readonly PickedValue[]
@@ -111,10 +113,10 @@ export function DeviceValuePanel(props: DeviceValuePanelProps): JSX.Element {
   const [pickedIds] = useState(() => [...new Set(props.picked.map((value) => value.deviceId))])
   const pickedResolved = useResolvedDevices(pickedIds, props.requires)
   const narrowed = debounced !== '' || hasFacets(facets)
-  const exclude = { ids: props.excludeIds, types: props.excludeTypes }
+  const exclude = { ids: props.excludeIds, types: props.excludeTypes, onlyFields: props.onlyFields }
   const items = useMemo(
     () => excludeItems(search.items, exclude),
-    [search.items, props.excludeIds, props.excludeTypes],
+    [search.items, props.excludeIds, props.excludeTypes, props.onlyFields],
   )
   const suggested = excludeItems(search.first?.suggested ?? [], exclude)
   const recentItems = excludeItems(

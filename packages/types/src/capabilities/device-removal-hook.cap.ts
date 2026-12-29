@@ -95,6 +95,7 @@ export const DEVICE_REFERENCE_KINDS = [
   'device-link',
   'export',
   'dashboard',
+  'daylight-setting',
 ] as const
 
 /**

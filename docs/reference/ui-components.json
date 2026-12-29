@@ -8724,6 +8724,12 @@
           "doc": ""
         },
         {
+          "name": "onlyFields",
+          "type": "AcceptedFields",
+          "optional": true,
+          "doc": ""
+        },
+        {
           "name": "kind",
           "type": "PickKind",
           "optional": false,

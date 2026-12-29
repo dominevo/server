@@ -58,6 +58,30 @@ export const DaylightSettingsSchema = z.discriminatedUnion('source', [
 ])
 export type DaylightSettings = z.infer<typeof DaylightSettingsSchema>
 
+/**
+ * The fields that measure the light, by capability: the only ones a sensor source may name. A
+ * weather station carries some twenty readings on one slice, and only one of them is light.
+ */
+export const DAYLIGHT_LIGHT_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  'ambient-light-sensor': ['illuminance'],
+  'weather-station': ['illuminance'],
+}
+
+/** True when this field of this capability is a light level. */
+export function isDaylightLightField(cap: string, fieldPath: string): boolean {
+  return (
+    Object.prototype.hasOwnProperty.call(DAYLIGHT_LIGHT_FIELDS, cap) &&
+    (DAYLIGHT_LIGHT_FIELDS[cap]?.includes(fieldPath) ?? false)
+  )
+}
+
+/** True when both settings judge a reading by the same threshold, hysteresis and dwell. */
+export function sameSensorRule(a: DaylightSensorSettings, b: DaylightSensorSettings): boolean {
+  return (
+    a.darkBelow === b.darkBelow && a.hysteresis === b.hysteresis && a.minDwellMin === b.minDwellMin
+  )
+}
+
 /** The default, and the behaviour of every install before the sensor source existed. */
 export const DEFAULT_DAYLIGHT_SETTINGS: DaylightSettings = { source: 'sun' }
 

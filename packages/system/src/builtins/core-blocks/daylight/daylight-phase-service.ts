@@ -30,6 +30,8 @@ import {
   type SiteReading,
   advanceSensorPhase,
   errMsg,
+  isDaylightLightField,
+  sameSensorRule,
   sensorValueOf,
   siteFor,
   sunPhaseAt,
@@ -87,11 +89,15 @@ export class DaylightPhaseService implements IDaylightPhaseProvider {
 
   setSettings: IDaylightPhaseProvider['setSettings'] = async (input) => {
     const settings = DaylightSettingsSchema.parse(input)
+    if (settings.source === 'sensor' && !isDaylightLightField(settings.cap, settings.fieldPath)) {
+      throw new Error(
+        `day and night: ${settings.cap}.${settings.fieldPath} is not a light level, the setting is left as it was`,
+      )
+    }
     await this.deps.settings.put({ id: DAYLIGHT_SETTINGS_ROW_ID, data: settings })
     return this.serial(async () => {
+      this.lastSensor = this.verdictCarriedTo(settings)
       this.settings = settings
-      // A new source starts from nothing: a stale sensor verdict is never carried over.
-      this.lastSensor = null
       this.lastFallbackReason = null
       this.deps.logger.info('daylight source set', {
         meta: { source: settings.source },
@@ -139,6 +145,22 @@ export class DaylightPhaseService implements IDaylightPhaseProvider {
     const stored = await this.readStoredSettings()
     this.settings = stored ?? DEFAULT_DAYLIGHT_SETTINGS
     return this.settings
+  }
+
+  /**
+   * The verdict a new setting starts from. Under the SAME rule the sensor's address changed, not the
+   * question: the phase in force stands, and the new reading moves it through the hysteresis and the
+   * dwell like any other. Without this, a reading inside the band would be judged with no history and
+   * flip the phase. A pending change is dropped, because the new address has not shown it. Any other
+   * change starts from nothing: a stale verdict is never carried over.
+   */
+  private verdictCarriedTo(next: DaylightSettings): DaylightPhaseReading | null {
+    const previous = this.settings
+    if (this.lastSensor === null || previous === null) return null
+    if (previous.source !== 'sensor' || next.source !== 'sensor') return null
+    if (!sameSensorRule(previous, next)) return null
+    const { phase, since, source } = this.lastSensor
+    return { phase, since, source }
   }
 
   private judge(): Promise<DaylightStatus> {

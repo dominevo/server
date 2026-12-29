@@ -3,7 +3,7 @@
  * and its conversion to and from the capability's settings. Nothing here judges
  * day or night: the phase and the reason come from `daylightPhase.getPhase`.
  */
-import type { DaylightSettings } from '@dominevo/types'
+import { type DaylightSettings, isDaylightLightField } from '@dominevo/types'
 
 /** What a fresh sensor choice starts from. */
 export const DEFAULT_DARK_BELOW_LUX = 10
@@ -44,10 +44,11 @@ export function draftOfSettings(settings: DaylightSettings): DaylightDraft {
   }
 }
 
-/** The settings to save, or null while the draft cannot be saved (the sensor is not picked yet). */
+/** The settings to save, or null while the draft cannot be saved (no sensor yet, or not a light level). */
 export function settingsOfDraft(draft: DaylightDraft): DaylightSettings | null {
   if (draft.source === 'sun') return { source: 'sun' }
   if (draft.sensor === null) return null
+  if (!isDaylightLightField(draft.sensor.cap, draft.sensor.fieldPath)) return null
   return {
     source: 'sensor',
     deviceId: draft.sensor.deviceId,
