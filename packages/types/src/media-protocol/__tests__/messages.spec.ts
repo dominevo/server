@@ -9,7 +9,7 @@ import {
 } from '../hub-messages.js'
 import { MEDIA_TEXT_MAX_CHARS } from '../limits.js'
 import { encodeMediaText } from '../message-text.js'
-import { type PageMessage, decodePageMessage } from '../page-messages.js'
+import { decodePageMessage, type PageMessage } from '../page-messages.js'
 
 const PAGE: readonly PageMessage[] = [
   { t: 'hello', caps: ['media-source'] },
@@ -279,7 +279,9 @@ describe('text messages', () => {
   })
 
   it.each([
+    // How a page from before `sound` reads it, too.
     ['a word it does not know', ['moon', 'auto'], ['auto']],
+    ['sound', ['auto', 'sound'], ['auto', 'sound']],
     ['none it knows', ['moon'], []],
     ['recordings beside it', ['auto', 'recorded'], ['auto', 'recorded']],
     ['as many as there may be', Array.from({ length: 32 }, () => 'm'.repeat(64)), []],

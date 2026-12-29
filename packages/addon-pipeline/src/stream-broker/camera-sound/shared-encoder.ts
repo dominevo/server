@@ -1,11 +1,11 @@
 import type { IScopedLogger } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
 import {
-  AAC_OUTPUT_RATE,
   type AacEncoderChild,
   type AudioChildSpawn,
   buildAacEncoderArgs,
   type EncoderInput,
+  LIVE_AAC_RATE,
   startAacEncoderChild,
 } from '../aac/aac-encoder-child.js'
 import { AdtsReader } from '../aac/adts-reader.js'
@@ -14,7 +14,7 @@ import type { SoundPacket } from '../stream-broker/sound-tap.js'
 import { ENCODED_FRAME_MS, EncoderTimeline } from './encoder-timeline.js'
 import type { SoundFrame } from './sound-frame.js'
 
-const ENCODED = aacLcConfig({ sampleRate: AAC_OUTPUT_RATE, channels: 1 })
+const ENCODED = aacLcConfig({ sampleRate: LIVE_AAC_RATE, channels: 1 })
 const RESTART_AFTER_MS = 5_000
 /** One that lived this long did not fail at the start. */
 const LIVED_MS = 60_000

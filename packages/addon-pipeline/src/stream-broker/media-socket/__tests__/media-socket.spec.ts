@@ -39,7 +39,7 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
       client.open(1, 101)
       await vi.waitFor(() => expect(client.page.units(1).length).toBeGreaterThan(8))
       expect(client.page.said('welcome')).toEqual([
-        { t: 'welcome', limits: { streams: 4 }, features: ['auto'] },
+        { t: 'welcome', limits: { streams: 4 }, features: ['auto', 'sound'] },
       ])
       expect(client.page.said('opened')).toMatchObject([{ served: 'low', profiles: ['low'] }])
       expect(client.page.refusals).toEqual([])
@@ -214,7 +214,7 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
         expect(client.page.said('refused')).toMatchObject([{ reason: 'busy' }]),
       )
       expect(client.page.said('welcome')).toEqual([
-        { t: 'welcome', limits: { streams: 1 }, features: ['auto'] },
+        { t: 'welcome', limits: { streams: 1 }, features: ['auto', 'sound'] },
       ])
     })
   })

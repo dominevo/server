@@ -32,7 +32,10 @@ export class SyntheticSound implements LiveSound {
   silent = false
   private frames: readonly SoundFrame[] = []
 
-  constructor(clock: FakeClock, { heldMs = 0, delayMs = 0, frameBytes = 250 }: SoundShape = {}) {
+  constructor(
+    private readonly clock: FakeClock,
+    { heldMs = 0, delayMs = 0, frameBytes = 250 }: SoundShape = {},
+  ) {
     const heard = Math.floor(heldMs / SOUND_FRAME_MS)
     const make = (heardAtMs: number): SoundFrame => ({
       data: new Uint8Array(frameBytes).fill(Math.round(heardAtMs / SOUND_FRAME_MS) & 0xff),
@@ -63,6 +66,18 @@ export class SyntheticSound implements LiveSound {
         this.listeners.delete(listener)
       },
     }
+  }
+
+  /** One frame beside the others, with these bytes. */
+  gives(data: Uint8Array, aheadMs = 0): void {
+    const { config } = this
+    const frame = {
+      data,
+      config,
+      heardAtMs: this.clock.now() + aheadMs,
+      durationMs: SOUND_FRAME_MS,
+    }
+    for (const { onFrame } of this.listeners) onFrame(frame)
   }
 
   release(): void {

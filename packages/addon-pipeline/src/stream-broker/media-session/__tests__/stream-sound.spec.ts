@@ -154,6 +154,52 @@ describe.each(BOTH)('sound over a %s', (carrier) => {
     }
   })
 
+  it('has its config again before the first frame, on a new stream and after every "on"', async () => {
+    const { rig } = rigWith(carrier)
+    await rig.open(1, CAMERA, new SyntheticCamera(rig.clock, LOW, 1), true)
+    await rig.run(500)
+    rig.page.say({ t: 'setAudio', stream: 1, on: false })
+    await rig.run(500)
+    rig.page.say({ t: 'setAudio', stream: 1, on: true })
+    await rig.run(500)
+    await rig.open(2, CAMERA, new SyntheticCamera(rig.clock, LOW, 1), true)
+    await rig.run(500)
+    const starts = (stream: number): readonly number[] =>
+      rig.page
+        .sound(stream)
+        .flatMap(({ header }, at) => (header.kind === 'audio-config' ? [at] : []))
+    const upToOff = framesOf(rig).findIndex(({ header }) => header.epoch === 2)
+    expect(starts(1)).toEqual([0, upToOff + 1])
+    expect(starts(2)).toEqual([0])
+    // `off` is no news for the person.
+    expect(rig.said('audio').flatMap(({ reason }) => reason ?? [])).toEqual(['not-asked'])
+  })
+
+  it('never steps back in time: what a clock was ahead by is left out', async () => {
+    const { rig, sound } = rigWith(carrier)
+    await rig.open(1, CAMERA, new SyntheticCamera(rig.clock, LOW, 1), true)
+    await rig.run(1_000)
+    // 300 ms ahead for one frame, and right again from the next one on.
+    sound.gives(new Uint8Array([1]), 300)
+    await rig.run(1_000)
+    const times = timesOf(framesOf(rig))
+    expect(stepsOf(times).every((step) => step >= SOUND_FRAME_MS)).toBe(true)
+    expect(Math.max(...stepsOf(times))).toBeLessThan(450)
+    expect(times.length).toBeGreaterThan(22)
+  })
+
+  it('leaves out a frame that the wire does not take, and goes on', async () => {
+    const { rig, sound } = rigWith(carrier)
+    await rig.open(1, CAMERA, new SyntheticCamera(rig.clock, LOW, 1), true)
+    await rig.run(500)
+    const before = framesOf(rig).length
+    for (const bytes of [0, 9_000]) sound.gives(new Uint8Array(bytes))
+    await rig.run(500)
+    expect(framesOf(rig).length).toBeGreaterThan(before + 5)
+    expect(rig.lines('media stream sound: a frame cannot be sent and is left out')).toHaveLength(1)
+    expect(rig.said('ended')).toEqual([])
+  })
+
   it('goes on whole while the pictures are dropped for a slow line', async () => {
     const path = { bitsPerSecond: 10_000_000, roundTripMs: 20 }
     const { rig } = rigWith(carrier, {}, path)
@@ -230,6 +276,15 @@ describe.each(BOTH)('sound over a %s', (carrier) => {
     const numbers = frames.map(({ payload }) => payload[0] ?? 0)
     expect(stepsOf(numbers).every((step) => step === 1)).toBe(true)
     expect(new Set(frames.map(({ header }) => header.run))).toEqual(new Set([1, 2]))
+    // Each run has the config before its first frame, though it did not change.
+    const media = rig.page.sound(1)
+    for (const run of [1, 2]) {
+      const kinds = media
+        .filter(({ header }) => header.run === run)
+        .map(({ header }) => header.kind)
+      expect(kinds.filter((kind) => kind === 'audio-config')).toHaveLength(1)
+      expect(kinds[0]).toBe('audio-config')
+    }
     expect(rig.said('audio')).toHaveLength(1)
   })
 

@@ -3,6 +3,7 @@ import {
   encodeAudioConfig,
   encodeMediaMessage,
   type HubMessage,
+  MEDIA_KIND_MAX_BYTES,
 } from '@dominevo/types'
 import type { SilenceReason, SoundFrame, SoundListening } from '../camera-sound/sound-frame.js'
 import { SOUND_UNCONFIRMED_MAX_MS } from './limits.js'
@@ -55,6 +56,7 @@ export class StreamSound {
   private waiting: readonly SoundFrame[] = []
   private isLeaving = false
   private said: Said | null = null
+  /** `null`: the page gets it before the next frame, at every start, `on` and run. */
   private config: AudioConfig | null = null
   private epoch = 0
   /** Where the next frame begins when nothing is missing. */
@@ -67,6 +69,7 @@ export class StreamSound {
   private onItsWay: readonly { readonly position: number; readonly durationMs: number }[] = []
   private sent = 0
   private shed = 0
+  private unusable = 0
   private closed = false
 
   constructor(
@@ -78,6 +81,7 @@ export class StreamSound {
 
   /** @param firstTimeMs of the first picture of the run. */
   begin(run: number, firstTimeMs: number): void {
+    if (run !== this.run) this.config = null
     this.run = run
     if (this.pictureLeft || !this.wanted) return
     this.from = Math.max(this.from, this.context.pictures.momentOf(firstTimeMs))
@@ -99,7 +103,9 @@ export class StreamSound {
   }
 
   set(on: boolean): void {
-    if (this.closed || on === this.wanted) return
+    if (this.closed) return
+    this.config = null
+    if (on === this.wanted) return
     this.wanted = on
     if (!on) {
       this.listening?.close()
@@ -121,7 +127,7 @@ export class StreamSound {
     this.context.sound.release()
     if (!this.everWanted) return {}
     const ended = this.said?.on === false ? this.said.reason : null
-    return { sound: { sent: this.sent, shed: this.shed, silence: ended } }
+    return { sound: { sent: this.sent, shed: this.shed, unusable: this.unusable, silence: ended } }
   }
 
   private listen(): void {
@@ -140,9 +146,23 @@ export class StreamSound {
 
   private take(frame: SoundFrame): void {
     if (frame.heardAtMs < this.from) return
+    // The wire takes no such frame, and one of them must not end the stream.
+    const { byteLength } = frame.data
+    if (byteLength === 0 || byteLength > MEDIA_KIND_MAX_BYTES['audio-frame'])
+      return this.leftOut(byteLength)
     const from = frame.heardAtMs - WAITING_MAX_MS
     this.waiting = [...this.waiting.filter(({ heardAtMs }) => heardAtMs >= from), frame]
     this.goOn()
+  }
+
+  private leftOut(bytes: number): void {
+    this.unusable += 1
+    if (this.unusable > 1) return
+    const { stream, deviceId, logger } = this.context
+    logger.warn('media stream sound: a frame cannot be sent and is left out', {
+      tags: { deviceId },
+      meta: { stream, bytes },
+    })
   }
 
   private goOn(): void {
@@ -159,6 +179,7 @@ export class StreamSound {
     // The carrier may break at any message, and then this stream is closed by now.
     if (this.closed) return
     const { caughtUp } = this
+    let left = false
     if (this.isLineStuck()) {
       this.shed += 1
       return
@@ -167,10 +188,15 @@ export class StreamSound {
     const gone = this.context.lane.sound({
       bytes: frame.data.byteLength,
       durationMs: frame.durationMs,
-      encode: (next) => this.encode(frame, next),
+      encode: (next) => {
+        const messages = this.encode(frame, next)
+        left = messages.length > 0
+        return messages
+      },
       sent: (position) => {
-        this.sent += 1
-        if (caughtUp) {
+        if (left) this.sent += 1
+        else this.shed += 1
+        if (caughtUp && left) {
           this.onItsWay = [...this.onItsWay, { position, durationMs: frame.durationMs }]
         }
         this.isLeaving = false
@@ -186,12 +212,16 @@ export class StreamSound {
     return ms > SOUND_UNCONFIRMED_MAX_MS
   }
 
-  /** Placed when it leaves: another run may have begun while it waited. */
+  /**
+   * Placed when it leaves: another run may have begun while it waited. Nothing, for a frame that
+   * would step back: the times of a run only grow, so a clock that was ahead costs what it was ahead.
+   */
   private encode(frame: SoundFrame, next: NextNumber): readonly Uint8Array[] {
     const { run, context } = this
     const { stream, pictures } = context
     const timeMs = Math.max(0, pictures.timeOf(frame.heardAtMs))
     const { next: expected } = this
+    if (expected?.run === run && timeMs < expected.timeMs - SAME_MS) return []
     const goesOn =
       expected === null ||
       (expected.run === run &&

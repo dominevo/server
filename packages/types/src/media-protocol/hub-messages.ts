@@ -4,6 +4,7 @@ import { CamProfileSchema } from '../capabilities/schemas/streaming-shared.js'
 import { WATCH_TALK_REFUSAL_REASONS } from '../watch-live/watch-talk-protocol.js'
 import { MediaByeSchema } from './close.js'
 import {
+  droppable,
   MediaCodecStringSchema,
   MediaCounter16Schema,
   MediaCounter32Schema,
@@ -11,10 +12,9 @@ import {
   MediaPositionSchema,
   MediaRateSchema,
   MediaStreamIdSchema,
-  droppable,
   openWordSchema,
 } from './message-fields.js'
-import { type MediaTextResult, decodeMediaText } from './message-text.js'
+import { decodeMediaText, type MediaTextResult } from './message-text.js'
 
 /** The limits in force for THIS connection. The page obeys them and has no number of its own. */
 export const MediaLimitsSchema = z.object({ streams: z.number().int().positive() })
@@ -24,6 +24,8 @@ export type MediaLimits = z.infer<typeof MediaLimitsSchema>
 export const MEDIA_FEATURES = [
   /** `open` with `profile: 'auto'` for a live picture, with all that belongs to it (D1316). */
   'auto',
+  /** Sound with a live picture. Without the word `opened.audio` says nothing about the camera. */
+  'sound',
   /** A start in a recording, and every command of the timeline. Without it no camera has recordings here. */
   'recorded',
 ] as const

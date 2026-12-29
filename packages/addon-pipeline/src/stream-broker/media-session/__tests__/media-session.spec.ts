@@ -1,8 +1,8 @@
 /** The connection itself: what it takes, what it refuses, and its one exit. */
 import type { PageMessage } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import type { LiveOpener, LiveOpening } from '../live-source.js'
 import { CONTROL_WAITING_MAX, PEER_STALLED_MS } from '../limits.js'
+import type { LiveOpener, LiveOpening } from '../live-source.js'
 import { NotRewrittenLog } from '../not-rewritten-log.js'
 import { HOME, OPENED, openLive, SessionRig } from './fixtures/session-rig.js'
 import { LOW, SyntheticCamera } from './fixtures/synthetic-camera.js'
@@ -19,7 +19,7 @@ describe('what a page asks', () => {
     rig.page.say({ t: 'ping', id: 7 })
     await rig.run(20)
     expect(rig.page.texts).toEqual([
-      { t: 'welcome', limits: { streams: 1 }, features: ['auto'] },
+      { t: 'welcome', limits: { streams: 1 }, features: ['auto', 'sound'] },
       { t: 'pong', id: 7 },
     ])
   })

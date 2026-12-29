@@ -1,4 +1,4 @@
-import { AAC_OUTPUT_RATE } from '../aac/aac-encoder-child.js'
+import { LIVE_AAC_RATE } from '../aac/aac-encoder-child.js'
 import { frameMs } from '../aac/audio-config.js'
 
 /** From here on, a moment of what was fed was heard at this one. */
@@ -7,7 +7,7 @@ interface Anchor {
   readonly heardAtMs: number
 }
 
-export const ENCODED_FRAME_MS = frameMs({ sampleRate: AAC_OUTPUT_RATE })
+export const ENCODED_FRAME_MS = frameMs({ sampleRate: LIVE_AAC_RATE })
 const SAME_MS = 1
 
 /**
