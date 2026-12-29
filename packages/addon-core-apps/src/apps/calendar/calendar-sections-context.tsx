@@ -12,7 +12,15 @@
  * `initial` (`sectionsStateKey`). The key also carries a mark of the hub and the person, kept in the device store the
  * host keys by both (`useKitStorage`), so a section never shows up for another person or on another hub.
  */
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { logger, useKitStorage } from '@dominevo/viewer-kit'
 import { FIRST_SECTION, sectionsStateKey, type CalendarSectionId } from './calendar-sections.js'
 
@@ -40,20 +48,35 @@ export function resetCalendarSections(): void {
   evaluation = newMark()
 }
 
+/** Who changes the section. */
+export type SectionMover = 'person' | 'app'
+
 export interface CalendarSectionsState {
   /** The section that is mounted; the first one until a section said so. */
   readonly active: CalendarSectionId
   readonly initial: CalendarSectionId
   /** The key to mount the bar under; `null` until the device store answered whose bar this is. */
   readonly stateKey: string | null
-  /** Show this section now. */
-  readonly open: (section: CalendarSectionId) => void
+  /** Show this section now. `by` says who asked: the person (a button, Back), or the app itself. */
+  readonly open: (section: CalendarSectionId, by?: SectionMover) => void
+  /** The person pressed this section in the bar. */
+  readonly notePressed: (section: CalendarSectionId) => void
+  /** How many times the person went to another section themselves. */
+  readonly personMoves: number
   /** A section says it is the one mounted. */
   readonly noteActive: (section: CalendarSectionId) => void
 }
 
 const noop = (): void => undefined
-const SectionsContext = createContext<CalendarSectionsState>({ active: FIRST_SECTION, initial: FIRST_SECTION, stateKey: null, open: noop, noteActive: noop })
+const SectionsContext = createContext<CalendarSectionsState>({
+  active: FIRST_SECTION,
+  initial: FIRST_SECTION,
+  stateKey: null,
+  open: noop,
+  notePressed: noop,
+  personMoves: 0,
+  noteActive: noop,
+})
 
 /**
  * The mark of this hub and person: made once and kept in the store the host keys by both. A store that cannot be read
@@ -78,7 +101,9 @@ function useSectionsScope(): string | null {
         return made
       })
       .then(settle, (error: unknown) => {
-        logger.warn('calendar', 'the section is not resumed: the device store could not be read', { error: String(error) })
+        logger.warn('calendar', 'the section is not resumed: the device store could not be read', {
+          error: String(error),
+        })
         settle(`unsaved-${evaluation}`)
       })
     return () => {
@@ -92,25 +117,44 @@ export interface CalendarSectionsProviderProps {
   readonly children: React.ReactNode
 }
 
-export function CalendarSectionsProvider({ children }: CalendarSectionsProviderProps): React.JSX.Element {
+export function CalendarSectionsProvider({
+  children,
+}: CalendarSectionsProviderProps): React.JSX.Element {
   const scope = useSectionsScope()
   const [asked, setAsked] = useState<SectionsMemory>(() => memory)
   const [active, setActive] = useState<CalendarSectionId>(() => memory.initial)
   // Read by `open` at the moment it is called: a section that just mounted has said so before the next render.
   const shown = useRef(active)
+  const [personMoves, setPersonMoves] = useState(0)
   const noteActive = useCallback((section: CalendarSectionId): void => {
     shown.current = section
     setActive(section)
   }, [])
-  const open = useCallback((section: CalendarSectionId): void => {
+  const notePressed = useCallback((section: CalendarSectionId): void => {
+    if (shown.current !== section) setPersonMoves((moves) => moves + 1)
+  }, [])
+  const open = useCallback((section: CalendarSectionId, by: SectionMover = 'person'): void => {
     if (shown.current === section) return
+    if (by === 'person') setPersonMoves((moves) => moves + 1)
     shown.current = section
     memory = { request: memory.request + 1, initial: section }
     setAsked(memory)
     setActive(section)
   }, [])
-  const stateKey = scope === null ? null : sectionsStateKey({ scope, evaluation, request: asked.request })
-  const value = useMemo<CalendarSectionsState>(() => ({ active, initial: asked.initial, stateKey, open, noteActive }), [active, asked.initial, stateKey, open, noteActive])
+  const stateKey =
+    scope === null ? null : sectionsStateKey({ scope, evaluation, request: asked.request })
+  const value = useMemo<CalendarSectionsState>(
+    () => ({
+      active,
+      initial: asked.initial,
+      stateKey,
+      open,
+      notePressed,
+      personMoves,
+      noteActive,
+    }),
+    [active, asked.initial, stateKey, open, notePressed, personMoves, noteActive],
+  )
   return <SectionsContext.Provider value={value}>{children}</SectionsContext.Provider>
 }
 

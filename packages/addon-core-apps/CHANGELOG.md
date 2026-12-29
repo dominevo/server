@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A tap on the weather widget opens the Weather page of the Calendar, on the widget's place
 
+### Fixed
+
+- A weather link that is still waiting no longer moves the person away from a section they chose meanwhile, and one that is never answered is logged
+
 ## [0.1.7] - 2026-12-28
 
 ### Changed

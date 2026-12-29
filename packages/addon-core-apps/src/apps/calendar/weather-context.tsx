@@ -43,6 +43,8 @@ const NO_INPUT = {}
 export interface WeatherState {
   /** The weather has its entry in the bar. */
   readonly offered: boolean
+  /** The hub answered that there is no weather for this person (not "not known yet"). */
+  readonly absent: boolean
   /** The hub answered that it has the weather for this person: a forecast may be asked. */
   readonly readable: boolean
   readonly places: HubRead<readonly WeatherPlace[]>
@@ -56,6 +58,7 @@ export interface WeatherState {
 const noop = (): void => undefined
 const NO_WEATHER: WeatherState = {
   offered: false,
+  absent: false,
   readable: false,
   places: { data: undefined, isError: false, paused: false, refetch: noop },
   placeId: HOME_PLACE_ID,
@@ -147,6 +150,8 @@ export function WeatherProvider({ children }: WeatherProviderProps): React.JSX.E
     if (settled && offered !== memory.offered) remember({ offered })
   }, [settled, offered, memory.offered, remember])
 
+  const absent = settled && !offered
+
   const { active } = useCalendarSections()
   const section = useRef(active)
   useEffect(() => {
@@ -163,8 +168,17 @@ export function WeatherProvider({ children }: WeatherProviderProps): React.JSX.E
   )
   const choosePlace = useCallback((placeId: string): void => remember({ placeId }), [remember])
   const value = useMemo<WeatherState>(
-    () => ({ offered, readable, places, placeId: memory.placeId, choosePlace, adding, setAdding }),
-    [offered, readable, places, memory.placeId, choosePlace, adding],
+    () => ({
+      offered,
+      absent,
+      readable,
+      places,
+      placeId: memory.placeId,
+      choosePlace,
+      adding,
+      setAdding,
+    }),
+    [offered, absent, readable, places, memory.placeId, choosePlace, adding],
   )
   return <WeatherContext.Provider value={value}>{children}</WeatherContext.Provider>
 }

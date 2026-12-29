@@ -20,6 +20,7 @@ import { parseCalendarTarget } from './calendar-target.js'
 import { sectionIds, shownSection, type CalendarSectionId } from './calendar-sections.js'
 import { useCalendarText } from './use-calendar-text.js'
 import { useWeather } from './weather-context.js'
+import { useWeatherLink } from './use-weather-link.js'
 import { WeatherScreen } from './WeatherScreen.js'
 
 type SectionParts = Omit<KitAppSection, 'id' | 'render'> & { readonly page: React.JSX.Element }
@@ -46,8 +47,8 @@ export function CalendarSections(): React.JSX.Element | null {
   const t = useCalendarText()
   const wide = useKitWideDetailLayout()
   const notify = useCalendarNotify()
-  const { active, initial, stateKey, open } = useCalendarSections()
-  const { offered: weatherOffered, choosePlace } = useWeather()
+  const { active, initial, stateKey, open, notePressed } = useCalendarSections()
+  const { offered: weatherOffered } = useWeather()
   const ids = useMemo(
     () =>
       sectionIds({
@@ -61,24 +62,20 @@ export function CalendarSections(): React.JSX.Element | null {
   const shown = shownSection(active, ids)
   // The section the person was on is gone (the window became wide on "Calendars"): show the first one.
   useEffect(() => {
-    if (shown !== active) open(shown)
+    if (shown !== active) open(shown, 'app')
   }, [shown, active, open])
-  // A weather link is answered here, by the section itself, and waits until the hub says there is weather to show. Any
-  // other link that has not been answered yet, while a section that cannot answer it is showing: the Calendar answers it.
+  useWeatherLink()
+  // Any other link that has not been answered yet, while a section that cannot answer it is showing: the Calendar
+  // answers it.
   const params = useKitLaunchParams()
   const { landingApplied } = useCalendarDay()
   useEffect(() => {
     if (params['target'] === undefined || landingApplied.current === params) return
-    const target = parseCalendarTarget(params['target'])
-    if (target?.kind === 'weather') {
-      if (!weatherOffered) return
-      landingApplied.current = params
-      choosePlace(target.placeId)
-      open('weather')
-      return
+    if (parseCalendarTarget(params['target'])?.kind === 'weather') return
+    if (active === 'calendars' || active === 'notify' || active === 'weather') {
+      open('calendar', 'app')
     }
-    if (active === 'calendars' || active === 'notify' || active === 'weather') open('calendar')
-  }, [params, active, open, landingApplied, weatherOffered, choosePlace])
+  }, [params, active, open, landingApplied])
 
   const parts: Readonly<Record<CalendarSectionId, SectionParts>> = {
     calendar: {
@@ -109,6 +106,10 @@ export function CalendarSections(): React.JSX.Element | null {
     <AppSections
       key={stateKey}
       stateKey={stateKey}
+      onChange={(id) => {
+        const pressed = ids.find((section) => section === id)
+        if (pressed !== undefined) notePressed(pressed)
+      }}
       initial={shownSection(initial, ids)}
       sections={ids.map((id) => ({
         id,
