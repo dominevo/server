@@ -52,24 +52,25 @@ const HOMES: ReadonlyMap<string | null, typeof DEMO_HOME> = new Map([
   ['admin', DEMO_ADMIN_HOME],
   ['large', DEMO_LARGE],
   ['styles', DEMO_STYLES],
-  [
-    'complete',
-    completeHome(
-      cardDetails(asked.get('lang') ?? 'en')
-        .map(({ tile }) => tile)
-        .filter(({ authority }) => asked.get('of')?.split(',').includes(`${authority}`) ?? true),
-      asked.get('sizes') === 'start',
-    ),
-  ],
   ['readings', DEMO_READINGS],
   ['rooms', DEMO_ROOMS],
 ])
 
+/** Every device whose whole card has a sample, or those of `of`. */
+const everyWholeCard = (): typeof DEMO_HOME =>
+  completeHome(
+    cardDetails(asked.get('lang') ?? 'en')
+      .map(({ tile }) => tile)
+      .filter(({ authority }) => asked.get('of')?.split(',').includes(`${authority}`) ?? true),
+    asked.get('sizes') === 'start',
+  )
+
 /** Every route loads this file, and the catalogue throws while a widget has no name or sample: built only when asked for. */
-const homeToShow = (): typeof DEMO_HOME =>
-  wanted === 'catalogue'
-    ? catalogueHome(dashboardEntries(catalogue.widgets))
-    : (HOMES.get(wanted) ?? DEMO_HOME)
+function homeToShow(): typeof DEMO_HOME {
+  if (wanted === 'catalogue') return catalogueHome(dashboardEntries(catalogue.widgets))
+  if (wanted === 'complete') return everyWholeCard()
+  return HOMES.get(wanted) ?? DEMO_HOME
+}
 
 async function seed(): Promise<void> {
   if (wanted === 'empty') return
