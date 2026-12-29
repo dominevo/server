@@ -12,6 +12,8 @@ export interface Sample {
 
 /** The light of `scripts/ui/shots/fixtures/dashboards-catalogue.ts`: the one with a whole card. */
 export const CARD_DEVICE = 972
+/** A device that is all a battery, of the same fixtures. */
+export const BATTERY_DEVICE = 255
 
 const of = (...devices: readonly number[]): Sample => ({ devices })
 const set = (config: DashboardWidget['config']): Sample => ({ devices: [], config })
@@ -28,7 +30,11 @@ const BY_KIND: Readonly<Record<string, Sample>> = {
   alarm: of(247),
   'alarm-many-modes': of(248),
   player: of(249),
-  other: of(250),
+  playing: of(261),
+  reading: of(250),
+  battery: of(BATTERY_DEVICE),
+  // A camera without its picture is a tile, and there is nothing to press on it.
+  other: of(259),
 }
 
 const power = (name: string, deviceId: number) => ({

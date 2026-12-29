@@ -7,6 +7,7 @@ import { dashboardEntries } from '../design/catalogue/dashboard-entries.js'
 import { catalogueHome, cataloguePages } from '../design/catalogue/dashboard-home.js'
 import { readDashboardManifest } from '../design/catalogue/dashboard-manifest.js'
 import { sampleOf } from '../design/catalogue/dashboard-samples.js'
+import { CATALOGUE_TILES } from '../design/catalogue/dashboard-tiles.js'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const entries = dashboardEntries(readDashboardManifest(ROOT))
@@ -48,7 +49,9 @@ describe('the dashboard the pictures are taken from (planning#1716)', () => {
   it('shows a device of the kind the entry says', () => {
     for (const { entry, variant } of entries) {
       const [device] = sampleOf(variant)?.devices ?? []
-      const tile = STYLE_TILES.find(({ authority }) => authority === device)
+      const tile =
+        CATALOGUE_TILES.get(device ?? 0) ??
+        STYLE_TILES.find(({ authority }) => authority === device)
       // Drawn otherwise, and still an alarm.
       const kind = variant.kind === 'alarm-many-modes' ? 'alarm' : variant.kind
       if (kind === null || variant.state !== null || !tile) continue

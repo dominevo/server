@@ -27,6 +27,8 @@ export const WIDGET_NAMES: Readonly<Record<string, string>> = {
 export const STYLE_NAMES: Readonly<Record<string, string>> = {
   simple: 'Simple',
   control: 'Control',
+  chart: 'Chart',
+  image: 'Image',
 }
 
 export const KIND_NAMES: Readonly<Record<string, string>> = {
@@ -41,7 +43,10 @@ export const KIND_NAMES: Readonly<Record<string, string>> = {
   alarm: 'Alarm',
   'alarm-many-modes': 'Alarm with more than four modes',
   player: 'Player',
-  other: 'Reading',
+  playing: 'Player this person may only look at',
+  reading: 'Reading',
+  battery: 'Battery',
+  other: 'Device with nothing to command',
 }
 
 export interface LimitCase {
@@ -53,6 +58,13 @@ export interface LimitCase {
   readonly name: string
 }
 
+const styled = (
+  widget: string,
+  style: string,
+  size: string,
+  state: string,
+  name: string,
+): LimitCase => ({ widget, style, size, state, name })
 const control = (size: string, state: string, name: string): LimitCase => ({
   widget: 'device-tile',
   style: 'control',
@@ -81,6 +93,20 @@ export const LIMIT_CASES: readonly LimitCase[] = [
   control('2x1', 'offline', 'Device that does not answer'),
   control('2x2', 'offline-square', 'Device that does not answer, large'),
   control('2x1', 'not-shared', 'Device this person may not see'),
+  styled('device-tile', 'image', '2x3', 'player-off', 'Player that is off'),
+  styled('camera', 'image', '4x2', 'not-shared', 'Camera this person may not see'),
+  styled('sensor-chart', 'chart', '2x2', 'no-value', 'No value'),
+  styled('sensor-chart', 'chart', '4x2', 'gaps', 'A day with a gap'),
+  styled('sensor-chart', 'chart', '4x2', 'nothing-kept', 'Nothing kept of it'),
+  styled('battery', 'chart', '2x2', 'low', 'Nearly empty'),
+  styled('battery', 'chart', '2x2', 'charging', 'Charging from the sun'),
+  styled('battery', 'chart', '2x2', 'no-value', 'No level'),
+  styled('energy', 'chart', '4x2', 'heat-pump', 'With a heat pump and no reading of the grid'),
+  styled('weather', 'chart', '4x2', 'old', 'A forecast of some hours ago'),
+  styled('weather', 'chart', '4x2', 'place-removed', 'Its place was removed'),
+  styled('room', 'control', '4x2', 'offline', 'Nothing in it answers'),
+  styled('room', 'control', '4x2', 'removed', 'The room was removed'),
+  styled('room-lights', 'control', '4x2', 'no-lights', 'A room without lights'),
   plain('camera', '4x2', 'not-shared', 'Camera this person may not see'),
   plain('sensor-chart', '2x2', 'no-value', 'No value'),
   plain('sensor-chart', '4x2', 'gaps', 'A day with a gap'),

@@ -8,6 +8,7 @@ import path from 'node:path'
 import ts from 'typescript'
 import {
   type DrawnStyle,
+  ownSubjectOf,
   type StyleSubject,
   scaleOf,
   stylesOf,
@@ -148,11 +149,14 @@ export const MANY_MODES_KIND = 'alarm-many-modes'
 const FEW_MODES = 4
 const MANY_MODES = 6
 
-/** The kinds a widget with a style can be of; `device-tile` is of any device. */
+/** The kinds of the widgets that are of one sort of device. */
 const KINDS_OF_WIDGET: Readonly<Record<string, readonly string[]>> = {
   'scene-button': ['scene'],
   'media-player': ['player'],
 }
+
+/** What only a widget of its own is of, never the tile of a device (`StyleSubject` says so of each). */
+const NEVER_A_TILE: ReadonlySet<string> = new Set(['camera', 'energy', 'weather', 'room', 'lamps'])
 
 const isSubject = (word: string, subjects: readonly string[]): word is StyleSubject =>
   subjects.includes(word)
@@ -160,21 +164,35 @@ const isSubject = (word: string, subjects: readonly string[]): word is StyleSubj
 const sizesOfScale = (subject: StyleSubject, style: DrawnStyle, modes: number): readonly string[] =>
   (scaleOf(subject, style, modes)?.sizes ?? []).map(({ w, h }) => `${w}x${h}`)
 
-function styledVariants(kinds: readonly string[], subjects: readonly string[]): VariantGroup[] {
+/** What a widget is of whatever its device is, as `sensor-chart` is of a reading; or `null`. */
+const ownKindOf = (widgetId: string): StyleSubject | null =>
+  ownSubjectOf({ id: 'any', source: 'core', widgetId, devices: [], config: {} })
+
+function styledVariants(id: string, subjects: readonly string[]): readonly VariantGroup[] {
+  const own = ownKindOf(id)
+  if (own !== null) {
+    // There is one kind of it: the name of the widget says it.
+    return stylesOf(own).map((style) => ({
+      style,
+      kind: null,
+      sizes: sizesOfScale(own, style, FEW_MODES),
+    }))
+  }
+  const kinds = KINDS_OF_WIDGET[id] ?? subjects.filter((one) => !NEVER_A_TILE.has(one))
   return kinds.flatMap((kind) => {
     if (!isSubject(kind, subjects)) throw new Error(`${STYLES_FILE}: no kind "${kind}"`)
-    const own = stylesOf(kind).map((style) => ({
+    const drawn = stylesOf(kind).map((style) => ({
       style,
       kind,
       sizes: sizesOfScale(kind, style, FEW_MODES),
     }))
-    if (kind !== 'alarm') return own
+    if (kind !== 'alarm') return drawn
     const many = {
       style: 'control',
       kind: MANY_MODES_KIND,
       sizes: sizesOfScale(kind, 'control', MANY_MODES),
     }
-    return [...own, many]
+    return [...drawn, many]
   })
 }
 
@@ -191,9 +209,7 @@ export function readDashboardCode(root: string): readonly DashboardWidgetVariant
     return {
       id,
       placedOnly: placed.has(id),
-      variants: styled.has(id)
-        ? [...styledVariants(KINDS_OF_WIDGET[id] ?? subjects, subjects), plain]
-        : [plain],
+      variants: styled.has(id) ? [...styledVariants(id, subjects), plain] : [plain],
     }
   })
 }

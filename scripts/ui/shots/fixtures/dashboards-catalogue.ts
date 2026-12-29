@@ -1,10 +1,9 @@
 /**
  * What the pictures of the design catalogue need besides `dashboards`: a calendar, what a camera saw,
- * and a light with a whole card. Load it first:
+ * and the devices the demo dashboards do not have. Load it first:
  * `--fixtures dashboards-catalogue,dashboards,hero-switch-light,helpers`.
  */
-import { lampOn } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/tiles'
-import { CARD_DEVICE } from '../../../design/catalogue/dashboard-samples'
+import { CATALOGUE_TILES } from '../../../design/catalogue/dashboard-tiles'
 import dashboardsArea from './dashboards'
 import { defineFixtures } from './_define'
 import { NOW } from './_time'
@@ -49,16 +48,6 @@ interface TilesAnswer {
   readonly tiles: readonly (object | null)[]
 }
 
-/** The light with a whole card, and those the list of the lights that are on names. */
-const LAMPS: ReadonlyMap<number, object> = new Map(
-  [
-    { id: CARD_DEVICE, name: 'Porch lamp' },
-    { id: 143, name: 'Path light' },
-    { id: 141, name: 'Ceiling light' },
-    { id: 111, name: 'Reading lamp' },
-    { id: 142, name: 'Desk lamp' },
-  ].map(({ id, name }) => [id, lampOn(id, name)]),
-)
 const tilesOf = dashboardsArea.handlers['deviceTiles.getTiles']
 
 function getTiles(input: TilesInput): object {
@@ -66,7 +55,7 @@ function getTiles(input: TilesInput): object {
   const answer: TilesAnswer = tilesOf(input)
   return {
     ...answer,
-    tiles: input.deviceIds.map((id, at) => LAMPS.get(id) ?? answer.tiles[at] ?? null),
+    tiles: input.deviceIds.map((id, at) => CATALOGUE_TILES.get(id) ?? answer.tiles[at] ?? null),
   }
 }
 

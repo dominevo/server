@@ -61,9 +61,9 @@ function groupName({ style, kind }: VariantGroup, kinds: number, isStyled: boole
   return kind !== null && kinds > 1 ? `${nameIn(KIND_NAMES, kind)}, ${words.toLowerCase()}` : words
 }
 
-function useOf({ id, placedOnly }: DashboardWidgetVariants, { style }: VariantGroup): Use {
-  // A device is added with a style; one without is from a page made before there were any.
-  return placedOnly || (id === 'device-tile' && style === null) ? 'placed' : 'choose'
+function useOf(placedOnly: boolean, isStyled: boolean, { style }: VariantGroup): Use {
+  // What can have a style is added with one; one without is from a page made before there were any.
+  return placedOnly || (isStyled && style === null) ? 'placed' : 'choose'
 }
 
 function entriesOfWidget(widget: DashboardWidgetVariants): readonly DashboardEntry[] {
@@ -73,7 +73,7 @@ function entriesOfWidget(widget: DashboardWidgetVariants): readonly DashboardEnt
     group.sizes.map((size) =>
       entryOf(
         { widget: widget.id, style: group.style, kind: group.kind, size, state: null },
-        useOf(widget, group),
+        useOf(widget.placedOnly, isStyled, group),
         groupName(group, kinds, isStyled),
         sizeName(size),
       ),
@@ -85,7 +85,7 @@ function entriesOfWidget(widget: DashboardWidgetVariants): readonly DashboardEnt
         { widget: widget.id, style, kind: null, size, state },
         'limit',
         'Limit cases',
-        `${name}, ${sizeName(size)}`,
+        `${name}, ${sizeName(size)}${isStyled && style === null ? ', without a style' : ''}`,
       ),
   )
   return [...drawn, ...limits]

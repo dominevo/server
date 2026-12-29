@@ -56,6 +56,11 @@
           "sizes": ["2x1", "4x1", "2x2", "2x3", "4x2", "4x3"]
         },
         {
+          "style": "chart",
+          "kind": "climate",
+          "sizes": ["2x1", "4x1", "2x2", "4x2", "6x2", "6x3"]
+        },
+        {
           "style": "simple",
           "kind": "lock",
           "sizes": ["1x1", "2x1", "3x1", "4x1"]
@@ -106,6 +111,41 @@
           "sizes": ["2x1", "4x1", "2x2", "4x2"]
         },
         {
+          "style": "image",
+          "kind": "player",
+          "sizes": ["2x2", "2x3", "4x3", "4x4"]
+        },
+        {
+          "style": "simple",
+          "kind": "reading",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "chart",
+          "kind": "reading",
+          "sizes": ["2x1", "4x1", "2x2", "4x2", "6x2", "6x3"]
+        },
+        {
+          "style": "simple",
+          "kind": "battery",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "chart",
+          "kind": "battery",
+          "sizes": ["2x1", "4x1", "2x2"]
+        },
+        {
+          "style": "simple",
+          "kind": "playing",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "image",
+          "kind": "playing",
+          "sizes": ["2x2", "2x3", "4x3", "4x4"]
+        },
+        {
           "style": "simple",
           "kind": "other",
           "sizes": ["1x1", "2x1", "3x1", "4x1"]
@@ -122,6 +162,16 @@
       "placedOnly": false,
       "variants": [
         {
+          "style": "simple",
+          "kind": null,
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "image",
+          "kind": null,
+          "sizes": ["2x1", "2x2", "4x2", "4x3", "6x3"]
+        },
+        {
           "style": null,
           "kind": null,
           "sizes": ["2x1", "4x2", "6x3"]
@@ -132,6 +182,16 @@
       "id": "sensor-chart",
       "placedOnly": false,
       "variants": [
+        {
+          "style": "simple",
+          "kind": null,
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "chart",
+          "kind": null,
+          "sizes": ["2x1", "4x1", "2x2", "4x2", "6x2", "6x3"]
+        },
         {
           "style": null,
           "kind": null,
@@ -168,6 +228,11 @@
           "style": "control",
           "kind": "player",
           "sizes": ["2x1", "4x1", "2x2", "4x2"]
+        },
+        {
+          "style": "image",
+          "kind": "player",
+          "sizes": ["2x2", "2x3", "4x3", "4x4"]
         },
         {
           "style": null,
@@ -258,6 +323,16 @@
       "placedOnly": false,
       "variants": [
         {
+          "style": "simple",
+          "kind": null,
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "chart",
+          "kind": null,
+          "sizes": ["2x1", "4x1", "2x2"]
+        },
+        {
           "style": null,
           "kind": null,
           "sizes": ["2x1", "2x2", "4x2"]
@@ -268,6 +343,16 @@
       "id": "weather",
       "placedOnly": false,
       "variants": [
+        {
+          "style": "simple",
+          "kind": null,
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "chart",
+          "kind": null,
+          "sizes": ["2x2", "4x2", "6x2"]
+        },
         {
           "style": null,
           "kind": null,
@@ -280,6 +365,16 @@
       "placedOnly": false,
       "variants": [
         {
+          "style": "simple",
+          "kind": null,
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "chart",
+          "kind": null,
+          "sizes": ["4x1", "2x2", "4x2", "6x2"]
+        },
+        {
           "style": null,
           "kind": null,
           "sizes": ["4x2", "6x2"]
@@ -291,6 +386,16 @@
       "placedOnly": false,
       "variants": [
         {
+          "style": "simple",
+          "kind": null,
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": null,
+          "sizes": ["4x1", "2x2", "4x2", "6x2"]
+        },
+        {
           "style": null,
           "kind": null,
           "sizes": ["4x2", "6x2"]
@@ -301,6 +406,16 @@
       "id": "room-lights",
       "placedOnly": false,
       "variants": [
+        {
+          "style": "simple",
+          "kind": null,
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "control",
+          "kind": null,
+          "sizes": ["1x1", "2x1", "4x1", "2x2", "4x2", "6x2"]
+        },
         {
           "style": null,
           "kind": null,
