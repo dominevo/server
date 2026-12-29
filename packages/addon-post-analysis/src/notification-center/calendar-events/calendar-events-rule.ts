@@ -18,6 +18,7 @@ import {
   NcRuleTargetSchema,
   NcScheduleSchema,
   NcTargetOverridesSchema,
+  StoredNcTargetOverridesSchema,
   TagIdsFieldSchema,
   TagsFieldSchema,
 } from '@dominevo/types'
@@ -84,6 +85,7 @@ const NcCalendarEventsHandoverSchema = z.object({
 export type NcCalendarEventsHandover = z.infer<typeof NcCalendarEventsHandoverSchema>
 
 export const NcCalendarEventsRuleSchema = NcCalendarEventsRuleInputSchema.extend({
+  targetOverrides: StoredNcTargetOverridesSchema.optional(),
   id: z.string(),
   ownerUserId: z.string().optional(),
   /** Epoch-ms of the schedule window end that was last delivered. */

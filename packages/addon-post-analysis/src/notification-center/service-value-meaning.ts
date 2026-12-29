@@ -120,12 +120,14 @@ function mediaOf(media: NcMediaPolicy, rule: NcRule): Said {
   }
 }
 
-function overrideOf({ template, actions, debugTools, ...rest }: NcTargetOverride): Said {
+function overrideOf({ template, actions, debugTools, opensOn, ...rest }: NcTargetOverride): Said {
   return {
     ...rest,
     template: wordsOf(template),
     ...(actions === false ? { actions } : {}),
     ...(debugTools === true ? { debugTools } : {}),
+    // `null` says something: this one opens as without a choice, whatever the rule says.
+    ...(opensOn !== undefined ? { opensOn: opensOn ?? 'first attachment' } : {}),
   }
 }
 

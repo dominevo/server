@@ -7,6 +7,7 @@ import { z } from 'zod'
 import {
   LocaleSchema,
   StoredKeepInFrontMinSchema,
+  StoredNcTargetOverridesSchema,
   TimelapseRuleSchema,
   NC_AUDIO_DBFS_FLOOR,
   NC_COMMAND_ACTOR_KINDS,
@@ -780,6 +781,7 @@ export const NcTimelapseRuleClearableKeySchema = z.enum([
   'reportClasses',
   'denseCadenceSec',
   'minDwellSec',
+  'opensOn',
 ])
 export type NcTimelapseRuleClearableKey = z.infer<typeof NcTimelapseRuleClearableKeySchema>
 
@@ -873,7 +875,7 @@ export type NcSummaryAi = z.infer<typeof NcSummaryAiSchema>
 /** The fields every shape below shares — declared once. */
 const NcSummaryAuthoredShape = {
   /** Per-target settings keyed by target id; absent = every target follows the rule. */
-  targetOverrides: NcTargetOverridesSchema.optional(),
+  targetOverrides: StoredNcTargetOverridesSchema.optional(),
   /** Operator labels, admin-only; absent keeps the stored ones, `[]` clears. */
   tags: TagsFieldSchema.optional(),
   tagIds: TagIdsFieldSchema.optional(),

@@ -596,6 +596,13 @@ describe('TimelapseScheduler preview caption', () => {
     expect(h.render).toHaveBeenCalledWith(expect.objectContaining({ targetIds: ['zentik'] }))
   })
 
+  it('hands the row what the rule opens on (planning#1715)', async () => {
+    const h = await makeHarness()
+    await seed(h, { opensOn: 'clip' })
+    await h.scheduler.tick()
+    expect(h.enqueue.mock.calls[0]?.[0][0]?.payload.targetSettings).toEqual({ opensOn: 'clip' })
+  })
+
   it('forwards the counts to the outbox row, so the body can name them', async () => {
     const h = await makeHarness({
       render: vi.fn(async () => ({

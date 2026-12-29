@@ -5,6 +5,7 @@ import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { HexColorSchema, NotificationGlyphSchema, FaceImageSchema } from '../notification/face.js'
 import { NotificationCategorySchema } from '../notification/category.js'
 import { NotificationKeepInFrontSchema } from '../notification/keep-in-front.js'
+import { StoredOpensOnSchema } from '../notification/opens-on.js'
 import { NotificationOpenSchema } from '../notification/open-target.js'
 import { CarriedBlocksSchema } from '../schemas/notification-blocks.js'
 import { AlarmArmModeSchema } from './alarm-panel.cap.js'
@@ -405,6 +406,12 @@ export const NotificationSchema = z.object({
    * neither field is set. An app that does not know this one draws no bar.
    */
   reviewCount: z.string().optional(),
+  /**
+   * What the opened notification shows first (planning#1715). Set only for a notifier with an
+   * opened view, the hub's own app, and only when this notification has what it names; absent = its
+   * first attachment. A value this version does not know is no choice, never a refused send.
+   */
+  opensOn: StoredOpensOnSchema,
   /**
    * The content exchange of THIS delivery (planning#1502), `content/<dlv>`: the app that reads it
    * draws the area the notification's addon described, from data frozen when the notification was

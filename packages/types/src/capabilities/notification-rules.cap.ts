@@ -5,6 +5,12 @@ import { AutomationConditionOperatorSchema, DeviceIsLeafSchema } from '../automa
 import { NcTaxonomySchema } from '../catalogs/nc-taxonomy.js'
 import { KeepInFrontMinSchema, StoredKeepInFrontMinSchema } from '../notification/keep-in-front.js'
 import { LockUserMatchSchema } from '../notification/lock-principal-match.js'
+import {
+  NotificationOpensOnSchema,
+  StoredOpensOnSchema,
+  StoredTargetOpensOnSchema,
+  TargetOpensOnSchema,
+} from '../notification/opens-on.js'
 import { type AlarmArmMode, AlarmArmModeSchema, AlarmStateSchema } from './alarm-panel.cap.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { DeviceErrorSeveritySchema } from './error.cap.js'
@@ -1418,6 +1424,8 @@ export type NcRuleTarget = z.infer<typeof NcRuleTargetSchema>
  *    receives: `none`, `image`, `clip` (video) or `gif`. It narrows, never adds:
  *    the rule's media policy decides what exists (#487, operator 2026-11-10).
  *  - `actions: false` — this target gets no action buttons.
+ *  - `opensOn` — what the opened notification shows first for this target; `null` = its first
+ *    attachment, although the rule says something (planning#1715).
  *
  * The same settings apply to EVERY delivery a rule makes — an event, a
  * summary, a timelapse, a calendar digest (D1032).
@@ -1457,12 +1465,26 @@ export const NcTargetOverrideSchema = z.object({
    * A group's flag sits on the group's own target id.
    */
   debugTools: z.boolean().optional(),
+  /**
+   * What the opened notification shows first on this target. Absent = what the rule says; `null` =
+   * its first attachment, as when nobody chose. `debug` needs `debugTools` on the same target.
+   */
+  opensOn: TargetOpensOnSchema,
 })
 export type NcTargetOverride = z.infer<typeof NcTargetOverrideSchema>
 
 /** Per-target settings keyed by target id (#487). */
 export const NcTargetOverridesSchema = z.record(z.string(), NcTargetOverrideSchema)
 export type NcTargetOverrides = z.infer<typeof NcTargetOverridesSchema>
+
+/**
+ * The same map as a STORED rule is read: an `opensOn` this version does not know is no choice, so
+ * one word written by a later version never costs the whole rule.
+ */
+export const StoredNcTargetOverridesSchema = z.record(
+  z.string(),
+  NcTargetOverrideSchema.extend({ opensOn: StoredTargetOpensOnSchema }),
+)
 
 /**
  * WHAT THE NOTIFICATION'S PICTURE IS (D897, D1249) — the ONE picture choice of a rule.
@@ -1939,6 +1961,12 @@ export const NcRuleInputSchema = z.object({
    */
   keepInFrontMin: KeepInFrontMinSchema.optional(),
   /**
+   * What the opened notification shows first (planning#1715): the camera `live`, its `clip` (or
+   * GIF), or the `debug` tools; per-target overridable. Absent = its first attachment. Sent only to
+   * a notifier with an opened view and only when the notification has what it names.
+   */
+  opensOn: NotificationOpensOnSchema.optional(),
+  /**
    * An ALERT notification (`alert-critical`, `alert-error`, device attention)
    * carries the alert's own action — an open-URL button and, for an `invoke`
    * action, a token-authed button that runs it. Absent and `true` mean ON;
@@ -2069,6 +2097,7 @@ export const NC_RULE_CLEARABLE_KEYS = [
   'confirm',
   'groupingSec',
   'replaces',
+  'opensOn',
   // The retired keys, spelled out (not spread) so the viewer-mirror guard can read the
   // list as literals; the grouping spec pins that this tail EQUALS NC_RULE_RETIRED_CLEAR_KEYS.
   'waitForEnhancement',
@@ -2087,6 +2116,8 @@ export type NcRuleUpdateInput = z.infer<typeof NcRuleUpdateInputSchema>
 /** A persisted rule. */
 export const NcRuleSchema = NcRuleInputSchema.extend({
   keepInFrontMin: StoredKeepInFrontMinSchema,
+  opensOn: StoredOpensOnSchema,
+  targetOverrides: StoredNcTargetOverridesSchema.optional(),
   id: z.string(),
   /** userId of the admin who created the rule (server-stamped caller). */
   createdBy: z.string(),

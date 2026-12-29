@@ -14,6 +14,7 @@ import {
   NcRuleTargetSchema,
   NcScheduleSchema,
   NcTargetOverridesSchema,
+  StoredNcTargetOverridesSchema,
   RuleDeliverySchema,
   StoredRuleDeliverySchema,
   TagIdsFieldSchema,
@@ -80,6 +81,7 @@ export type NcDeviceReportRuleInput = z.infer<typeof NcDeviceReportRuleInputSche
 
 export const NcDeviceReportRuleSchema = NcDeviceReportRuleInputSchema.extend({
   delivery: StoredRuleDeliverySchema,
+  targetOverrides: StoredNcTargetOverridesSchema.optional(),
   id: z.string(),
   ownerUserId: z.string().optional(),
   /** Epoch-ms of the schedule window end that was last delivered. */

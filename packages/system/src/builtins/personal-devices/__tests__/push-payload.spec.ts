@@ -489,6 +489,24 @@ describe('buildRelayPush', () => {
     expect(openEnvelope(built.payload.e, key.privateKey)[field]).toBe('review/dlv_abc')
   })
 
+  it('what it opens on is sealed in the push, kept until the last step, and absent when unsaid (planning#1715)', async () => {
+    const said = notification({ title: 'Gate', body: 'b'.repeat(20_000), opensOn: 'clip' })
+    const steps = shrinkingSteps(said)
+    for (const entry of steps.slice(0, -1)) expect(entry.plain.opensOn).toBe('clip')
+    expect(steps.at(-1)?.plain).not.toHaveProperty('opensOn')
+    expect(steps.at(-1)?.dropped).toContain('what it opens on')
+    const built = await buildRelayPush({
+      notification: said,
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    expect(JSON.stringify(built.payload)).not.toContain('opensOn')
+    expect(openEnvelope(built.payload.e, key.privateKey).opensOn).toBe('clip')
+    for (const entry of shrinkingSteps(notification({ body: 'b' })))
+      expect(entry.plain).not.toHaveProperty('opensOn')
+  })
+
   it('the content exchange is sealed in the push and kept until the very last shrink step (planning#1502)', async () => {
     const small = await buildRelayPush({
       notification: notification({ title: 'Reminder', body: 'Soon', content: 'content/dlv_abc' }),

@@ -5,6 +5,7 @@ import {
   type NotificationFace,
   type NotificationGlyph,
   type NotificationOpen,
+  type NotificationOpensOn,
   type FaceImage,
   faceImagePushRef,
   isDeliveryRef,
@@ -156,6 +157,8 @@ interface PlainPayload {
   readonly review?: string
   /** That path INSTEAD of `review`, for a review with no frame or no box; kept as long. */
   readonly reviewCount?: string
+  /** What the opened notification shows first; absent = its first attachment. Kept as long as `review`. */
+  readonly opensOn?: NotificationOpensOn
   /** The hub path of the content exchange (`content/<delivery>`); kept until the last shrink step. */
   readonly content?: string
   /**
@@ -422,6 +425,8 @@ export function shrinkingSteps(
     mediaList?: boolean
     /** The review exchange path: kept by every step but the last, which has nothing left to give. */
     review?: boolean
+    /** What the opened notification shows first: kept by every step but the last. */
+    opensOn?: boolean
     /** The content exchange path: kept by every step but the last, like the review path. */
     content?: boolean
   }): PlainPayload => ({
@@ -449,6 +454,9 @@ export function shrinkingSteps(
     ...(parts.review === false || notification.reviewCount === undefined
       ? {}
       : { reviewCount: notification.reviewCount }),
+    ...(parts.opensOn === false || notification.opensOn === undefined
+      ? {}
+      : { opensOn: notification.opensOn }),
     ...(parts.content === false || notification.content === undefined
       ? {}
       : {
@@ -591,6 +599,7 @@ export function shrinkingSteps(
         'push meta',
         'media list',
         'review exchange',
+        'what it opens on',
         'content exchange',
       ],
       make({
@@ -602,6 +611,7 @@ export function shrinkingSteps(
         meta: false,
         mediaList: false,
         review: false,
+        opensOn: false,
         content: false,
       }),
     ),

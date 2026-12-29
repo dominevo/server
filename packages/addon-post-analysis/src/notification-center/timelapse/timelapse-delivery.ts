@@ -29,6 +29,7 @@ import type {
   IScopedLogger,
   NcRuleTarget,
   NcTargetOverrides,
+  NotificationOpensOn,
   TimeSite,
   TimelapseTemplate,
 } from '@dominevo/types'
@@ -101,6 +102,8 @@ export interface TimelapseDeliveryInput {
   readonly priority: number
   /** Keep it in front on a phone for so long (planning#1636); absent or 0 = no. */
   readonly keepInFrontMin?: number
+  /** What the opened notification shows first (planning#1715); absent = its first attachment. */
+  readonly opensOn?: NotificationOpensOn
   /** Per-target settings (D1032); `logger` names a target skipped by its own schedule. */
   readonly targetOverrides?: NcTargetOverrides
   readonly logger: IScopedLogger
@@ -330,6 +333,7 @@ export function buildTimelapseOutboxInputs(
     id: input.ruleId,
     name: input.ruleName,
     priority: input.priority,
+    opensOn: input.opensOn,
     targetOverrides: input.targetOverrides,
   }
   const recordId = timelapseRecordId(input.deviceId, input.window.endMs)

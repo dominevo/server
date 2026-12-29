@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A remote button saved with "Run for" is a "Turn on" with a time.
 - A light held until an area is empty always goes off again, whatever moment its timer ran out
 - An "until the area is empty" light whose second "on" failed, or was reported late, always goes off when the area is empty
+- A notification rule can say what the opened notification shows first (opensOn: live, clip or debug), with an override per destination
 
 ## [0.1.177] - 2026-12-28
 

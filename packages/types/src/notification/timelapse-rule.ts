@@ -27,9 +27,11 @@ import {
   NcRuleTargetSchema,
   NcScheduleSchema,
   NcTargetOverridesSchema,
+  StoredNcTargetOverridesSchema,
 } from '../capabilities/notification-rules.cap.js'
 import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
 import { KeepInFrontMinSchema, StoredKeepInFrontMinSchema } from './keep-in-front.js'
+import { NotificationOpensOnSchema, StoredOpensOnSchema } from './opens-on.js'
 
 /** `{{var}}` templating over camera/rule/time — same vocabulary as `NcRule`. */
 export const TimelapseTemplateSchema = z.object({
@@ -209,6 +211,8 @@ export const TimelapseRuleInputSchema = z.object({
   priority: PriorityField.default(3),
   /** Keep it in front on a phone for this many minutes; absent = the default (`defaultDelivery`). */
   keepInFrontMin: KeepInFrontMinSchema.optional(),
+  /** What the opened notification shows first; absent = its first attachment (planning#1715). */
+  opensOn: NotificationOpensOnSchema.optional(),
   /** Per-target settings keyed by target id (D1032) — absent = every target follows the rule. */
   /** Operator labels (D1054) — optional and NEVER defaulted: an absent key leaves the stored tags alone; `[]` clears them. Admin-only. */
   tags: TagsFieldSchema.optional(),
@@ -259,6 +263,8 @@ export const TimelapseRulePatchSchema = z.object({
   reportClasses: ReportClassesField.optional(),
   priority: PriorityField.optional(),
   keepInFrontMin: KeepInFrontMinSchema.optional(),
+  /** What the opened notification shows first; absent = its first attachment (planning#1715). */
+  opensOn: NotificationOpensOnSchema.optional(),
   /** Per-target settings keyed by target id (D1032) — absent = every target follows the rule. */
   /** Absent = keep the stored tags; `[]` clears them (D1054). Never defaulted. */
   tags: TagsFieldSchema.optional(),
@@ -271,6 +277,8 @@ export type TimelapseRulePatch = z.infer<typeof TimelapseRulePatchSchema>
 /** A persisted timelapse rule. */
 export const TimelapseRuleSchema = TimelapseRuleInputSchema.extend({
   keepInFrontMin: StoredKeepInFrontMinSchema,
+  opensOn: StoredOpensOnSchema,
+  targetOverrides: StoredNcTargetOverridesSchema.optional(),
   id: z.string(),
   /**
    * Ownership/visibility key. Absent = admin/global rule (visible to all).

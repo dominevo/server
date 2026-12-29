@@ -24,6 +24,7 @@ export const TIMELAPSE_RULE_CLEARABLE_KEYS = [
   'reportClasses',
   'denseCadenceSec',
   'minDwellSec',
+  'opensOn',
 ] as const
 
 export const TimelapseRuleClearableKeySchema = z.enum(TIMELAPSE_RULE_CLEARABLE_KEYS)

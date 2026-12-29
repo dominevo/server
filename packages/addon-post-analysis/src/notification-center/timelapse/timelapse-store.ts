@@ -74,7 +74,8 @@ function withoutCleared(
   rule: TimelapseRule,
   clear: ReadonlySet<TimelapseRuleClearableKey>,
 ): TimelapseRule {
-  const { template, previewText, reportClasses, denseCadenceSec, minDwellSec, ...rest } = rule
+  const { template, previewText, reportClasses, denseCadenceSec, minDwellSec, opensOn, ...rest } =
+    rule
   return {
     ...rest,
     ...(template !== undefined && !clear.has('template') ? { template } : {}),
@@ -82,6 +83,7 @@ function withoutCleared(
     ...(reportClasses !== undefined && !clear.has('reportClasses') ? { reportClasses } : {}),
     ...(denseCadenceSec !== undefined && !clear.has('denseCadenceSec') ? { denseCadenceSec } : {}),
     ...(minDwellSec !== undefined && !clear.has('minDwellSec') ? { minDwellSec } : {}),
+    ...(opensOn !== undefined && !clear.has('opensOn') ? { opensOn } : {}),
   }
 }
 

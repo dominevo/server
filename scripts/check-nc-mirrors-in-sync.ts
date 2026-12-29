@@ -87,6 +87,8 @@ const KEY_LISTS: readonly KeyListPair[] = [
       path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcTimelapseRuleClearableKeySchema = z.enum(',
     },
+    // planning#1715: the phone's editor row lands on its own train.
+    aheadOfViewer: ['opensOn'],
   },
   {
     label: 'digest clearable keys',
@@ -109,6 +111,8 @@ const KEY_LISTS: readonly KeyListPair[] = [
       path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcRuleClearableKeySchema = z.enum(',
     },
+    // planning#1715: the phone's editor row lands on its own train.
+    aheadOfViewer: ['opensOn'],
   },
   {
     label: 'rule kinds',
@@ -236,6 +240,8 @@ const SCHEMA_KEYS: readonly SchemaKeysPair[] = [
       path: 'viewer/src/data/notification-center.ts',
       marker: 'export const NcRuleInputSchema = z.object(',
     },
+    // planning#1715: the phone's editor row lands on its own train.
+    aheadOfViewer: ['opensOn'],
   },
 ]
 

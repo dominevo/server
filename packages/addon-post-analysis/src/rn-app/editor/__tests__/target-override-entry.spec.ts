@@ -23,6 +23,15 @@ describe('nextTargetOverrideEntry', () => {
     ).toEqual({ debugTools: true })
   })
 
+  it('keeps what the notifier opens on, the way back to no choice included', () => {
+    expect(
+      nextTargetOverrideEntry({ attachment: 'clip', opensOn: 'live' }, { attachment: 'image' }),
+    ).toEqual({ attachment: 'image', opensOn: 'live' })
+    expect(
+      nextTargetOverrideEntry({ attachment: 'clip', opensOn: null }, { attachment: undefined }),
+    ).toEqual({ opensOn: null })
+  })
+
   it('is gone when nothing is overridden any more', () => {
     expect(
       nextTargetOverrideEntry({ attachment: 'clip' }, { attachment: undefined }),

@@ -4699,9 +4699,33 @@ Notification tab, the rule-level fields are the union of what the selected
 targets deliver. Under a field, a hint names the targets that drop it. A
 target whose kind the catalog did not describe narrows nothing.
 
-**Not covered yet.** Summary, timelapse and calendar-event producers ignore
-the overrides. The viewer does not mirror the map yet (`aheadOfViewer` in the
-NC mirrors guard).
+#### What the opened notification shows first (planning#1715)
+
+An event rule or a timelapse rule may carry `opensOn`: `live` (the camera live),
+`clip` (its clip or GIF) or `debug` (the debug tools). Absent, the notification
+opens on its first attachment. That has no word of its own: nothing stores or
+sends one.
+
+- **One target may say otherwise**: `targetOverrides[targetId].opensOn` takes the
+  same values. Absent follows the rule; `null` opens on the first attachment
+  although the rule says something. The rule's own choice is taken off with
+  `clear: ['opensOn']`.
+- **Frozen, then judged at send.** `target-settings.ts` freezes the choice of each
+  target on the row (`targetSettings.opensOn`), and `debug` only for a target with
+  `debugTools`. `opens-on-field.ts` sends it only when this notification has what
+  it names: `live` a camera (never a summary, which is only filed under the first
+  of several), `clip` a video or a GIF among what the target is handed, `debug` a
+  review path. Otherwise the field is left out and the `notification delivered`
+  line says `opensOnDropped`. It is never an error, nothing waits for it, and no
+  camera is read or woken: live connects when the person opens the notification.
+- **Only the hub's own app gets it** (`Notification.opensOn`, then `opensOn` in the
+  encrypted push payload, kept until the last shrink step). A group hands it to its
+  app members alone, and `clip` only to one whose own list has a clip.
+- **Unknown values.** What a person saves is judged strictly. A stored or sent value
+  this version does not know reads as absent, so the rule keeps firing.
+- **Saving.** An editor that does not show the field keeps it. A summary, a calendar
+  rule and a device report have no `opensOn` of their own; a target's override on
+  one of them goes through the same judgement at send.
 
 ## Occupancy and timelapse both fire
 

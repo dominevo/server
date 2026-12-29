@@ -45,6 +45,7 @@ import {
   NcRuleTargetSchema,
   NcScheduleSchema,
   NcTargetOverridesSchema,
+  StoredNcTargetOverridesSchema,
   StoredKeepInFrontMinSchema,
   TagIdsFieldSchema,
   TagsFieldSchema,
@@ -332,6 +333,7 @@ export type NcSummaryRulePatch = z.infer<typeof NcSummaryRulePatchSchema>
  */
 export const NcSummaryRuleSchema = NcSummaryRuleInputSchema.extend({
   keepInFrontMin: StoredKeepInFrontMinSchema,
+  targetOverrides: StoredNcTargetOverridesSchema.optional(),
   id: z.string(),
   ownerUserId: z.string().optional(),
   /** Epoch-ms of the END of the last window successfully delivered. */

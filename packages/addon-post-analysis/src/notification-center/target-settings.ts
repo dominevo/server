@@ -23,9 +23,11 @@ import type {
   NcTargetAttachment,
   NcTargetOverride,
   NcTargetOverrides,
+  NotificationOpensOn,
 } from '@dominevo/types'
 import {
   modesOnlySite,
+  opensOnFor,
   scheduleNamesUnreadModes,
   type IScopedLogger,
   type TimeSite,
@@ -37,12 +39,14 @@ export interface TargetSettingsRule {
   readonly id: string
   readonly name: string
   readonly priority: number
+  /** What the opened notification shows first, for every target that does not say otherwise. */
+  readonly opensOn?: NotificationOpensOn | undefined
   readonly targetOverrides?: NcTargetOverrides | undefined
 }
 
 /**
  * The settings the dispatcher applies at send, frozen on the outbox row. Only
- * the keys the target set are present, so an ordinary row carries none.
+ * the keys the target set are present, so an ordinary row carries none; `opensOn` may be the rule's.
  */
 export interface NcOutboxTargetSettings {
   readonly attachment?: NcTargetAttachment
@@ -50,6 +54,11 @@ export interface NcOutboxTargetSettings {
   readonly actions?: false
   /** `true` = the target gets the correction tools: one boxed still, and a review set for an app (planning#1499). */
   readonly debugTools?: true
+  /**
+   * What the opened notification shows first (planning#1715): the target's choice, else the
+   * rule's. Sent only when the notification has what it names (`opens-on-field.ts`).
+   */
+  readonly opensOn?: NotificationOpensOn
 }
 
 /** The per-target values a row builder freezes. */
@@ -92,12 +101,18 @@ export function targetsInSchedule<T extends Pick<NcRuleTarget, 'targetId'>>(
   })
 }
 
-function settingsOf(override: NcTargetOverride | undefined): NcOutboxTargetSettings | undefined {
-  if (override === undefined) return undefined
+function settingsOf(
+  rule: TargetSettingsRule,
+  override: NcTargetOverride | undefined,
+): NcOutboxTargetSettings | undefined {
+  const opensOn = opensOnFor(rule.opensOn, override)
+  // The debug tools open only where they are on; the rule alone does not switch them on.
+  const isOffered = opensOn !== 'debug' || override?.debugTools === true
   const settings: NcOutboxTargetSettings = {
-    ...(override.attachment !== undefined ? { attachment: override.attachment } : {}),
-    ...(override.actions === false ? { actions: false } : {}),
-    ...(override.debugTools === true ? { debugTools: true } : {}),
+    ...(override?.attachment !== undefined ? { attachment: override.attachment } : {}),
+    ...(override?.actions === false ? { actions: false } : {}),
+    ...(override?.debugTools === true ? { debugTools: true } : {}),
+    ...(opensOn !== undefined && isOffered ? { opensOn } : {}),
   }
   return Object.keys(settings).length > 0 ? settings : undefined
 }
@@ -126,7 +141,7 @@ export function targetDelivery(
 ): NcTargetDelivery {
   const override = rule.targetOverrides?.[target.targetId]
   const texts = override?.template
-  const settings = settingsOf(override)
+  const settings = settingsOf(rule, override)
   if (override?.priority === undefined) {
     return {
       priority: faultTierPriority(rule.priority, faultTier),

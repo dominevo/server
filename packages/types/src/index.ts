@@ -2960,6 +2960,13 @@ export {
   StoredKeepInFrontMinSchema,
   StoredRuleDeliverySchema,
 } from './notification/keep-in-front.js'
+export {
+  NOTIFICATION_OPENS_ON,
+  NotificationOpensOnSchema,
+  opensOnFor,
+  StoredOpensOnSchema,
+} from './notification/opens-on.js'
+export type { NotificationOpensOn, TargetOpensOn } from './notification/opens-on.js'
 export type {
   KeepInFrontField,
   KeepInFrontMin,

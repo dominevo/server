@@ -16,6 +16,8 @@ export function nextTargetOverrideEntry(
     ...(merged.priority !== undefined ? { priority: merged.priority } : {}),
     ...(merged.actions !== undefined ? { actions: merged.actions } : {}),
     ...(merged.debugTools !== undefined ? { debugTools: merged.debugTools } : {}),
+    // `null` is a choice (open as without one), so only an absent key is dropped.
+    ...(merged.opensOn !== undefined ? { opensOn: merged.opensOn } : {}),
   }
   return Object.keys(clean).length === 0 ? undefined : clean
 }

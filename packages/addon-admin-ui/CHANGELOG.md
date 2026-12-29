@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The header of a step says when a "Turn on" goes off again, and a notification button no longer offers a time it cannot keep.
 - The rule editor shows which commands a rule speaks about, and saving a rule no longer drops its command or addon event filters
 - Saving a notification rule keeps "only known faces" and "any readable plate"; before, the rule was silently widened to everybody and every vehicle
+- Saving or duplicating a rule keeps what its notifications open on, for the rule and for each destination
 
 ## [0.1.205] - 2026-12-28
 

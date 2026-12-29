@@ -202,7 +202,7 @@ export function scheduleHasWindows(schedule: NcSchedule | undefined): boolean {
  * without them reverted the phone's choice on every admin save (final review
  * I5).
  */
-export type NcRulePreserved = Pick<NcRule, 'confirm'> & {
+export type NcRulePreserved = Pick<NcRule, 'confirm' | 'opensOn'> & {
   readonly media?: NcPreservedMedia
 }
 
@@ -235,6 +235,7 @@ export function rulePreservedFields(rule: NcRule): NcRulePreserved {
   const media = preservedMedia(rule.media)
   return {
     ...(rule.confirm !== undefined ? { confirm: rule.confirm } : {}),
+    ...(rule.opensOn !== undefined ? { opensOn: rule.opensOn } : {}),
     ...(media !== undefined ? { media } : {}),
   }
 }
@@ -433,6 +434,7 @@ export function buildRuleInput(
     // Not authored here, carried verbatim: on an edit the merge would keep
     // them anyway, but a DUPLICATE is a create and would lose them.
     ...(preserve?.confirm !== undefined ? { confirm: preserve.confirm } : {}),
+    ...(preserve?.opensOn !== undefined ? { opensOn: preserve.opensOn } : {}),
     // OMITTED when empty, never `{}` — an empty object is not a meaningful
     // actions value. An edit that empties the actions removes them through
     // `clear`: `buildRuleClears` names `actions` whenever this key is absent.

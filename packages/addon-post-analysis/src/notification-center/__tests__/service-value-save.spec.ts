@@ -114,6 +114,14 @@ const RULES: readonly (readonly [string, Over])[] = [
   ['with actions', { actions: { onTrigger: ['a1'], onActivation: [], buttons: [] } }],
   ['that waits a moment', { groupWithinSec: 4, keepInFrontMin: 1 }],
   [
+    'that says what it opens on, and otherwise for one phone',
+    {
+      opensOn: 'live',
+      targets: [{ targetId: 't1' }, { targetId: 't2' }],
+      targetOverrides: { t1: { opensOn: null }, t2: { opensOn: 'clip', attachment: 'clip' } },
+    },
+  ],
+  [
     'that asks a model first',
     {
       confirm: {
@@ -151,6 +159,9 @@ describe('a personal rule with a service condition, saved by another administrat
     ['the footage', { media: { gif: true } }],
     ['the wait', { groupWithinSec: 3 }],
     ['what stays in front', { keepInFrontMin: 5 }],
+    ['what it opens on', { opensOn: 'live' }],
+    ['what it opens on for one phone', { targetOverrides: { t1: { opensOn: 'clip' } } }],
+    ['the way back for one phone', { targetOverrides: { t1: { opensOn: null } } }],
     ['no snooze buttons', { snoozeOptions: [] }],
     ['a silence for all', { snoozeAllowGlobal: true }],
     [
@@ -176,6 +187,42 @@ describe('a personal rule with a service condition, saved by another administrat
     await expect(opened.provider.updateRule(update)).rejects.toThrow(/only the owner/)
     expect(opened.made.ruleStore.get(rule.id)).toEqual(rule)
     await opened.viewer['nc.updateRule']({ ruleId: rule.id, patch }, { ...ANNA, isAdmin: true })
+  })
+
+  it.each(BOTH)('%s keeps what the rule and each phone open on', async (editor) => {
+    const over: Over = {
+      opensOn: 'live',
+      targets: [{ targetId: 't1' }, { targetId: 't2' }],
+      targetOverrides: { t1: { opensOn: null }, t2: { opensOn: 'clip' } },
+    }
+    const saved = await save(editor, over, { name: 'renamed' })
+    expect(saved.opensOn).toBe('live')
+    expect(saved.targetOverrides).toEqual({ t1: { opensOn: null }, t2: { opensOn: 'clip' } })
+  })
+
+  it('a patch of one field keeps the choice and the conditions, and `clear` takes it off', async () => {
+    const targetOverrides = { t1: { opensOn: null } }
+    const { rule } = await opened.provider.createRule({
+      caller: ANNA,
+      rule: ruleInput(HIGH, { opensOn: 'live', targetOverrides }),
+    })
+    const update = { caller: ROOT, ruleId: rule.id }
+    const one = await opened.provider.updateRule({ ...update, patch: { priority: 5 }, clear: [] })
+    expect(one.rule).toMatchObject({ opensOn: 'live', targetOverrides })
+    expect(one.rule.conditions).toEqual(rule.conditions)
+    const off = await opened.provider.updateRule({ ...update, patch: {}, clear: ['opensOn'] })
+    expect(off.rule).not.toHaveProperty('opensOn')
+    expect(off.rule.conditions).toEqual(rule.conditions)
+  })
+
+  it('the admin UI keeps what a duplicated rule opens on', async () => {
+    const { rule } = await opened.viewer['nc.createRule'](
+      { rule: ruleInput(COVE, { opensOn: 'clip' }) },
+      ANNA,
+    )
+    const { catalog } = await opened.provider.getConditionCatalog({})
+    const copy = buildRuleInput(ruleToForm(rule), rulePreservedFields(rule), catalog)
+    expect(copy.opensOn).toBe('clip')
   })
 
   it('another kind of footage beside the one it has is refused', async () => {

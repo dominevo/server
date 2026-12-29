@@ -53,6 +53,7 @@ import {
   vocabTextFor,
   decideOpenTarget,
   type NotificationOpen,
+  type NotificationOpensOn,
   type NotificationKeepInFront,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
@@ -74,6 +75,7 @@ import {
   type ReviewZoneInput,
 } from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
+import { opensOnField } from './opens-on-field.js'
 import { reviewFieldOf } from './review-plane.js'
 import { bodyOverContent, systemBodyKey, systemTitleKey } from './body-over-content.js'
 import { freezeNotificationContent, type NcContentSetPort } from './content-freeze.js'
@@ -478,6 +480,8 @@ export interface NcNotificationInput {
   readonly review?: string
   /** The same path INSTEAD of `review`, when the set has no frame or no box (planning#1650). */
   readonly reviewCount?: string
+  /** What the opened notification shows first (planning#1715): set only when it has what it names. */
+  readonly opensOn?: NotificationOpensOn
   /** The content exchange of this delivery, `content/<dlv>`: set only when content was frozen for it. */
   readonly content?: string
   /** What a phone that draws the content shows while the notification is closed (planning#1607). */
@@ -1669,6 +1673,24 @@ export class NcDispatcher {
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
       // Only a delivery that froze a set names the bar; a frozen set is awaited, never re-built.
       const reviewed = frozen === undefined ? undefined : await frozen
+      const reviewPath =
+        reviewed === undefined || deliveryRef === undefined
+          ? {}
+          : reviewFieldOf(reviewed, deliveryRef)
+      // Only the hub's own app has an opened view: reached directly, or by a group, which hands the
+      // field to its phones alone.
+      const opens =
+        isOwnApp(target) || target.memberIds !== undefined
+          ? opensOnField({
+              entry,
+              isCamera: (id) => this.deps.deviceIdentity?.(id)?.isCamera,
+              attachments:
+                target.memberIds === undefined
+                  ? (named.attachments ?? [])
+                  : Object.values(named.memberAttachments ?? {}).flat(),
+              hasReview: Object.keys(reviewPath).length > 0,
+            })
+          : {}
       const withContent = frozenContent !== undefined && (await frozenContent) !== undefined
       // A retry of a group send names the members to send again; the others were handled before.
       const earlier = entry.payload.memberRetry
@@ -1681,9 +1703,8 @@ export class NcDispatcher {
         notification: {
           ...named,
           ...(deliveryRef === undefined ? {} : { deliveryRef }),
-          ...(reviewed === undefined || deliveryRef === undefined
-            ? {}
-            : reviewFieldOf(reviewed, deliveryRef)),
+          ...reviewPath,
+          ...opens,
           ...(withContent && deliveryRef !== undefined
             ? { content: contentPathOf(deliveryRef) }
             : {}),
@@ -1756,6 +1777,10 @@ export class NcDispatcher {
             ? { tapDropped: true }
             : {}),
           ...(deliverable.titleFromBody ? { titleFromBody: true } : {}),
+          // What the person asked to open on, when this notification or notifier has no such view.
+          ...(entry.payload.targetSettings?.opensOn !== undefined && opens.opensOn === undefined
+            ? { opensOnDropped: entry.payload.targetSettings.opensOn }
+            : {}),
           // What this target's own settings (D1032) took out of the send.
           ...(deliverable.narrowed.length > 0 ? { narrowedByTarget: deliverable.narrowed } : {}),
           // The gate's verdict rides out WITH the delivery, counters included:

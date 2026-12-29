@@ -171,6 +171,20 @@ describe('nc.upsertTimelapseRule', () => {
     expect(renamed.rule.previewText).toBe('Timelapse {{device}}')
   })
 
+  it('keeps what the timelapse opens on through a patch that does not name it, until cleared', async () => {
+    const upsert = ctx.handlers['nc.upsertTimelapseRule']
+    const targetOverrides = { 't-own': { opensOn: null } }
+    const { rule } = await upsert(
+      { rule: input({ deviceIds: [101], opensOn: 'live', targetOverrides }) },
+      USER,
+    )
+    const renamed = await upsert({ ruleId: rule.id, patch: { name: 'renamed' } }, USER)
+    expect(renamed.rule).toMatchObject({ name: 'renamed', opensOn: 'live', targetOverrides })
+    const cleared = await upsert({ ruleId: rule.id, patch: {}, clear: ['opensOn'] }, USER)
+    expect(cleared.rule).not.toHaveProperty('opensOn')
+    expect(cleared.rule.targetOverrides).toEqual(targetOverrides)
+  })
+
   describe('clear — removing an optional field on edit', () => {
     it('removes the keys it names and keeps the rest', async () => {
       const created = await ctx.handlers['nc.upsertTimelapseRule'](

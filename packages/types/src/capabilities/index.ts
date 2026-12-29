@@ -1861,6 +1861,7 @@ export {
   NC_TEMPLATE_TITLE_MAX_CHARS,
   type NcTargetOverrides,
   NcTargetOverridesSchema,
+  StoredNcTargetOverridesSchema,
   type NcRuleUpdateInput,
   NcRuleUpdateInputSchema,
   NC_WHEN_UNKNOWN_DEFAULT,

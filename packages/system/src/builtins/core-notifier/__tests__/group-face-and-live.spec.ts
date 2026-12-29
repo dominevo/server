@@ -221,6 +221,36 @@ describe('group face and member live view', () => {
     }
   })
 
+  it('what it opens on reaches only a member the hub registered a delivery for (planning#1715)', async () => {
+    const { 'phone-b': _b, ...onlyA } = NOTIFICATION.memberAttachments ?? {}
+    const still = [{ mediaType: 'image' as const, url: '/debug.jpg' }]
+    const sent = await run(famiglia.config, {
+      notification: {
+        ...NOTIFICATION,
+        opensOn: 'live',
+        memberAttachments: { ...onlyA, chat: still },
+      },
+    })
+    const of = (id: string) => sent.find((s) => s.targetId === id)?.notification
+    expect(of('phone-a')?.opensOn).toBe('live')
+    expect(of('phone-b')).not.toHaveProperty('opensOn')
+    expect(of('chat')).not.toHaveProperty('opensOn')
+  })
+
+  it('a clip to open on reaches only a phone that was given one', async () => {
+    const clip = [{ mediaType: 'video' as const, url: '/clip.mp4' }]
+    const sent = await run(famiglia.config, {
+      notification: {
+        ...NOTIFICATION,
+        opensOn: 'clip',
+        memberAttachments: { ...NOTIFICATION.memberAttachments, 'phone-b': clip },
+      },
+    })
+    const of = (id: string) => sent.find((s) => s.targetId === id)?.notification
+    expect(of('phone-a')).not.toHaveProperty('opensOn')
+    expect(of('phone-b')?.opensOn).toBe('clip')
+  })
+
   it('the content path reaches only a member the hub registered a delivery for (planning#1502)', async () => {
     const { 'phone-b': _b, ...onlyA } = NOTIFICATION.memberAttachments ?? {}
     const sent = await run(famiglia.config, {

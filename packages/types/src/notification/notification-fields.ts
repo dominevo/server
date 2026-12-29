@@ -170,6 +170,8 @@ export function sanitizeTargetOverride(
     ...(attachment !== undefined ? { attachment } : {}),
     ...(noButtons ? { actions: false } : {}),
     ...(has('attachments') && override.debugTools === true ? { debugTools: true } : {}),
+    // `null` is a choice too: this target opens as it would had the rule said nothing.
+    ...(has('attachments') && override.opensOn !== undefined ? { opensOn: override.opensOn } : {}),
   }
   return Object.keys(next).length > 0 ? next : undefined
 }

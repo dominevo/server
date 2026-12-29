@@ -161,9 +161,10 @@ const CANNED: Notification = {
  * group's when the member has an entry, the map itself never forwarded, and the group's face on it
  * only when the member's kind shows a sender face (`caps.senderFace`) and the group has a look (a
  * glyph or an image). The group's id always rides in `metadata.groupId`, look or not: it is the
- * scope a recipient mutes. The review path and the content path ride only to an APP member with an
- * entry of its own: that entry exists exactly when the hub registered the delivery for that member's
- * owner. A member of another kind can have an entry too (its debug still), and opens no path.
+ * scope a recipient mutes. The review path, the content path and `opensOn` ride only to an APP
+ * member with an entry of its own: that entry exists exactly when the hub registered the delivery
+ * for that member's owner. A member of another kind can have an entry too (its debug still), and
+ * opens no path. `opensOn: 'clip'` also needs a clip or a GIF in that member's own list.
  */
 function notificationForMember(
   group: Target,
@@ -181,6 +182,7 @@ function notificationForMember(
     reviewCount,
     content,
     undrawnBody,
+    opensOn,
     ...rest
   } = notification
   const {
@@ -200,9 +202,16 @@ function notificationForMember(
     // A member the hub registered no delivery for would open a path that answers 404.
     ...(opensPaths && review !== undefined ? { review } : {}),
     ...(opensPaths && reviewCount !== undefined ? { reviewCount } : {}),
+    ...(opensPaths && opensOn !== undefined && (opensOn !== 'clip' || hasClip(own))
+      ? { opensOn }
+      : {}),
     ...(drawsContent ? { content } : {}),
     ...(face === undefined ? {} : { face }),
   }
+}
+
+function hasClip(attachments: NonNullable<Notification['attachments']>): boolean {
+  return attachments.some(({ mediaType }) => mediaType === 'video' || mediaType === 'gif')
 }
 
 /**

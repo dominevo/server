@@ -473,6 +473,7 @@ export class TimelapseScheduler {
           : {}),
         priority: rule.priority,
         keepInFrontMin: keepInFrontMinOf(TIMELAPSE_RULE_KIND, rule.keepInFrontMin),
+        ...(rule.opensOn !== undefined ? { opensOn: rule.opensOn } : {}),
         ...(rule.targetOverrides !== undefined ? { targetOverrides: rule.targetOverrides } : {}),
         logger: this.deps.logger,
         site: this.deps.scheduleSite?.(),

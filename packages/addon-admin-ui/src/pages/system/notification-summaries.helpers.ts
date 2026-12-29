@@ -42,7 +42,7 @@
  */
 
 import {
-  NcTargetOverridesSchema,
+  StoredNcTargetOverridesSchema,
   SUPPORTED_LOCALES,
   KeepInFrontMinSchema,
   type KeepInFrontMin,
@@ -437,7 +437,7 @@ function parseTargets(raw: unknown): readonly NcRuleTarget[] | null {
  */
 function parseTargetOverrides(raw: unknown): NcTargetOverrides | undefined | null {
   if (raw === undefined) return undefined
-  const parsed = NcTargetOverridesSchema.safeParse(raw)
+  const parsed = StoredNcTargetOverridesSchema.safeParse(raw)
   return parsed.success ? parsed.data : null
 }
 
