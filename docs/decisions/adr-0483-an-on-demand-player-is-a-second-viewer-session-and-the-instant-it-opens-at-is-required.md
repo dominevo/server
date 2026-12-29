@@ -9,8 +9,8 @@ covers:
   - viewer/src/store/reel-highlight-store.ts
   - viewer/src/data/use-reel-highlight.ts
   - viewer/src/components/camera/ReelHighlightSheet.tsx
-  - viewer/src/live/ondemand-player.ts
-  - viewer/src/live/ondemand-geometry.ts
+  - viewer/src/lib/ondemand-player.ts
+  - viewer/src/lib/ondemand-geometry.ts
   - viewer/src/live/use-seek-to-moment.ts
   - viewer/src/store/ondemand-player-store.ts
   - viewer/src/components/camera/OnDemandPlayer.tsx
@@ -213,12 +213,12 @@ travel — is pinned absolutely.
 
 Guards, in the viewer:
 
-- `src/live/__tests__/ondemand-player.spec.ts` — both gate clauses (including
+- `src/lib/__tests__/ondemand-player.spec.ts` — both gate clauses (including
   the non-obvious one: on web a landscape window whose SHORTER side is ≥ 768 is
   tablet-proportioned and qualifies BELOW `DETAIL_WIDE_MIN_WIDTH`), the
   navigate fallback, the reel instant, and `resolveOnDemandOpen`'s
   unknown-is-not-gone rule (D315).
-- `src/live/__tests__/ondemand-geometry.spec.ts` — snap commit, the
+- `src/lib/__tests__/ondemand-geometry.spec.ts` — snap commit, the
   container-beats-minimum clamp, the re-clamp that pulls a position stored in a
   bigger window back on screen, and the z-order relation.
 - `src/store/__tests__/ondemand-player-store.spec.ts` — per-field parsing (one

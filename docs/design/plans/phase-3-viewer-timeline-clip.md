@@ -109,7 +109,7 @@ They are three distinct symptoms, none yet diagnosed. **Use
 Relevant mechanics, already read:
 - `TheaterTimeline`: `lookbackDays` grows by 1 per hit near the bottom, cap
   `MAX_LOOKBACK_DAYS = 30`; `useEffect` does `setLookbackDays(1)` on `[dayFrom]`.
-- `src/components/camera/theater/lookback-walk.ts`: the latch, which already
+- `src/timeline/lookback-walk.ts`: the latch, which already
   documents a past failure right at midnight and how it was resolved.
 - `use-timeline-scrub.ts`: the near-bottom threshold, with
   `COMPRESSED_LOOKBACK_THRESHOLD_PX = 32` specific to the compressed axis.
