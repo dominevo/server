@@ -532,7 +532,8 @@ export const NcSystemEventConditionSchema = z.object({
   /**
    * `device-command` only: the vocabulary ACTION IDS (D983, `powerSource.forceRestart`)
    * this rule speaks about - the same dictionary the automation action blocks
-   * pick from. The hub refuses an id the action index does not know.
+   * pick from, plus the commands only told by name (`timedRun.runFor`, D1315).
+   * The hub refuses any other id.
    */
   commandActions: z.array(z.string().min(1)).min(1).optional(),
   /**

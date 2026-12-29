@@ -18,7 +18,7 @@ import {
   type NcSystemEventCondition,
   type NcSystemEventKind,
 } from '../capabilities/notification-rules.cap.js'
-import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
+import { commandLabelOfId } from '../device/cap-vocabulary/command-catalog.js'
 import { NC_SYSTEM_EVENT_FILTER_KEYS, type NcSystemEventFilterKey } from './system-event-filters.js'
 
 export const NC_SYSTEM_EVENT_FAMILIES = ['device-events', 'system', 'alarm'] as const
@@ -346,7 +346,7 @@ export type NcSystemEventFamilyProblem =
       readonly filter: NcSystemEventConditionFilterKey
       readonly family: NcSystemEventFamily
     }
-  /** A `commandActions` entry the vocabulary action index (D983) does not know. */
+  /** A `commandActions` entry that is no command: neither an action (D983) nor one only told by name (D1315). */
   | { readonly code: 'unknown-command-action'; readonly action: string }
   /** `addon-event` is selected and the rule names no `addonEventKinds`: it could match every addon's events or none. */
   | { readonly code: 'addon-event-kinds-missing' }
@@ -377,7 +377,7 @@ export function systemEventFamilyProblems(
     problems.push({ code: 'addon-event-kinds-missing' })
   }
   for (const action of condition.commandActions ?? []) {
-    if (findVocabAction(action) === undefined)
+    if (commandLabelOfId(action) === undefined)
       problems.push({ code: 'unknown-command-action', action })
   }
   const [family] = families
@@ -402,7 +402,7 @@ export function describeSystemEventFamilyProblem(problem: NcSystemEventFamilyPro
     case 'filter-outside-family':
       return `filter '${problem.filter}' is not allowed on a ${problem.family} rule`
     case 'unknown-command-action':
-      return `'${problem.action}' is not a vocabulary action id`
+      return `'${problem.action}' is not the id of a command`
     case 'addon-event-kinds-missing':
       return 'an addon-event rule needs at least one declared addon event kind'
   }

@@ -293,15 +293,32 @@ describe('on for, until the area is empty', () => {
       r.end()
     })
 
-    it('a timed off that fired meanwhile: the light is turned on again', async () => {
+    it('a timed off that fired meanwhile: the light is turned on again, and still goes off', async () => {
       const r = setup(true)
       timed(r, 10_000_000 + 2_000)
-      r.host.answers.set('timedRun.releaseOff', { released: false })
+      let answer: (value: object) => void = () => undefined
+      r.host.answers.set(
+        'timedRun.releaseOff',
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+      )
       const stop = runAutomation(r.host.host(), recipe(true))
       await turn(2_000)
       r.people(1)
       await r.enter('t1')
+      expect(released(r)).toHaveLength(1)
+      // the lamp reports the timer's off while the timer is still being asked
+      r.lamp(false)
+      await turn(1_000)
+      answer({ released: false })
+      await r.obey()
       expect(r.sent()).toEqual([true])
+      await turn(30 * MIN)
+      expect(r.sent()).toEqual([true])
+      r.people(0)
+      await turn(3 * MIN)
+      expect(r.sent()).toEqual([true, false])
       stop()
       r.end()
     })

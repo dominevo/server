@@ -226,6 +226,15 @@ interface Entry<H> {
   retries: number
   /** When our last on was sent (ms epoch); undefined for a restored hold. */
   sentAt?: number
+  /**
+   * Set while the hub's timer is asked for its off: what the device reported since. It is judged
+   * with the answer, never alone: that "off" is as likely the timer's as a person's.
+   */
+  taking?: 'quiet' | 'off' | 'on-again'
+  /** Until then the next "off" is the report of the timer's own off, sent before our on. */
+  echoUntil?: number
+  /** The device is off as far as we know: an "on" up to then is still ours, one after it is not. */
+  offUntil?: number
 }
 
 export class OnForHolds<H> {
@@ -343,6 +352,7 @@ export class OnForHolds<H> {
         if (this.disposed || this.entries.get(deviceId) !== existing) return 'unknown'
         existing.seenOn = false
         existing.sentAt = this.deps.timers.now()
+        existing.offUntil = undefined
       }
       existing.hold = { ...existing.hold, deadline }
       existing.retries = 0
@@ -362,6 +372,7 @@ export class OnForHolds<H> {
       handle: undefined,
       seenOn: on === true,
       retries: 0,
+      ...(timed ? { taking: 'quiet' as const } : {}),
     }
     this.entries.set(deviceId, entry)
     const stored = await this.changed(deviceId)
@@ -376,10 +387,16 @@ export class OnForHolds<H> {
       }
       entry.sentAt = this.deps.timers.now()
     }
-    if (timed && stored) await this.takeOver(entry, actionId)
+    const kept = !timed || (await this.takeOver(entry, actionId, stored))
     const outcome = timed ? 'taken-over' : 'turned-on'
-    if (this.disposed || this.entries.get(deviceId) !== entry) return outcome
-    this.arm(entry)
+    if (this.disposed) return outcome
+    if (!kept) {
+      this.release(entry)
+      await this.changed(deviceId)
+      return 'already-on'
+    }
+    // a report may have ended the hold while the on was being sent
+    if (this.entries.get(deviceId) === entry) this.arm(entry)
     return outcome
   }
 
@@ -396,17 +413,51 @@ export class OnForHolds<H> {
    * The hub's timer gives its off up, only once this hold is stored: were it the other way round, a
    * crash between the two would leave the device on for ever. A timer that will not give it up
    * keeps it, and the device goes off at the earlier of the two.
+   *
+   * The timer can fire while it is asked. The hold stays, and stays stored, all along: every way
+   * out of here that can leave the device on leaves the hold too. False: the device is a person's.
    */
-  private async takeOver(entry: Entry<H>, actionId: string): Promise<void> {
+  private async takeOver(entry: Entry<H>, actionId: string, stored: boolean): Promise<boolean> {
     const { deviceId } = entry.hold
+    const released = stored ? await this.releaseTimedOff(deviceId) : null
+    const reported = entry.taking
+    entry.taking = undefined
+    if (this.disposed) return true
+    const now = this.deps.timers.now()
+    if (released !== false) {
+      // off, and perhaps on its way on again for the time that was just taken over
+      if (reported === 'off') this.lastKnownOff(entry, now)
+      return true
+    }
+    // the timer fired, and somebody has turned the device on since
+    if (reported === 'on-again') return false
+    // it fired: what it turned off is turned on again. Set before the send, a report can overtake it
+    entry.seenOn = false
+    entry.sentAt = now
+    if (reported !== 'off') entry.echoUntil = now + ON_FOR_SETTLE_MS
     try {
-      if ((await this.deps.timedOff?.release(deviceId)) !== false) return
-      // it fired between the two readings: what it turned off is turned on again
       await this.deps.send(deviceId, actionId)
-      entry.seenOn = false
-      entry.sentAt = this.deps.timers.now()
+    } catch (err: unknown) {
+      // the command may still have reached the device
+      this.lastKnownOff(entry, this.deps.timers.now())
+      this.fail(deviceId, 'the device could not be turned on again after its timed off', err)
+    }
+    return true
+  }
+
+  private lastKnownOff(entry: Entry<H>, now: number): void {
+    entry.seenOn = false
+    entry.sentAt = undefined
+    entry.offUntil = now + ON_FOR_SETTLE_MS
+  }
+
+  /** Whether the timer gave a pending off up; null when it could not be told. */
+  private async releaseTimedOff(deviceId: number): Promise<boolean | null> {
+    try {
+      return (await this.deps.timedOff?.release(deviceId)) ?? null
     } catch (err: unknown) {
       this.fail(deviceId, 'the timed off could not be taken over', err)
+      return null
     }
   }
 
@@ -414,11 +465,23 @@ export class OnForHolds<H> {
   observe(deviceId: number, cap: string, on: boolean): void {
     const entry = this.entries.get(deviceId)
     if (entry === undefined || entry.hold.cap !== cap) return
-    if (on) {
-      entry.seenOn = true
+    if (entry.taking !== undefined) {
+      if (!on && entry.seenOn) entry.taking = 'off'
+      if (on) entry.taking = entry.taking === 'quiet' ? 'quiet' : 'on-again'
+      if (on) entry.seenOn = true
       return
     }
-    if (!entry.seenOn) return
+    const now = this.deps.timers.now()
+    if (on) {
+      const ours = entry.offUntil === undefined || now < entry.offUntil
+      entry.offUntil = undefined
+      entry.seenOn = true
+      if (ours) return
+    } else if (entry.echoUntil !== undefined && now < entry.echoUntil) {
+      entry.echoUntil = undefined
+      entry.seenOn = false
+      return
+    } else if (!entry.seenOn) return
     this.release(entry)
     void this.changed(deviceId)
   }

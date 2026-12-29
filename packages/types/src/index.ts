@@ -3983,6 +3983,7 @@ export {
   convertRetiredRuns,
   RETIRED_RUN_REFUSAL,
   namesRetiredRun,
+  currentRunCommandIds,
   AREA_UNREAD_LIMIT_MS,
   LINK_PAUSES_MAX,
   LinkPauseSchema,

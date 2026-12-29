@@ -44,6 +44,22 @@ export function retiredRunRefusal(actionId: string): string | null {
   return retiredUnitOf(actionId) === undefined ? null : RETIRED_RUN_REFUSAL
 }
 
+/** What a run is recorded and announced as today: a person's, or an automation's "Turn on". */
+const RUN_COMMAND_IDS = ['timedRun.runFor', 'timedRun.turnOnFor'] as const
+
+/**
+ * The command ids a filter that names a retired action means now: either way of asking for a run,
+ * once each. The SAME list when it names none.
+ */
+export function currentRunCommandIds(actionIds: readonly string[]): readonly string[] {
+  if (!actionIds.some((id) => retiredUnitOf(id) !== undefined)) return actionIds
+  return [
+    ...new Set(
+      actionIds.flatMap((id) => (retiredUnitOf(id) === undefined ? [id] : RUN_COMMAND_IDS)),
+    ),
+  ]
+}
+
 type Json = Readonly<Record<string, unknown>>
 type OnForValue = {
   readonly seconds?: number | { readonly $var: string }

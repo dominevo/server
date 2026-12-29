@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device tile that says a number beside its unit (21,4 °C) writes it with the decimal sign of the reader's language
 - "Run for minutes" and "Run for seconds" are one action now: "Turn on", which can turn the device off again after a time or when the area is empty.
 - A remote button saved with "Run for" is a "Turn on" with a time.
+- A light held until an area is empty always goes off again, whatever moment its timer ran out
 
 ## [0.1.177] - 2026-12-28
 
