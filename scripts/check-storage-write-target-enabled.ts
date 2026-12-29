@@ -106,6 +106,10 @@ const READ_ONLY_LISTERS: ReadonlyArray<{ readonly file: string; readonly why: st
     file: 'packages/system/src/builtins/liveness-monitor/liveness-monitor.addon.ts',
     why: 'probes whether this process can write each storage ROOT and reports it; it writes no bytes and picks no target. Which roots it judges is decided in `storage-root-access.ts` (`storageRootTargets`, through `mayWriteToLocation`)',
   },
+  {
+    file: 'packages/types/src/util/model-room.ts',
+    why: 'reads the free space limit off the `models` row of its own node; the folder is fixed per node and never picked (D1322)',
+  },
 ]
 
 /**

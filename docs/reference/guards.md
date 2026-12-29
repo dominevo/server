@@ -146,6 +146,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-migration-ports-surface.ts` | GUARD: a migration reaches the world only through `MigrationApiV1` (planning#447). |
 | `scripts/check-migrations-well-formed.ts` | The migration catalogue is well formed (D987). |
 | `scripts/check-model-notices-shipped.ts` | Model-notice guard: every package that DOWNLOADS model weights, or carries the code that does, ships the third-party model notice, byte-identical to the root copy, and the Docker image bakes it in. |
+| `scripts/check-model-writes-ask-for-room.ts` | Every download into the models folder asks for room first (D1322). |
 | `scripts/check-nc-mirrors-in-sync.ts` | The viewer (`viewer/`) keeps hand MIRRORS of notification-center shapes it cannot import, and nothing kept them equal (final review m4). This makes "they are the same" checkable instead of promised. |
 | `scripts/check-nc-no-executor.ts` | The notification centre runs Actions; it does not execute steps (planning#473, D1028). |
 | `scripts/check-nc-one-shot.ts` | A notification is ONE message and nothing follows it (D692). |

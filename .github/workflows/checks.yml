@@ -387,6 +387,7 @@ jobs:
             scripts/check-migration-ports-surface.ts \
             scripts/check-no-camera-model-layer.ts \
             scripts/check-no-hub-address-env.ts \
+            scripts/check-model-writes-ask-for-room.ts \
             scripts/check-npm-spawn-sites.ts \
             scripts/check-mcp-hub-tools-from-catalog.ts \
             scripts/check-no-raw-container-type.ts \
