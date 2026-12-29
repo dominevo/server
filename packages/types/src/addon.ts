@@ -35,7 +35,7 @@ export {
   readCommandOrigin,
   readNodePin,
 } from './cap-call-context.js'
-export type { CommandOriginRequestOptions } from './cap-call-context.js'
+export type { CommandOriginRequestOptions, NodePinnedRequestOptions } from './cap-call-context.js'
 export {
   CommandOriginClaimSchema,
   OnBehalfSchema,

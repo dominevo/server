@@ -6,6 +6,7 @@ import type {
   ModelFormatEntry,
 } from '@dominevo/types'
 import { HF_REPO, MODEL_FORMATS, hfModelUrl } from '@dominevo/types/addon'
+import { isModelFolderFullError, type ModelRoom, roomBeforeWrite } from '@dominevo/types/node'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { once } from 'node:events'
@@ -434,6 +435,7 @@ async function downloadDirectory(
   destDir: string,
   knownFiles: readonly string[] | undefined,
   onProgress?: DownloadProgressCallback,
+  room?: ModelRoom,
 ): Promise<void> {
   const match = url.match(/huggingface\.co\/([^/]+\/[^/]+)\/resolve\/main\/(.+)/)
   if (!match) throw new Error(`Cannot parse HuggingFace URL: ${url}`)
@@ -463,8 +465,9 @@ async function downloadDirectory(
     for (const file of files) {
       const destPath = path.join(tmpDir, file.relativePath)
       fs.mkdirSync(path.dirname(destPath), { recursive: true })
-      await downloadFile(file.fileUrl, destPath, (downloaded, _total) => {
-        onProgress?.(totalDownloaded + downloaded, undefined)
+      await downloadFile(file.fileUrl, destPath, {
+        ...guardOf(room),
+        onProgress: (downloaded) => onProgress?.(totalDownloaded + downloaded, undefined),
       })
       totalDownloaded += fs.statSync(destPath).size
     }
@@ -474,6 +477,11 @@ async function downloadDirectory(
     fs.rmSync(tmpDir, { recursive: true, force: true })
     throw err
   }
+}
+
+/** The room a file asks for as it is written; nothing without a room. */
+function guardOf(room: ModelRoom | undefined): Pick<DownloadFileOptions, 'beforeWrite'> {
+  return room === undefined ? {} : { beforeWrite: roomBeforeWrite(room) }
 }
 
 interface HfTreeEntry {
@@ -655,6 +663,7 @@ async function replaceSingleFileFormat(
   modelsDir: string,
   siblings: readonly string[],
   onProgress?: DownloadProgressCallback,
+  room?: ModelRoom,
 ): Promise<void> {
   const parts = [
     { url, dest: modelPath },
@@ -663,14 +672,10 @@ async function replaceSingleFileFormat(
   try {
     for (const [i, part] of parts.entries()) {
       fs.rmSync(part.staged, { force: true })
-      await downloadFile(
-        part.url,
-        part.staged,
-        i === 0
-          ? (downloaded: number, total: number) =>
-              onProgress?.(downloaded, total === 0 ? undefined : total)
-          : undefined,
-      )
+      await downloadFile(part.url, part.staged, {
+        ...guardOf(room),
+        ...(i === 0 ? { onProgress: mainFileProgress(onProgress) } : {}),
+      })
     }
   } catch (err) {
     for (const part of parts) fs.rmSync(part.staged, { force: true })
@@ -679,16 +684,30 @@ async function replaceSingleFileFormat(
   for (const part of parts) fs.renameSync(part.staged, part.dest)
 }
 
+/** The progress of the main file stands for the whole set; a size of 0 is an unknown one. */
+function mainFileProgress(
+  onProgress: DownloadProgressCallback | undefined,
+): (downloaded: number, total: number) => void {
+  return (downloaded, total) => onProgress?.(downloaded, total === 0 ? undefined : total)
+}
+
+const BYTES_PER_MODEL_MB = 1024 * 1024
+
 /**
  * Resolve a `ModelCatalogEntry` against `modelsDir`: download model file
  * (or directory bundle) + extra files (labels JSON, charset dict, …),
  * skip if already on disk. Returns the local model path.
+ *
+ * `room` is asked for the whole model before the first byte, and for each file as it is written
+ * (D1322). When an UPDATE has no room, the complete copy that is on disk is returned: its record
+ * still names the older revision, so the next call asks again.
  */
 export async function ensureModel(
   modelsDir: string,
   entry: ModelCatalogEntry,
   format: ModelFormat,
   onProgress?: DownloadProgressCallback,
+  room?: ModelRoom,
 ): Promise<string> {
   const formatEntry = entry.formats[format]
   if (!formatEntry) {
@@ -700,7 +719,7 @@ export async function ensureModel(
   // Extras (labels, dicts) — independent of format.
   if (entry.extraFiles) {
     for (const extra of entry.extraFiles) {
-      await downloadFile(extra.url, path.join(modelsDir, extra.filename))
+      await downloadFile(extra.url, path.join(modelsDir, extra.filename), guardOf(room))
     }
   }
 
@@ -734,21 +753,45 @@ export async function ensureModel(
 
   fs.mkdirSync(modelsDir, { recursive: true })
 
-  if (formatEntry.isDirectory) {
-    // Staged in `<bundle>.downloading` and swapped in whole: an outdated
-    // bundle keeps serving until the new one is complete.
-    await downloadDirectory(formatEntry.url, modelPath, formatEntry.files, onProgress)
-  } else if (outdated) {
-    await replaceSingleFileFormat(formatEntry.url, modelPath, modelsDir, siblings, onProgress)
-  } else {
-    await downloadFile(formatEntry.url, modelPath, (downloaded, total) =>
-      onProgress?.(downloaded, total === 0 ? undefined : total),
-    )
-    // Sibling files (no separate progress: the UI treats the set as one
-    // model download keyed on the main file).
-    for (const sibling of siblings) {
-      await downloadFile(siblingUrl(formatEntry.url, sibling), path.join(modelsDir, sibling))
+  try {
+    // Only a sibling is missing next to a current main file: that file is judged on its own.
+    if (outdated || !fs.existsSync(modelPath)) {
+      await room?.ensure(formatEntry.sizeMB * BYTES_PER_MODEL_MB)
     }
+    if (formatEntry.isDirectory) {
+      // Staged in `<bundle>.downloading` and swapped in whole: an outdated
+      // bundle keeps serving until the new one is complete.
+      await downloadDirectory(formatEntry.url, modelPath, formatEntry.files, onProgress, room)
+    } else if (outdated) {
+      await replaceSingleFileFormat(
+        formatEntry.url,
+        modelPath,
+        modelsDir,
+        siblings,
+        onProgress,
+        room,
+      )
+    } else {
+      await downloadFile(formatEntry.url, modelPath, {
+        ...guardOf(room),
+        onProgress: mainFileProgress(onProgress),
+      })
+      // Sibling files (no separate progress: the UI treats the set as one
+      // model download keyed on the main file).
+      for (const sibling of siblings) {
+        await downloadFile(
+          siblingUrl(formatEntry.url, sibling),
+          path.join(modelsDir, sibling),
+          guardOf(room),
+        )
+      }
+    }
+  } catch (err) {
+    if (!isModelFolderFullError(err) || !isCompleteCopy(modelsDir, modelPath, formatEntry)) {
+      throw err
+    }
+    room?.keptOldCopy(modelPath, err)
+    return modelPath
   }
 
   writeRevisionRecord(modelPath, resolveFormatRevision(formatEntry))

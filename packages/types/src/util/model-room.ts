@@ -1,0 +1,238 @@
+/**
+ * Whether there is room for a model on a node: the ONE rule every writer of the models folder asks
+ * (D1322). The administrator sets how much of the disk stays free; a download that would leave less
+ * is refused, and nothing is ever deleted to make room.
+ *
+ * A disk that cannot be read refuses nothing and is logged (D393). Node-only: `@dominevo/types/node`.
+ */
+import { mkdir, statfs } from 'node:fs/promises'
+import { nodePin, toNodeId, type NodePinnedRequestOptions } from '../cap-call-context.js'
+import type { IScopedLogger } from '../interfaces/logging.js'
+import { gbToBytes } from '../interfaces/storage-location.js'
+
+/** The storage location type of the models folders: one row per node, kept by the hub. */
+export const MODELS_LOCATION_TYPE = 'models'
+/** The limit of a node nobody edited, in the unit of the Storage page. */
+export const DEFAULT_MODELS_KEEP_FREE_GB = 5
+export const DEFAULT_MODELS_KEEP_FREE_BYTES = gbToBytes(DEFAULT_MODELS_KEEP_FREE_GB)
+/** What a model in use leaves free whatever the limit says. */
+export const MODEL_IN_USE_FLOOR_BYTES = gbToBytes(1)
+
+const LIMIT_FRESH_MS = 30_000
+const LIMIT_WAIT_MS = 5_000
+const CHECK_EVERY_BYTES = 64 * 1024 * 1024
+
+/** `running`: something the node does now needs it. `requested`: somebody asked for it to be there. */
+export type ModelUse = 'running' | 'requested'
+
+/** THE policy: what a download for `use` leaves free under the administrator's limit. */
+export function leftFreeFor(use: ModelUse, keepFreeBytes: number): number {
+  return use === 'running' ? Math.min(keepFreeBytes, MODEL_IN_USE_FLOOR_BYTES) : keepFreeBytes
+}
+
+/** THE rule, shared with whoever judges a node from its reported figures. */
+export function hasRoomFor(needBytes: number, keepFreeBytes: number, freeBytes: number): boolean {
+  return needBytes + keepFreeBytes <= freeBytes
+}
+
+/** A limit another process sent; anything but a finite figure of zero or more is refused. */
+export function isKeepFreeBytes(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
+export interface DiskSpace {
+  readonly freeBytes: number
+  readonly totalBytes: number | null
+}
+
+const gb = (bytes: number): string => `${(bytes / 1024 ** 3).toFixed(1)} GB`
+
+export interface ModelFolderFullFacts {
+  readonly model: string
+  readonly nodeId: string
+  readonly needBytes: number
+  readonly keepFreeBytes: number
+  readonly freeBytes: number
+}
+
+const FULL = 'ModelFolderFullError'
+
+export class ModelFolderFullError extends Error {
+  readonly needBytes: number
+  readonly keepFreeBytes: number
+  readonly freeBytes: number
+  readonly nodeId: string
+
+  constructor({ model, nodeId, needBytes, keepFreeBytes, freeBytes }: ModelFolderFullFacts) {
+    super(
+      `no room for ${model} on node ${nodeId}: it needs ${gb(needBytes)}, ` +
+        `${gb(keepFreeBytes)} must stay free and ${gb(freeBytes)} is free`,
+    )
+    this.name = FULL
+    this.needBytes = needBytes
+    this.keepFreeBytes = keepFreeBytes
+    this.freeBytes = freeBytes
+    this.nodeId = nodeId
+  }
+}
+
+/** By name: an addon carries its own copy of this module, so `instanceof` fails across the two. */
+export function isModelFolderFullError(err: unknown): err is ModelFolderFullError {
+  return err instanceof Error && err.name === FULL
+}
+
+/** The volume `dir` is on; `null` = it could not be read, and the log says why. */
+export async function readModelsDisk(
+  dir: string,
+  nodeId: string,
+  logger: Pick<IScopedLogger, 'warn'>,
+): Promise<DiskSpace | null> {
+  try {
+    await mkdir(dir, { recursive: true })
+    const { bavail, blocks, bsize } = await statfs(dir)
+    return { freeBytes: bavail * bsize, totalBytes: blocks * bsize }
+  } catch (err) {
+    logger.warn('free disk of the models folder could not be read', {
+      meta: { nodeId, error: err instanceof Error ? err.message : String(err) },
+    })
+    return null
+  }
+}
+
+/** What one download asks. */
+export interface ModelRoom {
+  /** Throws {@link ModelFolderFullError} when `needBytes` more would leave too little free. */
+  readonly ensure: (needBytes: number) => Promise<void>
+  /** An update had no room and the complete copy that was there stays in use. */
+  readonly keptOldCopy: (file: string, err: ModelFolderFullError) => void
+}
+
+export interface ModelRoomDeps {
+  readonly nodeId: string
+  readonly logger: Pick<IScopedLogger, 'warn'>
+  readonly disk: () => Promise<DiskSpace | null>
+  readonly keepFreeBytes: () => Promise<number>
+}
+
+export function createModelRoom(deps: ModelRoomDeps, use: ModelUse, model: string): ModelRoom {
+  const { nodeId, logger } = deps
+  let warned = false
+  return {
+    ensure: async (needBytes) => {
+      const disk = await deps.disk()
+      if (disk === null) return
+      const { freeBytes } = disk
+      const limitBytes = await deps.keepFreeBytes()
+      const keepFreeBytes = leftFreeFor(use, limitBytes)
+      if (!hasRoomFor(needBytes, keepFreeBytes, freeBytes)) {
+        throw new ModelFolderFullError({ model, nodeId, needBytes, keepFreeBytes, freeBytes })
+      }
+      if (warned || hasRoomFor(needBytes, limitBytes, freeBytes)) return
+      warned = true
+      logger.warn('a model in use is fetched below the free space limit of the models folder', {
+        meta: { nodeId, model, needBytes, limitBytes, keepFreeBytes, freeBytes },
+      })
+    },
+    keptOldCopy: (file, err) =>
+      logger.warn('no room for the newer model: the copy on this node stays in use', {
+        meta: { nodeId, model, file, error: err.message },
+      }),
+  }
+}
+
+/** The `beforeWrite` of a download: asked before the first byte and again as the file grows. */
+export function roomBeforeWrite(
+  room: Pick<ModelRoom, 'ensure'>,
+  sizeBytes: number | null = null,
+  everyBytes: number = CHECK_EVERY_BYTES,
+): (written: number, total: number | null) => Promise<void> {
+  let nextCheck = 0
+  return async (written, announced) => {
+    if (written < nextCheck) return
+    nextCheck = written + everyBytes
+    const total = announced ?? sizeBytes
+    await room.ensure(total === null ? 0 : Math.max(0, total - written))
+  }
+}
+
+/** The part of a storage location the limit is read from. */
+export interface ModelsLocationRow {
+  readonly nodeId?: string | undefined
+  readonly config: Readonly<Record<string, unknown>>
+}
+
+/** The limit a row carries; one nobody can use is the default. */
+export function keepFreeBytesOfRow(row: ModelsLocationRow): number {
+  const raw = row.config['minFreeGb']
+  return isKeepFreeBytes(raw) ? gbToBytes(raw) : DEFAULT_MODELS_KEEP_FREE_BYTES
+}
+
+export interface ModelRoomsDeps {
+  readonly modelsDir: string
+  /** The node, or the runner on it. */
+  readonly nodeId: string
+  readonly logger: Pick<IScopedLogger, 'warn'>
+  /**
+   * `storage.listLocations({ type: 'models' })` with the options given. They pin the call to the
+   * hub: an agent hosts a `storage` of its own, whose rows are defaults (D1322).
+   */
+  readonly locations: (options: NodePinnedRequestOptions) => Promise<readonly ModelsLocationRow[]>
+  readonly disk?: () => Promise<DiskSpace | null>
+  readonly now?: () => number
+  readonly limitWaitMs?: number
+}
+
+/** The room of the models folder of this node, for every writer of an addon. */
+export interface ModelRooms {
+  /** The limit of this node: the hub's, else the last one it gave, else the default. */
+  readonly keepFreeBytes: () => Promise<number>
+  readonly disk: () => Promise<DiskSpace | null>
+  readonly of: (use: ModelUse, model: string) => ModelRoom
+}
+
+export function createModelRooms(deps: ModelRoomsDeps): ModelRooms {
+  const nodeId = toNodeId(deps.nodeId)
+  const now = deps.now ?? Date.now
+  const waitMs = deps.limitWaitMs ?? LIMIT_WAIT_MS
+  let known: number | null = null
+  let askedAt: number | null = null
+  let asking: Promise<void> | null = null
+
+  const ask = async (): Promise<void> => {
+    try {
+      const rows = await deps.locations(nodePin('hub'))
+      const row = rows.find((candidate) => candidate.nodeId === nodeId)
+      if (row !== undefined) known = keepFreeBytesOfRow(row)
+    } catch (err) {
+      deps.logger.warn('the free space limit of the models folder could not be read from the hub', {
+        meta: {
+          nodeId,
+          usedBytes: known ?? DEFAULT_MODELS_KEEP_FREE_BYTES,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      })
+    } finally {
+      askedAt = now()
+    }
+  }
+
+  const keepFreeBytes = async (): Promise<number> => {
+    if (askedAt === null || now() - askedAt >= LIMIT_FRESH_MS) {
+      asking ??= ask().finally(() => {
+        asking = null
+      })
+      // A hub that does not answer must not hold a download: what is known is used.
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const bound = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, waitMs)
+      })
+      await Promise.race([asking, bound])
+      clearTimeout(timer)
+    }
+    return known ?? DEFAULT_MODELS_KEEP_FREE_BYTES
+  }
+
+  const disk = deps.disk ?? (() => readModelsDisk(deps.modelsDir, nodeId, deps.logger))
+  const roomDeps: ModelRoomDeps = { nodeId, logger: deps.logger, disk, keepFreeBytes }
+  return { keepFreeBytes, disk, of: (use, model) => createModelRoom(roomDeps, use, model) }
+}

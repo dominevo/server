@@ -226,6 +226,32 @@ export { WOL_REFUSAL_REASONS, sendWakeOnLan } from './network/wake-on-lan-node.j
 export { egressTranscodeSharingKey } from './ffmpeg/egress-sharing-key.js'
 // The node-local models directory (`<nodeDataDir>/models`), created on demand.
 export { resolveModelsDir } from './util/models-dir.js'
+// Whether there is room for a model: the one rule every writer of the models folder asks (D1322).
+export type {
+  DiskSpace,
+  ModelRoom,
+  ModelRoomDeps,
+  ModelRooms,
+  ModelRoomsDeps,
+  ModelsLocationRow,
+  ModelUse,
+} from './util/model-room.js'
+export {
+  createModelRoom,
+  createModelRooms,
+  DEFAULT_MODELS_KEEP_FREE_BYTES,
+  DEFAULT_MODELS_KEEP_FREE_GB,
+  hasRoomFor,
+  isKeepFreeBytes,
+  isModelFolderFullError,
+  keepFreeBytesOfRow,
+  leftFreeFor,
+  MODEL_IN_USE_FLOOR_BYTES,
+  ModelFolderFullError,
+  MODELS_LOCATION_TYPE,
+  readModelsDisk,
+  roomBeforeWrite,
+} from './util/model-room.js'
 // The accelerator facts merge and parse (D1137): read by the kernel's facts-file
 // seam inside the runner closure, so they stay off the schema barrel (D28).
 export {

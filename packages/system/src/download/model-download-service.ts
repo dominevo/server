@@ -1,4 +1,5 @@
 import type { ModelCatalogEntry, ModelFormat, IAddonModelManager } from '@dominevo/types'
+import { type ModelRoom, roomBeforeWrite } from '@dominevo/types/node'
 import * as path from 'node:path'
 import { downloadFile, ensureModel, isModelDownloaded } from './model-downloader.js'
 
@@ -20,6 +21,8 @@ export class ModelDownloadService implements IAddonModelManager {
     private readonly modelsDir: string,
     catalog: readonly ModelCatalogEntry[],
     private readonly onProgress?: (modelId: string, downloaded: number, total: number) => void,
+    /** The room of the folder, asked for each model it fetches (D1322). */
+    private readonly roomOf?: (modelId: string) => ModelRoom,
   ) {
     const map = new Map<string, ModelCatalogEntry>()
     for (const entry of catalog) {
@@ -47,6 +50,7 @@ export class ModelDownloadService implements IAddonModelManager {
       entry,
       selectedFormat,
       onProgress ? (downloaded, total) => onProgress(modelId, downloaded, total ?? 0) : undefined,
+      this.roomOf?.(modelId),
     )
   }
 
@@ -63,10 +67,12 @@ export class ModelDownloadService implements IAddonModelManager {
     const extras = entry.extraFiles
     if (!extras || extras.length === 0) return []
 
+    const room = this.roomOf?.(modelId)
+    const options = room === undefined ? {} : { beforeWrite: roomBeforeWrite(room) }
     const paths: string[] = []
     for (const extra of extras) {
       const destPath = path.join(this.modelsDir, extra.filename)
-      await downloadFile(extra.url, destPath)
+      await downloadFile(extra.url, destPath, options)
       paths.push(destPath)
     }
     return paths
