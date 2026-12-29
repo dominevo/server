@@ -88,9 +88,10 @@ The vectors are in `packages/types/src/media-protocol/__tests__`.
 - The streams of the camera are read when a step is opened, and at no other time. A quality the camera got since
   the view opened is known only after the next step that is asked for: a view that stays on the best quality it
   knows does not learn of a better one until it is opened again, or has taken another step.
-- A quality whose codec the device does not take is left out for as long as the view is open, and one whose codec
-  the device was not asked about until the page answers for that codec. This holds for the quality, not for its
-  stream: another stream given to it meanwhile does not bring it back before the view is opened again.
+- A quality in a codec the device does not take is served converted. Only one refused for its H.264 level, while a
+  lower stream plays as it is, is left out for as long as the view is open, and another stream given to that quality
+  meanwhile does not bring it back. A quality whose codec the device was not asked about is left out until the page
+  answers for that codec.
 - A device too slow for a quality that its link carries stays on it and keeps standing still: pictures left out
   because of the page move no step (Decision 2). Such a viewer chooses a lower quality by hand.
 - While the picture to begin with is still being converted, or waits for the brake, no step is taken.
