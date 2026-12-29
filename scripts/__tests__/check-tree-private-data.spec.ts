@@ -60,4 +60,11 @@ describe('tree scrub guard', () => {
       findTreePrivateData(`mailto:${address}`, '.github/ISSUE_TEMPLATE/config.yml', options),
     ).toEqual([])
   })
+
+  it('reads a built bundle, one line of a million characters, and still finds the last word', () => {
+    const line = `${'var a=b(c);'.repeat(100_000)}${'x'.repeat(300_000)} Zebedeo`
+    expect(findTreePrivateData(`first\n${line}\nlast`, 'bundle.js', FAKE)).toEqual([
+      { file: 'bundle.js', line: 2, category: 'person', match: 'Zebedeo' },
+    ])
+  }, 15_000)
 })

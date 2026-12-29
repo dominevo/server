@@ -36,7 +36,8 @@ export const SECURITY_CONTACT_FILES: ReadonlySet<string> = new Set([
   '.github/ISSUE_TEMPLATE/config.yml',
 ])
 
-const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b/g
+// Starts only where an address can start: a long run of letters is then read once, not from each of them.
+const EMAIL_RE = /(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b/g
 
 export interface TreePrivateFinding {
   readonly file: string
@@ -226,14 +227,20 @@ export function findTreePrivateData(
   }
 
   const phrase: string[] = []
+  // The words come in order, so the line moves on with them. Looking for its ends at every word reads a
+  // built bundle, whose lines are megabytes long, once per word.
+  let wordLineStart = 0
+  let wordLineEnd = text.indexOf('\n')
   for (const m of text.matchAll(TOKEN)) {
     const index = m.index ?? 0
+    while (wordLineEnd !== -1 && wordLineEnd < index) {
+      wordLineStart = wordLineEnd + 1
+      wordLineEnd = text.indexOf('\n', wordLineStart)
+    }
     const word = m[0] ?? ''
     const before = text.slice(Math.max(0, index - 16), index)
     const after = text.slice(index + word.length, index + word.length + 12)
-    const lineStart = text.lastIndexOf('\n', index - 1) + 1
-    const lineEnd = text.indexOf('\n', index)
-    const line = text.slice(lineStart, lineEnd === -1 ? text.length : lineEnd)
+    const line = text.slice(wordLineStart, wordLineEnd === -1 ? text.length : wordLineEnd)
     let tagged = false
     for (const piece of wordPieces(word)) {
       const hash = termHash(piece)
