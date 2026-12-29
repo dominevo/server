@@ -1,70 +1,76 @@
 /**
- * The catalogue's shape — the invariants an added or removed model can break.
- *
- * Written on 2026-09-02 after discovering that NOTHING pinned the exposed list:
- * deleting two entries from `LLM_MODEL_CATALOG` left all 250 tests green, so
- * the catalogue could lose a model without a single assertion noticing.
- *
- * These are properties, not a copy of the list. Asserting the names would fail
- * on every legitimate addition and get deleted the first time someone adds a
- * model; asserting what a model must HAVE survives the list changing.
+ * The invariants an added or removed built-in model can break. Properties, not a copy of the list:
+ * asserting the names would fail on every legitimate addition.
  */
+import { AiModelCatalogSchema, ManagedModelSchema } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { LLM_MODEL_CATALOG, catalogById } from '../runtime/llm-model-catalog.js'
+import { catalogById, LLM_MODEL_CATALOG } from '../runtime/llm-model-catalog.js'
 
-const GIB = 1024 ** 3
-const vision = LLM_MODEL_CATALOG.filter((m) => m.meta.purpose === 'vision')
+const GB = 1_000_000_000
+const builds = LLM_MODEL_CATALOG.flatMap(({ meta }) => meta.builds)
+const vision = LLM_MODEL_CATALOG.filter(({ meta }) => meta.abilities.includes('pictures'))
 
-describe('the managed-model catalogue', () => {
-  it('every entry is verifiable — a download with no sha256 cannot be checked', () => {
-    for (const m of LLM_MODEL_CATALOG) {
-      expect(m.meta.sha256, `${m.meta.id} has no sha256`).toMatch(/^[0-9a-f]{64}$/)
+const weightsBytes = (id: string): number =>
+  catalogById(id)?.meta.builds[0]?.files.find(({ role }) => role === 'model')?.sizeBytes ?? 0
+
+describe('the built-in models', () => {
+  it('have the shape the capability promises', () => {
+    for (const { meta } of LLM_MODEL_CATALOG) {
+      expect(ManagedModelSchema.safeParse(meta).success, meta.id).toBe(true)
+    }
+    expect(AiModelCatalogSchema.safeParse({ status: 'ok' }).success).toBe(false)
+  })
+
+  it('pin the size and the digest of every file', () => {
+    for (const build of builds) {
+      for (const file of build.files) {
+        expect(file.sha256, `${build.id} ${file.filename}`).toMatch(/^[0-9a-f]{64}$/)
+        expect(file.sizeBytes, `${build.id} ${file.filename}`).toBeGreaterThan(0)
+      }
     }
   })
 
-  it('every VISION entry ships a projector, and ships it as a file to fetch', () => {
-    // A vision model without its mmproj loads and then cannot see — the failure
-    // is a model that answers confidently about an image it never received.
-    for (const m of vision) {
-      expect(m.meta.mmprojUrl, `${m.meta.id} declares no mmproj`).toBeTruthy()
-      const extra = m.entry.extraFiles ?? []
-      expect(
-        extra.some((f) => f.url === m.meta.mmprojUrl),
-        `${m.meta.id} declares an mmproj the installer never downloads`,
-      ).toBe(true)
+  it('claim no memory figure, because none was measured', () => {
+    expect(builds.filter(({ minRamBytes }) => minRamBytes !== undefined)).toEqual([])
+  })
+
+  it('no two files of the list share a name on a node', () => {
+    const digests = new Map<string, string>()
+    for (const { filename, sha256 } of builds.flatMap(({ files }) => files)) {
+      expect(digests.get(filename) ?? sha256, filename).toBe(sha256)
+      digests.set(filename, sha256)
     }
   })
 
-  it('the two halves of an entry agree on its id', () => {
-    for (const m of LLM_MODEL_CATALOG) {
-      expect(m.entry.id, `${m.meta.id} disagrees with its entry`).toBe(m.meta.id)
-      expect(catalogById(m.meta.id)?.meta.id).toBe(m.meta.id)
+  it('one that sees pictures brings its projector, for the relay too', () => {
+    // Without it the model loads and then answers confidently about a picture it never got.
+    expect(vision.length).toBeGreaterThan(0)
+    for (const { meta, entry } of vision) {
+      for (const build of meta.builds) {
+        const projector = build.files.find(({ role }) => role === 'projector')
+        expect(projector, build.id).toBeDefined()
+        expect(entry.extraFiles?.map(({ filename }) => filename)).toEqual([projector?.filename])
+      }
     }
   })
 
-  it('the vision ladder has a rung a mid-size node can hold', () => {
-    // The reason the 4B and 8B were added: the catalogue jumped from ~2 GB to a
-    // 35B MoE, and the operator was running an 8B through an EXTERNAL endpoint
-    // because nothing in between was offered. A future cleanup that removes the
-    // middle without noticing re-opens exactly that hole.
-    const light = vision.filter((m) => m.meta.minRamBytes <= 4 * GIB)
-    const middle = vision.filter(
-      (m) => m.meta.minRamBytes > 4 * GIB && m.meta.minRamBytes <= 8 * GIB,
-    )
-    expect(light.length, 'no vision model a small node can hold').toBeGreaterThan(0)
-    expect(middle.length, 'the 2B→35B gap is back').toBeGreaterThan(0)
+  it('the two halves of an entry are the same model', () => {
+    for (const { meta, entry } of LLM_MODEL_CATALOG) {
+      expect(entry.id).toBe(meta.id)
+      expect(catalogById(meta.id)?.meta.id).toBe(meta.id)
+    }
   })
 
-  it('declares no model whose weights are smaller than its projector', () => {
-    // SmolVLM2 left on 2026-09-02 partly for this: 872 MB of projector against
-    // 1.11 GB of weights, i.e. 44% of the download bought no parameters.
-    for (const m of vision) {
-      const proj = (m.entry.extraFiles ?? []).find((f) => f.url === m.meta.mmprojUrl)
-      const weights = m.entry.formats.gguf
-      if (proj === undefined || weights === undefined) continue
-      expect(weights.sizeMB, `${m.meta.id}: the projector is most of the download`).toBeGreaterThan(
-        proj.sizeMB,
-      )
+  it('there is a model that sees for a small node and one for a mid-size node', () => {
+    const sizes = vision.map(({ meta }) => weightsBytes(meta.id))
+    expect(sizes.some((bytes) => bytes <= 2 * GB)).toBe(true)
+    expect(sizes.some((bytes) => bytes > 2 * GB && bytes <= 6 * GB)).toBe(true)
+  })
+
+  it('no projector is larger than the weights it serves', () => {
+    for (const { files, id } of builds) {
+      const [weights, projector] = files
+      expect(weights?.sizeBytes ?? 0, id).toBeGreaterThan(projector?.sizeBytes ?? 0)
     }
   })
 })

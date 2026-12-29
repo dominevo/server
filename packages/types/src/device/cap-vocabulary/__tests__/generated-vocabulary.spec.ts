@@ -39,6 +39,11 @@ function asPair(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, asPair(v)]))
 }
 
+/** The caps of the fixture that are still there. */
+function keptOf(before: JsonRecord): string[] {
+  return Object.keys(before).filter((cap) => !CAPS_GONE_SINCE_FIXTURE.includes(cap))
+}
+
 function asJson(value: unknown): JsonRecord {
   const raw: unknown = asPair(JSON.parse(JSON.stringify(value)))
   if (!isRecord(raw)) throw new Error('not a cap-keyed map')
@@ -95,12 +100,19 @@ const ADDED_ACTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> 
   },
 }
 
+/** Caps of the fixture that no longer exist. */
+const CAPS_GONE_SINCE_FIXTURE: readonly string[] = ['llm-runtime']
+
 /**
  * Caps declared AFTER the fixture was taken (the fixture is a frozen snapshot of
  * the hand-written map, it never grows). Each must be in the generated map; the
  * comparisons against the fixture leave them out.
  */
 const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
+  // planning#1693 (D1319): the engines of the house, apart from asking a model.
+  'ai-engines',
+  // The node side of it, `llm-runtime` in the fixture.
+  'ai-engine-runtime',
   // planning#1665 (D1294): the changes an assistant proposes and a person confirms.
   'home-change',
   // planning#1665 (D1290): the short questions about a home, for the assistant.
@@ -494,12 +506,13 @@ describe('the generated cap vocabulary', () => {
 
   it('has exactly the caps the hand-written map had', () => {
     const generated = Object.keys(now).filter((cap) => !CAPS_ADDED_SINCE_FIXTURE.includes(cap))
-    expect(generated.toSorted()).toEqual(Object.keys(before).toSorted())
+    expect(generated.toSorted()).toEqual(keptOf(before).toSorted())
+    for (const cap of CAPS_GONE_SINCE_FIXTURE) expect(now[cap], cap).toBeUndefined()
     for (const cap of CAPS_ADDED_SINCE_FIXTURE) expect(now[cap], cap).toBeDefined()
   })
 
   it('is, cap by cap, the hand-written entry — apart from the listed additions', () => {
-    for (const cap of Object.keys(before)) {
+    for (const cap of keptOf(before)) {
       expect({
         cap,
         entry: withoutSpoken(withoutAdditions(cap, now[cap], before[cap])),

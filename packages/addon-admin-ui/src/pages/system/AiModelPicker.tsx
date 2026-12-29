@@ -4,7 +4,7 @@
  * Three sources, one dropdown, because to the operator they are one question
  * ("which model does this profile run?"):
  *
- *   1. the curated catalog — pinned digest, checked RAM guidance;
+ *   1. the built-in models — pinned digests, as they apply to the chosen node;
  *   2. GGUFs already on the chosen node — including ones copied there by hand,
  *      which is why `LlmNodeModel.path` exists;
  *   3. anything on Hugging Face, typed into the field below.
@@ -21,10 +21,11 @@
  * one a chip that fills the field back in.
  */
 import type {
+  AiEngineRuntimeNode,
+  AiModelCatalog,
+  AiNodeModelEntry,
   HfModelResolution,
   LlmNodeModel,
-  LlmRuntimeNode,
-  ManagedModelCatalogEntry,
   ManagedModelRef,
 } from '@dominevo/types'
 import {
@@ -41,8 +42,8 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Download, Loader2, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CATALOG_KEY, RUNTIME_NODES_KEY } from './ai-page.helpers'
 import i18n from '../../i18n/index'
+import { RUNTIME_NODES_KEY } from './ai-page.helpers'
 
 const DOWNLOAD_POLL_MS = 2_000
 
@@ -64,6 +65,14 @@ export function gbOf(bytes: number): string {
   })
 }
 
+/** The build this node would run, else any: a GGUF is the same files on every platform. */
+function catalogLabel({ label, builds }: AiNodeModelEntry): string {
+  const build = builds.find(({ fit }) => fit.fits) ?? builds[0]
+  const weights = build?.files.find(({ role }) => role === 'model')
+  if (build === undefined || weights === undefined) return label
+  return `${label} · ${build.quantization} · ${gbOf(weights.sizeBytes)}`
+}
+
 /** `catalog:<id>` / `node:<file>` / `custom` — the dropdown's flat value space. */
 function optionValueFor(choice: ModelChoice | null): string {
   if (choice === null) return ''
@@ -80,20 +89,22 @@ export function AiModelPicker({ nodeId, value, onChange }: AiModelPickerProps) {
   const [installed, setInstalled] = useState(false)
 
   const catalogQuery = useQuery({
-    queryKey: CATALOG_KEY,
-    queryFn: (): Promise<readonly ManagedModelCatalogEntry[]> =>
-      system.trpcClient.llm.listModelCatalog.query({}),
+    queryKey: ['aiEngines', 'listModelCatalog', nodeId],
+    queryFn: (): Promise<AiModelCatalog> =>
+      system.trpcClient.aiEngines.listModelCatalog.query({ targetNodeId: nodeId }),
   })
 
+  const catalog = catalogQuery.data?.status === 'ok' ? catalogQuery.data.models : undefined
+
   const nodeModelsQuery = useQuery({
-    queryKey: ['llm', 'listNodeModels', nodeId],
+    queryKey: ['aiEngines', 'listNodeModels', nodeId],
     queryFn: (): Promise<readonly LlmNodeModel[]> =>
-      system.trpcClient.llm.listNodeModels.query({ nodeId }),
+      system.trpcClient.aiEngines.listNodeModels.query({ targetNodeId: nodeId }),
   })
 
   const resolveMutation = useMutation({
     mutationFn: (input: { ref: string; maxBytes?: number }): Promise<HfModelResolution> =>
-      system.trpcClient.llm.resolveModelRef.mutate(input),
+      system.trpcClient.aiEngines.resolveModelRef.mutate(input),
     onSuccess: (result) => {
       setResolution(result)
       setInstalled(false)
@@ -108,8 +119,15 @@ export function AiModelPicker({ nodeId, value, onChange }: AiModelPickerProps) {
   })
 
   const installMutation = useMutation({
-    mutationFn: (model: ManagedModelRef): Promise<void> =>
-      system.trpcClient.llm.installModel.mutate({ nodeId, model }),
+    mutationFn: async (model: ManagedModelRef): Promise<void> => {
+      const outcome = await system.trpcClient.aiEngines.installModel.mutate({
+        targetNodeId: nodeId,
+        model,
+      })
+      if (outcome.state === 'failed' || outcome.state === 'refused') {
+        throw new Error(outcome.message)
+      }
+    },
     onSuccess: () => {
       setInstalled(true)
       void nodeModelsQuery.refetch()
@@ -122,15 +140,15 @@ export function AiModelPicker({ nodeId, value, onChange }: AiModelPickerProps) {
     queryKey: RUNTIME_NODES_KEY,
     enabled: installMutation.isPending,
     refetchInterval: installMutation.isPending ? DOWNLOAD_POLL_MS : false,
-    queryFn: (): Promise<readonly LlmRuntimeNode[]> =>
-      system.trpcClient.llm.listRuntimeNodes.query({}),
+    queryFn: (): Promise<readonly AiEngineRuntimeNode[]> =>
+      system.trpcClient.aiEngines.listRuntimeNodes.query({}),
   })
   const download = statusQuery.data?.find((n) => n.nodeId === nodeId)?.status?.download
 
   const options = useMemo(() => {
-    const catalogEntries = (catalogQuery.data ?? []).map((entry) => ({
+    const catalogEntries = (catalog ?? []).map((entry) => ({
       value: `catalog:${entry.id}`,
-      label: `${entry.label} · ${entry.quantization} · ${gbOf(entry.sizeBytes)}`,
+      label: catalogLabel(entry),
     }))
     // Only files the catalog does NOT already account for — otherwise the same
     // model appears twice with two different ways to select it.
@@ -154,7 +172,7 @@ export function AiModelPicker({ nodeId, value, onChange }: AiModelPickerProps) {
       ...nodeEntries,
       ...custom,
     ]
-  }, [catalogQuery.data, nodeModelsQuery.data, resolution, nodeId, t])
+  }, [catalog, nodeModelsQuery.data, resolution, nodeId, t])
 
   const pick = (optionValue: string): void => {
     if (optionValue === '') {
@@ -172,11 +190,11 @@ export function AiModelPicker({ nodeId, value, onChange }: AiModelPickerProps) {
     }
     if (optionValue.startsWith('catalog:')) {
       const catalogId = optionValue.slice('catalog:'.length)
-      const entry = catalogQuery.data?.find((e) => e.id === catalogId)
+      const entry = catalog?.find((e) => e.id === catalogId)
       onChange({
         model: { kind: 'catalog', catalogId },
         modelId: catalogId,
-        supportsVision: entry?.purpose === 'vision',
+        supportsVision: entry?.abilities.includes('pictures') === true,
       })
       return
     }
@@ -211,6 +229,15 @@ export function AiModelPicker({ nodeId, value, onChange }: AiModelPickerProps) {
           onChange={(e) => pick(e.target.value)}
         />
       </FormField>
+
+      {catalogQuery.data?.status === 'not-reachable' && (
+        <ErrorBox
+          message={t('ai.nodeNotReachable', '{{node}} did not answer: {{error}}', {
+            node: nodeId,
+            error: catalogQuery.data.error,
+          })}
+        />
+      )}
 
       <FormField
         label={t('ai.hfTitle', 'Add a model from Hugging Face')}

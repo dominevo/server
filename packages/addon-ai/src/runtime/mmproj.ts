@@ -29,6 +29,17 @@ export function isMmprojFile(filePath: string): boolean {
   return MMPROJ_TOKEN.test(basename(filePath).toLowerCase())
 }
 
+/**
+ * The name a projector is kept under on a node. Publishers call it `mmproj-F16.gguf` in every
+ * repository, so two models installed side by side would share one file and the second would see
+ * through the first one's projector. A generic name is given the name of its weights.
+ */
+export function projectorFilename(weightsFilename: string, published: string): string {
+  if (!published.toLowerCase().startsWith('mmproj')) return published
+  const stem = weightsFilename.replace(/\.gguf$/i, '').replace(/-\d{5}-of-\d{5}$/, '')
+  return `${stem}-${published}`
+}
+
 /** How an install's extra files read, for the launcher. */
 export interface ProjectorScan {
   /** The projector llama-server gets as `--mmproj`, or absent. */

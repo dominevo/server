@@ -1,7 +1,7 @@
 import type {
+  AiEngineRuntimeCompleteInput,
   LlmGenerateResult,
   LlmProfile,
-  LlmRuntimeCompleteInput,
   ManagedRuntimeConfig,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ import { REDACTED_MARKER } from '../secrets.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
 import { NO_ACCOUNTS } from './support/accounts.js'
 import { makeAiRecords } from './support/fake-records.js'
+import { fakeRuntimeClient } from './support/fake-runtime.js'
 import { makeProfile, SEES } from './support/profile.js'
 import { profileDraftOf, putProfile } from './support/put-profile.js'
 import { QUIET_WATCH } from './support/quiet-watch.js'
@@ -377,12 +378,12 @@ describe('createLlmProvider managed-local', () => {
 
   function fakeRuntime(): {
     runtimeClient: RuntimeClient
-    calls: LlmRuntimeCompleteInput[]
+    calls: AiEngineRuntimeCompleteInput[]
     nodes: string[]
   } {
-    const calls: LlmRuntimeCompleteInput[] = []
+    const calls: AiEngineRuntimeCompleteInput[] = []
     const nodes: string[] = []
-    const runtimeClient: RuntimeClient = {
+    const { runtime: runtimeClient } = fakeRuntimeClient({
       complete: async (nodeId, input) => {
         nodes.push(nodeId)
         calls.push(input)
@@ -395,19 +396,7 @@ describe('createLlmProvider managed-local', () => {
           latencyMs: 3,
         }
       },
-      ensureStarted: async () => ({ nodeId: 'agent-1', state: 'ready', crashesInWindow: 0 }),
-      stopRuntime: async () => undefined,
-      status: async () => ({ nodeId: 'agent-1', state: 'ready', crashesInWindow: 0 }),
-      installModel: async () => undefined,
-      deleteModel: async () => undefined,
-      listLocalModels: async () => [],
-      getDiskUsage: async () => ({ nodeId: 'agent-1', modelsBytes: 0 }),
-      listRuntimeNodeIds: async () => ['agent-1'],
-      listRegisteredRuntimeNodeIds: async () => ['agent-1'],
-      completeApple: async () => ({ ok: false, code: 'unavailable', message: 'not in this spec' }),
-      cancel: async () => undefined,
-      appleAvailability: async () => ({ state: 'unsupported-platform', platform: 'linux' }),
-    }
+    })
     return { runtimeClient, calls, nodes }
   }
 
@@ -433,66 +422,6 @@ describe('createLlmProvider managed-local', () => {
     expect(usage.rows[0]).toMatchObject({ ok: true, profileId: 'm' })
     // The managed wire is served ON THE NODE, never by the hub's own client.
     expect(clientCalls).toHaveLength(0)
-  })
-
-  it('listRuntimeNodes aggregates status/disk and tolerates an unreachable node', async () => {
-    const { store, defaults } = await seededStores([])
-    const { runtimeClient } = fakeRuntime()
-    const { client } = fakeClient()
-    const flaky: RuntimeClient = {
-      ...runtimeClient,
-      listRuntimeNodeIds: async () => ['agent-1', 'agent-bad'],
-      status: async (nodeId) => {
-        if (nodeId === 'agent-bad') throw new Error('unreachable')
-        return { nodeId, state: 'ready', crashesInWindow: 0 }
-      },
-    }
-    const provider = createLlmProvider({
-      accounts: NO_ACCOUNTS,
-      watch: QUIET_WATCH,
-      store,
-      defaults,
-      client,
-      usage: new FakeUsage(),
-      runtime: flaky,
-    })
-    const nodes = await provider.listRuntimeNodes({})
-    const bad = nodes.find((n) => n.nodeId === 'agent-bad')
-    const good = nodes.find((n) => n.nodeId === 'agent-1')
-    expect(good?.reachable).toBe(true)
-    expect(bad?.reachable).toBe(false)
-  })
-
-  it('installModel falls back to the model-distributor relay when the direct install rejects', async () => {
-    const { store, defaults } = await seededStores([])
-    const { runtimeClient } = fakeRuntime()
-    const { client } = fakeClient()
-    const relayed: Array<{ nodeId: string; model: unknown }> = []
-    const failing: RuntimeClient = {
-      ...runtimeClient,
-      installModel: async () => {
-        throw new Error('agent has no egress')
-      },
-    }
-    const provider = createLlmProvider({
-      accounts: NO_ACCOUNTS,
-      watch: QUIET_WATCH,
-      store,
-      defaults,
-      client,
-      usage: new FakeUsage(),
-      runtime: failing,
-      distributeModel: async (nodeId, model) => {
-        relayed.push({ nodeId, model })
-      },
-    })
-    await provider.installModel({
-      nodeId: 'agent-1',
-      model: { kind: 'catalog', catalogId: 'llm-qwen2.5-1.5b-instruct-q4' },
-    })
-    expect(relayed).toEqual([
-      { nodeId: 'agent-1', model: { kind: 'catalog', catalogId: 'llm-qwen2.5-1.5b-instruct-q4' } },
-    ])
   })
 })
 

@@ -1,36 +1,27 @@
 /**
- * What a CUSTOM (Hugging Face) model reference changes on the node: the extra
- * artifacts it drags along, the digests that must all be checked, and the
- * "additional arguments" box that must never fight the typed fields.
+ * What a CUSTOM (Hugging Face) model reference changes at the start of the engine: the projector and
+ * shards it drags along, and the "additional arguments" box that must never fight the typed fields.
+ * Its files and digests are `model-preparations.spec.ts`.
  *
- * No network, no child process — the supervisor and the model ops are fakes.
+ * No network, no child process — the supervisor and the files are fakes.
  */
-import type {
-  LlmRuntimeStatus,
-  ManagedModelRef,
-  ManagedRuntimeConfig,
-  ModelCatalogEntry,
-} from '@dominevo/types'
+import type { AiEngineRuntimeStatus, ManagedModelRef, ManagedRuntimeConfig } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import type { LlmClient } from '../client/llm-client.js'
+import { createLlmClient } from '../client/llm-client.js'
 import {
   buildLlamaArgs,
   checkExtraArgs,
   type LlamaStartConfig,
-  type LlamaSupervisor,
 } from '../runtime/llama-supervisor.js'
-import {
-  createLlmRuntimeProvider,
-  type ModelDownloadProgress,
-  type RuntimeModelOps,
-} from '../runtime/runtime-provider.js'
+import { createAiEngineRuntimeProvider } from '../runtime/runtime-provider.js'
 import { createTestLogger, type TestLoggerHandle } from './support/logger.js'
+import { fakePreparations, roomyNode } from './support/node-models.js'
 
 const SHA_MAIN = '1'.repeat(64)
 const SHA_PROJ = '2'.repeat(64)
 const SHA_SHARD = '3'.repeat(64)
 
-/** What `llm.resolveModelRef` hands back for a sharded vision model. */
+/** What `aiEngines.resolveModelRef` hands back for a sharded vision model. */
 function customRef(
   overrides: Partial<Extract<ManagedModelRef, { kind: 'url' }>> = {},
 ): ManagedModelRef {
@@ -80,12 +71,12 @@ function runtimeCfg(
 
 class FakeSupervisor {
   starts: LlamaStartConfig[] = []
-  async start(cfg: LlamaStartConfig): Promise<LlmRuntimeStatus> {
+  async start(cfg: LlamaStartConfig): Promise<AiEngineRuntimeStatus> {
     this.starts.push(cfg)
     return this.status()
   }
   async stop(): Promise<void> {}
-  status(): LlmRuntimeStatus {
+  status(): AiEngineRuntimeStatus {
     return { nodeId: 'hub', state: 'stopped', crashesInWindow: 0 }
   }
   noteActivity(): void {}
@@ -95,106 +86,32 @@ class FakeSupervisor {
 }
 
 interface Harness {
-  readonly provider: ReturnType<typeof createLlmRuntimeProvider>
+  readonly provider: ReturnType<typeof createAiEngineRuntimeProvider>
   readonly supervisor: FakeSupervisor
-  readonly deleted: ModelCatalogEntry[]
-  readonly digested: string[]
-  readonly progress: ModelDownloadProgress[]
   readonly logs: TestLoggerHandle
 }
 
-function harness(opts: { digests?: Readonly<Record<string, string>> } = {}): Harness {
+function harness(): Harness {
   const supervisor = new FakeSupervisor()
-  const deleted: ModelCatalogEntry[] = []
-  const digested: string[] = []
-  const progress: ModelDownloadProgress[] = []
   const logs = createTestLogger()
-  const ops: RuntimeModelOps = {
-    ensure: async (entry, onProgress) => {
-      onProgress({ file: 'X-00001-of-00002.gguf', fileIndex: 1, fileCount: 3, downloadedBytes: 10 })
-      progress.push({
-        file: 'X-00001-of-00002.gguf',
-        fileIndex: 1,
-        fileCount: 3,
-        downloadedBytes: 10,
-      })
-      return `/models/${entry.id}.gguf`
-    },
-    isDownloaded: () => true,
-    pathFor: () => '/models/X-00001-of-00002.gguf',
-    delete: async (entry) => {
-      deleted.push(entry)
-    },
-    extraFilePath: (_entry, filename) => `/models/${filename}`,
-  }
-  const provider = createLlmRuntimeProvider({
+  const provider = createAiEngineRuntimeProvider({
     nodeId: 'hub',
     modelsDir: '/models',
     ensureBinary: async () => '/bin/llama-server',
-    supervisor: supervisor as unknown as LlamaSupervisor,
-    modelOps: ops,
-    client: {} as unknown as LlmClient,
+    supervisor,
+    preparations: fakePreparations().preparations,
+    facts: async () => roomyNode(),
+    client: createLlmClient(),
     logger: logs.logger,
-    fileSha256: async (filePath: string) => {
-      digested.push(filePath)
-      return opts.digests?.[filePath] ?? SHA_MAIN
-    },
   })
-  return { provider, supervisor, deleted, digested, progress, logs }
+  return { provider, supervisor, logs }
 }
 
-describe('installModel with a resolved Hugging Face reference', () => {
-  it('verifies the digest of EVERY artifact, not only the main file', async () => {
-    const h = harness({
-      digests: {
-        '/models/X-00001-of-00002.gguf': SHA_MAIN,
-        '/models/X-00002-of-00002.gguf': SHA_SHARD,
-        '/models/mmproj-F16.gguf': SHA_PROJ,
-      },
-    })
-    await h.provider.installModel({ model: customRef() })
-    expect(h.digested).toEqual([
-      '/models/X-00001-of-00002.gguf',
-      '/models/X-00002-of-00002.gguf',
-      '/models/mmproj-F16.gguf',
-    ])
-    expect(h.deleted).toEqual([])
-  })
-
-  it('discards the install when a COMPANION digest is wrong', async () => {
-    // A truncated mmproj is exactly as fatal to llama-server as bad weights,
-    // and checking only the main file would have shipped it.
-    const h = harness({
-      digests: {
-        '/models/X-00001-of-00002.gguf': SHA_MAIN,
-        '/models/X-00002-of-00002.gguf': SHA_SHARD,
-        '/models/mmproj-F16.gguf': 'deadbeef',
-      },
-    })
-    await expect(h.provider.installModel({ model: customRef() })).rejects.toThrow(
-      /sha256 mismatch for mmproj-F16\.gguf/,
-    )
-    expect(h.deleted).toHaveLength(1)
-  })
-
-  it('clears the download status even when the install throws', async () => {
-    const h = harness({ digests: { '/models/X-00001-of-00002.gguf': 'nope' } })
-    await expect(h.provider.installModel({ model: customRef() })).rejects.toThrow()
-    const status = await h.provider.status({})
-    expect(status.download).toBeUndefined()
-    expect(status.downloadProgress).toBeUndefined()
-  })
-
+describe('starting an engine on a resolved Hugging Face reference', () => {
   it('passes the mmproj to llama-server by NAME, not by list position', async () => {
     // `extraFiles[0]` is a weights SHARD here. Taking index 0 would hand
     // `--mmproj` a file that is not a projector.
-    const h = harness({
-      digests: {
-        '/models/X-00001-of-00002.gguf': SHA_MAIN,
-        '/models/X-00002-of-00002.gguf': SHA_SHARD,
-        '/models/mmproj-F16.gguf': SHA_PROJ,
-      },
-    })
+    const h = harness()
     await h.provider.ensureStarted({ runtime: runtimeCfg(customRef()) })
     expect(h.supervisor.starts[0]?.mmprojPath).toBe('/models/mmproj-F16.gguf')
   })

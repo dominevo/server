@@ -109,7 +109,7 @@ describe('AppleNodeMirror', () => {
     expect(m.isKnownOffline('mac')).toBe(true)
   })
 
-  it('a registry with no llm-runtime entry (null) is NO answer: nothing changes', async () => {
+  it('a registry with no ai-engine-runtime entry (null) is NO answer: nothing changes', async () => {
     let answer: readonly string[] | null = ['mac']
     const { src } = source({ listRegisteredRuntimeNodeIds: async () => answer })
     const m = new AppleNodeMirror({ source: src, logger: makeTestLogger() })

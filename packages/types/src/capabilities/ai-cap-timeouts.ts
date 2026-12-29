@@ -1,8 +1,8 @@
 /**
  * Transport bounds for AI capability methods.
  *
- * Its own module because `llm.cap.ts` and `llm-runtime.cap.ts` already import
- * each other: declaring the constant in either one hands the other `undefined`
+ * Its own module because several AI caps read it and import one
+ * another: declaring the constant in either one hands the other `undefined`
  * at module-init time, and an undefined `timeoutMs` silently falls back to the
  * kernel's 60 s default — the exact failure this constant exists to prevent,
  * reintroduced invisibly. Found by the guard, not by review.

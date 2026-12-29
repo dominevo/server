@@ -1,30 +1,43 @@
 /**
- * Codegen'd `llm-runtime` (internal, node-side) router spec (framework train).
+ * Codegen'd `ai-engine-runtime` (internal, node-side) router spec (framework train).
  *
  * Same worktree caveat as `llm.router.spec.ts`: skips its body when the
  * `@dominevo/server/system` build predates the cap; the file satisfies `_meta.spec.ts`.
  */
 
-import type { ILlmRuntimeProvider } from '@dominevo/types'
+import type { IAiEngineRuntimeProvider } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { buildCapRouterForTest, invokeProcedure, makeCtx } from './harness.js'
 
 function runtimeRouterAvailable(): boolean {
   try {
-    buildCapRouterForTest('llm-runtime', () => makeMockProvider())
+    buildCapRouterForTest('ai-engine-runtime', () => makeMockProvider())
     return true
   } catch {
     return false
   }
 }
 
-function makeMockProvider(overrides: Partial<ILlmRuntimeProvider> = {}): ILlmRuntimeProvider {
+function makeMockProvider(
+  overrides: Partial<IAiEngineRuntimeProvider> = {},
+): IAiEngineRuntimeProvider {
   return {
     complete: async () => ({ ok: false, code: 'no-profile', message: 'none' }),
     ensureStarted: async () => ({ nodeId: 'hub', state: 'starting', crashesInWindow: 0 }),
     stop: async () => undefined,
     status: async () => ({ nodeId: 'hub', state: 'ready', crashesInWindow: 0 }),
-    installModel: async () => undefined,
+    facts: async () => ({
+      nodeId: 'hub',
+      platform: 'linux',
+      arch: 'x64',
+      totalRamBytes: 1,
+      availableRamBytes: null,
+      freeDiskBytes: null,
+      accelerators: ['cpu'],
+      engines: [],
+    }),
+    modelState: async () => ({ state: 'missing' }),
+    installModel: async () => ({ state: 'ready' }),
     deleteModel: async () => undefined,
     listLocalModels: async () => [],
     getDiskUsage: async () => ({ nodeId: 'hub', modelsBytes: 0 }),
@@ -35,9 +48,9 @@ function makeMockProvider(overrides: Partial<ILlmRuntimeProvider> = {}): ILlmRun
   }
 }
 
-describe.skipIf(!runtimeRouterAvailable())('llm-runtime router', () => {
+describe.skipIf(!runtimeRouterAvailable())('ai-engine-runtime router', () => {
   it('dispatches status to the provider', async () => {
-    const router = buildCapRouterForTest('llm-runtime', () => makeMockProvider())
+    const router = buildCapRouterForTest('ai-engine-runtime', () => makeMockProvider())
     // `status` gained an explicit `auth: 'admin'` in c50d92188 (the 45-procedure
     // internal-cap closure) — a plain 'user' identity is correctly REJECTED now,
     // so the dispatch assertion drives the call as 'admin' (this test predates
@@ -48,7 +61,7 @@ describe.skipIf(!runtimeRouterAvailable())('llm-runtime router', () => {
   })
 
   it('gates ensureStarted behind admin', async () => {
-    const router = buildCapRouterForTest('llm-runtime', () => makeMockProvider())
+    const router = buildCapRouterForTest('ai-engine-runtime', () => makeMockProvider())
     const outcome = await invokeProcedure(router, 'ensureStarted', makeCtx('user'), {
       runtime: {
         nodeId: 'hub',
@@ -64,8 +77,17 @@ describe.skipIf(!runtimeRouterAvailable())('llm-runtime router', () => {
     expect(outcome.ok).toBe(false)
   })
 
+  it('tells an admin what the node is and how ready a model is, and nobody else', async () => {
+    const router = buildCapRouterForTest('ai-engine-runtime', () => makeMockProvider())
+    const inputs = { facts: {}, modelState: { model: { kind: 'catalog', catalogId: 'x' } } }
+    for (const [method, input] of Object.entries(inputs)) {
+      expect((await invokeProcedure(router, method, makeCtx('admin'), input)).ok).toBe(true)
+      expect((await invokeProcedure(router, method, makeCtx('user'), input)).ok).toBe(false)
+    }
+  })
+
   it('reports Apple availability to an admin, and to nobody else', async () => {
-    const router = buildCapRouterForTest('llm-runtime', () => makeMockProvider())
+    const router = buildCapRouterForTest('ai-engine-runtime', () => makeMockProvider())
     const admin = await invokeProcedure(router, 'appleAvailability', makeCtx('admin'), {})
     expect(admin.ok).toBe(true)
     if (admin.ok) expect(admin.value).toEqual({ state: 'unsupported-platform', platform: 'linux' })
@@ -74,7 +96,7 @@ describe.skipIf(!runtimeRouterAvailable())('llm-runtime router', () => {
   })
 
   it('completeApple returns a guardrail refusal WITH its source (the output schema keeps it)', async () => {
-    const router = buildCapRouterForTest('llm-runtime', () =>
+    const router = buildCapRouterForTest('ai-engine-runtime', () =>
       makeMockProvider({
         completeApple: async () => ({
           ok: false,
@@ -94,7 +116,7 @@ describe.skipIf(!runtimeRouterAvailable())('llm-runtime router', () => {
 
   it('forwards cancel by requestId', async () => {
     const seen: string[] = []
-    const router = buildCapRouterForTest('llm-runtime', () =>
+    const router = buildCapRouterForTest('ai-engine-runtime', () =>
       makeMockProvider({
         cancel: async ({ requestId }) => {
           seen.push(requestId)

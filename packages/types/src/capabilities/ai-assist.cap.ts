@@ -1,11 +1,11 @@
 import { z } from 'zod'
+import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { AI_CHOICE_ABILITIES, AiAbilityWordSchema, AiModelRefSchema } from './ai-abilities.js'
-import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
 import { AiJsonValueSchema, AiSchema } from './ai-assist-schema.js'
-import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
+import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { HomeProposalSchema } from './home-change.cap.js'
 import { HomeAnswerSchema } from './home-read.cap.js'
-import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /** The `ai.assist` feature id: who holds it may send text to the model the hub serves to people. */
 export const AI_ASSIST_FEATURE = 'ai.assist'
@@ -261,6 +261,7 @@ const FAILURE_MEMBERS = [
   z.object({
     status: z.literal('unavailable'),
     /**
+     * `model-preparing`: the model runs at home and is being fetched to its node; ask again later.
      * `hub-not-permitted`: the caller is not a person who holds the feature (a token, a device).
      * `model-not-available`: the model the request names is not one this person may use now.
      */
@@ -269,7 +270,10 @@ const FAILURE_MEMBERS = [
       'language-not-supported',
       'hub-not-permitted',
       'model-not-available',
+      'model-preparing',
     ]),
+    /** With `model-preparing`: how far the download is, 0..1; `null` = not known yet. */
+    progress: z.number().min(0).max(1).nullable().optional(),
   }),
 ] as const
 

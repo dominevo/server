@@ -1,5 +1,5 @@
 /**
- * The node-side `completeApple`: an `LlmRuntimeAppleCompleteInput` in, an
+ * The node-side `completeApple`: an `AiEngineRuntimeAppleCompleteInput` in, an
  * `LlmGenerateResult` out, through the supervised helper.
  *
  * It gates only on STATIC facts (not a Mac, a macOS older than 26): never on
@@ -12,15 +12,15 @@
  * question with prose about no picture.
  */
 import type {
+  AiEngineRuntimeAppleCompleteInput,
   AppleFmAvailability,
   IScopedLogger,
   LlmGenerateResult,
-  LlmRuntimeAppleCompleteInput,
 } from '@dominevo/types'
 import type { HelperOutcome, HelperRequestOptions } from './afm-helper.js'
 import {
-  type AfmGenerateRequest,
   AfmGenerateReplySchema,
+  type AfmGenerateRequest,
   APPLE_SYSTEM_MODEL,
 } from './afm-protocol.js'
 
@@ -51,10 +51,13 @@ export interface AppleFmBackendDeps {
 
 export interface AppleFmBackend {
   availability(): AppleFmAvailability
-  complete(input: LlmRuntimeAppleCompleteInput, signal: AbortSignal): Promise<LlmGenerateResult>
+  complete(
+    input: AiEngineRuntimeAppleCompleteInput,
+    signal: AbortSignal,
+  ): Promise<LlmGenerateResult>
 }
 
-function toRequest(input: LlmRuntimeAppleCompleteInput): AfmGenerateRequest {
+function toRequest(input: AiEngineRuntimeAppleCompleteInput): AfmGenerateRequest {
   return {
     op: 'generate',
     prompt: input.prompt,

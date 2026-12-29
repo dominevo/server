@@ -1,36 +1,36 @@
 /**
- * AI → Runtimes. Per-node `llm-runtime` status from `listRuntimeNodes`.
+ * AI → Runtimes. Per-node `ai-engine-runtime` status from `listRuntimeNodes`.
  *
  * A table rather than the `<ul>` of flex rows it was: the question this tab
  * answers is a comparison across nodes ("which one has the model on disk",
  * "which one is still downloading"), and a comparison read as prose is not a
  * comparison.
  */
-import type { LlmRuntimeNode } from '@dominevo/types'
+import type { AiEngineRuntimeNode } from '@dominevo/types'
+import type { DataColumn } from '@dominevo/ui-library'
 import {
   Badge,
   DataTable,
   EmptyState,
   ErrorBox,
+  formatLocaleFixed,
   SECTION_BODY,
   SectionCard,
   Skeleton,
   TABLE_SCROLL_MAX_H,
   useSystem,
 } from '@dominevo/ui-library'
-import { formatLocaleFixed } from '@dominevo/ui-library'
-import type { DataColumn } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { Server } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import i18n from '../../i18n/index'
 import {
   RUNTIME_NODES_KEY,
   runtimeNodeFeatures,
   runtimeStateLabelKey,
   runtimeStateTone,
 } from './ai-page.helpers'
-import i18n from '../../i18n/index'
 
 const REFETCH_MS = 5_000
 
@@ -46,12 +46,12 @@ export function AiRuntimesPage() {
   const nodesQuery = useQuery({
     queryKey: RUNTIME_NODES_KEY,
     refetchInterval: REFETCH_MS,
-    queryFn: (): Promise<readonly LlmRuntimeNode[]> =>
-      system.trpcClient.llm.listRuntimeNodes.query({}),
+    queryFn: (): Promise<readonly AiEngineRuntimeNode[]> =>
+      system.trpcClient.aiEngines.listRuntimeNodes.query({}),
   })
 
   const columns = useMemo(
-    (): readonly DataColumn<LlmRuntimeNode>[] => [
+    (): readonly DataColumn<AiEngineRuntimeNode>[] => [
       {
         mobile: 'primary',
         key: 'node',
@@ -154,10 +154,10 @@ export function AiRuntimesPage() {
         <EmptyState
           icon={Server}
           title={t('ai.noRuntimesTitle', 'No runtime nodes')}
-          description={t('ai.noRuntimes', 'No node advertises the llm-runtime capability.')}
+          description={t('ai.noRuntimes', 'No node advertises the ai-engine-runtime capability.')}
         />
       ) : (
-        <DataTable<LlmRuntimeNode>
+        <DataTable<AiEngineRuntimeNode>
           columns={columns}
           rows={nodes}
           rowKey={(n) => n.nodeId}

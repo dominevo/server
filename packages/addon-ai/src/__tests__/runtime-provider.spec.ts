@@ -2,18 +2,23 @@ import * as fsp from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import type {
-  ILlmRuntimeProvider,
+  AiEngineRuntimeCompleteInput,
+  AiEngineRuntimeStatus,
+  AiModelPreparation,
+  IAiEngineRuntimeProvider,
   LlmGenerateResult,
-  LlmRuntimeCompleteInput,
-  LlmRuntimeStatus,
   ManagedRuntimeConfig,
-  ModelCatalogEntry,
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { LlmCallRequest, LlmClient } from '../client/llm-client.js'
-import type { LlamaStartConfig, LlamaSupervisor } from '../runtime/llama-supervisor.js'
-import { createLlmRuntimeProvider, type RuntimeModelOps } from '../runtime/runtime-provider.js'
+import type { LlamaStartConfig } from '../runtime/llama-supervisor.js'
+import { catalogById } from '../runtime/llm-model-catalog.js'
+import {
+  createAiEngineRuntimeProvider,
+  type NodePreparations,
+} from '../runtime/runtime-provider.js'
 import { makeTestLogger } from './support/logger.js'
+import { fakePreparations, roomyNode } from './support/node-models.js'
 
 function runtimeCfg(catalogId = 'llm-qwen2.5-1.5b-instruct-q4'): ManagedRuntimeConfig {
   return {
@@ -35,11 +40,11 @@ function runtimeCfg(catalogId = 'llm-qwen2.5-1.5b-instruct-q4'): ManagedRuntimeC
 class FakeSupervisor {
   starts: LlamaStartConfig[] = []
   private _port: number | undefined
-  private _state: LlmRuntimeStatus['state'] = 'stopped'
+  private _state: AiEngineRuntimeStatus['state'] = 'stopped'
   loadedModelPath: string | undefined
   activities = 0
 
-  async start(cfg: LlamaStartConfig): Promise<LlmRuntimeStatus> {
+  async start(cfg: LlamaStartConfig): Promise<AiEngineRuntimeStatus> {
     this.starts.push(cfg)
     this._port = 18080
     this._state = 'ready'
@@ -50,7 +55,7 @@ class FakeSupervisor {
     this._state = 'stopped'
     this._port = undefined
   }
-  status(): LlmRuntimeStatus {
+  status(): AiEngineRuntimeStatus {
     return {
       nodeId: 'hub',
       state: this._state,
@@ -64,46 +69,6 @@ class FakeSupervisor {
   get port(): number | undefined {
     return this._port
   }
-}
-
-function fakeModelOps(overrides: Partial<RuntimeModelOps> & { downloaded?: Set<string> } = {}): {
-  ops: RuntimeModelOps
-  ensured: ModelCatalogEntry[]
-  deleted: ModelCatalogEntry[]
-} {
-  const downloaded = overrides.downloaded ?? new Set<string>()
-  const ensured: ModelCatalogEntry[] = []
-  const deleted: ModelCatalogEntry[] = []
-  const ops: RuntimeModelOps = {
-    ensure: async (entry, onProgress) => {
-      ensured.push(entry)
-      onProgress({
-        file: 'a.gguf',
-        fileIndex: 1,
-        fileCount: 1,
-        downloadedBytes: 50,
-        totalBytes: 100,
-      })
-      onProgress({
-        file: 'a.gguf',
-        fileIndex: 1,
-        fileCount: 1,
-        downloadedBytes: 100,
-        totalBytes: 100,
-      })
-      downloaded.add(entry.id)
-      return `/models/${entry.id}.gguf`
-    },
-    isDownloaded: (entry) => downloaded.has(entry.id),
-    pathFor: (entry) => `/models/${entry.id}.gguf`,
-    delete: async (entry) => {
-      deleted.push(entry)
-      downloaded.delete(entry.id)
-    },
-    extraFilePath: (_entry, filename) => `/models/${filename}`,
-    ...overrides,
-  }
-  return { ops, ensured, deleted }
 }
 
 /**
@@ -135,26 +100,22 @@ function scriptedClient(result?: LlmGenerateResult): {
   return { client, calls }
 }
 
-function provider(opts: {
-  supervisor: FakeSupervisor
-  modelOps: RuntimeModelOps
-  client: LlmClient
-  modelsDir: string
-  fileSha256?: (filePath: string) => Promise<string>
-}): ILlmRuntimeProvider {
-  return createLlmRuntimeProvider({
+function provider(
+  opts: { supervisor?: FakeSupervisor; preparations?: NodePreparations; client?: LlmClient } = {},
+): IAiEngineRuntimeProvider {
+  return createAiEngineRuntimeProvider({
     nodeId: 'hub',
-    modelsDir: opts.modelsDir,
+    modelsDir,
     ensureBinary: async () => '/bin/llama-server',
-    supervisor: opts.supervisor as unknown as LlamaSupervisor,
-    modelOps: opts.modelOps,
-    client: opts.client,
+    supervisor: opts.supervisor ?? new FakeSupervisor(),
+    preparations: opts.preparations ?? fakePreparations().preparations,
+    facts: async () => roomyNode(),
+    client: opts.client ?? scriptedClient().client,
     logger: makeTestLogger(),
-    ...(opts.fileSha256 !== undefined ? { fileSha256: opts.fileSha256 } : {}),
   })
 }
 
-const completeInput = (runtime = runtimeCfg()): LlmRuntimeCompleteInput => ({
+const completeInput = (runtime = runtimeCfg()): AiEngineRuntimeCompleteInput => ({
   consumer: 'adhoc-ui',
   prompt: 'q',
   runtime,
@@ -168,108 +129,116 @@ afterEach(async () => {
   await fsp.rm(modelsDir, { recursive: true, force: true })
 })
 
-describe('llm-runtime provider', () => {
-  it('complete with the model NOT installed → unavailable naming model + node, supervisor never started', async () => {
+const PREPARING: AiModelPreparation = { state: 'preparing', progress: 0.42 }
+
+describe('ai-engine-runtime provider', () => {
+  it('a model on its way answers "preparing" with how far it is, and starts no engine', async () => {
     const supervisor = new FakeSupervisor()
-    const { ops } = fakeModelOps()
-    const p = provider({
-      supervisor,
-      modelOps: ops,
-      client: scriptedClient().client,
-      modelsDir,
-    })
-    const result = await p.complete(completeInput())
-    expect(result).toMatchObject({ ok: false, code: 'unavailable' })
+    const { preparations } = fakePreparations({ forUse: async () => PREPARING })
+    const result = await provider({ supervisor, preparations }).complete(completeInput())
+    expect(result).toMatchObject({ ok: false, code: 'preparing', preparation: PREPARING })
     if (!result.ok) {
       expect(result.message).toContain('llm-qwen2.5-1.5b-instruct-q4')
       expect(result.message).toContain('hub')
+      expect(result.message).toContain('42 %')
     }
     expect(supervisor.starts).toHaveLength(0)
   })
 
+  it.each<AiModelPreparation>([
+    { state: 'refused', reason: 'memory', message: 'does not fit the memory' },
+    { state: 'failed', reason: 'network', message: 'fetch failed', retryAfterMs: 5 },
+  ])('a model that cannot come ($state) is unavailable and says why', async (preparation) => {
+    const { preparations } = fakePreparations({ forUse: async () => preparation })
+    const result = await provider({ preparations }).complete(completeInput())
+    expect(result).toMatchObject({ ok: false, code: 'unavailable', preparation })
+    if (!result.ok && 'message' in preparation) {
+      expect(result.message).toContain(preparation.message)
+    }
+  })
+
   it('complete with the model installed → starts supervisor, dispatches local wire, notes activity', async () => {
     const supervisor = new FakeSupervisor()
-    const { ops } = fakeModelOps({ downloaded: new Set(['llm-qwen2.5-1.5b-instruct-q4']) })
     const { client, calls } = scriptedClient()
-    const p = provider({ supervisor, modelOps: ops, client, modelsDir })
-    const result = await p.complete(completeInput())
+    const result = await provider({ supervisor, client }).complete(completeInput())
     expect(result).toMatchObject({ ok: true, text: 'local answer' })
     expect(supervisor.starts).toHaveLength(1)
     expect(calls[0]!.profile.providerConfig.baseUrl).toBe('http://127.0.0.1:18080/v1')
     expect(supervisor.activities).toBe(1)
   })
 
-  // Was pinned to SmolVLM2, which left the catalogue on 2026-09-02 (its GGUF
-  // was sixteen months old and 44% of the download was projector, on a weight
-  // class Qwen3-VL-2B already covers). Repointed at the 2B rather than deleted:
-  // the claim is that a vision entry threads its mmproj into the start config,
-  // and that is true of whichever vision entry is asked for.
-  it('vision entry threads the mmproj path into the start config', async () => {
+  it('a built-in model that sees threads its own projector into the start config', async () => {
     const supervisor = new FakeSupervisor()
-    const { ops } = fakeModelOps({ downloaded: new Set(['llm-qwen3-vl-2b-instruct-q4']) })
-    const { client } = scriptedClient()
-    const p = provider({ supervisor, modelOps: ops, client, modelsDir })
-    await p.complete(completeInput(runtimeCfg('llm-qwen3-vl-2b-instruct-q4')))
-    expect(supervisor.starts[0]!.mmprojPath).toContain('mmproj-F16.gguf')
+    const files = catalogById('llm-qwen3-vl-2b-instruct-q4')?.meta.builds[0]?.files ?? []
+    await provider({ supervisor }).complete(
+      completeInput(runtimeCfg('llm-qwen3-vl-2b-instruct-q4')),
+    )
+    expect(supervisor.starts[0]!.modelPath).toBe(path.join(modelsDir, files[0]!.filename))
+    expect(supervisor.starts[0]!.mmprojPath).toBe(path.join(modelsDir, files[1]!.filename))
   })
 
-  it('ensureStarted with a missing model → stopped + lastError, no start', async () => {
+  it('ensureStarted with a model on its way → downloading, no start', async () => {
     const supervisor = new FakeSupervisor()
-    const { ops } = fakeModelOps()
-    const p = provider({
-      supervisor,
-      modelOps: ops,
-      client: scriptedClient().client,
-      modelsDir,
+    const { preparations } = fakePreparations({ forUse: async () => PREPARING })
+    const status = await provider({ supervisor, preparations }).ensureStarted({
+      runtime: runtimeCfg(),
     })
-    const status = await p.ensureStarted({ runtime: runtimeCfg() })
-    expect(status.state).toBe('stopped')
-    expect(status.lastError).toContain('not installed')
+    expect(status.state).toBe('downloading')
     expect(supervisor.starts).toHaveLength(0)
   })
 
-  it('installModel(catalog) ensures the entry and surfaces progress', async () => {
+  it('ensureStarted with a model that does not fit → stopped + lastError, no start', async () => {
     const supervisor = new FakeSupervisor()
-    const { ops, ensured } = fakeModelOps()
-    const p = provider({
-      supervisor,
-      modelOps: ops,
-      client: scriptedClient().client,
-      modelsDir,
+    const { preparations } = fakePreparations({
+      forUse: async () => ({ state: 'refused', reason: 'disk', message: 'no room on the disk' }),
     })
-    await p.installModel({ model: { kind: 'catalog', catalogId: 'llm-qwen2.5-1.5b-instruct-q4' } })
-    expect(ensured[0]!.id).toBe('llm-qwen2.5-1.5b-instruct-q4')
+    const status = await provider({ supervisor, preparations }).ensureStarted({
+      runtime: runtimeCfg(),
+    })
+    expect(status).toMatchObject({ state: 'stopped', lastError: 'no room on the disk' })
+    expect(supervisor.starts).toHaveLength(0)
   })
 
-  it('installModel(url) with sha mismatch deletes + throws', async () => {
-    const supervisor = new FakeSupervisor()
-    const { ops, deleted } = fakeModelOps()
-    const p = provider({
-      supervisor,
-      modelOps: ops,
-      client: scriptedClient().client,
-      modelsDir,
-      fileSha256: async () => 'actualdigest',
+  it('the status shows what is being fetched, and the last failure', async () => {
+    const { preparations } = fakePreparations({
+      current: () => ({
+        progress: 0.5,
+        download: {
+          phase: 'downloading',
+          file: 'a.gguf',
+          fileIndex: 1,
+          fileCount: 1,
+          downloadedBytes: 1,
+        },
+      }),
+      lastFailure: () => 'the one before failed',
     })
-    await expect(
-      p.installModel({ model: { kind: 'url', url: 'http://x/m.gguf', sha256: 'deadbeef' } }),
-    ).rejects.toThrow(/sha256/i)
-    expect(deleted).toHaveLength(1)
+    expect(await provider({ preparations }).status({})).toMatchObject({
+      state: 'downloading',
+      downloadProgress: 0.5,
+      download: { file: 'a.gguf' },
+      lastError: 'the one before failed',
+    })
+  })
+
+  it('installModel hands the model on and answers its outcome', async () => {
+    const { preparations, installed } = fakePreparations()
+    const model = runtimeCfg().model
+    const p = provider({ preparations })
+    expect(await p.installModel({ model })).toEqual({ state: 'ready' })
+    await p.installModel({ model, verifyExisting: true })
+    expect(installed).toEqual([
+      { model, verifyExisting: false },
+      { model, verifyExisting: true },
+    ])
   })
 
   it('listLocalModels lists *.gguf files with sizes, back-mapping catalog ids', async () => {
-    const supervisor = new FakeSupervisor()
-    const { ops } = fakeModelOps()
     await fsp.writeFile(path.join(modelsDir, 'qwen2.5-1.5b-instruct-q4_k_m.gguf'), 'x'.repeat(100))
     await fsp.writeFile(path.join(modelsDir, 'random.gguf'), 'y'.repeat(10))
+    await fsp.writeFile(path.join(modelsDir, 'half.gguf.part'), 'y'.repeat(10))
     await fsp.writeFile(path.join(modelsDir, 'not-a-model.txt'), 'z')
-    const p = provider({
-      supervisor,
-      modelOps: ops,
-      client: scriptedClient().client,
-      modelsDir,
-    })
-    const models = await p.listLocalModels({})
+    const models = await provider().listLocalModels({})
     expect(models.map((m) => m.file).sort()).toEqual([
       'qwen2.5-1.5b-instruct-q4_k_m.gguf',
       'random.gguf',
@@ -279,37 +248,23 @@ describe('llm-runtime provider', () => {
     expect(qwen?.sizeBytes).toBe(100)
   })
 
-  it('deleteModel refuses a loaded file, deletes otherwise', async () => {
+  it('deleteModel refuses the file the running engine holds, and removes any other', async () => {
     const supervisor = new FakeSupervisor()
-    supervisor.loadedModelPath = '/models/loaded.gguf'
-    const { ops } = fakeModelOps()
-    await fsp.writeFile(path.join(modelsDir, 'loaded.gguf'), 'x')
-    await fsp.writeFile(path.join(modelsDir, 'other.gguf'), 'y')
-    const p = provider({
-      supervisor,
-      modelOps: ops,
-      client: scriptedClient().client,
-      modelsDir,
-    })
-    await expect(p.deleteModel({ file: 'loaded.gguf' })).rejects.toThrow()
+    const { preparations, removed } = fakePreparations()
+    const p = provider({ supervisor, preparations })
+    await p.ensureStarted({ runtime: runtimeCfg() })
+    await expect(p.deleteModel({ file: 'qwen2.5-1.5b-instruct-q4_k_m.gguf' })).rejects.toThrow(
+      /loaded/,
+    )
     await p.deleteModel({ file: 'other.gguf' })
-    const remaining = await fsp.readdir(modelsDir)
-    expect(remaining).toContain('loaded.gguf')
-    expect(remaining).not.toContain('other.gguf')
+    await p.stop({})
+    await p.deleteModel({ file: 'qwen2.5-1.5b-instruct-q4_k_m.gguf' })
+    expect(removed).toEqual(['other.gguf', 'qwen2.5-1.5b-instruct-q4_k_m.gguf'])
   })
 
   it('getDiskUsage sums gguf bytes', async () => {
-    const supervisor = new FakeSupervisor()
-    const { ops } = fakeModelOps()
     await fsp.writeFile(path.join(modelsDir, 'a.gguf'), 'x'.repeat(50))
     await fsp.writeFile(path.join(modelsDir, 'b.gguf'), 'y'.repeat(70))
-    const p = provider({
-      supervisor,
-      modelOps: ops,
-      client: scriptedClient().client,
-      modelsDir,
-    })
-    const usage = await p.getDiskUsage({})
-    expect(usage.modelsBytes).toBe(120)
+    expect((await provider().getDiskUsage({})).modelsBytes).toBe(120)
   })
 })

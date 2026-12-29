@@ -40,8 +40,8 @@ function baseDeps(isHub: boolean) {
     logger: makeTestLogger(),
     modelsDir,
     supervisor: makeSupervisor(),
-    ensureBinary: async () => '/bin/llama-server',
-    execute: async () => ({ kind: 'timeout' as const }),
+    ensureEngine: async () => '/bin/llama-server',
+    availableRamBytes: async () => null,
   }
 }
 
@@ -63,20 +63,21 @@ function isAiAssist(value: unknown): value is IAiAssistProvider {
 }
 
 describe('assembleAi', () => {
-  it('an agent registers ONLY llm-runtime', async () => {
+  it('an agent registers ONLY ai-engine-runtime', async () => {
     const assembly = await assembleAi(baseDeps(false))
-    expect(assembly.registrations.map((r) => r.capability.name)).toEqual(['llm-runtime'])
+    expect(assembly.registrations.map((r) => r.capability.name)).toEqual(['ai-engine-runtime'])
     expect(assembly.llmProvider).toBeUndefined()
   })
 
-  it('the hub registers llm-runtime, llm and the people surface, and seeds the template', async () => {
+  it('the hub registers ai-engine-runtime, ai-engines, llm and the people surface, and seeds the template', async () => {
     const world = await makeAiRecords()
     const assembly = await assembleAi({ ...baseDeps(true), records: world.records })
     expect(assembly.registrations.map((r) => r.capability.name).sort()).toEqual([
       'ai-assist',
+      'ai-engine-runtime',
+      'ai-engines',
       'integration-instances',
       'llm',
-      'llm-runtime',
       'node-removal-hook',
     ])
     expect(assembly.llmProvider).toBeDefined()
@@ -243,7 +244,7 @@ describe('assembleAi', () => {
 })
 
 describe('assembleAi — Apple Foundation Models', () => {
-  it('every node exposes the Apple backend it was handed through llm-runtime', async () => {
+  it('every node exposes the Apple backend it was handed through ai-engine-runtime', async () => {
     const assembly = await assembleAi({
       ...baseDeps(false),
       apple: {

@@ -1,23 +1,30 @@
 /**
- * `llm-runtime` — node-side managed llama.cpp executor (spec §4). Registered
- * on EVERY node where `addon-ai` is installed; the hub `llm` provider reaches
- * a specific node's runtime with `nodePin(profile.runtime.nodeId)` — normal
- * cap routing, zero bespoke plumbing. `internal: true`: the operator reaches
- * this only through the `llm` cap's methods.
+ * `ai-engine-runtime` — node-side managed llama.cpp executor (spec §4). Registered
+ * on EVERY node where `addon-ai` is installed; the hub's `llm` and `ai-engines`
+ * providers reach a specific node's runtime with `nodePin(profile.runtime.nodeId)`
+ * — normal cap routing, zero bespoke plumbing. `internal: true`: the operator
+ * reaches this only through the methods of those two.
  *
  * One running llama-server child per node in v1 (models are RAM-heavy).
  * Resource ceiling = llama-server flags + idleStopMinutes ONLY (no RSS
  * watchdog — operator decision #3).
  */
-import { AI_CAP_TRANSPORT_TIMEOUT_MS, AI_MODEL_INSTALL_TIMEOUT_MS } from './ai-cap-timeouts.js'
+
 import { z } from 'zod'
+import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { AI_CAP_TRANSPORT_TIMEOUT_MS, AI_MODEL_INSTALL_TIMEOUT_MS } from './ai-cap-timeouts.js'
+import {
+  AiEngineIdSchema,
+  AiModelPreparationSchema,
+  AiNodeFactsSchema,
+  LlmDownloadProgressSchema,
+} from './ai-engine-model.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import {
   LlmGenerateBaseInputSchema,
   LlmGenerateResultSchema,
   LlmImageSchema,
 } from './llm-shared.js'
-import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /**
  * A companion artifact that MUST land beside the main GGUF: the `mmproj`
@@ -38,7 +45,7 @@ export const ManagedModelRefSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('catalog'), catalogId: z.string() }),
   /**
    * Arbitrary GGUF URL — in practice a Hugging Face `resolve` URL produced by
-   * `llm.resolveModelRef`. Everything past `url` is the PINNED plan that
+   * `aiEngines.resolveModelRef`. Everything past `url` is the PINNED plan that
    * resolution computed: it is what makes the install verifiable (sha256),
    * observable (sizeBytes → a real percentage) and complete (extraFiles).
    */
@@ -59,8 +66,7 @@ export type ManagedModelRef = z.infer<typeof ManagedModelRefSchema>
 export const ManagedRuntimeConfigSchema = z.object({
   /** WHERE the runtime lives — hub or any agent. */
   nodeId: z.string(),
-  /** Closed for v1; 'ollama' is a v2 candidate. */
-  engine: z.enum(['llama-cpp']),
+  engine: AiEngineIdSchema,
   model: ManagedModelRefSchema,
   contextSize: z.number().int().default(4096),
   /** 0 = CPU-only. */
@@ -113,25 +119,7 @@ export const ManagedRuntimeConfigSchema = z.object({
 })
 export type ManagedRuntimeConfig = z.infer<typeof ManagedRuntimeConfigSchema>
 
-/**
- * Where a multi-GB install currently is. A single 0..1 fraction cannot answer
- * "is it stuck?" for an install that is three files (shards + mmproj) followed
- * by a sha256 pass over 22 GB — during which the fraction sat at 1.0 and the
- * node looked hung. Phase + file + bytes is the smallest shape that does.
- */
-export const LlmDownloadProgressSchema = z.object({
-  phase: z.enum(['downloading', 'verifying']),
-  /** The artifact currently moving, e.g. `mmproj-F16.gguf`. */
-  file: z.string(),
-  fileIndex: z.number().int(),
-  fileCount: z.number().int(),
-  /** Across the WHOLE install, not the current file. */
-  downloadedBytes: z.number(),
-  totalBytes: z.number().optional(),
-})
-export type LlmDownloadProgress = z.infer<typeof LlmDownloadProgressSchema>
-
-export const LlmRuntimeStatusSchema = z.object({
+export const AiEngineRuntimeStatusSchema = z.object({
   /** Status is ALWAYS node-qualified. */
   nodeId: z.string(),
   state: z.enum(['stopped', 'downloading', 'starting', 'ready', 'crashed', 'failed']),
@@ -148,7 +136,7 @@ export const LlmRuntimeStatusSchema = z.object({
   memoryBytes: z.number().optional(),
   vramBytes: z.number().optional(),
 })
-export type LlmRuntimeStatus = z.infer<typeof LlmRuntimeStatusSchema>
+export type AiEngineRuntimeStatus = z.infer<typeof AiEngineRuntimeStatusSchema>
 
 export const LlmNodeModelSchema = z.object({
   file: z.string(),
@@ -165,20 +153,20 @@ export const LlmNodeModelSchema = z.object({
 })
 export type LlmNodeModel = z.infer<typeof LlmNodeModelSchema>
 
-export const LlmRuntimeDiskUsageSchema = z.object({
+export const AiEngineRuntimeDiskUsageSchema = z.object({
   nodeId: z.string(),
   modelsBytes: z.number(),
   freeBytes: z.number().optional(),
 })
-export type LlmRuntimeDiskUsage = z.infer<typeof LlmRuntimeDiskUsageSchema>
+export type AiEngineRuntimeDiskUsage = z.infer<typeof AiEngineRuntimeDiskUsageSchema>
 
-export const LlmRuntimeCompleteInputSchema = LlmGenerateBaseInputSchema.extend({
+export const AiEngineRuntimeCompleteInputSchema = LlmGenerateBaseInputSchema.extend({
   images: z.array(LlmImageSchema).optional(),
   runtime: ManagedRuntimeConfigSchema,
   /** The managed profile's timeout, threaded by the hub provider. */
   timeoutMs: z.number().int().positive().optional(),
 })
-export type LlmRuntimeCompleteInput = z.infer<typeof LlmRuntimeCompleteInputSchema>
+export type AiEngineRuntimeCompleteInput = z.infer<typeof AiEngineRuntimeCompleteInputSchema>
 
 /**
  * Why Apple Foundation Models cannot run on a node that has it in principle.
@@ -237,18 +225,20 @@ export type AppleFmAvailability = z.infer<typeof AppleFmAvailabilitySchema>
  * of the contract so vision needs no cap change later; a node whose model has
  * no image input REFUSES them (`unavailable`), never drops them.
  */
-export const LlmRuntimeAppleCompleteInputSchema = LlmGenerateBaseInputSchema.extend({
+export const AiEngineRuntimeAppleCompleteInputSchema = LlmGenerateBaseInputSchema.extend({
   images: z.array(LlmImageSchema).optional(),
   /** The profile's timeout, threaded by the hub provider. */
   timeoutMs: z.number().int().positive().optional(),
 })
-export type LlmRuntimeAppleCompleteInput = z.infer<typeof LlmRuntimeAppleCompleteInputSchema>
+export type AiEngineRuntimeAppleCompleteInput = z.infer<
+  typeof AiEngineRuntimeAppleCompleteInputSchema
+>
 
-export const LlmRuntimeCancelInputSchema = z.object({ requestId: z.string() })
-export type LlmRuntimeCancelInput = z.infer<typeof LlmRuntimeCancelInputSchema>
+export const AiEngineRuntimeCancelInputSchema = z.object({ requestId: z.string() })
+export type AiEngineRuntimeCancelInput = z.infer<typeof AiEngineRuntimeCancelInputSchema>
 
-export const llmRuntimeCapability = {
-  name: 'llm-runtime',
+export const aiEngineRuntimeCapability = {
+  name: 'ai-engine-runtime',
   scope: 'system',
   // Spec declares per-node semantics; the registry literal `'per-node'` is
   // typed but unwired (no `getProviderForNode` route resolution), so this
@@ -275,15 +265,18 @@ export const llmRuntimeCapability = {
      * nothing; the public `llm` cap (which end users and non-admin sessions
      * legitimately call for chat/generation) is untouched.
      */
-    complete: method(LlmRuntimeCompleteInputSchema, LlmGenerateResultSchema, {
+    complete: method(AiEngineRuntimeCompleteInputSchema, LlmGenerateResultSchema, {
       kind: 'mutation',
       auth: 'admin',
       timeoutMs: AI_CAP_TRANSPORT_TIMEOUT_MS,
     }),
-    /** Start the managed local model runtime on this node, loading the model, and report its status. */
+    /**
+     * Start the managed local model runtime on this node, loading the model, and report its status.
+     * A model that is missing starts its download instead, and the status says `downloading`.
+     */
     ensureStarted: method(
       z.object({ runtime: ManagedRuntimeConfigSchema }),
-      LlmRuntimeStatusSchema,
+      AiEngineRuntimeStatusSchema,
       // Loads model weights off disk — minutes on a cold cache, not seconds.
       {
         kind: 'mutation',
@@ -294,15 +287,32 @@ export const llmRuntimeCapability = {
     /** Stop the local model runtime on this node. */
     stop: method(z.object({}), z.void(), { kind: 'mutation', auth: 'admin' }),
     /** Whether the local model runtime on this node is running. */
-    status: method(z.object({}), LlmRuntimeStatusSchema, { auth: 'admin' }),
-    /** Download a model file into this node's runtime. */
-    installModel: method(z.object({ model: ManagedModelRefSchema }), z.void(), {
-      kind: 'mutation',
+    status: method(z.object({}), AiEngineRuntimeStatusSchema, { auth: 'admin' }),
+    /** This machine as the models see it: platform, memory and disk available now, engines. */
+    facts: method(z.object({}), AiNodeFactsSchema, { auth: 'admin' }),
+    /** How ready a model is on this node. Starts nothing. */
+    modelState: method(z.object({ model: ManagedModelRefSchema }), AiModelPreparationSchema, {
       auth: 'admin',
-      // A multi-gigabyte download. An hour is not generous, it is honest.
-      timeoutMs: AI_MODEL_INSTALL_TIMEOUT_MS,
     }),
-    /** Delete an installed model file from this node. */
+    /**
+     * Fetch the engine and the files of a model and wait for the outcome, a value. Joins the
+     * download already running for that model; tries again at once after a failed one.
+     */
+    installModel: method(
+      z.object({
+        model: ManagedModelRefSchema,
+        /** Check the digest of files already there: they were put there by a relay. */
+        verifyExisting: z.boolean().optional(),
+      }),
+      AiModelPreparationSchema,
+      {
+        kind: 'mutation',
+        auth: 'admin',
+        // A multi-gigabyte download. An hour is not generous, it is honest.
+        timeoutMs: AI_MODEL_INSTALL_TIMEOUT_MS,
+      },
+    ),
+    /** Delete an installed model from this node, with its second file, and stop fetching it. */
     deleteModel: method(z.object({ file: z.string() }), z.void(), {
       kind: 'mutation',
       auth: 'admin',
@@ -312,7 +322,7 @@ export const llmRuntimeCapability = {
       auth: 'admin',
     }),
     /** Disk space used by the models on this node. */
-    getDiskUsage: method(z.object({}), LlmRuntimeDiskUsageSchema, {
+    getDiskUsage: method(z.object({}), AiEngineRuntimeDiskUsageSchema, {
       auth: 'admin',
     }),
     /**
@@ -322,7 +332,7 @@ export const llmRuntimeCapability = {
      * managed-local generation kept running on the node to its own timeout.
      * Idempotent: an unknown or finished id is a no-op.
      */
-    cancel: method(LlmRuntimeCancelInputSchema, z.void(), {
+    cancel: method(AiEngineRuntimeCancelInputSchema, z.void(), {
       kind: 'mutation',
       auth: 'admin',
     }),
@@ -334,7 +344,7 @@ export const llmRuntimeCapability = {
       auth: 'admin',
     }),
     /** Run a text completion on the on-device Apple model. */
-    completeApple: method(LlmRuntimeAppleCompleteInputSchema, LlmGenerateResultSchema, {
+    completeApple: method(AiEngineRuntimeAppleCompleteInputSchema, LlmGenerateResultSchema, {
       kind: 'mutation',
       auth: 'admin',
       timeoutMs: AI_CAP_TRANSPORT_TIMEOUT_MS,
@@ -343,4 +353,4 @@ export const llmRuntimeCapability = {
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.ML },
 } as const satisfies CapabilityDefinition
 
-export type ILlmRuntimeProvider = InferProvider<typeof llmRuntimeCapability>
+export type IAiEngineRuntimeProvider = InferProvider<typeof aiEngineRuntimeCapability>

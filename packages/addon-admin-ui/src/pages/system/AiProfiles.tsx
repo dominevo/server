@@ -17,12 +17,12 @@ import { AdminPage } from '../../components/AdminPage'
 import { AdminSectionedPage } from '../../components/AdminSectionedPage'
 
 import { navChromeForPath } from '../../lib/nav-items'
-import { ModelsSection, MODEL_PARAMS } from './ai-models/ModelsSection'
-import { ModelTests } from './ai-models/ModelTests'
-import { TEST_MODEL_PARAM } from './ai-models/test-start'
 import { AiProvidersSection } from './AiProviders'
 import { AiRuntimesPage } from './AiRuntimes'
 import { AiUsagePage } from './AiUsage'
+import { MODEL_PARAMS, ModelsSection } from './ai-models/ModelsSection'
+import { ModelTests } from './ai-models/ModelTests'
+import { TEST_MODEL_PARAM } from './ai-models/test-start'
 
 const LLM_CAPABILITY = 'llm'
 const SECTION_IDS = ['providers', 'profiles', 'runtimes', 'usage', 'test'] as const
@@ -54,26 +54,17 @@ export function AiProfilesPage() {
   const active: AiSectionId = isSectionId(rawTab) ? rawTab : 'providers'
 
   const subtitles: Readonly<Record<AiSectionId, string>> = {
-    profiles: t(
-      'ai.profilesSubtitle',
-      'The models people can use, and for what.',
-    ),
-    providers: t(
-      'ai.providersSubtitle',
-      'The accounts and the machines your models run on.',
-    ),
+    profiles: t('ai.profilesSubtitle', 'The models people can use, and for what.'),
+    providers: t('ai.providersSubtitle', 'The accounts and the machines your models run on.'),
     runtimes: t(
       'ai.runtimesSubtitle',
-      'Nodes advertising the llm-runtime capability: what each has loaded, what it is downloading, and how much model data sits on its disk.',
+      'Nodes advertising the ai-engine-runtime capability: what each has loaded, what it is downloading, and how much model data sits on its disk.',
     ),
     usage: t(
       'ai.usageSubtitle',
       'What each feature asked, per day and model: totals only, never the text. Errors are counted, so a model that always fails shows here first.',
     ),
-    test: t(
-      'ai.testSubtitle',
-      'Test what a model can do, then turn on the functions that passed.',
-    ),
+    test: t('ai.testSubtitle', 'Test what a model can do, then turn on the functions that passed.'),
   }
 
   return (

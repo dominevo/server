@@ -1,10 +1,10 @@
 /** What the built-in tables say of a model and pictures (planning#1665). Nothing is asked here. */
-import type { ManagedModelCatalogEntry } from '@dominevo/types'
+import type { ManagedModel } from '@dominevo/types'
 import { defaultsForModel } from '../catalog/provider-catalog.js'
 import { providerTypeOf } from '../catalog/provider-types.js'
 
 /** The models a node of the house runs, as far as this needs them. */
-export type PicturesCatalog = readonly Pick<ManagedModelCatalogEntry, 'id' | 'purpose'>[]
+export type PicturesCatalog = readonly Pick<ManagedModel, 'id' | 'abilities'>[]
 
 /** `null` = the tables do not know the model. */
 export function tableSaysPictures(
@@ -16,6 +16,6 @@ export function tableSaysPictures(
   if (spec === null) return null
   const managed = spec.kind === 'managed-local' ? catalog : []
   const entry = managed.find(({ id }) => id === model)
-  if (entry !== undefined) return entry.purpose === 'vision'
+  if (entry !== undefined) return entry.abilities.includes('pictures')
   return defaultsForModel(spec, model).supportsVision ?? null
 }

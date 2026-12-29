@@ -19,6 +19,10 @@ export const CAP_INPUT_DEFAULTS: Readonly<
   "addons": {
     "getLogs": {"limit":100},
   },
+  "ai-engine-runtime": {
+    "complete": {"runtime":{"__nested__":{"contextSize":4096,"gpuLayers":0,"parallel":1,"flashAttention":false,"mlock":false,"noMmap":false,"extraArgs":[],"autoStart":false,"idleStopMinutes":30}}},
+    "ensureStarted": {"runtime":{"__nested__":{"contextSize":4096,"gpuLayers":0,"parallel":1,"flashAttention":false,"mlock":false,"noMmap":false,"extraArgs":[],"autoStart":false,"idleStopMinutes":30}}},
+  },
   "audio-analyzer": {
     "analyseChunk": {"settings":{"__nested__":{"minConfidence":0.3,"allowedClasses":[]}}},
     "attachDevice": {"settings":{"__nested__":{"minConfidence":0.3,"allowedClasses":[]}}},
@@ -71,10 +75,6 @@ export const CAP_INPUT_DEFAULTS: Readonly<
   },
   "llm": {
     "saveProvider": {"providerConfig":{}},
-  },
-  "llm-runtime": {
-    "complete": {"runtime":{"__nested__":{"contextSize":4096,"gpuLayers":0,"parallel":1,"flashAttention":false,"mlock":false,"noMmap":false,"extraArgs":[],"autoStart":false,"idleStopMinutes":30}}},
-    "ensureStarted": {"runtime":{"__nested__":{"contextSize":4096,"gpuLayers":0,"parallel":1,"flashAttention":false,"mlock":false,"noMmap":false,"extraArgs":[],"autoStart":false,"idleStopMinutes":30}}},
   },
   "lock-credentials": {
     "createUser": {"enabled":true},

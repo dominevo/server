@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The development assistant treats the engines of AI models at home as for administrators only, under their new names
+
 ## [0.1.29] - 2026-12-28
 
 ### Changed

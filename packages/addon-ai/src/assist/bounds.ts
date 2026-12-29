@@ -46,6 +46,7 @@ const TURNED_AWAY: ReadonlySet<LlmErrorCode> = new Set<LlmErrorCode>([
   'bad-request',
   'budget-exceeded',
   'no-profile',
+  'preparing',
   'rate-limited',
   'unavailable',
 ])

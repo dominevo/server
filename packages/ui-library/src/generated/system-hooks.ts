@@ -248,6 +248,33 @@ export const useAiAssistSetPolicy: typeof trpc.aiAssist.setPolicy.useMutation = 
 /** Generated alias around `trpc.aiAssist.getPeopleUsage.useQuery`. */
 export const useAiAssistGetPeopleUsage: typeof trpc.aiAssist.getPeopleUsage.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.getPeopleUsage.useQuery)
 
+/** Generated alias around `trpc.aiEngines.listModelCatalog.useQuery`. */
+export const useAiEnginesListModelCatalog: typeof trpc.aiEngines.listModelCatalog.useQuery = /*#__PURE__*/ alias(() => trpc.aiEngines.listModelCatalog.useQuery)
+
+/** Generated alias around `trpc.aiEngines.listRuntimeNodes.useQuery`. */
+export const useAiEnginesListRuntimeNodes: typeof trpc.aiEngines.listRuntimeNodes.useQuery = /*#__PURE__*/ alias(() => trpc.aiEngines.listRuntimeNodes.useQuery)
+
+/** Generated alias around `trpc.aiEngines.listNodeModels.useQuery`. */
+export const useAiEnginesListNodeModels: typeof trpc.aiEngines.listNodeModels.useQuery = /*#__PURE__*/ alias(() => trpc.aiEngines.listNodeModels.useQuery)
+
+/** Generated alias around `trpc.aiEngines.resolveModelRef.useMutation`. */
+export const useAiEnginesResolveModelRef: typeof trpc.aiEngines.resolveModelRef.useMutation = /*#__PURE__*/ alias(() => trpc.aiEngines.resolveModelRef.useMutation)
+
+/** Generated alias around `trpc.aiEngines.installModel.useMutation`. */
+export const useAiEnginesInstallModel: typeof trpc.aiEngines.installModel.useMutation = /*#__PURE__*/ alias(() => trpc.aiEngines.installModel.useMutation)
+
+/** Generated alias around `trpc.aiEngines.deleteModel.useMutation`. */
+export const useAiEnginesDeleteModel: typeof trpc.aiEngines.deleteModel.useMutation = /*#__PURE__*/ alias(() => trpc.aiEngines.deleteModel.useMutation)
+
+/** Generated alias around `trpc.aiEngines.getRuntimeStatus.useQuery`. */
+export const useAiEnginesGetRuntimeStatus: typeof trpc.aiEngines.getRuntimeStatus.useQuery = /*#__PURE__*/ alias(() => trpc.aiEngines.getRuntimeStatus.useQuery)
+
+/** Generated alias around `trpc.aiEngines.startRuntime.useMutation`. */
+export const useAiEnginesStartRuntime: typeof trpc.aiEngines.startRuntime.useMutation = /*#__PURE__*/ alias(() => trpc.aiEngines.startRuntime.useMutation)
+
+/** Generated alias around `trpc.aiEngines.stopRuntime.useMutation`. */
+export const useAiEnginesStopRuntime: typeof trpc.aiEngines.stopRuntime.useMutation = /*#__PURE__*/ alias(() => trpc.aiEngines.stopRuntime.useMutation)
+
 /** Generated alias around `trpc.airQualitySensor.getStatus.useQuery`. */
 export const useAirQualitySensorGetStatus: typeof trpc.airQualitySensor.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.airQualitySensor.getStatus.useQuery)
 
@@ -2287,33 +2314,6 @@ export const useLlmRunAbilityTest: typeof trpc.llm.runAbilityTest.useMutation = 
 
 /** Generated alias around `trpc.llm.getUsage.useQuery`. */
 export const useLlmGetUsage: typeof trpc.llm.getUsage.useQuery = /*#__PURE__*/ alias(() => trpc.llm.getUsage.useQuery)
-
-/** Generated alias around `trpc.llm.listModelCatalog.useQuery`. */
-export const useLlmListModelCatalog: typeof trpc.llm.listModelCatalog.useQuery = /*#__PURE__*/ alias(() => trpc.llm.listModelCatalog.useQuery)
-
-/** Generated alias around `trpc.llm.listRuntimeNodes.useQuery`. */
-export const useLlmListRuntimeNodes: typeof trpc.llm.listRuntimeNodes.useQuery = /*#__PURE__*/ alias(() => trpc.llm.listRuntimeNodes.useQuery)
-
-/** Generated alias around `trpc.llm.listNodeModels.useQuery`. */
-export const useLlmListNodeModels: typeof trpc.llm.listNodeModels.useQuery = /*#__PURE__*/ alias(() => trpc.llm.listNodeModels.useQuery)
-
-/** Generated alias around `trpc.llm.resolveModelRef.useMutation`. */
-export const useLlmResolveModelRef: typeof trpc.llm.resolveModelRef.useMutation = /*#__PURE__*/ alias(() => trpc.llm.resolveModelRef.useMutation)
-
-/** Generated alias around `trpc.llm.installModel.useMutation`. */
-export const useLlmInstallModel: typeof trpc.llm.installModel.useMutation = /*#__PURE__*/ alias(() => trpc.llm.installModel.useMutation)
-
-/** Generated alias around `trpc.llm.deleteModel.useMutation`. */
-export const useLlmDeleteModel: typeof trpc.llm.deleteModel.useMutation = /*#__PURE__*/ alias(() => trpc.llm.deleteModel.useMutation)
-
-/** Generated alias around `trpc.llm.getRuntimeStatus.useQuery`. */
-export const useLlmGetRuntimeStatus: typeof trpc.llm.getRuntimeStatus.useQuery = /*#__PURE__*/ alias(() => trpc.llm.getRuntimeStatus.useQuery)
-
-/** Generated alias around `trpc.llm.startRuntime.useMutation`. */
-export const useLlmStartRuntime: typeof trpc.llm.startRuntime.useMutation = /*#__PURE__*/ alias(() => trpc.llm.startRuntime.useMutation)
-
-/** Generated alias around `trpc.llm.stopRuntime.useMutation`. */
-export const useLlmStopRuntime: typeof trpc.llm.stopRuntime.useMutation = /*#__PURE__*/ alias(() => trpc.llm.stopRuntime.useMutation)
 
 /** Generated alias around `trpc.localNetwork.list.useQuery`. */
 export const useLocalNetworkList: typeof trpc.localNetwork.list.useQuery = /*#__PURE__*/ alias(() => trpc.localNetwork.list.useQuery)

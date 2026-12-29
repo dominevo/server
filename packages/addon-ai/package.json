@@ -1,7 +1,7 @@
 {
   "name": "@dominevo/addon-ai",
   "version": "0.1.19",
-  "description": "AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles) plus the per-node `llm-runtime` managed executor.",
+  "description": "AI addon for Dominevo — the `llm` collection provider (cloud, LAN, and dominevo-managed local llama.cpp profiles), `ai-engines` for the engines and models of the house, and the per-node `ai-engine-runtime` managed executor.",
   "keywords": [
     "dominevo",
     "addon",
@@ -50,7 +50,10 @@
             "name": "integration-instances"
           },
           {
-            "name": "llm-runtime"
+            "name": "ai-engines"
+          },
+          {
+            "name": "ai-engine-runtime"
           },
           {
             "name": "node-removal-hook"

@@ -2307,7 +2307,7 @@
     "newProfile": "New {{kind}} profile",
     "noKinds": "No AI provider is installed.",
     "noProfiles": "No AI profiles yet. Click \"Add profile\" to configure one.",
-    "noRuntimes": "No node advertises the llm-runtime capability.",
+    "noRuntimes": "No node advertises the ai-engine-runtime capability.",
     "noUsage": "No AI calls in this window.",
     "none": "None",
     "pickModelFirst": "pick a model",
@@ -2331,7 +2331,7 @@
     "profilesTitle": "AI profiles",
     "ready": "ready",
     "runtimesFailed": "Failed to read runtime nodes",
-    "runtimesSubtitle": "Nodes advertising the llm-runtime capability: what each has loaded, what it is downloading, and how much model data sits on its disk.",
+    "runtimesSubtitle": "Nodes advertising the ai-engine-runtime capability: what each has loaded, what it is downloading, and how much model data sits on its disk.",
     "runtimesTitle": "Managed runtimes",
     "saveChanges": "Save changes",
     "saveFailed": "Save failed",
@@ -2488,7 +2488,8 @@
     "useUnread": "Use cannot be read",
     "usesData": "It uses what it is sent",
     "usesDataHint": "For example to improve its models. People see it, and are asked again when it changes.",
-    "freeOnlyOff": "Off, its models can cost money, also the ones already in Automatic"
+    "freeOnlyOff": "Off, its models can cost money, also the ones already in Automatic",
+    "nodeNotReachable": "{{node}} did not answer: {{error}}"
   },
   "logging": {
     "levels": {
@@ -17370,7 +17371,8 @@
     "state": "State",
     "checkShort": "Check",
     "changedMeanwhile": "Not saved: someone changed these settings meanwhile. You now see them as they are: check, and save again.",
-    "homeDataToo": "Home data goes online too, with each person’s yes. Take it back under \"Online models\"."
+    "homeDataToo": "Home data goes online too, with each person’s yes. Take it back under \"Online models\".",
+    "preparing": "It is being downloaded to its node. Test it when it is ready."
   },
   "turnOff": {
     "label": "Turn off",

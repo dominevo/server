@@ -61,7 +61,7 @@ import {
   withRepair,
 } from './prompts.js'
 import { type Choose, type RunFrame, RunGates, type Turn } from './run-gates.js'
-import { type LiveRun, noteCall } from './run-ledger.js'
+import { type LiveRun, noteCall, preparingFailure } from './run-ledger.js'
 import {
   type ChatModel,
   chatModelsOf,
@@ -525,6 +525,9 @@ export class AssistRunner {
         }
       }
       if (result.code === 'rate-limited') return { ok: false, failure: { status: 'busy' } }
+      if (result.code === 'preparing') {
+        return { ok: false, failure: preparingFailure(result.preparation) }
+      }
       return { ok: false, failure: { status: 'error' } }
     }
     const blank = result.text.trim().length === 0

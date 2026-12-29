@@ -9,8 +9,9 @@
  * system publish) lands. The file's mere existence also satisfies the
  * `_meta.spec.ts` "every cap has a router spec" gate.
  */
-import { describe, it, expect } from 'vitest'
+
 import type { ILlmProvider } from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
 import { buildCapRouterForTest, invokeProcedure, makeCtx } from './harness.js'
 
 function llmRouterAvailable(): boolean {
@@ -48,14 +49,6 @@ function makeMockProvider(overrides: Partial<ILlmProvider> = {}): Partial<ILlmPr
     setDefault: async () => undefined,
     runAbilityTest: async () => ({ status: 'refused', reason: 'confirm-needed' }),
     getUsage: async () => [],
-    listModelCatalog: async () => [],
-    listRuntimeNodes: async () => [],
-    listNodeModels: async () => [],
-    installModel: async () => undefined,
-    deleteModel: async () => undefined,
-    getRuntimeStatus: async () => ({ nodeId: 'hub', state: 'stopped', crashesInWindow: 0 }),
-    startRuntime: async () => ({ nodeId: 'hub', state: 'starting', crashesInWindow: 0 }),
-    stopRuntime: async () => undefined,
     ...overrides,
   }
 }

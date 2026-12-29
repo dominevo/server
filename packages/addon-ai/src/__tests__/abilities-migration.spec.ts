@@ -14,7 +14,7 @@ import { createTestLogger } from './support/logger.js'
 import { SEES, TEXT_ONLY } from './support/profile.js'
 
 const BASE = 'http://llm.lan:1234/v1'
-const CATALOG = [{ id: 'sees', purpose: 'vision' as const }]
+const CATALOG = [{ id: 'sees', abilities: ['chat', 'pictures'] }]
 const CONSENT = {
   providerType: 'openai-compatible',
   address: 'https://llm.example.com/v1',

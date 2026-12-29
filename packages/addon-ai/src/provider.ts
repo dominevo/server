@@ -7,9 +7,14 @@
  * redacted on read and merged on write; a stored key never round-trips.
  */
 
-import { tableSaysPictures } from './abilities/pictures-table.js'
 import { randomUUID } from 'node:crypto'
 import type {
+  AiEngineRuntimeAppleCompleteInput,
+  AiEngineRuntimeCompleteInput,
+  AiEngineRuntimeDiskUsage,
+  AiEngineRuntimeStatus,
+  AiModelPreparation,
+  AiNodeFacts,
   AppleFmAvailability,
   ILlmProvider,
   IScopedLogger,
@@ -21,18 +26,14 @@ import type {
   LlmProfile,
   LlmProvider,
   LlmProviderConfig,
-  LlmRuntimeAppleCompleteInput,
-  LlmRuntimeCompleteInput,
-  LlmRuntimeDiskUsage,
-  LlmRuntimeNode,
-  LlmRuntimeStatus,
   LlmSaveProviderInput,
-  ManagedModelCatalogEntry,
+  ManagedModel,
   ManagedModelRef,
   ManagedRuntimeConfig,
 } from '@dominevo/types'
 import { type AiAbilityState, mayBeSwitchedOn } from '@dominevo/types'
 import { abilitiesForSave, type PicturesFact } from './abilities/derive.js'
+import { tableSaysPictures } from './abilities/pictures-table.js'
 import { ABILITY_TEST_CONSUMER, AbilityTests } from './abilities/run-ability-test.js'
 import {
   type AppleNodeView,
@@ -49,6 +50,7 @@ import { resolveRetryPolicy } from './client/retry-policy.js'
 import { composeProfile } from './compose-profile.js'
 import type { DefaultGuard } from './default-watch.js'
 import { DefaultsStore } from './defaults-store.js'
+import type { ModelStarter } from './engines/model-preparer.js'
 import { mergeHeaders, redactHeaders } from './header-secrets.js'
 import { descriptorOf } from './kinds/descriptors.js'
 import {
@@ -69,7 +71,6 @@ import type { ProviderAccount, ProviderAccounts } from './provider-accounts.js'
 import type { AccountTerms, ProviderRecord } from './provider-store.js'
 import { type LlmPurpose, nextFallbackProfile, resolveProfile } from './resolve-profile.js'
 import { CancelRegistry } from './runtime/cancel-registry.js'
-import { resolveHfReference } from './runtime/hf-ref.js'
 import {
   keepsStoredSecret,
   markSecretSet,
@@ -86,18 +87,28 @@ export const AI_ADDON_ID = 'ai'
 
 /** Node-side runtime seam — implemented over nodePin in Task 17. */
 export interface RuntimeClient {
-  complete(nodeId: string, input: LlmRuntimeCompleteInput): Promise<LlmGenerateResult>
-  completeApple(nodeId: string, input: LlmRuntimeAppleCompleteInput): Promise<LlmGenerateResult>
+  complete(nodeId: string, input: AiEngineRuntimeCompleteInput): Promise<LlmGenerateResult>
+  completeApple(
+    nodeId: string,
+    input: AiEngineRuntimeAppleCompleteInput,
+  ): Promise<LlmGenerateResult>
   /** Idempotent on the node; forwarded by `llm.cancel` for node-side generations. */
   cancel(nodeId: string, requestId: string): Promise<void>
   appleAvailability(nodeId: string): Promise<AppleFmAvailability>
-  ensureStarted(nodeId: string, runtime: ManagedRuntimeConfig): Promise<LlmRuntimeStatus>
+  ensureStarted(nodeId: string, runtime: ManagedRuntimeConfig): Promise<AiEngineRuntimeStatus>
   stopRuntime(nodeId: string): Promise<void>
-  status(nodeId: string): Promise<LlmRuntimeStatus>
-  installModel(nodeId: string, model: ManagedModelRef): Promise<void>
+  status(nodeId: string): Promise<AiEngineRuntimeStatus>
+  facts(nodeId: string): Promise<AiNodeFacts>
+  modelState(nodeId: string, model: ManagedModelRef): Promise<AiModelPreparation>
+  /** Waits for the files. `verifyExisting`: they were put there by the relay. */
+  installModel(
+    nodeId: string,
+    model: ManagedModelRef,
+    verifyExisting: boolean,
+  ): Promise<AiModelPreparation>
   deleteModel(nodeId: string, file: string): Promise<void>
   listLocalModels(nodeId: string): Promise<LlmNodeModel[]>
-  getDiskUsage(nodeId: string): Promise<LlmRuntimeDiskUsage>
+  getDiskUsage(nodeId: string): Promise<AiEngineRuntimeDiskUsage>
   listRuntimeNodeIds(): Promise<string[]>
   /** From the capability REGISTRY (a local read) — not the topology walk. */
   listRegisteredRuntimeNodeIds(): Promise<string[] | null>
@@ -115,13 +126,11 @@ export interface LlmProviderDeps {
   readonly usage: UsageRecorder
   readonly budget?: BudgetGate
   readonly runtime?: RuntimeClient
-  readonly catalog?: readonly ManagedModelCatalogEntry[]
+  readonly catalog?: readonly ManagedModel[]
   readonly addonId?: string
   readonly logger?: IScopedLogger
-  /** Egress-restricted-node relay: hub tars a locally-resident model and pushes
-   *  it to the target node via the reused model-distributor cap (spec §4.2).
-   *  Used as a fallback when a direct per-node install fails. */
-  readonly distributeModel?: (nodeId: string, model: ManagedModelRef) => Promise<void>
+  /** Fetches the models of the house to their nodes. Absent = nothing is fetched by itself. */
+  readonly preparer?: ModelStarter
   /** The hub's mirror of each node's Apple availability. Absent = all unknown. */
   readonly appleNodes?: AppleNodeView
   /** Injected so a test can answer `listModels` without a network. */
@@ -160,11 +169,6 @@ function withProfileDefaults(
 /** Such a model has no stream: it is asked through the runtime of its node. */
 function runsOnNode({ kind }: LlmProfile): boolean {
   return kind === 'managed-local' || kind === 'apple-foundation'
-}
-
-function requireRuntime(runtime: RuntimeClient | undefined): RuntimeClient {
-  if (runtime === undefined) throw new Error('llm-runtime client not wired')
-  return runtime
 }
 
 /**
@@ -361,7 +365,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
   /**
    * Generations running on ANOTHER node, by `requestId` → the node they were
    * pinned to. An `AbortController` here would abort nothing: the work is
-   * behind a nodePin, so `cancel` forwards `llmRuntime.cancel` to that node.
+   * behind a nodePin, so `cancel` forwards `aiEngineRuntime.cancel` to that node.
    */
   const remoteInFlight = new Map<string, string>()
   /**
@@ -398,6 +402,30 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     missingHeaderOf(httpConnectionOf(profile))?.message ??
     null
 
+  /**
+   * A model at home that is not on its node: the use started its download there, and the hub follows
+   * it, to send the files itself if the node cannot fetch them. While it does, the model is on its
+   * way whatever the node says.
+   */
+  function followPreparation(
+    { nodeId, model }: ManagedRuntimeConfig,
+    answer: LlmGenerateResult,
+  ): LlmGenerateResult {
+    const { preparer } = deps
+    if (preparer === undefined || answer.ok || answer.preparation === undefined) return answer
+    if (answer.code === 'preparing') {
+      preparer.prepare(nodeId, model)
+      return answer
+    }
+    if (!preparer.isRunning(nodeId, model)) return answer
+    return {
+      ok: false,
+      code: 'preparing',
+      message: `the model is being prepared on node ${nodeId}`,
+      preparation: { state: 'preparing', progress: null },
+    }
+  }
+
   /** One profile, one attempt. Never writes usage — `dispatch` owns that. */
   async function runOn(
     profile: LlmProfile,
@@ -414,7 +442,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       if (runtime === undefined || managed === null) {
         return { ok: false, code: 'unavailable', message: 'managed runtime not configured' }
       }
-      return onNode(input.requestId, managed.nodeId, () =>
+      const answer = await onNode(input.requestId, managed.nodeId, () =>
         runtime.complete(managed.nodeId, {
           ...input,
           ...(images !== undefined ? { images: [...images] } : {}),
@@ -422,6 +450,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
           timeoutMs: profile.timeoutMs,
         }),
       )
+      return followPreparation(managed, answer)
     }
 
     if (profile.kind === 'apple-foundation') {
@@ -609,27 +638,17 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     }
   }
 
-  async function resolveManagedProfile(profileId: string): Promise<{
-    profile: LlmProfile
-    runtime: ManagedRuntimeConfig
-  }> {
-    const profile = await resolveById(profileId)
-    if (profile === null) throw new Error(`profile "${profileId}" not found`)
-    const runtime = managedRuntimeOf(profile)
-    if (runtime === null) {
-      throw new Error(`profile "${profileId}" is not a managed-local profile`)
-    }
-    return { profile, runtime }
-  }
-
   /** `managed-local`: the curated catalogue, plus the GGUFs already on the node. */
   async function listManagedModels(config: LlmProviderConfig): Promise<LlmListModelsResult> {
-    const catalog = (deps.catalog ?? []).map((entry) => ({
-      id: entry.id,
-      label: entry.label,
-      contextLength: entry.contextSizeDefault,
-      features: { vision: entry.purpose === 'vision' },
-    }))
+    const catalog = (deps.catalog ?? []).map(({ id, label, abilities, builds }) => {
+      const contextLength = builds[0]?.contextSizeDefault
+      return {
+        id,
+        label,
+        ...(contextLength !== undefined ? { contextLength } : {}),
+        features: { vision: abilities.includes('pictures') },
+      }
+    })
     const nodeId = typeof config.nodeId === 'string' && config.nodeId !== '' ? config.nodeId : null
     if (nodeId === null || deps.runtime === undefined) return { ok: true, models: catalog }
     try {
@@ -697,6 +716,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
         model: stamped.model,
         abilities: stamped.abilities,
       })
+      deps.preparer?.prepareProfile({ ...stamped, enabled: draft.enabled })
       return redactForWire(stamped, provider.hasKey)
     },
 
@@ -802,6 +822,14 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     }
   }
 
+  /** Another node or another setting of the engine: what its profiles run has to be there. */
+  async function prepareProfilesOf(providerId: string): Promise<void> {
+    if (deps.preparer === undefined) return
+    for (const profile of await deps.store.list()) {
+      if (profile.providerId === providerId) deps.preparer.prepareProfile(profile)
+    }
+  }
+
   const provider: ILlmProvider = {
     generate: (input) => dispatch(input, undefined),
     generateVision: ({ images, ...input }) => dispatch(input, images),
@@ -873,6 +901,7 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
       }
       const saved = await deps.store.providers.getById(id)
       if (saved === null) throw new Error(`provider "${id}" vanished after it was saved`)
+      await prepareProfilesOf(id)
       return providerForWire(saved, addonId, await deps.accounts.shown(saved))
     },
 
@@ -963,144 +992,6 @@ export function buildLlmProvider(deps: LlmProviderDeps): LlmProviderParts {
     },
 
     getUsage: async (filter) => deps.usage.rollup(filter),
-
-    listModelCatalog: async () => [...(deps.catalog ?? [])],
-
-    listRuntimeNodes: async () => {
-      const runtime = requireRuntime(deps.runtime)
-      const nodeIds = await runtime.listRuntimeNodeIds()
-      const nodes = await Promise.all(
-        nodeIds.map(async (nodeId): Promise<LlmRuntimeNode> => {
-          const [statusRes, diskRes, appleRes] = await Promise.allSettled([
-            runtime.status(nodeId),
-            runtime.getDiskUsage(nodeId),
-            runtime.appleAvailability(nodeId),
-          ])
-          // This page asks every node anyway; its answer keeps the mirror warm.
-          if (appleRes.status === 'fulfilled') deps.appleNodes?.observe(nodeId, appleRes.value)
-          if (statusRes.status === 'rejected') {
-            return {
-              nodeId,
-              reachable: false,
-              error:
-                statusRes.reason instanceof Error
-                  ? statusRes.reason.message
-                  : String(statusRes.reason),
-            }
-          }
-          return {
-            nodeId,
-            reachable: true,
-            status: statusRes.value,
-            ...(diskRes.status === 'fulfilled' ? { disk: diskRes.value } : {}),
-            // A node that did not answer carries no `apple`: unknown, not absent.
-            ...(appleRes.status === 'fulfilled' ? { apple: appleRes.value } : {}),
-          }
-        }),
-      )
-      return nodes
-    },
-
-    listNodeModels: async ({ nodeId }) => requireRuntime(deps.runtime).listLocalModels(nodeId),
-
-    /**
-     * Hugging Face reference → a pinned `ManagedModelRef`, on the HUB.
-     *
-     * Never throws: a refusal ("this repo has 24 quantizations", "this is
-     * gated", "23 GB is over the ceiling") is an ANSWER the operator has to
-     * read and act on, and turning it into a tRPC error would reduce all of
-     * them to a red toast with no candidate list and no override.
-     */
-    resolveModelRef: async ({ ref, maxBytes }) => {
-      // Anonymous: Dominevo never sends a Hugging Face credential.
-      const outcome = await resolveHfReference(ref, {
-        ...(maxBytes !== undefined ? { maxBytes } : {}),
-      })
-      if (!outcome.ok) {
-        deps.logger?.info('llm model reference refused', {
-          meta: { ref, code: outcome.error.code },
-        })
-        return {
-          ok: false,
-          code: outcome.error.code,
-          message: outcome.error.message,
-          ...(outcome.error.candidates !== undefined
-            ? { candidates: [...outcome.error.candidates] }
-            : {}),
-          // `too-large` is the only refusal the operator can overrule, and it
-          // is the only one that carries the number to overrule it WITH.
-          ...(outcome.error.requiredBytes !== undefined
-            ? { requiredBytes: outcome.error.requiredBytes }
-            : {}),
-        }
-      }
-      const { resolution } = outcome
-      deps.logger?.info('llm model reference resolved', {
-        meta: {
-          ref,
-          repo: resolution.repo,
-          quantization: resolution.quantization,
-          purpose: resolution.purpose,
-          totalBytes: resolution.totalBytes,
-        },
-      })
-      return {
-        ok: true,
-        model: {
-          kind: 'url',
-          url: resolution.main.url,
-          ...(resolution.main.sha256 !== undefined ? { sha256: resolution.main.sha256 } : {}),
-          label: resolution.label,
-          sizeBytes: resolution.main.sizeBytes,
-          extraFiles: resolution.extras.map((e) => ({
-            url: e.url,
-            filename: e.filename,
-            sizeBytes: e.sizeBytes,
-            ...(e.sha256 !== undefined ? { sha256: e.sha256 } : {}),
-          })),
-        },
-        label: resolution.label,
-        repo: resolution.repo,
-        quantization: resolution.quantization,
-        purpose: resolution.purpose,
-        totalBytes: resolution.totalBytes,
-        extraFilenames: resolution.extras.map((e) => e.filename),
-      }
-    },
-
-    installModel: async ({ nodeId, model }) => {
-      const runtime = requireRuntime(deps.runtime)
-      try {
-        await runtime.installModel(nodeId, model)
-      } catch (err) {
-        // Egress-restricted node: the target could not fetch the artifact.
-        // Fall back to the hub→node model-distributor relay (spec §4.2).
-        if (deps.distributeModel === undefined) throw err
-        deps.logger?.warn('direct install failed; relaying via model-distributor', {
-          meta: { nodeId, error: err instanceof Error ? err.message : String(err) },
-        })
-        await deps.distributeModel(nodeId, model)
-      }
-    },
-
-    deleteModel: async ({ nodeId, file }) => {
-      await requireRuntime(deps.runtime).deleteModel(nodeId, file)
-    },
-
-    getRuntimeStatus: async ({ profileId }) => {
-      const { runtime } = await resolveManagedProfile(profileId)
-      return requireRuntime(deps.runtime).status(runtime.nodeId)
-    },
-
-    startRuntime: async ({ profileId }) => {
-      const { runtime } = await resolveManagedProfile(profileId)
-      return requireRuntime(deps.runtime).ensureStarted(runtime.nodeId, runtime)
-    },
-
-    stopRuntime: async ({ profileId }) => {
-      const { runtime } = await resolveManagedProfile(profileId)
-      await requireRuntime(deps.runtime).stopRuntime(runtime.nodeId)
-    },
   }
 
   const people: PeopleOps = {

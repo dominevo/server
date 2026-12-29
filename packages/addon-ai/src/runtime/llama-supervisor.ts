@@ -11,7 +11,7 @@
  */
 import { type ChildProcess, spawn as nodeSpawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import type { IScopedLogger, LlmRuntimeStatus } from '@dominevo/types'
+import type { AiEngineRuntimeStatus, IScopedLogger } from '@dominevo/types'
 import { CrashPolicy, DEFAULT_CRASH_POLICY } from './crash-policy.js'
 
 export interface LlamaStartConfig {
@@ -130,7 +130,7 @@ export interface LlamaSupervisorDeps {
   readonly killGraceMs?: number
 }
 
-type RuntimeState = LlmRuntimeStatus['state']
+type RuntimeState = AiEngineRuntimeStatus['state']
 
 const HEALTH_GATE_INTERVAL_MS = 500
 
@@ -230,7 +230,7 @@ export class LlamaSupervisor {
     return this._port
   }
 
-  status(): LlmRuntimeStatus {
+  status(): AiEngineRuntimeStatus {
     return {
       nodeId: this.cfg?.nodeId ?? 'unknown',
       state: this.state,
@@ -268,7 +268,7 @@ export class LlamaSupervisor {
     )
   }
 
-  async start(cfg: LlamaStartConfig): Promise<LlmRuntimeStatus> {
+  async start(cfg: LlamaStartConfig): Promise<AiEngineRuntimeStatus> {
     if (this.state === 'ready' && this.sameConfig(cfg)) return this.status()
     if (this.child !== undefined) await this.stop()
 

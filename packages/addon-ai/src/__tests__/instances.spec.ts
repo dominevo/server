@@ -7,6 +7,7 @@ import { clearInstanceSwitches, isInstanceOn, type LlmGenerateResult } from '@do
 import { describe, expect, it } from 'vitest'
 import type { LlmClient } from '../client/llm-client.js'
 import { DefaultsStore } from '../defaults-store.js'
+import type { ModelStarter } from '../engines/model-preparer.js'
 import { createLlmInstances, formSchemaOf } from '../instances.js'
 import { descriptorOf } from '../kinds/descriptors.js'
 import { ProfileStore } from '../profile-store.js'
@@ -38,6 +39,14 @@ async function world(
   testBudgetMs?: number,
 ) {
   clearInstanceSwitches()
+  const prepared: string[] = []
+  const preparer: ModelStarter = {
+    prepare: () => undefined,
+    prepareProfile: ({ id, enabled }) => {
+      if (enabled) prepared.push(id)
+    },
+    isRunning: () => false,
+  }
   const w = await makeAiRecords()
   const store = ProfileStore.of(w.records)
   const client: LlmClient = {
@@ -52,15 +61,17 @@ async function world(
     defaults: DefaultsStore.of(w.records),
     client,
     usage: NO_USAGE,
+    preparer,
   })
   const instances = createLlmInstances({
     watch: QUIET_WATCH,
     store,
     profiles,
+    preparer,
     records: w.records,
     ...(testBudgetMs !== undefined ? { testBudgetMs } : {}),
   })
-  return { w, store, instances }
+  return { w, store, instances, prepared }
 }
 
 type World = Awaited<ReturnType<typeof world>>
@@ -243,6 +254,40 @@ describe('llm profiles as integration-instances', () => {
     expect((await resolve()).ok).toBe(true)
     await w.instances.setInstanceEnabled({ id: 'ghost', enabled: true })
     expect(await w.store.getById('ghost')).toBeNull()
+  })
+})
+
+describe('a model at home is fetched when its profile', () => {
+  const create = (w: World) =>
+    w.instances.createInstance({
+      id: 'home',
+      name: 'Home',
+      values: {
+        providerId: 'prov-local',
+        model: 'llm-qwen2.5-1.5b-instruct-q4',
+        modelRef: { kind: 'catalog', catalogId: 'llm-qwen2.5-1.5b-instruct-q4' },
+      },
+    })
+
+  it('is created or changed', async () => {
+    const w = await world()
+    await withProviders(w)
+    await create(w)
+    expect(w.prepared).toEqual(['home'])
+    await w.instances.updateInstance({ id: 'home', name: 'Home 2', values: {} })
+    expect(w.prepared).toEqual(['home', 'home'])
+  })
+
+  it('is switched on, and not when it is switched off or said to be on again', async () => {
+    const w = await world()
+    await withProviders(w)
+    await create(w)
+    w.prepared.length = 0
+    await w.instances.setInstanceEnabled({ id: 'home', enabled: false })
+    expect(w.prepared).toEqual([])
+    await w.instances.setInstanceEnabled({ id: 'home', enabled: true })
+    await w.instances.setInstanceEnabled({ id: 'home', enabled: true })
+    expect(w.prepared).toEqual(['home'])
   })
 })
 

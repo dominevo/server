@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Chat: choose who answers each chat and who usually answers new ones, with the reason when a model cannot; each answer says which model wrote it and when data of the home was left out; the permission to send data of the home is seen and taken back in the settings of Chat
+- A model at home is downloaded by itself: saving or enabling a profile, or using one whose model is missing, starts the download of the model and its engine on the node, and the answer says how far it is
+- The models to run at home say whether they fit the chosen node and why not, and one is recommended for each ability; the engines are managed by the new capability ai-engines
+
+### Fixed
+
+- Two models at home that see pictures no longer share one projector file on a node
+- A download at home that was cut off or arrived damaged is never taken for a good model
 
 ## [0.1.18] - 2026-12-28
 

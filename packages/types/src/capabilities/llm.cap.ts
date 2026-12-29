@@ -13,6 +13,8 @@
  * stored key NEVER round-trips to a client.
  */
 import { z } from 'zod'
+import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { AccountQuotaSchema, AccountQuotaStateSchema } from './account-quota.js'
 import {
   AiAbilityStateSchema,
@@ -20,22 +22,13 @@ import {
   AiProfileAbilitySchema,
 } from './ai-abilities.js'
 import { AI_CAP_TRANSPORT_TIMEOUT_MS } from './ai-cap-timeouts.js'
-import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
-import {
-  AppleFmAvailabilitySchema,
-  LlmNodeModelSchema,
-  LlmRuntimeDiskUsageSchema,
-  LlmRuntimeStatusSchema,
-  ManagedModelRefSchema,
-} from './llm-runtime.cap.js'
 import {
   LlmGenerateBaseInputSchema,
   LlmGenerateResultSchema,
   LlmImageSchema,
   LlmRetryPolicySchema,
 } from './llm-shared.js'
-import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /**
  * A profile kind is an OPEN id, declared by the provider that serves it
@@ -407,70 +400,6 @@ export const LlmUsageRollupSchema = z.object({
 })
 export type LlmUsageRollup = z.infer<typeof LlmUsageRollupSchema>
 
-/** LLM-facing view over the reused ModelCatalogEntry mechanism (spec §4.2). */
-export const ManagedModelCatalogEntrySchema = z.object({
-  id: z.string(),
-  label: z.string(),
-  family: z.string(),
-  purpose: z.enum(['text', 'vision']),
-  url: z.string(),
-  sha256: z.string(),
-  sizeBytes: z.number(),
-  quantization: z.string(), // 'Q4_K_M', …
-  /** Load-time guidance shown in the picker. */
-  minRamBytes: z.number(),
-  contextSizeDefault: z.number().int(),
-  /** Vision models: companion projector file. */
-  mmprojUrl: z.string().optional(),
-})
-export type ManagedModelCatalogEntry = z.infer<typeof ManagedModelCatalogEntrySchema>
-
-/**
- * The outcome of turning one operator-typed Hugging Face reference into a
- * download plan. A RESULT, never a throw: "this repo has 24 quantizations and
- * I will not pick for you" is a normal answer the UI has to render, not an
- * exception.
- *
- * `candidates` is the whole reason the refusal is usable — every string in it
- * is a tag that resolves when pasted back as `<org>/<repo>:<TAG>`.
- */
-export const HfModelResolutionSchema = z.discriminatedUnion('ok', [
-  z.object({
-    ok: z.literal(true),
-    /** Ready to hand to `installModel` unchanged. */
-    model: ManagedModelRefSchema,
-    label: z.string(),
-    repo: z.string(),
-    quantization: z.string(),
-    purpose: z.enum(['text', 'vision']),
-    totalBytes: z.number(),
-    /** mmproj + shards, for the preview: an operator approving 23 GB should
-     *  see that 0.9 GB of it is a projector they did not name. */
-    extraFilenames: z.array(z.string()),
-  }),
-  z.object({
-    ok: z.literal(false),
-    code: z.string(),
-    message: z.string(),
-    candidates: z.array(z.string()).optional(),
-    /** Set when the refusal was only the ceiling: re-calling with
-     *  `maxBytes: requiredBytes` is the operator's explicit override. */
-    requiredBytes: z.number().optional(),
-  }),
-])
-export type HfModelResolution = z.infer<typeof HfModelResolutionSchema>
-
-export const LlmRuntimeNodeSchema = z.object({
-  nodeId: z.string(),
-  reachable: z.boolean(),
-  status: LlmRuntimeStatusSchema.optional(),
-  disk: LlmRuntimeDiskUsageSchema.optional(),
-  error: z.string().optional(),
-  /** Absent = the node did not answer the question (render as unknown). */
-  apple: AppleFmAvailabilitySchema.optional(),
-})
-export type LlmRuntimeNode = z.infer<typeof LlmRuntimeNodeSchema>
-
 const GenerateVisionInputSchema = LlmGenerateBaseInputSchema.extend({
   images: z.array(LlmImageSchema).min(1),
 })
@@ -487,7 +416,8 @@ export type LlmDeclareAbilityResult = z.infer<typeof LlmDeclareAbilityResultSche
 /**
  * A refusal says nothing of the model and leaves the ability as it was. `confirm-needed`: the model
  * is online and the administrator did not say that this test may ask it. `busy`: a test of this
- * model is running, or its account takes no more requests now. From `unreachable` on the model was
+ * model is running, or its account takes no more requests now. `preparing`: the model runs at home
+ * and is being fetched to its node. From `unreachable` on the model was
  * asked and gave no answer to judge: `model-refused` in its own words, `not-supported` = its service
  * turned the question away as it stood, `no-answer` = nothing, or cut before it came to the point.
  */
@@ -503,6 +433,7 @@ export const LlmRunAbilityTestResultSchema = z.discriminatedUnion('status', [
       'confirm-needed',
       'profile-missing',
       'busy',
+      'preparing',
       'secret-unavailable',
       'model-changed',
       'node-reports-it',
@@ -516,11 +447,6 @@ export const LlmRunAbilityTestResultSchema = z.discriminatedUnion('status', [
   }),
 ])
 export type LlmRunAbilityTestResult = z.infer<typeof LlmRunAbilityTestResultSchema>
-
-const ProfileRefInputSchema = z.object({
-  addonId: z.string(),
-  profileId: z.string(),
-})
 
 export const llmCapability = {
   name: 'llm',
@@ -645,55 +571,6 @@ export const llmCapability = {
       }),
       z.array(LlmUsageRollupSchema),
     ),
-    // managed runtime — operator surface (hub provider fans/pins to llm-runtime, spec §4)
-    /** List the models that can be installed on a runtime node. */
-    listModelCatalog: method(z.object({}), z.array(ManagedModelCatalogEntrySchema)),
-    /** List the nodes that can host a local LLM runtime. */
-    listRuntimeNodes: method(z.object({}), z.array(LlmRuntimeNodeSchema)),
-    /** List the model files installed on one node. */
-    listNodeModels: method(z.object({ nodeId: z.string() }), z.array(LlmNodeModelSchema)),
-    /**
-     * One typed Hugging Face reference → a pinned, verified `ManagedModelRef`.
-     *
-     * Runs on the HUB, not on the target node: resolution needs egress to
-     * huggingface.co, and an agent that cannot reach it still installs fine
-     * through the model-distributor relay. Nothing is downloaded here — this is
-     * a tree read plus a HEAD, so the operator sees the size, the quantization
-     * and the mmproj BEFORE approving a multi-GB pull.
-     */
-    resolveModelRef: method(
-      z.object({
-        /** `https://huggingface.co/<org>/<repo>/resolve/main/<f>.gguf`,
-         *  `<org>/<repo>/<f>.gguf`, `<org>/<repo>` or `<org>/<repo>:<QUANT>`. */
-        ref: z.string(),
-        /** Explicit ceiling override, in bytes. Absent = the built-in ceiling. */
-        maxBytes: z.number().positive().optional(),
-      }),
-      HfModelResolutionSchema,
-      { kind: 'mutation', auth: 'admin' },
-    ),
-    /** Install a catalog model on a node. */
-    installModel: method(z.object({ nodeId: z.string(), model: ManagedModelRefSchema }), z.void(), {
-      kind: 'mutation',
-      auth: 'admin',
-    }),
-    /** Delete an installed model file from a node. */
-    deleteModel: method(z.object({ nodeId: z.string(), file: z.string() }), z.void(), {
-      kind: 'mutation',
-      auth: 'admin',
-    }),
-    /** Whether the local runtime behind a profile is running, and its state. */
-    getRuntimeStatus: method(ProfileRefInputSchema, LlmRuntimeStatusSchema),
-    /** Start the local runtime behind a profile. */
-    startRuntime: method(ProfileRefInputSchema, LlmRuntimeStatusSchema, {
-      kind: 'mutation',
-      auth: 'admin',
-    }),
-    /** Stop the local runtime behind a profile. */
-    stopRuntime: method(ProfileRefInputSchema, z.void(), {
-      kind: 'mutation',
-      auth: 'admin',
-    }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.ML },
 } as const satisfies CapabilityDefinition

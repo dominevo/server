@@ -5,7 +5,7 @@
  * `ALL_CAPABILITY_DEFINITIONS` (the whole Zod schema graph, ~+100 MB heap per
  * runner). See docs/decisions/adr-0028.md.
  *
- * Coverage: 1 advance-derived caps, 92 caps with 535 state leaves, 25 caps with a declared method timeout.
+ * Coverage: 1 advance-derived caps, 92 caps with 535 state leaves, 26 caps with a declared method timeout.
  */
 
 /** A bindable scalar in a capability's runtime state. */
@@ -37,6 +37,8 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "admin-ui",
   "ai-actions",
   "ai-assist",
+  "ai-engine-runtime",
+  "ai-engines",
   "air-quality-sensor",
   "alarm-panel",
   "alerts",
@@ -151,7 +153,6 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "lawn-mower-control",
   "live-view-link",
   "llm",
-  "llm-runtime",
   "load-contribution",
   "local-network",
   "location",
@@ -500,6 +501,8 @@ export const CAP_METHOD_TIMEOUTS_MS: Readonly<
 > = Object.freeze({
   "actions": { "run": 3630000 },
   "ai-assist": { "generate": 600000, "translate": 600000 },
+  "ai-engine-runtime": { "complete": 600000, "completeApple": 600000, "ensureStarted": 600000, "installModel": 3600000 },
+  "ai-engines": { "installModel": 3600000, "startRuntime": 600000 },
   "artifacts": { "derive": 30000, "importTicket": 30000, "importUrl": 30000 },
   "audio-analyzer": { "classify": 30000 },
   "custom-model-registry": { "importModelBundle": 1800000 },
@@ -509,7 +512,6 @@ export const CAP_METHOD_TIMEOUTS_MS: Readonly<
   "geocoder": { "reverse": 30000, "search": 30000 },
   "integration-instances": { "redirectInstance": 90000 },
   "llm": { "generate": 600000, "generateVision": 600000, "runAbilityTest": 600000 },
-  "llm-runtime": { "complete": 600000, "completeApple": 600000, "ensureStarted": 600000, "installModel": 3600000 },
   "local-network": { "scanNetwork": 90000 },
   "lock-credentials": { "refreshUsers": 120000 },
   "lock-guest-access": { "revokeGuestAccess": 120000 },

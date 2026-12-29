@@ -16,7 +16,7 @@ import type { ChatFailure } from './chat-contract.js'
 import type { Offered } from './chat-members.js'
 import type { EarlyCancels } from './early-cancels.js'
 import { mayUse } from './may-use.js'
-import { type LiveRun, newAttempt } from './run-ledger.js'
+import { isPreparing, type LiveRun, newAttempt } from './run-ledger.js'
 import { resolveServed, type Served, type ServedDeps, type ServedModel } from './served.js'
 
 export type AssistVerb = 'generate' | 'translate' | 'chat'
@@ -253,12 +253,18 @@ export class RunGates {
     const tried = new Set<AiModelRef>()
     /** A machine of the house was only busy: that is over sooner than any account rests. */
     let busyAtHome = false
+    /** The first model that is still on its way to its node: worth more to a person than an error. */
+    let preparing: AiAssistFailure | null = null
     let homeWasRead = false
     let turn = first
     for (;;) {
       const result = await this.attempt(frame, turn, run, execute)
       const passed = run.attempt.passed && !run.settled && !run.cancelled
-      if (!passed || (result.status !== 'busy' && result.status !== 'error')) return result
+      const waits = isPreparing(result)
+      if (!passed || (!waits && result.status !== 'busy' && result.status !== 'error')) {
+        return result
+      }
+      if (waits) preparing ??= result
       const { model } = turn
       tried.add(model.ref)
       busyAtHome ||= model.reach === 'hub-local' && result.status === 'busy'
@@ -291,6 +297,7 @@ export class RunGates {
         continue
       }
       if (step.kind === 'none' && busyAtHome) return { status: 'busy' }
+      if (step.kind === 'none' && preparing !== null) return preparing
       return step.failure ?? result
     }
   }

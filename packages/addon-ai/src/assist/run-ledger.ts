@@ -1,5 +1,10 @@
 /** What one run in flight holds, and what each model it asked has used (planning#1520, #1665). */
-import type { AiAssistReach, LlmErrorCode } from '@dominevo/types'
+import type {
+  AiAssistFailure,
+  AiAssistReach,
+  AiModelPreparation,
+  LlmErrorCode,
+} from '@dominevo/types'
 import { NOTHING_SPENT, type SpentTokens } from './bounds.js'
 import type { HomeCallRan } from './home-functions.js'
 
@@ -39,6 +44,23 @@ export function newAttempt(): Attempt {
   }
 }
 
+type NotAvailable = Extract<AiAssistFailure, { status: 'unavailable' }>
+
+/** The model at home is on its way: a reason of its own, with how far it is. */
+export function preparingFailure(preparation: AiModelPreparation | undefined): NotAvailable {
+  return {
+    status: 'unavailable',
+    reason: 'model-preparing',
+    progress: preparation?.state === 'preparing' ? preparation.progress : null,
+  }
+}
+
+export function isPreparing(result: { readonly status: string }): result is NotAvailable {
+  return (
+    result.status === 'unavailable' && 'reason' in result && result.reason === 'model-preparing'
+  )
+}
+
 /** One call ended: what it used, and whether the next model may be asked instead. */
 export function noteCall(
   run: LiveRun,
@@ -60,9 +82,10 @@ export function noteCall(
 
 /**
  * Which failures leave the question to the next model: a service that takes no more requests now,
- * and a machine of the house that is off. A service online that is down is told as an error: to
- * answer from another one without a word would hide it.
+ * a machine of the house that is off, and a model still on its way to its node. A service online
+ * that is down is told as an error: to answer from another one without a word would hide it.
  */
 function passes(reach: AiAssistReach, code: LlmErrorCode | null): boolean {
+  if (code === 'preparing') return true
   return code === 'rate-limited' || (code === 'unavailable' && reach === 'hub-local')
 }

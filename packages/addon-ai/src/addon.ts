@@ -1,6 +1,6 @@
 /**
- * AI addon — hosts the consumer-facing `llm` collection provider (hub only) and
- * the per-node `llm-runtime` managed llama.cpp executor (every node it is
+ * AI addon — hosts the consumer-facing `llm` collection provider and `ai-engines`, the engines and
+ * models of the house (both hub only), and the per-node `ai-engine-runtime` managed llama.cpp executor (every node it is
  * installed on). The hub/agent registration split + seeding live in
  * `assembleAi`; this class only gathers AddonContext fields and schedules the
  * best-effort post-boot tasks (chat prune + autoStart warm-up).
@@ -17,6 +17,7 @@ import {
   type ManagedModelRef,
   type MediaFileKind,
   type ModelCatalogEntry,
+  nodePin,
   type ProviderRegistration,
 } from '@dominevo/types'
 import { readAppEntry, resolveModelsDir } from '@dominevo/types/node'
@@ -25,7 +26,7 @@ import { assembleAi } from './assembly.js'
 import { CHAT_PREFIX } from './assist/chat-contract.js'
 import { chatPlaneOptions } from './assist/chat-plane.js'
 import type { AssistRunner } from './assist/run.js'
-import { managedRuntimeOf } from './kinds/provider-config.js'
+import { autoStartEngines } from './engines/engines-provider.js'
 import { aiRecordKinds } from './record-kinds.js'
 import { AppleFmAvailabilityMirror } from './runtime/apple/afm-availability.js'
 import { createAppleFmBackend } from './runtime/apple/afm-backend.js'
@@ -165,7 +166,7 @@ export class AiAddon extends BaseAddon<AiConfig> {
     this.supervisor = supervisor
 
     // Only the hub keeps AI state (profiles, usage, chats); an agent runs the
-    // llm-runtime alone and carries no records.
+    // ai-engine-runtime alone and carries no records.
     const records = ctx.records
     if (isHub) {
       if (records === undefined) throw new Error('addon-ai needs ctx.records')
@@ -188,7 +189,7 @@ export class AiAddon extends BaseAddon<AiConfig> {
     this.appleMirror = appleMirror
 
     const binDir = path.join(ctx.nodeDataDir, 'bin')
-    const { ensureLlamaServer } = await import('./runtime/ensure-llama-server.js')
+    const { ensureEngineBinary, thisMachine } = await import('./runtime/ensure-engine-binary.js')
 
     const assembly = await assembleAi({
       nodeId: ownNodeId,
@@ -197,7 +198,12 @@ export class AiAddon extends BaseAddon<AiConfig> {
       modelsDir,
       ...(records !== undefined ? { records } : {}),
       supervisor,
-      ensureBinary: () => ensureLlamaServer({ binDir, logger: logger.child('llama-bin') }),
+      ensureEngine: (engine) =>
+        ensureEngineBinary(thisMachine(engine), { binDir, logger: logger.child('engine-bin') }),
+      availableRamBytes: async () => {
+        const metrics = await api?.metricsProvider.getCached.query(undefined, nodePin(ownNodeId))
+        return metrics?.memory.availableBytes ?? null
+      },
       ...(isHub && api !== undefined ? { runtimeApi: this.asRuntimeApi(api) } : {}),
       ...(isHub && api !== undefined
         ? {
@@ -424,34 +430,12 @@ export class AiAddon extends BaseAddon<AiConfig> {
         void assembly.chats?.pruneAll(this.chatRetention()).catch(() => undefined)
       }, PRUNE_INTERVAL_MS)
       interval.unref?.()
-      void this.autoStartRuntimes(assembly)
+      const { store, runtimeClient: runtime } = assembly
+      if (store === undefined || runtime === undefined) return
+      void autoStartEngines({ store, runtime, logger: this.ctx.logger.child('ai-engines') })
     }, POST_BOOT_DELAY_MS)
     kick.unref?.()
     this.timers.push(kick)
-  }
-
-  private async autoStartRuntimes(assembly: Awaited<ReturnType<typeof assembleAi>>): Promise<void> {
-    const store = assembly.store
-    const provider = assembly.llmProvider
-    if (store === undefined || provider === undefined) return
-    for (const profile of await store.list()) {
-      if (!profile.enabled || managedRuntimeOf(profile)?.autoStart !== true) {
-        continue
-      }
-      try {
-        await provider.startRuntime({
-          addonId: profile.addonId,
-          profileId: profile.id,
-        })
-      } catch (err) {
-        this.ctx.logger.warn('addon-ai: autoStart failed', {
-          meta: {
-            profileId: profile.id,
-            error: err instanceof Error ? err.message : String(err),
-          },
-        })
-      }
-    }
   }
 }
 

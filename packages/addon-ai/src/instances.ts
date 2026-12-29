@@ -36,6 +36,7 @@ import { defaultsForModel } from './catalog/provider-catalog.js'
 import { providerTypeOf } from './catalog/provider-types.js'
 import { composeProfile } from './compose-profile.js'
 import type { DefaultGuard } from './default-watch.js'
+import type { ModelStarter } from './engines/model-preparer.js'
 import { descriptorOf, type KindDescriptor } from './kinds/descriptors.js'
 import { validateProviderConfig } from './kinds/provider-config.js'
 import { type ProfileDraft, ProfileStore } from './profile-store.js'
@@ -65,6 +66,8 @@ export interface LlmInstancesDeps {
   readonly testBudgetMs?: number
   /** Told of every change to a profile: it names the defaults the change broke. */
   readonly watch: Pick<DefaultGuard, 'changed'>
+  /** Fetches the model of a profile that is switched on. Absent = nothing is fetched by itself. */
+  readonly preparer?: Pick<ModelStarter, 'prepareProfile'>
 }
 
 const NUMBER_FIELDS = [
@@ -620,7 +623,15 @@ export function createLlmInstances(deps: LlmInstancesDeps): IIntegrationInstance
 
     // The one switch (D1066): the registry row's, which the hub writes before it notifies this
     // provider. The helper only mirrors it into this process; the record is never touched.
-    setInstanceEnabled: (input) => rowSwitch.setInstanceEnabled(input),
+    setInstanceEnabled: async (input) => {
+      const wasOn = isInstanceOn(input.id)
+      const outcome = await rowSwitch.setInstanceEnabled(input)
+      if (!wasOn && input.enabled) {
+        const profile = await store.getById(input.id)
+        if (profile !== null) deps.preparer?.prepareProfile(profile)
+      }
+      return outcome
+    },
 
     deleteInstance: async ({ id }) => {
       await store.delete(id)

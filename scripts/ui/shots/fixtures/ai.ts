@@ -28,6 +28,53 @@ const KINDS = [
   },
 ]
 
+/** What the hub's node answers: one built-in model, which fits it. */
+const MODEL_CATALOG = {
+  status: 'ok',
+  facts: {
+    nodeId: 'hub',
+    platform: 'linux',
+    arch: 'x64',
+    totalRamBytes: 32_000_000_000,
+    availableRamBytes: 20_000_000_000,
+    freeDiskBytes: 400_000_000_000,
+    accelerators: ['cpu'],
+    engines: [{ engine: 'llama-cpp', source: 'managed' }],
+  },
+  models: [
+    {
+      id: 'qwen2.5-vl-7b',
+      label: 'Qwen2.5-VL 7B Instruct',
+      family: 'qwen',
+      abilities: ['chat', 'pictures'],
+      languages: null,
+      license: { weights: 'Apache-2.0', hosting: 'third-party' },
+      recommendedFor: ['chat', 'pictures'],
+      builds: [
+        {
+          id: 'qwen2.5-vl-7b@linux/x64',
+          engine: 'llama-cpp',
+          platform: 'linux/x64',
+          accelerator: 'cpu',
+          quantization: 'Q4_K_M',
+          files: [
+            {
+              role: 'model',
+              filename: 'qwen2.5-vl-7b.gguf',
+              url: 'https://example.com/qwen2.5-vl-7b.gguf',
+              sizeBytes: 4_680_000_000,
+              sha256: '0'.repeat(64),
+            },
+          ],
+          contextSizeDefault: 4096,
+          fit: { fits: true, unknown: ['memory-needed'] },
+          speed: null,
+        },
+      ],
+    },
+  ],
+}
+
 /** Invented accounts and machines: one account has declared limits, the other one rests. */
 export const PROVIDERS = [
   {
@@ -338,22 +385,9 @@ export default defineFixtures({
     }),
     'mut:llm.runAbilityTest': testAnswer,
     'mut:aiAssist.setPolicy': { status: 'saved' },
-    'llm.listRuntimeNodes': RUNTIME_NODES,
+    'aiEngines.listRuntimeNodes': RUNTIME_NODES,
     'llm.getUsage': USAGE,
-    'llm.listModelCatalog': [
-      {
-        id: 'qwen2.5-vl-7b',
-        label: 'Qwen2.5-VL 7B Instruct',
-        family: 'qwen',
-        purpose: 'vision',
-        url: 'https://example.com/qwen2.5-vl-7b.gguf',
-        sha256: '0'.repeat(64),
-        sizeBytes: 4_680_000_000,
-        quantization: 'Q4_K_M',
-        minRamBytes: 8_000_000_000,
-        contextSizeDefault: 4096,
-      },
-    ],
+    'aiEngines.listModelCatalog': MODEL_CATALOG,
     'mut:llm.listModels': {
       ok: true,
       source: 'live',
@@ -367,7 +401,7 @@ export default defineFixtures({
         },
       ],
     },
-    'llm.listNodeModels': [],
+    'aiEngines.listNodeModels': [],
     'llm.listProviderCatalog': providerCatalog(),
     'llm.listProviders': PROVIDERS,
     'mut:llm.saveProvider': (i: { name: string }) => ({

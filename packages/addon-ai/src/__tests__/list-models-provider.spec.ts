@@ -6,13 +6,15 @@
  * `providerConfig` on save, and the kind's one secret field. Every key below
  * is fabricated.
  */
-import type { LlmClient } from '../client/llm-client.js'
-import type { LlmGenerateResult, LlmProfile, ManagedModelCatalogEntry } from '@dominevo/types'
+
+import type { LlmGenerateResult, LlmProfile, ManagedModel } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import type { LlmClient } from '../client/llm-client.js'
 import { DefaultsStore } from '../defaults-store.js'
 import { secretFieldOfDescriptor } from '../kinds/provider-config.js'
 import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider } from '../provider.js'
+import { catalogById } from '../runtime/llm-model-catalog.js'
 import { REDACTED_MARKER } from '../secrets.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
 import { NO_ACCOUNTS } from './support/accounts.js'
@@ -46,20 +48,9 @@ const client: LlmClient = {
   openStream: async () => ({ kind: 'unsupported' }),
 }
 
-const CATALOG: readonly ManagedModelCatalogEntry[] = [
-  {
-    id: 'qwen-vl',
-    label: 'Qwen VL',
-    family: 'qwen',
-    purpose: 'vision',
-    url: 'https://example.com/qwen.gguf',
-    sha256: 'abc',
-    sizeBytes: 1,
-    quantization: 'Q4_K_M',
-    minRamBytes: 1,
-    contextSizeDefault: 8192,
-  },
-]
+const CATALOG: readonly ManagedModel[] = [catalogById('llm-qwen3-vl-2b-instruct-q4')?.meta].filter(
+  (model) => model !== undefined,
+)
 
 async function setup(rows: readonly LlmProfile[] = []) {
   const world = await makeAiRecords()
@@ -182,8 +173,8 @@ describe('listModels — draft vs saved secret', () => {
       ok: true,
       models: [
         {
-          id: 'qwen-vl',
-          label: 'Qwen VL',
+          id: 'llm-qwen3-vl-2b-instruct-q4',
+          label: CATALOG[0]?.label,
           contextLength: 8192,
           features: { vision: true },
           defaults: { contextLength: 8192 },

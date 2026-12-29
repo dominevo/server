@@ -16,6 +16,7 @@ export type NoOutcome =
 /** These would stop the next test too: the rest is not tried. */
 const STOPS: readonly NoOutcome[] = [
   'unreachable',
+  'preparing',
   'busy',
   'secret-unavailable',
   'profile-missing',

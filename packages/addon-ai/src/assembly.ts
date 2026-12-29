@@ -1,19 +1,21 @@
 /**
  * Registration assembly (the hub/agent split, spec §1). Every node running
- * addon-ai registers `llm-runtime`; ONLY the hub also registers the consumer
- * `llm` surface (profiles/usage need outbound internet + API keys).
+ * addon-ai registers `ai-engine-runtime`; ONLY the hub also registers `ai-engines`, which manages
+ * them all, and the consumer `llm` surface (profiles/usage need outbound internet + API keys).
  * Extracted from the addon class so the split + seeding is unit-testable
  * without a full AddonContext.
  */
 import {
+  type AiEngineId,
   aiAssistCapability,
+  aiEngineRuntimeCapability,
+  aiEnginesCapability,
+  type IAiEngineRuntimeProvider,
   type ILlmProvider,
-  type ILlmRuntimeProvider,
   type IScopedLogger,
   integrationInstancesCapability,
   isHydrationPending,
   llmCapability,
-  llmRuntimeCapability,
   type ManagedModelRef,
   nodeRemovalHookCapability,
   type ProviderRegistration,
@@ -30,18 +32,21 @@ import { AssistRunner } from './assist/run.js'
 import { createLlmClient, type LlmClient } from './client/llm-client.js'
 import { type AlertsPort, DefaultWatch } from './default-watch.js'
 import { DefaultsStore } from './defaults-store.js'
+import { createEnginesProvider } from './engines/engines-provider.js'
+import { ModelPreparer } from './engines/model-preparer.js'
 import { createLlmInstances } from './instances.js'
 import { createNodeRemovalHook } from './node-removal.js'
 import { ProfileStore } from './profile-store.js'
-import { buildLlmProvider } from './provider.js'
+import { buildLlmProvider, type RuntimeClient } from './provider.js'
 import { ProviderAccounts } from './provider-accounts.js'
 import { QuotaBook } from './quota/quota-book.js'
 import { aiRecordKinds } from './record-kinds.js'
 import type { AppleFmBackend } from './runtime/apple/afm-backend.js'
 import type { LlamaSupervisor } from './runtime/llama-supervisor.js'
 import { LLM_MODEL_CATALOG } from './runtime/llm-model-catalog.js'
-import { createDefaultModelOps } from './runtime/model-ops.js'
-import { createLlmRuntimeProvider } from './runtime/runtime-provider.js'
+import { ModelPreparations } from './runtime/model-preparations.js'
+import { readNodeFacts } from './runtime/node-facts.js'
+import { createAiEngineRuntimeProvider } from './runtime/runtime-provider.js'
 import { createRuntimeClient, type RuntimeApi } from './runtime-client.js'
 import { ChatStore } from './test-chat/chat-store.js'
 import type { UsageRecorder } from './usage/usage-port.js'
@@ -54,7 +59,9 @@ export interface AiAssemblyDeps {
   /** The hub's `ctx.records`, with the AI kinds already declared. Required on the hub; agents carry none. */
   readonly records?: Pick<RecordsAccess, 'kind' | 'owner'>
   readonly supervisor: LlamaSupervisor
-  readonly ensureBinary: () => Promise<string>
+  readonly ensureEngine: (engine: AiEngineId) => Promise<string>
+  /** Memory an allocation could get on this node now; `null` = not measured. */
+  readonly availableRamBytes: () => Promise<number | null>
   /** Overridable so a test can assert the request BODY the library emits. */
   readonly client?: LlmClient
   /** Present on the hub — the runtime client + distributor relay ride it. */
@@ -70,8 +77,10 @@ export interface AiAssemblyDeps {
 
 export interface AiAssembly {
   readonly registrations: ProviderRegistration[]
-  readonly runtimeProvider: ILlmRuntimeProvider
+  readonly runtimeProvider: IAiEngineRuntimeProvider
   readonly llmProvider?: ILlmProvider
+  /** Hub only, with a way to reach the nodes. */
+  readonly runtimeClient?: RuntimeClient
   readonly store?: ProfileStore
   /** Hub only — the test-chat data-plane writes its own usage row through it,
    *  because a streamed generation never passes through `llmProvider.generate`
@@ -89,18 +98,33 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   // consumer provider. It holds no per-call state — a provider instance is
   // built per profile inside it.
   const client = deps.client ?? createLlmClient()
-  const runtimeProvider = createLlmRuntimeProvider({
+  const runtimeLogger = deps.logger.child('ai-engine-runtime')
+  const facts = () =>
+    readNodeFacts({
+      nodeId: deps.nodeId,
+      modelsDir: deps.modelsDir,
+      logger: runtimeLogger,
+      availableRamBytes: deps.availableRamBytes,
+    })
+  const runtimeProvider = createAiEngineRuntimeProvider({
     nodeId: deps.nodeId,
     modelsDir: deps.modelsDir,
-    ensureBinary: deps.ensureBinary,
+    ensureBinary: () => deps.ensureEngine('llama-cpp'),
     supervisor: deps.supervisor,
-    modelOps: createDefaultModelOps(deps.modelsDir),
+    facts,
+    preparations: new ModelPreparations({
+      nodeId: deps.nodeId,
+      modelsDir: deps.modelsDir,
+      logger: runtimeLogger,
+      ensureEngine: deps.ensureEngine,
+      facts,
+    }),
     client,
-    logger: deps.logger.child('llm-runtime'),
+    logger: runtimeLogger,
     ...(deps.apple !== undefined ? { apple: deps.apple } : {}),
   })
   const registrations: ProviderRegistration[] = [
-    { capability: llmRuntimeCapability, provider: runtimeProvider },
+    { capability: aiEngineRuntimeCapability, provider: runtimeProvider },
   ]
 
   if (!deps.isHub) {
@@ -145,6 +169,15 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
           logger: deps.logger.child('apple-nodes'),
         })
       : undefined
+  const enginesLogger = deps.logger.child('ai-engines')
+  const preparer =
+    runtimeClient !== undefined
+      ? new ModelPreparer({
+          runtime: runtimeClient,
+          logger: enginesLogger,
+          ...(deps.distributeModel !== undefined ? { distributeModel: deps.distributeModel } : {}),
+        })
+      : undefined
   const watch = DefaultWatch.of(records, {
     store,
     defaults,
@@ -168,11 +201,22 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     client: hubClient,
     ...(runtimeClient !== undefined ? { runtime: runtimeClient } : {}),
     ...(appleNodes !== undefined ? { appleNodes } : {}),
-    ...(deps.distributeModel !== undefined ? { distributeModel: deps.distributeModel } : {}),
+    ...(preparer !== undefined ? { preparer } : {}),
     catalog,
     logger: deps.logger.child('llm'),
   })
   registrations.push({ capability: llmCapability, provider: llmProvider })
+  registrations.push({
+    capability: aiEnginesCapability,
+    provider: createEnginesProvider({
+      store,
+      catalog,
+      logger: enginesLogger,
+      ...(runtimeClient !== undefined ? { runtime: runtimeClient } : {}),
+      ...(preparer !== undefined ? { preparer } : {}),
+      ...(appleNodes !== undefined ? { appleNodes } : {}),
+    }),
+  })
   // What PEOPLE may ask of the model (planning#1520). Hub only: the policy, the bounds and the
   // usage rows are the hub's, and a person's text never chooses the node it runs on.
   const assistLogger = deps.logger.child('ai-assist')
@@ -215,6 +259,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
       profiles: profileOps,
       watch,
       ...(appleNodes !== undefined ? { appleNodes } : {}),
+      ...(preparer !== undefined ? { preparer } : {}),
       records,
     }),
   })
@@ -231,6 +276,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
     registrations,
     runtimeProvider,
     llmProvider,
+    ...(runtimeClient !== undefined ? { runtimeClient } : {}),
     store,
     usage,
     client: hubClient,

@@ -1,4 +1,8 @@
-import { type LlmRuntimeCompleteInput, type ManagedRuntimeConfig, nodePin } from '@dominevo/types'
+import {
+  type AiEngineRuntimeCompleteInput,
+  type ManagedRuntimeConfig,
+  nodePin,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createRuntimeClient, type RuntimeApi } from '../runtime-client.js'
 
@@ -35,11 +39,13 @@ function fakeApi(
     return undefined as never
   }
   const api: RuntimeApi = {
-    llmRuntime: {
+    aiEngineRuntime: {
       complete: { mutate: rec('complete') },
       ensureStarted: { mutate: rec('ensureStarted') },
       stop: { mutate: rec('stop') },
       status: { query: rec('status') },
+      facts: { query: rec('facts') },
+      modelState: { query: rec('modelState') },
       installModel: { mutate: rec('installModel') },
       deleteModel: { mutate: rec('deleteModel') },
       listLocalModels: { query: rec('listLocalModels') },
@@ -52,7 +58,7 @@ function fakeApi(
     capabilities: {
       getCapability: {
         query: async ({ name }) =>
-          name === 'llm-runtime' ? { perNode: [{ nodeId: 'hub' }, { nodeId: 'mac' }] } : null,
+          name === 'ai-engine-runtime' ? { perNode: [{ nodeId: 'hub' }, { nodeId: 'mac' }] } : null,
       },
     },
   }
@@ -63,12 +69,14 @@ describe('createRuntimeClient', () => {
   it('pins every runtime verb with nodePin(nodeId) as the second arg', async () => {
     const { api, calls } = fakeApi()
     const client = createRuntimeClient(api)
-    const input: LlmRuntimeCompleteInput = { consumer: 'c', prompt: 'q', runtime }
+    const input: AiEngineRuntimeCompleteInput = { consumer: 'c', prompt: 'q', runtime }
     await client.complete('agent-1', input)
     await client.ensureStarted('agent-1', runtime)
     await client.stopRuntime('agent-1')
     await client.status('agent-1')
-    await client.installModel('agent-1', { kind: 'catalog', catalogId: 'x' })
+    await client.facts('agent-1')
+    await client.modelState('agent-1', { kind: 'catalog', catalogId: 'x' })
+    await client.installModel('agent-1', { kind: 'catalog', catalogId: 'x' }, true)
     await client.deleteModel('agent-1', 'a.gguf')
     await client.listLocalModels('agent-1')
     await client.getDiskUsage('agent-1')
@@ -83,6 +91,8 @@ describe('createRuntimeClient', () => {
       'ensureStarted',
       'stop',
       'status',
+      'facts',
+      'modelState',
       'installModel',
       'deleteModel',
       'listLocalModels',
@@ -92,12 +102,21 @@ describe('createRuntimeClient', () => {
       'appleAvailability',
     ])
     expect(calls.find((c) => c.method === 'cancel')?.input).toEqual({ requestId: 'r1' })
+    expect(calls.find((c) => c.method === 'installModel')?.input).toEqual({
+      model: { kind: 'catalog', catalogId: 'x' },
+      verifyExisting: true,
+    })
   })
 
   it('complete forwards the full input untouched', async () => {
     const { api, calls } = fakeApi()
     const client = createRuntimeClient(api)
-    const input: LlmRuntimeCompleteInput = { consumer: 'c', prompt: 'q', runtime, timeoutMs: 9000 }
+    const input: AiEngineRuntimeCompleteInput = {
+      consumer: 'c',
+      prompt: 'q',
+      runtime,
+      timeoutMs: 9000,
+    }
     await client.complete('agent-1', input)
     expect(calls[0]!.input).toEqual(input)
   })
@@ -107,7 +126,7 @@ describe('createRuntimeClient', () => {
     expect(await createRuntimeClient(api).listRegisteredRuntimeNodeIds()).toEqual(['hub', 'mac'])
   })
 
-  it('a registry with no llm-runtime entry answers null — "no answer", never "no nodes"', async () => {
+  it('a registry with no ai-engine-runtime entry answers null — "no answer", never "no nodes"', async () => {
     const { api } = fakeApi()
     const empty: RuntimeApi = {
       ...api,
@@ -116,10 +135,13 @@ describe('createRuntimeClient', () => {
     expect(await createRuntimeClient(empty).listRegisteredRuntimeNodeIds()).toBeNull()
   })
 
-  it('listRuntimeNodeIds filters topology to llm-runtime hosts and dedups', async () => {
+  it('listRuntimeNodeIds filters topology to ai-engine-runtime hosts and dedups', async () => {
     const { api } = fakeApi([
-      { id: 'hub', addons: [{ capabilities: ['llm', 'llm-runtime'] }] },
-      { id: 'agent-1', addons: [{ capabilities: ['llm-runtime'] }, { capabilities: ['decoder'] }] },
+      { id: 'hub', addons: [{ capabilities: ['llm', 'ai-engine-runtime'] }] },
+      {
+        id: 'agent-1',
+        addons: [{ capabilities: ['ai-engine-runtime'] }, { capabilities: ['decoder'] }],
+      },
       { id: 'agent-2', addons: [{ capabilities: ['decoder'] }] },
     ])
     const client = createRuntimeClient(api)

@@ -40,7 +40,7 @@
  * repeats it on the HEAD.
  */
 
-import { isMmprojFile } from './mmproj.js'
+import { isMmprojFile, projectorFilename } from './mmproj.js'
 
 /** The only hosts a reference may point at. */
 const HF_HOSTS: readonly string[] = ['huggingface.co', 'www.huggingface.co']
@@ -643,7 +643,13 @@ export async function resolveHfRef(ref: HfRef, deps: HfResolveDeps): Promise<HfR
       quantization,
       purpose: projector === null ? 'text' : 'vision',
       main: mainResolved,
-      extras: extraEntries.map((e) => toResolved(ref.repo, ref.revision, e)),
+      extras: extraEntries
+        .map((e) => toResolved(ref.repo, ref.revision, e))
+        .map((e) =>
+          isMmprojFile(e.filename)
+            ? { ...e, filename: projectorFilename(mainResolved.filename, e.filename) }
+            : e,
+        ),
       totalBytes,
     },
   }

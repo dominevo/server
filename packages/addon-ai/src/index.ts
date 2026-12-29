@@ -14,11 +14,13 @@ export {
   type LlmProviderDeps,
   type RuntimeClient,
 } from './provider.js'
+export { aiRecordKinds, USAGE_RETENTION_MS } from './record-kinds.js'
 export {
-  ensureLlamaServer,
-  LLAMA_SERVER_VERSION,
-  llamaServerAsset,
-} from './runtime/ensure-llama-server.js'
+  type EngineTarget,
+  engineAsset,
+  ensureEngineBinary,
+  thisMachine,
+} from './runtime/ensure-engine-binary.js'
 export { type LlamaStartConfig, LlamaSupervisor } from './runtime/llama-supervisor.js'
 export {
   catalogById,
@@ -26,22 +28,20 @@ export {
   LLM_MODEL_CATALOG,
   type LlmManagedModel,
 } from './runtime/llm-model-catalog.js'
-export { createDefaultModelOps } from './runtime/model-ops.js'
+export { ModelPreparations, type ModelPreparationsDeps } from './runtime/model-preparations.js'
 export {
-  createLlmRuntimeProvider,
-  type LlmRuntimeProviderDeps,
-  type RuntimeModelOps,
+  type AiEngineRuntimeProviderDeps,
+  createAiEngineRuntimeProvider,
 } from './runtime/runtime-provider.js'
 export { createRuntimeClient, type RuntimeApi } from './runtime-client.js'
-export { aiRecordKinds, USAGE_RETENTION_MS } from './record-kinds.js'
 export {
-  ChatStore,
-  chatsRowId,
-  titleFromFirstUserMessage,
   type ChatRetention,
+  ChatStore,
   type ChatSummary,
+  chatsRowId,
   type StoredChatMessage,
   type StoredConversation,
+  titleFromFirstUserMessage,
 } from './test-chat/chat-store.js'
 export {
   encodeEvent,

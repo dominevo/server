@@ -7,10 +7,9 @@
  * node's model generating to its own timeout. Both halves are pinned here.
  */
 import type {
+  AiEngineRuntimeStatus,
   LlmGenerateResult,
-  LlmRuntimeStatus,
   ManagedRuntimeConfig,
-  ModelCatalogEntry,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import type { LlmCallRequest, LlmClient } from '../client/llm-client.js'
@@ -19,15 +18,15 @@ import { ProfileStore } from '../profile-store.js'
 import { createLlmProvider } from '../provider.js'
 import type { LlamaStartConfig } from '../runtime/llama-supervisor.js'
 import {
-  createLlmRuntimeProvider,
-  type RuntimeModelOps,
+  createAiEngineRuntimeProvider,
   type RuntimeSupervisor,
 } from '../runtime/runtime-provider.js'
+import type { UsageRecorder } from '../usage/usage-port.js'
 import { NO_ACCOUNTS } from './support/accounts.js'
 import { makeAiRecords } from './support/fake-records.js'
-import type { UsageRecorder } from '../usage/usage-port.js'
 import { fakeRuntimeClient } from './support/fake-runtime.js'
 import { createTestLogger, makeTestLogger } from './support/logger.js'
+import { fakePreparations, roomyNode } from './support/node-models.js'
 import { makeProfile } from './support/profile.js'
 import { putProfile } from './support/put-profile.js'
 import { QUIET_WATCH } from './support/quiet-watch.js'
@@ -52,7 +51,11 @@ const runtimeCfg: ManagedRuntimeConfig = {
 const boots: LlamaStartConfig[] = []
 
 function readySupervisor(): RuntimeSupervisor {
-  const status = (): LlmRuntimeStatus => ({ nodeId: 'agent-1', state: 'ready', crashesInWindow: 0 })
+  const status = (): AiEngineRuntimeStatus => ({
+    nodeId: 'agent-1',
+    state: 'ready',
+    crashesInWindow: 0,
+  })
   return {
     start: async (cfg: LlamaStartConfig) => {
       boots.push(cfg)
@@ -63,14 +66,6 @@ function readySupervisor(): RuntimeSupervisor {
     noteActivity: () => undefined,
     port: 18080,
   }
-}
-
-const installedOps: RuntimeModelOps = {
-  ensure: async (entry: ModelCatalogEntry) => `/models/${entry.id}.gguf`,
-  isDownloaded: () => true,
-  pathFor: (entry) => `/models/${entry.id}.gguf`,
-  delete: async () => undefined,
-  extraFilePath: (_entry, filename) => `/models/${filename}`,
 }
 
 /** A client that answers only once the signal it was handed aborts. */
@@ -92,12 +87,13 @@ function hangingClient(): { client: LlmClient; requests: LlmCallRequest[] } {
 }
 
 function nodeProvider(client: LlmClient) {
-  return createLlmRuntimeProvider({
+  return createAiEngineRuntimeProvider({
     nodeId: 'agent-1',
     modelsDir: '/models',
     ensureBinary: async () => '/bin/llama-server',
     supervisor: readySupervisor(),
-    modelOps: installedOps,
+    preparations: fakePreparations().preparations,
+    facts: async () => roomyNode(),
     client,
     logger: makeTestLogger(),
   })
@@ -107,7 +103,7 @@ async function tick(): Promise<void> {
   for (let i = 0; i < 5; i++) await new Promise<void>((resolve) => setImmediate(resolve))
 }
 
-describe('llm-runtime cancel (node side)', () => {
+describe('ai-engine-runtime cancel (node side)', () => {
   it('cancel({ requestId }) aborts the signal the local client is holding', async () => {
     const { client, requests } = hangingClient()
     const node = nodeProvider(client)
@@ -177,7 +173,7 @@ async function hubWith(
 }
 
 describe('llm.cancel (hub side) for a generation on another node', () => {
-  it('forwards to llmRuntime.cancel on the node the generation was pinned to', async () => {
+  it('forwards to aiEngineRuntime.cancel on the node the generation was pinned to', async () => {
     let finish: (r: LlmGenerateResult) => void = () => {}
     const { runtime, calls } = fakeRuntimeClient({
       complete: () =>

@@ -13,6 +13,7 @@ import type { addonSettingsCapability } from '../capabilities/addon-settings.cap
 import type { addonWidgetsCapability } from '../capabilities/addon-widgets.cap.js'
 import type { aiActionsCapability } from '../capabilities/ai-actions.cap.js'
 import type { aiAssistCapability } from '../capabilities/ai-assist.cap.js'
+import type { aiEnginesCapability } from '../capabilities/ai-engines.cap.js'
 import type { alertsCapability } from '../capabilities/alerts.cap.js'
 import type { appRulesCapability } from '../capabilities/app-rules.cap.js'
 import type { appsCapability } from '../capabilities/apps.cap.js'
@@ -130,6 +131,7 @@ export interface SystemProxy {
   readonly addonWidgets: Pick<InferProvider<typeof addonWidgetsCapability>, 'listWidgets' | 'getDashboardCatalog'>
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
   readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getChatLooks' | 'getHomeConsent' | 'answerHomeConsent' | 'getChoices' | 'setChoice' | 'setOwnFirst' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
+  readonly aiEngines: Pick<InferProvider<typeof aiEnginesCapability>, 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly appRules: Pick<InferProvider<typeof appRulesCapability>, 'listSources' | 'list' | 'save' | 'setEnabled' | 'delete' | 'test' | 'removeUser'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'faceOf' | 'getNavBadges'>
@@ -172,7 +174,7 @@ export interface SystemProxy {
   readonly irLibrary: Pick<InferProvider<typeof irLibraryCapability>, 'describe' | 'browse' | 'search' | 'readFile' | 'coverage'>
   readonly jobs: Pick<InferProvider<typeof jobsCapability>, 'register' | 'update' | 'list' | 'get' | 'getSummary' | 'cancel' | 'dismiss' | 'collect'>
   readonly keychainAdmin: Pick<InferProvider<typeof keychainAdminCapability>, 'status' | 'listSecrets' | 'listAudit' | 'reveal' | 'setSystemSecret' | 'importSecret' | 'deleteOrphans' | 'rotateMasterKey' | 'purgeRetiredKeys' | 'downloadRecoveryKey' | 'resetKeychain' | 'resetReport' | 'acknowledgeReset'>
-  readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'declareAbility' | 'runAbilityTest' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
+  readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'declareAbility' | 'runAbilityTest' | 'getUsage'>
   readonly localNetwork: Pick<InferProvider<typeof localNetworkCapability>, 'list' | 'getPreferred' | 'getConnectionEndpoints' | 'getNotificationEndpoint' | 'setNotificationEndpoint' | 'getViewerEndpoints' | 'setViewerEndpoints' | 'getAddresses' | 'addCustomAddress' | 'removeCustomAddress' | 'setAddressRole' | 'setDeclaredAddressRole' | 'getRoleEndpoints' | 'getHubAddresses' | 'getAllowedAddresses' | 'setAllowedAddresses' | 'resetAllowlistToBestMatch' | 'getTlsStatus' | 'regenerateCertificate' | 'rotateLocalCa' | 'uploadCertificate' | 'downloadCa' | 'useStoredUploadedCertificate' | 'scanNetwork' | 'getScanSubnets' | 'setScanSubnets' | 'revertToGeneratedCertificate'>
   readonly lockGuestAccess: Pick<InferProvider<typeof lockGuestAccessCapability>, 'revokeGuestAccess'>
   readonly mapProvider: Pick<InferProvider<typeof mapProviderCapability>, 'getMapConfig' | 'renderStaticMap'>
@@ -336,6 +338,18 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getPolicy: (input?: unknown) => dispatch('aiAssist', 'getPolicy', 'query', input),
     setPolicy: (input?: unknown) => dispatch('aiAssist', 'setPolicy', 'mutation', input),
     getPeopleUsage: (input?: unknown) => dispatch('aiAssist', 'getPeopleUsage', 'query', input),
+  }
+
+  const aiEnginesInterface = {
+    listModelCatalog: (input?: unknown) => dispatch('aiEngines', 'listModelCatalog', 'query', input),
+    listRuntimeNodes: (input?: unknown) => dispatch('aiEngines', 'listRuntimeNodes', 'query', input),
+    listNodeModels: (input?: unknown) => dispatch('aiEngines', 'listNodeModels', 'query', input),
+    resolveModelRef: (input?: unknown) => dispatch('aiEngines', 'resolveModelRef', 'mutation', input),
+    installModel: (input?: unknown) => dispatch('aiEngines', 'installModel', 'mutation', input),
+    deleteModel: (input?: unknown) => dispatch('aiEngines', 'deleteModel', 'mutation', input),
+    getRuntimeStatus: (input?: unknown) => dispatch('aiEngines', 'getRuntimeStatus', 'query', input),
+    startRuntime: (input?: unknown) => dispatch('aiEngines', 'startRuntime', 'mutation', input),
+    stopRuntime: (input?: unknown) => dispatch('aiEngines', 'stopRuntime', 'mutation', input),
   }
 
   const alertsInterface = {
@@ -893,15 +907,6 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     declareAbility: (input?: unknown) => dispatch('llm', 'declareAbility', 'mutation', input),
     runAbilityTest: (input?: unknown) => dispatch('llm', 'runAbilityTest', 'mutation', input),
     getUsage: (input?: unknown) => dispatch('llm', 'getUsage', 'query', input),
-    listModelCatalog: (input?: unknown) => dispatch('llm', 'listModelCatalog', 'query', input),
-    listRuntimeNodes: (input?: unknown) => dispatch('llm', 'listRuntimeNodes', 'query', input),
-    listNodeModels: (input?: unknown) => dispatch('llm', 'listNodeModels', 'query', input),
-    resolveModelRef: (input?: unknown) => dispatch('llm', 'resolveModelRef', 'mutation', input),
-    installModel: (input?: unknown) => dispatch('llm', 'installModel', 'mutation', input),
-    deleteModel: (input?: unknown) => dispatch('llm', 'deleteModel', 'mutation', input),
-    getRuntimeStatus: (input?: unknown) => dispatch('llm', 'getRuntimeStatus', 'query', input),
-    startRuntime: (input?: unknown) => dispatch('llm', 'startRuntime', 'mutation', input),
-    stopRuntime: (input?: unknown) => dispatch('llm', 'stopRuntime', 'mutation', input),
   }
 
   const localNetworkInterface = {
@@ -1713,6 +1718,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     addonWidgets: addonWidgetsInterface,
     aiActions: aiActionsInterface,
     aiAssist: aiAssistInterface,
+    aiEngines: aiEnginesInterface,
     alerts: alertsInterface,
     appRules: appRulesInterface,
     apps: appsInterface,

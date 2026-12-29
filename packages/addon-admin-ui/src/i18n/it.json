@@ -2386,7 +2386,7 @@
     "newProfile": "Nuovo profilo {{kind}}",
     "noKinds": "Nessun provider AI installato.",
     "noProfiles": "Nessun profilo AI. Premi \"Aggiungi profilo\" per configurarne uno.",
-    "noRuntimes": "Nessun nodo espone la capability llm-runtime.",
+    "noRuntimes": "Nessun nodo espone la capability ai-engine-runtime.",
     "noUsage": "Nessuna chiamata AI in questo intervallo.",
     "none": "Nessuno",
     "pickModelFirst": "scegli un modello",
@@ -2410,7 +2410,7 @@
     "profilesTitle": "Profili AI",
     "ready": "pronto",
     "runtimesFailed": "Impossibile leggere i nodi di esecuzione",
-    "runtimesSubtitle": "Nodi che espongono la capability llm-runtime: cosa ha caricato ciascuno, cosa sta scaricando e quanti dati di modello occupa su disco.",
+    "runtimesSubtitle": "Nodi che espongono la capability ai-engine-runtime: cosa ha caricato ciascuno, cosa sta scaricando e quanti dati di modello occupa su disco.",
     "runtimesTitle": "Runtime gestiti",
     "saveChanges": "Salva modifiche",
     "saveFailed": "Salvataggio fallito",
@@ -2567,7 +2567,8 @@
     "useUnread": "L'uso non si può leggere",
     "usesData": "Usa quello che riceve",
     "usesDataHint": "Per esempio per migliorare i suoi modelli. Le persone lo vedono, e quando cambia viene chiesto di nuovo.",
-    "freeOnlyOff": "Se è spento, i suoi modelli possono costare, anche quelli già in Automatico"
+    "freeOnlyOff": "Se è spento, i suoi modelli possono costare, anche quelli già in Automatico",
+    "nodeNotReachable": "{{node}} non ha risposto: {{error}}"
   },
   "logging": {
     "levels": {
@@ -17392,7 +17393,8 @@
     "state": "Stato",
     "checkShort": "Controlla",
     "changedMeanwhile": "Non salvato: nel frattempo qualcuno ha cambiato queste impostazioni. Ora le vedi come sono: controlla e salva di nuovo.",
-    "homeDataToo": "Anche i dati di casa vanno online, con il sì di ogni persona. Puoi toglierlo in \"Modelli online\"."
+    "homeDataToo": "Anche i dati di casa vanno online, con il sì di ogni persona. Puoi toglierlo in \"Modelli online\".",
+    "preparing": "Il modello è in download sul suo nodo. Provalo quando è pronto."
   },
   "turnOff": {
     "label": "Spegni",

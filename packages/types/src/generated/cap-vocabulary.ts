@@ -8,7 +8,7 @@ import { EventCategory } from '../enums/event-category.js'
 
 /**
  * THE cap vocabulary (D920), projected from the declarations of every
- * `*.cap.ts` (D1050): 272 caps (116 device, 156 system).
+ * `*.cap.ts` (D1050): 273 caps (116 device, 157 system).
  * Device caps in their declared picker order, then system caps by name.
  */
 export const CAP_VOCABULARY: CapVocabularyMap = {
@@ -7739,6 +7739,14 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     scope: 'system',
     notOperatorFacing: 'model and training machinery — no device action',
   },
+  'ai-engine-runtime': {
+    scope: 'system',
+    notOperatorFacing: 'model and training machinery — no device action',
+  },
+  'ai-engines': {
+    scope: 'system',
+    notOperatorFacing: 'model and training machinery — no device action',
+  },
   'alerts': {
     scope: 'system',
     notOperatorFacing: 'the alert centre — read and acknowledged on its own page',
@@ -7968,10 +7976,6 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     notOperatorFacing: 'identity and access administration — users, sign-in and secrets',
   },
   'llm': { scope: 'system', notOperatorFacing: 'model and training machinery — no device action' },
-  'llm-runtime': {
-    scope: 'system',
-    notOperatorFacing: 'model and training machinery — no device action',
-  },
   'load-contribution': {
     scope: 'system',
     notOperatorFacing: 'internal plumbing between addons — never operator-facing',

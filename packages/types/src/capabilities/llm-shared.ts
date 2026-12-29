@@ -1,6 +1,6 @@
 /**
  * Shared LLM generate contracts — imported by BOTH `llm.cap.ts` (consumer
- * surface) and `llm-runtime.cap.ts` (node-side managed executor) so the two
+ * surface) and `ai-engine-runtime.cap.ts` (node-side managed executor) so the two
  * caps stay wire-compatible without a circular cap→cap import.
  *
  * Errors are a discriminated-union RESULT, never thrown: the shape survives
@@ -8,6 +8,7 @@
  * Token counts only in v1 — no costUsd (operator decision, 2026-07-15).
  */
 import { z } from 'zod'
+import { AiModelPreparationSchema } from './ai-engine-model.js'
 
 export const LlmUsageSchema = z.object({
   inputTokens: z.number(),
@@ -22,6 +23,8 @@ export const LlmErrorCodeSchema = z.enum([
   'refusal',
   'bad-request',
   'unavailable',
+  // The model runs at home and is being fetched to its node: ask again later.
+  'preparing',
   'no-profile',
   'budget-exceeded', // enforcement is v2 — code reserved (spec §6)
   'adapter-error',
@@ -54,6 +57,8 @@ export const LlmGenerateErrSchema = z.object({
   message: z.string(),
   retryAfterMs: z.number().optional(),
   refusalSource: LlmRefusalSourceSchema.optional(),
+  /** How far a model at home is, when it could not answer because it is not on its node. */
+  preparation: AiModelPreparationSchema.optional(),
 })
 export const LlmGenerateResultSchema = z.discriminatedUnion('ok', [
   LlmGenerateOkSchema,

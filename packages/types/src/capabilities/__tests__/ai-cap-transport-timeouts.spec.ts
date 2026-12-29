@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { aiEngineRuntimeCapability } from '../ai-engine-runtime.cap.js'
+import { aiEnginesCapability } from '../ai-engines.cap.js'
 import { llmCapability } from '../llm.cap.js'
-import { llmRuntimeCapability } from '../llm-runtime.cap.js'
 
 /**
  * The TRANSPORT must never be the layer that gives up on an AI call first.
@@ -41,14 +42,25 @@ describe('AI capabilities declare a transport timeout the AI layer cannot outliv
     'completeApple',
     'ensureStarted',
     'installModel',
-  ])('llmRuntime.%s outlives the AI layer’s own maximum', (name) => {
-    expect(timeoutOf(llmRuntimeCapability, name)).toBeGreaterThanOrEqual(AI_LAYER_MAX_TIMEOUT_MS)
+  ])('aiEngineRuntime.%s outlives the AI layer’s own maximum', (name) => {
+    expect(timeoutOf(aiEngineRuntimeCapability, name)).toBeGreaterThanOrEqual(
+      AI_LAYER_MAX_TIMEOUT_MS,
+    )
+  })
+
+  it.each([
+    'installModel',
+    'startRuntime',
+  ])('aiEngines.%s waits as long as the node does', (name) => {
+    expect(timeoutOf(aiEnginesCapability, name)).toBeGreaterThanOrEqual(
+      timeoutOf(aiEngineRuntimeCapability, name === 'startRuntime' ? 'ensureStarted' : name),
+    )
   })
 
   it('leaves the CHEAP methods on the default — patience is for work, not for lookups', () => {
     expect(timeoutOf(llmCapability, 'getDefaults')).toBe(0)
-    expect(timeoutOf(llmRuntimeCapability, 'status')).toBe(0)
-    expect(timeoutOf(llmRuntimeCapability, 'appleAvailability')).toBe(0)
-    expect(timeoutOf(llmRuntimeCapability, 'cancel')).toBe(0)
+    expect(timeoutOf(aiEngineRuntimeCapability, 'status')).toBe(0)
+    expect(timeoutOf(aiEngineRuntimeCapability, 'appleAvailability')).toBe(0)
+    expect(timeoutOf(aiEngineRuntimeCapability, 'cancel')).toBe(0)
   })
 })

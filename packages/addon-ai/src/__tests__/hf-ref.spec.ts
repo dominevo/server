@@ -232,7 +232,7 @@ describe('resolveHfReference', () => {
     expect(out.resolution.extras).toEqual([
       {
         url: 'https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/main/mmproj-F16.gguf',
-        filename: 'mmproj-F16.gguf',
+        filename: 'Qwen3.6-35B-A3B-UD-Q4_K_M-mmproj-F16.gguf',
         sizeBytes: 500,
         sha256: SHA_C,
       },

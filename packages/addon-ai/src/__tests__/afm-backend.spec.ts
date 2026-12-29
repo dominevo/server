@@ -1,4 +1,4 @@
-import type { AppleFmAvailability, LlmRuntimeAppleCompleteInput } from '@dominevo/types'
+import type { AiEngineRuntimeAppleCompleteInput, AppleFmAvailability } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createAppleFmBackend } from '../runtime/apple/afm-backend.js'
 import type { HelperOutcome, HelperRequestOptions } from '../runtime/apple/afm-helper.js'
@@ -35,7 +35,7 @@ function backendWith(
   return { backend, requests }
 }
 
-const input: LlmRuntimeAppleCompleteInput = {
+const input: AiEngineRuntimeAppleCompleteInput = {
   consumer: 'notifier-narration',
   prompt: 'Titolo: porta aperta alle 18:05',
   system: 'Rispondi in italiano.',

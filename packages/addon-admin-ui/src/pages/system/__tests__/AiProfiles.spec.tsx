@@ -6,9 +6,9 @@
  * anything renders). The models themselves: `ai-models/__tests__/ModelsSection.spec.tsx`.
  */
 
-import { selectOption, selectOptionValues, waitForSelectRows } from '@dominevo/ui-library/testing'
 import type { LlmDefaultStatus } from '@dominevo/types'
 import type { LinkableInstance } from '@dominevo/ui-library'
+import { selectOption, selectOptionValues, waitForSelectRows } from '@dominevo/ui-library/testing'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
@@ -63,9 +63,8 @@ vi.mock('@dominevo/ui-library', async () => {
           getDefaults: { query: mockGetDefaults },
           setDefault: { mutate: mockSetDefault },
           getUsage: { query: vi.fn(() => Promise.resolve([])) },
-          listRuntimeNodes: { query: vi.fn(() => Promise.resolve([])) },
-          listModelCatalog: { query: vi.fn(() => Promise.resolve([])) },
         },
+        aiEngines: { listRuntimeNodes: { query: vi.fn(() => Promise.resolve([])) } },
         deviceManager: { listAll: { query: vi.fn(() => Promise.resolve([])) } },
         pipelineAnalytics: {
           listRecentTracks: {

@@ -5,10 +5,10 @@
  * rather than one per spec.
  */
 import type {
+  AiEngineRuntimeAppleCompleteInput,
+  AiEngineRuntimeCompleteInput,
   AppleFmAvailability,
   LlmGenerateResult,
-  LlmRuntimeAppleCompleteInput,
-  LlmRuntimeCompleteInput,
 } from '@dominevo/types'
 import type { RuntimeClient } from '../../provider.js'
 
@@ -22,8 +22,8 @@ export const OK_RESULT: LlmGenerateResult = {
 }
 
 export interface RuntimeCalls {
-  readonly complete: Array<{ nodeId: string; input: LlmRuntimeCompleteInput }>
-  readonly completeApple: Array<{ nodeId: string; input: LlmRuntimeAppleCompleteInput }>
+  readonly complete: Array<{ nodeId: string; input: AiEngineRuntimeCompleteInput }>
+  readonly completeApple: Array<{ nodeId: string; input: AiEngineRuntimeAppleCompleteInput }>
   readonly cancel: Array<{ nodeId: string; requestId: string }>
   readonly appleAvailability: string[]
 }
@@ -61,7 +61,18 @@ export function fakeRuntimeClient(overrides: Partial<RuntimeClient> = {}): FakeR
     ensureStarted: async (nodeId) => ({ nodeId, state: 'ready', crashesInWindow: 0 }),
     stopRuntime: async () => undefined,
     status: async (nodeId) => ({ nodeId, state: 'ready', crashesInWindow: 0 }),
-    installModel: async () => undefined,
+    facts: async (nodeId) => ({
+      nodeId,
+      platform: 'linux',
+      arch: 'x64',
+      totalRamBytes: 32_000_000_000,
+      availableRamBytes: 32_000_000_000,
+      freeDiskBytes: 500_000_000_000,
+      accelerators: ['cpu'],
+      engines: [{ engine: 'llama-cpp', source: 'managed' }],
+    }),
+    modelState: async () => ({ state: 'ready' }),
+    installModel: async () => ({ state: 'ready' }),
     deleteModel: async () => undefined,
     listLocalModels: async () => [],
     getDiskUsage: async (nodeId) => ({ nodeId, modelsBytes: 0 }),

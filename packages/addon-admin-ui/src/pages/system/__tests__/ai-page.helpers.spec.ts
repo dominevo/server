@@ -8,7 +8,7 @@
  * and left in the other three. One map, keyed by icon NAME (never a kind id).
  */
 
-import type { LlmProfileKindDescriptor, LlmRuntimeNode } from '@dominevo/types'
+import type { AiEngineRuntimeNode, LlmProfileKindDescriptor } from '@dominevo/types'
 import { Bot, Cloud, Cpu, Plug } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 import {
@@ -65,7 +65,7 @@ describe('groupKindsByAddon', () => {
 })
 
 describe('describeAppleNode', () => {
-  const node = (over: Partial<LlmRuntimeNode>): LlmRuntimeNode => ({
+  const node = (over: Partial<AiEngineRuntimeNode>): AiEngineRuntimeNode => ({
     nodeId: 'mac',
     reachable: true,
     ...over,
@@ -126,12 +126,12 @@ describe('describeAppleNode', () => {
 })
 
 describe('runtimeStateTone', () => {
-  const node = (over: Partial<LlmRuntimeNode>): LlmRuntimeNode => ({
+  const node = (over: Partial<AiEngineRuntimeNode>): AiEngineRuntimeNode => ({
     nodeId: 'n',
     reachable: true,
     ...over,
   })
-  const status = (state: NonNullable<LlmRuntimeNode['status']>['state']) =>
+  const status = (state: NonNullable<AiEngineRuntimeNode['status']>['state']) =>
     node({ status: { nodeId: 'n', state, crashesInWindow: 0 } })
 
   it('a STOPPED runtime is danger — it serves nothing, it must not read as healthy', () => {
@@ -154,7 +154,7 @@ describe('runtimeStateTone', () => {
 })
 
 describe('runtimeNodeFeatures', () => {
-  const node = (over: Partial<LlmRuntimeNode>): LlmRuntimeNode => ({
+  const node = (over: Partial<AiEngineRuntimeNode>): AiEngineRuntimeNode => ({
     nodeId: 'n',
     reachable: true,
     ...over,

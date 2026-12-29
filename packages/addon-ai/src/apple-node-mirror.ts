@@ -10,7 +10,7 @@
  *
  * So: `get` is synchronous and answers the slice. A stale slice starts ONE
  * background refresh, never awaited by the reader. The refresh asks the
- * registry which nodes have `llm-runtime` REGISTERED (a local registry read,
+ * registry which nodes have `ai-engine-runtime` REGISTERED (a local registry read,
  * not the cluster-walking topology, under its own 3 s deadline) and asks only
  * those, each under a short deadline. A node missing from TWO answered reads
  * in a row is known offline and is never dialled — one absence is a blip (a
@@ -30,7 +30,7 @@ const ABSENCES_TO_OFFLINE = 2
 
 export interface AppleNodeSource {
   /**
-   * Nodes with an `llm-runtime` provider registered right now. `null` = the
+   * Nodes with an `ai-engine-runtime` provider registered right now. `null` = the
    * registry gave no answer (no such capability entry yet) — NOT "no nodes".
    */
   listRegisteredRuntimeNodeIds(): Promise<readonly string[] | null>
@@ -164,7 +164,7 @@ export class AppleNodeMirror {
     )
     if (!result.ok) return { kind: 'failed', error: result.error }
     if (result.value === null)
-      return { kind: 'failed', error: 'the registry has no llm-runtime entry' }
+      return { kind: 'failed', error: 'the registry has no ai-engine-runtime entry' }
     return { kind: 'answer', nodeIds: result.value }
   }
 

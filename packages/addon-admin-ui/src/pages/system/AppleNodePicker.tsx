@@ -10,12 +10,17 @@
  * when it is not available right now, so reopening a profile never silently
  * rewrites where it runs.
  */
-import type { LlmRuntimeNode } from '@dominevo/types'
-import { Badge, SelectorInlineList, useSystem, type SelectorOption } from '@dominevo/ui-library'
+import type { AiEngineRuntimeNode } from '@dominevo/types'
+import {
+  Badge,
+  SelectorInlineList,
+  type SelectorOption,
+  useSelectorLabels,
+  useSystem,
+} from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useSelectorLabels } from '@dominevo/ui-library'
 import { describeAppleNode, RUNTIME_NODES_KEY } from './ai-page.helpers'
 
 interface AppleNodePickerProps {
@@ -28,8 +33,8 @@ export function AppleNodePicker({ value, onChange }: AppleNodePickerProps) {
   const system = useSystem()
   const nodesQuery = useQuery({
     queryKey: RUNTIME_NODES_KEY,
-    queryFn: (): Promise<readonly LlmRuntimeNode[]> =>
-      system.trpcClient.llm.listRuntimeNodes.query({}),
+    queryFn: (): Promise<readonly AiEngineRuntimeNode[]> =>
+      system.trpcClient.aiEngines.listRuntimeNodes.query({}),
   })
 
   return (
@@ -52,7 +57,7 @@ export function AppleNodePicker({ value, onChange }: AppleNodePickerProps) {
       )}
       {nodesQuery.isSuccess && nodesQuery.data.length === 0 && (
         <p className="text-caption text-foreground-subtle">
-          {t('ai.noRuntimes', 'No node advertises the llm-runtime capability.')}
+          {t('ai.noRuntimes', 'No node advertises the ai-engine-runtime capability.')}
         </p>
       )}
       {nodesQuery.isSuccess && nodesQuery.data.length > 0 && (
@@ -69,7 +74,7 @@ export function AppleNodePicker({ value, onChange }: AppleNodePickerProps) {
 }
 
 interface AppleNodeListProps {
-  readonly nodes: readonly LlmRuntimeNode[]
+  readonly nodes: readonly AiEngineRuntimeNode[]
   readonly value: string | null
   readonly onChange: (nodeId: string) => void
 }
@@ -92,7 +97,7 @@ function AppleNodeList({ nodes, value, onChange }: AppleNodeListProps) {
       value={value}
       onPick={onChange}
       searchable={false}
-      emptyMessage={t('ai.noRuntimes', 'No node advertises the llm-runtime capability.')}
+      emptyMessage={t('ai.noRuntimes', 'No node advertises the ai-engine-runtime capability.')}
       labels={labels}
       renderOption={(option) => {
         const view = views.get(option.value)

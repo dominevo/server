@@ -5,6 +5,7 @@
  */
 import type { AiAbilityState } from '@dominevo/types'
 import { mayBeSwitchedOn } from '@dominevo/types'
+import type { DataColumn } from '@dominevo/ui-library'
 import {
   Badge,
   Button,
@@ -22,21 +23,20 @@ import {
   useIsPhone,
   useSystem,
 } from '@dominevo/ui-library'
-import type { DataColumn } from '@dominevo/ui-library'
 import { FlaskConical, Loader2, Play } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { MODEL_ABILITIES } from './model-facts'
 import type { AiModel, ModelAbility } from './model-facts'
-import { abilityLabel, TAP } from './model-parts'
+import { MODEL_ABILITIES } from './model-facts'
 import type { Translate } from './model-parts'
+import { abilityLabel, TAP } from './model-parts'
 import { startOf, TEST_MODEL_PARAM } from './test-start'
-import { useOnlineQuestion } from './use-online-question'
-import { useAbilityTests } from './use-ability-tests'
 import type { NoOutcome } from './use-ability-tests'
+import { useAbilityTests } from './use-ability-tests'
 import { useAiModels, useRefreshModels } from './use-ai-models'
+import { useOnlineQuestion } from './use-online-question'
 
 const TEST_LABEL_ID = 'ai-test-model'
 
@@ -53,6 +53,11 @@ function noOutcomeText(reason: NoOutcome, name: string, t: Translate): string {
         'aiModels.unreachable',
         'Its server is off or cannot be reached. Its functions stay as they were.',
       )
+    case 'preparing':
+      return t(
+        'aiModels.preparing',
+        'It is being downloaded to its node. Test it when it is ready.',
+      )
     case 'timeout':
       return t('aiModels.timeout', 'It did not finish in time')
     case 'busy':
@@ -61,7 +66,10 @@ function noOutcomeText(reason: NoOutcome, name: string, t: Translate): string {
         'It is busy, or its account takes no more requests now. Try again later.',
       )
     case 'secret-unavailable':
-      return t('aiModels.secretUnavailable', 'Its key cannot be read: unlock it in System → Secrets.')
+      return t(
+        'aiModels.secretUnavailable',
+        'Its key cannot be read: unlock it in System → Secrets.',
+      )
     case 'model-refused':
       return t('aiModels.modelRefused', 'The model refused the question')
     case 'not-supported':
@@ -271,7 +279,12 @@ function TestsCard({ models }: { readonly models: readonly AiModel[] }): ReactEl
       }
       if (row.state !== undefined && mayBeSwitchedOn(row.state)) {
         return (
-          <Button size="xs" className={TAP} disabled={active} onClick={() => void turnOn(row.ability)}>
+          <Button
+            size="xs"
+            className={TAP}
+            disabled={active}
+            onClick={() => void turnOn(row.ability)}
+          >
             {t('aiModels.turnOn', 'Turn on')}
           </Button>
         )
@@ -302,9 +315,7 @@ function TestsCard({ models }: { readonly models: readonly AiModel[] }): ReactEl
         <span className="block">
           <span className="text-foreground-muted">{testText(row.ability, t)}</span>
           {!phone && why !== null && (
-            <span
-              className={`block ${row.without === undefined ? 'text-danger' : 'text-warning'}`}
-            >
+            <span className={`block ${row.without === undefined ? 'text-danger' : 'text-warning'}`}>
               {why}
             </span>
           )}
@@ -332,7 +343,8 @@ function TestsCard({ models }: { readonly models: readonly AiModel[] }): ReactEl
       align: 'right',
       notSortableReason: order,
       render: (row) => {
-        const ms = row.phase === 'idle' && row.without === undefined ? row.state?.test?.ms : undefined
+        const ms =
+          row.phase === 'idle' && row.without === undefined ? row.state?.test?.ms : undefined
         if (ms === undefined) {
           return phone ? null : <span className="text-foreground-subtle">—</span>
         }
@@ -351,9 +363,7 @@ function TestsCard({ models }: { readonly models: readonly AiModel[] }): ReactEl
       header: t('aiModels.colFunction', 'Function'),
       mobile: 'primary',
       notSortableReason: order,
-      render: (row) => (
-        <span className="text-sm font-medium">{abilityLabel(row.ability, t)}</span>
-      ),
+      render: (row) => <span className="text-sm font-medium">{abilityLabel(row.ability, t)}</span>,
     },
     ...(phone ? [...results, test] : [test, ...results]),
     {
@@ -444,10 +454,7 @@ function TestsCard({ models }: { readonly models: readonly AiModel[] }): ReactEl
           <DataTable columns={columns} rows={rows} rowKey={(row) => row.ability} minWidthPx={720} />
         )}
         <p className="text-xs text-foreground-muted">
-          {t(
-            'aiModels.testsHint',
-            'The tests use sample data only and move nothing in the home.',
-          )}
+          {t('aiModels.testsHint', 'The tests use sample data only and move nothing in the home.')}
         </p>
       </div>
     </SectionCard>

@@ -66,6 +66,8 @@ function noAnswer(code: LlmErrorCode): NoAnswer {
     switch (code) {
       case 'rate-limited':
         return 'busy'
+      case 'preparing':
+        return 'preparing'
       case 'timeout':
         return 'timeout'
       case 'refusal':

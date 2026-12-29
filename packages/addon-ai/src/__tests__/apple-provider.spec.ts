@@ -13,6 +13,7 @@ import { AppleNodeMirror } from '../apple-node-mirror.js'
 import { withAppleVision } from '../apple-profile.js'
 import type { LlmClient } from '../client/llm-client.js'
 import { DefaultsStore } from '../defaults-store.js'
+import { createEnginesProvider } from '../engines/engines-provider.js'
 import { ProfileStore } from '../profile-store.js'
 import { buildLlmProvider } from '../provider.js'
 import type { UsageFilter, UsageRecorder, UsageRowInput } from '../usage/usage-port.js'
@@ -375,8 +376,19 @@ describe('apple-foundation profile rows', () => {
     ).rejects.toThrow(/node/)
   })
 
-  it('the kind is offered, lists its one model, and every runtime node reports its Apple state', async () => {
-    const runtime = fakeRuntimeClient({
+  it('the kind is offered and lists its one model', async () => {
+    const { provider } = await setup({ profiles: [afmProfile()] })
+    expect(
+      await provider.listModels({
+        addonId: 'ai',
+        providerType: 'apple-foundation',
+        providerId: 'prov-afm',
+      }),
+    ).toEqual({ ok: true, models: [{ id: 'apple-system', label: 'Apple on-device model' }] })
+  })
+
+  it('every runtime node reports its Apple state', async () => {
+    const { runtime } = fakeRuntimeClient({
       listRuntimeNodeIds: async () => ['mac', 'hub'],
       appleAvailability: async (nodeId) => {
         if (nodeId === 'hub') throw new Error('timeout')
@@ -388,15 +400,14 @@ describe('apple-foundation profile rows', () => {
         }
       },
     })
-    const { provider } = await setup({ profiles: [afmProfile()], runtime })
-    expect(
-      await provider.listModels({
-        addonId: 'ai',
-        providerType: 'apple-foundation',
-        providerId: 'prov-afm',
-      }),
-    ).toEqual({ ok: true, models: [{ id: 'apple-system', label: 'Apple on-device model' }] })
-    const nodes = await provider.listRuntimeNodes({})
+    const { records } = await makeAiRecords()
+    const engines = createEnginesProvider({
+      store: ProfileStore.of(records),
+      catalog: [],
+      logger: makeTestLogger(),
+      runtime,
+    })
+    const nodes = await engines.listRuntimeNodes({})
     expect(nodes.find((n) => n.nodeId === 'mac')?.apple).toMatchObject({
       state: 'unavailable',
       reason: 'appleIntelligenceNotEnabled',

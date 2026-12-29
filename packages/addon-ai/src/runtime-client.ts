@@ -4,19 +4,21 @@
  * CapRouteResolver classifies the pin into hub-local-uds / remote-moleculer /
  * agent-child-forward transparently (spec §4.1; the model-studio cross-node
  * convert precedent). Node enumeration is the `nodes.topology` roster filtered
- * to nodes advertising the `llm-runtime` cap — never a shadow registry.
+ * to nodes advertising the `ai-engine-runtime` cap — never a shadow registry.
  */
 import {
+  type AiEngineRuntimeAppleCompleteInput,
+  type AiEngineRuntimeCompleteInput,
+  type AiEngineRuntimeDiskUsage,
+  type AiEngineRuntimeStatus,
+  type AiModelPreparation,
+  type AiNodeFacts,
   type AppleFmAvailability,
   type LlmGenerateResult,
-  nodePin,
   type LlmNodeModel,
-  type LlmRuntimeAppleCompleteInput,
-  type LlmRuntimeCompleteInput,
-  type LlmRuntimeDiskUsage,
-  type LlmRuntimeStatus,
   type ManagedModelRef,
   type ManagedRuntimeConfig,
+  nodePin,
 } from '@dominevo/types'
 import type { RuntimeClient } from './provider.js'
 
@@ -39,33 +41,43 @@ interface TopologyNode {
 /** The narrow slice of `AddonApi` the runtime client uses. `ctx.api` (the full
  *  tRPC client) satisfies this structurally. */
 export interface RuntimeApi {
-  readonly llmRuntime: {
+  readonly aiEngineRuntime: {
     readonly complete: {
-      mutate(input: LlmRuntimeCompleteInput, opts?: PinOpts): Promise<LlmGenerateResult>
+      mutate(input: AiEngineRuntimeCompleteInput, opts?: PinOpts): Promise<LlmGenerateResult>
     }
     readonly completeApple: {
-      mutate(input: LlmRuntimeAppleCompleteInput, opts?: PinOpts): Promise<LlmGenerateResult>
+      mutate(input: AiEngineRuntimeAppleCompleteInput, opts?: PinOpts): Promise<LlmGenerateResult>
     }
     readonly cancel: { mutate(input: { requestId: string }, opts?: PinOpts): Promise<void> }
     readonly appleAvailability: {
       query(input: Record<never, never>, opts?: PinOpts): Promise<AppleFmAvailability>
     }
     readonly ensureStarted: {
-      mutate(input: { runtime: ManagedRuntimeConfig }, opts?: PinOpts): Promise<LlmRuntimeStatus>
+      mutate(
+        input: { runtime: ManagedRuntimeConfig },
+        opts?: PinOpts,
+      ): Promise<AiEngineRuntimeStatus>
     }
     readonly stop: { mutate(input: Record<never, never>, opts?: PinOpts): Promise<void> }
     readonly status: {
-      query(input: Record<never, never>, opts?: PinOpts): Promise<LlmRuntimeStatus>
+      query(input: Record<never, never>, opts?: PinOpts): Promise<AiEngineRuntimeStatus>
     }
     readonly installModel: {
-      mutate(input: { model: ManagedModelRef }, opts?: PinOpts): Promise<void>
+      mutate(
+        input: { model: ManagedModelRef; verifyExisting?: boolean },
+        opts?: PinOpts,
+      ): Promise<AiModelPreparation>
+    }
+    readonly facts: { query(input: Record<never, never>, opts?: PinOpts): Promise<AiNodeFacts> }
+    readonly modelState: {
+      query(input: { model: ManagedModelRef }, opts?: PinOpts): Promise<AiModelPreparation>
     }
     readonly deleteModel: { mutate(input: { file: string }, opts?: PinOpts): Promise<void> }
     readonly listLocalModels: {
       query(input: Record<never, never>, opts?: PinOpts): Promise<LlmNodeModel[]>
     }
     readonly getDiskUsage: {
-      query(input: Record<never, never>, opts?: PinOpts): Promise<LlmRuntimeDiskUsage>
+      query(input: Record<never, never>, opts?: PinOpts): Promise<AiEngineRuntimeDiskUsage>
     }
   }
   readonly nodes: {
@@ -78,24 +90,30 @@ export interface RuntimeApi {
   }
 }
 
-const LLM_RUNTIME_CAP = 'llm-runtime'
+const AI_ENGINE_RUNTIME_CAP = 'ai-engine-runtime'
 
 export function createRuntimeClient(api: RuntimeApi): RuntimeClient {
   return {
-    complete: (nodeId, input) => api.llmRuntime.complete.mutate(input, nodePin(nodeId)),
-    completeApple: (nodeId, input) => api.llmRuntime.completeApple.mutate(input, nodePin(nodeId)),
-    cancel: (nodeId, requestId) => api.llmRuntime.cancel.mutate({ requestId }, nodePin(nodeId)),
-    appleAvailability: (nodeId) => api.llmRuntime.appleAvailability.query({}, nodePin(nodeId)),
+    complete: (nodeId, input) => api.aiEngineRuntime.complete.mutate(input, nodePin(nodeId)),
+    completeApple: (nodeId, input) =>
+      api.aiEngineRuntime.completeApple.mutate(input, nodePin(nodeId)),
+    cancel: (nodeId, requestId) =>
+      api.aiEngineRuntime.cancel.mutate({ requestId }, nodePin(nodeId)),
+    appleAvailability: (nodeId) => api.aiEngineRuntime.appleAvailability.query({}, nodePin(nodeId)),
     ensureStarted: (nodeId, runtime) =>
-      api.llmRuntime.ensureStarted.mutate({ runtime }, nodePin(nodeId)),
-    stopRuntime: (nodeId) => api.llmRuntime.stop.mutate({}, nodePin(nodeId)),
-    status: (nodeId) => api.llmRuntime.status.query({}, nodePin(nodeId)),
-    installModel: (nodeId, model) => api.llmRuntime.installModel.mutate({ model }, nodePin(nodeId)),
-    deleteModel: (nodeId, file) => api.llmRuntime.deleteModel.mutate({ file }, nodePin(nodeId)),
-    listLocalModels: (nodeId) => api.llmRuntime.listLocalModels.query({}, nodePin(nodeId)),
-    getDiskUsage: (nodeId) => api.llmRuntime.getDiskUsage.query({}, nodePin(nodeId)),
+      api.aiEngineRuntime.ensureStarted.mutate({ runtime }, nodePin(nodeId)),
+    stopRuntime: (nodeId) => api.aiEngineRuntime.stop.mutate({}, nodePin(nodeId)),
+    status: (nodeId) => api.aiEngineRuntime.status.query({}, nodePin(nodeId)),
+    facts: (nodeId) => api.aiEngineRuntime.facts.query({}, nodePin(nodeId)),
+    modelState: (nodeId, model) => api.aiEngineRuntime.modelState.query({ model }, nodePin(nodeId)),
+    installModel: (nodeId, model, verifyExisting) =>
+      api.aiEngineRuntime.installModel.mutate({ model, verifyExisting }, nodePin(nodeId)),
+    deleteModel: (nodeId, file) =>
+      api.aiEngineRuntime.deleteModel.mutate({ file }, nodePin(nodeId)),
+    listLocalModels: (nodeId) => api.aiEngineRuntime.listLocalModels.query({}, nodePin(nodeId)),
+    getDiskUsage: (nodeId) => api.aiEngineRuntime.getDiskUsage.query({}, nodePin(nodeId)),
     listRegisteredRuntimeNodeIds: async () => {
-      const info = await api.capabilities.getCapability.query({ name: LLM_RUNTIME_CAP })
+      const info = await api.capabilities.getCapability.query({ name: AI_ENGINE_RUNTIME_CAP })
       // No entry is "no answer", not "no nodes": an empty list here would
       // declare every Apple node offline on a registry that is still booting.
       if (info === null || info.perNode === undefined) return null
@@ -105,7 +123,7 @@ export function createRuntimeClient(api: RuntimeApi): RuntimeClient {
       const topology = await api.nodes.topology.query()
       const ids = new Set<string>()
       for (const node of topology) {
-        if (node.addons.some((a) => a.capabilities.includes(LLM_RUNTIME_CAP))) {
+        if (node.addons.some((a) => a.capabilities.includes(AI_ENGINE_RUNTIME_CAP))) {
           ids.add(node.id)
         }
       }

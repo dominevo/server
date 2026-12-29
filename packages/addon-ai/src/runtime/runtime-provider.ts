@@ -1,24 +1,23 @@
 /**
- * `llm-runtime` provider — the node-side managed executor. Reuses the
- * object-detection model plane (ensureModel/isModelDownloaded/delete via the
- * injected `RuntimeModelOps`) for GGUF artifacts, the `LlamaSupervisor` for the
- * llama-server child, and the SHARED {@link LlmClient} for the local inference
- * wire (only lifecycle + locality differ — spec §2). GGUFs are
- * multi-GB, so a missing model is an EXPLICIT-install error, never an auto-pull.
+ * `ai-engine-runtime` provider — the node-side managed executor: the files of the models
+ * (`ModelPreparations`), the `LlamaSupervisor` for the llama-server child, and the SHARED
+ * {@link LlmClient} for the local inference wire (only lifecycle + locality differ — spec §2). A use
+ * of a model that is not here starts its download and says so; it never waits for the files.
  * Usage rows are written hub-side only (single accounting point).
  */
 import * as fsp from 'node:fs/promises'
 import * as path from 'node:path'
 import type {
-  ILlmRuntimeProvider,
+  AiEngineRuntimeCompleteInput,
+  AiEngineRuntimeDiskUsage,
+  AiEngineRuntimeStatus,
+  AiModelPreparation,
+  AiNodeFacts,
+  IAiEngineRuntimeProvider,
   IScopedLogger,
-  LlmDownloadProgress,
   LlmGenerateResult,
   LlmNodeModel,
   LlmProfile,
-  LlmRuntimeCompleteInput,
-  LlmRuntimeDiskUsage,
-  LlmRuntimeStatus,
   ManagedModelRef,
   ManagedRuntimeConfig,
   ModelCatalogEntry,
@@ -29,30 +28,10 @@ import type { AppleFmBackend } from './apple/afm-backend.js'
 import { CancelRegistry } from './cancel-registry.js'
 import { shardInfoOf } from './hf-ref.js'
 import { checkExtraArgs, type LlamaStartConfig, type LlamaSupervisor } from './llama-supervisor.js'
-import { catalogById, entryForRef, LLM_MODEL_CATALOG } from './llm-model-catalog.js'
+import { catalogById, entryForRef } from './llm-model-catalog.js'
 import { type ProjectorScan, scanExtraFiles } from './mmproj.js'
-import { fileSha256 as defaultFileSha256 } from './sha256.js'
-
-/** Where a multi-file GGUF install currently is; see `model-ops.planFiles`. */
-export interface ModelDownloadProgress {
-  readonly file: string
-  readonly fileIndex: number
-  readonly fileCount: number
-  /** Across the whole install, not the current file. */
-  readonly downloadedBytes: number
-  readonly totalBytes?: number
-}
-
-export interface RuntimeModelOps {
-  ensure(
-    entry: ModelCatalogEntry,
-    onProgress: (progress: ModelDownloadProgress) => void,
-  ): Promise<string>
-  isDownloaded(entry: ModelCatalogEntry): boolean
-  pathFor(entry: ModelCatalogEntry): string
-  delete(entry: ModelCatalogEntry): Promise<void>
-  extraFilePath(entry: ModelCatalogEntry, filename: string): string
-}
+import { catalogPlanOfFile, planOf, weightsPathOf } from './model-plan.js'
+import type { ModelPreparations } from './model-preparations.js'
 
 /** The slice of `LlamaSupervisor` this provider drives — a seam, so a test
  *  can supply one without a cast. */
@@ -61,16 +40,21 @@ export type RuntimeSupervisor = Pick<
   'start' | 'stop' | 'status' | 'noteActivity' | 'port'
 >
 
-export interface LlmRuntimeProviderDeps {
+/** The slice of `ModelPreparations` this provider drives. */
+export type NodePreparations = Pick<
+  ModelPreparations,
+  'state' | 'forUse' | 'install' | 'remove' | 'current' | 'lastFailure'
+>
+
+export interface AiEngineRuntimeProviderDeps {
   readonly nodeId: string
   readonly modelsDir: string
   readonly ensureBinary: () => Promise<string>
   readonly supervisor: RuntimeSupervisor
-  readonly modelOps: RuntimeModelOps
+  readonly preparations: NodePreparations
+  readonly facts: () => Promise<AiNodeFacts>
   readonly client: LlmClient
   readonly logger: IScopedLogger
-  /** Injectable for tests; defaults to the streamed file sha256. */
-  readonly fileSha256?: (filePath: string) => Promise<string>
   /** Apple Foundation Models on this node. Absent = never wired (answers unknown). */
   readonly apple?: AppleFmBackend
 }
@@ -85,10 +69,6 @@ const CANCELLED_RESULT: LlmGenerateResult = {
 function basename(url: string): string {
   const clean = url.split('?')[0] ?? url
   return clean.slice(clean.lastIndexOf('/') + 1)
-}
-
-function catalogIdForFile(file: string): string | undefined {
-  return LLM_MODEL_CATALOG.find((m) => basename(m.meta.url) === file)?.meta.id
 }
 
 /**
@@ -106,16 +86,33 @@ function projectorScan(entry: ModelCatalogEntry): ProjectorScan {
 
 /** A catalogue entry that is SOLD as vision: launching it without a projector is a defect, not a choice. */
 function declaresVision(model: ManagedModelRef): boolean {
-  return model.kind === 'catalog' && catalogById(model.catalogId)?.meta.purpose === 'vision'
+  return (
+    model.kind === 'catalog' &&
+    catalogById(model.catalogId)?.meta.abilities.includes('pictures') === true
+  )
 }
 
-function gb(bytes: number): string {
-  return `${(bytes / 1_000_000_000).toFixed(2)} GB`
+type NotReady = Exclude<AiModelPreparation, { state: 'ready' }>
+
+/** Why a model that is not here answers nothing now. */
+function notReadyMessage(modelId: string, nodeId: string, now: NotReady): string {
+  switch (now.state) {
+    case 'preparing': {
+      const done = now.progress === null ? '' : ` (${String(Math.floor(now.progress * 100))} %)`
+      return `model ${modelId} is being prepared on node ${nodeId}${done}`
+    }
+    case 'missing':
+      return `model ${modelId} is not installed on node ${nodeId}`
+    case 'failed':
+      return `model ${modelId} is not on node ${nodeId}, and its download failed: ${now.message}`
+    case 'refused':
+      return now.message
+  }
 }
 
-export function createLlmRuntimeProvider(deps: LlmRuntimeProviderDeps): ILlmRuntimeProvider {
-  let downloadProgress: number | undefined
-  let download: LlmDownloadProgress | undefined
+export function createAiEngineRuntimeProvider(
+  deps: AiEngineRuntimeProviderDeps,
+): IAiEngineRuntimeProvider {
   /** `llm.cancel` forwarded from the hub lands here, by `requestId`. */
   const cancels = new CancelRegistry()
 
@@ -149,45 +146,32 @@ export function createLlmRuntimeProvider(deps: LlmRuntimeProviderDeps): ILlmRunt
     )
   }
 
-  async function resolvePaths(
-    runtime: ManagedRuntimeConfig,
-  ): Promise<{ modelId: string; modelPath: string; mmprojPath?: string }> {
-    const resolution = entryForRef(runtime.model)
-    if (resolution === null) throw new Error('unknown model reference')
-    const { entry, localPathOverride } = resolution
-    const modelPath = localPathOverride ?? deps.modelOps.pathFor(entry)
+  function resolvePaths(runtime: ManagedRuntimeConfig): {
+    modelId: string
+    modelPath: string
+    mmprojPath?: string
+  } {
+    const plan = planOf(runtime.model)
+    const entry = entryForRef(runtime.model)?.entry
+    if (plan === null || entry === undefined) throw new Error('unknown model reference')
     const scan = projectorScan(entry)
-    reportProjectorGap(entry.id, scan, declaresVision(runtime.model))
+    reportProjectorGap(plan.modelId, scan, declaresVision(runtime.model))
     const mmproj = scan.projector
     return {
-      modelId: entry.id,
-      modelPath,
-      ...(mmproj !== undefined ? { mmprojPath: deps.modelOps.extraFilePath(entry, mmproj) } : {}),
+      modelId: plan.modelId,
+      modelPath: weightsPathOf(plan, deps.modelsDir),
+      ...(mmproj !== undefined ? { mmprojPath: path.join(deps.modelsDir, mmproj) } : {}),
     }
   }
 
-  function installedGuard(
+  async function ensureStartedInternal(
     runtime: ManagedRuntimeConfig,
-  ): { ok: true } | { ok: false; message: string } {
-    const resolution = entryForRef(runtime.model)
-    if (resolution === null) return { ok: false, message: 'unknown model reference' }
-    if (resolution.localPathOverride !== undefined) return { ok: true }
-    if (!deps.modelOps.isDownloaded(resolution.entry)) {
-      return {
-        ok: false,
-        message: `model ${resolution.entry.id} not installed on node ${deps.nodeId}`,
-      }
-    }
-    return { ok: true }
-  }
-
-  async function ensureStartedInternal(runtime: ManagedRuntimeConfig): Promise<LlmRuntimeStatus> {
-    // Before the binary, before the model: a duplicated flag is a config error
-    // and must not cost a download or a spawn to discover.
+  ): Promise<AiEngineRuntimeStatus> {
+    // Before the binary: a duplicated flag is a config error and must not cost a spawn to discover.
     const argCheck = checkExtraArgs(runtime.extraArgs)
     if (!argCheck.ok) throw new Error(argCheck.message)
     const binaryPath = await deps.ensureBinary()
-    const paths = await resolvePaths(runtime)
+    const paths = resolvePaths(runtime)
     const startCfg: LlamaStartConfig = {
       nodeId: deps.nodeId,
       modelId: paths.modelId,
@@ -211,88 +195,23 @@ export function createLlmRuntimeProvider(deps: LlmRuntimeProviderDeps): ILlmRunt
     return deps.supervisor.start(startCfg)
   }
 
-  /**
-   * sha256 every artifact whose digest the reference pinned — the main file
-   * AND the extras.
-   *
-   * Verifying only the main file was the gap: a truncated or swapped mmproj is
-   * exactly as fatal to llama-server as a bad weights file, and a resolved HF
-   * reference carries a digest for every artifact (LFS `oid`) so there is no
-   * reason to check one and trust the rest.
-   *
-   * This pass reads tens of GB and takes minutes; it is a REPORTED phase, not
-   * a silent tail, because a progress bar frozen at 100% is the shape of a
-   * hang.
-   */
-  async function verifyDigests(
-    entry: ModelCatalogEntry,
-    model: ManagedModelRef,
-    startedAt: number,
-  ): Promise<void> {
-    if (model.kind !== 'url') return
-    const targets: Array<{ filePath: string; sha256: string; name: string }> = []
-    if (model.sha256 !== undefined) {
-      targets.push({
-        filePath: deps.modelOps.pathFor(entry),
-        sha256: model.sha256,
-        name: basename(model.url),
-      })
-    }
-    for (const extra of model.extraFiles ?? []) {
-      if (extra.sha256 === undefined) continue
-      targets.push({
-        filePath: deps.modelOps.extraFilePath(entry, extra.filename),
-        sha256: extra.sha256,
-        name: extra.filename,
-      })
-    }
-    if (targets.length === 0) return
-
-    const sha256 = deps.fileSha256 ?? defaultFileSha256
-    for (const [index, target] of targets.entries()) {
-      download = {
-        phase: 'verifying',
-        file: target.name,
-        fileIndex: index + 1,
-        fileCount: targets.length,
-        downloadedBytes: 0,
-      }
-      deps.logger.info('llm model verifying digest', {
-        meta: { nodeId: deps.nodeId, modelId: entry.id, file: target.name },
-      })
-      const digest = await sha256(target.filePath)
-      if (digest !== target.sha256) {
-        deps.logger.error('llm model digest mismatch; discarding the download', {
-          meta: {
-            nodeId: deps.nodeId,
-            modelId: entry.id,
-            file: target.name,
-            expected: target.sha256,
-            actual: digest,
-            elapsedMs: Date.now() - startedAt,
-          },
-        })
-        await deps.modelOps.delete(entry)
-        await fsp.rm(target.filePath, { force: true })
-        throw new Error(
-          `sha256 mismatch for ${target.name}: expected ${target.sha256}, got ${digest}`,
-        )
-      }
-    }
-  }
-
-  function status(): LlmRuntimeStatus {
+  /** The engine as it is, and what is being fetched for it. */
+  function status(): AiEngineRuntimeStatus {
     const base = deps.supervisor.status()
+    const fetching = deps.preparations.current()
+    const lastError = base.lastError ?? deps.preparations.lastFailure()
     return {
       ...base,
       nodeId: deps.nodeId,
-      ...(downloadProgress !== undefined ? { downloadProgress } : {}),
-      ...(download !== undefined ? { download } : {}),
+      ...(fetching !== null && base.state === 'stopped' ? { state: 'downloading' } : {}),
+      ...(fetching?.progress != null ? { downloadProgress: fetching.progress } : {}),
+      ...(fetching?.download !== undefined ? { download: fetching.download } : {}),
+      ...(lastError !== undefined ? { lastError } : {}),
     }
   }
 
   async function completeOnLocalServer(
-    input: LlmRuntimeCompleteInput,
+    input: AiEngineRuntimeCompleteInput,
     signal: AbortSignal,
   ): Promise<LlmGenerateResult> {
     await ensureStartedInternal(input.runtime)
@@ -301,7 +220,7 @@ export function createLlmRuntimeProvider(deps: LlmRuntimeProviderDeps): ILlmRunt
     if (port === undefined) {
       return { ok: false, code: 'unavailable', message: 'llama-server has no port' }
     }
-    const paths = await resolvePaths(input.runtime)
+    const paths = resolvePaths(input.runtime)
     const timeoutMs = input.timeoutMs ?? 120_000
     // An ephemeral profile describing the child we just started. It goes
     // through the SAME client as every other openai-compatible endpoint —
@@ -347,9 +266,17 @@ export function createLlmRuntimeProvider(deps: LlmRuntimeProviderDeps): ILlmRunt
   }
 
   return {
-    complete: async (input: LlmRuntimeCompleteInput) => {
-      const guard = installedGuard(input.runtime)
-      if (!guard.ok) return { ok: false, code: 'unavailable', message: guard.message }
+    complete: async (input: AiEngineRuntimeCompleteInput) => {
+      const now = await deps.preparations.forUse(input.runtime.model)
+      if (now.state !== 'ready') {
+        const modelId = planOf(input.runtime.model)?.modelId ?? 'unknown'
+        return {
+          ok: false,
+          code: now.state === 'preparing' ? 'preparing' : 'unavailable',
+          message: notReadyMessage(modelId, deps.nodeId, now),
+          preparation: now,
+        }
+      }
       // Registered BEFORE the boot: a cancel that lands while llama-server is
       // still loading must stop the generation it would otherwise start.
       const handle = cancels.begin(input.requestId)
@@ -364,7 +291,7 @@ export function createLlmRuntimeProvider(deps: LlmRuntimeProviderDeps): ILlmRunt
 
     cancel: async ({ requestId }) => {
       if (cancels.cancel(requestId)) {
-        deps.logger.debug('llm-runtime generation cancelled by its caller', {
+        deps.logger.debug('ai-engine-runtime generation cancelled by its caller', {
           meta: { nodeId: deps.nodeId, requestId },
         })
       }
@@ -394,13 +321,15 @@ export function createLlmRuntimeProvider(deps: LlmRuntimeProviderDeps): ILlmRunt
     },
 
     ensureStarted: async ({ runtime }) => {
-      const guard = installedGuard(runtime)
-      if (!guard.ok) {
+      const now = await deps.preparations.forUse(runtime.model)
+      if (now.state !== 'ready') {
+        const modelId = planOf(runtime.model)?.modelId ?? 'unknown'
         return {
-          nodeId: deps.nodeId,
-          state: 'stopped',
-          lastError: guard.message,
-          crashesInWindow: 0,
+          ...status(),
+          state: now.state === 'preparing' ? 'downloading' : 'stopped',
+          ...(now.state === 'preparing'
+            ? {}
+            : { lastError: notReadyMessage(modelId, deps.nodeId, now) }),
         }
       }
       return ensureStartedInternal(runtime)
@@ -412,117 +341,26 @@ export function createLlmRuntimeProvider(deps: LlmRuntimeProviderDeps): ILlmRunt
 
     status: async () => status(),
 
-    /**
-     * Install a model on THIS node.
-     *
-     * Loud on purpose. This is the longest-running operation the addon has —
-     * tens of minutes for a 23 GB vision model — and until now it emitted not
-     * one log line, so an install that stalled on a gated URL or a full disk
-     * was indistinguishable from one that was simply slow. Every phase
-     * transition is a line, and every line carries the node.
-     */
-    installModel: async ({ model }: { model: ManagedModelRef }) => {
-      const resolution = entryForRef(model)
-      if (resolution === null) throw new Error('unknown model reference')
-      if (resolution.localPathOverride !== undefined) {
-        deps.logger.info('llm model is pre-provisioned; nothing to download', {
-          meta: { nodeId: deps.nodeId, path: resolution.localPathOverride },
-        })
-        return
-      }
-      const { entry } = resolution
-      const declaredBytes = model.kind === 'url' ? model.sizeBytes : undefined
-      const startedAt = Date.now()
-      deps.logger.info('llm model install started', {
-        meta: {
-          nodeId: deps.nodeId,
-          modelId: entry.id,
-          url: entry.formats.gguf?.url,
-          extraFiles: (entry.extraFiles ?? []).map((f) => f.filename),
-          ...(declaredBytes !== undefined
-            ? { declaredBytes, declaredSize: gb(declaredBytes) }
-            : {}),
-        },
-      })
-      downloadProgress = 0
-      download = {
-        phase: 'downloading',
-        file: '',
-        fileIndex: 0,
-        fileCount: 0,
-        downloadedBytes: 0,
-      }
-      let lastLoggedDecile = -1
-      try {
-        await deps.modelOps.ensure(entry, (progress) => {
-          const fraction =
-            progress.totalBytes !== undefined && progress.totalBytes > 0
-              ? Math.min(1, progress.downloadedBytes / progress.totalBytes)
-              : undefined
-          downloadProgress = fraction
-          download = {
-            phase: 'downloading',
-            file: progress.file,
-            fileIndex: progress.fileIndex,
-            fileCount: progress.fileCount,
-            downloadedBytes: progress.downloadedBytes,
-            ...(progress.totalBytes !== undefined ? { totalBytes: progress.totalBytes } : {}),
-          }
-          // One line per 10%: enough to see movement in a log tail without
-          // writing a line per chunk of a 23 GB file.
-          const decile = fraction === undefined ? -1 : Math.floor(fraction * 10)
-          if (decile > lastLoggedDecile) {
-            lastLoggedDecile = decile
-            deps.logger.info('llm model download progress', {
-              meta: {
-                nodeId: deps.nodeId,
-                modelId: entry.id,
-                file: progress.file,
-                fileIndex: progress.fileIndex,
-                fileCount: progress.fileCount,
-                downloadedBytes: progress.downloadedBytes,
-                downloaded: gb(progress.downloadedBytes),
-                ...(progress.totalBytes !== undefined ? { total: gb(progress.totalBytes) } : {}),
-              },
-            })
-          }
-        })
-        await verifyDigests(entry, model, startedAt)
-        deps.logger.info('llm model install complete', {
-          meta: {
-            nodeId: deps.nodeId,
-            modelId: entry.id,
-            elapsedMs: Date.now() - startedAt,
-          },
-        })
-      } catch (err) {
-        deps.logger.error('llm model install failed', {
-          meta: {
-            nodeId: deps.nodeId,
-            modelId: entry.id,
-            elapsedMs: Date.now() - startedAt,
-            error: err instanceof Error ? err.message : String(err),
-          },
-        })
-        throw err
-      } finally {
-        downloadProgress = undefined
-        download = undefined
-      }
-    },
+    facts: () => deps.facts(),
 
-    deleteModel: async ({ file }: { file: string }) => {
-      const loaded = deps.supervisor.status().modelPath
-      if (loaded !== undefined && basename(loaded) === file) {
+    modelState: async ({ model }) => deps.preparations.state(model),
+
+    installModel: ({ model, verifyExisting }) =>
+      deps.preparations.install(model, verifyExisting === true),
+
+    deleteModel: async ({ file }) => {
+      const loaded = deps.supervisor.status()
+      const running = loaded.state !== 'stopped' && loaded.state !== 'failed'
+      if (running && loaded.modelPath !== undefined && basename(loaded.modelPath) === file) {
         throw new Error(`cannot delete ${file}: loaded by the running runtime`)
       }
-      await fsp.rm(path.join(deps.modelsDir, file), { force: true })
+      await deps.preparations.remove(file)
     },
 
     listLocalModels: async (): Promise<LlmNodeModel[]> => {
       const files = await listGgufFiles(deps.modelsDir)
       return files.map((f) => {
-        const catalogId = catalogIdForFile(f.file)
+        const catalogId = catalogPlanOfFile(f.file)?.modelId
         return {
           file: f.file,
           sizeBytes: f.sizeBytes,
@@ -532,7 +370,7 @@ export function createLlmRuntimeProvider(deps: LlmRuntimeProviderDeps): ILlmRunt
       })
     },
 
-    getDiskUsage: async (): Promise<LlmRuntimeDiskUsage> => {
+    getDiskUsage: async (): Promise<AiEngineRuntimeDiskUsage> => {
       const files = await listGgufFiles(deps.modelsDir)
       const modelsBytes = files.reduce((sum, f) => sum + f.sizeBytes, 0)
       return { nodeId: deps.nodeId, modelsBytes }

@@ -23,9 +23,9 @@
  * know falls back to a neutral glyph rather than to nothing.
  */
 import type {
+  AiEngineRuntimeNode,
   AppleFmUnavailableReason,
   LlmProfileKindDescriptor,
-  LlmRuntimeNode,
 } from '@dominevo/types'
 import { abilitiesOf, abilityIsOn } from '@dominevo/types'
 import type { LucideIcon } from 'lucide-react'
@@ -38,8 +38,7 @@ export const REDACTED_MARKER = '__redacted__'
 export const AI_ADDON_ID = 'ai'
 
 export const DEFAULTS_KEY = ['llm', 'getDefaults'] as const
-export const RUNTIME_NODES_KEY = ['llm', 'listRuntimeNodes'] as const
-export const CATALOG_KEY = ['llm', 'listModelCatalog'] as const
+export const RUNTIME_NODES_KEY = ['aiEngines', 'listRuntimeNodes'] as const
 export const USAGE_KEY = ['llm', 'getUsage'] as const
 
 /**
@@ -133,7 +132,7 @@ const UNAVAILABLE_LABEL: Readonly<
  * table. A node that did not answer is `unknown` — never "not available"
  * (D315): not-yet-known must not look like not-installed.
  */
-export function describeAppleNode(node: LlmRuntimeNode): AppleNodeView {
+export function describeAppleNode(node: AiEngineRuntimeNode): AppleNodeView {
   const unknown = (detail: string | null): AppleNodeView => ({
     nodeId: node.nodeId,
     selectable: false,
@@ -185,7 +184,7 @@ export function describeAppleNode(node: LlmRuntimeNode): AppleNodeView {
 
 export type RuntimeTone = 'success' | 'info' | 'warning' | 'danger' | 'default'
 
-type RuntimeState = NonNullable<LlmRuntimeNode['status']>['state']
+type RuntimeState = NonNullable<AiEngineRuntimeNode['status']>['state']
 
 /**
  * A runtime state's colour. Only `ready` serves a prompt, so only `ready` is
@@ -211,12 +210,12 @@ const STATE_LABEL_KEY: Readonly<Record<RuntimeState, string>> = {
   failed: 'ai.stateFailed',
 }
 
-export function runtimeStateLabelKey(node: LlmRuntimeNode): string {
+export function runtimeStateLabelKey(node: AiEngineRuntimeNode): string {
   if (!node.reachable) return 'ai.unreachable'
   return node.status === undefined ? 'ai.stateReady' : STATE_LABEL_KEY[node.status.state]
 }
 
-export function runtimeStateTone(node: LlmRuntimeNode): RuntimeTone {
+export function runtimeStateTone(node: AiEngineRuntimeNode): RuntimeTone {
   if (!node.reachable) return 'danger'
   // Reachable with no status reads as "ready" (the label the table draws).
   return node.status === undefined ? 'success' : STATE_TONE[node.status.state]
@@ -236,7 +235,7 @@ export interface RuntimeFeatureBadge {
  * claims nothing — absence of a badge is never "not available" by itself;
  * Apple's own unavailable reasons still draw, in their tone.
  */
-export function runtimeNodeFeatures(node: LlmRuntimeNode): readonly RuntimeFeatureBadge[] {
+export function runtimeNodeFeatures(node: AiEngineRuntimeNode): readonly RuntimeFeatureBadge[] {
   if (!node.reachable) return []
   const badges: RuntimeFeatureBadge[] = []
   const apple = node.apple
