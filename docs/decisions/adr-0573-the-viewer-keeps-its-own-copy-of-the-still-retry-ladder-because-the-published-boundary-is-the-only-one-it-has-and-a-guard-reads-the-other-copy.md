@@ -6,10 +6,10 @@ date: 2026-09-20
 supersedes:
 applies-to:
   - viewer/src/lib/clip-still.ts
-  - viewer/src/clips/use-clip-still.ts
+  - viewer/src/data/use-clip-still.ts
   - viewer/src/components/camera/theater/EventThumb.tsx
   - viewer/src/components/camera/theater/clips-from-clusters.ts
-  - viewer/src/components/camera/theater/event-cluster.ts
+  - viewer/src/timeline/event-cluster.ts
 ---
 
 ## Context

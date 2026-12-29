@@ -257,7 +257,7 @@ Every one of those is a property of the recorder, not of the concept
 binary sensor. `MOTION_CLOSE_AFTER_MS = 15_000` closes the episode.
 
 Historical motion in the product is not this cap at all. The viewer's motion
-lane (`viewer/src/components/camera/theater/ActivityLanes.tsx`,
+lane (`viewer/src/timeline/ActivityLanes.tsx`,
 `src/timeline/density-bands.ts`) is fed from density buckets derived from
 `pipeline-analytics` detections — i.e. **from what our decoder saw**, which is
 exactly the thing the operator is trying to get an alternative to.

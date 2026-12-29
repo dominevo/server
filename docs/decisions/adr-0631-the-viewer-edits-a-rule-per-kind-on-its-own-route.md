@@ -14,7 +14,7 @@ applies-to:
 covers:
   - viewer/src/components/notifications/rule-kind-nav.ts
   - viewer/src/components/notifications/rule-editor.ts
-  - viewer/src/components/notifications/device-selection.ts
+  - viewer/src/components/device-picker/device-selection.ts
   - viewer/src/components/notifications/rule-test-result.ts
   - viewer/src/store/nc-rule-draft-store.ts
   - viewer/src/navigation/rule-routes.ts

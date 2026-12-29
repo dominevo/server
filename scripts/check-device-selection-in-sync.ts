@@ -6,7 +6,7 @@
  * about a selected id: removed (only from a list that ANSWERED — D315), named,
  * or unknown, and never drops one on a read (D49). The admin keeps it at
  * `packages/addon-admin-ui/src/pages/system/`; the VIEWER (`viewer/`) keeps it
- * at `src/components/notifications/`, because the viewer resolves
+ * at `src/components/device-picker/`, because the viewer resolves
  * `@dominevo/types` from a published release and a helper added to the
  * workspace would not exist there. Two copies that drift make the two UIs
  * disagree about whether the same rule's device is gone.
@@ -53,24 +53,24 @@ const PAIRS: readonly CopyPair[] = [
     // The admin file is a re-export since the picker moved into ui-library
     // (f74a47280); the shared source is what the viewer copy must match.
     admin: 'packages/ui-library/src/composites/device-picker/device-selection.ts',
-    viewer: 'src/components/notifications/device-selection.ts',
+    viewer: 'src/components/device-picker/device-selection.ts',
   },
   {
     label: 'spec',
     admin: 'packages/addon-admin-ui/src/pages/system/__tests__/device-selection.spec.ts',
-    viewer: 'src/components/notifications/__tests__/device-selection.spec.ts',
+    viewer: 'src/components/device-picker/__tests__/device-selection.spec.ts',
   },
   // The smart picker's decisions (search, groups, per-group bulk, chip
   // overflow, bounded render) — the two UIs must pick the same way (D636).
   {
     label: 'picker model',
     admin: 'packages/ui-library/src/composites/device-picker/device-picker-model.ts',
-    viewer: 'src/components/notifications/device-picker-model.ts',
+    viewer: 'src/components/device-picker/device-picker-model.ts',
   },
   {
     label: 'picker model spec',
     admin: 'packages/addon-admin-ui/src/pages/system/__tests__/device-picker-model.spec.ts',
-    viewer: 'src/components/notifications/__tests__/device-picker-model.spec.ts',
+    viewer: 'src/components/device-picker/__tests__/device-picker-model.spec.ts',
   },
   // The system family's node and package pickers (D637): what a stored node
   // or package id is judged as — the two UIs must agree it is gone.
@@ -136,12 +136,27 @@ const SHARED_SPECIFIERS = [
   'alarm-sensor-table-model',
 ] as const
 
-/** The viewer imports `'../device-selection.js'`; the admin `'../device-selection'`. */
+/** The viewer's picker folder, seen from a model and from its spec. */
+const VIEWER_PICKER_DIRS = [
+  ['../device-picker/', './'],
+  ['../../device-picker/', '../'],
+] as const
+
+/**
+ * The viewer imports `'../device-selection.js'`; the admin `'../device-selection'`.
+ * The viewer's rule models live beside the notifications screens and reach the
+ * picker's folder with one more step (`'../device-picker/device-selection.js'`).
+ */
 function normalise(src: string): string {
   let out = src
   for (const name of SHARED_SPECIFIERS) {
     for (const dir of ['./', '../']) {
       out = out.replaceAll(`from '${dir}${name}.js'`, `from '${dir}${name}'`)
+    }
+    for (const [viewerDir, dir] of VIEWER_PICKER_DIRS) {
+      for (const extension of ['.js', '']) {
+        out = out.replaceAll(`from '${viewerDir}${name}${extension}'`, `from '${dir}${name}'`)
+      }
     }
   }
   return out
