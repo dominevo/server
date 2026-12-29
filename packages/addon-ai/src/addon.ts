@@ -16,7 +16,6 @@ import {
   BaseAddon,
   type ConfigUISchema,
   type MediaFileKind,
-  type ModelCatalogEntry,
   nodePin,
   type ProviderRegistration,
 } from '@dominevo/types'
@@ -27,13 +26,11 @@ import { CHAT_PREFIX } from './assist/chat-contract.js'
 import { chatPlaneOptions } from './assist/chat-plane.js'
 import type { AssistRunner } from './assist/run.js'
 import { AutoStart } from './engines/auto-start.js'
-import type { DistributeModel } from './engines/model-preparer.js'
 import { aiRecordKinds } from './record-kinds.js'
 import { AppleFmAvailabilityMirror } from './runtime/apple/afm-availability.js'
 import { createAppleFmBackend } from './runtime/apple/afm-backend.js'
 import { AppleFmHelper } from './runtime/apple/afm-helper.js'
 import { LlamaSupervisor } from './runtime/llama-supervisor.js'
-import { entryForRef } from './runtime/llm-model-catalog.js'
 import type { RuntimeApi } from './runtime-client.js'
 import type { ChatRetention } from './test-chat/chat-store.js'
 import { TEST_CHAT_CONSUMER, TEST_CHAT_PREFIX } from './test-chat/contract.js'
@@ -68,22 +65,6 @@ const chatAppSource = createChatAppSource({
   ready: CHAT_APP_READY,
   readEntry: () => readAppEntry(packageRoot(), 'dist/rn-app', CHAT_HOST_API),
 })
-
-interface DistributorApi {
-  readonly modelDistributor: {
-    readonly distributeModel: {
-      // `targetNodeId`, not `nodeId`: a field named `nodeId` is consumed as a
-      // route pin by the cap router (see model-distributor.cap.ts).
-      mutate(input: {
-        targetNodeId: string
-        modelId: string
-        format: 'gguf'
-        entry: ModelCatalogEntry
-        skipFiles: string[]
-      }): Promise<{ readonly missingFiles: readonly string[] }>
-    }
-  }
-}
 
 /**
  * The ids of the migrations this addon used to ship (planning#916). Their applied ledger rows stay
@@ -231,7 +212,6 @@ export class AiAddon extends BaseAddon<AiConfig> {
             },
           }
         : {}),
-      ...(isHub && api !== undefined ? { distributeModel: this.makeDistributeModel(api) } : {}),
       apple: createAppleFmBackend({
         nodeId: ownNodeId,
         helper: appleHelper,
@@ -270,21 +250,6 @@ export class AiAddon extends BaseAddon<AiConfig> {
     // ctx.api (the full tRPC client) satisfies the narrow RuntimeApi slice
     // structurally; the boundary is documented (the api is host-provided).
     return api as RuntimeApi
-  }
-
-  private makeDistributeModel(api: unknown): DistributeModel {
-    const distributor = api as DistributorApi
-    return async (nodeId, model, skipFiles) => {
-      const resolution = entryForRef(model)
-      if (resolution === null) throw new Error('unknown model reference for distribution')
-      return distributor.modelDistributor.distributeModel.mutate({
-        targetNodeId: nodeId,
-        modelId: resolution.entry.id,
-        format: 'gguf',
-        entry: resolution.entry,
-        skipFiles: [...skipFiles],
-      })
-    }
   }
 
   /**

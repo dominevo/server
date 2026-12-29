@@ -348,8 +348,7 @@ export function createAiEngineRuntimeProvider(
       return deps.preparations.state(model)
     },
 
-    installModel: ({ model, verifyExisting }) =>
-      deps.preparations.install(model, verifyExisting === true),
+    installModel: ({ model }) => deps.preparations.install(model),
 
     deleteModel: async ({ file }) => {
       const loaded = deps.supervisor.status()

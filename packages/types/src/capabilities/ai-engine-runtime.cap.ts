@@ -298,20 +298,12 @@ export const aiEngineRuntimeCapability = {
      * Fetch the engine and the files of a model and wait for the outcome, a value. Joins the
      * download already running for that model; tries again at once after a failed one.
      */
-    installModel: method(
-      z.object({
-        model: ManagedModelRefSchema,
-        /** Check the digest of files already there: they were put there by a relay. */
-        verifyExisting: z.boolean().optional(),
-      }),
-      AiModelPreparationSchema,
-      {
-        kind: 'mutation',
-        auth: 'admin',
-        // A multi-gigabyte download. An hour is not generous, it is honest.
-        timeoutMs: AI_MODEL_INSTALL_TIMEOUT_MS,
-      },
-    ),
+    installModel: method(z.object({ model: ManagedModelRefSchema }), AiModelPreparationSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      // A multi-gigabyte download. An hour is not generous, it is honest.
+      timeoutMs: AI_MODEL_INSTALL_TIMEOUT_MS,
+    }),
     /** Delete an installed model from this node, with its second file, and stop fetching it. */
     deleteModel: method(z.object({ file: z.string() }), z.void(), {
       kind: 'mutation',

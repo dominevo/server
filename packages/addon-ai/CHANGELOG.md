@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A model at home is downloaded by itself: saving or enabling a profile, or using one whose model is missing, starts the download of the model and its engine on the node, and the answer says how far it is
 - The models to run at home say whether they fit the chosen node and why not, and one is recommended for each ability; the engines are managed by the new capability ai-engines
 - Chat says when the model is still being prepared
+- Each node downloads its own engine and models and needs internet access for it: the hub no longer passes model files on, and a download that cannot reach the address says why
 
 ### Fixed
 

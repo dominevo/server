@@ -111,10 +111,10 @@ export const aiEnginesCapability = {
      * One typed Hugging Face reference → a pinned, verified `ManagedModelRef`.
      *
      * Runs on the HUB, not on the target node: resolution needs egress to
-     * huggingface.co, and an agent that cannot reach it still installs fine
-     * through the model-distributor relay. Nothing is downloaded here — this is
-     * a tree read plus a HEAD, so the operator sees the size, the quantization
-     * and the mmproj BEFORE approving a multi-GB pull.
+     * huggingface.co, and the answer is the same for every node. Nothing is
+     * downloaded here (the node fetches the files itself) — this is a tree read
+     * plus a HEAD, so the operator sees the size, the quantization and the mmproj
+     * BEFORE approving a multi-GB pull.
      */
     resolveModelRef: method(
       z.object({

@@ -238,11 +238,7 @@ describe('ai-engine-runtime provider', () => {
     const model = runtimeCfg().model
     const p = provider({ preparations })
     expect(await p.installModel({ model })).toEqual({ state: 'ready' })
-    await p.installModel({ model, verifyExisting: true })
-    expect(installed).toEqual([
-      { model, verifyExisting: false },
-      { model, verifyExisting: true },
-    ])
+    expect(installed).toEqual([model])
   })
 
   it('listLocalModels lists *.gguf files with sizes, back-mapping catalog ids', async () => {

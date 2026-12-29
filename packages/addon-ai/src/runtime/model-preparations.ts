@@ -217,15 +217,15 @@ export class ModelPreparations {
     if (now.state === 'ready' || now.state === 'preparing' || now.state === 'refused') return now
     if (now.state === 'failed' && now.retryAfterMs !== 0) return now
     // A fit that could not be read ends the job, which keeps why.
-    const refused = await this.start(plan, false).admitted.catch(() => null)
+    const refused = await this.start(plan).admitted.catch(() => null)
     return refused ?? this.state(ref)
   }
 
   /** Fetch the model and its engine and wait for the outcome. Joins a download already running. */
-  async install(ref: ManagedModelRef, verifyExisting = false): Promise<AiModelPreparation> {
+  async install(ref: ManagedModelRef): Promise<AiModelPreparation> {
     const plan = planOf(ref)
     if (plan === null) return this.unknownModel()
-    return this.start(plan, verifyExisting).done
+    return this.start(plan).done
   }
 
   /** What is being fetched now, for the status of the node. */
@@ -271,14 +271,14 @@ export class ModelPreparations {
     return { state: 'preparing', ...(this.progress.get(modelId) ?? NOT_KNOWN_YET) }
   }
 
-  private start(plan: ModelPlan, verifyExisting: boolean): Job {
+  private start(plan: ModelPlan): Job {
     const running = this.jobs.get(plan.modelId)
     if (running !== undefined) return running
     const controller = new AbortController()
     this.progress.set(plan.modelId, NOT_KNOWN_YET)
     const admitted = this.admit(plan)
     const turn = this.tail
-    const done = this.run(plan, controller.signal, admitted, turn, verifyExisting).finally(() => {
+    const done = this.run(plan, controller.signal, admitted, turn).finally(() => {
       this.jobs.delete(plan.modelId)
       this.progress.delete(plan.modelId)
     })
@@ -294,7 +294,6 @@ export class ModelPreparations {
     signal: AbortSignal,
     admitted: Promise<AiModelPreparation | null>,
     turn: Promise<unknown>,
-    verifyExisting: boolean,
   ): Promise<AiModelPreparation> {
     const { logger, nodeId } = this.deps
     const meta = { nodeId, modelId: plan.modelId }
@@ -310,7 +309,7 @@ export class ModelPreparations {
         meta: { ...meta, files: this.missingOf(plan).map(({ filename }) => filename) },
       })
       await this.ensureEngine(plan.engine, signal)
-      await this.fetchMissing(plan, signal, verifyExisting)
+      await this.fetchMissing(plan, signal)
       this.failures.delete(plan.modelId)
       logger.info('model ready', { meta: { ...meta, elapsedMs: this.now() - startedAt } })
       return READY
@@ -375,12 +374,7 @@ export class ModelPreparations {
     }
   }
 
-  private async fetchMissing(
-    plan: ModelPlan,
-    signal: AbortSignal,
-    verifyExisting: boolean,
-  ): Promise<void> {
-    if (verifyExisting) await orStop(signal, this.dropBadFiles(plan))
+  private async fetchMissing(plan: ModelPlan, signal: AbortSignal): Promise<void> {
     const missing = this.missingOf(plan)
     const known = missing.every(({ sizeBytes }) => sizeBytes !== null)
     const total = known ? missing.reduce((sum, f) => sum + (f.sizeBytes ?? 0), 0) : undefined
@@ -453,18 +447,6 @@ export class ModelPreparations {
       'checksum',
       `sha256 mismatch for ${file.filename}: expected ${file.sha256}, got ${digest}`,
     )
-  }
-
-  /** A pinned file under its final name that is not what was pinned is not the model. */
-  private async dropBadFiles(plan: ModelPlan): Promise<void> {
-    for (const file of plan.files) {
-      if (file.sha256 === null || !this.isInstalled(file)) continue
-      if ((await this.sha256(this.pathOf(file.filename))) === file.sha256) continue
-      this.deps.logger.error('a model file on the node is not the pinned one; dropped', {
-        meta: { nodeId: this.deps.nodeId, modelId: plan.modelId, file: file.filename },
-      })
-      await rm(this.pathOf(file.filename), { force: true })
-    }
   }
 
   /** Keeps the progress of a job, and one log line per 10 %. */

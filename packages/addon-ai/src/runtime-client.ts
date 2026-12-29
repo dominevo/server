@@ -63,10 +63,7 @@ export interface RuntimeApi {
       query(input: Record<never, never>, opts?: PinOpts): Promise<AiEngineRuntimeStatus>
     }
     readonly installModel: {
-      mutate(
-        input: { model: ManagedModelRef; verifyExisting?: boolean },
-        opts?: PinOpts,
-      ): Promise<AiModelPreparation>
+      mutate(input: { model: ManagedModelRef }, opts?: PinOpts): Promise<AiModelPreparation>
     }
     readonly facts: { query(input: Record<never, never>, opts?: PinOpts): Promise<AiNodeFacts> }
     readonly modelState: {
@@ -129,8 +126,8 @@ export function createRuntimeClient(api: RuntimeApi): RuntimeClient {
     status: (nodeId) => api.aiEngineRuntime.status.query({}, nodePin(nodeId)),
     facts: (nodeId) => api.aiEngineRuntime.facts.query({}, nodePin(nodeId)),
     modelState: (nodeId, model) => api.aiEngineRuntime.modelState.query({ model }, nodePin(nodeId)),
-    installModel: (nodeId, model, verifyExisting) =>
-      api.aiEngineRuntime.installModel.mutate({ model, verifyExisting }, nodePin(nodeId)),
+    installModel: (nodeId, model) =>
+      api.aiEngineRuntime.installModel.mutate({ model }, nodePin(nodeId)),
     deleteModel: (nodeId, file) =>
       api.aiEngineRuntime.deleteModel.mutate({ file }, nodePin(nodeId)),
     listLocalModels: (nodeId) => api.aiEngineRuntime.listLocalModels.query({}, nodePin(nodeId)),

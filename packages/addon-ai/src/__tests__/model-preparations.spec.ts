@@ -224,16 +224,6 @@ describe('install', () => {
     expect(w.models.current()).toBeNull()
   })
 
-  it('drops a relayed file that is not the pinned one, only when asked to look', async () => {
-    writeFileSync(path.join(dir, 'main.gguf'), Buffer.alloc(MAIN.length, 1))
-    const w = world()
-    const model = pinned({ extraFiles: [] })
-    expect(await w.models.install(model)).toEqual({ state: 'ready' })
-    expect(mainRequests).toBe(0)
-    expect(await w.models.install(model, true)).toEqual({ state: 'ready' })
-    expect(readFileSync(path.join(dir, 'main.gguf')).equals(MAIN)).toBe(true)
-  })
-
   it('an engine that cannot be had is its own reason, and no model is fetched for it', async () => {
     const w = world({
       ensureEngine: async () => {
@@ -644,6 +634,23 @@ describe('a model an earlier version put on the node', () => {
     // One file on the disk under two names, not two copies.
     const inode = (name: string): number => statSync(path.join(dir, name)).ino
     expect(inode('a-mmproj-F16.gguf')).toBe(inode('b-mmproj-F16.gguf'))
+  })
+
+  it('the same when both are used at the same moment, and nothing is reported', async () => {
+    for (const name of ['a.gguf', 'b.gguf']) writeFileSync(path.join(dir, name), MAIN)
+    writeFileSync(path.join(dir, OLD), PROJECTOR)
+    const w = world({
+      facts: async () => roomyNode({ availableRamBytes: 0, freeDiskBytes: 0 }),
+      fileSha256: async (file) => {
+        // As long as a large file takes: without waiting for each other both would be reading it.
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        return shaOf(readFileSync(file))
+      },
+    })
+    const uses = ['a', 'b'].map((name) => w.models.forUse(pinned({ url: `${base}/${name}.gguf` })))
+    expect(await Promise.all(uses)).toEqual([{ state: 'ready' }, { state: 'ready' }])
+    expect(files()).toEqual(['a-mmproj-F16.gguf', 'a.gguf', 'b-mmproj-F16.gguf', 'b.gguf'])
+    expect(w.logs.entries.filter(({ level }) => level === 'warn')).toEqual([])
   })
 })
 

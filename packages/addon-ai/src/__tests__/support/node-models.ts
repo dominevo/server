@@ -21,18 +21,18 @@ export function roomyNode(overrides: Partial<AiNodeFacts> = {}): AiNodeFacts {
 export interface FakePreparations {
   readonly preparations: NodePreparations
   readonly removed: string[]
-  readonly installed: { readonly model: ManagedModelRef; readonly verifyExisting: boolean }[]
+  readonly installed: ManagedModelRef[]
 }
 
 /** Every model is on the node, unless a test says otherwise. */
 export function fakePreparations(overrides: Partial<NodePreparations> = {}): FakePreparations {
   const removed: string[] = []
-  const installed: { model: ManagedModelRef; verifyExisting: boolean }[] = []
+  const installed: ManagedModelRef[] = []
   const preparations: NodePreparations = {
     state: () => ({ state: 'ready' }),
     forUse: async () => ({ state: 'ready' }),
-    install: async (model, verifyExisting = false) => {
-      installed.push({ model, verifyExisting })
+    install: async (model) => {
+      installed.push(model)
       return { state: 'ready' }
     },
     remove: async (file) => {

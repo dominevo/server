@@ -21,6 +21,8 @@ export interface ModelAdoptionDeps {
 
 export class ModelAdoption {
   private readonly running = new Map<string, Promise<void>>()
+  /** One model at a time: two that share a projector would both take the one file there is. */
+  private tail: Promise<void> = Promise.resolve()
   /** Files already read and found to be something else: a multi-GB read is not repeated per use. */
   private readonly otherFiles = new Set<string>()
 
@@ -30,7 +32,10 @@ export class ModelAdoption {
   adopt({ modelId }: ModelPlan, missing: readonly PlannedFile[]): Promise<void> {
     const running = this.running.get(modelId)
     if (running !== undefined) return running
-    const started = this.adoptAll(modelId, missing).finally(() => this.running.delete(modelId))
+    const started = this.tail
+      .then(() => this.adoptAll(modelId, missing))
+      .finally(() => this.running.delete(modelId))
+    this.tail = started
     this.running.set(modelId, started)
     return started
   }

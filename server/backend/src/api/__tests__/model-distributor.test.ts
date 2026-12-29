@@ -2,10 +2,17 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import type { ModelCatalogEntry, ModelDistributeInput } from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
 import {
+  type IScopedLogger,
+  type ModelCatalogEntry,
+  type ModelDistributeInput,
+  readErrorI18n,
+} from '@dominevo/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  buildModelDistributorProvider,
   distributeModelWith,
+  MAX_MODEL_ARCHIVE_BYTES,
   type ModelDistributorSeam,
   tarModelFiles,
 } from '../model-distributor.js'
@@ -29,7 +36,7 @@ function baseSeam(over: Partial<ModelDistributorSeam> = {}): ModelDistributorSea
   return {
     modelsDir: '/data/models',
     isPresent: () => true,
-    fileExists: () => true,
+    bytesOf: () => 1,
     tar: async () => Buffer.from('tgz'),
     stage: async () => ({
       url: 'https://hub/api/addons/deploy-bundle/x',
@@ -38,9 +45,21 @@ function baseSeam(over: Partial<ModelDistributorSeam> = {}): ModelDistributorSea
       bytes: 3,
     }),
     callAgent: async () => ({ path: '/data/models' }),
-    reportMissing: () => undefined,
+    reportAbsent: () => undefined,
     ...over,
   }
+}
+
+function makeSilentLogger(): IScopedLogger {
+  const logger: IScopedLogger = {
+    debug: () => {},
+    info: () => {},
+    warn: () => {},
+    error: () => {},
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
 }
 
 const input: ModelDistributeInput = {
@@ -62,7 +81,6 @@ describe('distributeModelWith', () => {
       sha256: '',
       bytes: 0,
       path: '/data/models',
-      missingFiles: [],
     })
     expect(callAgent).not.toHaveBeenCalled()
   })
@@ -88,39 +106,82 @@ describe('distributeModelWith', () => {
       sha256: 'abc',
       bytes: 3,
       path: '/agent/data/models',
-      missingFiles: [],
     })
   })
 })
 
-describe('a file the hub does not have, or the node already does', () => {
-  const [XML, BIN] = ['dominevo-ov-model.xml', 'dominevo-ov-model.bin']
+const [XML, BIN] = ['dominevo-ov-model.xml', 'dominevo-ov-model.bin']
 
-  it('names the absent file in the answer and in the log, and sends the others', async () => {
+describe('a file the hub does not have', () => {
+  it('is named in the log, and the others are sent', async () => {
     const tar = vi.fn(async () => Buffer.from('tgz'))
-    const reportMissing = vi.fn()
-    const seam = baseSeam({ tar, reportMissing, fileExists: (rel) => rel !== BIN })
-    expect(await distributeModelWith(seam, input)).toMatchObject({ missingFiles: [BIN] })
+    const reportAbsent = vi.fn()
+    const bytesOf = (rel: string): number | null => (rel === BIN ? null : 1)
+    await distributeModelWith(baseSeam({ tar, reportAbsent, bytesOf }), input)
     expect(tar).toHaveBeenCalledWith([XML])
-    expect(reportMissing).toHaveBeenCalledWith([BIN])
+    expect(reportAbsent).toHaveBeenCalledWith([BIN])
   })
+})
 
-  it('does not send again what the node has', async () => {
+describe('a model that is too large to send', () => {
+  const GIB = 1024 ** 3
+
+  it('is refused before anything is packed, with its size and the limit', async () => {
     const tar = vi.fn(async () => Buffer.from('tgz'))
-    const seam = baseSeam({ tar, isPresent: () => false, fileExists: (rel) => rel === BIN })
-    const res = await distributeModelWith(seam, { ...input, skipFiles: [XML] })
-    expect(tar).toHaveBeenCalledWith([BIN])
-    expect(res.missingFiles).toEqual([])
+    // Each file alone is under the limit: the sum counts.
+    const seam = baseSeam({ tar, bytesOf: (rel) => (rel === BIN ? GIB : GIB / 2) })
+    const refusal: unknown = await distributeModelWith(seam, input).catch((err: unknown) => err)
+    expect(refusal).toBeInstanceOf(Error)
+    expect(String(refusal)).toMatch(/1\.50 GiB.*1 GiB/)
+    expect(readErrorI18n(refusal)).toEqual({
+      code: 'model.too-large-to-send',
+      params: { model: 'ov-model', size: '1.50', limit: '1' },
+    })
+    expect(tar).not.toHaveBeenCalled()
   })
 
-  it('a node that has them all is not called', async () => {
-    const callAgent = vi.fn()
-    const res = await distributeModelWith(baseSeam({ callAgent }), {
-      ...input,
-      skipFiles: [XML, BIN],
-    })
-    expect(res).toMatchObject({ ok: true, bytes: 0, missingFiles: [] })
-    expect(callAgent).not.toHaveBeenCalled()
+  it('one of exactly the limit is sent', async () => {
+    expect(MAX_MODEL_ARCHIVE_BYTES).toBe(GIB)
+    const seam = baseSeam({ bytesOf: () => GIB / 2 })
+    expect(await distributeModelWith(seam, input)).toMatchObject({ ok: true })
+  })
+})
+
+describe('the size of a model on the disk of the hub', () => {
+  let dataDir: string
+  beforeEach(() => {
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'model-distributor-size-'))
+    vi.stubEnv('DOMINEVO_DATA', dataDir)
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  })
+
+  it('counts everything inside a model that is a folder', async () => {
+    const weights = path.join(dataDir, 'models', 'big.mlpackage', 'Data', 'weights')
+    fs.mkdirSync(weights, { recursive: true })
+    // The manifest takes it just over 2 GiB. Sparse: 2 GiB to whoever asks for the size, nothing on the disk.
+    fs.writeFileSync(path.join(weights, 'weight.bin'), '')
+    fs.truncateSync(path.join(weights, 'weight.bin'), 2 * 1024 ** 3)
+    fs.writeFileSync(path.join(dataDir, 'models', 'big.mlpackage', 'Manifest.json'), '{}')
+    const provider = buildModelDistributorProvider(
+      null,
+      { createLogger: () => makeSilentLogger() },
+      async () => 'http://hub.example:4443',
+    )
+    await expect(
+      provider.distributeModel({
+        targetNodeId: 'agent-a',
+        modelId: 'big',
+        format: 'coreml',
+        entry: {
+          ...entry,
+          id: 'big',
+          formats: { coreml: { url: 'http://x/big.mlpackage', sizeMB: 1, isDirectory: true } },
+        },
+      }),
+    ).rejects.toThrow(/2\.01 GiB/)
   })
 })
 

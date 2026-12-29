@@ -32,7 +32,7 @@ import { createLlmClient, type LlmClient } from './client/llm-client.js'
 import { type AlertsPort, DefaultWatch } from './default-watch.js'
 import { DefaultsStore } from './defaults-store.js'
 import { createEnginesProvider } from './engines/engines-provider.js'
-import { type DistributeModel, ModelPreparer } from './engines/model-preparer.js'
+import { ModelPreparer } from './engines/model-preparer.js'
 import { createLlmInstances } from './instances.js'
 import { createNodeRemovalHook } from './node-removal.js'
 import { ProfileStore } from './profile-store.js'
@@ -64,9 +64,8 @@ export interface AiAssemblyDeps {
   readonly availableRamBytes: () => Promise<number | null>
   /** Overridable so a test can assert the request BODY the library emits. */
   readonly client?: LlmClient
-  /** Present on the hub — the runtime client + distributor relay ride it. */
+  /** Present on the hub — the runtime client rides it. */
   readonly runtimeApi?: RuntimeApi
-  readonly distributeModel?: DistributeModel
   /** The hub's alert centre, where administrators are told that a default does not work. */
   readonly alerts?: AlertsPort
   /** The hub's doors to read the home as the person a chat answers. Absent = chats without the home. */
@@ -174,11 +173,7 @@ export async function assembleAi(deps: AiAssemblyDeps): Promise<AiAssembly> {
   const enginesLogger = deps.logger.child('ai-engines')
   const preparer =
     runtimeClient !== undefined
-      ? new ModelPreparer({
-          runtime: runtimeClient,
-          logger: enginesLogger,
-          ...(deps.distributeModel !== undefined ? { distributeModel: deps.distributeModel } : {}),
-        })
+      ? new ModelPreparer({ runtime: runtimeClient, logger: enginesLogger })
       : undefined
   const watch = DefaultWatch.of(records, {
     store,

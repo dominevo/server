@@ -9,9 +9,10 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
  * already present on the hub's `/data/models` to a target agent node's
  * `/data/models`, sha256-verified, reusing the agent-pull machinery
  * (DeployStageRegistry + the one-time-token bundle route + the agent's
- * `fetchBundleFromHub`). Its provider is built in `server/backend` because it
- * needs the Moleculer broker + the deploy-stage registry, which a forked addon
- * can't reach. `addon-model-studio` drives it via `ctx.api` and owns the
+ * `fetchBundleFromHub`). For detection models: one over 1 GiB is refused, and an
+ * AI model at home is downloaded by its node itself. Its provider is built in
+ * `server/backend` because it needs the Moleculer broker + the deploy-stage
+ * registry, which a forked addon can't reach. `addon-model-studio` drives it via `ctx.api` and owns the
  * per-node availability map.
  *
  * The destination is `targetNodeId`, NOT `nodeId`. Cap routers and the
@@ -25,12 +26,6 @@ export const ModelDistributeInputSchema = z.object({
   modelId: z.string(),
   format: z.enum(MODEL_FORMATS),
   entry: ModelCatalogEntrySchema,
-  /**
-   * Files of the model the node already has, by the name they have on disk: they
-   * are not sent again. The caller compares them; the distributor cannot see the
-   * node's disk.
-   */
-  skipFiles: z.array(z.string()).optional(),
 })
 
 export const ModelDistributeResultSchema = z.object({
@@ -40,11 +35,6 @@ export const ModelDistributeResultSchema = z.object({
   bytes: z.number(),
   /** The target node's modelsDir the artifact landed in. */
   path: z.string(),
-  /**
-   * Files of the model that were neither sent nor listed in `skipFiles`, because
-   * the hub does not have them. The model is not whole on the node.
-   */
-  missingFiles: z.array(z.string()),
 })
 
 export const modelDistributorCapability = {

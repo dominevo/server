@@ -107,12 +107,8 @@ export interface RuntimeClient {
   status(nodeId: string): Promise<AiEngineRuntimeStatus>
   facts(nodeId: string): Promise<AiNodeFacts>
   modelState(nodeId: string, model: ManagedModelRef): Promise<AiModelPreparation>
-  /** Waits for the files. `verifyExisting`: they were put there by the relay. */
-  installModel(
-    nodeId: string,
-    model: ManagedModelRef,
-    verifyExisting: boolean,
-  ): Promise<AiModelPreparation>
+  /** Waits for the files, which the node downloads itself. */
+  installModel(nodeId: string, model: ManagedModelRef): Promise<AiModelPreparation>
   deleteModel(nodeId: string, file: string): Promise<void>
   listLocalModels(nodeId: string): Promise<LlmNodeModel[]>
   getDiskUsage(nodeId: string): Promise<AiEngineRuntimeDiskUsage>

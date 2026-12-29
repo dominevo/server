@@ -2,12 +2,13 @@ import { spawn } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { collectModelFiles, isModelDownloaded } from '@dominevo/server/system'
-import type {
-  IModelDistributorProvider,
-  ModelCatalogEntry,
-  ModelDistributeInput,
-  ModelDistributeResult,
-  ModelFormat,
+import {
+  type IModelDistributorProvider,
+  type ModelCatalogEntry,
+  type ModelDistributeInput,
+  type ModelDistributeResult,
+  type ModelFormat,
+  userError,
 } from '@dominevo/types'
 import type { LoggingService } from '../core/logging/logging.service'
 import type { MoleculerService } from '../core/moleculer/moleculer.service'
@@ -16,8 +17,26 @@ import type { ClusterBaseUrlResolver } from './hub-cluster-url.js'
 
 const AGENT_DISTRIBUTE_TIMEOUT_MS = 60_000
 
+const GIB = 1024 ** 3
+
+/**
+ * The most one model may be. The archive is built, hashed and served from memory, and the node has
+ * `AGENT_DISTRIBUTE_TIMEOUT_MS` to fetch and unpack it. Detection models are far below this.
+ */
+export const MAX_MODEL_ARCHIVE_BYTES = GIB
+
 function hubModelsDir(): string {
   return path.join(process.env['DOMINEVO_DATA'] ?? 'dominevo-data', 'models')
+}
+
+/** The bytes of a file, or of all the files in a folder; `null` = there is nothing. */
+function bytesOnDisk(target: string): number | null {
+  const found = fs.statSync(target, { throwIfNoEntry: false })
+  if (found === undefined) return null
+  if (!found.isDirectory()) return found.size
+  return fs
+    .readdirSync(target)
+    .reduce((sum, name) => sum + (bytesOnDisk(path.join(target, name)) ?? 0), 0)
 }
 
 /**
@@ -47,23 +66,34 @@ export function tarModelFiles(cwd: string, files: readonly string[]): Promise<Bu
 export interface ModelDistributorSeam {
   readonly modelsDir: string
   isPresent(entry: ModelCatalogEntry, format: ModelFormat): boolean
-  fileExists(rel: string): boolean
+  /** The size of a file, or of a model that is a folder; `null` = the hub does not have it. */
+  bytesOf(rel: string): number | null
   tar(files: readonly string[]): Promise<Buffer>
   stage(buffer: Buffer): Promise<{ url: string; token: string; sha256: string; bytes: number }>
   callAgent(
     nodeId: string,
     payload: { modelId: string; format: ModelFormat; source: unknown },
   ): Promise<{ path?: string }>
-  /** Files the model needs, the node lacks and the hub does not have to send. */
-  reportMissing(files: readonly string[]): void
+  /** Files of the model that are not sent, because the hub does not have them. */
+  reportAbsent(files: readonly string[]): void
+}
+
+function tooLarge(model: string, bytes: number): Error {
+  // Rounded up: a size just over the limit never reads as the limit.
+  const size = (Math.ceil((bytes / GIB) * 100) / 100).toFixed(2)
+  const limit = String(MAX_MODEL_ARCHIVE_BYTES / GIB)
+  return userError(
+    'model.too-large-to-send',
+    { model, size, limit },
+    `Model "${model}" is ${size} GiB: the hub sends models of up to ${limit} GiB to a node`,
+  )
 }
 
 /**
  * Core distribution logic (pure orchestration over the seam):
- * precondition-check → collect → tar → stage → trigger the agent pull.
- * `nodeId === 'hub'` is a no-op (the artifact is already resident), and so is a
- * node that already has every file (`skipFiles`). A file the hub does not have
- * is named in the answer, never dropped in silence.
+ * precondition-check → collect → size check → tar → stage → trigger the agent pull.
+ * `nodeId === 'hub'` is a no-op (the artifact is already resident). A file the hub
+ * does not have is named in the log, never dropped in silence.
  */
 export async function distributeModelWith(
   seam: ModelDistributorSeam,
@@ -71,37 +101,27 @@ export async function distributeModelWith(
 ): Promise<ModelDistributeResult> {
   const { targetNodeId, modelId, format, entry } = input
   if (targetNodeId === 'hub') {
-    return { ok: true, sha256: '', bytes: 0, path: seam.modelsDir, missingFiles: [] }
+    return { ok: true, sha256: '', bytes: 0, path: seam.modelsDir }
   }
-  const skipped = new Set(input.skipFiles)
-  const needed = collectModelFiles(entry, format)
-  const wanted = needed.filter((f) => !skipped.has(f))
-  if (skipped.size > 0 && wanted.length === 0) {
-    return { ok: true, sha256: '', bytes: 0, path: '', missingFiles: [] }
-  }
-  // The check looks at the main file, which the node may be the one to have.
-  const mainOnNode = needed[0] !== undefined && skipped.has(needed[0])
-  if (!mainOnNode && !seam.isPresent(entry, format)) {
+  if (!seam.isPresent(entry, format)) {
     throw new Error(`model ${modelId}/${format} not present on hub — download or convert it first`)
   }
-  const files = wanted.filter((f) => seam.fileExists(f))
-  const missingFiles = wanted.filter((f) => !files.includes(f))
-  if (missingFiles.length > 0) seam.reportMissing(missingFiles)
+  const sized = collectModelFiles(entry, format).map((file) => ({
+    file,
+    bytes: seam.bytesOf(file),
+  }))
+  const absent = sized.flatMap(({ file, bytes }) => (bytes === null ? [file] : []))
+  if (absent.length > 0) seam.reportAbsent(absent)
+  const files = sized.flatMap(({ file, bytes }) => (bytes === null ? [] : [file]))
   if (files.length === 0) {
-    throw new Error(
-      `model ${modelId}/${format}: the hub has none of the files to send (${missingFiles.join(', ')})`,
-    )
+    throw new Error(`model ${modelId}/${format} resolved no files to distribute`)
   }
+  const total = sized.reduce((sum, { bytes }) => sum + (bytes ?? 0), 0)
+  if (total > MAX_MODEL_ARCHIVE_BYTES) throw tooLarge(modelId, total)
   const tgz = await seam.tar(files)
   const source = await seam.stage(tgz)
   const res = await seam.callAgent(targetNodeId, { modelId, format, source })
-  return {
-    ok: true,
-    sha256: source.sha256,
-    bytes: source.bytes,
-    path: res.path ?? '',
-    missingFiles,
-  }
+  return { ok: true, sha256: source.sha256, bytes: source.bytes, path: res.path ?? '' }
 }
 
 /**
@@ -121,7 +141,7 @@ export function buildModelDistributorProvider(
   const seam: ModelDistributorSeam = {
     modelsDir,
     isPresent: (entry, format) => isModelDownloaded(modelsDir, entry, format),
-    fileExists: (rel) => fs.existsSync(path.join(modelsDir, rel)),
+    bytesOf: (rel) => bytesOnDisk(path.join(modelsDir, rel)),
     tar: (files) => tarModelFiles(modelsDir, files),
     stage: async (buffer) => buildHubHttpSource(buffer, await resolveClusterBaseUrl(), logger),
     callAgent: async (nodeId, payload) => {
@@ -133,7 +153,7 @@ export function buildModelDistributorProvider(
       })
       return (raw ?? {}) as { path?: string }
     },
-    reportMissing: (files) =>
+    reportAbsent: (files) =>
       logger.warn('Model files the hub does not have were not sent', { meta: { files } }),
   }
   return {

@@ -76,7 +76,7 @@ describe('createRuntimeClient', () => {
     await client.status('agent-1')
     await client.facts('agent-1')
     await client.modelState('agent-1', { kind: 'catalog', catalogId: 'x' })
-    await client.installModel('agent-1', { kind: 'catalog', catalogId: 'x' }, true)
+    await client.installModel('agent-1', { kind: 'catalog', catalogId: 'x' })
     await client.deleteModel('agent-1', 'a.gguf')
     await client.listLocalModels('agent-1')
     await client.getDiskUsage('agent-1')
@@ -104,7 +104,6 @@ describe('createRuntimeClient', () => {
     expect(calls.find((c) => c.method === 'cancel')?.input).toEqual({ requestId: 'r1' })
     expect(calls.find((c) => c.method === 'installModel')?.input).toEqual({
       model: { kind: 'catalog', catalogId: 'x' },
-      verifyExisting: true,
     })
   })
 

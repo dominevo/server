@@ -2,8 +2,8 @@
  * The built-in models a node can run itself (`ManagedModel`): what each can do, its licence, and one
  * build per engine and platform with its pinned files (Hugging Face LFS `oid`, which IS the sha256).
  *
- * `entry` is the same model in the shape of the shared download plane: the relay from the hub to a
- * node without internet (`model-distributor`) carries that. It is derived, never written by hand.
+ * `entry` is the same model in the shape shared with custom references (`entryForRef`). It is
+ * derived, never written by hand.
  *
  * ## No memory figure
  *
@@ -302,7 +302,7 @@ export function catalogById(id: string): LlmManagedModel | null {
   return LLM_MODEL_CATALOG.find((m) => m.meta.id === id) ?? null
 }
 
-/** The last part of an address, exactly as the shared download plane names the file. */
+/** The last part of an address, which is the name of the file on a node. */
 export function fileNameOf(url: string): string {
   return url.slice(url.lastIndexOf('/') + 1)
 }
@@ -317,8 +317,8 @@ export interface RefResolution {
   readonly localPathOverride?: string
 }
 
-/** url/path refs → a synthesized ModelCatalogEntry so the SAME download plane
- *  serves custom models. `path` refs skip download (localPathOverride). */
+/** url/path refs → a synthesized ModelCatalogEntry, so a custom model is read like
+ *  a built-in one. Nothing is downloaded for a `path` ref (localPathOverride). */
 export function entryForRef(ref: ManagedModelRef): RefResolution | null {
   if (ref.kind === 'catalog') {
     const model = catalogById(ref.catalogId)

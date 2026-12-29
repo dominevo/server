@@ -42,7 +42,7 @@ describe('the built-in models', () => {
     }
   })
 
-  it('one that sees pictures brings its projector, for the relay too', () => {
+  it('one that sees pictures brings its projector, in both halves of its entry', () => {
     // Without it the model loads and then answers confidently about a picture it never got.
     expect(vision.length).toBeGreaterThan(0)
     for (const { meta, entry } of vision) {

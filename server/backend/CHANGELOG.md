@@ -25,7 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A model sent to a node gets its name there only when all of it has arrived; files the node already has are not sent, and a file the hub lacks is named in the log
+- A model sent to a node gets its name there only when all of it has arrived, and a file the hub lacks is named in the log
+- A detection model larger than 1 GiB is not sent to a node: the answer says its size and the limit
+- A package or model prepared for a node that never collects it leaves the memory of the hub after 5 minutes
 
 ## [0.1.248] - 2026-12-29
 

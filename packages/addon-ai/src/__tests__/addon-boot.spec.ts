@@ -10,6 +10,7 @@ import {
   type AddonContext,
   type AddonDataPlaneServeOptions,
   AI_ASSIST_FEATURE,
+  type AiModelPreparation,
   type Alert,
   clearInstanceSwitches,
 } from '@dominevo/types'
@@ -36,6 +37,18 @@ interface Hub {
   readonly updated: AlertPatch[]
   readonly addon: AiAddon
   readonly ask: () => Promise<void>
+  /** An administrator installs a built-in model on `agent-1`. */
+  readonly installOnAgent: () => Promise<unknown>
+  /** What of the hub and of the node was asked for that. */
+  readonly modelCalls: string[]
+}
+
+/** What a node answers that cannot reach the address of a model. */
+const NO_NETWORK: AiModelPreparation = {
+  state: 'failed',
+  reason: 'network',
+  message: 'fetch failed',
+  retryAfterMs: 60_000,
 }
 
 const booted: AiAddon[] = []
@@ -45,6 +58,7 @@ async function boot(world: FakeRecords, enabled: boolean): Promise<Hub> {
   const served: AddonDataPlaneServeOptions[] = []
   const emitted: Alert[] = []
   const updated: AlertPatch[] = []
+  const modelCalls: string[] = []
   const ctx = {
     id: 'ai',
     logger: makeTestLogger(),
@@ -77,6 +91,24 @@ async function boot(world: FakeRecords, enabled: boolean): Promise<Hub> {
         emit: { mutate: async (alert: Alert) => void emitted.push(alert) },
         update: { mutate: async (input: AlertPatch) => void updated.push(input) },
       },
+      aiEngineRuntime: {
+        installModel: {
+          mutate: async () => {
+            modelCalls.push('node installs')
+            return NO_NETWORK
+          },
+        },
+        modelState: { query: async () => ({ state: 'ready' }) },
+        listLocalModels: { query: async () => [] },
+      },
+      modelDistributor: {
+        distributeModel: {
+          mutate: async () => {
+            modelCalls.push('hub sends')
+            return { ok: true, sha256: '', bytes: 0, path: '' }
+          },
+        },
+      },
     },
   }
   if (!isAddonContext(ctx)) throw new Error('the context lacks a member the addon needs')
@@ -84,7 +116,9 @@ async function boot(world: FakeRecords, enabled: boolean): Promise<Hub> {
   booted.push(addon)
   const result = await addon.initialize(ctx)
   const providers = result === undefined ? [] : Array.isArray(result) ? result : result.providers
-  const llm = providers?.find((r) => r.capability.name === 'llm')?.provider
+  const providerOf = (name: string) => providers?.find((r) => r.capability.name === name)?.provider
+  const llm = providerOf('llm')
+  const engines = providerOf('ai-engines')
   return {
     world,
     served,
@@ -95,6 +129,17 @@ async function boot(world: FakeRecords, enabled: boolean): Promise<Hub> {
       if (typeof llm !== 'object' || llm === null || !('generate' in llm)) throw new Error('no llm')
       if (typeof llm.generate !== 'function') throw new Error('no llm')
       await llm.generate({ consumer: 'a-feature', prompt: 'q' })
+    },
+    modelCalls,
+    installOnAgent: async () => {
+      if (typeof engines !== 'object' || engines === null || !('installModel' in engines)) {
+        throw new Error('no ai-engines')
+      }
+      if (typeof engines.installModel !== 'function') throw new Error('no ai-engines')
+      return engines.installModel({
+        targetNodeId: 'agent-1',
+        model: { kind: 'catalog', catalogId: 'llm-qwen2.5-1.5b-instruct-q4' },
+      })
     },
   }
 }
@@ -135,6 +180,12 @@ describe('the AI addon on the hub', () => {
       { prefix: 'test-chat', access: 'authenticated', feature: undefined },
       { prefix: 'chat', access: 'authenticated', feature: AI_ASSIST_FEATURE },
     ])
+  })
+
+  it('a node that cannot download a model fails with its reason: the hub sends it nothing', async () => {
+    const hub = await boot(await makeAiRecords(), true)
+    expect(await hub.installOnAgent()).toEqual(NO_NETWORK)
+    expect(hub.modelCalls).toEqual(['node installs'])
   })
 
   it('tells the alert centre of a broken default, and closes that alert once a boot finds it repaired', async () => {

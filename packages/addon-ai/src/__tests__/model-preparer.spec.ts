@@ -1,13 +1,11 @@
-/** The hub's side of a download: one per node and model, in the background, relayed when cut off. */
+/** The hub's side of a download: one per node and model, in the background. */
 import type { AiModelPreparation, ManagedModelRef } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { ModelPreparer, type ModelPreparerDeps } from '../engines/model-preparer.js'
-import { catalogById } from '../runtime/llm-model-catalog.js'
 import { createTestLogger } from './support/logger.js'
 import { makeProfile } from './support/profile.js'
 
 const MODEL: ManagedModelRef = { kind: 'catalog', catalogId: 'llm-qwen2.5-1.5b-instruct-q4' }
-const PICTURES = { kind: 'catalog', catalogId: 'llm-qwen3-vl-2b-instruct-q4' } as const
 const NO_NETWORK: AiModelPreparation = {
   state: 'failed',
   reason: 'network',
@@ -15,34 +13,25 @@ const NO_NETWORK: AiModelPreparation = {
   retryAfterMs: 60_000,
 }
 
-interface NodeCall {
-  readonly nodeId: string
-  readonly verifyExisting: boolean
-}
-
 function world(
   answers: readonly (AiModelPreparation | Error)[] = [],
-  distributeModel?: ModelPreparerDeps['distributeModel'],
   runtime: Partial<ModelPreparerDeps['runtime']> = {},
 ) {
-  const calls: NodeCall[] = []
+  const calls: string[] = []
   const logs = createTestLogger()
   const preparer = new ModelPreparer({
     runtime: {
-      installModel: async (nodeId, _model, verifyExisting) => {
+      installModel: async (nodeId) => {
         const answer = answers[calls.length] ?? { state: 'ready' }
-        calls.push({ nodeId, verifyExisting })
+        calls.push(nodeId)
         await Promise.resolve()
         if (answer instanceof Error) throw answer
         return answer
       },
-      modelState: async () => ({ state: 'ready' }),
-      listLocalModels: async () => [],
       needsUpdate: async () => false,
       ...runtime,
     },
     logger: logs.logger,
-    ...(distributeModel !== undefined ? { distributeModel } : {}),
   })
   return { preparer, calls, logs }
 }
@@ -62,7 +51,7 @@ describe('ModelPreparer', () => {
   it('two nodes are two downloads', async () => {
     const w = world()
     await Promise.all([w.preparer.install('agent-1', MODEL), w.preparer.install('agent-2', MODEL)])
-    expect(w.calls.map(({ nodeId }) => nodeId)).toEqual(['agent-1', 'agent-2'])
+    expect(w.calls).toEqual(['agent-1', 'agent-2'])
   })
 
   it('only an enabled profile that runs on a node has something to fetch', () => {
@@ -78,74 +67,17 @@ describe('ModelPreparer', () => {
     w.preparer.prepareProfile(makeProfile({ kind: 'managed-local', runtime, enabled: false }))
     expect(w.calls).toEqual([])
     w.preparer.prepareProfile(makeProfile({ kind: 'managed-local', runtime }))
-    expect(w.calls).toEqual([{ nodeId: 'agent-1', verifyExisting: false }])
+    expect(w.calls).toEqual(['agent-1'])
   })
 
-  it('sends the files itself when the node has no way out, and has the node check them', async () => {
-    const sent: string[] = []
-    const w = world([NO_NETWORK], async (nodeId) => {
-      sent.push(nodeId)
-      return { missingFiles: [] }
-    })
-    expect(await w.preparer.install('agent-1', MODEL)).toEqual({ state: 'ready' })
-    expect(sent).toEqual(['agent-1'])
-    expect(w.calls.map(({ verifyExisting }) => verifyExisting)).toEqual([false, true])
-  })
-
-  it('answers what the node said when the hub cannot send them either', async () => {
-    const w = world([NO_NETWORK], async () => {
-      throw new Error('not on the hub')
-    })
+  it('answers what the node said when it could not download it, and asks once', async () => {
+    const w = world([NO_NETWORK])
     expect(await w.preparer.install('agent-1', MODEL)).toEqual(NO_NETWORK)
-    expect(w.calls).toHaveLength(1)
-  })
-
-  it('never relays a model the node refused, nor to the hub itself', async () => {
-    const sent: string[] = []
-    const relay: ModelPreparerDeps['distributeModel'] = async (nodeId) => {
-      sent.push(nodeId)
-      return { missingFiles: [] }
-    }
-    const refused: AiModelPreparation = { state: 'refused', reason: 'memory', message: 'no' }
-    expect(await world([refused], relay).preparer.install('agent-1', MODEL)).toEqual(refused)
-    expect(await world([NO_NETWORK], relay).preparer.install('hub', MODEL)).toEqual(NO_NETWORK)
-    expect(sent).toEqual([])
-  })
-
-  it('sends only what the node lacks, once its own copy has the names of today', async () => {
-    const [weights, projector] = catalogById(PICTURES.catalogId)?.meta.builds[0]?.files ?? []
-    if (weights === undefined || projector === undefined) throw new Error('no picture model')
-    const order: string[] = []
-    const w = world(
-      [NO_NETWORK],
-      async (_nodeId, _model, skipFiles) => {
-        order.push(`send without ${skipFiles.join()}`)
-        return { missingFiles: [] }
-      },
-      {
-        modelState: async (nodeId) => {
-          order.push(`look on ${nodeId}`)
-          return { state: 'ready' }
-        },
-        listLocalModels: async () => [
-          { file: weights.filename, sizeBytes: weights.sizeBytes, path: '' },
-          { file: projector.filename, sizeBytes: 5, path: '' },
-        ],
-      },
-    )
-    await w.preparer.install('agent-1', PICTURES)
-    expect(order).toEqual(['look on hub', `send without ${weights.filename}`])
-  })
-
-  it('says which files the hub does not have either', async () => {
-    const w = world([NO_NETWORK, NO_NETWORK], async () => ({ missingFiles: ['p.gguf'] }))
-    expect(await w.preparer.install('agent-1', MODEL)).toEqual(NO_NETWORK)
-    const said = w.logs.entries.filter(({ level }) => level === 'warn')
-    expect(JSON.stringify(said)).toContain('p.gguf')
+    expect(w.calls).toEqual(['agent-1'])
   })
 
   it('a node from before it could be asked needs its update', async () => {
-    const w = world([new Error('no provider')], undefined, { needsUpdate: async () => true })
+    const w = world([new Error('no provider')], { needsUpdate: async () => true })
     expect(await w.preparer.install('agent-1', MODEL)).toMatchObject({
       state: 'failed',
       reason: 'node-outdated',

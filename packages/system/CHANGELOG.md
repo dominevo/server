@@ -376,6 +376,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A timer that has just run out, or was not read back yet after a start, is taken over by an area hold too
 - The app's push says what the opened notification shows first; a group hands it to its app members only
 - The app's push says what the opened notification shows first; a group hands it to its app members only and logs why a member goes without
+- A model that is too large to be sent to a node is refused in the language of the reader
 
 ### Removed
 

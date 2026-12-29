@@ -895,5 +895,6 @@
   "calendars.service.startMs": "Inizio",
   "calendars.service.endMs": "Fine",
   "calendars.service.allDay": "Tutto il giorno",
-  "calendars.service.location": "Luogo"
+  "calendars.service.location": "Luogo",
+  "model.too-large-to-send": "Il modello \"{model}\" è di {size} GiB: l'hub invia a un nodo modelli fino a {limit} GiB"
 }
