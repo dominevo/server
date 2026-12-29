@@ -39,7 +39,8 @@ import { levelChangeStamp, UNKNOWN_CHANGE_TIME } from '@dominevo/types'
  *
  * The values are fresh when the feed attaches: the library keeps none on disk, and one it
  * has not read is `null`, which dates nothing. After a lost link the library reads them
- * again and tells the ones that changed as live values, stamped with that reading;
+ * again and tells the ones that changed as live values, stamped with that reading. So it does
+ * with one it could not read at first, changed or not: only another level is a change.
  * `CONNECTED` comes after them, and its replay confirms what the slice then holds.
  *
  * Measurement stamps (`lastFetchedAt`) are NOT change stamps and keep `now` —
@@ -80,18 +81,20 @@ export interface HmChangeStamped {
   readonly lastChangedAt: number
 }
 
+/** What a cover's change stamp dates: a move of its position, also while its state word stays. */
+export interface HmCoverLevel extends HmChangeStamped {
+  readonly state: string
+  readonly position: number | null
+}
+
 /**
- * Re-stamp a cover's decoded result for its origin. Decoders stay pure and stamp `now`; a
- * replayed result is corrected here. A live report always re-stamps a cover: its position moves
- * while its state word stays.
+ * Re-stamp a cover's decoded result for its origin. Decoders stay pure and stamp `now`; it is
+ * corrected here. A live report at the same position is no movement: the library also tells a value
+ * it had lost and read again. A replay goes by the state word alone.
  */
-export function stampForOrigin<T extends HmChangeStamped>(
-  origin: HmValueOrigin,
-  previous: T,
-  next: T,
-  levelUnchanged: boolean,
-): T {
-  if (origin === 'live') return next
+export function stampCover<T extends HmCoverLevel>(origin: HmValueOrigin, previous: T, next: T): T {
+  const levelUnchanged =
+    next.state === previous.state && (origin === 'seed' || next.position === previous.position)
   return {
     ...next,
     lastChangedAt: changeStamp(origin, next.lastChangedAt, previous.lastChangedAt, levelUnchanged),

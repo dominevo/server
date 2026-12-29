@@ -66,8 +66,10 @@ the same device all along.
 - A provider that knows only that its own link is up cannot tell that one device is out of reach.
   That device is believed, as before.
 - The Homematic provider knows both: a device answers when the CCU is connected and can reach it
-  (`UNREACH`; `STICKY_UNREACH` is history). Its container and all its children say the same, so a
-  lock behind a CCU that stays connected is named too (`HmReachWatch`).
+  (`UNREACH`; `STICKY_UNREACH` is history). Its container and all its children agree on that, so a
+  lock behind a CCU that stays connected is named too (`HmReachWatch`). Whether the state each of
+  them shows is known is its own: a lock can be presumed beside a sensor of the same device that is
+  not. A device the CCU removes is offline.
   "The CCU" there is the interface the device is on: each interface (radio, wired, groups) has its
   own connection, and one that is back does not vouch for the devices of one still down. A device
   whose interface is not known is not vouched for while any interface is down (planning#1721).

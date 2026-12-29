@@ -122,16 +122,18 @@ describe.each(STATES)('$name: a value that could not be read again', (c) => {
     expectNotKnown(await join(session, c.build()))
   })
 
-  it('a device that appears later: not known until its value is read', async () => {
+  it('a device that appears later, or again: not known until its value is read', async () => {
     const session = await connected([])
     const built = await join(session, c.build())
-    last(session).announce('deviceAdded', c.before)
-    expectConfirmed(built)
-    last(session).unread(channel, parameter, true)
-    expectNotKnown(built)
-    last(session).remove(ADDRESS)
-    last(session).announce('deviceAdded', c.before)
-    expectConfirmed(built)
+    for (const kept of [true, false]) {
+      last(session).announce('deviceAdded', c.unread)
+      expectNotKnown(built)
+      last(session).emit(c.news)
+      expectConfirmed(built)
+      last(session).unread(channel, parameter, kept)
+      expectNotKnown(built)
+      last(session).remove(ADDRESS)
+    }
   })
 })
 

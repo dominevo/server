@@ -38,7 +38,8 @@ export interface HmStateReading {
 /**
  * The ONE place that decides whether a Homematic device answers: the interface of the CCU it is on
  * is connected AND the CCU can reach the device. The container, a folded device and every child own
- * one, so they cannot disagree (planning#1717).
+ * one, so they agree on that (planning#1717). Whether the state each shows is known is its own: a
+ * lock can be not confirmed beside a child that is.
  *
  * The owner passes every `markOnline(true)` through {@link verdict}, so the sweep of a CCU that
  * came back cannot revive a device out of reach. Only `device-status` is written: the last state a
@@ -97,13 +98,11 @@ export class HmReachWatch {
     return true
   }
 
-  /**
-   * What the library holds of the device is from now: it lists the device, and the interface the
-   * device is on is connected.
-   */
-  hears(): boolean {
-    const reading = this.reading()
-    return reading !== 'not-listed' && reading !== 'interface-down'
+  /** The device as the library holds it now; `null` when it is not listed or its interface is down. */
+  heardDevice(): HmDevice | null {
+    const devices = homematicFacades.get(this.integrationId)?.devices() ?? []
+    const device = devices.find((candidate) => candidate.address === this.address)
+    return device === undefined || this.interfaceLink(device) === 'down' ? null : device
   }
 
   private refresh(): void {
@@ -126,6 +125,7 @@ export class HmReachWatch {
       facade.on('valueConfirmed', (event) => this.onValue(event)),
       facade.on('deviceAdded', (event) => this.onListed(event.device)),
       facade.on('deviceUpdated', (event) => this.onListed(event.device)),
+      facade.on('deviceRemoved', (event) => this.onListed(event.device)),
     ]
   }
 
@@ -153,7 +153,7 @@ export class HmReachWatch {
     if (reachability || this.state?.saysUnknown(news) === true) this.readAgain()
   }
 
-  /** The library lists the device anew: it may have been missing when the CCU connected. */
+  /** The library lists the device anew (it may have been missing when the CCU connected), or no more. */
   private onListed(address: string): void {
     if (address === this.address) this.readAgain()
   }

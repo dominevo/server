@@ -253,8 +253,7 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
    * now. The values it reads at its start are told by no event.
    */
   private readFlagsAgain(): void {
-    if (!this.reach.hears()) return
-    const hmDevice = this.resolveHmDevice()
+    const hmDevice = this.reach.heardDevice()
     const channel = hmDevice?.channels.find(isMaintenance)
     if (channel === undefined) return
     if (this.maintenanceChannel === null) return this.attachErrorCap(hmDevice)

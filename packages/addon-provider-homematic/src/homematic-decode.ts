@@ -163,6 +163,11 @@ export function decodeCover(
     }
   }
   if (parameter === 'ACTIVITY_STATE' || parameter === 'DIRECTION') {
+    if (value === null) {
+      // Nobody can say whether it still moves, so no movement is shown, and none is dated.
+      if (!isMoving(previous.state)) return null
+      return { ...previous, state: restingState(previous.position) }
+    }
     const travel = readTravel(value)
     if (travel === 'unknown') return null
     if (travel === 'opening') return { ...previous, state: 'opening', lastChangedAt: now }
@@ -357,7 +362,8 @@ export type HmClimateDemandSource = 'floor-direct-state' | 'valve-level'
 
 /**
  * Decode a heat-demand report: a floor-heating relay's `STATE` (BWTH `:8`) or a
- * radiator valve's `LEVEL` (0..1). Switched off wins over any demand.
+ * radiator valve's `LEVEL` (0..1). Switched off wins over any demand. `null` is a demand that is no
+ * longer known: the action goes with it, and the time of the last reading stays.
  */
 export function decodeClimateDemand(
   previous: ClimateControlStatus,
@@ -365,6 +371,11 @@ export function decodeClimateDemand(
   value: HmValue,
   now: number,
 ): ClimateControlStatus | null {
+  if (value === null) {
+    const action = actionFor(previous.mode, null)
+    const isShown = previous.action !== undefined && previous.action !== null
+    return isShown && previous.action !== action ? { ...previous, action } : null
+  }
   const demand =
     source === 'floor-direct-state'
       ? typeof value === 'boolean'

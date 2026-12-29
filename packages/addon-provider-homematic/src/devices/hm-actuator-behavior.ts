@@ -29,7 +29,7 @@ import {
   toHmClimateMode,
 } from '../homematic-decode.js'
 import { COLD_CLIMATE, COLD_COVER, COLD_LOCK, COLD_SWITCH } from './hm-cold-start.js'
-import { changeStamp, stampForOrigin, type HmValueOrigin } from './hm-change-stamp.js'
+import { changeStamp, stampCover, type HmValueOrigin } from './hm-change-stamp.js'
 import { blankReading } from './hm-forget-reading.js'
 import { hmClimateLimits, withHmClimateLimits, type HmClimateLimits } from './hm-climate-limits.js'
 import {
@@ -436,7 +436,7 @@ export class HmActuatorBehavior {
       })
     }
     if (next === null) return
-    state.setCapState('cover', stampForOrigin(origin, prev, next, next.state === prev.state))
+    state.setCapState('cover', stampCover(origin, prev, next))
   }
 
   private applyLock(parameter: string, value: HmValue, now: number, origin: HmValueOrigin): void {

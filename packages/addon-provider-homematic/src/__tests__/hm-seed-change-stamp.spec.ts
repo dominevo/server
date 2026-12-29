@@ -762,7 +762,7 @@ describe('a cold placeholder is never published', () => {
 })
 
 /**
- * The library (0.11.1) reads every value again after a lost link: one that changed is told as a
+ * The library reads every value again after a lost link: one that changed is told as a
  * `valueChanged` with the time of that reading, and `connection` follows, on which the feed
  * replays what the data points hold.
  */
