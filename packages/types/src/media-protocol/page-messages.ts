@@ -43,6 +43,13 @@ export const MediaAcceptSchema = z.object({
 })
 export type MediaAccept = z.infer<typeof MediaAcceptSchema>
 
+/** The size of the view on the screen, in CSS px. */
+export const MediaViewSizeSchema = z.object({
+  width: z.number().positive().max(100_000),
+  height: z.number().positive().max(100_000),
+})
+export type MediaViewSize = z.infer<typeof MediaViewSizeSchema>
+
 /** The id the page gives a gesture, so that its lines and the hub's can be joined. */
 const GestureIdSchema = z.string().min(1).max(128)
 const onStream = { stream: MediaStreamIdSchema }
@@ -59,6 +66,8 @@ export const PageMessageSchema = z.discriminatedUnion('t', [
     start: MediaStartSchema,
     profile: MediaQualitySchema,
     accept: MediaAcceptSchema,
+    /** For `auto`: a view the size of a tile stays on the smallest quality. Without it, any size. */
+    view: droppable(MediaViewSizeSchema),
     /** Send sound from the start. */
     audio: z.boolean(),
     /** The page can talk: answer whether the camera can be talked to. */
@@ -77,6 +86,11 @@ export const PageMessageSchema = z.discriminatedUnion('t', [
     bufferMs: MediaDurationSchema,
   }),
   z.object({ t: z.literal('setProfile'), ...onStream, profile: MediaQualitySchema }),
+  /**
+   * More answers of the device, for a stream that is open: `auto` named a codec string it was never
+   * asked about (`why: 'codec-unasked'`). They are added to those of `open`.
+   */
+  z.object({ t: z.literal('accept'), ...onStream, ...MediaAcceptSchema.shape }),
   z.object({ t: z.literal('setAudio'), ...onStream, on: z.boolean() }),
   z.object({ t: z.literal('keyframe'), ...onStream }),
   z.object({ t: z.literal('warm'), ...onStream, atMs: MediaPositionSchema }),

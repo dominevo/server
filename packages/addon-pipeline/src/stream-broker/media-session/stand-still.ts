@@ -34,6 +34,11 @@ export class StandStill {
     return this.current !== null
   }
 
+  /** Why it stands still now. */
+  get reason(): StandStillReason | null {
+    return this.current?.reason ?? null
+  }
+
   get hole(): Hole {
     return this.left
   }

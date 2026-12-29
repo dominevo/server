@@ -198,3 +198,52 @@ describe('what is held back', () => {
     expect(left).toEqual([])
   })
 })
+
+describe('filler', () => {
+  const message = new Uint8Array(PIECE_BYTES)
+  const fillerFor = (pieces: number) => {
+    let sent = 0
+    return {
+      get hasRoom() {
+        return sent < pieces
+      },
+      next: () => {
+        sent += 1
+        return message
+      },
+    }
+  }
+
+  it('leaves only when nothing else waits, and is not what keeps a connection busy', () => {
+    const lane = scheduler.openLane()
+    fill()
+    lane.pictures([item(1, 'video-unit')])
+    scheduler.text('text')
+    scheduler.fillWith(fillerFor(2))
+    // The carrier is full, and the filler has room of its own: what waits goes before it.
+    expect(left[0]).toBe('text')
+    expect(left[1]).not.toBe(message)
+    expect(left.slice(2)).toEqual([message, message])
+    expect(scheduler.idle).toBe(true)
+  })
+
+  it('ends when it is taken away', () => {
+    scheduler.fillWith(null)
+    scheduler.pump()
+    expect(left).toEqual([])
+    const filler = fillerFor(Infinity)
+    let asked = 0
+    scheduler.fillWith({
+      get hasRoom() {
+        asked += 1
+        return asked < 4 && filler.hasRoom
+      },
+      next: filler.next,
+    })
+    const { length } = left
+    scheduler.fillWith(null)
+    meter.confirmed(meter.handedBytes, 0)
+    scheduler.pump()
+    expect(left).toHaveLength(length)
+  })
+})

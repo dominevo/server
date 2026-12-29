@@ -7,6 +7,8 @@ export interface PathShape {
   readonly roundTripMs: number
   /** One packet in so many is lost. Only the channel model loses packets. */
   readonly loseOneIn?: number
+  /** A path whose speed changes: when so many bits that begin to leave at `from` are out. */
+  leavesAt?(from: number, bits: number): number
 }
 
 /** One direction of a path: one byte after the other, then half a round trip. */
@@ -19,8 +21,9 @@ class Wire {
   ) {}
 
   carry(bytes: number, arrived: () => void): void {
+    const from = Math.max(this.freeAt, this.clock.now())
     const takes = (bytes * 8 * 1000) / this.path.bitsPerSecond
-    this.freeAt = Math.max(this.freeAt, this.clock.now()) + takes
+    this.freeAt = this.path.leavesAt?.(from, bytes * 8) ?? from + takes
     this.clock.after(this.freeAt + this.path.roundTripMs / 2 - this.clock.now(), arrived)
   }
 }

@@ -237,6 +237,7 @@ export function fakeSources(
         video: { codec: 'h265', width: 3840, height: 2160 },
         audio: 'passthrough',
       }),
+    rungKbps: () => null,
     conversions: new FakeConversions(),
     ...over,
   }

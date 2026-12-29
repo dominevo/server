@@ -80,6 +80,11 @@ export class LinkMeter {
     return this.totalHanded - this.totalConfirmed
   }
 
+  /** The round trip of the path in ms, `null` before anything arrived. */
+  get roundTrip(): number | null {
+    return this.roundTripMs
+  }
+
   /** What waits before the wire. Everything unconfirmed, until the link was seen busy. */
   get waitingBytes(): number {
     const travelling = (this.speed ?? 0) * (this.roundTripMs ?? 0)

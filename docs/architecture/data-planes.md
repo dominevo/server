@@ -613,6 +613,24 @@ stays open as long as the connection. A connection leaves the lines `media conne
 `media session ended` with `carrier: data-channel`, one that never opened `media channel not opened`.
 `scripts/bench-media-channel.mts` measures it.
 
+**Automatic quality on the live protocol** (`profile: 'auto'`,
+[D1316](../decisions/adr-1316-automatic-quality-on-the-live-protocol-is-the-ladder-of-the-webrtc-view-and-climbs-only-on-a-link-that-proved-it.md)).
+`media-session/auto-stream.ts` drives the `AdaptiveController` of the WebRTC view; `media-socket/quality-steps.ts`
+says which steps a camera has and opens them. It starts on the lowest quality.
+
+- **Fed by what arrived** (`delivery-record.ts`), not by the page: of the pictures made, how much had arrived half a
+  second later, and how many were left out because the link was behind.
+- **Up** only when the link has confirmed 1.5 times what the next quality needs, beside the other streams of the
+  connection. `link-probe.ts` finds out with filler (binary kind 7), which leaves only when nothing else waits. The first
+  probe goes straight to the best quality it proved. After one that was too slow: 15 s, then up to 60 s.
+- **Down** by the rules of the WebRTC view. Under the lowest quality is the 360-line conversion, the same child as the
+  WebRTC view's. While detection is slow it is not started: the picture stays, with `auto.why: detection-busy`.
+- **A change** is a `profile` and then a new `run`, at a keyframe; the old pictures flow until then.
+- **What the page does:** it sends `view` with the `open` (under 240 pixels the lowest quality is kept), draws `auto.step`, and
+  answers `auto.why: codec-unasked` with `accept { stream, yes, no }`. It ignores filler.
+- Log: `media stream: automatic quality wants another step` with the numbers, `… stays, the step cannot be had`,
+  `… does not climb` with the reason, and `auto: { step, ups, downs }` on `media stream ended`.
+
 **A live picture the device cannot take is converted, the same way on both transports**
 ([D1293](../decisions/adr-1293-a-live-picture-a-device-cannot-take-is-converted-the-same-way-on-every-transport-and-starts-reduced-while-detection-is-slow.md)).
 The table is there. `media-socket/codec-table.ts` reads it from the page's answers for exact codec

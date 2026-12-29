@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { MEDIA_HEADER_BYTES, MEDIA_KIND_MAX_BYTES, MEDIA_PIECE_MAX_BYTES } from '../limits.js'
-import { decodeMediaMessage, encodeMediaMessage, type MediaHeaderInput } from '../header.js'
+import {
+  HUB_TO_PAGE_KINDS,
+  MEDIA_HEADER_BYTES,
+  MEDIA_KIND_MAX_BYTES,
+  MEDIA_PIECE_MAX_BYTES,
+} from '../limits.js'
+import {
+  decodeMediaMessage,
+  encodeMediaFiller,
+  encodeMediaMessage,
+  type MediaHeaderInput,
+} from '../header.js'
+import { MediaReassembler } from '../pieces.js'
 import { fromHex, hex } from './bit-builder.js'
 
 const UNIT: MediaHeaderInput = {
@@ -15,6 +26,13 @@ const UNIT: MediaHeaderInput = {
 const GOLDEN = '02 05 0014 01020304 05060708 0000 0a0b 0c0d 0e0f'
 
 describe('the binary header', () => {
+  it('writes filler that every reader skips', () => {
+    const filler = encodeMediaFiller(0x0e0f, fromHex('aabb'))
+    expect(hex(filler)).toBe(hex(fromHex('07 00 0014 00000000 00000000 0000 0000 0000 0e0f aabb')))
+    const reader = new MediaReassembler({ accept: HUB_TO_PAGE_KINDS })
+    expect(reader.take(filler)).toEqual({ status: 'skipped' })
+  })
+
   it('writes the golden bytes', () => {
     expect(hex(encodeMediaMessage(UNIT, fromHex('aabb')))).toBe(hex(fromHex(`${GOLDEN} aabb`)))
   })

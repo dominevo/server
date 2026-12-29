@@ -6,6 +6,7 @@ import type {
   GopAttachStart,
   GopAttachUnit,
 } from '../stream-broker/gop-attach/gop-attachment.js'
+import { DeliveryRecord, type DuePicture } from './delivery-record.js'
 import {
   BURST_DRAIN_MAX_MS,
   LIVE_RESUME_MS,
@@ -35,6 +36,8 @@ export interface LiveStreamContext {
   readonly end: (end: StreamEnd) => void
   /** A sequence set of this camera could not be made to say "no reordering". */
   readonly onNotRewritten: (reason: string) => void
+  /** The start of a run is out, or was given up: what is sent from here on is live. */
+  readonly onCaughtUp?: () => void
 }
 
 /** What the queue and the ledger need to know of a picture besides its bytes. */
@@ -45,7 +48,13 @@ export interface PictureFacts extends PlacedPicture {
   readonly jumped: boolean
 }
 
-export interface LivePicture extends OutgoingPicture, PictureFacts {}
+export interface LivePicture extends OutgoingPicture, PictureFacts {
+  /** `null` for a picture of the start of a run: it says nothing about keeping up. */
+  readonly due: DuePicture | null
+}
+
+/** What to do with other pictures whose start is there. */
+export type StartVerdict = 'now' | 'at-keyframe' | 'never'
 
 /** The start of a run, until nothing newer waits behind the picture that leaves. */
 interface CatchUp {
@@ -67,6 +76,11 @@ interface LiveStreamCounts {
 
 /** Who asked for other pictures is told once. */
 export interface PictureChange {
+  /**
+   * Whether this start is shown now, or its next keyframe is waited for because the start weighs too
+   * much for the link, or it is not shown at all. Absent: now.
+   */
+  judge?(report: GopAttachReport): StartVerdict
   /** They are served from here on; said before the first of them. */
   changed(): void
   /** The pictures served go on. */
@@ -96,7 +110,9 @@ export class LiveStream implements MediaStream {
   private readonly openedAt: number
   private handle: GopAttachHandle | null = null
   /** Attached for {@link changeTo}, and not shown yet. */
-  private next: GopAttachHandle | null = null
+  private next: { cancel(): void } | null = null
+  /** What the camera made since it is live, and what of it arrived. */
+  readonly delivery: DeliveryRecord
   private units: VideoUnits | null = null
   private run = 0
   /** The page was told what an attach cost. */
@@ -112,6 +128,7 @@ export class LiveStream implements MediaStream {
   constructor(private readonly context: LiveStreamContext) {
     this.openedAt = context.clock.now()
     this.writer = new PictureWriter(context.stream)
+    this.delivery = new DeliveryRecord((at) => context.meter.hasArrived(at), this.openedAt)
   }
 
   attach(attach: (handlers: GopAttachHandlers) => GopAttachHandle): void {
@@ -133,43 +150,64 @@ export class LiveStream implements MediaStream {
 
   /**
    * Goes over to other pictures of the same camera once their first keyframe is there; until then
-   * the ones served go on. The page sees a new run, as when the source is dialled again.
+   * the ones served go on. The page sees a new run, as when the source is dialled again. A change
+   * that was asked for before and is not there yet is given up without a word.
    */
   changeTo(attach: (handlers: GopAttachHandlers) => GopAttachHandle, told: PictureChange): void {
     if (this.closed) return
-    let phase: 'before' | 'served' | 'given up' = 'before'
+    this.keepPictures()
+    let phase: 'before' | 'at-keyframe' | 'served' | 'given up' = 'before'
     const phaseNow = (): typeof phase => phase
     let start: GopAttachStart | null = null
-    const held: GopAttachUnit[] = []
-    const giveUp = (detail: string): void => {
-      if (phase !== 'before') return
+    let own: GopAttachHandle | null = null
+    let held: readonly GopAttachUnit[] = []
+    const cancel = (): void => {
       phase = 'given up'
-      this.next?.close()
-      this.next = null
+      own?.close()
+    }
+    const next = { cancel }
+    const isWaiting = (): boolean => phase === 'before' || phase === 'at-keyframe'
+    const giveUp = (detail: string): void => {
+      if (!isWaiting()) return
+      cancel()
+      if (this.next === next) this.next = null
       told.failed(detail)
     }
+    const serve = (begins: GopAttachStart, report: GopAttachReport): void => {
+      phase = 'served'
+      this.next = null
+      this.handle?.close()
+      this.handle = own
+      told.changed()
+      this.beginRun(begins)
+      this.held = [...held]
+      this.startRun(report)
+    }
+    this.next = next
     const handle = attach({
       onStart: (begins) => {
         if (phase === 'served') return this.beginRun(begins)
         if (begins.reordering === 'reordered') return giveUp('the stream reorders its pictures')
+        if (!isWaiting()) return
+        phase = 'before'
         start = begins
-        held.length = 0
+        held = []
       },
       onUnit: (unit) => {
-        if (phase === 'served') this.receive(unit)
-        else if (phase === 'before') held.push(unit)
+        if (phase === 'served') return this.receive(unit)
+        if (phase === 'before') held = [...held, unit]
+        if (phase !== 'at-keyframe' || !unit.keyframe || start === null) return
+        held = [unit]
+        serve(start, startingAt(unit, start))
       },
       onAttached: (report) => {
         if (phase === 'served') return this.startRun(report)
-        if (phase !== 'before' || start === null || this.closed) return
-        phase = 'served'
-        this.handle?.close()
-        this.handle = this.next
-        this.next = null
-        told.changed()
-        this.beginRun(start)
-        this.held = [...held]
-        this.startRun(report)
+        if (phase !== 'before' || start === null) return
+        const verdict = told.judge?.(report) ?? 'now'
+        if (verdict === 'never') return giveUp('its start says that it is too much')
+        if (verdict === 'now') return serve(start, report)
+        phase = 'at-keyframe'
+        held = []
       },
       onReordering: () => {
         if (phase === 'served') this.fail('the stream reorders its pictures')
@@ -183,8 +221,18 @@ export class LiveStream implements MediaStream {
     if (handle.phase === 'closed') giveUp('the broker is stopping')
     // The handlers may have been called before the broker returned the handle.
     if (this.closed || phaseNow() === 'given up') return handle.close()
+    own = handle
     if (phaseNow() === 'served') this.handle = handle
-    else this.next = handle
+  }
+
+  /** Other pictures that were asked for, and are not there yet, are not wanted any more. */
+  keepPictures(): void {
+    this.next?.cancel()
+    this.next = null
+  }
+
+  needsKbps(): number {
+    return this.delivery.needsKbps(this.context.clock.now()) ?? 0
   }
 
   ack(message: AckMessage): void {
@@ -202,7 +250,7 @@ export class LiveStream implements MediaStream {
     this.catchUp?.cancelDeadline()
     this.catchUp = null
     this.handle?.close()
-    this.next?.close()
+    this.keepPictures()
     this.context.lane.close()
     const now = this.context.clock.now()
     const openMs = Math.round(now - this.openedAt)
@@ -248,6 +296,7 @@ export class LiveStream implements MediaStream {
     const { stream, clock, say, lane } = this.context
     this.run += 1
     this.standStill.forgetHole()
+    this.delivery.begin(clock.now())
     const newestMs = held.reduce((newest, unit) => Math.max(newest, unit.mediaMs), 0)
     const atMs = Math.max(0, Math.round(clock.wallNow() - newestMs))
     const ptsBase = this.timeline.beginRun()
@@ -266,7 +315,8 @@ export class LiveStream implements MediaStream {
         continue
       }
       const jumped = items.length === 0 && this.run > 1
-      items.push(this.pictureOf(picture, { ...placed, countsMs: 0, jumped }, items.length === 0))
+      const facts = { ...placed, countsMs: 0, jumped, due: null }
+      items.push(this.pictureOf(picture, facts, items.length === 0))
     }
     if (items.length === 0) return this.fail('the first picture cannot be sent')
     const cancelDeadline = clock.after(BURST_DRAIN_MAX_MS, () => this.catchUpFailed())
@@ -285,16 +335,22 @@ export class LiveStream implements MediaStream {
       if (this.standsStill('unreadable picture')) this.leaveOut([placed])
       return
     }
+    const bytes = picture.config.byteLength + picture.payload.byteLength
+    const due = this.delivery.due(bytes, unit.keyframe, this.context.clock.now())
     const countsMs = this.catchUp === null ? placed.durationMs : 0
     const tooMuch = this.standStill.on ? null : this.tooMuch(countsMs, picture.payload.byteLength)
     if (tooMuch !== null) this.drop(tooMuch)
     const jumped = this.standStill.on
-    if (jumped && !(unit.keyframe && this.mayResume())) return this.leaveOut([placed])
+    if (jumped && !(unit.keyframe && this.mayResume())) {
+      if (this.standStill.reason !== 'unreadable picture') this.delivery.lost(1)
+      return this.leaveOut([placed])
+    }
     if (jumped) this.resume()
     this.ledger.accepted(countsMs)
     const owed = Math.round(this.ledger.unconfirmedMs)
     this.counts = { ...this.counts, maxUnconfirmedMs: Math.max(this.counts.maxUnconfirmedMs, owed) }
-    this.context.lane.pictures([this.pictureOf(picture, { ...placed, countsMs, jumped }, false)])
+    const facts = { ...placed, countsMs, jumped, due }
+    this.context.lane.pictures([this.pictureOf(picture, facts, false)])
   }
 
   /** `null`: this picture cannot be sent, and what follows it needs a keyframe. */
@@ -341,7 +397,9 @@ export class LiveStream implements MediaStream {
    */
   private drop(reason: StandStillReason): void {
     this.counts = { ...this.counts, drops: this.counts.drops + 1 }
-    this.leaveOut(this.giveUpWaiting((item) => item.first || item.jumped))
+    const gone = this.giveUpWaiting((item) => item.first || item.jumped)
+    this.delivery.lost(gone.filter(({ due }) => due !== null).length)
+    this.leaveOut(gone)
     this.standsStill(reason)
   }
 
@@ -379,7 +437,11 @@ export class LiveStream implements MediaStream {
     return gone
   }
 
-  private pictureOf(unit: VideoUnit, facts: PictureFacts, opensRun: boolean): LivePicture {
+  private pictureOf(
+    unit: VideoUnit,
+    facts: PictureFacts & Pick<LivePicture, 'due'>,
+    opensRun: boolean,
+  ): LivePicture {
     const { run, context } = this
     let number = 0
     return {
@@ -394,7 +456,10 @@ export class LiveStream implements MediaStream {
         number = written.number
         return written.messages
       },
-      sent: (position) => this.pictureLeft(number, facts.countsMs, position),
+      sent: (position) => {
+        if (facts.due !== null) facts.due.position = position
+        this.pictureLeft(number, facts.countsMs, position)
+      },
     }
   }
 
@@ -443,8 +508,22 @@ export class LiveStream implements MediaStream {
         firstPictureMs: this.counts.firstPictureMs,
       },
     })
-    if (outcome === 'interrupted' || this.attachSaid) return
+    if (outcome === 'interrupted') return
+    if (!this.attachSaid) say({ t: 'attach', stream, ...cost })
     this.attachSaid = true
-    say({ t: 'attach', stream, ...cost })
+    if (!this.closed) this.context.onCaughtUp?.()
   }
 }
+
+/** The report of a start that was not shown: the run begins at this keyframe instead. */
+const startingAt = (unit: GopAttachUnit, start: GopAttachStart): GopAttachReport => ({
+  ...start,
+  source: 'next-keyframe',
+  requestedMs: 0,
+  burstUnits: 1,
+  burstBytes: unit.data.byteLength,
+  burstMs: 0,
+  waitedMs: 0,
+  drainMs: 0,
+  skippedUnits: 0,
+})

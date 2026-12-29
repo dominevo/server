@@ -7,6 +7,7 @@
  */
 export {
   HUB_TO_PAGE_KINDS,
+  MEDIA_FILLER_CODE,
   MEDIA_CHANNEL_OFFER_MAX_CHARS,
   MEDIA_CHANNEL_OPEN_MAX_MS,
   MEDIA_HEADER_BYTES,
@@ -32,6 +33,7 @@ export {
   type MediaHeaderInput,
   type MediaMessage,
   decodeMediaMessage,
+  encodeMediaFiller,
   encodeMediaMessage,
   wrapMediaRun,
 } from './header.js'
@@ -83,6 +85,8 @@ export {
   MediaAcceptSchema,
   type MediaStart,
   MediaStartSchema,
+  type MediaViewSize,
+  MediaViewSizeSchema,
   type PageMessage,
   PageMessageSchema,
   decodePageMessage,
@@ -90,6 +94,7 @@ export {
 export {
   type HubMessage,
   HubMessageSchema,
+  type MediaAutoState,
   type MediaLimits,
   MediaLimitsSchema,
   type MediaRefusalWord,

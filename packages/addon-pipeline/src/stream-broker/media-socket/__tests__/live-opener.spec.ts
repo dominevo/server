@@ -116,13 +116,13 @@ describe('the live opener', () => {
     expect(sources.broker).not.toHaveBeenCalled()
   })
 
-  it('a camera without a stream, and a quality left to the hub', async () => {
+  it('a camera without a stream, whoever chooses the quality', async () => {
     const { open, sources } = rig({})
     expect(await open(request(plain))).toMatchObject({
       refusal: { reason: 'source-unavailable', fallback: true },
     })
     expect(await open(request(plain, { profile: 'auto' }))).toMatchObject({
-      refusal: { reason: 'command-unsupported', fallback: true },
+      refusal: { reason: 'source-unavailable', fallback: true },
     })
     expect(sources.admit).not.toHaveBeenCalled()
   })

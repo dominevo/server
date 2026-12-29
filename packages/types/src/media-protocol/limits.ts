@@ -31,6 +31,12 @@ export const MEDIA_KIND_CODES = {
 } as const
 export type MediaKind = keyof typeof MEDIA_KIND_CODES
 
+/**
+ * Filler, hub to page: the hub measures the link with it before "Automatic" climbs (D1316). No reader
+ * knows this kind, so every one skips it, as it skips any kind of a later version. Never reuse the code.
+ */
+export const MEDIA_FILLER_CODE = 7
+
 export const HUB_TO_PAGE_KINDS: readonly MediaKind[] = [
   'video-config',
   'video-unit',

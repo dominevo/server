@@ -34,6 +34,26 @@ export type MediaRefusalWord = z.infer<typeof MediaRefusalWordSchema>
 
 const onStream = { stream: MediaStreamIdSchema }
 
+/** Where "Automatic" stands (D1316). Only a stream opened with `auto` has it. */
+const AutoStateSchema = z.object({
+  /** `smallest`: 360 lines, below every quality of the camera. */
+  step: openWordSchema([...CamProfileSchema.options, 'smallest']),
+  why: openWordSchema([
+    /** Every stream begins at the smallest quality of the camera. */
+    'start',
+    /** Up: the link proved that it carries it. */
+    'link-proven',
+    /** Down: the link does not keep up. */
+    'link-behind',
+    /** It would change, but that needs a conversion the busy hub does not start now. */
+    'detection-busy',
+    /** It would go up, but the device was never asked about `codec`: answer with `accept`. */
+    'codec-unasked',
+  ]),
+  codec: droppable(MediaCodecStringSchema),
+})
+export type MediaAutoState = z.infer<typeof AutoStateSchema>
+
 const KnownProfilesSchema = z
   .array(z.string())
   .max(32)
@@ -46,13 +66,16 @@ const servedPicture = {
   codecPath: openWordSchema(['as-is', 'lower-stream', 'converted']),
   /**
    * Smaller than asked. `detection-busy`, `conversion-starting`: for a while, the full quality comes by
-   * itself. `conversion-failed`: for as long as this stream is open.
+   * itself. `conversion-failed`: for as long as this stream is open. `link-slow`: the last step of
+   * `auto`; it goes up again with the link.
    */
   reduced: openWordSchema([
     'detection-busy',
     'conversion-starting',
     'conversion-failed',
+    'link-slow',
   ]).nullable(),
+  auto: droppable(AutoStateSchema),
 }
 
 const SilenceReasonSchema = openWordSchema([

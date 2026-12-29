@@ -160,6 +160,20 @@ export interface AdaptiveControllerOptions {
    * failed try. See `try-climb.ts`.
    */
   readonly tryClimb?: TryClimbCarry
+  /**
+   * The rungs there are now, read at every evaluation. A rung that is not in it is stepped over.
+   * Absent: all of them, and the caller lands a missing one with {@link AdaptiveController.settleOn}.
+   */
+  readonly tiers?: () => readonly Tier[]
+  /** Climb only on capacity evidence that clears the bar, never on a try (D1316). */
+  readonly provenCapacityOnly?: boolean
+  /** The transport has no packet size to reduce: at the lowest rung the next step is the transcode. */
+  readonly withoutMtuStep?: boolean
+  /**
+   * Leaves the transcode-down step for the plain lowest rung. Absent: the climb from there is to
+   * the rung above the lowest.
+   */
+  readonly onTranscodeUp?: (decision: LadderDecision) => void
   readonly onSwitchTier: (tier: Tier, decision: LadderDecision) => void
   readonly onReduceMtu: (decision: LadderDecision) => void
   readonly onTranscodeDown: (decision: LadderDecision) => void
@@ -310,13 +324,15 @@ export class AdaptiveController {
    * evidence; a fallback rung was not tried), with its healthy clock and change
    * blackout starting now, and with no promotion counted. The measured-failure
    * memory is kept: a rung this session already proved unusable stays backed off.
+   *
+   * @param transcoded it is the transcode-down step of the lowest rung.
    */
-  settleOn(tier: Tier, now: number): void {
+  settleOn(tier: Tier, now: number, transcoded = false): void {
     this.armed = true
     this.hold = null
     this.tier = tier
     this.mtuReduced = false
-    this.transcodeEngaged = false
+    this.transcodeEngaged = transcoded
     this.trial = null
     this.tryCarry = { ...this.tryCarry, trialFrom: null }
     this.commitChange(now)
@@ -442,8 +458,7 @@ export class AdaptiveController {
     const cfg = this.opts.config
     const remb = this.capacity.rembKbps
     const sent = this.sentKbps
-    const idx = TIER_ORDER.indexOf(this.tier)
-    const lower = idx < TIER_ORDER.length - 1 ? (TIER_ORDER[idx + 1] ?? null) : null
+    const lower = this.lowerTier()
     if (remb === null || sent === null || lower === null) {
       this.rembLowSince = null
       return false
@@ -471,9 +486,23 @@ export class AdaptiveController {
     return true
   }
 
+  /** The rungs there are, the best first. The one that is served is always among them. */
+  private ladder(): readonly Tier[] {
+    const there = this.opts.tiers?.()
+    if (there === undefined) return TIER_ORDER
+    return TIER_ORDER.filter((tier) => tier === this.tier || there.includes(tier))
+  }
+
+  private lowerTier(): Tier | null {
+    const ladder = this.ladder()
+    return ladder[ladder.indexOf(this.tier) + 1] ?? null
+  }
+
   private nextTier(): Tier | null {
-    const idx = TIER_ORDER.indexOf(this.tier)
-    const next = idx <= 0 ? null : (TIER_ORDER[idx - 1] ?? null)
+    // Out of the transcode-down step: the same rung, as the camera sends it.
+    if (this.transcodeEngaged && this.opts.onTranscodeUp !== undefined) return this.tier
+    const ladder = this.ladder()
+    const next = ladder[ladder.indexOf(this.tier) - 1] ?? null
     if (next === null || this.opts.maxTier === undefined) return next
     return TIER_ORDER.indexOf(next) < TIER_ORDER.indexOf(this.opts.maxTier) ? null : next
   }
@@ -634,23 +663,27 @@ export class AdaptiveController {
 
   private handleFailing(now: number, cause: LadderCause): void {
     const decision = this.decisionAt(now, cause)
-    const idx = TIER_ORDER.indexOf(this.tier)
-    if (idx < TIER_ORDER.length - 1) {
+    const lower = this.lowerTier()
+    if (lower !== null) {
       const failed = this.tier
       this.failures.set(failed, (this.failures.get(failed) ?? 0) + 1)
-      this.tier = TIER_ORDER[idx + 1]!
+      this.tier = lower
       this.opts.onSwitchTier(this.tier, decision)
       this.commitChange(now)
       return
     }
     // at lowest tier
-    if (!this.mtuReduced) {
+    if (!this.mtuReduced && this.opts.withoutMtuStep !== true) {
       this.mtuReduced = true
       this.opts.onReduceMtu(decision)
       this.commitChange(now)
       return
     }
     if (!this.transcodeEngaged) {
+      if (this.opts.onTranscodeUp !== undefined) {
+        // Climbing out of the step enters this rung again: it failed like any other.
+        this.failures.set(this.tier, (this.failures.get(this.tier) ?? 0) + 1)
+      }
       this.transcodeEngaged = true
       this.opts.onTranscodeDown(decision)
       this.commitChange(now)
@@ -698,6 +731,10 @@ export class AdaptiveController {
       this.promote(now, next, false)
       return
     }
+    if (this.opts.provenCapacityOnly === true) {
+      this.setHold('capacity', now)
+      return
+    }
     const blocker = this.tryBlocker(now)
     if (blocker !== null) {
       this.setHold('try-unclean', now, { tryBlockedBy: blocker })
@@ -708,6 +745,7 @@ export class AdaptiveController {
 
   private promote(now: number, next: Tier, trial: boolean): void {
     const from = this.tier
+    const leavesTranscode = next === from
     this.hold = null
     this.tier = next
     this.mtuReduced = false
@@ -715,7 +753,9 @@ export class AdaptiveController {
     this.upgradeCount += 1
     this.tryCarry = { ...this.tryCarry, trialFrom: trial ? from : null }
     this.trial = trial ? new TrialWatch(from, this.opts.config) : null
-    this.opts.onSwitchTier(next, this.decisionAt(now, 'healthy', trial))
+    const decision = this.decisionAt(now, 'healthy', trial)
+    if (leavesTranscode) this.opts.onTranscodeUp?.(decision)
+    else this.opts.onSwitchTier(next, decision)
     this.commitChange(now)
     this.healthySince = now
   }

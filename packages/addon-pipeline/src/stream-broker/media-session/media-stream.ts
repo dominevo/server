@@ -25,6 +25,8 @@ export interface MediaStream {
   ack(message: AckMessage): void
   /** `false`: this stream does not serve that command, and the page is told so. */
   command(message: StreamCommand): boolean
+  /** What its pictures take of the link, in kbit/s: 0 while nothing is known. */
+  needsKbps(): number
   /** Frees everything. @returns what it did, for its line in the log. */
   close(): Readonly<Record<string, unknown>>
 }

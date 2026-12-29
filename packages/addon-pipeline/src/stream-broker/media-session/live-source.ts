@@ -1,8 +1,9 @@
-import type { HubMessage, MediaRefusalWord, PageMessage } from '@dominevo/types'
+import type { HubMessage, MediaAccept, MediaRefusalWord, PageMessage } from '@dominevo/types'
 import type {
   GopAttachHandle,
   GopAttachHandlers,
 } from '../stream-broker/gop-attach/gop-attachment.js'
+import type { Tier } from '../webrtc/adaptive-controller.js'
 
 export type OpenRequest = Extract<PageMessage, { t: 'open' }>
 type Opened = Extract<HubMessage, { t: 'opened' }>
@@ -49,11 +50,42 @@ export interface FullPictureLater {
   full(signal: AbortSignal): Promise<FullPicture | null>
 }
 
+/** A step of "Automatic": a quality of the camera, or the bottom one of 360 lines. */
+export type QualityStep = Tier | 'smallest'
+
+export type StepRefusal =
+  /** It would start a conversion while detection is slow (D1309). */
+  | { readonly why: 'detection-busy' }
+  /** The device cannot play it, and it is not converted. */
+  | { readonly why: 'not-taken' }
+  /** The device was never asked about this codec. */
+  | { readonly why: 'codec-unasked'; readonly codec: string }
+  | { readonly why: 'unavailable' }
+
+export type StepOpening =
+  | { readonly ok: true; readonly served: ServedPicture; readonly pictures: LivePictures }
+  | { readonly ok: false; readonly refusal: StepRefusal }
+
+/** What a stream opened with `auto` may show (D1316). */
+export interface QualitySteps {
+  /** The qualities it may show, the best first. The last one is where it starts. */
+  readonly tiers: readonly Tier[]
+  readonly start: Tier
+  /** What a step takes, in kbit/s; `null` when nobody measured it. */
+  kbps(step: QualityStep): number | null
+  /** Never wakes a camera, and never starts a conversion that the brake holds back. */
+  open(step: QualityStep, signal: AbortSignal): Promise<StepOpening>
+  /** The device answered about more codecs. */
+  answered(accept: MediaAccept): void
+}
+
 export type LiveOpening =
   | ({
       readonly ok: true
       readonly opened: OpenedFacts
       readonly later?: FullPictureLater
+      /** Only for `auto`: the session goes up and down between them. */
+      readonly auto?: QualitySteps
     } & LivePictures)
   | { readonly ok: false; readonly refusal: OpenRefusal }
 

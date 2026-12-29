@@ -16,6 +16,7 @@ import type {
   LivePictures,
   OpeningWait,
   OpenRefusal,
+  QualitySteps,
   ServedPicture,
 } from '../media-session/index.js'
 import type { JpegAdmission } from '../stream-broker/egress-transcode-manager.js'
@@ -26,6 +27,13 @@ import { chooseCodec, refusedByDevice } from './codec-table.js'
 import { convertedPictures, type ViewRequests, viewRequestsOf } from './converted-pictures.js'
 import { createSourceHolder, type HeldSource } from './held-source.js'
 import type { MediaLiveSources } from './live-sources.js'
+import {
+  autoRequestsOf,
+  createQualitySteps,
+  lowestOf,
+  type QualityLadder,
+  qualityLadder,
+} from './quality-steps.js'
 import { readSourceCodec } from './source-codec.js'
 
 export interface LiveOpenerDeps {
@@ -44,6 +52,8 @@ interface Asked {
   readonly slot: ResolvedTierSlot
   readonly onWait: (wait: OpeningWait) => void
   readonly signal: AbortSignal
+  /** The quality is left to the hub. */
+  readonly auto: boolean
 }
 
 /** A conversion that gives pictures this device takes, or why there is none. */
@@ -146,7 +156,7 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
   }
 
   const convert = async (
-    { deviceId, accept, signal }: Asked,
+    { deviceId, accept, signal }: Pick<Asked, 'deviceId' | 'accept' | 'signal'>,
     request: EgressTranscodeRequest,
   ): Promise<Converted> => {
     let conversion: RunningConversion | null = null
@@ -225,8 +235,10 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     return openingOf(asked, served, converted.pictures, fullLater(asked, stays, whenFull))
   }
 
-  const requestsFor = ({ deviceId, slot }: Asked): ViewRequests =>
-    viewRequestsOf(sources, { deviceId, camStreamId: slot.camStreamId, viewer })
+  const requestsFor = ({ deviceId, slot: { camStreamId }, auto }: Asked): ViewRequests =>
+    auto
+      ? autoRequestsOf(deviceId, camStreamId, viewer)
+      : viewRequestsOf(sources, { deviceId, camStreamId, viewer })
 
   /** @param searched the lower streams were looked at already, and none fits. */
   const openConverted = async (
@@ -289,16 +301,10 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     return openingOf(asked, served, lower.source.pictures(attribution))
   }
 
-  const open: LiveOpener['open'] = async (request: LiveOpenRequest, onWait, signal) => {
-    const { camera: deviceId, profile, accept } = request
-    // Climbing with the link is not here yet.
-    if (profile === 'auto') return refused({ reason: 'command-unsupported', fallback: true })
-    const slots = await sources.slots(deviceId)
-    if (signal.aborted) return NO_SOURCE
-    const slot = resolveTierSlot(slots, deviceId, profile)
-    if (slot === null) return NO_SOURCE
+  /** The picture of this stream of the camera, for whoever may see it now. */
+  const openSlot = async (asked: Asked, liveIntent: boolean): Promise<LiveOpening> => {
+    const { deviceId, slot, signal, onWait } = asked
     const { camStreamId } = slot
-    const liveIntent = request.start.intent === 'play'
     const onWaking = (): void => onWait('waking')
     const admission = await sources.admit({ deviceId, camStreamId, liveIntent, onWaking })
     if (signal.aborted) return NO_SOURCE
@@ -306,11 +312,48 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     const source = await holder.hold(deviceId, slot, signal)
     if (source === null) return NO_SOURCE
     try {
-      return await choose({ deviceId, accept, slots, slot, onWait, signal }, source)
+      return await choose(asked, source)
     } catch (err) {
       source.release()
       throw err
     }
+  }
+
+  /** The steps of a stream whose first picture was found. */
+  const stepsOf = (
+    request: LiveOpenRequest,
+    ladder: QualityLadder,
+    first: ServedPicture,
+  ): QualitySteps => {
+    const { camera: deviceId } = request
+    return createQualitySteps(
+      {
+        ...{ sources, holder, attribution, viewer },
+        convert: async (wanted, accept, signal) => {
+          const converted = await convert({ deviceId, accept, signal }, wanted)
+          return converted.ok ? converted.pictures : null
+        },
+      },
+      request,
+      ladder,
+      first,
+    )
+  }
+
+  const open: LiveOpener['open'] = async (request: LiveOpenRequest, onWait, signal) => {
+    const { camera: deviceId, profile, accept } = request
+    const slots = await sources.slots(deviceId)
+    if (signal.aborted) return NO_SOURCE
+    const liveIntent = request.start.intent === 'play'
+    const asked = { deviceId, accept, slots, onWait, signal }
+    if (profile !== 'auto') {
+      const slot = resolveTierSlot(slots, deviceId, profile)
+      return slot === null ? NO_SOURCE : openSlot({ ...asked, slot, auto: false }, liveIntent)
+    }
+    const ladder = qualityLadder(slots, deviceId)
+    if (ladder === null) return NO_SOURCE
+    const opening = await openSlot({ ...asked, slot: lowestOf(ladder), auto: true }, liveIntent)
+    return opening.ok ? { ...opening, auto: stepsOf(request, ladder, opening.opened) } : opening
   }
   return { open }
 }

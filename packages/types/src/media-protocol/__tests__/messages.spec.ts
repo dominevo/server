@@ -57,6 +57,18 @@ const PAGE: readonly PageMessage[] = [
   { t: 'goLive', stream: 1 },
   { t: 'talk.start', stream: 1, talkSid: 'sid' },
   { t: 'talk.stop', stream: 1 },
+  {
+    t: 'open',
+    stream: 4,
+    camera: 12,
+    start: { kind: 'live', intent: 'play' },
+    profile: 'auto',
+    accept: { yes: ['avc1.4d001e'], no: [] },
+    view: { width: 390, height: 219.5 },
+    audio: false,
+    talk: false,
+  },
+  { t: 'accept', stream: 4, yes: ['avc1.640033'], no: ['hvc1.1.6.L120.90'] },
 ]
 const HUB: readonly HubMessage[] = [
   { t: 'welcome', limits: { streams: 4 } },
@@ -105,6 +117,34 @@ const HUB: readonly HubMessage[] = [
   },
   { t: 'profile', stream: 1, served: 'mid', codecPath: 'converted', reduced: 'detection-busy' },
   { t: 'profile', stream: 1, served: 'high', codecPath: 'converted', reduced: 'conversion-failed' },
+  {
+    t: 'opened',
+    stream: 4,
+    profiles: ['high', 'low'],
+    served: 'low',
+    codecPath: 'as-is',
+    reduced: null,
+    auto: { step: 'low', why: 'start' },
+    audio: false,
+    talk: false,
+    recorded: false,
+  },
+  {
+    t: 'profile',
+    stream: 4,
+    served: 'low',
+    codecPath: 'converted',
+    reduced: 'link-slow',
+    auto: { step: 'smallest', why: 'link-behind' },
+  },
+  {
+    t: 'profile',
+    stream: 4,
+    served: 'low',
+    codecPath: 'as-is',
+    reduced: null,
+    auto: { step: 'low', why: 'codec-unasked', codec: 'avc1.640033' },
+  },
   { t: 'drop', stream: 1, pictures: 12, durationMs: 480 },
   { t: 'gap', stream: 1, atMs: 5, nextAtMs: null },
   { t: 'ended', stream: 1, reason: 'source-lost', fallback: true },
@@ -221,6 +261,35 @@ describe('text messages', () => {
         reduced: 'other',
       },
     })
+  })
+
+  it('writes the golden texts of "Automatic"', () => {
+    const golden =
+      '{"t":"profile","stream":4,"served":"low","codecPath":"as-is","reduced":null,' +
+      '"auto":{"step":"low","why":"detection-busy"}}'
+    const decoded = decodeHubMessage(golden)
+    expect(decoded).toMatchObject({ ok: true, value: { auto: { step: 'low' } } })
+    if (decoded.ok) expect(encodeMediaText(decoded.value)).toBe(golden)
+    expect(encodeMediaText({ t: 'accept', stream: 4, yes: ['avc1.640033'], no: [] })).toBe(
+      '{"t":"accept","stream":4,"yes":["avc1.640033"],"no":[]}',
+    )
+  })
+
+  it('a step or a reason newer than the reader, or an `auto` it cannot read, costs nothing else', () => {
+    const kept = { t: 'profile', stream: 4, served: 'low', codecPath: 'as-is', reduced: null }
+    expect(
+      decodeHubMessage(JSON.stringify({ ...kept, auto: { step: 'tiny', why: 'moon-phase' } })),
+    ).toEqual({ ok: true, value: { ...kept, auto: { step: 'other', why: 'other' } } })
+    expect(decodeHubMessage(JSON.stringify({ ...kept, auto: 7 }))).toEqual({
+      ok: true,
+      value: kept,
+    })
+  })
+
+  it('keeps an `open` without a size it cannot use', () => {
+    const open = PAGE[3]
+    const text = JSON.stringify({ ...open, view: { width: 0, height: 100 } })
+    expect(decodePageMessage(text)).toEqual({ ok: true, value: open })
   })
 
   it('keeps a `run` whose source is newer than the reader', () => {

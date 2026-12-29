@@ -1,6 +1,6 @@
 /** A stream that starts with another picture than the one asked for, and goes over to it (D1293). */
 import { describe, expect, it, vi } from 'vitest'
-import type { FullPicture, LiveOpener } from '../live-source.js'
+import type { FullPicture, LiveOpener, QualitySteps, StepOpening } from '../live-source.js'
 import { HOME, OPENED, openLive, SessionRig } from './fixtures/session-rig.js'
 import { LOW, OTHER_PPS, PARAMETER_SETS, SyntheticCamera } from './fixtures/synthetic-camera.js'
 
@@ -11,7 +11,7 @@ const OTHERWISE = { ...NOW, reduced: null }
 const CONVERTED = { ...LOW, setsOf: () => [...PARAMETER_SETS.slice(0, 1), OTHER_PPS] }
 
 /** A stream that shows the lower picture; `comes` brings the full one, or nothing. */
-async function start(held = 5) {
+async function start(held = 5, auto?: QualitySteps) {
   let comes = (_full: FullPicture | null): void => {}
   let fails = (_err: Error): void => {}
   let over: AbortSignal | null = null
@@ -19,6 +19,7 @@ async function start(held = 5) {
   const opener: LiveOpener = {
     open: async () => ({
       ok: true,
+      ...(auto === undefined ? {} : { auto }),
       opened: { ...OPENED, ...NOW },
       attach: (handlers) => lower.attach(handlers),
       release: () => {},
@@ -139,5 +140,27 @@ describe('the picture that was asked for comes later', () => {
     converted.brokerStops()
     await rig.run(20)
     expect(rig.said('ended')).toMatchObject([{ reason: 'source-lost' }])
+  })
+})
+
+describe('and the quality is left to the hub', () => {
+  it('no step is taken until the picture to begin with is there, or does not come', async () => {
+    const open = vi.fn(
+      async (): Promise<StepOpening> => ({ ok: false, refusal: { why: 'unavailable' } }),
+    )
+    const steps: QualitySteps = {
+      ...{ tiers: ['high', 'low'], start: 'low', answered: () => {}, open },
+      kbps: () => 1_000,
+    }
+    const { rig, comes } = await start(5, steps)
+    await rig.run(10_000)
+    expect(open).not.toHaveBeenCalled()
+    comes(null)
+    await rig.run(1_000)
+    expect(rig.said('profile')[0]).toMatchObject({
+      ...OTHERWISE,
+      auto: { step: 'low', why: 'start' },
+    })
+    expect(open).toHaveBeenCalledOnce()
   })
 })

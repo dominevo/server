@@ -17,6 +17,7 @@
  * the fields by the header length, ignores the bits, and skips a message of an unknown kind.
  */
 import {
+  MEDIA_FILLER_CODE,
   MEDIA_HEADER_BYTES,
   MEDIA_KIND_CODES,
   MEDIA_KIND_MAX_BYTES,
@@ -142,6 +143,18 @@ export function encodeMediaPiece(
 /** One message that fits the carrier as it is; `encodeMediaPieces` takes any size. */
 export const encodeMediaMessage = (header: MediaHeaderInput, payload: Uint8Array): Uint8Array =>
   encodeMediaPiece(header, payload, false)
+
+/** Bytes that mean nothing, for the page to skip: a header of kind 7, then `payload`. */
+export function encodeMediaFiller(stream: number, payload: Uint8Array): Uint8Array {
+  const size = MEDIA_HEADER_BYTES + payload.byteLength
+  const bytes = new Uint8Array(requireInteger('filler', size, 1, MEDIA_PIECE_MAX_BYTES))
+  const view = viewOf(bytes)
+  view.setUint8(0, MEDIA_FILLER_CODE)
+  view.setUint16(2, MEDIA_HEADER_BYTES)
+  view.setUint16(18, requireInteger('stream', stream, 1, U16 - 1))
+  bytes.set(payload, MEDIA_HEADER_BYTES)
+  return bytes
+}
 
 /** A message whose header could be read. With a `refusal` the payload must not be used. */
 export interface ReadMessage extends MediaMessage {

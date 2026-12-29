@@ -12,6 +12,7 @@ import {
   PAGE_TO_HUB_KINDS,
   type PageMessage,
 } from '@dominevo/types'
+import { AutoStream } from './auto-stream.js'
 import type { MediaCarrier } from './carrier.js'
 import {
   CONTROL_WAITING_MAX,
@@ -23,6 +24,7 @@ import {
 } from './limits.js'
 import { LineBudget } from './line-budget.js'
 import { LinkMeter } from './link-meter.js'
+import { LinkProbe } from './link-probe.js'
 import type {
   FullPictureLater,
   LiveOpener,
@@ -31,6 +33,7 @@ import type {
   OpeningWait,
   OpenRefusal,
   OpenRequest,
+  QualitySteps,
   ServedPicture,
 } from './live-source.js'
 import { type LivePicture, LiveStream } from './live-stream.js'
@@ -85,6 +88,7 @@ export class MediaSession {
   private readonly meter = new LinkMeter()
   private readonly clock: SessionClock
   private readonly scheduler: MediaScheduler
+  private readonly probe: LinkProbe
   private readonly reassembler = new MediaReassembler({ accept: PAGE_TO_HUB_KINDS })
   private readonly streams = new Map<number, OpenStream>()
   /** Openers at work for streams that are over. They take a place like an open stream. */
@@ -109,6 +113,7 @@ export class MediaSession {
       send: (message) => this.toCarrier(message),
       now: () => this.clock.now(),
     })
+    this.probe = new LinkProbe(this.meter, this.scheduler, this.clock)
     this.cancelHelloCheck = this.clock.after(HELLO_MAX_MS, () => {
       if (!this.greeted) this.close('protocol-error', 'no hello in time')
     })
@@ -119,6 +124,7 @@ export class MediaSession {
   confirmed(total: number): void {
     if (this.ended || !this.meter.confirmed(total, this.clock.now())) return
     this.takenAt = this.clock.now()
+    this.probe.confirmed()
     this.scheduler.pump()
     if (this.peerOwes) return
     this.cancelStallCheck?.()
@@ -312,27 +318,40 @@ export class MediaSession {
       this.forget(stream)
       return this.refuse(request, opening.refusal, 'refused by the opener')
     }
-    this.say({ t: 'opened', stream, ...opening.opened })
+    const { auto: steps, later } = opening
+    const starts = steps === undefined ? {} : { auto: { step: steps.start, why: 'start' } as const }
+    this.say({ t: 'opened', stream, ...opening.opened, ...starts })
     // The carrier may break at any message, and then everything is closed by now.
     if (!this.streams.has(stream)) return opening.release()
-    const live = this.liveStream(stream, request.camera)
-    this.streams.set(stream, { ...open, media: live, cancelDeadline: () => {} })
+    let auto: AutoStream | null = null
+    // What comes later is the picture to begin with: it is not taken for a step.
+    const onCaughtUp = (): void => (later === undefined ? auto?.begin() : undefined)
+    const live = this.liveStream(stream, request.camera, onCaughtUp)
+    if (steps !== undefined) {
+      auto = this.autoStream(request, live, steps, opening.opened)
+    }
+    this.streams.set(stream, { ...open, media: auto ?? live, cancelDeadline: () => {} })
     try {
       live.attach((handlers) => opening.attach(handlers))
     } catch (err) {
       this.streamFailed(stream, { reason: 'failed', fallback: true, detail: errMsg(err) })
     }
-    if (opening.later !== undefined) void this.followUp(request, live, opening.later, signal)
+    if (later !== undefined) void this.followUp(request, live, auto, later, signal)
   }
 
   /** Goes over to the picture that was asked for, when there is one after all. */
   private async followUp(
     { stream, camera }: LiveOpenRequest,
     live: LiveStream,
+    auto: AutoStream | null,
     later: FullPictureLater,
     signal: AbortSignal,
   ): Promise<void> {
-    const says = (served: ServedPicture): void => this.say({ t: 'profile', stream, ...served })
+    const says = (served: ServedPicture): void => {
+      const stands = auto === null ? {} : { auto: auto.state }
+      this.say({ t: 'profile', stream, ...served, ...stands })
+      auto?.begin(served)
+    }
     const staysAsItIs = (detail: string): void => {
       if (signal.aborted) return
       this.log.warn('media stream: the full picture does not come', {
@@ -354,7 +373,30 @@ export class MediaSession {
     }
   }
 
-  private liveStream(stream: number, deviceId: number): LiveStream {
+  private autoStream(
+    { stream, camera: deviceId }: LiveOpenRequest,
+    live: LiveStream,
+    steps: QualitySteps,
+    { served, codecPath, reduced }: ServedPicture,
+  ): AutoStream {
+    return new AutoStream({
+      stream,
+      deviceId,
+      live,
+      steps,
+      served: { served, codecPath, reduced },
+      probe: this.probe,
+      othersKbps: () =>
+        [...this.streams]
+          .filter(([id]) => id !== stream)
+          .reduce((sum, [, { media }]) => sum + (media?.needsKbps() ?? 0), 0),
+      clock: this.clock,
+      logger: this.log,
+      say: (message) => this.say(message),
+    })
+  }
+
+  private liveStream(stream: number, deviceId: number, onCaughtUp: () => void): LiveStream {
     return new LiveStream({
       stream,
       deviceId,
@@ -364,6 +406,7 @@ export class MediaSession {
       logger: this.log,
       say: (message) => this.say(message),
       end: (end) => this.streamFailed(stream, end),
+      onCaughtUp,
       onNotRewritten: (reason) => this.deps.notRewritten.note(deviceId, reason),
     })
   }

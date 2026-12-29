@@ -152,6 +152,7 @@ import type { WatchAudioSourcePort } from '../watch-audio/watch-audio-encoder.js
 import { resolveTierSlot } from '../webrtc/resolve-tier-slot.js'
 import type { LiveHlsEgressPort } from '../live-hls/egress-live-hls-source.js'
 import type { LiveHlsAdmitInput } from '../live-hls/live-hls-plane.js'
+import { expectedRungKbps } from '../webrtc/rung-bitrate.js'
 import { resolveWebrtcSourceMode } from '../webrtc/webrtc-source-mode.js'
 import { buildAudioCodecCapApi } from './audio-codec-proxy.js'
 import type { CatalogPullFailureState, CatalogReconcileTrigger } from './catalog-pull-backoff.js'
@@ -2022,6 +2023,10 @@ export class StreamBrokerManager {
       },
       viewProfile: (deviceId, camStreamId) =>
         viewEncodeProfile(this.getCameraStreamProbedParams(deviceId, camStreamId)),
+      rungKbps: (deviceId, camStreamId) => {
+        const broker = this.brokers.get(makeSourceBrokerId(deviceId, camStreamId))
+        return broker === undefined ? null : expectedRungKbps(broker.getStats())
+      },
       conversions: this.viewConversions(),
     }
   }

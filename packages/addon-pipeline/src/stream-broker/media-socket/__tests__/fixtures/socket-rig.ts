@@ -224,6 +224,7 @@ export class SocketRig {
       })),
       releaseUnused: vi.fn<MediaLiveSources['releaseUnused']>(async () => {}),
       viewProfile: () => WEBRTC_FALLBACK_PROFILE,
+      rungKbps: () => null,
       conversions: new FakeConversions(),
     }
   }

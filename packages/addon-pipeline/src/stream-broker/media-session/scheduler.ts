@@ -145,18 +145,26 @@ export interface SchedulerOutput {
   now(): number
 }
 
+/** Messages for {@link MediaScheduler.fillWith}. */
+export interface Filler {
+  /** Whether one more message may be on its way, whoever it is from. */
+  readonly hasRoom: boolean
+  next(): Uint8Array
+}
+
 /**
  * Decides which piece leaves next, for all streams of ONE connection (planning#1368). Both carriers
  * deliver in order, so what is handed over can no longer be overtaken: as little as possible is.
  *
  * The order: text; sound; the first picture of a stream that shows nothing yet; stills; then the
- * other pictures, one piece per stream in turn.
+ * other pictures, one piece per stream in turn; and filler, when there is none of these.
  */
 export class MediaScheduler {
   private readonly control: string[] = []
   /** In the order of their turns: a stream that sent a piece of an ordinary picture goes last. */
   private lanes: readonly Lane[] = []
   private pumping = false
+  private filler: Filler | null = null
 
   constructor(
     private readonly meter: LinkMeter,
@@ -173,6 +181,15 @@ export class MediaScheduler {
 
   text(message: string): void {
     this.control.push(message)
+    this.pump()
+  }
+
+  /**
+   * Messages that no page waits for, to find out what the link carries, until `null`: one leaves only
+   * when nothing else waits. They do not make the connection busy.
+   */
+  fillWith(filler: Filler | null): void {
+    this.filler = filler
     this.pump()
   }
 
@@ -233,11 +250,12 @@ export class MediaScheduler {
    * waits would be overtaken by one with a higher number.
    */
   private sendNext(): boolean {
-    if (!this.meter.hasRoom) return false
+    // What filler has in front of a picture is not waited for: the link is being filled on purpose.
+    if (!this.meter.hasRoom && this.filler?.hasRoom !== true) return false
     const text = this.control.shift()
     if (text !== undefined) return this.hand(text, Buffer.byteLength(text))
     const turn = this.nextTurn()
-    if (turn === null) return false
+    if (turn === null) return this.sendFiller()
     const { lane, queue, takesTurn } = turn
     const { piece, done } = queue.take(() => {
       lane.number = (lane.number + 1) % U32
@@ -248,6 +266,12 @@ export class MediaScheduler {
     const goesOn = piece === undefined || this.hand(piece, piece.byteLength)
     done?.sent?.(this.meter.handedBytes)
     return goesOn
+  }
+
+  private sendFiller(): boolean {
+    if (this.filler?.hasRoom !== true) return false
+    const message = this.filler.next()
+    return this.hand(message, message.byteLength)
   }
 
   private nextTurn(): Turn | null {

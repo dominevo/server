@@ -122,6 +122,7 @@ const sources: MediaLiveSources = {
   }),
   releaseUnused: async () => {},
   viewProfile: () => WEBRTC_FALLBACK_PROFILE,
+  rungKbps: () => null,
   conversions: {
     acquire: notHere,
     open: notHere,

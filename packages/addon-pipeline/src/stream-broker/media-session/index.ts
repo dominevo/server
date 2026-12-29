@@ -15,7 +15,11 @@ export type {
   OpeningWait,
   OpenRefusal,
   OpenRequest,
+  QualityStep,
+  QualitySteps,
   ServedPicture,
+  StepOpening,
+  StepRefusal,
 } from './live-source.js'
 export { MediaSession, type MediaSessionDeps } from './media-session.js'
 export { NotRewrittenLog } from './not-rewritten-log.js'

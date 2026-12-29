@@ -18,5 +18,7 @@ export interface MediaLiveSources {
   releaseUnused(deviceId: number, camStreamId: string): Promise<void>
   /** What a stream is converted to for a person who chose it: the shape of the WebRTC view. */
   viewProfile(deviceId: number, camStreamId: string): EncodeProfile
+  /** What a stream takes, in kbit/s, as this node measured it; `null` when it did not. */
+  rungKbps(deviceId: number, camStreamId: string): number | null
   readonly conversions: ViewConversions
 }
