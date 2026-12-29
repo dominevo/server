@@ -30,6 +30,7 @@ import {
 } from '../homematic-decode.js'
 import { COLD_CLIMATE, COLD_COVER, COLD_LOCK, COLD_SWITCH } from './hm-cold-start.js'
 import { changeStamp, stampForOrigin, type HmValueOrigin } from './hm-change-stamp.js'
+import { blankReading } from './hm-forget-reading.js'
 import { hmClimateLimits, withHmClimateLimits, type HmClimateLimits } from './hm-climate-limits.js'
 import {
   HM_BATTERY_CAP,
@@ -41,6 +42,12 @@ import type { HmValueFeed } from './hm-value-feed.js'
 
 /** The library's climate entity: the member of its custom-entity union this actuator reads. */
 type HmClimateEntity = Extract<HmCustomEntity, { kind: 'climate' }>
+
+/** The numbers a thermostat only measures, and the `climate-control` field each is shown in. */
+const CLIMATE_MEASUREMENTS: ReadonlyMap<string, string> = new Map([
+  ['ACTUAL_TEMPERATURE', 'currentTemp'],
+  ['HUMIDITY', 'currentHumidity'],
+])
 
 /** The custom-entity kinds a Homematic actuator child (or a folded container) is built from. */
 export const HM_ACTUATOR_KINDS = ['switch', 'cover', 'light', 'lock', 'climate'] as const
@@ -357,6 +364,8 @@ export class HmActuatorBehavior {
     if (cap === 'cover') return this.applyCover(parameter, value, now, origin)
     if (cap === 'lock-control') return this.applyLock(parameter, value, now, origin)
     if (cap === 'climate-control') {
+      const measured = value === null ? CLIMATE_MEASUREMENTS.get(parameter) : undefined
+      if (measured !== undefined) blankReading(state, 'climate-control', measured)
       const stored = state.getCapState<ClimateControlStatus>('climate-control')
       const prev = stored ?? COLD_CLIMATE
       const offC = this.climateOffSetpointC()

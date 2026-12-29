@@ -67,7 +67,7 @@ function syntheticEvent(
 
 /**
  * The value feed of one Homematic entity: facade and device resolution, the
- * `valueChanged` / `valueUnread` listeners scoped to the entity's channels, the seed replay on
+ * `valueChanged` / `valueUnread` / `valueConfirmed` listeners scoped to the entity's channels, the seed replay on
  * `ready` / `CONNECTED`, and the preferred status source. It is mounted by every
  * accessory child (`HmChildDevice`) and, once a container folds into its actuator
  * (planning#1445), by the container itself.
@@ -113,7 +113,7 @@ export class HmValueFeed {
    * calls {@link reattach} on every state change of the session.
    */
   attach(handle: HmValueHandler): void {
-    const { ctx, address } = this.options
+    const { ctx, address, channel } = this.options
     this.valueHandler = handle
     const facade = this.facade
     if (!facade) {
@@ -129,20 +129,25 @@ export class HmValueFeed {
     }
     this.detach()
     this.attachedFacade = facade
-    const accept = (event: ValueChangedEvent): void => {
+    const accept = (event: ValueChangedEvent, origin: HmValueOrigin): void => {
       if (event.device !== address) return
       if (!this.ownsEventChannel(event)) return
       ctx.logger.debug('Homematic value change accepted', {
         tags: { deviceId: ctx.id },
         meta: { address, channel: event.channel, parameter: event.parameter },
       })
-      handle(event, 'live')
+      handle(event, origin)
     }
     this.valueUnsubs = [
-      facade.on('valueChanged', accept),
+      facade.on('valueChanged', (event) => accept(event, 'live')),
       // Kept or not, the value is not known now. `valueChanged` says it of one that was forgotten.
       facade.on('valueUnread', ({ kept, ...point }) => {
-        if (kept || point.prevValue === null) accept({ ...point, value: null })
+        if (kept || point.prevValue === null) accept({ ...point, value: null }, 'live')
+      }),
+      // Known again and what it was: nothing changed now, so it is replayed like a cached value,
+      // and like those never to an owner without a channel (a key press would fire again).
+      facade.on('valueConfirmed', (point) => {
+        if (channel !== undefined) accept({ ...point, prevValue: point.value }, 'seed')
       }),
     ]
     // The library seeds current values at startup SILENTLY (no `valueChanged`),

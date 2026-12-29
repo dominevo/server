@@ -306,6 +306,7 @@ export class HmIntegrationManager {
       facade.on('connection', (event) => this.#onConnection(event)),
       facade.on('valueUnread', (event) => this.#unconfirmed.unread(event)),
       facade.on('valueChanged', (event) => this.#unconfirmed.told(event)),
+      facade.on('valueConfirmed', (event) => this.#unconfirmed.told(event)),
       facade.on('deviceAdded', ({ device }) => {
         this.#listed = new Set([...this.#listed, device])
       }),

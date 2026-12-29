@@ -12,7 +12,7 @@ import {
   resyncCapability,
   resyncThroughAdoption,
 } from '@dominevo/types'
-import type { HmDevice, HmValue, Homematic } from 'nodehomematic'
+import type { HmChannel, HmDevice, HmValue, Homematic } from 'nodehomematic'
 import { z } from 'zod'
 import { acknowledgeDeviceMessages } from '../ccu/ccu-fault-writes.js'
 import { mapMaintenanceChannel } from '../homematic-diagnostics-mapping.js'
@@ -83,6 +83,8 @@ type ActuatorFactsPatch = {
   readonly actuatorsConfirmed?: boolean
 }
 
+const isMaintenance = (channel: HmChannel): boolean => channel.type?.toUpperCase() === 'MAINTENANCE'
+
 /**
  * Parent Container device for a single Homematic physical device. Owns no
  * control caps itself — it declares `getAccessoryChildren()` so the kernel
@@ -111,9 +113,9 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
   private disposed = false
   private staleAbsorbedPreferenceCleared = false
 
-  /** MAINTENANCE channel address and its last known flag values; null when the device has no such channel. */
+  /** MAINTENANCE channel address and its last known flag values; null while no such channel was listed. */
   private maintenanceChannel: string | null = null
-  private readonly maintenanceValues = new Map<string, HmValue>()
+  private maintenanceValues: ReadonlyMap<string, HmValue> = new Map()
   private batteryFaultDropLogged = false
 
   /** Unsubscribe for the session fan-out that re-stamps names once the CCU answers. */
@@ -221,8 +223,8 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
    * service flags to read, so it declares nothing (and says so).
    */
   private attachErrorCap(hmDevice: HmDevice | null): void {
-    const channel = hmDevice?.channels.find((c) => c.type?.toUpperCase() === 'MAINTENANCE')
-    if (hmDevice === null || channel === undefined) {
+    const channel = hmDevice?.channels.find(isMaintenance)
+    if (channel === undefined) {
       this.ctx.logger.debug('HmContainerDevice: no MAINTENANCE channel, no error cap', {
         tags: { deviceId: this.id },
         meta: { address: this.address },
@@ -230,12 +232,38 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       return
     }
     this.maintenanceChannel = channel.address
-    for (const dp of channel.dataPoints) {
-      const known = !homematicFacades.isUnconfirmed(this.integrationId, dp.id)
-      this.maintenanceValues.set(dp.parameter, known ? dp.value : null)
-    }
+    this.maintenanceValues = this.flagsOf(channel)
     this.declareFaultTypes(maintenanceFaultTypes())
     this.registerErrorCap()
+    this.publishFaults()
+  }
+
+  /** The flags as the library holds them; one nobody can vouch for is `null`, like an unread one. */
+  private flagsOf(channel: HmChannel): ReadonlyMap<string, HmValue> {
+    return new Map(
+      channel.dataPoints.map((dp) => {
+        const known = !homematicFacades.isUnconfirmed(this.integrationId, dp.id)
+        return [dp.parameter.toUpperCase(), known ? dp.value : null]
+      }),
+    )
+  }
+
+  /**
+   * Read the flags again: the library was replaced (another connection), or it lists the device only
+   * now. The values it reads at its start are told by no event.
+   */
+  private readFlagsAgain(): void {
+    if (!this.reach.hears()) return
+    const hmDevice = this.resolveHmDevice()
+    const channel = hmDevice?.channels.find(isMaintenance)
+    if (channel === undefined) return
+    if (this.maintenanceChannel === null) return this.attachErrorCap(hmDevice)
+    const flags = this.flagsOf(channel)
+    const known = this.maintenanceValues
+    if (flags.size === known.size && [...flags].every(([key, value]) => known.get(key) === value)) {
+      return
+    }
+    this.maintenanceValues = flags
     this.publishFaults()
   }
 
@@ -283,7 +311,10 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
   /** A flag that is no longer known keeps the fault it raised ({@link deviceFaultReading}). */
   private onMaintenanceEvent(event: HmValueNews): void {
     if (this.maintenanceChannel === null || event.channel !== this.maintenanceChannel) return
-    this.maintenanceValues.set(event.parameter.toUpperCase(), event.value)
+    this.maintenanceValues = new Map(this.maintenanceValues).set(
+      event.parameter.toUpperCase(),
+      event.value,
+    )
     this.publishFaults()
   }
 
@@ -320,10 +351,13 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
   /**
    * An "online" holds only for a device the CCU can reach ({@link HmReachWatch}). A folded actuator
    * whose absorbed fact is gone never reports online (the integration sweep included). Its values
-   * are read from the library of the session first, like a child's.
+   * are read from the library of the session first, like a child's, and so are its fault flags.
    */
   override markOnline(online: boolean): void {
-    if (online) this.actuatorFeed?.reattach()
+    if (online) {
+      this.actuatorFeed?.reattach()
+      this.readFlagsAgain()
+    }
     const answers = online && !this.absorbedGone ? this.reach.verdict() : false
     if (answers !== null) super.markOnline(answers)
   }

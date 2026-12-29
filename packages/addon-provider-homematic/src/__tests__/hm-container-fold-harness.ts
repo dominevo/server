@@ -16,6 +16,7 @@ import type {
   HmDevice,
   Homematic,
   ValueChangedEvent,
+  ValueConfirmedEvent,
   ValueUnreadEvent,
 } from 'nodehomematic'
 import { homematicFacades } from '../homematic-facade-resolver.js'
@@ -149,6 +150,8 @@ export interface FacadeHandle {
   readonly announce: (name: 'deviceAdded' | 'deviceUpdated', device: HmDevice) => void
   /** A value could not be read again; unless `kept`, the library forgets it first and says so after. */
   readonly unread: (channel: string, parameter: string, kept?: boolean) => void
+  /** A value told as unread and kept came again, unchanged: that is all the library says of it. */
+  readonly confirm: (channel: string, parameter: string) => void
   /** The CCU no longer lists the device. */
   readonly remove: (address: string) => void
   readonly tellConnection: (event: ConnectionEvent) => void
@@ -230,6 +233,15 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
     current = current.map((known) => withPushedValue(known, event))
     tell('valueChanged', { ...event, dpId: idOf(points ?? [], event.parameter) ?? event.dpId })
   }
+  const unreadKept = new Set<string>()
+  const pointOf = (channel: string, parameter: string) => {
+    const owner = current.find((known) => known.channels.some((c) => c.address === channel))
+    const point = owner?.channels
+      .find((c) => c.address === channel)
+      ?.dataPoints.find((dp) => dp.parameter === parameter)
+    if (owner === undefined || point === undefined) throw new Error('no such data point')
+    return { owner, point }
+  }
   const record =
     (method: string) =>
     async (address: string, channel: string): Promise<void> => {
@@ -266,11 +278,8 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
       tell(name, { device: announced.address, snapshot: announced, replaced: true })
     },
     unread: (channel, parameter, kept = false) => {
-      const owner = current.find((known) => known.channels.some((c) => c.address === channel))
-      const point = owner?.channels
-        .find((c) => c.address === channel)
-        ?.dataPoints.find((dp) => dp.parameter === parameter)
-      if (owner === undefined || point === undefined) throw new Error('no such data point')
+      const { owner, point } = pointOf(channel, parameter)
+      if (kept) unreadKept.add(point.id)
       const event: ValueUnreadEvent = {
         dpId: point.id,
         device: owner.address,
@@ -284,6 +293,20 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
       if (!kept) current = current.map((known) => withPushedValue(known, forgotten))
       tell('valueUnread', event)
       if (!kept && point.value !== null) tell('valueChanged', forgotten)
+    },
+    confirm: (channel, parameter) => {
+      const { owner, point } = pointOf(channel, parameter)
+      if (!unreadKept.delete(point.id)) throw new Error('the value was not told as unread and kept')
+      const { id: dpId, value } = point
+      const event: ValueConfirmedEvent = {
+        dpId,
+        device: owner.address,
+        channel,
+        parameter,
+        value,
+        ts: 3_000,
+      }
+      tell('valueConfirmed', event)
     },
     remove: (address) => {
       current = current.filter((known) => known.address !== address)

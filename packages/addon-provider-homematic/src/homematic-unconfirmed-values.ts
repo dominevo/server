@@ -1,4 +1,4 @@
-import type { ValueChangedEvent, ValueUnreadEvent } from 'nodehomematic'
+import type { ValueConfirmedEvent, ValueUnreadEvent } from 'nodehomematic'
 
 /** The interface part (`<central>-<interface>`) at the head of a data-point id. */
 export function interfaceIdOf(dataPointId: string): string {
@@ -10,7 +10,7 @@ export function interfaceIdOf(dataPointId: string): string {
  * sends them, so after a lost link they cannot be read again (`valueUnread` with `kept: true`).
  * `HmDataPoint.value` keeps returning the old one, so it has to be remembered here.
  *
- * A value leaves the list when the CCU tells it, when its device is removed, and when its interface
+ * A value leaves the list when the CCU tells it, changed or not, when its device is removed, and when its interface
  * is lost again: the library then says anew what it could not read.
  */
 export class HmUnconfirmedValues {
@@ -27,7 +27,8 @@ export class HmUnconfirmedValues {
     else this.#kept.delete(event.dpId)
   }
 
-  told(event: Pick<ValueChangedEvent, 'dpId'>): void {
+  /** The value is known again: a new one (`valueChanged`) or the same (`valueConfirmed`). */
+  told(event: Pick<ValueConfirmedEvent, 'dpId'>): void {
     this.#kept.delete(event.dpId)
   }
 

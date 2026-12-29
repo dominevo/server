@@ -97,6 +97,15 @@ export class HmReachWatch {
     return true
   }
 
+  /**
+   * What the library holds of the device is from now: it lists the device, and the interface the
+   * device is on is connected.
+   */
+  hears(): boolean {
+    const reading = this.reading()
+    return reading !== 'not-listed' && reading !== 'interface-down'
+  }
+
   private refresh(): void {
     this.bind()
     // An interface that is down concerns its devices whatever the session says.
@@ -114,6 +123,7 @@ export class HmReachWatch {
     this.facadeUnsubs = [
       facade.on('valueChanged', (event) => this.onValue(event)),
       facade.on('valueUnread', (event) => this.onUnread(event)),
+      facade.on('valueConfirmed', (event) => this.onValue(event)),
       facade.on('deviceAdded', (event) => this.onListed(event.device)),
       facade.on('deviceUpdated', (event) => this.onListed(event.device)),
     ]
@@ -125,7 +135,8 @@ export class HmReachWatch {
     this.facade = null
   }
 
-  private onValue(event: ValueChangedEvent): void {
+  /** A value is known: a new one, or the one from before once more. */
+  private onValue(event: HmValueNews & Pick<ValueChangedEvent, 'device'>): void {
     if (event.device !== this.address) return
     this.onDeviceEvent(event)
     const awaited = this.lastLogged === 'not-read'

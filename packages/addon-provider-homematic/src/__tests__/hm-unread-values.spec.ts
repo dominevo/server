@@ -1,6 +1,7 @@
 /**
  * What the library could not read again after a lost link (`valueUnread`) is never shown as fresh
- * (planning#1725): the state it told is not known, the numbers go, the faults stay.
+ * (planning#1725): the state it told is not known, the numbers go, the faults stay. Once it came
+ * again unchanged (`valueConfirmed`), all of it is back.
  */
 import { DeviceType } from '@dominevo/types'
 import type { HmDevice, HmValue } from 'nodehomematic'
@@ -8,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HmActuatorDevice } from '../devices/hm-actuator-device.js'
 import { HmContainerDevice } from '../devices/hm-container-device.js'
 import { HmDiagnosticDevice } from '../devices/hm-diagnostic-device.js'
+import { HmEventEmitterDevice } from '../devices/hm-event-emitter-device.js'
 import { HmSensorDevice } from '../devices/hm-sensor-device.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import {
@@ -68,6 +70,33 @@ describe.each(STATES)('$name: a value that could not be read again', (c) => {
     last(session).emit(c.news)
     expectConfirmed(built)
     expect(slice(built, c.cap)).toMatchObject({ [c.field]: c.now })
+  })
+
+  it('is known again once it came unchanged, and nothing changed then', async () => {
+    const session = await connected([c.before])
+    const built = await join(session, c.build())
+    const before = slice(built, c.cap)
+    // Told twice, confirmed once.
+    last(session).unread(channel, parameter, true)
+    last(session).unread(channel, parameter, true)
+    expectNotKnown(built)
+    last(session).confirm(channel, parameter)
+    expectConfirmed(built)
+    expect(slice(built, c.cap)).toEqual(before)
+    // Neither does a later replay put it in doubt.
+    session.tell(RADIO, 'CONNECTED')
+    expectConfirmed(built)
+  })
+
+  it('confirmed while the interface is still away: known when it is back', async () => {
+    const session = await connected([c.before])
+    const built = await join(session, c.build())
+    session.tell(RADIO, 'RECONNECTING')
+    last(session).unread(channel, parameter, true)
+    last(session).confirm(channel, parameter)
+    expect(status(built)).toMatchObject({ online: false })
+    session.tell(RADIO, 'CONNECTED')
+    expectConfirmed(built)
   })
 
   it('told before the interface is back: the device does not come back as confirmed', async () => {
@@ -150,6 +179,17 @@ describe('the maintenance channel', () => {
     expectNotKnown(box)
   })
 
+  it('one value confirmed while another is still unread: not confirmed yet', async () => {
+    const session = await connected([motionDevice(false)])
+    const child = await join(session, motionChild())
+    last(session).unread(MAINTENANCE, 'UNREACH', true)
+    last(session).unread(SENSOR, 'MOTION', true)
+    last(session).confirm(MAINTENANCE, 'UNREACH')
+    expectNotKnown(child)
+    last(session).confirm(SENSOR, 'MOTION')
+    expectConfirmed(child)
+  })
+
   it('a device that was out of reach stays offline while nobody can say', async () => {
     const session = await connected([withMaintenance({ UNREACH: true })])
     const child = await join(session, motionChild())
@@ -187,6 +227,15 @@ describe('the maintenance channel', () => {
     expectConfirmed(built)
     last(session).unread(MAINTENANCE, 'SABOTAGE', true)
     expectNotKnown(built)
+  })
+
+  it('a sabotage contact that came again unchanged is known again', async () => {
+    const session = await connected([withMaintenance({ UNREACH: false, SABOTAGE: false })])
+    const box = await join(session, container())
+    last(session).unread(MAINTENANCE, 'SABOTAGE', true)
+    expectNotKnown(box)
+    last(session).confirm(MAINTENANCE, 'SABOTAGE')
+    expectConfirmed(box)
   })
 
   it.each([true, false])('a fault that is no longer known stays (kept: %s)', async (kept) => {
@@ -264,6 +313,162 @@ describe.each(NUMBERS)('%s %s: an old number', (cap, parameter, raw, field, show
     const session = await connected([sensorDevice(parameter, null)])
     expect(slice(await join(session, sensor(cap)), cap)).toBeUndefined()
   })
+})
+
+it('a number that came again unchanged is shown again', async () => {
+  const session = await connected([sensorDevice('ACTUAL_TEMPERATURE', 21.5)])
+  const built = await join(session, sensor('temperature-sensor'))
+  last(session).unread(SENSOR, 'ACTUAL_TEMPERATURE', true)
+  expect(slice(built, 'temperature-sensor')).toMatchObject({ temperature: null })
+  last(session).confirm(SENSOR, 'ACTUAL_TEMPERATURE')
+  expect(slice(built, 'temperature-sensor')).toEqual({ temperature: 21.5, lastFetchedAt: 3_000 })
+})
+
+describe.each([
+  ['ACTUAL_TEMPERATURE', 'currentTemp', 21.5],
+  ['HUMIDITY', 'currentHumidity', 48],
+] as const)('a thermostat: %s', (parameter, field, value) => {
+  const thermostatDevice = (reading: HmValue): HmDevice =>
+    hmDevice({
+      address: ADDRESS,
+      type: 'HmIP-WTH-2',
+      channels: [
+        {
+          address: ACTUATOR_CHANNEL,
+          index: 3,
+          type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
+          dataPoints: [
+            point(RADIO, ACTUATOR_CHANNEL, 'SET_POINT_TEMPERATURE', 19),
+            point(RADIO, ACTUATOR_CHANNEL, parameter, reading),
+          ],
+        },
+      ],
+    })
+  const thermostat = (): Built => {
+    const h = makeDeviceCtx({
+      type: DeviceType.Climate,
+      config: {
+        address: ADDRESS,
+        integrationId: INTEGRATION_ID,
+        channel: ACTUATOR_CHANNEL,
+        kind: 'climate',
+      },
+    })
+    return { h, device: new HmActuatorDevice(h.ctx) }
+  }
+
+  it.each([true, false])('is gone once it could not be read (kept: %s)', async (kept) => {
+    const session = await connected([thermostatDevice(value)])
+    const built = await join(session, thermostat())
+    expect(slice(built, 'climate-control')).toMatchObject({ [field]: value, target: 19 })
+    last(session).unread(ACTUATOR_CHANNEL, parameter, kept)
+    expect(slice(built, 'climate-control')).toMatchObject({ [field]: null, target: 19 })
+    // The setpoint, which is its state, is still known.
+    expectConfirmed(built)
+    session.tell(RADIO, 'CONNECTED')
+    expect(slice(built, 'climate-control')).toMatchObject({ [field]: null, target: 19 })
+    if (kept) last(session).confirm(ACTUATOR_CHANNEL, parameter)
+    else last(session).emit(valueEvent(ACTUATOR_CHANNEL, parameter, value))
+    expect(slice(built, 'climate-control')).toMatchObject({ [field]: value, target: 19 })
+  })
+
+  it('is gone when the next library has no value for it', async () => {
+    const session = await connected([thermostatDevice(value)])
+    const built = await join(session, thermostat())
+    session.ccu.found = [thermostatDevice(null)]
+    await session.connect('b')
+    expect(slice(built, 'climate-control')).toMatchObject({ [field]: null, target: 19 })
+  })
+})
+
+describe('the fault flags of a container', () => {
+  const faulty = (value: HmValue) => withMaintenance({ UNREACH: false, ERROR_OVERHEAT: value })
+  const raised = { active: true, code: 'ERROR_OVERHEAT' }
+
+  it('are read again when the connection changed', async () => {
+    const session = await connected([faulty(false)])
+    const box = await join(session, container())
+    expect(slice(box, 'error')).toMatchObject({ active: false })
+    session.ccu.found = [faulty(true)]
+    await session.connect('b')
+    expect(slice(box, 'error')).toMatchObject(raised)
+    // Not known in the next library: that clears nothing.
+    session.ccu.found = [faulty(null)]
+    await session.connect('c')
+    expect(slice(box, 'error')).toMatchObject(raised)
+    session.ccu.found = [faulty(false)]
+    await session.connect('d')
+    expect(slice(box, 'error')).toMatchObject({ active: false })
+  })
+
+  it('are read when the CCU was away at the build', async () => {
+    const session = openSession(false, source([faulty(true)]))
+    await session.connect('a')
+    const box = await join(session, container())
+    expect(slice(box, 'error')).toBeUndefined()
+    await ccuComesBack(session, [faulty(true)])
+    expect(slice(box, 'error')).toMatchObject(raised)
+  })
+
+  it('are read when the device is listed late, and followed from then on', async () => {
+    const session = await connected([])
+    const box = await join(session, container())
+    last(session).announce('deviceAdded', faulty(true))
+    expect(slice(box, 'error')).toMatchObject(raised)
+    last(session).emit(valueEvent(MAINTENANCE, 'ERROR_OVERHEAT', false))
+    expect(slice(box, 'error')).toMatchObject({ active: false })
+  })
+
+  it('are not taken from a library whose interface is away', async () => {
+    const session = await connected([faulty(true)])
+    const box = await join(session, container())
+    last(session).unread(MAINTENANCE, 'ERROR_OVERHEAT', true)
+    session.tell(RADIO, 'RECONNECTING')
+    last(session).list([faulty(false)])
+    session.tell('VirtualDevices', 'CONNECTED')
+    expect(slice(box, 'error')).toMatchObject(raised)
+    session.tell(RADIO, 'CONNECTED')
+    expect(slice(box, 'error')).toMatchObject({ active: false })
+  })
+})
+
+it('a confirmed value is no movement of a cover and no press of a key', async () => {
+  const KEY = `${ADDRESS}:1`
+  const device = hmDevice({
+    address: ADDRESS,
+    type: 'HmIP-BROLL',
+    channels: [
+      {
+        address: KEY,
+        index: 1,
+        type: 'KEY_TRANSCEIVER',
+        dataPoints: [{ ...point(RADIO, KEY, 'PRESS_SHORT', true), type: 'ACTION' }],
+      },
+      {
+        address: ACTUATOR_CHANNEL,
+        index: 3,
+        type: 'SHUTTER_VIRTUAL_RECEIVER',
+        dataPoints: [point(RADIO, ACTUATOR_CHANNEL, 'LEVEL', 0.5)],
+      },
+    ],
+  })
+  const session = await connected([device])
+  const config = { address: ADDRESS, integrationId: INTEGRATION_ID }
+  const coverCtx = makeDeviceCtx({
+    type: DeviceType.Cover,
+    config: { ...config, channel: ACTUATOR_CHANNEL, kind: 'cover' },
+  })
+  const cover = await join(session, { h: coverCtx, device: new HmActuatorDevice(coverCtx.ctx) })
+  const keyCtx = makeDeviceCtx({ id: 11, type: DeviceType.EventEmitter, config })
+  const keys = new HmEventEmitterDevice(keyCtx.ctx)
+  await keys.onActivate()
+  const before = slice(cover, 'cover')
+  last(session).unread(ACTUATOR_CHANNEL, 'LEVEL', true)
+  last(session).unread(KEY, 'PRESS_SHORT', true)
+  last(session).confirm(ACTUATOR_CHANNEL, 'LEVEL')
+  last(session).confirm(KEY, 'PRESS_SHORT')
+  expect(slice(cover, 'cover')).toEqual(before)
+  expect(keyCtx.runtime().getCapState('event-emitter')).toMatchObject({ eventCountSinceStart: 0 })
 })
 
 describe('a diagnostic number', () => {
