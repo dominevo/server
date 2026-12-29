@@ -1,5 +1,6 @@
 /**
- * calendar-target — the landing targets the Calendar app parses (`day:YYYY-MM-DD`, `event:<eventId>`; planning#1440).
+ * calendar-target — the landing targets the Calendar app parses (`day:YYYY-MM-DD`, `event:<eventId>`; planning#1440 —
+ * `weather:<placeId>`; planning#1733).
  * The route receives the raw string as its `target` param; anything else is ignored by the screen, never an error.
  */
 import type { CalendarEvent } from './calendar-types.js'
@@ -7,6 +8,7 @@ import type { CalendarEvent } from './calendar-types.js'
 export type CalendarTarget =
   | { readonly kind: 'day'; readonly dayMs: number }
   | { readonly kind: 'event'; readonly eventId: string }
+  | { readonly kind: 'weather'; readonly placeId: string }
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -30,6 +32,7 @@ export function parseCalendarTarget(raw: string | undefined): CalendarTarget | n
     return dayMs === null ? null : { kind: 'day', dayMs }
   }
   if (kind === 'event' && value !== '') return { kind: 'event', eventId: value }
+  if (kind === 'weather' && value !== '') return { kind: 'weather', placeId: value }
   return null
 }
 

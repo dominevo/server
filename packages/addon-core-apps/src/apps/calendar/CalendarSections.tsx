@@ -16,6 +16,7 @@ import { NotificationsScreen } from './NotificationsScreen.js'
 import { useCalendarDay } from './calendar-day-context.js'
 import { useCalendarNotify } from './calendar-notify-context.js'
 import { useCalendarSections } from './calendar-sections-context.js'
+import { parseCalendarTarget } from './calendar-target.js'
 import { sectionIds, shownSection, type CalendarSectionId } from './calendar-sections.js'
 import { useCalendarText } from './use-calendar-text.js'
 import { useWeather } from './weather-context.js'
@@ -46,7 +47,7 @@ export function CalendarSections(): React.JSX.Element | null {
   const wide = useKitWideDetailLayout()
   const notify = useCalendarNotify()
   const { active, initial, stateKey, open } = useCalendarSections()
-  const { offered: weatherOffered } = useWeather()
+  const { offered: weatherOffered, choosePlace } = useWeather()
   const ids = useMemo(
     () =>
       sectionIds({
@@ -62,13 +63,22 @@ export function CalendarSections(): React.JSX.Element | null {
   useEffect(() => {
     if (shown !== active) open(shown)
   }, [shown, active, open])
-  // A link that has not been answered yet, while a section that cannot answer it is showing: the Calendar answers it.
+  // A weather link is answered here, by the section itself, and waits until the hub says there is weather to show. Any
+  // other link that has not been answered yet, while a section that cannot answer it is showing: the Calendar answers it.
   const params = useKitLaunchParams()
   const { landingApplied } = useCalendarDay()
   useEffect(() => {
     if (params['target'] === undefined || landingApplied.current === params) return
+    const target = parseCalendarTarget(params['target'])
+    if (target?.kind === 'weather') {
+      if (!weatherOffered) return
+      landingApplied.current = params
+      choosePlace(target.placeId)
+      open('weather')
+      return
+    }
     if (active === 'calendars' || active === 'notify' || active === 'weather') open('calendar')
-  }, [params, active, open, landingApplied])
+  }, [params, active, open, landingApplied, weatherOffered, choosePlace])
 
   const parts: Readonly<Record<CalendarSectionId, SectionParts>> = {
     calendar: {

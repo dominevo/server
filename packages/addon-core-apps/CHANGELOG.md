@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A tap on the weather widget opens the Weather page of the Calendar, on the widget's place
+
 ## [0.1.7] - 2026-12-28
 
 ### Changed

@@ -15,6 +15,8 @@ describe('calendar landing target', () => {
   it('reads event:<id> verbatim and ignores unknown kinds, empty values and no target', () => {
     expect(parseCalendarTarget('event:101')).toEqual({ kind: 'event', eventId: '101' })
     expect(parseCalendarTarget('event:')).toBeNull()
+    expect(parseCalendarTarget('weather:')).toBeNull()
+    expect(parseCalendarTarget('weather:home')).toEqual({ kind: 'weather', placeId: 'home' })
     expect(parseCalendarTarget('week:3')).toBeNull()
     expect(parseCalendarTarget(undefined)).toBeNull()
   })

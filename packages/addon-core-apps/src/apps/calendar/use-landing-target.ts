@@ -4,7 +4,7 @@
  * params included, so a repeated link or widget tap navigates again, while a re-render of the same open does not.
  *
  * The section that is showing answers it (the Calendar or the Agenda; from another section the Calendar is opened
- * first, `CalendarSections`). An unreadable target is logged and ignored. An event target waits for the hub's answer
+ * first, `CalendarSections`). A `weather:` target is not answered here: the bar opens the Weather section itself. An unreadable target is logged and ignored. An event target waits for the hub's answer
  * and for the events on screen; an event that is not among them is looked up over the days ahead (the agenda's window
  * from today), and one that is not there either is told to the person (`onMissing`), never invented.
  */
@@ -59,6 +59,9 @@ export function useLandingTarget({ events, answers, todayMs, onDay, onEvent, onM
     if (target === null) {
       appliedFor.current = params
       logger.warn('calendar', 'landing target ignored: unreadable', { target: rawTarget })
+    } else if (target.kind === 'weather') {
+      // `CalendarSections` answers it, once the hub says there is weather to show.
+      return
     } else if (target.kind === 'day') {
       appliedFor.current = params
       onDay(target.dayMs)
