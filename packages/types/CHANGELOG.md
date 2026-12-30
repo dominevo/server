@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.194] - 2026-12-30
+
 ### Added
 
 - personalDeviceApp takes an Android push registration for calls only and marks such phones callsOnly.

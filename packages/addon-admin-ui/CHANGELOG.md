@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.222] - 2026-12-30
+
 ### Changed
 
 - Dashboards look and behave as before; preparation for showing them natively in the phone app.

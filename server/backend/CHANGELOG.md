@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.264] - 2026-12-30
+
 ### Added
 
 - The hub writes one log line for each request that takes more than two seconds on its side.
