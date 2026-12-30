@@ -166,20 +166,66 @@ describe('a jump to where the stream is not', () => {
       expect(rig.said('refused')).toHaveLength(1)
     })
 
-    it('a speed changes nothing yet, a step and another jump open it again', async () => {
-      const rig = await refused()
-      rig.ask({ t: 'setRate', ...STREAM, rate: 0.5, cmd: 5 })
-      rig.ask({ t: 'pause', ...STREAM })
-      await rig.run(300)
-      expect(starts(rig)).toHaveLength(2)
+    /** The camera is free, and what was asked is dialled and arrives. */
+    const goesOn = async (rig: ClipRig, message: Parameters<ClipRig['ask']>[0]): Promise<void> => {
       rig.provider.isBusy = false
-      rig.ask({ t: 'seek', ...STREAM, atMs: 20_000, cmd: 6 })
+      rig.ask(message)
       await rig.run(300)
       rig.provider.arrives(0)
-      await rig.run(300)
-      expect(starts(rig).at(-1)).toBe(20_000)
-      expect(rig.newest()).toBeGreaterThanOrEqual(20_000)
+      await rig.run(600)
       expect(rig.provider.overlaps).toBe(0)
+      expect(rig.said('refused')).toHaveLength(1)
+    }
+
+    it('another jump plays by itself: nobody has paused, and a player sends nothing else', async () => {
+      const rig = await refused()
+      await goesOn(rig, { t: 'seek', ...STREAM, atMs: 20_000, cmd: 5 })
+      expect(starts(rig)).toEqual([undefined, 10_000, 20_000])
+      expect(rig.runs().at(-1)).toMatchObject({ atMs: 20_000, cmd: 5, rate: 1 })
+      expect(rig.said('state').at(-1)).toMatchObject({ state: 'playing' })
+      expect(rig.newest()).toBeGreaterThan(20_300)
+    })
+
+    it.each(['before the jump', 'after the refusal'])('a pause %s holds', async (when) => {
+      const rig = await playing()
+      rig.provider.isBusy = true
+      if (when === 'before the jump') rig.ask({ t: 'pause', ...STREAM })
+      rig.ask({ t: 'seek', ...STREAM, atMs: 10_000, cmd: 4 })
+      await rig.run(400)
+      if (when === 'after the refusal') rig.ask({ t: 'pause', ...STREAM })
+      await goesOn(rig, { t: 'seek', ...STREAM, atMs: 20_500, cmd: 5 })
+      expect(rig.said('state').at(-1)).toMatchObject({ state: 'paused' })
+      expect(rig.newest()).toBeGreaterThan(20_400)
+      expect(rig.newest()).toBeLessThanOrEqual(20_500)
+      rig.ask({ t: 'resume', ...STREAM, cmd: 6 })
+      await rig.run(500)
+      expect(rig.runs().at(-1)).toMatchObject({ cmd: 6, rate: 1 })
+      expect(rig.newest()).toBeGreaterThan(20_700)
+    })
+
+    it('a step opens it again, and shows one picture', async () => {
+      const rig = await refused()
+      const at = rig.newest()
+      await goesOn(rig, { t: 'step', ...STREAM, dir: 1, cmd: 5 })
+      expect(starts(rig)).toEqual([undefined, 10_000, at])
+      expect(rig.said('state').at(-1)).toMatchObject({ state: 'paused' })
+      const stood = rig.newest()
+      expect(stood).toBeGreaterThan(at)
+      expect(stood).toBeLessThan(at + 200)
+      rig.ask({ t: 'resume', ...STREAM, cmd: 6 })
+      await rig.run(500)
+      expect(rig.newest()).toBeGreaterThan(stood + 200)
+    })
+
+    it('a speed does not dial, and is the one the next jump plays at', async () => {
+      const rig = await refused()
+      rig.ask({ t: 'setRate', ...STREAM, rate: 0.5, cmd: 5 })
+      await rig.run(300)
+      expect(starts(rig)).toHaveLength(2)
+      expect(rig.said('state').at(-1)).toMatchObject({ state: 'paused' })
+      await goesOn(rig, { t: 'seek', ...STREAM, atMs: 20_000, cmd: 6 })
+      expect(rig.runs().at(-1)).toMatchObject({ atMs: 20_000, cmd: 6, rate: 0.5 })
+      expect(rig.newest()).toBeGreaterThan(20_100)
     })
 
     it('a resume is refused as one', async () => {

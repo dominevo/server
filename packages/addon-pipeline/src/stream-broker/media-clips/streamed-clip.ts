@@ -64,7 +64,10 @@ export class StreamedClip implements ClipWay {
   /** The position that a dial is on its way for. The feeder there is has been let go. */
   private isDialling = false
   private cancelDial = (): void => {}
-  /** The last dial found the camera busy: there is no stream, and the next position is dialled. */
+  /**
+   * The last dial found the camera busy: there is no stream, and the next position is dialled. That is
+   * no pause: only a person pauses, and a player sends nothing but the position to go on.
+   */
   private isStranded = false
   private readonly startsAnywhere: boolean
   private readonly fastest: number
@@ -219,13 +222,10 @@ export class StreamedClip implements ClipWay {
         return this.applyRate(undefined)
       case 'resume':
         // It runs, or will once the picture is there: a page may say it once more than it has to.
-        if (!this.isPaused && !this.isStopped) return
+        if (!this.isPaused && !this.isStopped && !this.isStranded) return
         this.isPaused = false
         this.isStopped = false
-        if (this.isStranded) {
-          this.rateNow = this.speed
-          return this.goTo(this.positionMs, command.cmd, 'resume')
-        }
+        if (this.isStranded) return this.goTo(this.positionMs, command.cmd, 'resume')
         return this.applyRate(command.cmd)
       case 'step':
         return this.step(command.cmd)
@@ -293,6 +293,8 @@ export class StreamedClip implements ClipWay {
     this.askedBy = by
     this.isLooking = true
     this.isStopped = false
+    // The stream that is dialled now plays, or stands, as the page asked for last.
+    if (this.isStranded) this.rateNow = this.targetRate
     if (this.needsDial(atMs)) this.dialFor(atMs)
     else void this.feeder.seek(atMs)
     this.hearSpeed()
@@ -347,10 +349,14 @@ export class StreamedClip implements ClipWay {
     this.waiting = { ...this.waiting, steps }
   }
 
+  private get targetRate(): number {
+    return this.isPaused ? 0 : this.speed
+  }
+
   /** To stand still is done at once; to move begins a run, and waits for one that is on its way. */
   private applyRate(cmd: number | undefined, isOwed = false): void {
-    const rate = this.isPaused ? 0 : this.speed
-    if (this.isStopped) return this.deps.input.events.state('paused')
+    const rate = this.targetRate
+    if (this.isStopped || this.isStranded) return this.deps.input.events.state('paused')
     if (rate === this.rateNow && (!isOwed || rate === 0)) {
       this.waiting = { ...this.waiting, rateCmd: undefined, isOwed: false }
       return
@@ -475,7 +481,6 @@ export class StreamedClip implements ClipWay {
     this.isLooking = false
     this.waiting = NOTHING
     this.runCmd = undefined
-    this.isPaused = true
     this.rateNow = 0
     this.hearSpeed()
     if (!this.isStopped) this.deps.input.events.refused(by, BUSY, cmd)
