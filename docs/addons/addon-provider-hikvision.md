@@ -33,7 +33,10 @@ Measured the hard way (D605): an abandoned ffmpeg held 1436 for three hours.
   the first is the bug back again.
 - **A replay that is given up while it opens is ended too** (D1332). `openRtspReplay` takes a `signal`: with a
   `SETUP` on its way it waits for the answer, because only that names the session to `TEARDOWN`. It
-  rejects when the socket is gone. A peer that leaves while it waits in the lane is taken out of it.
+  rejects when the socket is gone. A peer that leaves while it waits in the lane is taken out of it. That takes 4 s at
+  most (`RTSP_GIVE_UP_MS`), and the lane waits a little longer than that.
+- **The stop of the addon ends them all** (`ClipService.dispose`): streams, files and stills, open or still opening,
+  and waits up to the same 4 s for the cameras. The runner is killed after 5 s.
 - **A stream can begin at a position** (`startMs` on the dial, `clip-stream-start.ts`): the `PLAY` says
   `Range: clock=<whole second>`. Never outside the recording, which ends the whole session with a 500. The camera
   goes back to the keyframe before and does not say which: `deliveredMs` over `rowMs` in the line
@@ -148,6 +151,13 @@ the picture INPUT gives them stamps. `-r` alone is applied too late. The option
 exists on an input since ffmpeg 7.1, so an ffmpeg an operator put in place of
 the pinned one has to be at least that. `clip-stream-sound-arrival.spec.ts`
 proves it on the real build.
+
+**Then the sound must not go quiet, or the pictures wait for it.** With stamps on both inputs ffmpeg waits for the one that is behind. So
+what the camera leaves out is written as silence (`clip-sound-line.ts`): between two packets by their RTP timestamps (one tick is one
+sample, checked on the captured replay), and while none comes up to 0.5 s behind the pictures. Never more than 0.2 s past the pictures,
+whatever a timestamp says. A sound track that the camera describes is carried also when nothing of it has come yet; if nothing ever
+does, the clip has silence and `clipInfo.audio` is `true`. `sound` in the line `a clip stream was served` says how much was filled.
+`clip-stream-sound-gaps.spec.ts` runs a stop, a hole, scattered loss and a late start through the real build. An archived file is not filled.
 
 **And measure the output TIMELINE, never the total.** A stream that dumps
 everything at EOF has a perfectly healthy `bytesOut`.

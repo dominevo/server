@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue says that a change of form needs the stamp of its preview
+### Changed
+
+- The API catalogue says that a clip stream can be asked for from a position
 
 ## [0.1.119] - 2026-12-30
 

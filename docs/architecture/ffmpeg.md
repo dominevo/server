@@ -116,11 +116,16 @@ number, not a download that has to succeed.
 
 `DOMINEVO_FFMPEG_PATH=/path/to/ffmpeg` on a node uses that binary and skips both
 the pin and the download. It is for an operator who has a build they want — a
-distro package with a codec we do not ship, a local build with a patch. Two
-consequences worth knowing:
+distro package with a codec we do not ship, a local build with a patch.
+Consequences worth knowing:
 
 - the post-download capability assertion is **skipped** for an override: your
   build is yours to characterise;
+- it must be **ffmpeg 7.1 or newer**: the mux of a clip that a camera streams
+  with sound stamps its pictures with a bitstream filter on an input
+  (`-bsf:v` before `-i`), which older versions refuse. That clip then does not
+  play, and the line `videoclips: a clip stream was refused` carries ffmpeg's
+  own words;
 - nothing else changes — the same argv, the same hardware selection, the same
   logging.
 

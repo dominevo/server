@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Live video over one connection (off by default): a jump in a clip that the camera delivers slowly opens it at that position instead of waiting, also backwards and after the end, where the camera can do it
 - Live video over one connection (off by default): a clip says which speeds and jumps it allows, and a speed over what the camera can deliver plays at the fastest one instead of stopping again and again
 - Live video over one connection (off by default): a clip whose video format has to be checked first is no longer opened twice on the camera, and going on after a pause at a high speed no longer loses pictures
+- Live video over one connection (off by default): a jump in a clip that finds the camera busy no longer closes the clip
 
 ## [0.1.50] - 2026-12-30
 

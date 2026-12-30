@@ -43,7 +43,10 @@ A provider without `startsAnywhere` is waited for, as before. An older one drops
 ## Consequences
 
 - Every way out of a playback gives the camera back: an open that is given up ends its session, or waits for the
-  answer to its `SETUP` to have a session to end. An ask whose peer has left leaves the queue.
+  answer to its `SETUP` to have a session to end. An ask whose peer has left leaves the queue. The stop of the addon
+  is such a way out too, for streams, files and stills, and waits for it for 4 s. Only a process that is killed loses its `TEARDOWN`.
+- A jump that finds the camera taken by somebody else is `refused` with `busy`. The old stream is gone by then, so the
+  clip stands still at its last picture, and a `resume`, a step or another jump dials again.
 - The camera begins at a keyframe up to a few seconds before the second it is asked for and does not say
   which. The moments after a jump may be late by that much, and what is shown is never later than asked.
 - The length of a clip is measured only by a stream from its start.
@@ -53,5 +56,5 @@ A provider without `startsAnywhere` is waited for, as before. An older one drops
 
 ## Enforcement
 
-`clip-jump.spec.ts` counts streams that are open at the same time, `replay-slot-given-back.spec.ts` every way out
-of a playback, `clip-stream-from-a-position.spec.ts` what the camera is asked for.
+`clip-jump.spec.ts` counts streams that are open at the same time, `replay-slot-given-back.spec.ts` and
+`clips-stop.spec.ts` every way out of a playback, `clip-stream-from-a-position.spec.ts` what the camera is asked for.

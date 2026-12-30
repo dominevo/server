@@ -710,7 +710,8 @@ What a command does depends on where the clip comes from, and what it cannot do 
   before the position, with `burst` up to it.
 - **With `seekBack` a jump is dialled where the stream is not** ([D1332](../decisions/adr-1332-a-clip-is-dialled-again-where-a-jump-goes-and-the-stream-there-was-ends-first.md)):
   further than 3 s before what has arrived, behind what is kept, or after the end. The old stream ends at once, of jumps within 200 ms only the last is dialled, and the
-  picture is there after about 1.5 s (`state loading`). `run.atMs` is where the camera was asked to begin; its first picture may be a few seconds older. Refused: `ended source-lost`.
+  picture is there after about 1.5 s (`state loading`). `run.atMs` is where the camera was asked to begin; its first picture may be a few seconds older. When somebody else has the camera by then, the command is `refused` with `busy`
+  and the clip is `paused` at its last picture: a `resume`, a `step` or another jump dials again. Refused for another reason: `ended source-lost`.
 - **A speed over the fastest of `rates`** is answered with the fastest one: a `run` with the `cmd` and the `rate` it really has, also when that is the speed there is already.
 - After `goLive` the clip is gone: a `seek` is then one in the recordings, and refused on a hub without them.
 - While the clip is not open yet, `seek`, `pause`, `resume`, `setRate` and `setAudio` are kept and done then; the others are refused.
