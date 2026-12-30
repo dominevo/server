@@ -164,6 +164,8 @@ export interface ClipStreamRequest {
   /** Where in the clip to begin, in ms. Absent: with the clip. */
   readonly startMs?: number
   readonly sink: ClipStreamSink
+  /** The addon stops: the stream ends now, and its replay with it. */
+  readonly signal?: AbortSignal
 }
 
 export interface ClipStreamProducerDeps {
@@ -341,6 +343,9 @@ class ClipStreamRun {
       // thing a bounded producer must not do.
       this.sever('peer-closed', 'the peer closed the stream')
     })
+    const { signal } = this.request
+    signal?.addEventListener('abort', this.onStop, { once: true })
+    if (signal?.aborted === true) this.onStop()
     // It left while this ask waited for the camera, which is not opened then.
     if (this.answered) return
 
@@ -398,6 +403,8 @@ class ClipStreamRun {
       this.finishInputs(end.kind === 'complete' ? end.deliveredMs : null)
     })
   }
+
+  private readonly onStop = (): void => this.sever('stopped', 'the addon is stopping')
 
   private onVideo(unit: VideoAccessUnit): void {
     if (this.answered) return
@@ -752,6 +759,7 @@ class ClipStreamRun {
   /** The one place `answered` is set — and after it, nothing can sever. */
   private answer(outcome: ClipStreamOutcome): void {
     this.answered = true
+    this.request.signal?.removeEventListener('abort', this.onStop)
     this.disposeGates()
     this.abandon.abort()
     // Also a replay that is still being opened, and one that opens although it

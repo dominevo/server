@@ -24,8 +24,8 @@
  * being written. Refusing B outright would turn every second tap into an
  * error for want of a few hundred milliseconds.
  *
- * So the wait is bounded by {@link REPLAY_LANE_WAIT_MS}, which is the teardown
- * flush bound plus a margin — long enough for a slot that is BEING released,
+ * So the wait is bounded by {@link REPLAY_LANE_WAIT_MS}, which is the bound of
+ * a replay that is given up plus a margin — long enough for a slot that is BEING released,
  * far too short to queue behind a replay that is still playing. A Hikvision
  * replay arrives at 1×, so queueing behind a live one would mean waiting the
  * whole length of somebody else's clip: that is not a lane, it is a hostage.
@@ -41,16 +41,16 @@
  */
 import type { IScopedLogger } from '@dominevo/types'
 
-import { RTSP_TEARDOWN_FLUSH_MS } from './rtsp/rtsp-replay-session.js'
+import { RTSP_GIVE_UP_MS } from './rtsp/rtsp-replay-session.js'
 
 /**
  * How long an ask may wait for a slot that is being released.
  *
- * {@link RTSP_TEARDOWN_FLUSH_MS} plus a second of margin: a holder that is
- * shutting down frees the slot inside its own flush bound, and anything longer
- * than that is a holder that is still playing.
+ * {@link RTSP_GIVE_UP_MS} plus half a second of margin: a holder that is given
+ * up while it opens frees the slot inside that bound, and anything longer than
+ * that is a holder that is still playing.
  */
-export const REPLAY_LANE_WAIT_MS = RTSP_TEARDOWN_FLUSH_MS + 1_000
+export const REPLAY_LANE_WAIT_MS = RTSP_GIVE_UP_MS + 500
 
 /**
  * What a lease was taken for, and whether anybody is WAITING on it.
@@ -122,6 +122,13 @@ export interface ReplayLane {
   ): Promise<ReplayLease>
   /** For a cheap question that must not wait (D54). */
   held(deviceId: number): boolean
+  /**
+   * No ask gets a camera any more, those that wait included. Resolves when
+   * every slot is given back, which is for the holders to do.
+   */
+  stop(): Promise<void>
+  /** The cameras whose slot is held. */
+  heldDevices(): readonly number[]
 }
 
 export interface ReplayLaneDeps {
@@ -140,6 +147,7 @@ interface Holding {
 /** One ask in the queue of a camera. */
 interface Waiter {
   readonly purpose: ReplayPurpose
+  giveUp(): void
   /**
    * Takes the slot for this ask at once, inside the release of the one before
    * it: woken to take it later, it would race with whoever asks in between.
@@ -152,6 +160,15 @@ export function createReplayLane(deps: ReplayLaneDeps): ReplayLane {
   const waitMs = deps.waitMs ?? REPLAY_LANE_WAIT_MS
   const holding = new Map<number, Holding>()
   const queues = new Map<number, readonly Waiter[]>()
+  let isStopped = false
+  let whenIdle: (() => void)[] = []
+
+  const sayIdle = (): void => {
+    if (holding.size > 0) return
+    const told = whenIdle
+    whenIdle = []
+    for (const tell of told) tell()
+  }
 
   const leave = (deviceId: number, waiter: Waiter): void => {
     const rest = (queues.get(deviceId) ?? []).filter((other) => other !== waiter)
@@ -183,7 +200,7 @@ export function createReplayLane(deps: ReplayLaneDeps): ReplayLane {
         if (holding.get(deviceId) !== entry) return
         holding.delete(deviceId)
         const next = queues.get(deviceId)?.[0]
-        if (next === undefined) return
+        if (next === undefined) return sayIdle()
         leave(deviceId, next)
         next.grant()
       },
@@ -216,6 +233,7 @@ export function createReplayLane(deps: ReplayLaneDeps): ReplayLane {
       }
       const waiter: Waiter = {
         purpose,
+        giveUp: () => settle(ABANDONED),
         grant: () => settle(take(deviceId, purpose, yieldNow)),
       }
       const onAbort = (): void => settle(ABANDONED)
@@ -226,9 +244,18 @@ export function createReplayLane(deps: ReplayLaneDeps): ReplayLane {
 
   return {
     held: (deviceId) => holding.has(deviceId),
+    heldDevices: () => [...holding.keys()],
+    stop: () => {
+      isStopped = true
+      for (const waiter of [...queues.values()].flat()) waiter.giveUp()
+      return new Promise((resolve) => {
+        whenIdle = [...whenIdle, resolve]
+        sayIdle()
+      })
+    },
     acquire: async (deviceId, purpose, yieldNow, signal) => {
       const askedAt = now()
-      if (signal?.aborted === true) return ABANDONED
+      if (isStopped || signal?.aborted === true) return ABANDONED
       const current = holding.get(deviceId)
       if (current === undefined) return take(deviceId, purpose, yieldNow ?? null)
       const waiting = waitFor(deviceId, purpose, yieldNow ?? null, signal)

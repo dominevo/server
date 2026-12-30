@@ -115,6 +115,12 @@ export const RTSP_SEGMENT_QUIET_MS = 3_000
  */
 export const RTSP_TEARDOWN_FLUSH_MS = 2_000
 
+/**
+ * How long a replay that is given up may still hold the camera: the answer to
+ * its `SETUP`, which names the session, and then the `TEARDOWN`.
+ */
+export const RTSP_GIVE_UP_MS = 2 * RTSP_TEARDOWN_FLUSH_MS
+
 const GIVEN_UP = 'the replay was given up while it was opened'
 
 export interface RtspReplayTarget {

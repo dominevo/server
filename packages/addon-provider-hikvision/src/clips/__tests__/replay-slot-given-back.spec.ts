@@ -3,17 +3,13 @@
  * (planning#1751). A page that jumps quickly leaves a replay while it is still being opened: that replay
  * played for nobody and held the camera until its own timeout.
  */
-import { createServer, type AddressInfo, type Server, type Socket } from 'node:net'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { IScopedLogger } from '@dominevo/types'
 import type { HikvisionClipRow } from '../clip-catalog.js'
 import { type ClipStreamSink, createClipStreamProducer } from '../clip-stream.js'
 import { createReplayLane } from '../replay-lane.js'
 import { openRtspReplay, type RtspReplaySession } from '../rtsp/rtsp-replay-session.js'
-
-const sdp = readFileSync(join(import.meta.dirname, 'fixtures', 'replay-3833.sdp'), 'utf8')
+import { QuietCamera, type Verb } from './quiet-camera.js'
 
 const logger: IScopedLogger = {
   info: vi.fn(),
@@ -35,75 +31,14 @@ const ROW: HikvisionClipRow = {
   recordTypes: ['motion'],
 }
 
-type Verb = 'DESCRIBE' | 'SETUP' | 'PLAY'
-
-/** Answers as the camera does, except for the verb it is told to keep waiting. */
-class QuietCamera {
-  readonly verbs: string[] = []
-  readonly heads: string[] = []
-  readonly sockets = new Set<Socket>()
-  /** Lets the answer that is held go. */
-  release = (): void => {}
-  private server: Server | null = null
-
-  constructor(private readonly holds: Verb | null) {}
-
-  async listen(): Promise<number> {
-    const server = createServer((socket) => this.serve(socket))
-    this.server = server
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
-    const address: AddressInfo | string | null = server.address()
-    return address === null || typeof address === 'string' ? 0 : address.port
-  }
-
-  async close(): Promise<void> {
-    for (const socket of this.sockets) socket.destroy()
-    await new Promise<void>((done) =>
-      this.server === null ? done() : this.server.close(() => done()),
-    )
-  }
-
-  async sees(verb: string): Promise<void> {
-    await vi.waitFor(() => expect(this.verbs).toContain(verb))
-  }
-
-  private serve(socket: Socket): void {
-    this.sockets.add(socket)
-    socket.on('close', () => this.sockets.delete(socket))
-    socket.on('error', () => {})
-    let buffer = ''
-    socket.on('data', (chunk: Buffer) => {
-      buffer += chunk.toString('latin1')
-      for (let end = buffer.indexOf('\r\n\r\n'); end !== -1; end = buffer.indexOf('\r\n\r\n')) {
-        const head = buffer.slice(0, end)
-        buffer = buffer.slice(end + 4)
-        const verb = head.split(' ')[0] ?? ''
-        this.verbs.push(verb)
-        this.heads.push(head)
-        const answer = (): void => {
-          socket.write(this.answerTo(verb, /CSeq: (\d+)/.exec(head)?.[1] ?? '1'))
-        }
-        if (verb === this.holds) this.release = answer
-        else answer()
-      }
-    })
-  }
-
-  private answerTo(verb: string, cseq: string): string {
-    const ok = `RTSP/1.0 200 OK\r\nCSeq: ${cseq}\r\n`
-    if (verb === 'DESCRIBE') return `${ok}Content-Length: ${String(sdp.length)}\r\n\r\n${sdp}`
-    return `${ok}Session: 77;timeout=60\r\n\r\n`
-  }
-}
-
 let camera: QuietCamera | null = null
 afterEach(async () => {
   await camera?.close()
   camera = null
 })
 
-const start = async (holds: Verb | null) => {
-  const made = new QuietCamera(holds)
+const start = async (holds: Verb | null, isSlowToClose = false) => {
+  const made = new QuietCamera(holds, isSlowToClose)
   camera = made
   const port = await made.listen()
   const abort = new AbortController()
@@ -218,6 +153,20 @@ describe('a peer that leaves while the replay is opened', () => {
 })
 
 describe('the asks that wait for a camera', () => {
+  it('wait as long as the slowest replay that is given up needs', async () => {
+    const lane = createReplayLane({ logger })
+    const first = await lane.acquire(1, 'stream')
+    const { camera: made, abort, outcome } = await start('SETUP', true)
+    void outcome.then(() => (first.kind === 'held' ? first.release() : undefined))
+    await made.sees('SETUP')
+    abort.abort()
+    const next = lane.acquire(1, 'stream')
+    await new Promise((resolve) => setTimeout(resolve, 1_700))
+    made.release()
+    expect((await next).kind).toBe('held')
+    expect(made.verbs.at(-1)).toBe('TEARDOWN')
+  }, 10_000)
+
   it('one that is given up never gets it, and the next one does not wait for it', async () => {
     const lane = createReplayLane({ logger, waitMs: 5_000 })
     const first = await lane.acquire(1, 'stream')

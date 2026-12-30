@@ -60,7 +60,7 @@ import {
   type ReplayLane,
   type ReplayPurpose,
 } from './replay-lane.js'
-import type { openRtspReplay } from './rtsp/rtsp-replay-session.js'
+import { type openRtspReplay, RTSP_GIVE_UP_MS } from './rtsp/rtsp-replay-session.js'
 
 /**
  * The archived track a camera's catalog is read on.
@@ -134,7 +134,11 @@ export interface ClipService {
   readonly mediaHandler: (req: IncomingMessage, res: ServerResponse) => Promise<void>
   readonly streamHandler: (req: IncomingMessage, res: ServerResponse) => Promise<void>
   readonly thumbHandler: (req: IncomingMessage, res: ServerResponse) => Promise<void>
-  disposeClipStreamDial(): Promise<void>
+  /**
+   * Ends every replay that is open, whoever it is for, and waits until the
+   * cameras are free, for {@link RTSP_GIVE_UP_MS} at most. None is opened after it.
+   */
+  dispose(): Promise<void>
 }
 
 export function createClipService(deps: ClipServiceDeps): ClipService {
@@ -159,6 +163,7 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
       logger,
       ...(deps.replayWaitMs !== undefined ? { waitMs: deps.replayWaitMs } : {}),
     })
+  const stopping = new AbortController()
   const producer = createClipStreamProducer({
     logger,
     resolveFfmpeg: deps.resolveFfmpeg,
@@ -253,6 +258,7 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
         audio: target.audio,
         ...(target.startMs === undefined ? {} : { startMs: target.startMs }),
         sink,
+        signal: stopping.signal,
       })
     } finally {
       lease.release()
@@ -333,6 +339,7 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
           {
             logger,
             store,
+            signal: stopping.signal,
             resolveFfmpeg: deps.resolveFfmpeg,
             ...(deps.openReplay !== undefined ? { openReplay: deps.openReplay } : {}),
             ...(deps.spawnMux !== undefined ? { spawnMux: deps.spawnMux } : {}),
@@ -477,7 +484,7 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
         { camera: cameraFor(camera), row },
         {
           logger,
-          signal: evict.signal,
+          signal: AbortSignal.any([evict.signal, stopping.signal]),
           ...(deps.openReplay !== undefined ? { openReplay: deps.openReplay } : {}),
         },
       )
@@ -789,6 +796,20 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
       readCached: (deviceId, clipKey) => thumbs.read(deviceId, clipKey),
       mint: mintStill,
     }),
-    disposeClipStreamDial: () => dial.dispose(),
+    dispose: async () => {
+      stopping.abort()
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const late = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, RTSP_GIVE_UP_MS)
+      })
+      await Promise.all([dial.dispose(), Promise.race([lane.stop(), late])])
+      clearTimeout(timer)
+      for (const deviceId of lane.heldDevices()) {
+        logger.warn('videoclips: stopped while a replay still held the camera', {
+          tags: { deviceId },
+          meta: { branch: 'stop-replay-open', waitedMs: RTSP_GIVE_UP_MS },
+        })
+      }
+    },
   }
 }

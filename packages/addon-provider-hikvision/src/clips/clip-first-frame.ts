@@ -107,7 +107,9 @@ export async function fetchFirstFrame(
   const want = deps.accessUnits ?? FIRST_FRAME_ACCESS_UNITS
   const timeoutMs = deps.timeoutMs ?? FIRST_FRAME_TIMEOUT_MS
   const startedAt = Date.now()
-  if (deps.signal?.aborted === true) {
+  /** Somebody else wants the slot. Asked again after every wait. */
+  const isWanted = (): boolean => deps.signal?.aborted === true
+  if (isWanted()) {
     return { kind: 'refused', code: 'yielded', detail: 'the slot was wanted before the open' }
   }
 
@@ -133,9 +135,16 @@ export async function fetchFirstFrame(
           if (units.length >= want) enough?.()
         },
       },
-      { logger: deps.logger, deviceId: input.camera.deviceId },
+      {
+        logger: deps.logger,
+        deviceId: input.camera.deviceId,
+        ...(deps.signal === undefined ? {} : { signal: deps.signal }),
+      },
     )
   } catch (err: unknown) {
+    if (isWanted()) {
+      return { kind: 'refused', code: 'yielded', detail: 'the slot was wanted during the open' }
+    }
     // The replay logged its own branch. A `SETUP … 500` here is the camera's
     // one playback slot, never a statement about the clip (D605).
     return {
@@ -151,6 +160,7 @@ export async function fetchFirstFrame(
     enough?.()
   }
   deps.signal?.addEventListener('abort', onAbort, { once: true })
+  if (isWanted()) onAbort()
   let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
     timer = null
     enough?.()

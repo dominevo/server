@@ -79,6 +79,8 @@ export interface ClipFileDeps {
   readonly spawnMux?: (args: readonly string[]) => ChildProcess
   readonly openReplay?: typeof openRtspReplay
   readonly maxFetchBytes?: number
+  /** The addon stops: the fetch is given up, and its replay ended. */
+  readonly signal?: AbortSignal
 }
 
 /**
@@ -167,7 +169,11 @@ export async function prepareClipFile(
             }
           : {}),
       },
-      { logger: deps.logger, deviceId: input.camera.deviceId },
+      {
+        logger: deps.logger,
+        deviceId: input.camera.deviceId,
+        ...(deps.signal === undefined ? {} : { signal: deps.signal }),
+      },
     )
   } catch (err: unknown) {
     return {
@@ -186,6 +192,10 @@ export async function prepareClipFile(
   await session.close()
   if (end.kind === 'failed') {
     return { kind: 'refused', code: 'camera-refused', detail: end.detail }
+  }
+  if (end.kind === 'closed') {
+    // Half a clip is not archived as one.
+    return { kind: 'refused', code: 'fetch-failed', detail: 'the fetch was given up' }
   }
   const rowMs = input.row.endMs - input.row.startMs
   const deliveredMs = end.kind === 'complete' ? end.deliveredMs : null

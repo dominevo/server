@@ -418,8 +418,9 @@ export class HikvisionProviderAddon extends BaseDeviceProvider {
 
   protected override async onShutdown(): Promise<void> {
     // The clip stream dial listener (D597) is a loopback port this runner
-    // owns; a respawn must not leave it bound.
-    await this.clipService?.disposeClipStreamDial().catch(() => {
+    // owns; a respawn must not leave it bound. And a camera whose replay lost
+    // its TEARDOWN serves no other one until it gives up by itself.
+    await this.clipService?.dispose().catch(() => {
       /* best-effort */
     })
     await super.onShutdown()
