@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-export-onvif",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "ExportOnvif — Dominevo addon.",
   "keywords": [
     "dominevo",
@@ -48,7 +48,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.200"
+      "server": ">=0.1.255"
     }
   },
   "files": [

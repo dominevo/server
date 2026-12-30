@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.118] - 2026-12-30
+
 ### Changed
 
 - The API catalogue says that a camera's talk session belongs to one talker at a time

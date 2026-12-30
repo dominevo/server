@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.49] - 2026-12-30
+
 ### Added
 
 - Live video over one connection (off by default) can talk through a camera, also from the live view inside a notification; one person talks at a time

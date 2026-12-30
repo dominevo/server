@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.185] - 2026-12-30
+
 ### Added
 
 - A camera's speaker has one talker at a time, whichever way the voice comes in

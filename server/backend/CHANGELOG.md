@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.255] - 2026-12-30
+
 ### Added
 
 - The live view inside a notification can use the live video connection, for its one camera, and ends with its link
