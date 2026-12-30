@@ -631,7 +631,7 @@ runs the same actions on both hosts.
 - **A hub that has it** says `recorded` in `welcome.features`. A page that does not find it there asks for no recording: the hub is
   older, which is not a camera without recordings (`opened.recorded: false`).
 - **The web player** (`packages/ui-library/src/media-player`) sends these commands through `LiveSession.timeline` and tells what is
-  shown in `onTimeline`. After a pause and at a change of speed it sends the hub back to the picture on the screen, because the
+  shown in `onTimeline`. After a pause, with a step under way and at a change of speed it sends the hub back to the picture on the screen, because the
   hub is up to 2 s further ([D1329](../decisions/adr-1329-a-recording-in-the-live-player-is-a-command-on-the-same-stream-and-has-a-playhead-of-its-own.md)).
 - **One stream id, live or recorded.** `open` with `start: recorded` reads the list of qualities and nothing else of the
   camera: it neither dials nor wakes it. `seek`, `scrubStart` and `scrubCommit` take a live stream to the recordings,
@@ -642,8 +642,11 @@ runs the same actions on both hosts.
   up to that position follow with the flag `burst` (decode, do not show). Nothing of an older run leaves after the word of a new one.
 - **Answers.** A `seek` or a `scrubTo` that is overtaken gets none. A command may carry a number of the page, `cmd`: the `run`,
   `gap`, `ended` or `refused` that answers it repeats it. A `run` that nobody asked for (a better quality, a restart of the camera)
-  has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A command that is refused always gets its `refused`, and the
-  stream goes on. No footage within two minutes: `gap`, with where it goes on. At the end, after its last picture, `ended recording-end`; the stream
+  has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A command that is refused and not
+  overtaken gets its `refused`, and the stream goes on; a `scrubTo` that cannot be read gets one per drag, and none once a picture was shown.
+  A `state` is told only when it changes: a `goLive` on pictures that never stopped may have no answer at all. The numbers may come out of order: a
+  `resume` or a `setRate` that waited for the picture of a later `seek` brings its `run` after it, and when that fails it is refused as `setRate`.
+  On the way back to live `setProfile` is refused with `command-unsupported`. No footage within two minutes: `gap`, with where it goes on. At the end, after its last picture, `ended recording-end`; the stream
   stays, and `seek` or `goLive` go on with it until the page sends `close`.
 - **A drag** shows one picture per position, with the flag `still`, from `low`; the newest position wins, one in 33 ms goes to the reader,
   and at most two are on their way unconfirmed. A drag that has shown nothing and cannot read a position is refused once.
