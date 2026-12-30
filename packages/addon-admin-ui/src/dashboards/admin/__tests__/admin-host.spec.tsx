@@ -52,16 +52,13 @@ describe('the host of the admin UI', () => {
     expect(result.current.words.nameless).not.toBe(nameless)
   })
 
-  it('says since when the hub is there or away, once it saw it change', () => {
-    vi.spyOn(Date, 'now').mockReturnValue(5_000)
-    const { result } = renderHook(() => ({
-      host: useDashboardHost(),
-      connected: useHubConnected(),
-    }))
-    expect(result.current.connected).toBe(true)
+  it('says when the hub goes away and when it is back', () => {
+    const { result } = renderHook(() => useHubConnected())
+    expect(result.current).toBe(true)
     act(() => reportSdkConnectionState('disconnected'))
-    expect(result.current.connected).toBe(false)
-    expect(result.current.host.connection.since()).toBe(5_000)
+    expect(result.current).toBe(false)
+    act(() => reportSdkConnectionState('connected'))
+    expect(result.current).toBe(true)
   })
 
   it('shows nothing of one person to the next', async () => {

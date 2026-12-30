@@ -31,11 +31,6 @@ type TilesInput = Parameters<Client['deviceTiles']['getTiles']['query']>[0]
 /** The language the hub is asked to answer in. */
 export type DashboardLanguage = NonNullable<TilesInput['locale']>
 
-export interface DashboardConnection extends HubConnection {
-  /** Epoch ms of the last change of `isConnected` the app noticed; `null` = it saw none. */
-  readonly since: () => number | null
-}
-
 /** Whether the person is looking at the dashboards. */
 export interface DashboardAttention {
   readonly isSeen: () => boolean
@@ -56,7 +51,7 @@ export interface DashboardWords {
 export interface DashboardHost {
   /** Called by each reader when it draws: signing in again replaces the client. */
   readonly useHub: () => DashboardHubReads
-  readonly connection: DashboardConnection
+  readonly connection: HubConnection
   readonly attention: DashboardAttention
   /** The signed-in person; absent when nobody is. What is read is kept under it. */
   readonly personId: string | undefined

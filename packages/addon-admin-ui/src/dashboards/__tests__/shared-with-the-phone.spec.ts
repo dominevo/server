@@ -61,10 +61,10 @@ function reachedFrom(entries: readonly string[]): readonly string[] {
   return [...reached]
 }
 
-/** Every source of a folder; the specs are in their own. */
+/** Every source of a folder and of the folders in it; the specs are in their own. */
 const sourcesOf = (folder: string): readonly string[] =>
-  readdirSync(join(ROOT, folder))
-    .filter((name) => /\.tsx?$/.test(name))
+  readdirSync(join(ROOT, folder), { recursive: true, encoding: 'utf8' })
+    .filter((name) => /\.tsx?$/.test(name) && !name.includes('__'))
     .map((name) => join(ROOT, folder, name))
 
 /** What fills the host for the admin UI, and what is not of the dashboards at all. */
@@ -89,6 +89,15 @@ describe('the model and the data layer of the dashboards', () => {
       return [...outside, ...foreignIn(file, readFileSync(path, 'utf8'))]
     })
     expect(found).toEqual([])
+  })
+
+  it.each([
+    'admin/page-connection.ts',
+    '../lib/connection-health.ts',
+  ])('counts as the admin UI: %s', (file) => expect(isOfTheAdminUi(file)).toBe(true))
+
+  it('does not count its own files as the admin UI', () => {
+    expect([...MODEL, ...DATA].filter((path) => isOfTheAdminUi(relative(ROOT, path)))).toEqual([])
   })
 
   it.each([
