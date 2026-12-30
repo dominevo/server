@@ -132,6 +132,8 @@ export interface FakeScreen {
   /** The browser draws the picture at this media time (default: where the playhead is). */
   readonly draw: (seconds?: number) => void
   readonly source: () => FakeMediaSource
+  /** The browser is on its way to where the playhead was put, or arrived. */
+  readonly seeks: (isSeeking: boolean) => void
   readonly choice: MediaSourceChoice
 }
 
@@ -161,6 +163,8 @@ export function fakeScreen(
   let given: unknown = null
   let mine: FakeMediaSource | null = null
   let playhead = 0
+  let isPaused = false
+  let isSeeking = false
   let waiting: readonly VideoFrameRequestCallback[] = []
   Object.defineProperties(video, {
     currentTime: {
@@ -181,8 +185,20 @@ export function fakeScreen(
         queueMicrotask(() => source?.open())
       },
     },
-    paused: { get: () => false },
-    play: { value: async () => undefined },
+    paused: { get: () => isPaused },
+    seeking: { get: () => isSeeking },
+    play: {
+      configurable: true,
+      writable: true,
+      value: async () => {
+        isPaused = false
+      },
+    },
+    pause: {
+      value: () => {
+        isPaused = true
+      },
+    },
     load: { value: () => undefined },
     requestVideoFrameCallback: {
       value: (callback: VideoFrameRequestCallback) => {
@@ -204,6 +220,10 @@ export function fakeScreen(
   return {
     video,
     source,
+    seeks: (value) => {
+      isSeeking = value
+      if (!value) video.dispatchEvent(new Event('seeked'))
+    },
     draw: (seconds) => {
       playhead = seconds ?? playhead
       const told = waiting

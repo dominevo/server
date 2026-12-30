@@ -10,7 +10,7 @@ export const JUMP_LAG_S = 1.5
 export const CATCH_UP_RATE = 1.08
 /** What stays behind the playhead: enough for a browser that decodes a little late. */
 export const KEEP_BEHIND_S = 10
-const TRIM_OVER_S = 20
+export const TRIM_OVER_S = 20
 
 export interface PlayRange {
   readonly start: number

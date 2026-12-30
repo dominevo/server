@@ -12,8 +12,15 @@ import type { MediaSourceChoice } from './media-source'
 import type { PictureMoment } from './sound-sink'
 import { type StandingPicture, StallWatch } from './stalls'
 import { PictureHold } from './picture-hold'
-import { steer } from './steering'
-import { type PicturePart, SinkTimeline } from './timeline'
+import { type Joins, RecordedPlayhead } from './recorded-playhead'
+import { KEEP_BEHIND_S, steer, TRIM_OVER_S } from './steering'
+import {
+  type PictureOrigin,
+  type PicturePart,
+  type PlacedPicture,
+  type RecordedRole,
+  SinkTimeline,
+} from './timeline'
 import { watchPictures } from './watch-pictures'
 
 const TICK_MS = 250
@@ -33,6 +40,10 @@ export interface LivePicture {
   /** When the camera took it, epoch ms. */
   readonly capturedAtMs: number | null
   readonly payload: Uint8Array
+  /** Of a recording: it stands, and nothing plays from it. */
+  readonly still?: boolean
+  /** Of a recording: the playhead goes there. */
+  readonly isTarget?: boolean
 }
 
 export interface PictureFeed {
@@ -43,6 +54,8 @@ export interface PictureFeed {
   picture(picture: LivePicture): void
   /** Its source starts again: from a keyframe, with a burst. */
   restarts(): void
+  /** Pictures of a recording follow, from a keyframe. What is on the screen stays until its target. */
+  records(joins: Joins): void
   close(): void
 }
 
@@ -53,6 +66,8 @@ export interface LiveSinkEvents {
   stalled(feed: number, standing: StandingPicture): void
   /** Nothing more can be shown. `codec`: what the decoder broke on, `null` when it was not that. */
   failed(detail: string, codec: string | null): void
+  /** Each picture that is drawn, but those nobody was meant to see. */
+  drawn?(picture: PictureOrigin): void
 }
 
 interface FeedState {
@@ -66,6 +81,10 @@ interface FeedState {
   /** The first picture that no newer one waits behind was here. */
   isCaughtUp: boolean
   wasShown: boolean
+  /** Its pictures are of a recording. */
+  recorded: Joins | null
+  /** Back from a recording: its last picture stays until the live ones have caught up. */
+  isReturning: boolean
 }
 
 export class LiveSink {
@@ -88,6 +107,11 @@ export class LiveSink {
   private hasFailed = false
   private tickedAt: number
   private capturedAtMs: number | null = null
+  /** While a recording is shown, or about to be. It takes the place of the steering. */
+  private recording: RecordedPlayhead | null = null
+  private recordedPart: PicturePart | null = null
+  private isRecordingPlaying = false
+  private lookAgain: ReturnType<typeof setTimeout> | null = null
   private isClosed = false
 
   constructor(
@@ -105,6 +129,11 @@ export class LiveSink {
     const { signal } = this.listeners
     this.source.addEventListener('sourceopen', () => this.queue.pump(), { signal })
     video.addEventListener('error', () => this.videoFailed(video.error?.code ?? 0), { signal })
+    for (const event of ['seeked', 'waiting']) {
+      video.addEventListener(event, () => (this.recording === null ? null : this.follow()), {
+        signal,
+      })
+    }
     this.takeBack = giveSource(this.source, video)
     this.stopWatching = watchPictures(video, (mediaSeconds) => this.onScreen(mediaSeconds))
     this.tick = setInterval(() => this.onTick(), TICK_MS)
@@ -122,6 +151,8 @@ export class LiveSink {
       collected: [],
       isCaughtUp: false,
       wasShown: false,
+      recorded: null,
+      isReturning: false,
     }
     this.feeds = [...this.feeds, state]
     return {
@@ -139,7 +170,18 @@ export class LiveSink {
         state.needsKeyframe = true
         state.isCaughtUp = false
         state.collected = []
-        if (state === this.active) this.isSettled = false
+        state.recorded = null
+        if (state !== this.active) return
+        this.isSettled = false
+        state.isReturning = this.recording !== null
+      },
+      records: (joins) => {
+        state.part = { feed: state.id }
+        state.needsKeyframe = true
+        state.isCaughtUp = false
+        state.collected = []
+        state.recorded = joins
+        state.isReturning = false
       },
       close: () => {
         this.feeds = this.feeds.filter((feed) => feed !== state)
@@ -170,9 +212,12 @@ export class LiveSink {
    */
   get moment(): PictureMoment | null {
     const { video } = this
-    if (this.isClosed || !this.isSettled || video.seeking) return null
+    const isKnown = this.isSettled || this.recording?.isAtRecording === true
+    if (this.isClosed || !isKnown || video.seeking) return null
     const shown = this.timeline.timeAt(video.currentTime)
-    return shown === null ? null : { ...shown, rate: video.playbackRate }
+    if (shown === null) return null
+    const { playbackRate: rate } = video
+    return this.recording === null ? { ...shown, rate } : { ...shown, rate, isRecorded: true }
   }
 
   /**
@@ -181,7 +226,20 @@ export class LiveSink {
    */
   waitsForSound(ms: number | null): void {
     if (ms === null) return this.hold.letGo()
-    if (this.isSettled) this.hold.moreBy(ms, this.bufferMs / 1000)
+    if (this.isSettled && this.recording === null) this.hold.moreBy(ms, this.bufferMs / 1000)
+  }
+
+  /** The pictures of a recording move, or the one that is shown stands. */
+  plays(isPlaying: boolean): void {
+    this.isRecordingPlaying = isPlaying
+    this.recording?.plays(isPlaying)
+    if (this.recording !== null) this.follow()
+  }
+
+  /** The recording has no picture after those that are here. */
+  recordingEnds(): void {
+    this.recording?.ends()
+    if (this.recording !== null) this.follow()
   }
 
   /** What stands between now and the picture is known: do not count it as a stall. */
@@ -192,7 +250,7 @@ export class LiveSink {
   /** The page is back: go to the newest picture. */
   resume(): void {
     this.excuseStall()
-    this.play()
+    if (this.recording === null) this.play()
     this.follow()
   }
 
@@ -200,6 +258,7 @@ export class LiveSink {
     if (this.isClosed) return
     this.isClosed = true
     clearInterval(this.tick)
+    if (this.lookAgain !== null) clearTimeout(this.lookAgain)
     this.listeners.abort()
     this.stopWatching()
     this.queue.close()
@@ -212,8 +271,9 @@ export class LiveSink {
     if (feed.needsKeyframe && !picture.keyframe) return
     const opensFeed = feed.needsKeyframe
     feed.needsKeyframe = false
-    if (!opensFeed && !picture.burst) feed.isCaughtUp = true
-    if (feed === this.active || this.active === null) {
+    // Behind the picture that was asked for in a recording there may be none.
+    if ((!opensFeed || feed.recorded !== null) && !picture.burst) feed.isCaughtUp = true
+    if ((feed === this.active && !feed.isReturning) || this.active === null) {
       this.active = feed
       return this.append(feed, [picture])
     }
@@ -231,7 +291,9 @@ export class LiveSink {
   private takeOver(feed: FeedState): void {
     this.active = feed
     this.isSettled = false
-    this.takeoverAt = this.timeline.nextMs / 1000
+    feed.isReturning = false
+    if (feed.recorded === null) this.recording = null
+    this.takeoverAt = feed.recorded === null ? this.timeline.nextMs / 1000 : null
     const pictures = feed.collected
     feed.collected = []
     this.append(feed, pictures)
@@ -241,11 +303,7 @@ export class LiveSink {
     const segments = pictures.flatMap((picture): Segment[] => {
       const config = this.configBefore(feed, picture)
       if (config === 'unusable') return []
-      const { startMs, durationMs } = this.timeline.place({
-        part: feed.part,
-        timeMs: picture.timeMs,
-        capturedAtMs: picture.capturedAtMs,
-      })
+      const { startMs, durationMs } = this.placeOf(feed, picture)
       this.fragments += 1
       const { keyframe, payload } = picture
       const sample = { atMs: startMs, durationMs, keyframe, payload }
@@ -253,6 +311,29 @@ export class LiveSink {
       return config === null ? [fragment] : [config, fragment]
     })
     this.queue.push(...segments)
+  }
+
+  private placeOf({ part, recorded }: FeedState, picture: LivePicture): PlacedPicture {
+    const { timeMs, capturedAtMs, isTarget = false } = picture
+    if (recorded === null) return this.timeline.place({ part, timeMs, capturedAtMs })
+    if (this.recordedPart !== part) this.beginsRecording(part)
+    const role = roleOf(picture)
+    const placed = this.timeline.place({ part, timeMs, capturedAtMs, role })
+    if (isTarget) {
+      // Not at its edge, where the browser may show the one before it.
+      const atS = (placed.startMs + Math.min(10, placed.durationMs / 2)) / 1000
+      this.recording?.goesTo({ atS, joins: recorded })
+    }
+    return placed
+  }
+
+  private beginsRecording(part: PicturePart): void {
+    this.recordedPart = part
+    this.takeoverAt = null
+    this.timeline.leavesHole()
+    this.recording ??= new RecordedPlayhead()
+    this.recording.plays(this.isRecordingPlaying)
+    this.recording.begins()
   }
 
   private configBefore(feed: FeedState, { keyframe }: LivePicture): Segment | 'unusable' | null {
@@ -269,9 +350,13 @@ export class LiveSink {
   private onScreen(mediaSeconds: number): void {
     const origin = this.timeline.originAt(mediaSeconds)
     this.stalls.shown(this.now())
-    if (origin === null) return
+    if (origin === null || origin.role === 'burst') return
     this.capturedAtMs = origin.capturedAtMs
-    if (this.takeoverAt !== null && origin.part.feed === this.active?.id) this.takeoverAt = null
+    const { takeoverAt } = this
+    // The feed may be the one that showed the recording before.
+    const isTaken = takeoverAt !== null && mediaSeconds + 0.0015 >= takeoverAt
+    if (isTaken && origin.part.feed === this.active?.id) this.takeoverAt = null
+    this.events.drawn?.(origin)
     const feed = this.feeds.find(({ id }) => id === origin.part.feed)
     if (feed === undefined || feed.wasShown) return
     feed.wasShown = true
@@ -281,6 +366,7 @@ export class LiveSink {
 
   private follow(): void {
     if (this.isClosed || this.hasFailed) return
+    if (this.recording !== null) return this.followRecording(this.recording)
     const { video } = this
     const { ranges, isIdle } = this.queue
     const phase = this.phase(isIdle)
@@ -295,6 +381,22 @@ export class LiveSink {
     if (video.playbackRate !== rate) video.playbackRate = rate
     if (trimBefore !== null) this.queue.trimBefore(trimBefore)
     if (video.paused) this.play()
+  }
+
+  private followRecording(recording: RecordedPlayhead): void {
+    const { video, queue } = this
+    const { ranges } = queue
+    const at = video.currentTime
+    const input = { at, ranges, isSeeking: video.seeking, now: this.now() }
+    const { seekTo, runs, againInMs } = recording.step(input)
+    if (this.lookAgain !== null) clearTimeout(this.lookAgain)
+    this.lookAgain = againInMs === null ? null : setTimeout(() => this.follow(), againInMs)
+    if (video.playbackRate !== 1) video.playbackRate = 1
+    if (runs === false && !video.paused) video.pause()
+    if (seekTo !== null) video.currentTime = seekTo
+    else if (runs !== false && video.paused) this.play()
+    const first = ranges[0]?.start ?? at
+    if (seekTo === null && at - first > TRIM_OVER_S) queue.trimBefore(at - KEEP_BEHIND_S)
   }
 
   private heldRate(rate: number): number {
@@ -314,7 +416,8 @@ export class LiveSink {
     this.tickedAt = this.now()
     this.follow()
     if (this.hasFailed) return
-    if (document.hidden || hasSlept) return this.excuseStall()
+    const mayStand = this.recording !== null && !this.recording.shouldMove
+    if (document.hidden || hasSlept || mayStand) return this.excuseStall()
     const standing = this.stalls.check(this.now(), this.timeline.intervalMs)
     if (standing !== null && this.active !== null) this.events.stalled(this.active.id, standing)
   }
@@ -336,4 +439,9 @@ export class LiveSink {
     this.queue.close()
     this.events.failed(detail, codec)
   }
+}
+
+const roleOf = ({ still, burst }: LivePicture): RecordedRole => {
+  if (still === true) return 'still'
+  return burst ? 'burst' : 'play'
 }

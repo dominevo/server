@@ -38,6 +38,8 @@ export interface PictureMoment {
   /** On the timeline of the stream, between two pictures as well. */
   readonly timeMs: number
   readonly rate: number
+  /** Of a recording: it may be sent anywhere, or go at a speed that has no sound. */
+  readonly isRecorded?: boolean
 }
 
 /** Why the sound of a stream cannot be played: another element would not either. */
@@ -69,6 +71,7 @@ export class SoundSink {
   private startedAt = 0
   /** What plays was made for this one. */
   private startedOn: PicturePart | null = null
+  private isOfRecording = false
   private hasBegun = false
   private measuredAt = 0
   private restartCount = 0
@@ -213,6 +216,9 @@ export class SoundSink {
     this.measures(moment)
     const wantedMs = timeMs - this.delay.behindMs
     const due = this.frames.dueAt(part, wantedMs)
+    // What plays belongs to another place, and nothing says that sound of this one comes.
+    const isElsewhere = due === null && this.startedOn !== part
+    if (isElsewhere && (moment.isRecorded === true || this.isOfRecording)) return this.stopsWithIt()
     if (due !== null && due.series !== this.run.series) return this.changes(moment, wantedMs)
     this.steer(moment, wantedMs, due !== null)
     this.run.trim()
@@ -261,7 +267,7 @@ export class SoundSink {
     this.startAt(moment, wantedMs)
   }
 
-  private startAt({ part }: PictureMoment, wantedMs: number): void {
+  private startAt({ part, isRecorded }: PictureMoment, wantedMs: number): void {
     const due = this.frames.dueAt(part, wantedMs)
     if (due === null) return
     const leadMs = this.lead.forStart(this.leadLeftMs(part, wantedMs))
@@ -270,6 +276,7 @@ export class SoundSink {
     if (this.run.series !== null) this.reopen()
     this.startedAt = this.now()
     this.startedOn = part
+    this.isOfRecording = isRecorded === true
     this.hasBegun = false
     this.run.start(first)
     for (const frame of this.frames.from(first)) this.run.add(frame)

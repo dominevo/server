@@ -11,6 +11,16 @@ const FIRST_MS = 50
 /** A longer silence is not made up for: the last picture stays on the screen meanwhile. */
 const LONGEST_MS = 200
 const REMEMBERED = 1_500
+/** Before the pictures of another recorded position: the playhead stops there, and is sent over it. */
+const HOLE_MS = 1_000
+/** Of a picture that stands: long enough to be found, and nothing follows it. */
+const STILL_MS = 100
+
+/**
+ * What a recorded picture is for. `burst`: only so that the ones after it can be decoded; it takes no
+ * time, and nobody is meant to see it. `still`: to stand. `play`: its times are exact.
+ */
+export type RecordedRole = 'burst' | 'still' | 'play'
 
 export interface PlacedPicture {
   /** Media time. */
@@ -32,6 +42,8 @@ export interface PictureOrigin {
   readonly timeMs: number
   /** When the camera took it, epoch ms. `null`: not known. */
   readonly capturedAtMs: number | null
+  /** Of a recording only. */
+  readonly role?: RecordedRole
 }
 
 interface PlacedOrigin {
@@ -51,9 +63,7 @@ export class SinkTimeline {
     const { feed } = origin.part
     const passed = this.feed === feed ? timeMs - this.newestMs : this.usualMs
     // A camera of two pictures a second has long intervals, not silences.
-    const durationMs = Math.round(
-      Math.max(1, Math.min(passed, Math.max(LONGEST_MS, 2 * this.usualMs))),
-    )
+    const durationMs = lengthOf(origin.role, passed, Math.max(LONGEST_MS, 2 * this.usualMs))
     if (this.feed === feed) this.usualMs += (Math.min(passed, 2_000) - this.usualMs) / 8
     this.feed = feed
     this.newestMs = timeMs
@@ -62,6 +72,12 @@ export class SinkTimeline {
     this.origins.push({ startMs, origin })
     if (this.origins.length > 2 * REMEMBERED) this.origins = this.origins.slice(-REMEMBERED)
     return { startMs, durationMs }
+  }
+
+  /** What follows does not follow what is here. */
+  leavesHole(): void {
+    this.endMs += HOLE_MS
+    this.feed = null
   }
 
   /** The media time at which the next picture goes. */
@@ -92,4 +108,11 @@ export class SinkTimeline {
     const ms = mediaSeconds * 1000 + 1
     return this.origins.findLast(({ startMs }) => startMs <= ms)
   }
+}
+
+function lengthOf(role: RecordedRole | undefined, passedMs: number, longestMs: number): number {
+  if (role === 'burst') return 1
+  if (role === 'still') return STILL_MS
+  // The hub begins another run for every hole in a recording.
+  return Math.round(Math.max(1, role === 'play' ? passedMs : Math.min(passedMs, longestMs)))
 }

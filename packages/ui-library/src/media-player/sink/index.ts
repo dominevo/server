@@ -1,5 +1,6 @@
 export { type LivePicture, LiveSink, type LiveSinkEvents, type PictureFeed } from './live-sink'
 export { type PictureMoment, type SoundLimit, SoundSink, type SoundSinkEvents } from './sound-sink'
-export type { PicturePart } from './timeline'
+export type { Joins } from './recorded-playhead'
+export type { PictureOrigin, PicturePart } from './timeline'
 export { DecoderAnswers, findMediaSource, type MediaSourceChoice } from './media-source'
 export type { StandingPicture } from './stalls'
