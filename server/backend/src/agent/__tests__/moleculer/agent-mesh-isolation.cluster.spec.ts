@@ -145,6 +145,9 @@ describe('D848 — enrolled agents talk to the hub only (real TLS cluster)', () 
   const hubTelemetry: SystemEvent[] = []
   const peerTelemetry = new Map<string, SystemEvent[]>()
   const consoleLines: string[] = []
+  /** What the hub wrote to the transport, and whom it greeted: named when §3 times out. */
+  const hubWire: WireCount = new Map()
+  const hubGreeted: string[] = []
 
   beforeAll(async () => {
     for (const method of ['log', 'info', 'warn', 'error'] as const) {
@@ -166,7 +169,10 @@ describe('D848 — enrolled agents talk to the hub only (real TLS cluster)', () 
       tcpPort: await freePort(),
       tlsPort: hubTlsPort,
       meshTls: { caCertPem: ca.certPem, certPem: hubLeaf.certPem, keyPem: hubLeaf.keyPem },
-      middlewares: [createMeshAccessMiddleware({ ownNodeId: 'hub', gate: hubGate })],
+      middlewares: [
+        createMeshAccessMiddleware({ ownNodeId: 'hub', gate: hubGate }),
+        wireCounter(hubWire),
+      ],
     })
     hub.createService(
       createHubService({
@@ -186,6 +192,7 @@ describe('D848 — enrolled agents talk to the hub only (real TLS cluster)', () 
         payload !== null && typeof payload === 'object' ? Reflect.get(payload, 'node') : null
       const id: unknown = node !== null && typeof node === 'object' ? Reflect.get(node, 'id') : null
       if (typeof id === 'string' && id !== 'hub') {
+        hubGreeted.push(id)
         hubBus.emit(testEvent('test.hub-connect', { to: id }))
       }
     })
@@ -248,7 +255,15 @@ describe('D848 — enrolled agents talk to the hub only (real TLS cluster)', () 
     '§3: the hub event sent at connect time is delivered at once - nothing is held for a join',
     async () => {
       for (const a of agents) {
-        await until(() => a.hubConnectEvents.length > 0, `${a.id} connect-time event`)
+        await until(() => a.hubConnectEvents.length > 0, `${a.id} connect-time event`).catch(
+          (err: unknown) => {
+            const sent = [...hubWire].map(([k, n]) => `${k} x${n}`).join(', ')
+            throw new Error(
+              `${String(err)}\nhub greeted: ${hubGreeted.join(', ')}\nhub wrote: ${sent}\n` +
+                `agent logs:\n${a.logs.join('\n')}\nconsole:\n${consoleLines.slice(-40).join('\n')}`,
+            )
+          },
+        )
         // A broadcast: an agent also hears the one the hub sent when the other connected.
         expect(a.hubConnectEvents.map((e) => e.data['to'])).toContain(a.id)
         expect(
