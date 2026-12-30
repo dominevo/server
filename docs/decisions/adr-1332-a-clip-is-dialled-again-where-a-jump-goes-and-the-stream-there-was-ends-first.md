@@ -44,9 +44,11 @@ A provider without `startsAnywhere` is waited for, as before. An older one drops
 
 - Every way out of a playback gives the camera back: an open that is given up ends its session, or waits for the
   answer to its `SETUP` to have a session to end. An ask whose peer has left leaves the queue. The stop of the addon
-  is such a way out too, for streams, files and stills, and waits for it for 4 s. Only a process that is killed loses its `TEARDOWN`.
+  is such a way out too, for streams, files and stills, and waits for it for 2.5 s: a runner is killed after 3 s when the whole hub
+  or agent stops. Only a process that is killed before that, or a `SETUP` that is not answered in 2 s, loses its `TEARDOWN`.
 - A jump that finds the camera taken by somebody else is `refused` with `busy`. The old stream is gone by then, so the
-  clip stands still at its last picture, and a `resume`, a step or another jump dials again.
+  clip stands still at its last picture, and a `resume`, a step or another jump dials again. That is no pause: the next jump
+  plays by itself, unless a person had paused.
 - The camera begins at a keyframe up to a few seconds before the second it is asked for and does not say
   which. The moments after a jump may be late by that much, and what is shown is never later than asked.
 - The length of a clip is measured only by a stream from its start.
