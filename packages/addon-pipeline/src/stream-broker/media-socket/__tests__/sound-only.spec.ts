@@ -1,6 +1,10 @@
 /**
  * A stream without pictures (`open` with `pictures: false`, planning#1756, D1335): sound from now, no
  * picture, no quality steps, talk on it, and paced by what the carrier confirmed, never by the page.
+ *
+ * Disarm (each was run): `pictures: false` sent down the path of a view -> 11 rows; the waiting sound
+ * not trimmed -> "a slow reader"; no floor on `heardAtMs` -> "no backlog"; `release` not called ->
+ * "the last stream closes".
  */
 import { decodeAudioConfig, type PageMessage } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -127,6 +131,8 @@ describe.each([
   it('has no backlog: what was heard before the stream opened is not sent', async () => {
     rig.sounds.held.push(frame(performance.now() - 2_000, 77))
     const client = await listening()
+    // A source hands over what it held when it is first listened to: heard before, it is not sent.
+    rig.sounds.gives(frame(performance.now() - 2_000, 88))
     await hears(client, 1)
     expect(framesOf(client).map(({ payload }) => payload[0])).toEqual([0])
   })
