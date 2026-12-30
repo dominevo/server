@@ -49,8 +49,11 @@ afterEach(async () => {
 
 const DEVICE = 1436
 
-const serve = async (holds: Verb | null): Promise<{ service: ClipService; made: QuietCamera }> => {
-  const made = new QuietCamera(holds)
+const serve = async (
+  holds: Verb | null,
+  isSlowToClose = false,
+): Promise<{ service: ClipService; made: QuietCamera }> => {
+  const made = new QuietCamera(holds, isSlowToClose)
   camera = made
   const port = await made.listen()
   // A documented test boundary, as in `clip-service-replay-lane.spec.ts`: this path never calls it.
@@ -111,6 +114,21 @@ describe('the stop of the clips', () => {
     made.release()
     await stopped
     expect(made.verbs).toEqual(['DESCRIBE', 'SETUP', 'TEARDOWN'])
+    await asked
+  })
+
+  it('is done before the hub kills the runner, with a camera as slow as it is waited for', async () => {
+    const { service, made } = await serve('SETUP', true)
+    const asked = service.streamHandler(ask('.mp4'), answer())
+    await made.sees('SETUP')
+    const startedAt = performance.now()
+    const stopped = service.dispose()
+    await new Promise((resolve) => setTimeout(resolve, 1_700))
+    made.release()
+    await stopped
+    // A hub that stops as a whole gives its runners 3 s.
+    expect(performance.now() - startedAt).toBeLessThan(2_800)
+    await vi.waitFor(() => expect(made.verbs.at(-1)).toBe('TEARDOWN'))
     await asked
   })
 

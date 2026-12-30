@@ -60,7 +60,7 @@ import {
   type ReplayLane,
   type ReplayPurpose,
 } from './replay-lane.js'
-import { type openRtspReplay, RTSP_GIVE_UP_MS } from './rtsp/rtsp-replay-session.js'
+import { type openRtspReplay, RTSP_TEARDOWN_FLUSH_MS } from './rtsp/rtsp-replay-session.js'
 
 /**
  * The archived track a camera's catalog is read on.
@@ -136,10 +136,17 @@ export interface ClipService {
   readonly thumbHandler: (req: IncomingMessage, res: ServerResponse) => Promise<void>
   /**
    * Ends every replay that is open, whoever it is for, and waits until the
-   * cameras are free, for {@link RTSP_GIVE_UP_MS} at most. None is opened after it.
+   * cameras are free, for {@link CLIPS_STOP_MS} at most. None is opened after it.
    */
   dispose(): Promise<void>
 }
+
+/**
+ * How long the stop waits for the cameras. A runner has 3 s when its whole hub or agent stops, and 5 s when it
+ * stops alone. Every `TEARDOWN` is on its way after {@link RTSP_TEARDOWN_FLUSH_MS}, the longest wait for the
+ * answer that names a session; what a camera still does after that needs no process of ours.
+ */
+const CLIPS_STOP_MS = RTSP_TEARDOWN_FLUSH_MS + 500
 
 export function createClipService(deps: ClipServiceDeps): ClipService {
   const now = deps.now ?? (() => Date.now())
@@ -800,14 +807,14 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
       stopping.abort()
       let timer: ReturnType<typeof setTimeout> | undefined
       const late = new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, RTSP_GIVE_UP_MS)
+        timer = setTimeout(resolve, CLIPS_STOP_MS)
       })
       await Promise.all([dial.dispose(), Promise.race([lane.stop(), late])])
       clearTimeout(timer)
       for (const deviceId of lane.heldDevices()) {
         logger.warn('videoclips: stopped while a replay still held the camera', {
           tags: { deviceId },
-          meta: { branch: 'stop-replay-open', waitedMs: RTSP_GIVE_UP_MS },
+          meta: { branch: 'stop-replay-open', waitedMs: CLIPS_STOP_MS },
         })
       }
     },
