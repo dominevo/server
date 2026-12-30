@@ -204,6 +204,7 @@ describe('classifyMutation', () => {
         [
           'personalDeviceApp.sendSelfTestCall',
           'personalDeviceSelf.answerCall',
+          'personalDeviceSelf.callPass',
           'personalDeviceSelf.declineCall',
           'personalDeviceSelf.setWalkieDnd',
           'personalDeviceSelf.walkieRelease',

@@ -56,6 +56,10 @@ a new press replaces a test call, when the addon stops, and when an answered cal
 reaches its end: ten minutes after the last pass, never more than sixty minutes
 after the answer. At its start the addon ends every grant.
 
+The pass is asked in two ways, the `call-live` route (device credential) and
+`personalDeviceSelf.callPass` (the signed-in person), through the same steps and
+under the same ref.
+
 ## Consequences
 
 The list is state the hub did not have: a pass cannot survive a hub restart, and

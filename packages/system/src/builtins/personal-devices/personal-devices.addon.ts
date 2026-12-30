@@ -35,7 +35,13 @@ import {
   retiredBucketRecordKinds,
   retiredKindPorts,
 } from './retired/retired-bucket-purge.js'
-import { createLeftGrantsSweep, serveCallPasses } from './call/call-live-wiring.js'
+import {
+  buildCallPassMethod,
+  type CallPassHubDeps,
+  callPassPorts,
+  createLeftGrantsSweep,
+  serveCallPasses,
+} from './call/call-live-wiring.js'
 import { CallPushSender, relayCallTransports } from './call/call-push-sender.js'
 import { WidgetReloadSender } from './widgets/widget-reload-sender.js'
 import { serverCatalogLookup } from './call/server-catalog-lookup.js'
@@ -281,6 +287,13 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       walkieRelease: (input) => walkie.service.release(input),
       setWalkieDnd: (input) => walkie.service.setDnd(input),
       ...buildCallReplies(push, calls),
+      ...buildCallPassMethod({
+        logger: this.ctx.logger,
+        calls,
+        ports: callPassPorts(this.callPassHub()),
+        isOwnInstallation: (deviceId, installationId, caller) =>
+          push.isOwnInstallation(deviceId, installationId, caller),
+      }),
     }
     const doorbellCall = buildDoorbellCallProvider({
       logger: this.ctx.logger,
@@ -434,10 +447,12 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       )
       return
     }
-    await serveCallPasses({
-      plane,
-      logger: this.ctx.logger,
-      calls,
+    await serveCallPasses({ plane, logger: this.ctx.logger, calls, ...this.callPassHub() })
+  }
+
+  /** What a pass of a call asks the hub, on the route and on `callPass` alike. */
+  private callPassHub(): CallPassHubDeps {
+    return {
       getDevice: (deviceId) => this.ctx.api.deviceManager.getDevice.query({ deviceId }),
       usersWhoSeeDevice: async (deviceId, userIds) =>
         (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
@@ -445,7 +460,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       publicBase: async () =>
         (await this.ctx.api.localNetwork.getAddresses.query()).roles.publicEndpoint.resolved,
       mint: (input) => this.ctx.api.liveViewLink.mint.mutate(input),
-    })
+    }
   }
 
   private buildWatchPairing(store: WatchPairingStore, hubId: PushHubId): WatchPairingService {

@@ -13,7 +13,8 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
 
 /**
  * `personal-device-self` — the few calls a personal device makes about ITSELF with its own device
- * credential (planning#1305): the walkie-talkie and the answer or decline of a ring. A credential
+ * credential (planning#1305): the walkie-talkie and the answer or decline of a ring. The pass of a
+ * ring (`callPass`) is the one method a device credential does not get: it has `call-live` for it. A credential
  * is granted a capability whole, so these live apart from `personal-device-app` (registration,
  * adoption, push, pairing): a phone's or a watch's credential holds this cap and nothing of that
  * one. Every method names a `deviceId`; a call from a device credential is refused
@@ -37,6 +38,36 @@ export const PersonalDeviceCallReplyResultSchema = z.object({
   known: z.boolean(),
 })
 export type PersonalDeviceCallReplyResult = z.infer<typeof PersonalDeviceCallReplyResultSchema>
+
+/** Why the pass of a doorbell call was not given. */
+export const PersonalDeviceCallPassRefusalSchema = z.enum([
+  /** Not this installation's device, or the call is not (or no longer) its to open. */
+  'unknown',
+  'no-access',
+  'camera-gone',
+  'camera-disabled',
+  /** A precondition could not be read, or the pass could not be minted: ask again. */
+  'unavailable',
+])
+export type PersonalDeviceCallPassRefusal = z.infer<typeof PersonalDeviceCallPassRefusalSchema>
+
+/** The pass of one doorbell call (D1336), as `GET call-live/<callId>` answers it. */
+export const PersonalDeviceCallPassResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('ok'),
+    /** The camera of the call. */
+    deviceId: z.number().int().positive(),
+    talk: z.boolean(),
+    /** A live-view token of that camera; it ends with the call. */
+    token: z.string(),
+    /** Epoch ms. */
+    expiresAt: z.number().int(),
+    /** The hub's public endpoint, when it has one. */
+    hubBase: z.string().optional(),
+  }),
+  z.object({ status: z.literal('refused'), reason: PersonalDeviceCallPassRefusalSchema }),
+])
+export type PersonalDeviceCallPassResult = z.infer<typeof PersonalDeviceCallPassResultSchema>
 
 export const personalDeviceSelfCapability = {
   name: 'personal-device-self',
@@ -88,6 +119,18 @@ export const personalDeviceSelfCapability = {
     }),
     /** This phone declined a ring; the ring ends when every phone declined. */
     declineCall: method(PersonalDeviceCallReplyInputSchema, PersonalDeviceCallReplyResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      access: 'create',
+      caller: 'required',
+    }),
+    /**
+     * The live view of a ringing or answered call, for the signed-in app: a home reached over plain
+     * http cannot use the device credential. Never answers the call. Only a person who signed in
+     * themselves is served.
+     */
+    callPass: method(PersonalDeviceCallReplyInputSchema, PersonalDeviceCallPassResultSchema, {
       role: 'baseline',
       auth: 'protected',
       kind: 'mutation',

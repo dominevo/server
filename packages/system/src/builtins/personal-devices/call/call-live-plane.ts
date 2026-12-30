@@ -14,13 +14,13 @@
  * cannot be read: the address the phone asked on works already.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { dataPlaneCallerOf, type DataPlaneHandler, type IScopedLogger } from '@dominevo/types'
 import {
-  dataPlaneCallerOf,
-  type DataPlaneHandler,
-  type IScopedLogger,
-  type LiveViewMintInput,
-  type LiveViewMintResult,
-} from '@dominevo/types'
+  type CallPassIssuePorts,
+  errorMessage,
+  issueCallPass,
+  logCallPassRefusal,
+} from './call-pass-issue.js'
 import type { DoorbellCallService } from './doorbell-call-service.js'
 
 export const CALL_LIVE_PREFIX = 'call-live'
@@ -28,15 +28,9 @@ export const CALL_LIVE_PREFIX = 'call-live'
 const MAX_CALL_ID = 128
 const MAX_BODY_BYTES = 1024
 
-export interface CallLivePorts {
+export interface CallLivePorts extends CallPassIssuePorts {
   /** The user the personal device belongs to NOW; throws when it cannot be read. */
   ownerOf(phoneDeviceId: number): Promise<string | null>
-  camera(cameraId: number): Promise<'ok' | 'camera-gone' | 'camera-disabled'>
-  canView(userId: string, isAdmin: boolean, cameraId: number): Promise<boolean>
-  /** The public endpoint, or null when the hub has none now. */
-  publicBase(): Promise<string | null>
-  /** `live-view-link.mint`. */
-  mint(input: LiveViewMintInput): Promise<LiveViewMintResult>
 }
 
 export interface CallLiveDeps {
@@ -83,24 +77,8 @@ function callIdOf(url: string | undefined): string | null {
   return callId
 }
 
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
-}
-
 export function createCallLiveHandler(deps: CallLiveDeps): DataPlaneHandler {
   const { logger, calls, ports } = deps
-  /** Left out rather than refused: the phone already reached the hub on some address. */
-  const publicBase = async (phoneId: number, callId: string): Promise<string | null> => {
-    try {
-      return await ports.publicBase()
-    } catch (err: unknown) {
-      logger.warn('call pass: the public endpoint could not be read, left out', {
-        tags: { deviceId: phoneId },
-        meta: { callId, error: errorMessage(err) },
-      })
-      return null
-    }
-  }
   return async (req, res) => {
     try {
       const method = req.method
@@ -115,18 +93,12 @@ export function createCallLiveHandler(deps: CallLiveDeps): DataPlaneHandler {
       const phoneId = caller.deviceBinding
       const callId = callIdOf(req.url)
       const refuse = (status: number, reason: string, detail?: Record<string, unknown>): void => {
-        logger.info('call pass refused', {
-          tags: { deviceId: phoneId },
-          meta: { reason, callId, ...detail },
-        })
+        logCallPassRefusal(logger, phoneId, callId, reason, detail)
         answerJson(res, status, { reason })
       }
       /** One outside answer for every refusal of the call itself. */
       const unknown = (why: string): void => {
-        logger.info('call pass refused', {
-          tags: { deviceId: phoneId },
-          meta: { reason: why, callId },
-        })
+        logCallPassRefusal(logger, phoneId, callId, why)
         answerJson(res, 404, { reason: 'unknown' })
       }
       if (callId === null) return unknown('no-call-id')
@@ -143,59 +115,20 @@ export function createCallLiveHandler(deps: CallLiveDeps): DataPlaneHandler {
       }
       if (method === 'POST' && !(await saysAnswered(req))) return refuse(400, 'bad-request')
 
-      const standing = calls.standingOf(phoneId, callId)
-      if (standing.kind === 'refused') return unknown(standing.reason)
-      const { cameraId } = standing
-
-      let camera: Awaited<ReturnType<CallLivePorts['camera']>>
-      let mayView: boolean
-      try {
-        camera = await ports.camera(cameraId)
-        mayView = await ports.canView(caller.userId, caller.isAdmin, cameraId)
-      } catch (err: unknown) {
-        return refuse(503, 'unavailable', { cameraId, error: errorMessage(err) })
-      }
-      if (camera !== 'ok') return refuse(409, camera, { cameraId })
-      if (!mayView) return refuse(403, 'no-access', { cameraId })
-      // Only a phone that may view the camera takes the call from the others.
-      if (method === 'POST' && !(await calls.answerForPass(phoneId, callId)).known) {
-        return unknown('not-answerable')
-      }
-      const base = await publicBase(phoneId, callId)
-
-      const ref = calls.grantFor(phoneId, callId)
-      if (ref === null) return unknown('over-meanwhile')
-      let minted: LiveViewMintResult
-      try {
-        minted = await ports.mint({
-          cameraDeviceId: cameraId,
-          subjectUserId: caller.userId,
-          talk: true,
-          grantRef: ref,
-          holderDeviceId: phoneId,
-        })
-      } catch (err: unknown) {
-        await calls.releaseGrant(phoneId, callId, ref)
-        return refuse(503, 'mint-failed', { cameraId, error: errorMessage(err) })
-      }
-      if (minted.status === 'refused') {
-        const over = calls.standingOf(phoneId, callId).kind === 'refused'
-        await calls.releaseGrant(phoneId, callId, ref)
-        if (over) return unknown('over-meanwhile')
-        return refuse(minted.reason === 'no-access' ? 403 : 503, minted.reason, { cameraId })
-      }
-      if (!(await calls.passGiven(phoneId, callId, ref))) return unknown('over-meanwhile')
-      logger.info('call pass given', {
-        tags: { deviceId: phoneId },
-        meta: { callId, cameraId, expiresAt: minted.expiresAt },
+      const issued = await issueCallPass(deps, {
+        phoneId,
+        callId,
+        userId: caller.userId,
+        isAdmin: caller.isAdmin,
+        ...(method === 'POST'
+          ? { take: async () => (await calls.answerForPass(phoneId, callId)).known }
+          : {}),
       })
-      answerJson(res, 200, {
-        deviceId: cameraId,
-        talk: minted.talk,
-        token: minted.token,
-        expiresAt: minted.expiresAt,
-        ...(base === null ? {} : { hubBase: base }),
-      })
+      if (issued.kind === 'unknown') return answerJson(res, 404, { reason: 'unknown' })
+      if (issued.kind === 'refused') {
+        return answerJson(res, issued.status, { reason: issued.reason })
+      }
+      answerJson(res, 200, { ...issued.pass })
     } catch (err: unknown) {
       logger.warn('call pass failed', { meta: { error: errorMessage(err) } })
       if (!res.headersSent) answerJson(res, 500, { reason: 'failed' })

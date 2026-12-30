@@ -2146,9 +2146,9 @@ never takes the token itself. The answer carries `callsOnly: true` and the devic
 (`personal-device.push-platform-mismatch`).
 
 Such a registration is NOT a `dominevo-app` target. An alert or test push is refused
-(`refused: calls-only`), a widget reload is `dropped: calls-only`, a walkie wake is skipped and
+(`refused: calls-only`, before the test rate limit counts it), a widget reload is `dropped: calls-only`, a walkie wake is skipped and
 logged `calls-only`. `personalDeviceApp.listMine` and the doorbell list's candidates say
-`callsOnly: true`.
+`callsOnly: true`, and the doorbell's device page names them above the list.
 
 The ring and its cancel leave through the same relay send as an iPhone's, in the order they were
 asked for. The hub sends each once; the relay's answers are named drops (`calls-only`,
@@ -6835,6 +6835,16 @@ An answered call keeps its own record: it ends ten minutes after the last pass, 
 the answer at the latest, on hang-up and when the addon stops. It does not keep a new press from
 ringing. What ends the grants, and what an ended grant closes, is in D1336.
 
+The signed-in app asks for the same pass with `personalDeviceSelf.callPass`
+(`{deviceId, installationId, callId}`): a home reached over plain http cannot use the device
+credential. It runs the route's steps (`call/call-pass-issue.ts`), so the rules and the grant are
+one per (call, phone), and it never answers the call. It answers `{status: 'ok', deviceId, talk,
+token, expiresAt, hubBase?}` or `{status: 'refused', reason}` with `unknown` (also for a device or
+installation that is not the caller's), `no-access`, `camera-gone`, `camera-disabled` or
+`unavailable` (a read or the mint failed: ask again). Only a person who signed in themselves is
+served: a device credential, a share link, a token and an addon are refused. The method is not in
+the assistant's tools and not in the public MCP catalogue.
+
 `personalDeviceApp.updatePush` takes `liveProtocol` (`hub` or `webrtc`; absent leaves the stored
 choice, and any other value reads `webrtc`) and answers the stored value. `live/<dlv>` adds
 `live=hub` to `embedUrl` when the CALLING device's record says `hub`; when that cannot be read the
@@ -6847,9 +6857,9 @@ named **walkie** (the cap name `intercom` is the cameras'). Contract: the `walki
 `personal-device-self` and `packages/types/src/walkie/walkie-protocol.ts`.
 
 `personal-device-self` holds only what a device does about ITSELF: the walkie, `setWalkieDnd`,
-`answerCall` and `declineCall`. A device credential (phone or watch) is granted that cap and never
+`answerCall`, `declineCall` and `callPass` (the last one for the signed-in person only). A device credential (phone or watch) is granted that cap and never
 `personal-device-app` (register, adopt, unregister, push, pairing); a credential is granted a cap
-whole, which is why the six methods are a cap of their own. Every call names a `deviceId`, and
+whole, which is why these methods are a cap of their own. Every call names a `deviceId`, and
 `assertOwnInstallation` refuses a credential naming any device but its own
 (`personal-device.not-this-device`), even one its owner holds.
 

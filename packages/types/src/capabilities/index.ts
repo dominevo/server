@@ -4970,6 +4970,10 @@ export {
 export {
   type IPersonalDeviceSelfProvider,
   PersonalDeviceCallIdSchema,
+  type PersonalDeviceCallPassRefusal,
+  PersonalDeviceCallPassRefusalSchema,
+  type PersonalDeviceCallPassResult,
+  PersonalDeviceCallPassResultSchema,
   type PersonalDeviceCallReplyInput,
   PersonalDeviceCallReplyInputSchema,
   type PersonalDeviceCallReplyResult,

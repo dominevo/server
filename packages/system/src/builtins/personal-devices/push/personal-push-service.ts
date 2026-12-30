@@ -527,6 +527,20 @@ export class PersonalPushService {
     return 'owner'
   }
 
+  /**
+   * Whether the phone is the caller's and runs as this installation, as a value: the question of
+   * `callPass`, which answers one refusal for either. Throws when it cannot be read.
+   */
+  async isOwnInstallation(
+    deviceId: number,
+    installationId: string,
+    caller: CapCaller,
+  ): Promise<boolean> {
+    const device = this.ports.device(deviceId)
+    if (device === null || device.installationId !== installationId) return false
+    return (await this.ports.ownerOf(deviceId)) === caller.userId
+  }
+
   /** Spend one slot of the self test rate limit: the SAME bucket as `sendSelfTest`. */
   admitSelfTest(deviceId: number, caller: CapCaller): SelfTestGate {
     const admission = this.selfTests.admit(caller.userId, deviceId, this.ports.now())

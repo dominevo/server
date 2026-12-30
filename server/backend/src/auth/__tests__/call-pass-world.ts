@@ -21,6 +21,7 @@ import {
 import { onTestFinished, vi } from 'vitest'
 import { z } from 'zod'
 import { createCallLiveHandler } from '../../../../../packages/system/src/builtins/personal-devices/call/call-live-plane.js'
+import type { CallPassIssuePorts } from '../../../../../packages/system/src/builtins/personal-devices/call/call-pass-issue.js'
 import { DoorbellCallService } from '../../../../../packages/system/src/builtins/personal-devices/call/doorbell-call-service.js'
 import { DOORBELL_CALL_ENGLISH } from '../../../../../packages/system/src/builtins/personal-devices/call/doorbell-call-texts.js'
 import { callerHeadersOf } from '../../api/data-plane/caller-headers.js'
@@ -101,10 +102,12 @@ export async function callPassWorld() {
     listUsers: async () =>
       people.map((p) => ({ id: p.id, username: p.id, isAdmin: p.isAdmin, scopes: [...p.scopes] })),
   })
+  const owners = new Map(PHONES.map((p) => [p.deviceId, p.userId]))
   const lookup: DeviceScopeLookup = {
     getAncestors: () => [],
     getType: () => 'camera',
     getLocation: () => null,
+    getOwner: (id) => owners.get(id) ?? null,
   }
 
   const auth = new AuthService(
@@ -181,7 +184,6 @@ export async function callPassWorld() {
 
   const timers: Timer[] = []
   const pushes: { phone: number; operation: string }[] = []
-  const owners = new Map(PHONES.map((p) => [p.deviceId, p.userId]))
   const list = {
     entries: [
       { recipient: `device:${ALICE_PHONE}`, mode: 'call' as const },
@@ -235,6 +237,38 @@ export async function callPassWorld() {
     mint: 'ok' as 'ok' | 'throws' | 'refuses' | 'answer-lost',
   }
   const minted: string[] = []
+  /** What the route and the method read alike, past the question of whose phone asks. */
+  const passPorts: CallPassIssuePorts = {
+    camera: async () => state.camera,
+    canView: async (userId, _isAdmin, cameraId) => {
+      const scopes = people.find((p) => p.id === userId)?.scopes ?? []
+      // The camera grant of the older rows, or an item of a person's grants row.
+      return (
+        scopes === SEES_CAMERA ||
+        scopes.some(
+          (scope) =>
+            scope.type === 'grants' &&
+            scope.items.some((item) => item.kind === 'device' && item.deviceId === cameraId),
+        )
+      )
+    },
+    publicBase: async () => {
+      if (state.baseFails) throw new Error('no network list yet')
+      return state.base
+    },
+    mint: async (input: LiveViewMintInput) => {
+      if (state.mint === 'throws') throw new Error('the hub did not answer')
+      if (state.mint === 'refuses') return { status: 'refused', reason: 'mint-failed' }
+      if (state.mint === 'answer-lost') {
+        await link.mint(stamped(input))
+        throw new Error('the answer was lost')
+      }
+      const result = await link.mint(stamped(input))
+      if (result.status === 'ok') minted.push(result.token)
+      await gate.minted
+      return result
+    },
+  }
   const handler = createCallLiveHandler({
     logger,
     calls,
@@ -243,24 +277,7 @@ export async function callPassWorld() {
         if (state.ownerFails) throw new Error('registry busy')
         return owners.get(deviceId) ?? null
       },
-      camera: async () => state.camera,
-      canView: async (userId) => people.find((p) => p.id === userId)?.scopes === SEES_CAMERA,
-      publicBase: async () => {
-        if (state.baseFails) throw new Error('no network list yet')
-        return state.base
-      },
-      mint: async (input: LiveViewMintInput) => {
-        if (state.mint === 'throws') throw new Error('the hub did not answer')
-        if (state.mint === 'refuses') return { status: 'refused', reason: 'mint-failed' }
-        if (state.mint === 'answer-lost') {
-          await link.mint(stamped(input))
-          throw new Error('the answer was lost')
-        }
-        const result = await link.mint(stamped(input))
-        if (result.status === 'ok') minted.push(result.token)
-        await gate.minted
-        return result
-      },
+      ...passPorts,
     },
   })
   const plane = createServer((req, res) => void handler(req, res))
@@ -408,6 +425,7 @@ export async function callPassWorld() {
     pushes,
     link,
     calls,
+    passPorts,
     tokens,
     connections,
     verifier,
