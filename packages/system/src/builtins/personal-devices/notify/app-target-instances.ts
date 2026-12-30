@@ -3,7 +3,9 @@ import {
   type IntegrationInstance,
   type IScopedLogger,
   NOTIFICATION_OUTPUT_CAP,
+  TARGET_LATE_MEDIA_KEY,
   TARGET_OWNER_KEY,
+  type TargetLateMedia,
   scopeInstancesToCaller,
 } from '@dominevo/types'
 import { DOMINEVO_APP_KIND, appTargetId, deviceIdOfAppTarget, logoOf } from './app-target-kind.js'
@@ -21,6 +23,8 @@ export interface AppTargetInstancePorts {
   device(deviceId: number): Promise<{
     readonly name: string
     readonly ownerUserId: string | null
+    /** What the phone's app does with media still being made (`push/late-media.ts`); absent = it waits. */
+    readonly lateMedia?: TargetLateMedia
   } | null>
   /** One test push to the device behind a target. */
   test(deviceId: number): Promise<{ readonly success: boolean; readonly error?: string }>
@@ -51,7 +55,10 @@ export function buildAppTargetInstances(
         kind: DOMINEVO_APP_KIND,
         // Derived from the push registration: nothing to edit, and the registration owns its end.
         allows: { edit: false, delete: false },
-        formValues: device.ownerUserId === null ? {} : { [TARGET_OWNER_KEY]: device.ownerUserId },
+        formValues: {
+          ...(device.ownerUserId === null ? {} : { [TARGET_OWNER_KEY]: device.ownerUserId }),
+          ...(device.lateMedia === undefined ? {} : { [TARGET_LATE_MEDIA_KEY]: device.lateMedia }),
+        },
       }
     } catch (err: unknown) {
       ports.logger.warn('dominevo-app target skipped: the device could not be read', {

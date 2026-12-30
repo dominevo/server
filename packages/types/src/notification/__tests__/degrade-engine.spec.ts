@@ -865,3 +865,29 @@ describe('live-grant attachment', () => {
     ])
   })
 })
+
+// ── a body that is still being made (planning#1754) ─────
+describe('a pending attachment', () => {
+  const attachments = [
+    { mediaType: 'image' as const, artifactId: `art_${'s'.repeat(22)}` },
+    { mediaType: 'gif' as const, artifactId: `art_${'g'.repeat(22)}`, pending: true as const },
+  ]
+
+  it.each(['url', 'bytes', 'both'] as const)('is left out of a %s target', (mode) => {
+    const out = prepareNotification(
+      caps({ attachments: { mediaTypes: ['image', 'gif'], mode, max: 4 } }),
+      note({ attachments }),
+    )
+    expect(out.attachments.map((a) => a.mediaType)).toEqual(['image'])
+    expect(out.renderedAs.dropped).toContain('attachment:pending')
+  })
+
+  it('goes on, marked, to a sender whose phones ask for it again', () => {
+    const out = prepareNotification(
+      caps({ attachments: { mediaTypes: ['image', 'gif'], mode: 'url', max: 4 } }),
+      note({ attachments }),
+      { takesPending: true },
+    )
+    expect(out.attachments.map((a) => a.pending)).toEqual([undefined, true])
+  })
+})

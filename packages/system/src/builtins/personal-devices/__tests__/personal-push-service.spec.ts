@@ -662,6 +662,35 @@ describe('media on every app push (planning#1285)', () => {
   })
 })
 
+describe('a GIF still being made', () => {
+  it('is not in a push to a phone whose app would not ask for it again', async () => {
+    const world = await setup()
+    await world.service.registerPush(registerInput())
+    await world.service.send(DEVICE, {
+      body: 'Rang',
+      format: 'text',
+      priority: 3,
+      attachments: [
+        { mediaType: 'image', artifactId: `art_${'s'.repeat(22)}` },
+        { mediaType: 'gif', artifactId: `art_${'g'.repeat(22)}`, pending: true },
+      ],
+    })
+    const request = world.relay.send.mock.calls[0]?.[0]
+    expect(openEnvelope(String(request?.payload.e), key.privateKey).att).toEqual([
+      `IMAGE:artifact:art_${'s'.repeat(22)}`,
+    ])
+  })
+
+  it('is left out for a registered Android phone, and an unregistered one says nothing', async () => {
+    const world = await setup()
+    expect(await world.service.lateMediaOf(DEVICE)).toBeUndefined()
+    await world.service.registerPush(registerInput())
+    expect(await world.service.lateMediaOf(DEVICE)).toBeUndefined()
+    await world.store.patch(DEVICE, { platform: 'android' })
+    expect(await world.service.lateMediaOf(DEVICE)).toBe('left-out')
+  })
+})
+
 describe('revoking', () => {
   let world: World
   beforeEach(async () => {

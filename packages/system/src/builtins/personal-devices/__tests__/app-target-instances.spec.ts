@@ -9,6 +9,8 @@ import {
   makeInMemoryRecords,
   type InstanceApi,
   type IIntegrationInstancesProvider,
+  targetLateMediaOf,
+  type TargetLateMedia,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { buildAppTargetInstances } from '../notify/app-target-instances.js'
@@ -37,13 +39,19 @@ const BODY = {
   updatedAt: 1,
 }
 
+interface AppDevice {
+  readonly name: string
+  readonly ownerUserId: string | null
+  readonly lateMedia?: TargetLateMedia
+}
+
 async function setup() {
   const memory = makeInMemoryRecords('provider-personal-devices', {
     now: () => 1_800_000_000_000,
   })
   await memory.records.declare(personalDevicePushRecordKinds)
   const store = PushRegistrationStore.of(memory.records)
-  const devices = new Map<number, { name: string; ownerUserId: string | null }>([
+  const devices = new Map<number, AppDevice>([
     [31, { name: "Alice's phone", ownerUserId: 'alice' }],
     [32, { name: "Bob's tablet", ownerUserId: 'bob' }],
   ])
@@ -75,6 +83,18 @@ describe('dominevo-app instances', () => {
       configured: true,
       formValues: { ownerUserId: 'alice' },
     })
+  })
+
+  it('says what the phone does with a file still being made, and nothing when it waits', async () => {
+    const { store, provider, devices } = await setup()
+    await store.put(31, BODY)
+    await store.put(32, { ...BODY, installationId: 'i-2' })
+    devices.set(31, { name: 'Phone', ownerUserId: 'alice', lateMedia: 'left-out' })
+    const read = await provider.listInstances({ caller: admin })
+    expect(read.map((i) => [i.id, targetLateMediaOf({ formValues: i.formValues ?? {} })])).toEqual([
+      [appTargetId(31), 'left-out'],
+      [appTargetId(32), undefined],
+    ])
   })
 
   it("a user does not see another user's phone; an admin sees both", async () => {

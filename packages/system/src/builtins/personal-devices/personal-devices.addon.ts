@@ -298,7 +298,13 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       registrations: async () => (await pushStore.list()).map((row) => row.deviceId),
       device: async (deviceId) => {
         const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
-        return info === null ? null : { name: info.name, ownerUserId: info.ownerUserId ?? null }
+        if (info === null) return null
+        const lateMedia = await push.lateMediaOf(deviceId)
+        return {
+          name: info.name,
+          ownerUserId: info.ownerUserId ?? null,
+          ...(lateMedia === undefined ? {} : { lateMedia }),
+        }
       },
       test: async (deviceId) => {
         const result = sendResultOf(await push.send(deviceId, APP_TARGET_TEST_NOTIFICATION))

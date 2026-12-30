@@ -269,9 +269,18 @@ function attPrefix(mediaType: AttachmentMediaType): string {
   return mediaType.toUpperCase().replace('-', '_')
 }
 
+/** The media whose body a phone can ask for again: it gets `<TYPE>_PENDING:artifact:<id>` meanwhile. */
+const PENDING_TYPES: ReadonlySet<AttachmentMediaType> = new Set(['gif', 'image'])
+
 function attachmentsOf(notification: CanonicalNotification): string[] {
   const items: string[] = []
   for (const attachment of notification.attachments ?? []) {
+    if (attachment.pending === true) {
+      if (attachment.artifactId === undefined || !PENDING_TYPES.has(attachment.mediaType)) continue
+      const type = `${attPrefix(attachment.mediaType)}_PENDING`
+      items.push(`${type}:${artifactPushRef(attachment.artifactId)}`)
+      continue
+    }
     // A hub artifact travels as `<TYPE>:artifact:<id>`: an opaque id the phone resolves with its
     // own credential, never a path (planning#1404).
     if (attachment.artifactId !== undefined) {
@@ -287,11 +296,15 @@ function attachmentsOf(notification: CanonicalNotification): string[] {
   return items
 }
 
-/** The media hand-over list: one entry per downloadable media, size or null. */
+/**
+ * The media hand-over list: one entry per downloadable media, size or null. The phone matches it by
+ * position to the finished media of `att`, so what is still being made is not in it.
+ */
 function mediaEntriesOf(notification: CanonicalNotification): PushMediaEntry[] {
   const entries: PushMediaEntry[] = []
   for (const attachment of notification.attachments ?? []) {
     if (attachment.url === undefined && attachment.artifactId === undefined) continue
+    if (attachment.pending === true) continue
     if (
       attachment.mediaType === 'live' ||
       attachment.mediaType === 'live-grant' ||

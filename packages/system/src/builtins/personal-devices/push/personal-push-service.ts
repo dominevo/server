@@ -16,6 +16,7 @@ import {
   type PersonalDeviceUpdatePushInput,
   type IScopedLogger,
   isDeliveryRef,
+  type TargetLateMedia,
 } from '@dominevo/types'
 import { personalDeviceError } from '../personal-device-errors.js'
 import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
@@ -28,6 +29,8 @@ import {
   buildRelayPush,
 } from './push-payload.js'
 import { closedNotificationOf } from './closed-notification.js'
+import { lateMediaOf, withoutUnaskedPending } from './late-media.js'
+import type { NotifiedApp } from './notified-app.js'
 import type { PushDeliveryStore } from './delivery-store.js'
 import { signPushActionToken } from './push-action-token.js'
 import { pushExpirationOf } from './push-ttl.js'
@@ -648,6 +651,16 @@ export class PersonalPushService {
 
   private readonly keptInFront = new KeepInFrontHolds()
 
+  /** What the app of a registered phone does with media still being made; undefined = it waits. */
+  async lateMediaOf(deviceId: number): Promise<TargetLateMedia | undefined> {
+    const row = await this.ports.store.get(deviceId)
+    return row === null ? undefined : lateMediaOf(this.appOf(deviceId, row.platform))
+  }
+
+  private appOf(deviceId: number, platform: string): NotifiedApp {
+    return { platform, appVersion: this.ports.device(deviceId)?.appVersion ?? '' }
+  }
+
   /** Filed under the camera it is about, as {@link asleepOf} does; under the phone when there is none. */
   private logQuieted(
     phoneDeviceId: number,
@@ -718,13 +731,11 @@ export class PersonalPushService {
     const alertBody = this.neutralBodyOf(deviceId)
     const front = this.keptInFront.judge(deviceId, notification, this.ports.now())
     if (front.quietedBy !== null) this.logQuieted(deviceId, notification, front.quietedBy)
+    const app = this.appOf(deviceId, row.body.platform)
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
-        notification: closedNotificationOf(notification, {
-          platform: row.body.platform,
-          appVersion: this.ports.device(deviceId)?.appVersion ?? '',
-        }),
+        notification: closedNotificationOf(withoutUnaskedPending(notification, app), app),
         publicKeyJwk: row.body.publicKeyJwk,
         keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,

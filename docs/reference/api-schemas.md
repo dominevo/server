@@ -1244,6 +1244,7 @@ Enum: `"image" \| "video" \| "gif" \| "audio" \| "icon" \| "live" \| "live-grant
 - `artifactId?`: `string`
 - `sizeBytes?`: `number`
 - `undrawn?`: `true`
+- `pending?`: `true`
 
 ### `AudioAnalysisResultSchema`
 

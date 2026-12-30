@@ -79,6 +79,7 @@ function forwardedAttachment(a: PreparedAttachment): Attachment {
     ...(a.artifactId === undefined ? {} : { artifactId: a.artifactId }),
     ...(a.sizeBytes === undefined ? {} : { sizeBytes: a.sizeBytes }),
     ...(a.undrawn === true ? { undrawn: true } : {}),
+    ...(a.pending === true ? { pending: true } : {}),
   }
 }
 
@@ -90,7 +91,7 @@ export function buildAppNotificationOutput(
   async function dispatch(targetId: string, raw: Notification): Promise<SendResult> {
     const deviceId = deviceIdOfAppTarget(targetId)
     if (deviceId === null) return { success: false, error: `Unknown target '${targetId}'` }
-    const prepared = prepareNotification(descriptor.caps, raw)
+    const prepared = prepareNotification(descriptor.caps, raw, { takesPending: true })
     // What the kind does not declare (gif, video, live) was dropped by `prepare`; the rest is kept.
     const notification: Notification = {
       ...raw,

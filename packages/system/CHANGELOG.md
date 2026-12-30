@@ -390,6 +390,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A snapshot says when it was taken, and a caller can ask for a recent one without waking a sleeping camera
 - Counting the stored device history no longer holds the database for seconds after a restart
 - A file that is still being made can be named by its id before it exists: whoever may read it is told when to expect it, and is told when it will not come
+- A phone's notification no longer waits for a GIF still being made when its app can do without it; every other destination still gets one message with the GIF.
 
 ### Removed
 

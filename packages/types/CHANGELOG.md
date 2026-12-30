@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The snapshot answer carries the time the picture was taken
 - The artifact store can reserve the id of a file that is still being made (reserve, giveUp)
+- A notification attachment can name a file that is still being made.
 
 ## [0.1.189] - 2026-12-30
 

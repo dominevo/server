@@ -114,6 +114,11 @@ export const AttachmentSchema = z
      * else sends it as any attachment.
      */
     undrawn: z.literal(true).optional(),
+    /**
+     * `artifactId` names a body that is still being made (`artifacts.reserve`, D1334). Only for a
+     * phone whose app asks for it again; a sender of any other kind leaves the attachment out.
+     */
+    pending: z.literal(true).optional(),
   })
   .refine((a) => a.url !== undefined || a.bytes !== undefined || a.artifactId !== undefined, {
     message: 'Attachment requires `url`, `bytes` or `artifactId`',

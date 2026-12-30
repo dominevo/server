@@ -65,6 +65,8 @@ export interface PreparedAttachment {
   readonly sizeBytes?: number
   /** For a destination that draws no `content`: see `AttachmentSchema.undrawn`. */
   readonly undrawn?: true
+  /** The body is still being made: see `AttachmentSchema.pending`. */
+  readonly pending?: true
   /** `true` when the adapter must fetch `url` into bytes (mode:'bytes', url-only). */
   readonly needsFetch: boolean
 }
@@ -173,6 +175,8 @@ export interface PrepareOptions {
    * caption, a whole push) or counts something else. Absent = `caps.bodyMaxLen` characters.
    */
   readonly blocksLimit?: (beside: BesideBody) => BlocksTextLimit
+  /** The adapter's phones ask again for a body still being made; absent = it is left out. */
+  readonly takesPending?: boolean
 }
 
 interface PreparedBody extends Pick<PreparedNotification, 'format' | 'bodyParts' | 'plainBody'> {
@@ -240,6 +244,11 @@ export function prepareNotification(
       dropped.push(`attachment:${att.mediaType}`)
       continue
     }
+    // No link and no bytes exist for a body that is still being made.
+    if (att.pending === true && options.takesPending !== true) {
+      dropped.push('attachment:pending')
+      continue
+    }
     // A url-mode target links attachments by URL — it cannot upload raw bytes.
     // A bytes-only attachment is therefore unsendable there: drop it (and
     // record it) so `attachmentsSent` stays honest.
@@ -279,6 +288,7 @@ export function prepareNotification(
       ...(att.mime !== undefined ? { mime: att.mime } : {}),
       ...(att.name !== undefined ? { name: att.name } : {}),
       ...(att.undrawn === true ? { undrawn: true } : {}),
+      ...(att.pending === true ? { pending: true } : {}),
       needsFetch,
     })
   }

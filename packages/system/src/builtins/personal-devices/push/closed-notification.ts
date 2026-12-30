@@ -5,7 +5,7 @@
  *
  * A picture that stands in for the content (`undrawn`, planning#1629) goes only to those others.
  */
-import { compareVersions } from '@dominevo/types'
+import { type NotifiedApp, reachesVersion } from './notified-app.js'
 import type { CanonicalNotification } from './push-payload.js'
 
 /**
@@ -14,18 +14,6 @@ import type { CanonicalNotification } from './push-payload.js'
  * since 0.1.222: before, the rows past the first page are nowhere but in the text.
  */
 const DRAWS_WHOLE_CONTENT_SINCE: ReadonlyMap<string, string> = new Map([['ios', '0.1.222']])
-
-/** The app of one device, as it registered itself; an empty version was never told. */
-export interface NotifiedApp {
-  readonly platform: string
-  readonly appVersion: string
-}
-
-function drawsWholeContent({ platform, appVersion }: NotifiedApp): boolean {
-  const since = DRAWS_WHOLE_CONTENT_SINCE.get(platform)
-  if (since === undefined || !/^\d+\.\d+\.\d+/.test(appVersion)) return false
-  return compareVersions(appVersion, since) >= 0
-}
 
 function withoutUndrawn(notification: CanonicalNotification): CanonicalNotification {
   const { attachments, ...rest } = notification
@@ -39,7 +27,7 @@ export function closedNotificationOf(
   app: NotifiedApp,
 ): CanonicalNotification {
   const { closed, ...whole } = notification
-  if (whole.content === undefined || !drawsWholeContent(app)) return whole
+  if (whole.content === undefined || !reachesVersion(DRAWS_WHOLE_CONTENT_SINCE, app)) return whole
   // Without `closed` the push does not say either that its text may be left out.
   if (closed === undefined) return withoutUndrawn(whole)
   return {

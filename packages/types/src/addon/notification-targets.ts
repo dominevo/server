@@ -556,6 +556,26 @@ export function targetOwnerOf(instance: {
 }
 
 /**
+ * The body key that says what a phone's target does with a GIF, clip or sound that is still being
+ * made when its message is ready (D1334). Written by the owner of the phones from the platform and
+ * the app version; absent on every other target. One reader: {@link targetLateMediaOf}.
+ */
+export const TARGET_LATE_MEDIA_KEY = 'lateMedia'
+
+/**
+ * `left-out`: the message leaves at once and does without it. `pending`: the message leaves at once
+ * and names it by an id whose body arrives later. A target that says neither waits for it.
+ */
+export const TargetLateMediaSchema = z.enum(['left-out', 'pending'])
+export type TargetLateMedia = z.infer<typeof TargetLateMediaSchema>
+
+export function targetLateMediaOf(instance: {
+  readonly formValues: Readonly<Record<string, unknown>>
+}): TargetLateMedia | undefined {
+  return TargetLateMediaSchema.safeParse(instance.formValues[TARGET_LATE_MEDIA_KEY]).data
+}
+
+/**
  * The body key that marks a notifier group a USER made (planning#1259 S2.6). Stamped by the door
  * from the writing session, never from input. A group without it (every group an administrator
  * made, ownerless legacy ones included) is an administrator group: it may hold any target, and
