@@ -28,6 +28,8 @@ export interface CapChildIndex {
    * insertion order (so `[0]` is the first-registered), each named once.
    */
   singletonCandidates(capName: string): readonly string[]
+  /** True when a child offers `capName` as a collection: one provider per addon, never interchangeable. */
+  isCollection(capName: string): boolean
 }
 
 /** Separator that cannot occur in a kebab cap name, so the key is unambiguous. */
@@ -39,6 +41,7 @@ class MapCapChildIndex implements CapChildIndex {
   constructor(
     private readonly deviceOwners: ReadonlyMap<string, string>,
     private readonly singletons: ReadonlyMap<string, readonly string[]>,
+    private readonly collections: ReadonlySet<string>,
   ) {}
 
   deviceOwner(capName: string, deviceId: number): string | null {
@@ -47,6 +50,10 @@ class MapCapChildIndex implements CapChildIndex {
 
   singletonCandidates(capName: string): readonly string[] {
     return this.singletons.get(capName) ?? NO_CANDIDATES
+  }
+
+  isCollection(capName: string): boolean {
+    return this.collections.has(capName)
   }
 }
 
@@ -72,6 +79,7 @@ class MapCapChildIndex implements CapChildIndex {
 export function buildCapChildIndex(entries: Iterable<CapIndexEntry>): CapChildIndex {
   const deviceOwners = new Map<string, string>()
   const singletons = new Map<string, string[]>()
+  const collections = new Set<string>()
 
   for (const entry of entries) {
     // A child that declares the same singleton cap twice was named ONCE by the
@@ -82,6 +90,7 @@ export function buildCapChildIndex(entries: Iterable<CapIndexEntry>): CapChildIn
       if (cap.deviceId === undefined) {
         if (namedForThisChild.has(cap.capName)) continue
         namedForThisChild.add(cap.capName)
+        if (cap.mode === 'collection') collections.add(cap.capName)
         const candidates = singletons.get(cap.capName)
         if (candidates === undefined) singletons.set(cap.capName, [entry.childId])
         else candidates.push(entry.childId)
@@ -93,5 +102,5 @@ export function buildCapChildIndex(entries: Iterable<CapIndexEntry>): CapChildIn
     }
   }
 
-  return new MapCapChildIndex(deviceOwners, singletons)
+  return new MapCapChildIndex(deviceOwners, singletons, collections)
 }

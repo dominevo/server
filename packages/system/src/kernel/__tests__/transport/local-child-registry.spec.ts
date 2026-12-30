@@ -197,7 +197,7 @@ describe('LocalChildRegistry', () => {
     expect(registry.resolveChildId('webrtc-session')).toBe('webrtc-b')
   })
 
-  it('a named addon is answered by its own child, solo or grouped, and an unknown one changes nothing', async () => {
+  it('a named addon is answered by its own child, solo or grouped, and never by another', async () => {
     const nodeId = nid()
     registry = new LocalChildRegistry({
       server: createLocalTransport().createServer(nodeId),
@@ -213,11 +213,16 @@ describe('LocalChildRegistry', () => {
       registry!.resolveChildId('addon-widgets-source', undefined, addonId)
     expect(childOf('analytics')).toBe('post-group')
     expect(childOf('broker')).toBe('broker')
-    expect(childOf('not-here')).toBe('broker')
+    expect(childOf('not-here')).toBeNull()
     expect(childOf()).toBe('broker')
+
+    // Its child restarts: the one that is left does not answer in its place.
+    await second.client.close()
+    await vi.waitFor(() => expect(childOf('analytics')).toBeNull())
+    expect(childOf('broker')).toBe('broker')
   })
 
-  it('the operator preference for a singleton wins over the addon the call names', async () => {
+  it('a singleton is answered by the provider the operator chose, whatever addon the call names', async () => {
     const nodeId = nid()
     registry = new LocalChildRegistry({
       server: createLocalTransport().createServer(nodeId),

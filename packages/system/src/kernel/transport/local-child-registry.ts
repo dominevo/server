@@ -802,10 +802,11 @@ export class LocalChildRegistry {
    * A cap is globally singleton XOR device-scoped, so the two tiers never
    * compete for the same capName.
    *
-   * `addonId` names the provider the caller already chose (a collection has one
-   * per addon, each in its own child). It comes after the operator's preference
-   * and before "the first registered"; an addon whose child does not provide the
-   * cap changes nothing.
+   * `addonId` names the provider the caller already chose. A collection has one
+   * per addon and they are not interchangeable: when the child of that addon
+   * does not offer the cap (it is restarting), the answer is null, never another
+   * addon. For a singleton the name is not read: any provider is the provider,
+   * chosen by the operator's preference.
    */
   resolveChildId(capName: string, deviceId?: number, addonId?: string): string | null {
     const index = this.capIndex()
@@ -823,6 +824,10 @@ export class LocalChildRegistry {
     // is set or the preferred addon isn't a candidate.
     const candidates = index.singletonCandidates(capName)
     if (candidates.length === 0) return null
+    if (addonId !== undefined && index.isCollection(capName)) {
+      const namedChildId = this.resolveChildIdForAddon?.(addonId) ?? addonId
+      return candidates.includes(namedChildId) ? namedChildId : null
+    }
     if (candidates.length === 1) return candidates[0]!
     const preferredAddonId = this.getActiveSingletonAddonId?.(capName) ?? null
     if (preferredAddonId !== null) {
@@ -833,10 +838,6 @@ export class LocalChildRegistry {
       // addon), so this is a no-op for the common case.
       const preferredChildId = this.resolveChildIdForAddon?.(preferredAddonId) ?? preferredAddonId
       if (candidates.includes(preferredChildId)) return preferredChildId
-    }
-    if (addonId !== undefined) {
-      const namedChildId = this.resolveChildIdForAddon?.(addonId) ?? addonId
-      if (candidates.includes(namedChildId)) return namedChildId
     }
     return candidates[0]!
   }
