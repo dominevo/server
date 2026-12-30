@@ -2200,6 +2200,19 @@ one provider (`dashboards/admin/AdminDashboardHost.tsx`, above the router with t
 makes a port hands it its client and its `SendNow`. A component of the dashboards outside the provider
 throws, and so does a spec: `__fixtures__/in-host.tsx` renders inside it. The widgets and the detail
 are still of the web page.
+**The phone app of the dashboards** (planning#1696, beta) is `src/rn-app/`, an `rn-plugin` app of the
+viewer shell (`native-apps.md`), host API 37, built into `dist/rn-app`. It is a second declaration,
+`dashboards-native`, for administrators only, offered only while the bundle is built; the web app is
+unchanged. It reads and writes nothing: the names of the dashboards on top, the chosen one remembered
+per person (`useKitPlace`), and per page its title and the names of its widgets, with no widget drawn.
+`native-host.tsx` gives the `DashboardHost` over the kit and `hub-reads.ts` parses every answer with the
+schema of its capability; a method the hub does not have reads as "not on this hub". The person has no
+key of its own: the viewer remounts the app with a new query client when the person or the hub changes,
+so the app keeps no data in a module variable. The kit tells no "structure changed" or "dashboards
+changed": the intervals and a read on coming back cover them. The app does not touch react-query's
+`focusManager`, which the viewer shares with its own queries. No entry leads to the web editor yet: the
+kit has no signed-in way to open a page. Its words are its own small catalogue (`words.ts`), checked
+against the package's `i18n` by a spec. A name rule both clients use is `model/widget-name.ts`.
 **A widget of a device can have a display style** (planning#1695): `look.style`, a word, `simple`,
 `control`, `chart`, `image` or `full`. A widget without one, or with a word this version does not draw, is drawn as before
 there were styles, and the word is kept. `model/style-sizes.ts` holds which sizes each style has for each
