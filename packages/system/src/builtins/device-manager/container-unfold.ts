@@ -186,10 +186,19 @@ export async function planBack(
   const unread: string[] = []
   for (const provider of use.providers) {
     if (provider.read !== 'failed') continue
-    const said = `${provider.addonId} could not say what names this device: ${provider.error ?? 'it failed'}`
+    const said = `${provider.addonId} could not say what names this device`
+    const error = provider.error ?? 'it failed'
     const why = cannotRuleOut(provider.addonId, record)
-    if (why === null) unread.push(said)
-    else refusals.push(`${OWNER_FAILED}:${said} (${why})`)
+    if (why !== null) {
+      refusals.push(`${OWNER_FAILED}:${said}: ${error} (${why})`)
+      continue
+    }
+    // Without the error: its words may be others each time, and a confirm names what was shown.
+    unread.push(said)
+    pctx.host.ctx.logger.warn('container fold: an owner could not say what names the device', {
+      tags: { deviceId: parent.id },
+      meta: { owner: provider.addonId, error },
+    })
   }
   const moves = moved.moves
   return {

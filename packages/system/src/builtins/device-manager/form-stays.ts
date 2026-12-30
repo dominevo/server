@@ -111,6 +111,13 @@ async function giveBack(
   dryRun: boolean,
 ): Promise<LeftProgress> {
   const references = await withoutGoneSettings(deps, meta.id, meta.addonId, entry.references)
+  const removed = entry.references.filter((ref) => !references.includes(ref))
+  if (removed.length > 0 && !dryRun) {
+    pctx.host.ctx.logger.info('container fold: settings an earlier change left were removed', {
+      tags: { deviceId: meta.id },
+      meta: { childKey: entry.key, settings: removed.map((ref) => ref.refId) },
+    })
+  }
   if (references.length === 0) return { moves: [], stayed: [] }
   const child = await resolveChild(pctx, meta, entry.key)
   if (child === null) {

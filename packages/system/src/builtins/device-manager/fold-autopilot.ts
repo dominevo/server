@@ -311,6 +311,9 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
         left: () => returnLeft(pctx, deps, deviceId),
         fold: async () => {
           const report = await runContainerFold(pctx, deps, { deviceId, dryRun: false })
+          const picked = (await pctx.metaStore.rows.get(deviceId))?.meta.fold?.primaryChildKey
+          if (picked === undefined) heldBySettings.delete(deviceId)
+          else noteHeld(deviceId, picked, report)
           reloadTried.add(deviceId)
           warned.delete(deviceId)
           if (report.status === 'refused') await armUndo(deviceId)

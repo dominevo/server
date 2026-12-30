@@ -231,6 +231,8 @@ describe('the preview of the way back', () => {
       back: { unread: [expect.stringContaining('some-addon')] },
     })
     expect(await formsOf(w)).toMatchObject({ current: 'ep1' })
+    // It fails with other words each time: the person has seen all there is to see.
+    hook.answerUse = () => ({ read: 'failed', error: 'request 4711 failed', references: [] })
     const again = await w.h.provider.setDeviceForm({ ...confirm, stamp: result.stamp })
     expect(again.status).toBe('applied')
   })

@@ -314,9 +314,7 @@ describe('an owner that cannot say what names the device', () => {
     brokenUse(w, 'some-addon')
     const preview = await previewOf(w, 'container')
     expect(preview).toMatchObject({ status: 'dry-run', refusals: [] })
-    expect(preview.back?.unread).toEqual([
-      'some-addon could not say what names this device: its store is broken',
-    ])
+    expect(preview.back?.unread).toEqual(['some-addon could not say what names this device'])
     expect((await applyForm(w, 'container')).status).toBe('applied')
   })
 

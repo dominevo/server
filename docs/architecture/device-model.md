@@ -1508,7 +1508,7 @@ What stays in the end is kept in the row's `formLeft`, by child key, and shown a
 
 A fold journals the same way before it re-points: a run killed between the re-point and the stamp keeps the record of what it had moved, and a fold that is withdrawn, or fails, gives back what it had moved to the child it kept, at the same spaced tries (`formChange.undo`), while the device stays changeable and `getDeviceForms().waiting` says what is waited for; what is still refused then goes to `formLeft`.
 
-An owner that cannot say what names the device refuses the change only when a reference that matters cannot be ruled out: it is one of `REPOINT_REQUIRED`, the fold moved something of its, or the fold has no full record. Any other is listed in `back.unread`.
+An owner that cannot say what names the device refuses the change only when a reference that matters cannot be ruled out: it is one of `REPOINT_REQUIRED`, the fold moved something of its, or the fold has no full record. Any other is listed in `back.unread`, and its error is in the log.
 
 ## Matter and the device mesh: adding and removing nodes
 
