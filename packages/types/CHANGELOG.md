@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The live protocol carries sound and recordings, and a command may have a number that its answer repeats
+- The live and playback protocol says in its welcome whether the hub serves recordings
+- The live protocol tells an app that this hub serves sound.
 
 ## [0.1.183] - 2026-12-29
 
@@ -21,12 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A coming day has one way to be said in notifications, "Tomorrow (Wed, Dec 30)"; a closed notification says such a heading without its date rather than half of it
 - Which "Opens on" choices a rule can make is answered in one place for every editor
-### Changed
-
-- The live and playback protocol says in its welcome whether the hub serves recordings
-### Changed
-
-- The live protocol tells an app that this hub serves sound.
 
 ## [0.1.182] - 2026-12-29
 

@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**32 subsystems · 12848 source files · 2658 file(s) in no subsystem.**
+**32 subsystems · 12871 source files · 2661 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -34,8 +34,8 @@ commits. A generated page may not.
 | Post-analysis — tracking, the confirmation gate and media | 552 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +183 more, 29 ADRs | 2026-12-02 | ✅ |
 | Face, plate and embedding recognition | 51 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +27 more, 4 ADRs | 2026-11-12 | ⚠️ |
 | Notification Center — rules, outbox, occupancy, timelapse | 532 | `architecture/notifications.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, +151 more, 27 ADRs | 2026-12-27 | ✅ |
-| Recorder, scrub and recorded playback | 151 | `decisions/adr-0228-recording-write-stays-in-recorder-scrub-stays-on-the-live-webrtc-session.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-25-reference-scrub-teardown-and-plan.md` _(covers)_, +96 more, 19 ADRs | 2026-12-29 | ⚠️ |
-| Stream broker, WebRTC and live delivery | 242 | `decisions/adr-1013-one-instance-model.md`, `architecture/data-planes.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +58 more, 16 ADRs | 2026-11-26 | ✅ |
+| Recorder, scrub and recorded playback | 152 | `decisions/adr-0228-recording-write-stays-in-recorder-scrub-stays-on-the-live-webrtc-session.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-25-reference-scrub-teardown-and-plan.md` _(covers)_, +96 more, 19 ADRs | 2026-12-29 | ⚠️ |
+| Stream broker, WebRTC and live delivery | 244 | `decisions/adr-1013-one-instance-model.md`, `architecture/data-planes.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +58 more, 16 ADRs | 2026-11-26 | ✅ |
 | Audio analysis and audio delivery | 17 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0660-an-audio-window-waits-for-the-classifier-it-is-never-dropped-for-contention.md`, `decisions/adr-0450-the-audio-plane-carries-the-source-rate-and-the-one-consumer-that-needs-more-resamples-next-to-itself.md`, +10 more | 2026-11-26 | ⚠️ |
 | Zones and zone rules | 5 | `decisions/adr-1013-one-instance-model.md`, `architecture/data-planes.md` _(covers)_, `architecture/detection-execution.md` _(covers)_, +3 more, 4 ADRs | 2026-12-22 | ⚠️ |
 | Storage, retention and backup | 150 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0328-the-live-sqlite-file-is-the-bind-the-container-has-open.md`, +67 more, 11 ADRs | 2026-11-02 | ⚠️ |
@@ -51,7 +51,7 @@ commits. A generated page may not.
 | Alerts, liveness and system health | 66 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0850-numeric-history-has-one-mechanism-device-history.md`, +49 more | 2026-10-13 | ⚠️ |
 | Logging and log shipping | 40 | `architecture/logging.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +11 more, 1 ADR | 2026-11-26 | ⚠️ |
 | LLM runtimes and AI actions | 241 | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +18 more, 1 ADR | 2026-12-29 | ⚠️ |
-| Admin UI and the shared component library | 2574 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +205 more, 15 ADRs | 2026-12-29 | ✅ |
+| Admin UI and the shared component library | 2591 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +206 more, 15 ADRs | 2026-12-29 | ✅ |
 | Device-facing surfaces — snapshots, OSD, terminal, camera grids, autotrack | 114 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1057-a-hosted-camera-row-is-the-composers-engines-serve-caps-on-it.md`, +26 more, 7 ADRs | 2026-11-26 | ⚠️ |
 | Cloud training | 158 | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0790-a-machine-proposed-retrain-box-is-a-draft-until-the-operator-confirms-it.md`, +17 more, 2 ADRs | 2026-10-14 | ✅ |
 | Benchmarks, model studio and developer tooling | 1273 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +221 more, 15 ADRs | 2026-12-29 | ⚠️ |
@@ -163,7 +163,7 @@ Writes continuous recordings to disk and serves the recorded read path — scrub
 
 - **Owner doc**: — none
 - **Code**: `packages/addon-pipeline/src/recorder/**`, `packages/addon-pipeline/src/stream-broker/recorded/**`
-- **Files**: 151 (151 claimed by some document)
+- **Files**: 152 (152 claimed by some document)
 - **Uncovered**: —
 
 ### ✅ Stream broker, WebRTC and live delivery
@@ -172,7 +172,7 @@ Serves live media to every consumer — WebRTC, RTSP, RTMP and the frame transpo
 
 - **Owner doc**: `docs/architecture/data-planes.md`
 - **Code**: `packages/addon-pipeline/src/stream-broker/*.ts`, `packages/addon-pipeline/src/stream-broker/webrtc/**`, `packages/addon-pipeline/src/stream-broker/rtsp/**`, `packages/addon-pipeline/src/stream-broker/rtmp/**`, `packages/types/src/camera/**`, `packages/addon-pipeline/src/stream-broker/frame-transport/**`, `packages/addon-pipeline/src/stream-broker/derived/**`, `packages/addon-pipeline/src/stream-broker/stream-broker/**`, `packages/addon-pipeline/src/stream-broker/media-session/**`, `packages/addon-pipeline/src/stream-broker/media-channel/**`, `packages/addon-pipeline/src/stream-broker/widgets/**`, `packages/addon-static-turn/**`, `packages/werift-turn-fix/**`, `server/backend/src/core/streaming/**`
-- **Files**: 242 (237 claimed by some document)
+- **Files**: 244 (239 claimed by some document)
 - **Uncovered**: `server/backend/src/core/streaming` (3), `packages/werift-turn-fix/src` (2)
 
 ### ⚠️ Audio analysis and audio delivery
@@ -316,7 +316,7 @@ The operator's web console, and the design-system package every Dominevo surface
 
 - **Owner doc**: `docs/architecture/ui.md`
 - **Code**: `packages/addon-admin-ui/**`, `packages/addon-agent-ui/**`, `packages/ui-library/**`
-- **Files**: 2574 (2574 claimed by some document)
+- **Files**: 2591 (2591 claimed by some document)
 - **Uncovered**: —
 
 ### ⚠️ Device-facing surfaces — snapshots, OSD, terminal, camera grids, autotrack

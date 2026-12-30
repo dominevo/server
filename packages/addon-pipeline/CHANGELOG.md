@@ -7,8 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.47] - 2026-12-29
-
 ### Changed
 
 - Recordings on the live protocol: seek, scrub, step, speeds and the way back to live on one stream
@@ -16,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A recording on the live protocol goes on when a better quality cannot be read, and gives its memory back on the way to live
 - One live connection may show 16 cameras by default instead of 4
 - A page that was killed no longer keeps the next one waiting as busy when the person has no connection left
+- Live video over one connection (off by default) shows recordings too: it can start at a moment in the past, go from live to a recording and back, be dragged along the timeline, paused, stepped and played at another speed
+- Live view over the hub's own protocol can carry the camera's sound, and a camera that lives on another node now has sound there and in the WebRTC view.
 
 ## [0.1.47] - 2026-12-29
 
@@ -24,12 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A detection or audio model is downloaded only when the disk has room for it; without room for an update, the model already on the node stays in use.
 - A classifier or audio model without its labels is not run; it is fetched as soon as there is room
 - Detection starts with little space even when the node's default detector is missing, if another object detector is on the disk
-### Changed
-
-- Live video over one connection (off by default) shows recordings too: it can start at a moment in the past, go from live to a recording and back, be dragged along the timeline, paused, stepped and played at another speed
-### Changed
-
-- Live view over the hub's own protocol can carry the camera's sound, and a camera that lives on another node now has sound there and in the WebRTC view.
 
 ## [0.1.46] - 2026-12-29
 
