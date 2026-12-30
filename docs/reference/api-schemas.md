@@ -3818,6 +3818,7 @@ Enum: `"idle" \| "running" \| "paused" \| "finished" \| "error" \| "unavailable"
 - `recipient`: `string`
 - `label`: `string`
 - `canBeCalled?`: `boolean`
+- `callsOnly?`: `boolean`
 
 ### `DoorbellCallEntrySchema`
 
@@ -9777,6 +9778,7 @@ Enum: `"always" \| "when-in-use" \| "denied" \| "not-determined"`
 - `ok`: `boolean`
 - `extensionCredential?`: `PersonalDeviceExtensionCredentialSchema`
 - `mediaBase?`: `string \| null`
+- `callsOnly?`: `boolean`
 - `liveProtocol?`: `"hub" \| "webrtc"`
 
 ### `PersonalDeviceReadingsSchema`
@@ -9806,10 +9808,11 @@ Enum: `"always" \| "when-in-use" \| "denied" \| "not-determined"`
 - `keyFingerprint`: `string`
 - `deviceId`: `number`
 - `installationId`: `string`
-- `platform`: `"ios"`
+- `platform?`: `"ios" \| "android"`
 - `appId`: `string`
 - `environment`: `"production"`
-- `apnsToken`: `string`
+- `apnsToken?`: `string`
+- `callPush?`: `boolean`
 - `voipToken?`: `string`
 - `watch?`: `{ publicKeyJwk: string; keyFingerprint: string; voipToken: string }`
 - `widgetPush?`: `boolean`
@@ -9889,6 +9892,7 @@ Enum: `"found" \| "none" \| "off" \| "failed" \| "pending"`
 - `kind`: `PersonalDeviceKindSchema`
 - `model`: `string`
 - `lastReportAt`: `number \| null`
+- `callsOnly?`: `boolean`
 
 ### `PersonalDeviceTestCallDelaySchema`
 
@@ -9922,6 +9926,8 @@ Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "
 
 - `deviceId`: `number`
 - `installationId`: `string`
+- `platform?`: `"ios" \| "android"`
+- `callPush?`: `boolean`
 - `apnsToken?`: `string`
 - `voipToken?`: `string \| null`
 - `watch?`: `{ publicKeyJwk: string; keyFingerprint: string; voipToken: string } \| null`

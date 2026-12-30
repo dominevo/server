@@ -3684,7 +3684,7 @@
 
 ### `doorbell-call` → `doorbellCall.*`
 
-- **Source:** `packages/types/src/capabilities/doorbell-call.cap.ts:68`
+- **Source:** `packages/types/src/capabilities/doorbell-call.cap.ts:73`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped`
 - **Archetypes:** deviceConfig(derived-form) · wrapper(defaultActive)
 - **Provider interface:** `IDoorbellCallProvider`
@@ -5287,7 +5287,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:791`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:833`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
