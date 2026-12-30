@@ -11,7 +11,7 @@ import {
   errMsg,
   type RepointReferenceKey,
 } from '@dominevo/types'
-import type { BackAttempt } from './change-retry.js'
+import { BACK_RETRY_DELAYS_MS, type BackAttempt } from './change-retry.js'
 import { resolveChild } from './container-child.js'
 import { runContainerFold, type UndoneFold, undoWithdrawnFold } from './container-fold.js'
 import { type ContainerFoldDeps, WAITS_FOR_OWNER } from './container-fold-refusals.js'
@@ -79,8 +79,10 @@ export interface FoldAutopilot {
  * set of blockers (the next pass with the same blockers stays quiet, a changed
  * set warns again). The triggers are the declaration arriving through a register,
  * the child's own register, an owner becoming ready, and the boot pass. An applied
- * fold is frozen and never run again by a register. Only a way back an owner refused
- * has a timer: its tries are spaced over about a day, and the row says when the next is.
+ * fold is frozen and never run again by a register. A way back an owner refused has a
+ * timer: its tries are spaced over about a day, and the row says when the next is. A fold
+ * that stopped half way has one too, at the same distances: until it ends, what moved names
+ * a device that is not in its form yet.
  */
 export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDeps): FoldAutopilot {
   const logger = pctx.host.ctx.logger
@@ -94,6 +96,8 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
   const waitingForOwner = new Set<number>()
   /** Parents whose last refusal was settings of another form, with the form that was refused. */
   const heldBySettings = new Map<number, string>()
+  /** Parents whose fold stopped half way, with the spaced tries it used up. */
+  const halfDone = new Map<number, number>()
   /** Devices going back whose old form was already rebuilt once in this process. */
   const staleTried = new Set<number>()
   /** The next spaced try of a device, kept until its pass set another or finished. */
@@ -161,6 +165,24 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
     else heldBySettings.delete(deviceId)
   }
 
+  /** A fold that moved something and was then refused is tried again by itself. `true`: it is one. */
+  const armHalfDone = (
+    deviceId: number,
+    reason: FoldPassReason,
+    result: ContainerFoldReport,
+  ): boolean => {
+    if (!result.refusals.some((one) => one.code === 'fold-incomplete')) {
+      halfDone.delete(deviceId)
+      return false
+    }
+    // Only a try that was due counts: a burst of registers must not use them up.
+    const tries = (halfDone.get(deviceId) ?? 0) + (reason === 'retry' ? 1 : 0)
+    halfDone.set(deviceId, tries)
+    const delay = BACK_RETRY_DELAYS_MS[tries]
+    if (delay !== undefined) arm(deviceId, Date.now() + delay)
+    return true
+  }
+
   const undo = async (deviceId: number, attempt: BackAttempt): Promise<UndoneFold> => {
     const undone = await undoWithdrawnFold(pctx, deps, deviceId, attempt).catch(
       (err: unknown): never => notJudged(deviceId, err),
@@ -203,6 +225,7 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
       warned.delete(deviceId)
       waitingForOwner.delete(deviceId)
       heldBySettings.delete(deviceId)
+      halfDone.delete(deviceId)
       return
     }
     // A register does not give settings back: an owner that is ready, a boot or a pick may.
@@ -236,9 +259,12 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
       return
     }
     if (result.status === 'refused') {
+      const half = armHalfDone(deviceId, reason, result)
       blocked(
         deviceId,
-        'container fold not applied: it is blocked, nothing changed',
+        half
+          ? 'container fold not applied: it stopped half way, part of it has moved, it is tried again'
+          : 'container fold not applied: it is blocked, nothing changed',
         result.refusals,
         { childDeviceId: result.childDeviceId, declaredType: result.declaredType },
       )
@@ -247,6 +273,7 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
     }
     warned.delete(deviceId)
     waitingForOwner.delete(deviceId)
+    if (halfDone.delete(deviceId)) disarm(deviceId)
     reloadTried.add(deviceId)
     if (result.status === 'already-applied') return
     logger.info('container fold applied', {

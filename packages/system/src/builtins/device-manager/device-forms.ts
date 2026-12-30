@@ -515,7 +515,9 @@ async function changeFolded(
   const stayed = back.kind === 'done' ? stayedReasons(back.stayed) : []
   if (plan.fold === null) return { status: 'applied', refusals: stayed, report: null, ...seen }
   const report = await steps.fold()
-  // The way back is done and the next fold is declared: refused now, it is retried by itself.
+  // The way back is done and the next fold is declared: refused now, it is retried by itself, as
+  // soon as this change lets the device go.
   const status = APPLIED_STATUSES.has(report.status) ? 'applied' : 'pending'
+  if (status === 'pending') void autopilot.settle(deviceId)
   return { status, refusals: [...stayed, ...report.refusals], report, ...seen }
 }

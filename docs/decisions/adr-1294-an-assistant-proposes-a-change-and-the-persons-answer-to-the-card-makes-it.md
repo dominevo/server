@@ -54,7 +54,7 @@ cannot read is proposed to everybody who may run it. Its card carries the notice
 - Kinds that can be proposed: lights and plain switches, shutters, blinds and
   curtains, the target of a room thermostat or air conditioner that has one, and a
   script, automation or Action the person may run.
-- A cover or a switch without a role is left out when its own name, the name of the
+- A cover or a switch without a role is left out when its own name, the name of the part it became, the name of the
   device it belongs to or its room has a word for a way in (`way-in.ts`: garage, gate,
   door, entrance and their words in other languages); without such a word it is
   proposed like a shutter or a plain switch, on a card. A helper switch and a cover

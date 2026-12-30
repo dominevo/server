@@ -116,7 +116,7 @@ const metaOf = (h: Harness, deviceId: number) => h.provider.loadMeta({ deviceId 
 const warnsOf = (h: Harness, parent: number): unknown[][] =>
   (h.logger.warn as Mock).mock.calls.filter(
     (call) =>
-      call[0] === 'container fold not applied: it is blocked, nothing changed' &&
+      String(call[0]).startsWith('container fold not applied') &&
       (call[1] as { tags?: { deviceId?: number } } | undefined)?.tags?.deviceId === parent,
   )
 
@@ -530,6 +530,38 @@ describe('container fold, automatic', () => {
 
     await vi.waitFor(async () => expect(await metaOf(h, child)).toBeNull())
     expect(core.repointCalls.map((c) => c.dryRun)).toContain(false)
+  })
+
+  it('a fold that stops half way ends by itself, also when no owner says it is ready again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true })
+    try {
+      const core = fakeHook('core-blocks')
+      let moved = false
+      core.answerRepoint = (call) => {
+        if (moved) return { read: 'ok', error: null, references: [] }
+        moved = !call.dryRun
+        return MOVED
+      }
+      const hap = fakeHook('export-hap')
+      let writable = false
+      hap.answerRepoint = (call) => {
+        if (!call.dryRun && !writable) throw new Error('the pairing store is closed')
+        return { read: 'ok', error: null, references: [] }
+      }
+      const h = await setup({ hooks: [core, hap], reloadableProviders: [ADDON] })
+      const { parent, child } = await pair(h)
+      await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
+      expect(String(warnsOf(h, parent)[0]?.[0])).toContain('stopped half way')
+
+      // The first try finds the store still closed, the second does not.
+      await vi.advanceTimersByTimeAsync(35_000)
+      expect(await metaOf(h, child)).not.toBeNull()
+      writable = true
+      await vi.advanceTimersByTimeAsync(65_000)
+      await vi.waitFor(async () => expect(await metaOf(h, child)).toBeNull())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a fold that stops half way keeps the child and says so; the owner becoming ready finishes it, and nothing that moved is lost', async () => {

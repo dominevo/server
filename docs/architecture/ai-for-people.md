@@ -780,7 +780,8 @@ again. The end is `done`, `partly`, `failed`, `refused`, `declined` or `gone`.
 heaters, garage doors, gates and doors, a switch with a protective role, a power
 restart, an Action that asks for values or whose steps reach any of these, however
 deep. The role of a device decides. A cover or a switch without one, and a helper
-switch, is judged by its own name, the name of the device it belongs to and its room:
+switch, is judged by its own name, the name of the part it became, the name of the device it
+belongs to and its room:
 with a word for a way in (garage, gate, door, entrance) it is `by_hand`, without one it
 is proposed like a shutter or a plain switch (`way-in.ts`). A light is never a way in. Of the climate devices only
 those of a room are proposed, never the cabin of a car nor the water of a heat pump.

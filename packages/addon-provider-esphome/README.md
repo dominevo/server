@@ -31,7 +31,7 @@ Entities the board marks diagnostic or disabled by default, and its status binar
 
 A board is a container with its switches, lights and covers as devices of their own. Customize > Form lets you make the board one of them, or a container again: its sensors, buttons and settings stay its children. Nothing is changed by itself. The preview lists what moves to the board, and what belongs to the part and is lost, such as the access you gave a person to that part.
 
-Renaming the entity in the YAML keeps the form, unless several controls of the same kind changed at once, or the board does not tell the MAC address it had: then the device is unavailable until the old name is back.
+Renaming the entity in the YAML keeps the form, unless several controls of the same kind changed at once, or the board does not tell the MAC address it had: then the device is unavailable until the old name is back, and going back to a container waits for it too.
 
 ## Behaviour
 
