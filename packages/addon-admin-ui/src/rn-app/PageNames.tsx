@@ -19,6 +19,8 @@ interface PageNamesProps {
   readonly chosenId: string
   readonly onChoose: (id: string) => void
   readonly onOpenDashboards: () => void
+  /** What the current name says besides itself: that a press on it opens the dashboards. */
+  readonly opensLabel: string
 }
 
 export function PageNames({
@@ -26,6 +28,7 @@ export function PageNames({
   chosenId,
   onChoose,
   onOpenDashboards,
+  opensLabel,
 }: PageNamesProps): ReactElement {
   const { colors, spacing, typography } = useKitTheme()
   return (
@@ -40,7 +43,7 @@ export function PageNames({
           <Pressable
             key={id}
             accessibilityRole="tab"
-            accessibilityLabel={title}
+            accessibilityLabel={id === chosenId ? `${title}, ${opensLabel}` : title}
             accessibilityState={{ selected: id === chosenId }}
             onPress={() => (id === chosenId ? onOpenDashboards() : onChoose(id))}
             style={{ paddingVertical: spacing.lg, maxWidth: NAME_MAX_WIDTH }}

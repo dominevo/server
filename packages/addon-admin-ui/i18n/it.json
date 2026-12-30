@@ -4,6 +4,7 @@
   "apps.dashboardsNative": "Dashboard (beta)",
   "dashboardsApp.notDrawn": "I riquadri non sono ancora disegnati nell'app. Questi sono i loro nomi.",
   "dashboardsApp.retry": "Riprova",
+  "dashboardsApp.openDashboards": "apre le tue dashboard",
   "dashboardsApp.stale": "Stai vedendo ciò che era stato letto prima.",
   "dashboardsApp.away.title": "L'hub non è raggiungibile",
   "dashboardsApp.away.body": "Le tue dashboard compaiono appena risponde.",

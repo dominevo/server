@@ -4,6 +4,7 @@
   "apps.dashboardsNative": "Dashboard (beta)",
   "dashboardsApp.notDrawn": "Tiles are not drawn in the app yet. These are their names.",
   "dashboardsApp.retry": "Try again",
+  "dashboardsApp.openDashboards": "opens your dashboards",
   "dashboardsApp.stale": "Showing what was read before.",
   "dashboardsApp.away.title": "The hub is not reachable",
   "dashboardsApp.away.body": "Your dashboards are shown as soon as it answers.",

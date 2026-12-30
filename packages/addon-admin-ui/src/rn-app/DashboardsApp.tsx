@@ -15,7 +15,7 @@ import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { DashboardSummary } from '../dashboards/data/port'
 import { dashboardListQuery, dashboardQuery, readAgain } from '../dashboards/data/use-dashboards'
-import { chosenPageOf, rememberedPages } from './chosen-page'
+import { chosenPageOf, keptPages, rememberedPages } from './chosen-page'
 import { DashboardPageList } from './DashboardPages'
 import { DashboardsSheet } from './DashboardsSheet'
 import { createDashboardReads } from './hub-reads'
@@ -73,9 +73,18 @@ function StaleNote({ onRetry }: StaleNoteProps): ReactElement {
   )
 }
 
+/** The read of the open dashboard: the screen needs it too, to say that what it shows is old. */
+function useOpenDashboard(id: string | undefined, reads: Reads) {
+  const link = useKitHubConnection().status
+  return useQuery({
+    ...dashboardQuery(PERSON, id ?? '', reads),
+    enabled: id !== undefined && link === 'connected',
+  })
+}
+
 interface OpenDashboardProps {
   readonly summary: DashboardSummary
-  readonly reads: Reads
+  readonly read: ReturnType<typeof useOpenDashboard>
   readonly page: string | undefined
   readonly onPage: (pageId: string) => void
   readonly onOpenDashboards: () => void
@@ -83,7 +92,7 @@ interface OpenDashboardProps {
 
 function OpenDashboard({
   summary,
-  reads,
+  read,
   page,
   onPage,
   onOpenDashboards,
@@ -93,7 +102,6 @@ function OpenDashboard({
   const queries = useQueryClient()
   const link = useKitHubConnection().status
   const { id } = summary
-  const read = useQuery({ ...dashboardQuery(PERSON, id, reads), enabled: link === 'connected' })
   const answer = read.data
   const gone = answer?.status === 'not-found'
   // Deleted since the list was read: the list is asked again, and the choice falls back.
@@ -115,6 +123,7 @@ function OpenDashboard({
         chosenId={chosen?.id ?? ''}
         onChoose={onPage}
         onOpenDashboards={onOpenDashboards}
+        opensLabel={text('dashboardsApp.openDashboards')}
       />
       <KitScreenScroll contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <Text style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}>
@@ -144,15 +153,20 @@ function Dashboards(): ReactElement {
   const pagePlace = useKitPlace('page')
   const [choosing, setChoosing] = useState(false)
   useReadAgainOnReturn()
+  const listed = list.data
+  const chosen = listed?.find(({ id }) => id === place.value) ?? listed?.[0]
+  const open = useOpenDashboard(place.ready ? chosen?.id : undefined, reads)
 
-  const retry = (): void => void list.refetch()
+  const retry = (): void => {
+    void list.refetch()
+    if (chosen) void open.refetch()
+  }
   const state = readStateOf(list, link)
   const dashboards = list.data
   if (state !== 'ready' || !dashboards) return <StateView state={state} onRetry={retry} />
   if (!place.ready || !pagePlace.ready) return <Loading />
-  const chosen = dashboards.find(({ id }) => id === place.value) ?? dashboards[0]
   const pages = rememberedPages(pagePlace.value)
-  const stale = link === 'offline' || list.isError
+  const stale = link === 'offline' || list.isError || (open.isError && open.data !== undefined)
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {stale ? <StaleNote onRetry={retry} /> : null}
@@ -161,9 +175,11 @@ function Dashboards(): ReactElement {
           <OpenDashboard
             key={chosen.id}
             summary={chosen}
-            reads={reads}
+            read={open}
             page={pages[chosen.id]}
-            onPage={(pageId) => pagePlace.set({ ...pages, [chosen.id]: pageId })}
+            onPage={(pageId) =>
+              pagePlace.set(keptPages({ ...pages, [chosen.id]: pageId }, dashboards))
+            }
             onOpenDashboards={() => setChoosing(true)}
           />
           <DashboardsSheet

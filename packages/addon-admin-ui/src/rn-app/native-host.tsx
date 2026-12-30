@@ -55,7 +55,11 @@ function useDeviceChanges(ids: ReadonlySet<number>, changed: () => void): void {
 /** The kit tells nothing of these yet: the intervals and the read on coming back cover them. */
 const untold = (): void => {}
 
-export function NativeDashboardHost({ children }: { readonly children: ReactNode }): ReactNode {
+interface NativeDashboardHostProps {
+  readonly children: ReactNode
+}
+
+export function NativeDashboardHost({ children }: NativeDashboardHostProps): ReactNode {
   // "Connecting" is not connected: no command leaves for a hub that may not be there.
   const connected = useFlag(useKitHubConnection().status === 'connected')
   const seen = useFlag(useKitFrameActive())

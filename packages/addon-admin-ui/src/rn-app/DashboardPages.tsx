@@ -14,7 +14,11 @@ import { useWords } from './words'
 
 const NO_DEVICES: readonly number[] = []
 
-export function DashboardPageList({ page }: { readonly page: DashboardPage }): ReactElement {
+interface DashboardPageListProps {
+  readonly page: DashboardPage
+}
+
+export function DashboardPageList({ page }: DashboardPageListProps): ReactElement {
   const { colors, spacing, typography } = useKitTheme()
   const text = useWords()
   const { width } = useWindowDimensions()

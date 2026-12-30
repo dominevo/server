@@ -6,10 +6,12 @@ import { UnreadableAnswer } from './hub-reads'
 
 export type ReadState = 'ready' | 'loading' | 'away' | 'no-access' | 'too-old' | 'failed'
 
-export function readStateOf(
-  { data, error }: { readonly data: unknown; readonly error: Error | null },
-  link: KitHubConnectionStatus,
-): ReadState {
+interface Answered {
+  readonly data: unknown
+  readonly error: Error | null
+}
+
+export function readStateOf({ data, error }: Answered, link: KitHubConnectionStatus): ReadState {
   // Asked first: a right that was taken away also takes what was read with it.
   if (error && callFailureOf(error).code === 'no-access') return 'no-access'
   if (data !== undefined) return 'ready'

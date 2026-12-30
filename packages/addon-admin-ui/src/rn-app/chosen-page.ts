@@ -16,3 +16,12 @@ export function chosenPageOf<T extends { readonly id: string }>(
 ): T | undefined {
   return pages.find(({ id }) => id === remembered) ?? pages[0]
 }
+
+/** Without the dashboards that are not listed any more: what is remembered does not grow for ever. */
+export function keptPages(
+  pages: RememberedPages,
+  listed: readonly { readonly id: string }[],
+): RememberedPages {
+  const ids = new Set(listed.map(({ id }) => id))
+  return Object.fromEntries(Object.entries(pages).filter(([id]) => ids.has(id)))
+}

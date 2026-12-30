@@ -2203,7 +2203,7 @@ are still of the web page.
 **The phone app of the dashboards** (planning#1696, beta) is `src/rn-app/`, an `rn-plugin` app of the
 viewer shell (`native-apps.md`), host API 37, built into `dist/rn-app`. It is a second declaration,
 `dashboards-native`, for administrators only, offered only while the bundle is built; the web app is
-unchanged. It reads and writes nothing. The line on top holds the pages of the open dashboard (of a
+unchanged. It reads the hub and writes nothing. The line on top holds the pages of the open dashboard (of a
 dashboard with one page, its own name), and the current name opens the sheet of the person's dashboards;
 dashboard and page are remembered per person (`useKitPlace`). Of a page it shows the names of the
 widgets, with no widget drawn yet.
