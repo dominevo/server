@@ -35,7 +35,10 @@ export interface TestPushMediaAsk {
   readonly audienceUserId?: string
   /** Set when nothing may be asked of the producer: every kind is refused with this. */
   readonly withheld?: 'no-access'
-  /** Whose live view a `live` kind opens: the asking user, admin or not. */
+  /**
+   * Who the produced media and the live view are delivered to, admin or not: the asking user of
+   * a self test, the administrator owner of an admin test. The producer defaults it to the audience.
+   */
   readonly liveUserId?: string
 }
 

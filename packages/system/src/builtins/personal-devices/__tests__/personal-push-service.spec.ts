@@ -8,6 +8,7 @@ import {
   PersonalDeviceSendTestPushInputSchema,
   makeInMemoryRecords,
 } from '@dominevo/types'
+import { DeviceType } from '@dominevo/types'
 import { z } from 'zod'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -25,6 +26,12 @@ import {
   PersonalDevicePushRelaySchema,
   PersonalDeviceRegisterPushInputSchema,
 } from '@dominevo/types'
+// The REAL producer of the test media, so the ask sent to it is judged by what it answers.
+import { NcDeliveryIndex } from '../../../../../addon-post-analysis/src/notification-center/delivery-index.js'
+import {
+  type NcTestMediaDeps,
+  produceTestMedia,
+} from '../../../../../addon-post-analysis/src/notification-center/test-media.js'
 import { NEUTRAL_ALERT_BODY } from '../push/push-payload.js'
 import { personalDevicePushRecordKinds } from '../push/push-record-kinds.js'
 import { PushDeliveryStore } from '../push/delivery-store.js'
@@ -1447,7 +1454,51 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
   it('names no audience when the tested phone belongs to an administrator', async () => {
     world.owners.set(DEVICE, 'root')
     await testWithImage()
-    expect(world.testMedia).toHaveBeenCalledWith({ cameraDeviceId: CAMERA, kinds: ['image'] })
+    expect(world.testMedia).toHaveBeenCalledWith({
+      cameraDeviceId: CAMERA,
+      kinds: ['image'],
+      liveUserId: 'root',
+    })
+  })
+
+  it('attaches every kind the real producer makes to an administrator phone', async () => {
+    world.owners.set(DEVICE, 'root')
+    const deliveryIndex = new NcDeliveryIndex(() => T0)
+    let stored = 0
+    const deps: NcTestMediaDeps = {
+      logger: spyLogger(),
+      now: () => T0,
+      deviceIdentity: () => ({
+        deviceId: CAMERA,
+        type: DeviceType.Camera,
+        name: 'Gate',
+        isCamera: true,
+      }),
+      getSnapshot: async () => ({
+        base64: Buffer.from('jpeg').toString('base64'),
+        contentType: 'image/jpeg',
+      }),
+      renderEventMedia: async () => ({ mp4: new Uint8Array([1]), gif: new Uint8Array([2]) }),
+      publishArtifact: async () => `art_${String(++stored).repeat(22)}`,
+      ringRetentionSec: () => 30,
+      inFlight: new Set<string>(),
+      deliveryIndex,
+    }
+    world.testMedia.mockImplementation((input) => produceTestMedia(deps, input))
+    const out = await world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+      mediaKinds: ['image', 'gif', 'video', 'live'],
+      cameraDeviceId: CAMERA,
+    })
+    expect(out.media).toEqual([
+      { kind: 'image', status: 'attached' },
+      { kind: 'gif', status: 'attached' },
+      { kind: 'video', status: 'attached' },
+      { kind: 'live', status: 'attached' },
+    ])
+    const ref = deliveryIndex.refOf(`test-${T0}`) ?? ''
+    expect(deliveryIndex.lookup(ref, 'root')).toMatchObject({ ok: true })
   })
 
   it('names the owner as audience when the owner role cannot be read', async () => {

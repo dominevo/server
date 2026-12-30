@@ -412,13 +412,14 @@ export class PersonalPushService {
   }
 
   /**
-   * Who the media of an admin test is checked against: the owner of the tested phone. No
-   * readable owner withholds it; an owner not known to be an administrator is named, so the
-   * notification centre applies its access check.
+   * Who the media of an admin test is for: the owner of the tested phone. No readable owner
+   * withholds it; an owner not known to be an administrator is named as the audience, so the
+   * notification centre applies its access check; an administrator needs none and is only
+   * named as the user the media is delivered to.
    */
   private async testMediaAudience(
     deviceId: number,
-  ): Promise<Pick<TestPushMediaAsk, 'audienceUserId' | 'withheld'>> {
+  ): Promise<Pick<TestPushMediaAsk, 'audienceUserId' | 'liveUserId' | 'withheld'>> {
     let owner: string | null = null
     let error: string | undefined
     try {
@@ -434,7 +435,7 @@ export class PersonalPushService {
       return { withheld: 'no-access' }
     }
     try {
-      if (await this.ports.ownerIsAdmin(owner)) return {}
+      if (await this.ports.ownerIsAdmin(owner)) return { liveUserId: owner }
     } catch (err: unknown) {
       this.ports.logger.warn('test push media: the owner role could not be read', {
         tags: { deviceId },
