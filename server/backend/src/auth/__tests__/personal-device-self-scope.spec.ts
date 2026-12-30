@@ -1,10 +1,11 @@
 /**
  * What a device credential may call on the personal-device caps (planning#1305).
  *
- * A credential is granted a capability WHOLE, so the six calls a phone or watch makes about itself
- * (walkie, answer, decline) are their own cap, `personal-device-self`; `personal-device-app`
+ * A credential is granted a capability WHOLE, so the seven calls a phone or watch makes about itself
+ * (walkie, answer, decline, call pass) are their own cap, `personal-device-self`; `personal-device-app`
  * (register, adopt, unregister, push, pairing) is never granted. Cutting the call to the
- * credential's own device is the provider's gate (`personal-push-service.spec.ts`).
+ * credential's own device is the provider's gate (`personal-push-service.spec.ts`), and so is
+ * serving `callPass` to a signed-in person only (`call-pass-method.spec.ts`).
  *
  * Disarm: remove `personal-device-self` from DEVICE_EXTENSION_GRANTS / WATCH_EXTENSION_GRANTS and the
  * allowed rows fail; add `personal-device-app` to either and the refused rows fail; remove it from
@@ -26,6 +27,7 @@ const SELF_METHODS = [
   'personalDeviceSelf.setWalkieDnd',
   'personalDeviceSelf.answerCall',
   'personalDeviceSelf.declineCall',
+  'personalDeviceSelf.callPass',
 ] as const
 
 const APP_METHODS = [

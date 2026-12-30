@@ -1099,6 +1099,45 @@ describe('sendSelfTest (the owner sendSelfTestPush)', () => {
   })
 })
 
+describe('isOwnInstallation (the question of callPass)', () => {
+  let world: World
+  const admin: CapCaller = { userId: 'root', isAdmin: true }
+  beforeEach(async () => {
+    world = await setup()
+  })
+
+  it("the caller's phone running as this installation", async () => {
+    expect(await world.service.isOwnInstallation(DEVICE, INSTALLATION, alice)).toBe(true)
+  })
+
+  it('not another installation, not even one of another phone of the same person', async () => {
+    world.devices.set(32, 'install-2')
+    world.owners.set(32, 'alice')
+    expect(await world.service.isOwnInstallation(DEVICE, 'install-2', alice)).toBe(false)
+    expect(await world.service.isOwnInstallation(32, INSTALLATION, alice)).toBe(false)
+  })
+
+  it("not another person's phone, and an unknown device is nobody's", async () => {
+    expect(await world.service.isOwnInstallation(DEVICE, INSTALLATION, bob)).toBe(false)
+    expect(await world.service.isOwnInstallation(999, INSTALLATION, alice)).toBe(false)
+  })
+
+  it('an administrator needs the ownership too', async () => {
+    expect(await world.service.isOwnInstallation(DEVICE, INSTALLATION, admin)).toBe(false)
+  })
+
+  it('an owner that is unknown or cannot be read is never a yes', async () => {
+    world.owners.set(DEVICE, null)
+    expect(await world.service.isOwnInstallation(DEVICE, INSTALLATION, alice)).toBe(false)
+    vi.spyOn(world.owners, 'get').mockImplementation(() => {
+      throw new Error('registry busy')
+    })
+    await expect(world.service.isOwnInstallation(DEVICE, INSTALLATION, alice)).rejects.toThrow(
+      'registry busy',
+    )
+  })
+})
+
 describe('testPushResultOf', () => {
   it('answers the admin test with the status and the reason, nothing else', () => {
     expect(testPushResultOf({ status: 'sent', trimmed: true })).toEqual({
