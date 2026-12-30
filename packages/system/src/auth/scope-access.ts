@@ -43,6 +43,7 @@ import {
   scopeInherits,
 } from '@dominevo/types'
 import { effectiveFeaturesOfItems } from './effective-features.js'
+import type { OwnPhoneReach } from './own-phone-reach.js'
 
 export type ScopeAccessResult = { ok: true; access: MethodAccess } | { ok: false; reason: string }
 
@@ -343,6 +344,7 @@ function checkGrantsAccess(
   path: string,
   input: unknown,
   lookup: DeviceScopeLookup | undefined,
+  ownPhone: OwnPhoneReach | null,
 ): ScopeAccessResult {
   const meta = METHOD_ACCESS_MAP[path]
   if (!meta) return { ok: false, reason: `Unknown method '${path}' — codegen drift` }
@@ -367,7 +369,8 @@ function checkGrantsAccess(
       ? undefined
       : (id: number): readonly number[] | null =>
           lookup.getType(id) === null ? null : lookup.getAncestors(id)
-  for (const deviceId of referencedDeviceIds(path, input)) {
+  // The caller's own phone needs no grant (D1338); the other devices the call names still do.
+  for (const deviceId of ownPhone?.otherDevices ?? referencedDeviceIds(path, input)) {
     if (!grantsCoverDevice(items, deviceId, ancestors)) {
       return { ok: false, reason: deviceRefusal(deviceId) }
     }
@@ -395,10 +398,11 @@ export function checkScopeAccess(
   input?: unknown,
   lookup?: DeviceScopeLookup,
   deviceReachProven = false,
+  ownPhone: OwnPhoneReach | null = null,
 ): ScopeAccessResult {
   // A person's grants decide alone (D1130).
   const grants = grantItemsOf(scopes)
-  if (grants !== null) return checkGrantsAccess(grants, path, input, lookup)
+  if (grants !== null) return checkGrantsAccess(grants, path, input, lookup, ownPhone)
   const meta = METHOD_ACCESS_MAP[path]
   if (!meta) {
     return { ok: false, reason: `Unknown method '${path}' — codegen drift` }

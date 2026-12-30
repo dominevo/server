@@ -41,6 +41,7 @@ import {
 } from '@dominevo/types'
 import { CORE_ROUTE_TIERS } from './core-route-tiers.js'
 import { effectiveFeaturesOfItems } from './effective-features.js'
+import { ownPhoneReachOf } from './own-phone-reach.js'
 import {
   checkScopeAccess,
   deviceRefusal,
@@ -312,9 +313,16 @@ function authorizeProcedure(
       return refuse(deviceRefusal(deviceId))
     }
   }
+  const ownPhone = ownPhoneReachOf(subject.subjectId, path, rawInput, lookup)
+  // What else an own-phone call names passes the ownership gate like any named device.
+  for (const deviceId of ownPhone?.otherDevices ?? []) {
+    if (isOwnedDeviceVisible(subject.subjectId, false, deviceId, lookup) === false) {
+      return refuse(deviceRefusal(deviceId))
+    }
+  }
   const capability = capabilityScopesOf(scopes)
   if (path in METHOD_ACCESS_MAP) {
-    const result = checkScopeAccess(capability, path, rawInput, lookup, deviceReachProven)
+    const result = checkScopeAccess(capability, path, rawInput, lookup, deviceReachProven, ownPhone)
     if (!result.ok) return refuse(result.reason)
   } else {
     // The hub mounts every procedure under a namespace (`auth.me`); a path with
