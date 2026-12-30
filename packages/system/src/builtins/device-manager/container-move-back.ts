@@ -76,6 +76,28 @@ export function isFormSetting(ref: RepointReferenceKey, integration: string): bo
   return ref.owner === integration && ref.kind === 'device-link'
 }
 
+/**
+ * `refs` without the settings of the integration that the device does not hold any more: a setting
+ * somebody removed is not left behind, so it holds nothing up. All are kept when the names of the
+ * settings cannot be read: not known is not gone.
+ */
+export async function withoutGoneSettings<R extends RepointReferenceKey>(
+  deps: ContainerFoldDeps,
+  deviceId: number,
+  integration: string,
+  refs: readonly R[],
+): Promise<readonly R[]> {
+  if (!refs.some((ref) => isFormSetting(ref, integration))) return refs
+  const held = await heldSettings(deps, deviceId, integration)
+  return refs.filter((ref) => !isFormSetting(ref, integration) || stillHeld(ref, held))
+}
+
+function stillHeld(ref: RepointReferenceKey, held: readonly AskedReference[]): boolean {
+  // Settings nobody could name, then or now, are there as long as the device may hold any.
+  if (ref.refId === ALL_SETTINGS) return held.length > 0
+  return held.some((setting) => setting.refId === ALL_SETTINGS || sameKey(setting, ref))
+}
+
 /** The settings the parent holds, by name. When the names cannot be read they are one unnamed thing, not nothing. */
 async function heldSettings(
   deps: ContainerFoldDeps,
@@ -110,7 +132,12 @@ async function askedOf(
   if (owner === null || !REPOINT_REQUIRED.has(owner)) return refs
   // Read before anything moves: this is what a refusal leaves on the parent, whatever was recorded.
   const held = await heldSettings(deps, input.parentId, owner)
-  return [...refs.filter((ref) => !held.some((setting) => sameKey(setting, ref))), ...held]
+  const others = refs.filter(
+    (ref) =>
+      !held.some((setting) => sameKey(setting, ref)) &&
+      (!isFormSetting(ref, owner) || stillHeld(ref, held)),
+  )
+  return [...others, ...held]
 }
 
 export async function moveBack(

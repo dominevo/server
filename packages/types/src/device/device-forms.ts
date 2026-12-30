@@ -88,6 +88,11 @@ export const DeviceFormsSchema = z.object({
   /** Why the device cannot change form; `null` while it can. */
   reason: z.string().nullable(),
   /**
+   * What a form that was not taken still waits for, to give back what it had moved; `null` when
+   * nothing. It does not keep the form from changing: picking that form again ends the wait.
+   */
+  waiting: z.string().nullable(),
+  /**
    * What earlier changes left on the device although it belongs to one of its children. Picking the
    * form the device is in tries to give it back.
    */

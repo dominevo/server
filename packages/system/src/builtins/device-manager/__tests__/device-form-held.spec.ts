@@ -3,7 +3,7 @@
  * made for one form never reach the next, nothing recorded is forgotten because its child is gone,
  * giving back a withdrawn fold ends, and every wait says what it waits for.
  */
-import { type DeviceRepointResult, DeviceType, EventCategory } from '@dominevo/types'
+import { DeviceType, EventCategory } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeHook } from './device-manager-harness.js'
 import {
@@ -13,8 +13,10 @@ import {
   type FoldWorld,
   folded,
   foldWorld,
+  lockWithSettings,
   need,
   rowOf,
+  tooOld,
 } from './fold-world.js'
 
 const HOUR = 3_600_000
@@ -46,25 +48,6 @@ const registerParent = async (w: FoldWorld, automatic: 'ep1' | 'container'): Pro
     ...(automatic === 'ep1' ? { fold: { type: DeviceType.Lock, primaryChildKey: 'ep1' } } : {}),
   })
   await w.settled()
-}
-
-/** The settings half answers as an older build does: it cannot move a selection. */
-function tooOld(w: FoldWorld): { old: boolean } {
-  const state = { old: true }
-  const answer = w.settingsHook.answerRepoint
-  w.settingsHook.answerRepoint = async (input): Promise<DeviceRepointResult> => {
-    if (state.old && input.only !== undefined) return { read: 'ok', error: null, references: [] }
-    return (await answer?.(input)) ?? { read: 'ok', error: null, references: [] }
-  }
-  return state
-}
-
-async function lockWithSettings(): Promise<FoldWorld> {
-  const w = await foldWorld()
-  await applyForm(w, 'ep1')
-  await w.settled()
-  w.deviceSettings.set(w.parent, { invert: true, delay: 3 })
-  return w
 }
 
 beforeEach(() => {
@@ -224,8 +207,9 @@ describe('giving back a fold that was withdrawn', () => {
     w.hook.answerRepoint = () => ({ read: 'failed', error: 'starting', references: [] })
     expect((await pickContainer(w)).status).toBe('pending')
     expect(await formsOf(w)).toMatchObject({
-      changeable: false,
-      reason: expect.stringMatching(/core-blocks.*starting/),
+      changeable: true,
+      reason: null,
+      waiting: expect.stringMatching(/core-blocks.*starting/),
     })
     const asked = w.hook.repointCalls.length
     for (let i = 0; i < 10; i += 1) await registerParent(w, 'container')
@@ -235,7 +219,7 @@ describe('giving back a fold that was withdrawn', () => {
     await w.settled()
     expect(w.hook.repointCalls.length - asked).toBeLessThan(25)
     expect((await rowOf(w))['formChange']).toBeNull()
-    expect(await formsOf(w)).toMatchObject({ changeable: true, reason: null })
+    expect(await formsOf(w)).toMatchObject({ changeable: true, reason: null, waiting: null })
     expect((await formsOf(w))?.left.map((ref) => ref.refId)).toContain('porch')
     const after = w.hook.repointCalls.length
     await vi.advanceTimersByTimeAsync(48 * HOUR)
@@ -244,6 +228,25 @@ describe('giving back a fold that was withdrawn', () => {
     w.hook.answerRepoint = answer
     await pickContainer(w)
     expect(w.holdersOf('porch')).toEqual([await w.childId('ep1')])
+  })
+})
+
+describe('a wait that a pick can end', () => {
+  it('leaves the device changeable, and picking the form again ends it', async () => {
+    const { w, child } = await halfDone()
+    const answer = w.hook.answerRepoint
+    w.hook.answerRepoint = () => ({ read: 'failed', error: 'starting', references: [] })
+    expect((await pickContainer(w)).status).toBe('pending')
+    expect(await formsOf(w)).toMatchObject({ changeable: true, reason: null })
+    expect((await formsOf(w))?.waiting).toContain('starting')
+
+    w.hook.answerRepoint = answer
+    w.hook.onRepoint = undefined
+    for (const automation of w.automations) automation.stuck = false
+    expect((await applyForm(w, 'ep1')).status).toBe('applied')
+    await w.settled()
+    expect(await w.childId('ep1')).not.toBe(child)
+    expect(await formsOf(w)).toMatchObject({ current: 'ep1', changeable: true, waiting: null })
   })
 })
 

@@ -98,6 +98,8 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
   const reloadTried = new Set<number>()
   /** Parents whose last refusal was an owner that was not ready: that owner's readiness retries them. */
   const waitingForOwner = new Set<number>()
+  /** Parents whose last refusal was settings of another form, with the form that was refused. */
+  const heldBySettings = new Map<number, string>()
   /** Devices going back whose old form was already rebuilt once in this process. */
   const staleTried = new Set<number>()
   /** The next spaced try of a device, kept until its pass set another or finished. */
@@ -156,6 +158,13 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
     logger.warn(line, { tags: { deviceId }, meta: { ...meta, blockedBy: reasons } })
   }
 
+  /** Remember a fold that settings of another form refused, and forget one that was judged otherwise. */
+  const noteHeld = (deviceId: number, key: string, result: ContainerFoldReport): void => {
+    if (result.refusals.some((reason) => reason.startsWith(SETTINGS_HELD)))
+      heldBySettings.set(deviceId, key)
+    else heldBySettings.delete(deviceId)
+  }
+
   const undo = async (deviceId: number, attempt: BackAttempt): Promise<UndoneFold> => {
     const undone = await undoWithdrawnFold(pctx, deps, deviceId, attempt).catch(
       (err: unknown): never => notJudged(deviceId, err),
@@ -197,6 +206,15 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
     if (row === null || row === undefined || fold === undefined) {
       warned.delete(deviceId)
       waitingForOwner.delete(deviceId)
+      heldBySettings.delete(deviceId)
+      return
+    }
+    // A register does not give settings back: an owner that is ready, a boot or a pick may.
+    if (
+      reason === 'register' &&
+      fold.appliedAt === undefined &&
+      heldBySettings.get(deviceId) === fold.primaryChildKey
+    ) {
       return
     }
     // Applied is frozen. What is left to do is a child a crash left behind, or a reload
@@ -215,6 +233,7 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
       if (reason !== 'boot' && !childLeft && reloadTried.has(deviceId)) return
     }
     const result = await runContainerFold(pctx, deps, { deviceId, dryRun: false })
+    noteHeld(deviceId, fold.primaryChildKey, result)
     if (result.status === 'child-missing') {
       // Nothing left to fold: stop waiting for an owner on its behalf.
       waitingForOwner.delete(deviceId)

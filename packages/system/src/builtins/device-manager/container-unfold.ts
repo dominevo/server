@@ -92,8 +92,10 @@ function staysOf(
       detail: null,
     })
   }
-  // An owner that cannot describe what it holds (a setting two devices both had) is only in the record.
+  // An owner that cannot describe what it holds is only in the record. Not the settings of the
+  // integration: those are read live (`moveBack`), and one removed since is not there to stay.
   for (const ref of recorded?.references ?? []) {
+    if (isFormSetting(ref, parent.addonId)) continue
     if (ref.outcome !== 'merged' || used.some((u) => u.owner === ref.owner)) continue
     if (
       [...stays, ...moves].some((s) =>
@@ -364,15 +366,22 @@ async function noteRefusal(
   })
 }
 
+/**
+ * What a form that was not taken still waits for, to give back what it had moved; `null` when nothing.
+ * It keeps no form from being picked: picking that form again ends the wait.
+ */
+export function undoWait(meta: PersistedDeviceMeta): string | null {
+  const change = meta.formChange
+  if (change?.step !== 'fold' || change.undo === undefined) return null
+  return `a form that was not taken gives back what it had moved, and waits: ${wordsList(change.undo.waitingFor)}`
+}
+
 /** Why the device cannot change form now, with what the change under way waits for; `null` when it can. */
 export async function underWay(
   pctx: ProviderContext,
   meta: PersistedDeviceMeta,
 ): Promise<string | null> {
   const change = meta.formChange
-  if (change?.step === 'fold' && change.undo !== undefined) {
-    return `${CHANGE_UNDER_WAY}: a form that was not taken gives back what it had moved, and waits: ${wordsList(change.undo.waitingFor)}`
-  }
   if (change?.step !== 'back') return null
   const key = change.left.primaryChildKey
   if ((await resolveChild(pctx, meta, key)) === null) {

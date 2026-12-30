@@ -383,6 +383,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The day and night setting accepts only a light level; when only the sensor changes, the phase in force is kept until the new reading changes it
 - The day and night setting is listed among what uses a device
 - Calendar reminders and digests say a near day in words, with the date in brackets: "Tomorrow (Wed, Dec 30), 09:00", "In 2 days (Thu, Dec 31)"
+- A setting made for another form of a device stops holding the device up as soon as it is removed from it, also when the child it belongs to is gone
+- A device whose last change was not taken can still change form while it gives back what had moved, and says what it waits for
+- A confirmed change of form is asked again when an addon could not be read since the preview; the preview no longer lists settings the device does not have
 
 ### Removed
 

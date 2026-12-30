@@ -12,7 +12,12 @@ import {
 } from '@dominevo/types'
 import { resolveChild } from './container-child.js'
 import { type ContainerFoldDeps, SETTINGS_HELD } from './container-fold-refusals.js'
-import { ALL_SETTINGS, isFormSetting, moveBack } from './container-move-back.js'
+import {
+  ALL_SETTINGS,
+  isFormSetting,
+  moveBack,
+  withoutGoneSettings,
+} from './container-move-back.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { type FormLeft, type LeftReference, sameKey } from './form-change.js'
@@ -44,12 +49,12 @@ export function stayRisk(
       return {
         risk: 'may-stop',
         warning:
-          'it was set for the form the device leaves: until it is given back the child works without it, and the device takes no other form',
+          'it was set for the form the device leaves: until it is given back, or removed from this device, the child works without it and the device takes no other form',
       }
     }
     return {
       risk: 'other-control',
-      warning: `it was set for the form the device leaves and would apply to "${next.label}": that form is not taken until it is given back`,
+      warning: `it was set for the form the device leaves and would apply to "${next.label}": that form is not taken until it is given back or removed from this device`,
     }
   }
   if (!ACTING_KINDS.has(ref.kind)) return { risk: null, warning: null }
@@ -80,6 +85,8 @@ const IN_USE = 'the form the device has now took the same thing: change the form
 /** Why a reference cannot go to a child that does not exist (any more). */
 export const CHILD_GONE = 'its child is gone'
 
+const REMOVING_FREES = 'removing the setting from this device frees it as well'
+
 export interface LeftProgress {
   readonly moves: readonly DeviceRepointedReference[]
   readonly stayed: readonly LeftReference[]
@@ -92,7 +99,10 @@ export interface ReturnLeftOptions {
   readonly selects?: (key: string, ref: LeftReference) => boolean
 }
 
-/** Try to give one child what is its own; what stays is answered with the reason of this try. */
+/**
+ * Try to give one child what is its own; what stays is answered with the reason of this try. A setting
+ * that was removed from the device is neither: nothing is left of it.
+ */
 async function giveBack(
   pctx: ProviderContext,
   deps: ContainerFoldDeps,
@@ -100,22 +110,24 @@ async function giveBack(
   entry: FormLeft,
   dryRun: boolean,
 ): Promise<LeftProgress> {
+  const references = await withoutGoneSettings(deps, meta.id, meta.addonId, entry.references)
+  if (references.length === 0) return { moves: [], stayed: [] }
   const child = await resolveChild(pctx, meta, entry.key)
   if (child === null) {
     pctx.host.ctx.logger.warn(
       'container fold: the child of what an earlier change left is gone, it stays on the device',
       {
         tags: { deviceId: meta.id },
-        meta: { childKey: entry.key, left: entry.references.length },
+        meta: { childKey: entry.key, left: references.length },
       },
     )
-    return { moves: [], stayed: entry.references.map((ref) => ({ ...ref, detail: CHILD_GONE })) }
+    return { moves: [], stayed: references.map((ref) => ({ ...ref, detail: CHILD_GONE })) }
   }
-  const inUse = entry.references.filter((ref) => usedByFold(meta, ref))
+  const inUse = references.filter((ref) => usedByFold(meta, ref))
   const result = await moveBack(deps, {
     parentId: meta.id,
     childId: child.id,
-    refs: entry.references.filter((ref) => !inUse.includes(ref)),
+    refs: references.filter((ref) => !inUse.includes(ref)),
     recordedFor: meta.id,
     settingsOf: null,
     dryRun,
@@ -199,7 +211,7 @@ export async function returnOtherSettings(
   return {
     refusals: stayed.map(
       (ref) =>
-        `${SETTINGS_HELD}: ${ref.label} was made for another form of this device and is not given back yet: ${ref.detail}`,
+        `${SETTINGS_HELD}: ${ref.label} was made for another form of this device and is not given back yet: ${ref.detail}; ${REMOVING_FREES}`,
     ),
     leaving: moves,
   }

@@ -408,3 +408,23 @@ export async function folded(): Promise<{ w: FoldWorld; oldChild: number }> {
   expect(w.holdersOf('porch')).toEqual([w.parent])
   return { w, oldChild }
 }
+
+/** The settings half answers as an older build does: it cannot move a selection. */
+export function tooOld(w: FoldWorld): { old: boolean } {
+  const state = { old: true }
+  const answer = w.settingsHook.answerRepoint
+  w.settingsHook.answerRepoint = async (input): Promise<DeviceRepointResult> => {
+    if (state.old && input.only !== undefined) return { read: 'ok', error: null, references: [] }
+    return (await answer?.(input)) ?? { read: 'ok', error: null, references: [] }
+  }
+  return state
+}
+
+/** A lock folded into its node, with two settings made since. */
+export async function lockWithSettings(): Promise<FoldWorld> {
+  const w = await foldWorld()
+  await applyForm(w, 'ep1')
+  await w.settled()
+  w.deviceSettings.set(w.parent, { invert: true, delay: 3 })
+  return w
+}

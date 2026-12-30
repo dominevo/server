@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A re-point can name the references it moves, and the result of a change of form says what is created, moved, kept and lost
 - A re-point can be judged without what leaves the target first; the forms of a device say what earlier changes left on it and what each thing left may do
 - The preview of a device going back to a container names the addons that could not say what they keep on it
+- The forms of a device say separately what a form that was not taken still waits for
 
 ## [0.1.184] - 2026-12-30
 

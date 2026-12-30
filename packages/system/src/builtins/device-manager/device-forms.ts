@@ -23,7 +23,7 @@ import {
   type SetDeviceFormResult,
   withContainerForm,
 } from '@dominevo/types'
-import { CHANGE_UNDER_WAY, commitBack, underWay } from './container-unfold.js'
+import { CHANGE_UNDER_WAY, commitBack, underWay, undoWait } from './container-unfold.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import type { FoldAutopilot, FormChangeSteps } from './fold-autopilot.js'
@@ -175,6 +175,7 @@ export async function getDeviceForms(
     choice: row.meta.formChoice ?? null,
     changeable: reason === null,
     reason,
+    waiting: undoWait(row.meta),
     left: leftStays(row.meta, inForce ?? null),
   }
 }
@@ -287,6 +288,7 @@ function stampOf(target: string, plan: Omit<FormPlan, 'stamp'>): string {
     moves: refs(back?.moves ?? [], () => ''),
     stays: refs(back?.stays ?? [], (i) => back?.stays[i]?.reason ?? ''),
     lost: [...(back?.lost ?? [])].toSorted(byText),
+    unread: [...(back?.unread ?? [])].toSorted(byText),
     child: report?.childDeviceId ?? null,
     folds: refs(report?.repoint?.references ?? [], (i) => {
       return report?.repoint?.references[i]?.outcome ?? ''
