@@ -12,13 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The snapshot answer carries the time the picture was taken
 - The artifact store can reserve the id of a file that is still being made (reserve, giveUp)
 - A notification attachment can name a file that is still being made.
+- A live view can be asked for without pictures (sound and talk only), and the talk session of a request can be named in a header
 
 ## [0.1.191] - 2026-12-30
 
 ### Changed
 
 - A device that finds out what it is made of while it is being added is rebuilt as soon as its creation ends
-- A live view can be asked for without pictures (sound and talk only), and the talk session of a request can be named in a header
 
 ## [0.1.190] - 2026-12-30
 

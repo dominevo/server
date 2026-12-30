@@ -4,7 +4,7 @@
 
 # Decisions
 
-1290 architecture decision records. One file per decision, never
+1291 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1305,6 +1305,7 @@ that rots.
 | D1332 | [A clip is dialled again where a jump goes, and the stream there was ends first](adr-1332-a-clip-is-dialled-again-where-a-jump-goes-and-the-stream-there-was-ends-first.md) | ✅ accepted | 2026-12-30 |
 | D1333 | [The live player lends its sound as one track, decoded apart from what is heard](adr-1333-the-live-player-lends-its-sound-as-one-track-that-is-decoded-apart-from-what-is-heard.md) | ✅ accepted | 2026-12-30 |
 | D1334 | [An event is told at once, and its picture says when it was taken](adr-1334-an-event-is-told-at-once-and-its-picture-says-when-it-was-taken.md) | ✅ accepted | 2026-12-30 |
+| D1335 | [A stream without pictures is paced by what the carrier confirmed, never by the page](adr-1335-a-stream-without-pictures-is-paced-by-what-the-carrier-confirmed.md) | ✅ accepted | 2026-12-30 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
