@@ -12,6 +12,8 @@ export const FILL_S = 0.25
 export const FILL_MAX_MS = 1_000
 /** Less than this is no picture any more. */
 const DRY_S = 0.02
+/** What is left had this much longer than it takes: the element does not play it any more. */
+const STUCK_MS = 100
 /** Before a range counts as reached: browsers round. */
 const EDGE_S = 0.001
 
@@ -51,6 +53,8 @@ export class RecordedPlayhead {
   private hasEntered = false
   /** Since when it collects. `null`: it plays. */
   private fillsSince: number | null = null
+  /** The place it was last seen at before a part that joins it, and since when. */
+  private leaves: { readonly at: number; readonly since: number } | null = null
   /** Nothing follows what is here. */
   private isWhole = false
 
@@ -86,12 +90,13 @@ export class RecordedPlayhead {
     const leftS = Math.max(0, (ranges.find((range) => holds(range, at))?.end ?? at) - at)
     const ready = this.targets.findLast(({ atS }) => ranges.some((range) => holds(range, atS)))
     if (ready !== undefined) {
-      if (ready.joins === 'after' && this.hasEntered && this.isPlaying && leftS > DRY_S) {
+      if (ready.joins === 'after' && this.isStillPlaying(at, leftS, now)) {
         // What follows is here already: nothing more is collected for this part.
         this.fillsSince = null
         return { seekTo: null, runs: true, againInMs: Math.ceil((leftS - DRY_S) * 1000) }
       }
       this.targets = this.targets.slice(this.targets.indexOf(ready) + 1)
+      this.leaves = null
       this.hasEntered = true
       this.fillsSince = now
       return { seekTo: ready.atS, runs: false, againInMs: null }
@@ -100,6 +105,13 @@ export class RecordedPlayhead {
     if (!this.hasEntered) return AS_IT_IS
     this.fills(leftS, now)
     return { seekTo: null, runs: this.isMoving, againInMs: null }
+  }
+
+  /** What is here, before the part that follows it. A browser may stop within the last picture. */
+  private isStillPlaying(at: number, leftS: number, now: number): boolean {
+    if (!this.hasEntered || !this.isPlaying || leftS <= DRY_S) return false
+    if (this.leaves?.at !== at) this.leaves = { at, since: now }
+    return now - this.leaves.since < leftS * 1000 + STUCK_MS
   }
 
   private get isMoving(): boolean {

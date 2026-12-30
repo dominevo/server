@@ -75,6 +75,28 @@ describe('the playhead of a recording', () => {
     expect(step(playhead, 1.99, ranges).seekTo).toBe(3)
   })
 
+  // A browser stops within the last picture, up to its whole length before the end.
+  it('goes over the hole also when the element stops before the end', () => {
+    const playhead = playing(2)
+    step(playhead, 1, [range(1, 2)])
+    playhead.goesTo({ atS: 3, joins: 'after' })
+    const ranges = [range(1, 2), range(3, 4)]
+    expect(step(playhead, 1.96, ranges, 1_000).seekTo).toBeNull()
+    expect(step(playhead, 1.96, ranges, 1_100).seekTo).toBeNull()
+    expect(step(playhead, 1.96, ranges, 1_141).seekTo).toBe(3)
+  })
+
+  it('does not leave out what is only slow to start, or was not to play', () => {
+    const playhead = playing(2)
+    step(playhead, 1, [range(1, 2)])
+    playhead.goesTo({ atS: 3, joins: 'after' })
+    const ranges = [range(1, 2), range(3, 4)]
+    step(playhead, 1.2, ranges, 1_000)
+    expect(step(playhead, 1.2, ranges, 1_800).seekTo).toBeNull()
+    expect(step(playhead, 1.5, ranges, 2_300).seekTo).toBeNull()
+    expect(step(playhead, 1.5, ranges, 2_800).seekTo).toBeNull()
+  })
+
   it('does not wait for that while it stands', () => {
     const playhead = playing(2)
     playhead.plays(false)
