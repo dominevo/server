@@ -13,6 +13,7 @@ import { HubPace } from './hub-pace'
 import { HubQuestions } from './hub-questions'
 import { StepsAsked } from './steps-asked'
 import { type AskedPosition, gestureOf, isServedSpeed, positionOf, returnTo } from './timeline-asks'
+import { BAD, TimelineGate, UNSUPPORTED } from './timeline-gate'
 import type { ArrivedPicture, TimelineStream, ViewTimelineInput } from './timeline-input'
 import type { ScrubHint, TimelineCommands, TimelineState, ViewStart } from './timeline-news'
 import {
@@ -32,8 +33,6 @@ const END_LATE_MS = 1_000
 /** A slow disk or link takes its time; after this nothing comes by itself. */
 export const RECORDING_FROZEN_MS = 15_000
 const OF_A_RECORDING: ReadonlySet<string> = new Set(['seek', 'scrubCommit', 'resume', 'setRate'])
-const UNSUPPORTED = 'command-unsupported'
-const BAD = 'bad-request'
 
 export class ViewTimeline implements TimelineCommands {
   private wants: ViewStart['kind']
@@ -71,6 +70,7 @@ export class ViewTimeline implements TimelineCommands {
   /** No stream is tried any more, until a person asks. */
   private isGivenUp = false
   private readonly voice: TimelineVoice
+  private readonly gate: TimelineGate
   private readonly steps: StepsAsked
   private readonly pace: HubPace
   private readonly finger: FingerPace<Finger>
@@ -82,6 +82,12 @@ export class ViewTimeline implements TimelineCommands {
     this.hubShows = start.kind
     this.atMs = start.kind === 'recorded' ? (positionOf(start.atMs) ?? 0) : 0
     this.voice = new TimelineVoice(input)
+    this.gate = new TimelineGate({
+      voice: this.voice,
+      isServed: () => input.isServed(),
+      isRecorded: () => this.isRecorded,
+      isOver: () => this.isOver,
+    })
     this.expected = new ExpectedPictures((step, isDrawn) => this.voice.step(step, isDrawn))
     this.steps = new StepsAsked((stepId, isDrawn) => this.voice.step({ stepId }, isDrawn))
     this.pace = new HubPace(
@@ -123,7 +129,7 @@ export class ViewTimeline implements TimelineCommands {
   // ── What a person asks ────────────────────────────────────────────────────
 
   seek(atMs: number): void {
-    const at = this.positionFor('seek', atMs)
+    const at = this.gate.positionFor('seek', atMs)
     if (at === null) return
     // The hub keeps a pause over a seek.
     this.isPaused = false
@@ -131,7 +137,7 @@ export class ViewTimeline implements TimelineCommands {
   }
 
   scrubStart(dragId?: string): void {
-    if (this.isRefusedHere('scrubStart') || this.drag !== null) return
+    if (this.gate.refuses('scrubStart') || this.drag !== null) return
     this.leavesLive()
     this.overtakes()
     this.questions.awaited = null
@@ -150,7 +156,7 @@ export class ViewTimeline implements TimelineCommands {
       this.isStrayFingerSaid = true
       return
     }
-    const at = this.positionFor('scrubTo', atMs)
+    const at = this.gate.positionFor('scrubTo', atMs)
     if (at === null) return
     const isFirst = drag.atMs === null
     drag.atMs = at
@@ -161,14 +167,14 @@ export class ViewTimeline implements TimelineCommands {
   }
 
   scrubCommit(atMs: number, dragId?: string): void {
-    const at = this.positionFor('scrubCommit', atMs)
+    const at = this.gate.positionFor('scrubCommit', atMs)
     if (at === null) return
     const id = gestureOf(dragId) ?? this.drag?.id
     this.goesTo('scrubCommit', at, 'scrubCommit', id)
   }
 
   setRate(rate: number): void {
-    if (this.isRefusedOnLive('setRate')) return
+    if (this.gate.refusesOnLive('setRate')) return
     if (!isServedSpeed(rate)) return this.voice.refuse('setRate', rate < 0 ? UNSUPPORTED : BAD)
     if (rate === this.rate) return
     this.rate = rate
@@ -178,13 +184,13 @@ export class ViewTimeline implements TimelineCommands {
   }
 
   pause(): void {
-    if (this.isRefusedOnLive('pause') || this.isPaused) return
+    if (this.gate.refusesOnLive('pause') || this.isPaused) return
     this.stands()
     this.say()
   }
 
   resume(): void {
-    if (this.isRefusedOnLive('resume')) return
+    if (this.gate.refusesOnLive('resume')) return
     if (!this.isPaused && !this.isStopped && !this.hasEnded) return
     this.isPaused = false
     // It plays from the release on.
@@ -746,29 +752,6 @@ export class ViewTimeline implements TimelineCommands {
     if (drag.refused.has(reason)) return
     drag.refused.add(reason)
     this.voice.refuse(command, reason)
-  }
-
-  // ── What is refused without the hub ───────────────────────────────────────
-
-  private isRefusedHere(command: string): boolean {
-    if (this.isOver) return true
-    if (this.input.isServed() !== false) return false
-    this.voice.refuse(command, UNSUPPORTED)
-    return true
-  }
-
-  private isRefusedOnLive(command: string): boolean {
-    if (this.isRefusedHere(command)) return true
-    if (this.wants === 'recorded') return false
-    this.voice.refuse(command, UNSUPPORTED)
-    return true
-  }
-
-  private positionFor(command: string, atMs: number): number | null {
-    if (this.isRefusedHere(command)) return null
-    const at = positionOf(atMs)
-    if (at === null) this.voice.refuse(command, BAD)
-    return at
   }
 
   // ── What is told ──────────────────────────────────────────────────────────
