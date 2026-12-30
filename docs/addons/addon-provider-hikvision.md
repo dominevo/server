@@ -131,6 +131,17 @@ delivered 1 299 KiB. The operator saw a player that never started.
 - A mux that takes frames and emits only a header is now CUT by name
   (`mux-no-media`, 64 access units / 64 KiB) with ffmpeg's stderr attached.
 
+**The sound needs the pictures STAMPED before the mux reads them** (planning#1751).
+A raw elementary stream has no decode stamps, and ffmpeg's scheduler (7 and
+later) reads the input that is behind by those stamps: the pictures counted as
+behind for ever, and the sound input was left alone until both inputs ended.
+0.12 s of sound left the mux in 8 s of clip, and no counter anywhere moved,
+because nothing had been dropped. `-bsf:v setts=ts=N/(<fps>*TB)` as an option of
+the picture INPUT gives them stamps. `-r` alone is applied too late. The option
+exists on an input since ffmpeg 7.1, so an ffmpeg an operator put in place of
+the pinned one has to be at least that. `clip-stream-sound-arrival.spec.ts`
+proves it on the real build.
+
 **And measure the output TIMELINE, never the total.** A stream that dumps
 everything at EOF has a perfectly healthy `bytesOut`.
 

@@ -191,16 +191,13 @@ function audioArgs(audio: ClipStreamAudioCodec | null): readonly string[] {
   ]
 }
 
+const GLOBAL_ARGS: readonly string[] = ['-hide_banner', '-loglevel', 'error', '-nostdin']
+
+/** The inputs and the codecs, which the stream and the file have in common. */
 function commonArgs(input: ClipMuxArgsInput): readonly string[] {
   const demuxer = input.videoCodec === 'h265' ? 'hevc' : 'h264'
   return [
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-nostdin',
-    ...(input.fps !== null && Number.isFinite(input.fps) && input.fps > 0
-      ? ['-r', String(input.fps)]
-      : []),
+    ...(isRate(input.fps) ? ['-r', String(input.fps)] : []),
     // Input options, so they apply to the input that FOLLOWS them — and they
     // are repeated on the audio input below for the same reason. See
     // {@link CLIP_MUX_PROBE_BYTES}.
@@ -241,9 +238,34 @@ function commonArgs(input: ClipMuxArgsInput): readonly string[] {
   ]
 }
 
+/**
+ * Stamps the pictures BEFORE ffmpeg reads them against the sound.
+ *
+ * Packets of a raw elementary stream carry no decode stamp. ffmpeg's scheduler
+ * (7 and later) reads the input that is behind, judged by those stamps, so an
+ * unstamped one counts as behind for ever: it went on reading pictures and left
+ * the sound alone until both inputs ENDED. Measured on the pinned build with 8 s
+ * at 12.5 fps: 0.12 s of sound had left the mux when the pictures were all out.
+ * `-r` alone does not help: it is applied after that judgement.
+ *
+ * An input option (`-bsf` on an input is ffmpeg 7.1 and later, the pin is
+ * newer), and only where a second input waits: the silent form has nothing to
+ * choose between, and a file is only read once it is finished.
+ */
+function stampedPictures(input: ClipMuxArgsInput): readonly string[] {
+  if (input.audio === null || !isRate(input.fps)) return []
+  return ['-bsf:v', `setts=ts=N/(${String(input.fps)}*TB)`]
+}
+
+function isRate(fps: number | null): fps is number {
+  return fps !== null && Number.isFinite(fps) && fps > 0
+}
+
 /** One ffmpeg, stdin to stdout, FRAGMENTED — the broker's stream (D597). */
 export function buildClipStreamMuxArgs(input: ClipMuxArgsInput): readonly string[] {
   return [
+    ...GLOBAL_ARGS,
+    ...stampedPictures(input),
     ...commonArgs(input),
     '-movflags',
     CLIP_STREAM_MOVFLAGS,
@@ -284,7 +306,11 @@ export function buildClipFileMuxArgs(
   // truncated file under the real key — an extension ffmpeg answers
   // `Unable to choose an output format` to. Measured on a real clip; the
   // spec's fixture path ended in `.mp4` and never reached it.
-  return [...commonArgs(input), '-movflags', CLIP_FILE_MOVFLAGS, '-f', 'mp4', '-y', outputPath]
+  return [
+    ...GLOBAL_ARGS,
+    ...commonArgs(input),
+    ...['-movflags', CLIP_FILE_MOVFLAGS, '-f', 'mp4', '-y', outputPath],
+  ]
 }
 
 /**
