@@ -16,14 +16,25 @@ interface Props {
 /** The pointer handlers a gesture binds to a box: passed to the element as they are. */
 const POINTER = ['onPointerDown', 'onPointerMove', 'onPointerUp', 'onClickCapture'] as const
 
+const flatten = (style: unknown): Readonly<Record<string, unknown>> =>
+  Array.isArray(style) ? Object.assign({}, ...style.map(flatten)) : Object(style || {})
+
 const element =
   (tag: string) =>
   (props: Props): ReactElement => {
     const { children, testID, onPress, onLongPress, style } = props
     const handlers = Object.fromEntries(POINTER.map((name) => [name, Reflect.get(props, name)]))
+    const box = flatten(style)
     return createElement(
       tag,
       {
+        'data-box': JSON.stringify({
+          width: box['width'],
+          height: box['height'],
+          minHeight: box['minHeight'],
+        }),
+        'data-horizontal': Reflect.get(props, 'horizontal'),
+        'data-drag': Reflect.get(props, 'data-drag'),
         'data-testid': testID,
         'data-style': testID === undefined ? undefined : JSON.stringify(style),
         role: props.accessibilityRole,

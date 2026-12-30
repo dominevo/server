@@ -2,8 +2,8 @@
 import type { ReactElement } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { IconCircle } from './IconCircle'
-import { useTileLook } from './look'
-import { Trailing } from './parts'
+import { useTileLook, warnLook } from './look'
+import { CornerMark, hasTrail, Trailing } from './parts'
 import { commandOf, labelOf, toneOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileData } from './types'
@@ -31,13 +31,14 @@ export function BaseTile({
   onAsk,
   onRetry,
 }: BaseTileProps): ReactElement {
-  const { colors, spacing, typography } = useTileLook()
+  const { colors, mode, spacing, typography } = useTileLook()
   const stacked = data.size.w === 1
   const solid = data.solid === true && data.status === 'ok'
   const tone = toneOf(data, data.tone)
   const press = commandOf(data, onAsk, { kind: 'press' }, onPress)
-  const ink = solid ? colors.warningOn : colors.foreground
-  const quiet = solid ? colors.warningOn : colors.foregroundMuted
+  const warn = warnLook({ colors, mode })
+  const ink = solid ? warn.ink : colors.foreground
+  const quiet = solid ? warn.quiet : colors.foregroundMuted
   const name = (
     <Text
       numberOfLines={stacked ? 2 : 1}
@@ -66,7 +67,7 @@ export function BaseTile({
     </Text>
   )
   return (
-    <TileBox size={data.size} color={solid ? colors.warningFill : undefined}>
+    <TileBox size={data.size} wash={solid ? warn : undefined}>
       <View
         style={{
           flex: 1,
@@ -77,7 +78,7 @@ export function BaseTile({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={labelOf(data.name, data.line)}
+          accessibilityLabel={labelOf(data.name, data.line, data.statusWord)}
           accessibilityState={{ disabled: !press && !onLongPress }}
           onPress={press}
           onLongPress={onLongPress}
@@ -95,7 +96,7 @@ export function BaseTile({
             icon={data.icon}
             tone={tone}
             side={stacked ? STACK_ICON : ROW_ICON}
-            inverted={solid}
+            inverted={solid && warn.strength === 1}
           />
           {stacked ? (
             <View style={{ alignSelf: 'stretch' }}>
@@ -109,12 +110,13 @@ export function BaseTile({
             </View>
           )}
         </Pressable>
-        {stacked ? null : (
-          <View style={{ paddingHorizontal: spacing.sm }}>
-            <Trailing state={data} retryLabel={data.retryLabel} onRetry={onRetry} />
+        {stacked || !hasTrail(data) ? null : (
+          <View style={{ paddingRight: spacing.lg }}>
+            <Trailing state={data} retryLabel={data.retryLabel} onRetry={onRetry} onAsk={onAsk} />
           </View>
         )}
       </View>
+      {stacked ? <CornerMark state={data} /> : null}
     </TileBox>
   )
 }

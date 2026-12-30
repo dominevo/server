@@ -240,7 +240,7 @@ export function fixtures(language: FixtureLanguage): readonly Fixture[] {
       group: 'power',
       id: 'fan-one',
       kind: 'base',
-      data: { ...OK, size: ONE, name: t('fan'), line: t('off'), icon: 'fan', tone: 'info' },
+      data: { ...OK, size: ONE, name: t('fan'), line: t('off'), icon: 'fan', tone: 'neutral' },
     },
     {
       group: 'power',

@@ -6,7 +6,7 @@ import { Path, Svg } from 'react-native-svg'
 import type { GridSize } from '../../dashboards/model/layout'
 import { arcTo } from './arc'
 import { useTileLook } from './look'
-import { TitleRow } from './parts'
+import { TitleRow, TOUCH } from './parts'
 import { commandOf, knownOf, labelOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileState } from './types'
@@ -64,18 +64,26 @@ export function ClimateTile({ data, onStep, onAsk, onLongPress }: ClimateTilePro
         accessibilityState={{ disabled: !step }}
         disabled={!step}
         onPress={step}
-        hitSlop={spacing.md}
         style={{
-          width: STEP,
-          height: STEP,
-          borderRadius: radius.pill,
-          backgroundColor: colors.surfaceHover,
+          width: TOUCH,
+          height: TOUCH,
           alignItems: 'center',
           justifyContent: 'center',
           opacity: step ? 1 : 0.4,
         }}
       >
-        <Icon name={icon} size={18} color={colors.foreground} />
+        <View
+          style={{
+            width: STEP,
+            height: STEP,
+            borderRadius: radius.pill,
+            backgroundColor: colors.surfaceHover,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name={icon} size={18} color={colors.foreground} />
+        </View>
       </Pressable>
     )
   }
@@ -83,12 +91,12 @@ export function ClimateTile({ data, onStep, onAsk, onLongPress }: ClimateTilePro
     <TileBox size={data.size}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={labelOf(data.title, value, data.line)}
+        accessibilityLabel={labelOf(data.title, value, data.line, data.statusWord)}
         onLongPress={onLongPress}
         onPress={onLongPress}
         style={{ flex: 1, padding: spacing.lg }}
       >
-        <TitleRow title={data.title} />
+        <TitleRow title={data.title} state={data} />
       </Pressable>
       <View
         style={{
@@ -145,12 +153,12 @@ export function ClimateTile({ data, onStep, onAsk, onLongPress }: ClimateTilePro
       <View
         style={{
           position: 'absolute',
-          bottom: spacing.lg,
+          bottom: spacing.sm,
           left: 0,
           right: 0,
           flexDirection: 'row',
           justifyContent: 'center',
-          gap: spacing.xl,
+          gap: spacing.md,
           pointerEvents: 'box-none',
         }}
       >

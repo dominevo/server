@@ -32,6 +32,7 @@ const WORDS = {
   opened: ['Open', 'Aperta'],
   garage: ['Garage', 'Garage'],
   hold: ['Hold to open', 'Tieni premuto'],
+  old: ['Not up to date', 'Non aggiornato'],
   alarm: ['Alarm', 'Allarme'],
   disarmed: ['Off', 'Spento'],
   atHome: ['At home', 'In casa'],

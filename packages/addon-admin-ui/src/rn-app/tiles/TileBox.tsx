@@ -3,17 +3,17 @@ import type { ReactElement, ReactNode } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
 import { tileHeight } from './grid'
-import { useTileLook } from './look'
+import { useTileLook, type WarnLook } from './look'
 
 interface TileBoxProps {
   readonly size: GridSize
-  /** A colour that fills the whole tile: something that asks to be seen. */
-  readonly color?: string
+  /** A colour over the whole tile: something that asks to be seen. */
+  readonly wash?: Pick<WarnLook, 'fill' | 'strength'>
   readonly testID?: string
   readonly children: ReactNode
 }
 
-export function TileBox({ size, color, testID, children }: TileBoxProps): ReactElement {
+export function TileBox({ size, wash, testID, children }: TileBoxProps): ReactElement {
   const { tileColor, tileRadius } = useTileLook()
   const { fontScale } = useWindowDimensions()
   return (
@@ -22,10 +22,24 @@ export function TileBox({ size, color, testID, children }: TileBoxProps): ReactE
       style={{
         height: tileHeight(size, fontScale),
         borderRadius: tileRadius,
-        backgroundColor: color ?? tileColor,
+        backgroundColor: tileColor,
         overflow: 'hidden',
       }}
     >
+      {wash === undefined ? null : (
+        <View
+          testID="tile-wash"
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            backgroundColor: wash.fill,
+            opacity: wash.strength,
+          }}
+        />
+      )}
       {children}
     </View>
   )

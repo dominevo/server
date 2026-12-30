@@ -26,6 +26,8 @@ export interface TileState {
   readonly stale?: boolean
   /** Nothing is done at a press: the question is asked first. */
   readonly asks?: boolean
+  /** Words for what the drawing alone says: on its way, not answered, an old value. Read aloud. */
+  readonly statusWord?: string
 }
 
 export interface TileData extends TileState {

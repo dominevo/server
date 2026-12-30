@@ -36,7 +36,11 @@ export function BlindsTile({ data, onOpen }: BlindsTileProps): ReactElement {
     <TileBox size={data.size}>
       <View style={{ flex: 1, padding: spacing.lg, gap: spacing.md }}>
         {/* Why there is no picture, in words: an empty window says nothing. */}
-        <TitleRow title={data.title} note={isBlind(data) ? data.blinds[0]?.line : undefined} />
+        <TitleRow
+          title={data.title}
+          note={isBlind(data) ? data.blinds[0]?.line : undefined}
+          state={data}
+        />
         <View
           style={{ flexDirection: 'row', gap: spacing.md, opacity: data.stale === true ? 0.55 : 1 }}
         >
@@ -44,7 +48,7 @@ export function BlindsTile({ data, onOpen }: BlindsTileProps): ReactElement {
             <Pressable
               key={blind.id}
               accessibilityRole="button"
-              accessibilityLabel={labelOf(blind.name, blind.line)}
+              accessibilityLabel={labelOf(blind.name, blind.line, data.statusWord)}
               onPress={onOpen && (() => onOpen(blind.id))}
               style={{ flex: 1, minWidth: 0, gap: spacing.sm }}
             >

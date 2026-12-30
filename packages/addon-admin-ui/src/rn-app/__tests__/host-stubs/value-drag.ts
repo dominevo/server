@@ -62,7 +62,7 @@ export function useKitValueDrag({ value, min, max, disabled, onCommit }: Options
   }
   const shown = dragged === null ? value : Math.round(dragged)
   return {
-    bind: () => (disabled ? {} : handlers),
+    bind: () => ({ 'data-drag': true, ...(!disabled && handlers) }),
     shown,
     fraction: shown === null ? null : (shown - min) / (max - min),
     dragging: dragged !== null,

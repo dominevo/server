@@ -4,7 +4,8 @@ import type { ReactElement } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
 import { useTileLook } from './look'
-import { commandOf } from './rules'
+import { CornerMark, TOUCH } from './parts'
+import { commandOf, labelOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileState } from './types'
 
@@ -57,30 +58,32 @@ export function ScenesTile({ data, onRun, onAsk }: ScenesTileProps): ReactElemen
               <Pressable
                 key={scene.id}
                 accessibilityRole="button"
-                accessibilityLabel={scene.label}
+                accessibilityLabel={labelOf(scene.label, data.statusWord)}
                 accessibilityState={{ disabled: !run }}
                 disabled={!run}
                 onPress={run}
-                hitSlop={spacing.sm}
-                style={{
-                  height: CHIP,
-                  borderRadius: radius.pill,
-                  backgroundColor: colors.surfaceHover,
-                  paddingHorizontal: spacing.xl,
-                  justifyContent: 'center',
-                  opacity: run ? 1 : 0.4,
-                }}
+                style={{ height: TOUCH, justifyContent: 'center', opacity: run ? 1 : 0.4 }}
               >
-                <Text
-                  numberOfLines={1}
+                <View
                   style={{
-                    color: colors.foreground,
-                    fontSize: typography.size.md,
-                    fontWeight: typography.weight.bold,
+                    height: CHIP,
+                    borderRadius: radius.pill,
+                    backgroundColor: colors.surfaceHover,
+                    paddingHorizontal: spacing.xl,
+                    justifyContent: 'center',
                   }}
                 >
-                  {scene.label}
-                </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: colors.foreground,
+                      fontSize: typography.size.md,
+                      fontWeight: typography.weight.bold,
+                    }}
+                  >
+                    {scene.label}
+                  </Text>
+                </View>
               </Pressable>
             )
           })}
@@ -88,7 +91,7 @@ export function ScenesTile({ data, onRun, onAsk }: ScenesTileProps): ReactElemen
         {main ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={main.label}
+            accessibilityLabel={labelOf(main.label, data.statusWord)}
             accessibilityState={{ disabled: !runMain }}
             disabled={!runMain}
             onPress={runMain}
@@ -106,6 +109,7 @@ export function ScenesTile({ data, onRun, onAsk }: ScenesTileProps): ReactElemen
           </Pressable>
         ) : null}
       </View>
+      <CornerMark state={data} />
     </TileBox>
   )
 }

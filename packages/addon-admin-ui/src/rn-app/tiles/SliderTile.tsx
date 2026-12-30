@@ -8,13 +8,14 @@ import { Pressable, Text, View } from 'react-native'
 import { useKitValueDrag } from '../kit-parts'
 import { IconCircle } from './IconCircle'
 import { useTileLook } from './look'
-import { Trailing } from './parts'
+import { hasTrail, Trailing } from './parts'
 import { commandOf, knownOf, labelOf, mayCommand, toneOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileData } from './types'
 
 const ICON = 40
 const BAR = 5
+const DRAGGED = { flex: 1, height: '100%' } as const
 
 export interface SliderTileData extends TileData {
   /** `null` = unknown: nothing is filled. */
@@ -37,9 +38,8 @@ export function SliderTile(props: SliderTileProps): ReactElement {
   const { data, onSet, onPress, onLongPress, onAsk, onRetry } = props
   const { colors, mode, spacing, typography } = useTileLook()
   const value = knownOf(data, data.value)
-  // A command on its way may be followed by another: the slider stays.
   const settable =
-    value !== null && data.asks !== true && mayCommand({ ...data, status: 'ok' }) && !!onSet
+    value !== null && data.asks !== true && data.status === 'ok' && mayCommand(data) && !!onSet
   const press = commandOf(data, onAsk, { kind: 'press' }, onPress)
   const drag = useKitValueDrag({
     value,
@@ -74,7 +74,7 @@ export function SliderTile(props: SliderTileProps): ReactElement {
       // Where the box is dragged it is the one element a screen reader meets.
       accessible={!settable}
       accessibilityRole="button"
-      accessibilityLabel={labelOf(data.name, data.line)}
+      accessibilityLabel={labelOf(data.name, data.line, data.statusWord)}
       accessibilityState={{ disabled: !press && !hold }}
       onPress={press}
       onLongPress={hold}
@@ -105,44 +105,54 @@ export function SliderTile(props: SliderTileProps): ReactElement {
       </View>
     </Pressable>
   )
-  const inside = (
-    <View
-      style={{
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        opacity: data.stale === true ? 0.55 : 1,
-      }}
-    >
-      {width === null ? null : (
-        <View
-          testID="tile-fill"
-          style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width, pointerEvents: 'none' }}
-        >
-          <View
-            style={{ flex: 1, backgroundColor: color, opacity: strength, pointerEvents: 'none' }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: BAR,
-              backgroundColor: color,
-            }}
-          />
-        </View>
-      )}
-      {body}
-      <View style={{ paddingHorizontal: spacing.sm }}>
-        <Trailing state={data} retryLabel={data.retryLabel} onRetry={onRetry} />
-      </View>
-    </View>
-  )
+  const troubled = hasTrail(data)
   return (
     <TileBox size={data.size}>
-      {settable ? <View {...drag.bind({ flex: 1 })}>{inside}</View> : inside}
+      <View
+        style={{
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          opacity: data.stale === true ? 0.55 : 1,
+        }}
+      >
+        {width === null ? null : (
+          <View
+            testID="tile-fill"
+            style={{
+              position: 'absolute',
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width,
+              pointerEvents: 'none',
+            }}
+          >
+            <View
+              style={{ flex: 1, backgroundColor: color, opacity: strength, pointerEvents: 'none' }}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: BAR,
+                backgroundColor: color,
+              }}
+            />
+          </View>
+        )}
+        {/* The dragged box holds the tile's own press only: retry is beside it, never inside. */}
+        <View {...(settable ? drag.bind(DRAGGED) : { style: DRAGGED })} testID="tile-slide">
+          {body}
+        </View>
+        {troubled ? (
+          <View style={{ paddingRight: spacing.lg }}>
+            <Trailing state={data} retryLabel={data.retryLabel} onRetry={onRetry} onAsk={onAsk} />
+          </View>
+        ) : null}
+      </View>
     </TileBox>
   )
 }

@@ -16,6 +16,7 @@ import { useTileLook } from '../look'
 import { MediaTile } from '../MediaTile'
 import { ScenesTile } from '../ScenesTile'
 import { SliderTile } from '../SliderTile'
+import type { TileAsk } from '../types'
 import { ValueTile } from '../ValueTile'
 import { type Fixture, fixtures } from './fixtures'
 import { KIT_WIDE_FROM } from './layout'
@@ -24,9 +25,14 @@ import type { FixtureLanguage } from './words'
 /** What a press or a release did, for who is trying the screen. */
 export type FixtureReport = (what: string) => void
 
-function Tile({ one, report }: { one: Fixture; report: FixtureReport }): ReactElement {
+interface TileProps {
+  readonly one: Fixture
+  readonly report: FixtureReport
+}
+
+function Tile({ one, report }: TileProps): ReactElement {
   const say = (what: string) => () => report(`${one.id} ${what}`)
-  const ask = (asked: { readonly kind: string }) => report(`${one.id} ask ${asked.kind}`)
+  const ask = (asked: TileAsk) => report(`${one.id} ask ${asked.kind}`)
   const open = say('open')
   switch (one.kind) {
     case 'base':
@@ -108,6 +114,7 @@ export function FixtureScreen({ language, groups, report }: FixtureScreenProps):
   const shown = fixtures(language).filter((one) => !groups || groups.includes(one.group))
   const note: FixtureReport = report ?? ((what) => setSaid([...said, what]))
   return (
+    // scroll-inset-ok: a development harness screen, never mounted by the app
     <ScrollView
       style={{ flex: 1, backgroundColor: pageColor }}
       contentContainerStyle={{ padding: spacing.xl }}

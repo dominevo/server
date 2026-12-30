@@ -23,6 +23,8 @@ declare module 'react-native' {
     readonly paddingVertical?: number
     readonly paddingTop?: number
     readonly paddingBottom?: number
+    readonly paddingLeft?: number
+    readonly paddingRight?: number
     readonly marginTop?: number
     readonly marginBottom?: number
     readonly maxWidth?: number | `${number}%`

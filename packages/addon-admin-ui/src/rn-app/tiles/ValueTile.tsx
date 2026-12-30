@@ -3,7 +3,7 @@ import { Sparkline, type SparklineTone } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
-import { useTileLook } from './look'
+import { useTileLook, warnLook } from './look'
 import { isBlind, knownOf, labelOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileState } from './types'
@@ -31,20 +31,21 @@ interface ValueTileProps extends Pick<TileActions, 'onPress' | 'onLongPress'> {
 }
 
 export function ValueTile({ data, onPress, onLongPress }: ValueTileProps): ReactElement {
-  const { colors, spacing, typography } = useTileLook()
+  const { colors, mode, spacing, typography } = useTileLook()
   const value = knownOf(data, data.value)
   const warns = data.warns === true && !isBlind(data)
   const tall = data.size.h > 1
-  const ink = warns ? colors.warningOn : colors.foreground
-  const quiet = warns ? colors.warningOn : colors.foregroundMuted
+  const warn = warnLook({ colors, mode })
+  const ink = warns ? warn.ink : colors.foreground
+  const quiet = warns ? warn.quiet : colors.foregroundMuted
   const trend = tall && !isBlind(data) ? data.samples : undefined
   // Something to look at is said in words, smaller than a number.
   const big = warns ? typography.size.lg : tall ? typography.size.xxl : typography.size.xl
   return (
-    <TileBox size={data.size} color={warns ? colors.warningFill : undefined}>
+    <TileBox size={data.size} wash={warns ? warn : undefined}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={labelOf(data.title, value, data.line)}
+        accessibilityLabel={labelOf(data.title, value, data.line, data.statusWord)}
         accessibilityState={{ disabled: !onPress && !onLongPress }}
         onPress={onPress}
         onLongPress={onLongPress}

@@ -9,9 +9,16 @@ export const isBlind = ({ status }: TileState): boolean =>
 export const knownOf = <T>(state: TileState, value: T | null): T | null =>
   isBlind(state) ? null : value
 
-/** Whether a command may leave the tile now. */
+/**
+ * Whether a command may leave the tile now: never over one on its way or one nobody knows the end of,
+ * and never from a value that is old.
+ */
 export const mayCommand = (state: TileState): boolean =>
-  state.readOnly !== true && !isBlind(state) && state.status !== 'running'
+  state.readOnly !== true &&
+  state.stale !== true &&
+  !isBlind(state) &&
+  state.status !== 'running' &&
+  state.status !== 'unsure'
 
 /** A command goes to the question instead where the tile asks first. */
 export function commandOf(

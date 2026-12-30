@@ -156,12 +156,24 @@ export function stateFixtures(
       kind: 'slider',
       data: { ...lamp, ...level, size: TWO, value: 40, line: t('viewOnly'), readOnly: true },
     },
-    { group: 'states', id: 'stale-climate', kind: 'climate', data: { ...climate, stale: true } },
+    {
+      group: 'states',
+      id: 'stale-climate',
+      kind: 'climate',
+      data: { ...climate, stale: true, statusWord: t('old') },
+    },
     {
       group: 'states',
       id: 'stale-blinds',
       kind: 'blinds',
-      data: { ...OK, size: SQUARE, title: t('blinds'), stale: true, blinds: [blind, street] },
+      data: {
+        ...OK,
+        size: SQUARE,
+        title: t('blinds'),
+        stale: true,
+        statusWord: t('old'),
+        blinds: [blind, street],
+      },
     },
     {
       group: 'states',

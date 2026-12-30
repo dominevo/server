@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
 import { useTileLook } from './look'
 import { TitleRow } from './parts'
-import { isBlind, mayCommand } from './rules'
+import { isBlind, labelOf, mayCommand } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileState } from './types'
 
@@ -43,7 +43,7 @@ export function AlarmTile({ data, onAsk }: AlarmTileProps): ReactElement {
       <Pressable
         key={one.id}
         accessibilityRole="button"
-        accessibilityLabel={one.label}
+        accessibilityLabel={labelOf(one.label, data.statusWord)}
         accessibilityState={{ selected: current, disabled: !choose }}
         disabled={!choose}
         onPress={choose ? () => onAsk({ kind: 'choose', id: one.id }) : undefined}
@@ -94,6 +94,7 @@ export function AlarmTile({ data, onAsk }: AlarmTileProps): ReactElement {
         }}
       >
         <TitleRow
+          state={data}
           title={data.title}
           note={data.line}
           noteColor={isBlind(data) ? undefined : colors.success}

@@ -1,18 +1,16 @@
 /** What a player plays: its cover, the two lines, the buttons that fit. */
 import { Icon } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native'
+import { Image, Pressable, Text, View } from 'react-native'
 import { IconCircle } from './IconCircle'
 import { useTileLook } from './look'
+import { StatusMark, TOUCH } from './parts'
 import { commandOf, isBlind, labelOf, toneOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileData } from './types'
 
 const COVER = 58
 const SMALL_COVER = 44
-/** Drawn narrower than it is pressed: the words beside need the room. */
-const BUTTON = 44
-const BUTTON_DRAWN = 36
 
 export interface MediaButtonData {
   readonly id: string
@@ -46,13 +44,14 @@ export function MediaTile({ data, onButton, onLongPress, onAsk }: MediaTileProps
           flex: 1,
           flexDirection: 'row',
           alignItems: 'center',
-          paddingHorizontal: spacing.lg,
+          paddingLeft: spacing.lg,
+          paddingRight: spacing.sm,
           opacity: data.stale === true ? 0.55 : 1,
         }}
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={labelOf(data.name, data.line)}
+          accessibilityLabel={labelOf(data.name, data.line, data.statusWord)}
           onPress={onLongPress}
           onLongPress={onLongPress}
           style={{
@@ -94,7 +93,7 @@ export function MediaTile({ data, onButton, onLongPress, onAsk }: MediaTileProps
             </Text>
           </View>
         </Pressable>
-        {data.status === 'running' ? <ActivityIndicator color={colors.foregroundMuted} /> : null}
+        <StatusMark state={data} />
         {buttons.map((one) => {
           const run = commandOf(
             data,
@@ -106,14 +105,13 @@ export function MediaTile({ data, onButton, onLongPress, onAsk }: MediaTileProps
             <Pressable
               key={one.id}
               accessibilityRole="button"
-              accessibilityLabel={one.label}
+              accessibilityLabel={labelOf(one.label, data.statusWord)}
               accessibilityState={{ disabled: !run }}
               disabled={!run}
               onPress={run}
-              hitSlop={(BUTTON - BUTTON_DRAWN) / 2}
               style={{
-                width: BUTTON_DRAWN,
-                height: BUTTON,
+                width: TOUCH,
+                height: TOUCH,
                 alignItems: 'center',
                 justifyContent: 'center',
                 opacity: run ? 1 : 0.4,

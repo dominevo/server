@@ -49,6 +49,7 @@ export function LightsTile({ data, onToggle, onOpen, onAsk }: LightsTileProps): 
       <View style={{ flex: 1, paddingTop: spacing.lg, gap: spacing.xl }}>
         <View style={{ paddingHorizontal: spacing.lg }}>
           <TitleRow
+            state={data}
             title={data.title}
             // With nothing known it says why, never how many are on.
             note={isBlind(data) ? data.lamps[0]?.line : data.summary}
@@ -78,7 +79,7 @@ export function LightsTile({ data, onToggle, onOpen, onAsk }: LightsTileProps): 
               <Pressable
                 key={lamp.id}
                 accessibilityRole="button"
-                accessibilityLabel={labelOf(lamp.name, lamp.line)}
+                accessibilityLabel={labelOf(lamp.name, lamp.line, data.statusWord)}
                 accessibilityState={{ disabled: !toggle && !onOpen }}
                 onPress={toggle}
                 onLongPress={onOpen && (() => onOpen(lamp.id))}

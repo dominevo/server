@@ -33,6 +33,21 @@ export function toneLook(colors: ColorTokens, tone: TileTone): ToneLook {
   }
 }
 
+export interface WarnLook {
+  readonly fill: string
+  /** How much of `fill` is seen on the tile. */
+  readonly strength: number
+  readonly ink: string
+  readonly quiet: string
+}
+
+/** A tile that asks to be seen: filled in dark, a soft tint under dark words in light. */
+export function warnLook({ colors, mode }: Pick<KitTheme, 'colors' | 'mode'>): WarnLook {
+  return mode === 'light'
+    ? { fill: colors.warning, strength: 0.24, ink: colors.foreground, quiet: colors.foreground }
+    : { fill: colors.warningFill, strength: 1, ink: colors.warningOn, quiet: colors.warningOn }
+}
+
 export interface TileLook extends KitTheme {
   readonly tileColor: string
   readonly pageColor: string

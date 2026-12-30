@@ -33,7 +33,7 @@ export function CameraTile({ data, onLongPress }: CameraTileProps): ReactElement
   const [state, setState] = useState<KitCameraPictureState>('still')
   const blind = isBlind(data)
   const word = blind ? data.line : data.stateWords[state]
-  const label = labelOf(data.name, word)
+  const label = labelOf(data.name, word, data.statusWord)
   const play = !blind && data.live !== 'never' ? () => setPlaying(true) : undefined
   return (
     <TileBox size={data.size}>
@@ -93,9 +93,38 @@ export function CameraTile({ data, onLongPress }: CameraTileProps): ReactElement
               fontWeight: typography.weight.bold,
             }}
           >
-            {word === undefined ? data.name : `${data.name} · ${word}`}
+            {data.name}
           </Text>
         </View>
+        {word === undefined ? null : (
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: spacing.lg,
+              pointerEvents: 'none',
+            }}
+          >
+            {/* Over the picture's own colour where there is one, over the tile where there is none. */}
+            <Text
+              testID="camera-word"
+              numberOfLines={2}
+              style={{
+                color: blind ? colors.foregroundMuted : colors.onPicture,
+                fontSize: typography.size.md,
+                fontWeight: typography.weight.medium,
+                textAlign: 'center',
+              }}
+            >
+              {word}
+            </Text>
+          </View>
+        )}
       </Pressable>
     </TileBox>
   )
