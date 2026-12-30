@@ -137,7 +137,7 @@ export function addEntry(text: string, line: string, type: ChangeType = 'changed
 
 export interface ReleaseResult {
   readonly text: string
-  /** The version block already existed, so nothing was moved. */
+  /** The version was the newest released block, so nothing was moved. */
   readonly skipped: boolean
   /** The `[Unreleased]` block was empty and the rebuilt line was written. */
   readonly rebuilt: boolean
@@ -145,14 +145,13 @@ export interface ReleaseResult {
 
 /**
  * Move `[Unreleased]` under `## [<version>] - <date>`. An empty block gets
- * `REBUILT_LINE`: a package forced into a publish with no change of its own.
+ * `REBUILT_LINE`: a package forced into a publish with no change of its own. Only the newest released
+ * block counts as "already released": package numbering restarted once, so an older block can carry the
+ * same number.
  */
 export function releaseUnreleased(text: string, version: string, date: string): ReleaseResult {
-  const heading = `## [${version}]`
-  if (text.split('\n').some((line) => line.startsWith(heading))) {
-    return { text, skipped: true, rebuilt: false }
-  }
   const parsed = parseChangelog(text)
+  if (parsed.rest.startsWith(`## [${version}]`)) return { text, skipped: true, rebuilt: false }
   const rebuilt = parsed.unreleased.size === 0
   const sections = rebuilt ? new Map([['Changed', [`- ${REBUILT_LINE}`]]]) : parsed.unreleased
   const released = `## [${version}] - ${date}\n\n${renderSections(sections)}`

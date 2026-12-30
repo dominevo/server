@@ -71,6 +71,20 @@ describe('changelog text operations', () => {
     expect(again.text.match(/## \[1\.0\.1\]/g)?.length).toBe(1)
   })
 
+  it('releases a number the package already used before its numbering restarted', () => {
+    const old = releaseUnreleased(addEntry(STUB, 'Old.', 'added'), '0.1.13', '2026-11-05').text
+    const restarted = releaseUnreleased(addEntry(old, 'Reset.', 'added'), '0.1.0', '2026-11-28')
+    const { text, skipped } = releaseUnreleased(
+      addEntry(restarted.text, 'New.', 'added'),
+      '0.1.13',
+      '2026-12-30',
+    )
+    expect(skipped).toBe(false)
+    expect(text).toMatch(
+      /## \[Unreleased\]\n\n## \[0\.1\.13\] - 2026-12-30\n\n### Added\n\n- New\./,
+    )
+  })
+
   it('writes a first release for a package that had no changelog', () => {
     const out = firstRelease('1.2.3', '2026-10-27', ['Does a thing.'])
     expect(out).toContain('## [Unreleased]')
