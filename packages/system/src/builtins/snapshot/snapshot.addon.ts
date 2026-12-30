@@ -63,7 +63,27 @@ import { type JpegResizer, resizeJpeg, SnapshotVariantCache } from './snapshot-r
 import { isDerivedBrokerId, pickWarmSnapshotBroker } from './snapshot-grab-pick.js'
 
 type ISnapshotProvider = InferProvider<typeof snapshotCapability>
-type SnapshotImage = { base64: string; contentType: string }
+type SnapshotImage = {
+  base64: string
+  contentType: string
+  /** When the photograph was taken; `null` on a generated card. */
+  capturedAt?: number | null
+}
+
+/** A cached frame as an answer: it says when it was taken (D1334). */
+function datedImage(hit: SnapshotCacheEntry): SnapshotImage {
+  return {
+    base64: hit.data.base64,
+    contentType: hit.data.contentType,
+    capturedAt: hit.ts,
+  }
+}
+
+/**
+ * How long an ask with a `maxAgeMs` waits for the refresh it needs before it is answered with the
+ * older frame. Under the 2.5 s a sensor marker waits, so the caller gets an answer to judge.
+ */
+const MAX_AGE_ASK_WAIT_MS = 2_000
 /**
  * Every reason a tile is not a live photograph — the snapshot service owns the
  * frame for ALL of them, and says which one in `stateReason`.
@@ -431,7 +451,10 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     this.ctx.logger.info('Snapshot wrapper initialized')
     const provider: ISnapshotProvider = {
-      getSnapshot: (input) => this.getSnapshot(input),
+      getSnapshot: (input) =>
+        input.maxAgeMs === undefined
+          ? this.getSnapshot(input)
+          : this.getSnapshot(input, MAX_AGE_ASK_WAIT_MS, input.maxAgeMs),
       invalidateCache: (input) => this.invalidateCache(input),
       // DeviceSettingsContribution surface — numeric deviceId end-to-end.
       getDeviceSettingsContribution: (input) =>
@@ -1315,7 +1338,7 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
       // however fresh the cache entry happens to be.
       return state.reason === 'offline'
         ? await this.offlineImage(deviceId, deviceName, hit, resolutionMeta)
-        : hit.data
+        : datedImage(hit)
     }
 
     // Coalesced capture: concurrent callers (a grid mount, a row of refresh
@@ -1394,7 +1417,7 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
       }
       return state.reason === 'offline'
         ? await this.offlineImage(deviceId, deviceName, hit, resolutionMeta)
-        : hit.data
+        : datedImage(hit)
     }
     // Cold, nothing captured in time, nothing cached. If the hub already
     // believes this device is unreachable, say THAT instead of nothing — a 404
@@ -1446,7 +1469,7 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
             : 'snapshot: native error — serving the cached frame',
         { tags: { deviceId }, meta: { ageMs } },
       )
-      return hit.data
+      return datedImage(hit)
     }
     if (outcome.ok) {
       log.warn('snapshot: no live source produced a frame and no stale frame exists', {
@@ -1527,20 +1550,21 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
         if (result) {
           this.fatigue.recordSuccess(deviceId)
           this.stateFrames.delete(deviceId)
+          const landedAt = Date.now()
           this.cache.set(deviceId, effectiveStreamId, {
             data: result,
             // The LANDING instant, not `now` (taken before the native pool
             // queued and the camera answered): a frame that took 20 s to
             // arrive is not from 20 s ago, and `lastCapturedAt` is what the
             // linked-still freshness judge compares with the event time.
-            ts: Date.now(),
+            ts: landedAt,
             streamId: effectiveStreamId ?? null,
           })
           // Best-effort, throttled, and never awaited into the answer: the
           // caller already has its picture, and a disk that refuses must not
           // cost a snapshot that succeeded.
           void this.durable.put(deviceId, Buffer.from(result.base64, 'base64'))
-          return { ok: true, image: result }
+          return { ok: true, image: { ...result, capturedAt: landedAt } }
         }
         const rest = this.fatigue.recordFailure(deviceId, now)
         log.debug('native snapshot returned null — falling through to broker', {
@@ -1578,17 +1602,18 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
         const fallback = await this.grabFrameFromBroker(deviceId, effectiveStreamId)
         if (fallback) {
           this.stateFrames.delete(deviceId)
+          const landedAt = Date.now()
           this.cache.set(deviceId, effectiveStreamId, {
             data: fallback,
             // Landing instant, as on the native path above.
-            ts: Date.now(),
+            ts: landedAt,
             streamId: effectiveStreamId ?? null,
           })
           // Both capture paths persist. Persisting only the native one would
           // leave every camera served by the broker fallback with nothing to
           // show after a restart — the defect, moved rather than fixed.
           void this.durable.put(deviceId, Buffer.from(fallback.base64, 'base64'))
-          return { ok: true, image: fallback }
+          return { ok: true, image: { ...fallback, capturedAt: landedAt } }
         }
       } catch (err) {
         log.warn('stream-broker snapshot fallback failed', {
@@ -2135,7 +2160,9 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
     deviceName: string | undefined,
   ): Promise<SnapshotImage | null> {
     const bytes = await this.courtesyFrame(deviceId, reason, deviceName ?? `#${String(deviceId)}`)
-    return bytes === null ? null : { base64: bytes.toString('base64'), contentType: 'image/jpeg' }
+    return bytes === null
+      ? null
+      : { base64: bytes.toString('base64'), contentType: 'image/jpeg', capturedAt: null }
   }
 
   /**
@@ -2165,7 +2192,7 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
       meta: { hasCache: hit !== undefined, ageMs: hit ? Date.now() - hit.ts : null },
     })
     const treated = await this.stateImage(deviceId, 'offline', deviceName, hit)
-    return treated ?? hit?.data ?? null
+    return treated ?? (hit === undefined ? null : datedImage(hit))
   }
 
   /**
@@ -2202,7 +2229,11 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
     this.stateFrames.set(deviceId, deviceFrames)
     const cached = deviceFrames.get(key)
     if (cached !== undefined) {
-      return { base64: cached.toString('base64'), contentType: 'image/jpeg' }
+      return {
+        base64: cached.toString('base64'),
+        contentType: 'image/jpeg',
+        capturedAt: hit.ts,
+      }
     }
 
     try {
@@ -2211,7 +2242,7 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
         reason,
       })
       deviceFrames.set(key, bytes)
-      return { base64: bytes.toString('base64'), contentType: 'image/jpeg' }
+      return { base64: bytes.toString('base64'), contentType: 'image/jpeg', capturedAt: hit.ts }
     } catch (err) {
       this.ctx.logger.warn('snapshot: state overlay failed — using generated courtesy background', {
         tags: { deviceId },

@@ -13,12 +13,14 @@ import type {
   NcRecordedClipResult,
 } from '../../notification-center/recorded-clip.js'
 import {
+  NC_PRESS_STILL_WINDOW,
   NC_RING_STILL_HALF_WINDOW_SEC,
   NC_RING_STILL_MAX_WIDTH,
   ringStillArgs,
 } from '../../notification-center/ring-still.js'
 import {
   buildOccupancyDepartureDeps,
+  buildPressStillCutter,
   type OccupancyDepartureRingInput,
 } from '../occupancy-departure-deps.js'
 
@@ -112,5 +114,42 @@ describe('buildOccupancyDepartureDeps — the addon wiring of D691', () => {
   it('names the recorded refusal when neither source holds the moment', async () => {
     const { deps } = build({ ringBase64: '' })
     await expect(deps.getPastStill(DEVICE, AT)).rejects.toThrow(/recordings: not-recorded/)
+  })
+})
+
+describe('buildPressStillCutter — the picture of a press (D1334)', () => {
+  const derive = {
+    resolveFfmpeg: async () => '/pinned/ffmpeg',
+    run: async () => ({ ok: true, stdout: JPEG }) as const,
+    writeTemp: async () => '/tmp/staged.mp4',
+    removeTemp: async () => undefined,
+  }
+
+  it('cuts the live window with the short post-roll', async () => {
+    const cuts: OccupancyDepartureRingInput[] = []
+    const cut = buildPressStillCutter({
+      renderPreBufferClip: async (input) => {
+        cuts.push(input)
+        return { base64: Buffer.from([1]).toString('base64') }
+      },
+      derive,
+    })
+    await expect(cut(DEVICE, AT)).resolves.toMatchObject({ contentType: 'image/jpeg' })
+    expect(cuts).toMatchObject([
+      {
+        deviceId: DEVICE,
+        aroundMs: AT,
+        preRollSec: NC_PRESS_STILL_WINDOW.preSec,
+        postRollSec: NC_PRESS_STILL_WINDOW.postSec,
+      },
+    ])
+  })
+
+  it('a window without footage is a miss by name, never a wait on the recordings', async () => {
+    const cut = buildPressStillCutter({
+      renderPreBufferClip: async () => Promise.reject(new Error('No live broker')),
+      derive,
+    })
+    await expect(cut(DEVICE, AT)).rejects.toThrow('No live broker')
   })
 })

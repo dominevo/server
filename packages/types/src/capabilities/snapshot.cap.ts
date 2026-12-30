@@ -16,6 +16,12 @@ import {
 const SnapshotImageSchema = z.object({
   base64: z.string(),
   contentType: z.string(),
+  /**
+   * When the photograph in the answer was TAKEN (epoch ms), a cached or state-labelled one
+   * included. `null`: the answer shows no photograph (a generated card). Absent: the provider does
+   * not say, which a caller reads as unknown, never as now (D1334).
+   */
+  capturedAt: z.number().nullable().optional(),
 })
 
 /**
@@ -91,6 +97,12 @@ export const snapshotCapability = {
          * correct answer: stale but honest beats woken.
          */
         force: z.boolean().optional(),
+        /**
+         * The oldest cached frame the caller can use. An older one is refreshed under the ordinary
+         * gates: this never wakes a sleeping camera, and the answer may still be older when no new
+         * frame came, so the caller reads `capturedAt` (D1334).
+         */
+        maxAgeMs: z.number().int().nonnegative().optional(),
       }),
       SnapshotImageSchema.nullable(),
       { viaWrapper: true },

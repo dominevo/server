@@ -11939,6 +11939,7 @@ Enum: `"operator-set" \| "derived-from-ip"`
 
 - `base64`: `string`
 - `contentType`: `string`
+- `capturedAt?`: `number \| null`
 
 ### `SourceListAnswerSchema`
 

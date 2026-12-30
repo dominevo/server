@@ -32,13 +32,46 @@ import {
   SYNTHETIC_SNAPSHOT_MAX_WIDTH,
 } from '../../shared/frame/downscale-full-frame.js'
 
+/** What this projector asks of the `snapshot` cap. */
+export type MarkerSnapshotAsk = {
+  readonly deviceId: number
+  readonly force?: boolean
+  /** The oldest cached frame it can use; the cap refreshes an older one under its own gates. */
+  readonly maxAgeMs?: number
+}
+
+/** The cap's answer. `capturedAt` is absent when the provider does not say when the frame was taken. */
+export interface MarkerSnapshot {
+  readonly base64: string
+  readonly contentType: string
+  readonly capturedAt?: number | null
+}
+
 /** On-demand snapshot fetch (the `snapshot` cap, thin subset). */
 export interface SnapshotClient {
-  getSnapshot(input: {
-    deviceId: number
-    force?: boolean
-  }): Promise<{ base64: string; contentType: string } | null>
+  getSnapshot(input: MarkerSnapshotAsk): Promise<MarkerSnapshot | null>
 }
+
+/** The frame of a camera at a past instant, cut from its live window. Throws, by reason, on a miss. */
+export type PressStillClient = (
+  deviceId: number,
+  atMs: number,
+) => Promise<{ readonly base64: string; readonly contentType: string }>
+
+/** Where a marker's frame came from. */
+export type MarkerFrameSource = 'live-window' | 'snapshot'
+
+/** One frame, with the time it was TAKEN (D1334): never the time of the event it is about. */
+interface MarkerFrame {
+  readonly base64: string
+  readonly takenAt: number
+  readonly source: MarkerFrameSource
+}
+
+/** One try at a frame. `late`: the event is over for this camera, no later try can help. */
+type MarkerFrameAttempt =
+  | { readonly kind: 'frame'; readonly frame: MarkerFrame }
+  | { readonly kind: 'none'; readonly reason: string; readonly late?: true }
 
 /** Media write surface (MediaStore.put subset). Returns the media id (D482). */
 export interface SyntheticTrackMediaSink {
@@ -59,6 +92,10 @@ export interface SyntheticTrackSink {
 
 export interface SyntheticTrackDeps {
   readonly snapshot: SnapshotClient
+  /** The live window at the instant of a press. Absent: a press is pictured by the snapshot. */
+  readonly pressStill?: PressStillClient
+  /** Longest wait for {@link pressStill}. Default {@link DEFAULT_PRESS_STILL_TIMEOUT_MS}. */
+  readonly pressStillTimeoutMs?: number
   readonly media: SyntheticTrackMediaSink
   readonly tracks: SyntheticTrackSink
   /** Min ms between snapshots for the same (camera, kind). Default 10s. */
@@ -73,12 +110,12 @@ export interface SyntheticTrackDeps {
    */
   readonly retryDelaysMs?: readonly number[]
   /**
-   * A retried frame is attached only while `now - event time` is within this
-   * bound; a later frame no longer shows the event. Default
+   * A frame is attached only when it was taken within this bound after the
+   * event; a later frame no longer shows it. Default
    * {@link DEFAULT_MEDIA_MAX_ATTACH_AGE_MS}.
    */
   readonly maxAttachAgeMs?: number
-  /** One report per marker whose media was retried: landed, gave up, or refused as stale. */
+  /** One report per background capture (landed, gave up, or refused as stale). */
   readonly onMediaOutcome?: (outcome: SyntheticMediaOutcome) => void
   /**
    * Report a failed step. `deviceId` is the CAMERA the projection was for and
@@ -124,12 +161,16 @@ export interface SyntheticTrackInput {
    * {@link SyntheticTrackDeps.snapshotTimeoutMs}.
    *
    * It is per-call because the two projections are on different critical paths.
-   * Nothing waits on an audio marker, so it can afford the generous default; a
-   * SENSOR marker is awaited by the notification that press is about — its
-   * media owner is this track — so it takes a tight bound and accepts a
-   * media-less marker rather than delaying the doorbell.
+   * Nothing waits on an audio marker, so it can afford the generous default; the
+   * notification about a SENSOR change is polling for this marker's frame, so a
+   * camera that does not answer gives way to the next try.
    */
   readonly snapshotTimeoutMs?: number
+  /**
+   * How long before the event a frame may have been taken and still be stored for it. Default
+   * {@link DEFAULT_FRAME_MAX_AGE_MS}.
+   */
+  readonly maxFrameAgeMs?: number
 }
 
 const DEFAULT_DEBOUNCE_MS = 10_000
@@ -142,23 +183,39 @@ const DEFAULT_DEBOUNCE_MS = 10_000
  */
 export const DEFAULT_MEDIA_RETRY_DELAYS_MS: readonly number[] = [2_000, 4_000, 8_000]
 
-/** A retried frame fetched later than this after the event is refused (retries end by ~14 s; slack for slow reads). */
+/** A frame taken later than this after the event is refused (retries end by ~14 s; slack for slow reads). */
 export const DEFAULT_MEDIA_MAX_ATTACH_AGE_MS = 20_000
 
-/** How a marker's media retry ended. `attempt` is the retry number (1-based). */
+/**
+ * The oldest frame a marker takes when its projection asks for nothing tighter: the window in
+ * which the snapshot cap answers a mains camera from its cache, so an audio marker dials nothing
+ * it did not dial before.
+ */
+export const DEFAULT_FRAME_MAX_AGE_MS = 10_000
+
+/** Longest wait for the live window's frame: half a second of footage, one cut and one decode. */
+export const DEFAULT_PRESS_STILL_TIMEOUT_MS = 1_500
+
+/** The kind whose picture is cut from the live window: a press, which somebody is waiting on. */
+const PRESS_KIND = 'doorbell'
+
+/** How a marker's background capture ended. `attempt` 0 is the capture at the event, then the retries. */
 export interface SyntheticMediaOutcome {
   readonly outcome: 'landed' | 'gave-up' | 'stale-refused'
   readonly attempt: number
   readonly deviceId: number
   readonly trackId: string
   readonly reason?: string
+  /** Of a landed frame: where it came from, and when it was taken relative to the event. */
+  readonly source?: MarkerFrameSource
+  readonly offsetMs?: number
 }
 
 /**
  * What {@link SyntheticTrackMaterializer.materializeOrShare} answers.
  *
  * `debounced` carries the WINDOW's marker — the one the first call of the
- * window landed, with its media — so a second state change of the same press
+ * window landed, and the media it gets — so a second state change of the same press
  * names the same media owner. `not-materialized` is reserved for a real
  * failure: the persist failed, or the window's marker never landed.
  */
@@ -202,10 +259,10 @@ function debounceKey(input: SyntheticTrackInput): string {
 /** A hanging snapshot cap must not stall the sensor state-change path. */
 const DEFAULT_SNAPSHOT_TIMEOUT_MS = 10_000
 
-/** Distinguishes a snapshot-cap timeout from a fetch failure for reporting. */
+/** Distinguishes a timeout from a fetch failure for reporting. */
 class SnapshotTimeoutError extends Error {
   constructor(ms: number) {
-    super(`snapshot cap timed out after ${ms}ms`)
+    super(`no frame after ${ms}ms`)
     this.name = 'SnapshotTimeoutError'
   }
 }
@@ -261,6 +318,14 @@ function zeroPosition(timestamp: number): Track['snapshots'][number]['position']
   return { x: 0, y: 0, timestamp, bbox: { x: 0, y: 0, w: 0, h: 0 } }
 }
 
+/** The marker carrying one frame, dated when the frame was taken. */
+function withFrame(track: Track, takenAt: number, mediaId: number): Track {
+  return {
+    ...track,
+    snapshots: [{ timestamp: takenAt, position: zeroPosition(takenAt), mediaId }],
+  }
+}
+
 export class SyntheticTrackMaterializer {
   private readonly deps: SyntheticTrackDeps
   private readonly debounceMs: number
@@ -271,10 +336,8 @@ export class SyntheticTrackMaterializer {
   private readonly windows = new Map<string, DebounceWindow>()
   private readonly retryDelaysMs: readonly number[]
   private readonly maxAttachAgeMs: number
-  /** In-flight background media retries. */
-  private readonly pendingRetries = new Set<Promise<void>>()
-  /** Why the most recent snapshot read produced no frame (read right after a null return). */
-  private lastSnapshotReason = 'unknown'
+  /** In-flight background captures, by marker id. */
+  private readonly captures = new Map<string, Promise<void>>()
 
   constructor(deps: SyntheticTrackDeps) {
     this.deps = deps
@@ -289,48 +352,99 @@ export class SyntheticTrackMaterializer {
     this.maxAttachAgeMs = deps.maxAttachAgeMs ?? DEFAULT_MEDIA_MAX_ATTACH_AGE_MS
   }
 
-  /** Resolves when every background media retry has ended (tests, shutdown). */
+  /** Resolves when every background capture has ended (tests, shutdown). */
   async whenMediaSettled(): Promise<void> {
-    while (this.pendingRetries.size > 0) await Promise.all([...this.pendingRetries])
+    while (this.captures.size > 0) await Promise.all([...this.captures.values()])
   }
 
   /**
-   * Fetch the linked camera's snapshot under a bounded timeout. A hanging
-   * snapshot cap is skipped (returns null + warns) so the track still lands;
-   * a null / failed fetch is likewise reported and skipped.
+   * Settles when the marker's capture ends: its frame is stored, or none will come. Undefined for
+   * a marker with no capture running. A notification about the event waits on this, not on a tick.
+   */
+  mediaLanding(trackId: string): Promise<void> | undefined {
+    return this.captures.get(trackId)
+  }
+
+  /**
+   * One try at the event's frame: the live window for the first try at a press, else the snapshot.
+   */
+  private async takeFrame(
+    input: SyntheticTrackInput,
+    attempt: number,
+  ): Promise<MarkerFrameAttempt> {
+    const pressStill = this.deps.pressStill
+    if (attempt === 0 && input.kind === PRESS_KIND && pressStill !== undefined) {
+      try {
+        const cut = await withTimeout(
+          pressStill(input.cameraId, input.timestamp),
+          this.deps.pressStillTimeoutMs ?? DEFAULT_PRESS_STILL_TIMEOUT_MS,
+        )
+        if (cut.base64.length > 0) {
+          return {
+            kind: 'frame',
+            frame: { base64: cut.base64, takenAt: input.timestamp, source: 'live-window' },
+          }
+        }
+        throw new Error('the live window gave an empty frame')
+      } catch (err) {
+        this.deps.onError?.('pressStill', err, input.cameraId)
+      }
+    }
+    return this.takeSnapshot(input)
+  }
+
+  /**
+   * The camera's snapshot under a bounded timeout, judged on the time it was TAKEN (D1334). The
+   * cap answers from a cache, so the picture it hands over at the event may be from well before
+   * it: one older than the bound is refused, and so is one whose time the cap does not say.
    *
    * Deliberately NOT `force`. `snapshot.cap.ts` defines `force` as the
    * operator's refresh button — *"On battery cams this WILL wake the camera —
    * accept the cost only when the user explicitly asks for it"* — and a
    * synthetic track is materialised from an EVENT, with nobody asking. Forcing
    * here walked straight past the snapshot addon's sleep gate and woke a
-   * sleeping battery camera per event (roadmap 4f). Without it the cache
-   * answers: ≤10 s old on a mains camera, and on a battery camera the
-   * intentionally stale-but-honest frame that costs no wake.
+   * sleeping battery camera per event (roadmap 4f). `maxAgeMs` refreshes an old
+   * frame under every one of those gates: a sleeping camera answers with the
+   * frame it has, and that frame's own time decides whether it is used.
    */
-  private async fetchSnapshot(
-    cameraId: number,
-    timeoutMs: number,
-  ): Promise<{ base64: string; contentType: string } | null> {
-    try {
-      const snap = await withTimeout(
-        this.deps.snapshot.getSnapshot({ deviceId: cameraId }),
-        timeoutMs,
-      )
-      if (snap === null) {
-        this.lastSnapshotReason = 'snapshot returned null'
-        this.deps.onError?.('getSnapshot', new Error('snapshot returned null'), cameraId)
-      }
-      return snap
-    } catch (err) {
-      this.lastSnapshotReason = err instanceof Error ? err.message : String(err)
-      this.deps.onError?.(
-        err instanceof SnapshotTimeoutError ? 'snapshotTimeout' : 'snapshotMedia',
-        err,
-        cameraId,
-      )
-      return null
+  private async takeSnapshot(input: SyntheticTrackInput): Promise<MarkerFrameAttempt> {
+    const { cameraId, timestamp } = input
+    const maxFrameAgeMs = input.maxFrameAgeMs ?? DEFAULT_FRAME_MAX_AGE_MS
+    const none = (scope: string, err: unknown, late?: true): MarkerFrameAttempt => {
+      this.deps.onError?.(scope, err, cameraId)
+      const reason = err instanceof Error ? err.message : String(err)
+      return { kind: 'none', reason, ...(late === true ? { late } : {}) }
     }
+    let snap: MarkerSnapshot | null
+    try {
+      snap = await withTimeout(
+        this.deps.snapshot.getSnapshot({
+          deviceId: cameraId,
+          maxAgeMs: Math.max(0, this.now() - timestamp) + maxFrameAgeMs,
+        }),
+        input.snapshotTimeoutMs ?? this.snapshotTimeoutMs,
+      )
+    } catch (err) {
+      return none(err instanceof SnapshotTimeoutError ? 'snapshotTimeout' : 'snapshotMedia', err)
+    }
+    if (snap === null) return none('getSnapshot', new Error('snapshot returned null'))
+    const takenAt = snap.capturedAt
+    if (takenAt === null) return none('getSnapshot', new Error('snapshot shows no photograph'))
+    if (takenAt === undefined) {
+      return none('getSnapshot', new Error('snapshot does not say when it was taken'))
+    }
+    const offsetMs = takenAt - timestamp
+    if (offsetMs < -maxFrameAgeMs) {
+      return none(
+        'snapshotTooOld',
+        new Error(`frame taken ${String(-offsetMs)}ms before the event`),
+      )
+    }
+    if (offsetMs > this.maxAttachAgeMs) {
+      const late = new Error(`frame taken ${String(offsetMs)}ms after the event`)
+      return none('snapshotTooLate', late, true)
+    }
+    return { kind: 'frame', frame: { base64: snap.base64, takenAt, source: 'snapshot' } }
   }
 
   /** The window `input` falls in, or null when it opens a new one. */
@@ -339,15 +453,17 @@ export class SyntheticTrackMaterializer {
     return window !== undefined && this.now() - window.at < this.debounceMs ? window : null
   }
 
-  private startWindow(input: SyntheticTrackInput): Promise<Track | null> {
-    const landing = this.land(input)
+  private startWindow(
+    input: SyntheticTrackInput,
+    landing: Promise<Track | null>,
+  ): Promise<Track | null> {
     this.windows.set(debounceKey(input), { at: this.now(), landing })
     return landing
   }
 
   /**
    * Materialize a synthetic track for a non-spatial event on `cameraId`.
-   * Returns the persisted track, or null when debounced. Snapshot failure
+   * Returns the persisted track with its media, or null when debounced. Snapshot failure
    * still lands a track (with no media) — it never blocks the durable record.
    *
    * The AUDIO contract: a debounced call is a second episode that must not
@@ -356,11 +472,16 @@ export class SyntheticTrackMaterializer {
    */
   async materialize(input: SyntheticTrackInput): Promise<Track | null> {
     if (this.openWindow(input) !== null) return null
-    return this.startWindow(input)
+    return this.startWindow(input, this.landWithMedia(input))
   }
 
   /**
-   * Like {@link materialize}, but a call inside an open window answers the
+   * The marker of a SENSOR change, WITHOUT its picture: the row is persisted
+   * bare and answered at once, so the notification about the change is judged
+   * from the change alone (D1334), and the frame is captured in the background
+   * under the same marker id ({@link mediaLanding}).
+   *
+   * A call inside an open window answers the
    * window's OWN marker (awaiting it while it is still landing) with kind
    * `debounced`. Two state changes of one doorbell press are one event: the
    * second must name the same media owner, not none (2026-09-29, camera 101 —
@@ -369,13 +490,15 @@ export class SyntheticTrackMaterializer {
    */
   async materializeOrShare(input: SyntheticTrackInput): Promise<SyntheticMaterialization> {
     const window = this.openWindow(input)
-    const track = await (window === null ? this.startWindow(input) : window.landing)
+    const track = await (window === null
+      ? this.startWindow(input, this.landBare(input))
+      : window.landing)
     if (track === null) return { kind: 'not-materialized' }
     return { kind: window === null ? 'materialized' : 'debounced', track }
   }
 
   /**
-   * Downscale and persist one snapshot as the marker's `keyFrameSmall`.
+   * Downscale and persist one frame as the marker's `keyFrameSmall`, dated when it was taken.
    * Returns the media id, or null when the write failed (reported).
    *
    * Best shot (native-media-persistence design C): the snapshot cap returns a
@@ -386,13 +509,12 @@ export class SyntheticTrackMaterializer {
    * ignored there). A decode failure falls back to the raw bytes.
    */
   private async storeMedia(
-    snap: { base64: string; contentType: string },
+    frame: MarkerFrame,
     trackId: string,
-    ts: number,
     cameraId: number,
   ): Promise<number | null> {
     try {
-      const raw = Buffer.from(snap.base64, 'base64')
+      const raw = Buffer.from(frame.base64, 'base64')
       let data: Buffer = raw
       try {
         data = await downscaleFullFrameJpeg(
@@ -408,7 +530,7 @@ export class SyntheticTrackMaterializer {
         ownerKind: 'track',
         ownerId: trackId,
         kind: 'keyFrameSmall',
-        timestamp: ts,
+        timestamp: frame.takenAt,
         data,
       })
     } catch (err) {
@@ -419,91 +541,123 @@ export class SyntheticTrackMaterializer {
 
   /**
    * D60: media a later pass depends on is retried until it LANDS, under a
-   * bound. The marker is already persisted bare (the notification must not
-   * wait); this re-reads the snapshot with backoff and, when one lands, writes
+   * bound. The marker is already persisted bare; each try that lands writes
    * the media under the SAME marker id and re-persists the same row (upsert),
    * never a second marker. The gate is "did the media persist", not the first
-   * answer.
+   * answer. `firstAttempt` 0 is the capture at the event, 1 the first retry.
    */
-  private scheduleMediaRetry(track: Track, input: SyntheticTrackInput): void {
-    if (this.retryDelaysMs.length === 0) return
-    const tracked: Promise<void> = this.retryMedia(track, input)
+  private startCapture(
+    track: Track,
+    input: SyntheticTrackInput,
+    firstAttempt: 0 | 1,
+    firstReason = 'unknown',
+  ): void {
+    if (firstAttempt > this.retryDelaysMs.length) return
+    const capture: Promise<void> = this.capture(track, input, firstAttempt, firstReason)
       .catch((err: unknown) => {
         this.deps.onError?.('snapshotRetry', err, input.cameraId)
       })
       .finally(() => {
-        this.pendingRetries.delete(tracked)
+        this.captures.delete(track.trackId)
       })
-    this.pendingRetries.add(tracked)
+    this.captures.set(track.trackId, capture)
   }
 
-  private async retryMedia(track: Track, input: SyntheticTrackInput): Promise<void> {
+  private async capture(
+    track: Track,
+    input: SyntheticTrackInput,
+    firstAttempt: number,
+    firstReason: string,
+  ): Promise<void> {
     const report = (
       outcome: SyntheticMediaOutcome['outcome'],
       attempt: number,
-      reason?: string,
+      detail: Pick<SyntheticMediaOutcome, 'reason' | 'source' | 'offsetMs'>,
     ): void =>
       this.deps.onMediaOutcome?.({
         outcome,
         attempt,
         deviceId: input.cameraId,
         trackId: track.trackId,
-        ...(reason !== undefined ? { reason } : {}),
+        ...detail,
       })
-    const timeoutMs = input.snapshotTimeoutMs ?? this.snapshotTimeoutMs
-    let reason = this.lastSnapshotReason
-    for (let i = 0; i < this.retryDelaysMs.length; i++) {
-      const attempt = i + 1
-      await sleep(this.retryDelaysMs[i] ?? 0)
-      const snap = await this.fetchSnapshot(input.cameraId, timeoutMs)
-      if (snap === null) {
-        reason = this.lastSnapshotReason
-        continue
-      }
-      const age = this.now() - input.timestamp
-      if (age > this.maxAttachAgeMs) {
-        report('stale-refused', attempt, `frame fetched ${age}ms after the event`)
+    let reason = firstReason
+    for (let attempt = firstAttempt; attempt <= this.retryDelaysMs.length; attempt++) {
+      if (attempt > 0) await sleep(this.retryDelaysMs[attempt - 1] ?? 0)
+      const taken = await this.takeFrame(input, attempt)
+      if (taken.kind === 'none') {
+        reason = taken.reason
+        if (taken.late !== true) continue
+        report('stale-refused', attempt, { reason })
         return
       }
-      const mediaId = await this.storeMedia(snap, track.trackId, input.timestamp, input.cameraId)
+      const { frame } = taken
+      const mediaId = await this.storeMedia(frame, track.trackId, input.cameraId)
       if (mediaId === null) {
         reason = 'media write failed'
         continue
       }
-      const withMedia: Track = {
-        ...track,
-        snapshots: [
-          { timestamp: input.timestamp, position: zeroPosition(input.timestamp), mediaId },
-        ],
-      }
       try {
-        await this.deps.tracks.persistSyntheticTrack(withMedia)
+        await this.deps.tracks.persistSyntheticTrack(withFrame(track, frame.takenAt, mediaId))
       } catch (err) {
         this.deps.onError?.('persistSyntheticTrack', err, input.cameraId)
-        report('gave-up', attempt, 'persist of the media failed')
+        report('gave-up', attempt, { reason: 'persist of the media failed' })
         return
       }
-      report('landed', attempt)
+      report('landed', attempt, {
+        source: frame.source,
+        offsetMs: frame.takenAt - input.timestamp,
+      })
       return
     }
-    report('gave-up', this.retryDelaysMs.length, reason)
+    report('gave-up', this.retryDelaysMs.length, { reason })
   }
 
-  private async land(input: SyntheticTrackInput): Promise<Track | null> {
-    const trackId = this.makeId()
-    const ts = input.timestamp
-    let mediaId: number | null = null
+  /** The marker with no picture yet, and the capture of its picture started. */
+  private async landBare(input: SyntheticTrackInput): Promise<Track | null> {
+    const track = await this.persist(this.markerOf(input), input)
+    if (track !== null) this.startCapture(track, input, 0)
+    return track
+  }
 
-    const snap = await this.fetchSnapshot(
-      input.cameraId,
-      input.snapshotTimeoutMs ?? this.snapshotTimeoutMs,
-    )
-    if (snap !== null) {
-      mediaId = await this.storeMedia(snap, trackId, ts, input.cameraId)
+  /** The marker with the picture of its first try; a miss is retried in the background. */
+  private async landWithMedia(input: SyntheticTrackInput): Promise<Track | null> {
+    const bare = this.markerOf(input)
+    const taken = await this.takeFrame(input, 0)
+    const mediaId =
+      taken.kind === 'frame'
+        ? await this.storeMedia(taken.frame, bare.trackId, input.cameraId)
+        : null
+    const landed =
+      taken.kind === 'frame' && mediaId !== null
+        ? withFrame(bare, taken.frame.takenAt, mediaId)
+        : bare
+    const track = await this.persist(landed, input)
+    if (track !== null && mediaId === null) {
+      this.startCapture(
+        track,
+        input,
+        1,
+        taken.kind === 'none' ? taken.reason : 'media write failed',
+      )
     }
+    return track
+  }
 
-    const track: Track = {
-      trackId,
+  private async persist(track: Track, input: SyntheticTrackInput): Promise<Track | null> {
+    try {
+      await this.deps.tracks.persistSyntheticTrack(track)
+      return track
+    } catch (err) {
+      this.deps.onError?.('persistSyntheticTrack', err, input.cameraId)
+      return null
+    }
+  }
+
+  private markerOf(input: SyntheticTrackInput): Track {
+    const ts = input.timestamp
+    return {
+      trackId: this.makeId(),
       deviceId: input.cameraId,
       className: input.kind,
       /**
@@ -537,20 +691,11 @@ export class SyntheticTrackMaterializer {
       firstSeen: ts,
       lastSeen: ts,
       positions: [],
-      snapshots: mediaId !== null ? [{ timestamp: ts, position: zeroPosition(ts), mediaId }] : [],
+      snapshots: [],
       zonesVisited: [],
       totalDistance: 0,
       state: 'idle',
       active: false,
     }
-
-    try {
-      await this.deps.tracks.persistSyntheticTrack(track)
-    } catch (err) {
-      this.deps.onError?.('persistSyntheticTrack', err, input.cameraId)
-      return null
-    }
-    if (mediaId === null) this.scheduleMediaRetry(track, input)
-    return track
   }
 }

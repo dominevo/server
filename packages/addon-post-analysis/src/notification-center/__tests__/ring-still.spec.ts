@@ -12,21 +12,28 @@ import { describe, expect, it } from 'vitest'
 import type { NcRecordedGifRunResult } from '../recorded-gif.js'
 import {
   cutRingStill,
+  NC_PRESS_STILL_WINDOW,
   NC_RING_STILL_HALF_WINDOW_SEC,
   type NcRingStillPorts,
   type NcRingStillRecorded,
+  type NcRingStillWindow,
   ringStillArgs,
 } from '../ring-still.js'
+
+const DEPARTURE: NcRingStillWindow = {
+  preSec: NC_RING_STILL_HALF_WINDOW_SEC,
+  postSec: NC_RING_STILL_HALF_WINDOW_SEC,
+}
 
 const DEVICE = 102
 const AT = 1_790_833_816_310
 
 interface Recorded {
-  readonly cuts: Array<{ deviceId: number; aroundMs: number; halfWindowSec: number }>
+  readonly cuts: Array<{ deviceId: number; aroundMs: number; window: NcRingStillWindow }>
   readonly runs: Array<{ cmd: string; args: readonly string[] }>
   readonly staged: string[]
   readonly removed: string[]
-  readonly recordedAsks: Array<{ deviceId: number; aroundMs: number; halfWindowSec: number }>
+  readonly recordedAsks: Array<{ deviceId: number; aroundMs: number; window: NcRingStillWindow }>
 }
 
 function ports(opts: {
@@ -43,8 +50,8 @@ function ports(opts: {
   return {
     rec,
     ports: {
-      renderRingMp4: async (deviceId, aroundMs, halfWindowSec) => {
-        rec.cuts.push({ deviceId, aroundMs, halfWindowSec })
+      renderRingMp4: async (deviceId, aroundMs, window) => {
+        rec.cuts.push({ deviceId, aroundMs, window })
         if (opts.ringThrows !== undefined) throw new Error(opts.ringThrows)
         return opts.mp4 === undefined ? Uint8Array.from([1, 2, 3]) : opts.mp4
       },
@@ -53,9 +60,9 @@ function ports(opts: {
             renderRecordedMp4: async (
               deviceId: number,
               aroundMs: number,
-              halfWindowSec: number,
+              window: NcRingStillWindow,
             ) => {
-              rec.recordedAsks.push({ deviceId, aroundMs, halfWindowSec })
+              rec.recordedAsks.push({ deviceId, aroundMs, window })
               return recorded
             },
           }
@@ -81,9 +88,7 @@ describe('cutRingStill', () => {
   it('cuts the ring around the moment and decodes the frame AT it, on the pinned ffmpeg', async () => {
     const { ports: p, rec } = ports({})
     const shot = await cutRingStill(p, DEVICE, AT)
-    expect(rec.cuts).toEqual([
-      { deviceId: DEVICE, aroundMs: AT, halfWindowSec: NC_RING_STILL_HALF_WINDOW_SEC },
-    ])
+    expect(rec.cuts).toEqual([{ deviceId: DEVICE, aroundMs: AT, window: DEPARTURE }])
     expect(rec.runs[0]?.cmd).toBe('/pinned/ffmpeg')
     expect(rec.runs[0]?.args).toEqual(ringStillArgs('/tmp/ring-still-0.mp4'))
     expect(shot).toEqual({
@@ -104,6 +109,15 @@ describe('cutRingStill', () => {
       '-frames:v',
       '1',
     ])
+  })
+
+  it('a press waits half a second past the instant, and its frame is still the instant', async () => {
+    const { ports: p, rec } = ports({})
+    await cutRingStill(p, DEVICE, AT, NC_PRESS_STILL_WINDOW)
+    expect(NC_PRESS_STILL_WINDOW.postSec).toBe(0.5)
+    expect(rec.cuts).toEqual([{ deviceId: DEVICE, aroundMs: AT, window: NC_PRESS_STILL_WINDOW }])
+    const args = rec.runs[0]?.args ?? []
+    expect(args[args.indexOf('-sseof') + 1]).toBe('-0.5')
   })
 
   it('throws, by name, when the ring holds nothing at that instant', async () => {
@@ -127,9 +141,7 @@ describe('cutRingStill', () => {
       recorded: { ok: true, mp4: Uint8Array.from([4, 5, 6]) },
     })
     const shot = await cutRingStill(p, DEVICE, AT)
-    expect(rec.recordedAsks).toEqual([
-      { deviceId: DEVICE, aroundMs: AT, halfWindowSec: NC_RING_STILL_HALF_WINDOW_SEC },
-    ])
+    expect(rec.recordedAsks).toEqual([{ deviceId: DEVICE, aroundMs: AT, window: DEPARTURE }])
     expect(rec.runs[0]?.args).toEqual(ringStillArgs('/tmp/ring-still-0.mp4'))
     expect(shot.contentType).toBe('image/jpeg')
   })

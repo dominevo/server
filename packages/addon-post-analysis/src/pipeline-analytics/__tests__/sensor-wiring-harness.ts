@@ -33,11 +33,16 @@ export const DEFAULT_SENSOR_WIRING_LINKS: SensorWiringLinks = [
 export interface FakeSnapshotResult {
   readonly base64: string
   readonly contentType: string
+  readonly capturedAt?: number
 }
 
-export const FAKE_SNAPSHOT: FakeSnapshotResult = {
-  base64: Buffer.from('jpeg-bytes').toString('base64'),
-  contentType: 'image/jpeg',
+/** A frame taken when it is asked for. */
+export function fakeSnapshot(): FakeSnapshotResult {
+  return {
+    base64: Buffer.from('jpeg-bytes').toString('base64'),
+    contentType: 'image/jpeg',
+    capturedAt: Date.now(),
+  }
 }
 
 export interface FakeSnapshotCap {
@@ -83,7 +88,7 @@ export async function bootSensorWiring(
   const api = makeFakeAddonApi({
     settingsStore: settings.client,
     deviceManager: deviceManager.api.deviceManager,
-    snapshot: options.snapshot ?? { getSnapshot: { query: async () => FAKE_SNAPSHOT } },
+    snapshot: options.snapshot ?? { getSnapshot: { query: async () => fakeSnapshot() } },
   })
   const addonStore: Record<string, unknown> = { postProcessingNodeId: 'hub' }
   const deviceStore = new Map<number, Record<string, unknown>>()

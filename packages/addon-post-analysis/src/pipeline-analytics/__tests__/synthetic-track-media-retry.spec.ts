@@ -4,10 +4,10 @@
  * Camera 587's snapshot endpoint answered HTTP 503 at the instant of a lock /
  * contact press: the marker landed with `snapshots: []`, final, never retried.
  * Covers:
- *  - a null / failed read lands the marker bare (the notification never waits),
+ *  - a null / failed read lands the marker bare,
  *    then the media is ATTACHED to the SAME marker (upsert, no duplicate)
  *  - the bound: first read + N retries, then a named give-up
- *  - a frame fetched later than the stale bound after the event is refused
+ *  - a frame taken later than the stale bound after the event is refused
  *  - a marker that already has media is never retried
  */
 import type { Track } from '@dominevo/types'
@@ -19,7 +19,11 @@ import {
   type SyntheticTrackSink,
 } from '../services/synthetic-track.js'
 
-const okAnswer = { base64: Buffer.from('jpeg').toString('base64'), contentType: 'image/jpeg' }
+const okAnswer = {
+  base64: Buffer.from('jpeg').toString('base64'),
+  contentType: 'image/jpeg',
+  capturedAt: 1_400,
+}
 
 const press = (timestamp: number) => ({
   cameraId: 587,
@@ -91,7 +95,16 @@ describe('SyntheticTrackMaterializer — media retried until it lands (D60)', ()
     expect(tracks.rows[1]?.snapshots).toHaveLength(1)
     expect(tracks.rows[1]?.snapshots[0]?.mediaId).toBe(4242)
     expect(media.puts).toEqual(['synth-r'])
-    expect(outcomes).toEqual([{ outcome: 'landed', attempt: 2, deviceId: 587, trackId: 'synth-r' }])
+    expect(outcomes).toEqual([
+      {
+        outcome: 'landed',
+        attempt: 2,
+        deviceId: 587,
+        trackId: 'synth-r',
+        source: 'snapshot',
+        offsetMs: 400,
+      },
+    ])
   })
 
   it('gives up after the bound, names why, and never writes media', async () => {
@@ -118,13 +131,15 @@ describe('SyntheticTrackMaterializer — media retried until it lands (D60)', ()
     expect(outcomes[0]?.reason).toContain('HTTP 503')
   })
 
-  it('refuses a frame fetched later than the stale bound after the event', async () => {
+  it('refuses a frame taken later than the stale bound after the event', async () => {
     const media = makeMedia()
     const tracks = makeTracks()
     const outcomes: Array<{ outcome: string }> = []
     let clock = 1_000
     const m = new SyntheticTrackMaterializer({
-      snapshot: { getSnapshot: async () => (clock === 1_000 ? null : okAnswer) },
+      snapshot: {
+        getSnapshot: async () => (clock === 1_000 ? null : { ...okAnswer, capturedAt: clock }),
+      },
       media: media.sink,
       tracks: tracks.sink,
       now: () => clock,

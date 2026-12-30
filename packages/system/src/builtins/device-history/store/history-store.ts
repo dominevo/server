@@ -495,10 +495,6 @@ export class HistoryStore {
     })
   }
 
-  async countRows(tier: StoredTier): Promise<number> {
-    return this.door.count.query({ namespace: HISTORY_NAMESPACE, collection: collectionOf(tier) })
-  }
-
   // ── opt-outs (dominevo.db) ─────────────────────────────────────────
 
   async loadOptOuts(): Promise<ReadonlySet<number>> {

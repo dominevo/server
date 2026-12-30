@@ -892,6 +892,9 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             ),
           logger: this.ctx.logger.child('nc-media'),
         }),
+        // The frame of a device event is captured after its marker (D1334): the still wait is
+        // woken when that capture ends.
+        stillLanding: (ownerId) => this.syntheticTracks?.mediaLanding(ownerId),
         // Where the subject was, NORMALIZED — so the notification's still can be
         // narrowed to the zone that fired the rule without the dispatcher ever
         // learning a frame's dimensions. Live first: a dispatch happens ~7 s

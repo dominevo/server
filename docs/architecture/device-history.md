@@ -422,8 +422,9 @@ subscribes to `DeviceStateChanged`; `finishBoot()` rewrites the two legacy
 series above (idempotent, marked in `applied-scales`), then rebuilds the
 rollup window and reconciles. Timers: flush 10 s, rollups 60 s, reconcile 5 min, retention 10 min.
 
-**Row counts.** One exact `COUNT(*)` per tier, once per boot, 90 s after start (a
-full scan on the history thread, kept off the boot path). After it `getStatus`
+**Row counts.** One exact count per tier, once per boot, 90 s after start: the sum of one count per
+series, each a range of the primary key (`countSeriesRows`), so no statement scans a whole tier and
+the writes of other addons go between them. After it `getStatus`
 moves the figure with the writes and deletes the addon itself makes (raw points
 written, a rollup bucket newer than the series' newest known, rows deleted): an
 ESTIMATE that drifts when a rollup row is rewritten for an older bucket. It is

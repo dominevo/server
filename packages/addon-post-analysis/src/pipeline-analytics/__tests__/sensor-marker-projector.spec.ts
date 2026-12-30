@@ -13,6 +13,7 @@
  * reason.
  */
 import { describe, expect, it } from 'vitest'
+import { NC_TRIGGER_STILL_MAX_AGE_MS } from '../../notification-center/dispatcher.js'
 import { ingestSensorStateChange, LinkedCamerasCache } from '../services/event-kinds.js'
 import {
   projectSensorMarkers,
@@ -54,7 +55,7 @@ function harness(materializes = true): Harness {
       materializeOrShare: async (input) => {
         inputs.push(input)
         return materializes
-          ? { kind: 'materialized', track: { trackId: `synth-${n++}`, snapshots: [{}] } }
+          ? { kind: 'materialized', track: { trackId: `synth-${n++}` } }
           : { kind: 'not-materialized' }
       },
     },
@@ -90,9 +91,9 @@ describe('projectSensorMarkers', () => {
         kind: 'doorbell',
         timestamp: 1_786_172_340_934,
         producingDeviceName: 'Front door',
-        // The notification about this press waits for the marker, so the
-        // marker's snapshot is bounded — see SENSOR_MARKER_SNAPSHOT_TIMEOUT_MS.
         snapshotTimeoutMs: SENSOR_MARKER_SNAPSHOT_TIMEOUT_MS,
+        // A frame stored for the change is one its notification may show.
+        maxFrameAgeMs: NC_TRIGGER_STILL_MAX_AGE_MS,
       },
     ])
     expect(h.projected[0]).toMatchObject({
@@ -100,8 +101,6 @@ describe('projectSensorMarkers', () => {
       kind: 'doorbell',
       selfCamera: true,
       trackId: 'synth-0',
-      // The marker carries its frame ⇒ the notification has one to attach.
-      hasMedia: true,
     })
   })
 
@@ -258,7 +257,7 @@ describe('projectSensorMarkers', () => {
     const h = harness()
     h.markers.materializeOrShare = async () => ({
       kind: 'debounced',
-      track: { trackId: 'pa-synth-window', snapshots: [{}] },
+      track: { trackId: 'pa-synth-window' },
     })
 
     const landed = await projectSensorMarkers(
@@ -278,42 +277,12 @@ describe('projectSensorMarkers', () => {
     expect(h.projected[0]).toMatchObject({
       cameraId: 101,
       trackId: 'pa-synth-window',
-      hasMedia: true,
       via: 'debounced',
     })
   })
 
-  it('reports a marker that landed WITHOUT its picture — the notification has none either', async () => {
-    // The marker is the doorbell notification's media owner. A snapshot that
-    // timed out still lands the track, and this is the flag that tells the
-    // notification path (and the log) there is nothing to attach.
-    const cache = seededCache(new Map(), [101])
-    const h = harness()
-    h.markers.materializeOrShare = async () => ({
-      kind: 'materialized',
-      track: { trackId: 'synth-nomedia', snapshots: [] },
-    })
-
-    const landed = await projectSensorMarkers(
-      {
-        cache,
-        markers: h.markers,
-        producingDeviceName: async () => undefined,
-        onProjected: (r) => void h.projected.push(r),
-        onSkipped: (r) => void h.skipped.push(r),
-      },
-      { deviceId: 101, capName: 'doorbell' },
-      1000,
-    )
-
-    expect(landed).toBe(1)
-    expect(h.skipped).toEqual([])
-    expect(h.projected[0]).toMatchObject({ trackId: 'synth-nomedia', hasMedia: false })
-  })
-
-  it('materializes every camera concurrently — N slow snapshots cost one bound, not N', async () => {
-    // The notification waits for these markers: three cameras one after
-    // another used to cost three snapshot bounds before the centre saw a thing.
+  it('materializes every camera concurrently — N slow markers cost one, not N', async () => {
+    // The notification waits for these rows.
     const cache = seededCache(new Map([[3243, [101, 102, 620]]]), [101, 102, 620])
     let inFlight = 0
     let peak = 0
@@ -323,7 +292,7 @@ describe('projectSensorMarkers', () => {
         peak = Math.max(peak, inFlight)
         await new Promise((r) => setTimeout(r, 20))
         inFlight--
-        return { kind: 'materialized', track: { trackId: `t-${input.cameraId}`, snapshots: [] } }
+        return { kind: 'materialized', track: { trackId: `t-${input.cameraId}` } }
       },
     }
     const projected: number[] = []
@@ -342,7 +311,7 @@ describe('projectSensorMarkers', () => {
 
     expect(landed).toBe(3)
     expect(peak).toBe(3)
-    // Reported in CAMERA order, whatever order the snapshots answered in.
+    // Reported in CAMERA order, whatever order the markers landed in.
     expect(projected).toEqual([101, 102, 620])
   })
 
@@ -351,7 +320,7 @@ describe('projectSensorMarkers', () => {
     const h = harness()
     h.markers.materializeOrShare = async (input) => {
       if (input.cameraId === 101) throw new Error('persist exploded')
-      return { kind: 'materialized', track: { trackId: `t-${input.cameraId}`, snapshots: [{}] } }
+      return { kind: 'materialized', track: { trackId: `t-${input.cameraId}` } }
     }
 
     const landed = await projectSensorMarkers(

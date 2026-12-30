@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, onTestFinished, vi } from 'vitest'
 import sharp from 'sharp'
 import {
   batteryCapability,
@@ -161,6 +161,38 @@ describe('SnapshotAddon — the capture instant (planning#384)', () => {
     expect(row?.lastCapturedAt).not.toBeNull()
     expect(row?.lastCapturedAt ?? 0).toBeGreaterThanOrEqual(startedAt + SLOW_MS - 10)
     expect(row?.lastCapturedAt ?? Infinity).toBeLessThanOrEqual(landedAt)
+  })
+
+  it('every answer says when its photograph was taken, a cached one included (D1334)', async () => {
+    const jpeg = await sharp({
+      create: { width: 32, height: 18, channels: 3, background: '#808080' },
+    })
+      .jpeg()
+      .toBuffer()
+    let captures = 0
+    const native: ISnapshotNativeProvider = {
+      getSnapshot: async () => {
+        captures += 1
+        return { base64: jpeg.toString('base64'), contentType: 'image/jpeg' }
+      },
+      invalidateCache: async () => {},
+    }
+    const provider = await initAddon(new SnapshotAddon(), makeCtxRoutingCaps({ snapshot: native }))
+
+    // Only the clock is faked: the capture and the encoder run for real.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    onTestFinished(() => void vi.useRealTimers())
+    const first = await provider.getSnapshot({ deviceId: 584 })
+    vi.setSystemTime(Date.now() + 5_000)
+    const cached = await provider.getSnapshot({ deviceId: 584 })
+    expect(typeof first?.capturedAt).toBe('number')
+    expect(cached?.capturedAt).toBe(first?.capturedAt)
+    expect(captures).toBe(1)
+
+    // A caller that cannot use a frame that old gets a new one, and its new time.
+    const fresh = await provider.getSnapshot({ deviceId: 584, maxAgeMs: 2_000 })
+    expect(captures).toBe(2)
+    expect(fresh?.capturedAt ?? 0).toBeGreaterThanOrEqual((first?.capturedAt ?? 0) + 5_000)
   })
 
   it('getDebugState answers for a wired camera with no battery slice', async () => {

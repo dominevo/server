@@ -387,6 +387,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device whose last change was not taken can still change form while it gives back what had moved, and says what it waits for
 - A confirmed change of form is asked again when an addon could not be read since the preview; the preview no longer lists settings the device does not have
 - The preview of a change of form says that an automation saved by an earlier version of the editor only has to be opened and saved again, and that doing so drops an edit made in its code.
+- A snapshot says when it was taken, and a caller can ask for a recent one without waking a sleeping camera
+- Counting the stored device history no longer holds the database for seconds after a restart
 
 ### Removed
 

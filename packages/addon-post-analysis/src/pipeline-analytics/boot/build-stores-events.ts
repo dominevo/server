@@ -8,9 +8,11 @@
 import { randomUUID } from 'node:crypto'
 import type { IScopedLogger } from '@dominevo/types'
 import { EventCategory, errMsg, MOTION_CLOSE_AFTER_MS, nodePin } from '@dominevo/types'
+import { buildRecordedGifPorts } from '../../notification-center/recorded-gif.js'
 import type { MediaBlobStorage } from '../location-aware-media-storage.js'
 import { MediaRelocateEngine } from '../media-relocate-engine.js'
 import { MotionEpisodeTracker } from '../motion-episode-tracker.js'
+import { buildPressStillCutter } from '../occupancy-departure-deps.js'
 import { PackageDropDetector } from '../pipeline/package-drop-detector.js'
 import { RecordedStillService } from '../recorded-still.js'
 import { buildRecordedStillPorts, RETRAIN_STILL_MAX_WIDTH } from '../recorded-still-ports.js'
@@ -392,20 +394,31 @@ export class BuildStores extends BuildStoresBase {
     // contract this one encodes.
     const syntheticTracks = new SyntheticTrackMaterializer({
       snapshot: { getSnapshot: (i) => api.snapshot.getSnapshot.query(i) },
+      // A press is pictured from the camera's live window at its instant (D1334).
+      pressStill: buildPressStillCutter({
+        // Spread: the cap input carries an index signature (no cast needed).
+        renderPreBufferClip: (i) => api.streamBroker.renderPreBufferClip.mutate({ ...i }),
+        derive: buildRecordedGifPorts({
+          logger: logger.child('PressStill'),
+          resolveFfmpeg: () => this.ctx.deps.ensureFfmpeg(),
+        }),
+      }),
       media: mediaStore,
       tracks: trackStore,
-      // A marker that landed bare is retried (D60); every exit is on the record.
+      // Every background capture ends on the record: landed, gave up, or refused (D60).
       onMediaOutcome: (o) =>
         (o.outcome === 'landed' ? logger.info : logger.warn).call(
           logger,
           o.outcome === 'landed'
-            ? 'synthetic marker media attached on retry'
+            ? 'synthetic marker media attached'
             : `synthetic marker media not attached (${o.outcome})`,
           {
             tags: { deviceId: o.deviceId },
             meta: {
               trackId: o.trackId,
               attempt: o.attempt,
+              ...(o.source !== undefined ? { source: o.source } : {}),
+              ...(o.offsetMs !== undefined ? { offsetMs: o.offsetMs } : {}),
               ...(o.reason !== undefined ? { reason: o.reason } : {}),
             },
           },

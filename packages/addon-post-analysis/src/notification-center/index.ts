@@ -1891,7 +1891,7 @@ export class NotificationCenter implements NcEventConsumer {
       isMuted: (deviceId) => this.deviceMutes.isMuted(deviceId),
       summaryEntries: (rule, subject, targetId) => this.summaryEntries(rule, subject, targetId),
       isRowStopped: (row) => isRowStoppedForTarget(this.myDeviceStopHost(), row),
-      deliverReady: () => this.deliverGroupWindow(),
+      deliverReady: () => this.deliverReadyRows(),
       renderMember: (entry) => this.dispatcher.renderMemberTexts(entry),
       resolveName: (deviceId) => this.deviceDirectory.displayName(deviceId),
       ensureNames: () => this.warmDeviceNames(),
@@ -2547,6 +2547,7 @@ export class NotificationCenter implements NcEventConsumer {
         self.evalChain = value
       },
       evaluateAndEnqueue: (event) => self.evaluateAndEnqueue(event),
+      deliverNow: () => self.deliverReadyRows(),
       get evaluationActive() {
         return self.evaluationActive
       },
@@ -4747,8 +4748,8 @@ export class NotificationCenter implements NcEventConsumer {
     void this.raiseAddonState.watch(addons)
   }
 
-  /** A timer flushed a window between drain ticks: snoozes, then the rows that are ready. */
-  private async deliverGroupWindow(): Promise<void> {
+  /** Between drain ticks (a window was flushed, a device changed): snoozes, then the ready rows. */
+  private async deliverReadyRows(): Promise<void> {
     await this.snoozes.load()
     await this.myDeviceStops.load()
     await this.outbox.drainOnce()

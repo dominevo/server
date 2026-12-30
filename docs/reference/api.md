@@ -6248,7 +6248,7 @@
 
 ### `snapshot` → `snapshot.*`
 
-- **Source:** `packages/types/src/capabilities/snapshot.cap.ts:58`
+- **Source:** `packages/types/src/capabilities/snapshot.cap.ts:64`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `camera`
 - **Archetypes:** status(poll) · exposesDeviceSettings · wrapper(defaultActive)
 
@@ -6258,7 +6258,7 @@
 | getDeviceSettingsContribution _(auto)_ | `snapshot.getDeviceSettingsContribution` | query | protected | `{ deviceId: number }` | `{ tabs?: ({ id: string; label: string; icon: string; order?: number })[]; sections: ({ id: string; title: string; description?: string; style?: "card" \| "accordion"; defaultCollapsed?: boolean; columns?: 1 \| 2 \| 3 \| 4; tab?: string; location?: "settings" \| "top-tab" \| "hero"; order?: number; fields: any[] })[] } \| null` |
 | getDeviceLiveContribution _(auto)_ | `snapshot.getDeviceLiveContribution` | query | protected | `{ deviceId: number }` | `{ tabs?: ({ id: string; label: string; icon: string; order?: number })[]; sections: ({ id: string; title: string; description?: string; style?: "card" \| "accordion"; defaultCollapsed?: boolean; columns?: 1 \| 2 \| 3 \| 4; tab?: string; location?: "settings" \| "top-tab" \| "hero"; order?: number; fields: any[] })[] } \| null` |
 | applyDeviceSettingsPatch _(auto)_ | `snapshot.applyDeviceSettingsPatch` | mutation | admin | `{ deviceId: number; patch: Record<string, unknown> }` | `{ success: true }` |
-| getSnapshot | `snapshot.getSnapshot` | query | protected | `{ deviceId: number; streamId?: string; force?: boolean }` | `SnapshotImageSchema \| null` |
+| getSnapshot | `snapshot.getSnapshot` | query | protected | `{ deviceId: number; streamId?: string; force?: boolean; maxAgeMs?: number }` | `SnapshotImageSchema \| null` |
 | invalidateCache | `snapshot.invalidateCache` | mutation | admin | `{ deviceId: number }` | `void` |
 | getSnapshotOverview | `snapshot.getSnapshotOverview` | query | protected | `{ deviceIds: number[] }` | `({ deviceId: number; lastCapturedAt: number \| null; cacheAgeMs: number \| null; etag: string \| null })[]` |
 | getDebugState | `snapshot.getDebugState` | query | protected | `{ deviceId: number }` | `{ battery: { sleeping: boolean; lastUpdated: number; lastContactAt?: number } \| null; state: { isBattery: boolean; reason: "disabled" \| "offline" \| "sleeping" \| "unreachable" \| "waking" \| null }; frame: { capturedAt: number \| null; ageMs: number \| null }; waking: boolean }` |

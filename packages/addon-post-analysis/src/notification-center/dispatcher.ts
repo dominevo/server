@@ -415,6 +415,8 @@ export interface NcBuiltNotification {
   readonly liveOmitted?: NcLiveOmittedReason
   /** The clean frame of a `debugTools` row's picture, for the review set frozen at send (planning#1499). */
   readonly reviewSource?: NcReviewSource
+  /** When the frame of the row's picture was taken; absent on a mosaic, footage alone, or no picture. */
+  readonly stillTakenAt?: number
   /** The debug still to place on the finished notification; absent = none asked, or none rendered. */
   readonly debugStill?: NcNotificationAttachment
   /** The SAME notification with the model's sentence placed in its body. `''`
@@ -595,6 +597,8 @@ export interface NcResolvedAttachment {
   readonly reviewSource?: NcImageSource
   /** Why the still shows something other than its row's mode. */
   readonly fallback?: NcImageFallbackReason
+  /** When the frame shown was taken. */
+  readonly takenAt?: number
 }
 
 /** Everything `resolveAttachments` produced: what ships, and a grouped row's tiles. */
@@ -604,6 +608,8 @@ interface NcResolvedAttachments {
   readonly cameraPictures: number
   /** The rule asked for a picture, so the bounded wait for one was already spent. */
   readonly stillWaited: boolean
+  /** When the frame of the shipped still was taken. */
+  readonly stillTakenAt?: number
   /** The clean frame of the SHIPPED still, for a `debugTools` row. */
   readonly reviewSource?: NcImageSource
 }
@@ -1058,6 +1064,12 @@ export interface NcDispatcherDeps {
    * picture is not waited for (`NcLinkedStillShelf.isSettled`). Absent = never known.
    */
   readonly stillSettled?: (ownerId: string) => boolean
+  /**
+   * The capture still running for this media owner (D1334): it settles when the picture is stored,
+   * or when none will come. The still wait looks at that instant instead of at its next tick.
+   * `undefined` = no capture is running.
+   */
+  readonly stillLanding?: (ownerId: string) => Promise<void> | undefined
   /**
    * How a device linked to several cameras is shown when its rule stored no choice, and how many
    * cameras may be seen live (D1321). Read at every send. Absent = the defaults.
@@ -1828,6 +1840,7 @@ export class NcDispatcher {
       } else if (!result.success) {
         return { ok: false, error: result.error ?? 'send failed', permanent: false }
       }
+      const sentAt = this.now()
       const shipped = attachedKinds(notification.attachments)
       const dropped = droppedKinds(entry, shipped)
       this.deps.logger.info('notification delivered', {
@@ -1890,6 +1903,11 @@ export class NcDispatcher {
           // has carried these all along; only the log omitted them.
           eventId: entry.recordId,
           ...(entry.trackId !== undefined ? { trackId: entry.trackId } : {}),
+          // From what happened to the message leaving, and how old its picture was then (D1334).
+          eventToSentMs: sentAt - entry.payload.subject.timestamp,
+          ...(built.stillTakenAt !== undefined
+            ? { pictureAgeMs: sentAt - built.stillTakenAt }
+            : {}),
           // WHAT arrived, and what the rule asked for and did not get. Without
           // these two the only way to tell a gif-only notification from a
           // complete one was to open the phone: the audit that produced this
@@ -3810,6 +3828,7 @@ export class NcDispatcher {
       cameraPictures: resolved.cameraPictures,
       ...(live.omitted !== undefined ? { liveOmitted: live.omitted } : {}),
       ...(reviewSource !== undefined ? { reviewSource } : {}),
+      ...(resolved.stillTakenAt !== undefined ? { stillTakenAt: resolved.stillTakenAt } : {}),
       // Immutable: a new notification, never a mutated one. The AI pass runs
       // after this returns and must not be able to edit a value the confirm
       // gate has already judged.
@@ -4363,6 +4382,7 @@ export class NcDispatcher {
         linkedStills.length === 0 ? 0 : linkedStills.length + (still === null ? 0 : 1),
       stillWaited: entry.payload.media !== 'none',
       ...(still?.reviewSource !== undefined ? { reviewSource: still.reviewSource } : {}),
+      ...(still?.takenAt !== undefined ? { stillTakenAt: still.takenAt } : {}),
     }
   }
 
@@ -5002,9 +5022,21 @@ export class NcDispatcher {
       subject.eventId === undefined &&
       subject.trackId !== undefined &&
       this.deps.stillSettled?.(subject.trackId) === true
-    for (let i = 0; waitedMs < waitBoundMs && !ended(); i += 1) {
-      await this.sleep(NC_STILL_WAIT_INTERVAL_MS)
-      waitedMs += NC_STILL_WAIT_INTERVAL_MS
+    // The capture this row waits on ended: one more look, then nothing else can land (D1334).
+    let captureEnded = false
+    while (waitedMs < waitBoundMs && !captureEnded && !ended()) {
+      const landing =
+        subject.eventId === undefined && subject.trackId !== undefined
+          ? this.deps.stillLanding?.(subject.trackId)
+          : undefined
+      if (landing === undefined) await this.sleep(NC_STILL_WAIT_INTERVAL_MS)
+      else {
+        captureEnded = await Promise.race([
+          landing.then(() => true),
+          this.sleep(NC_STILL_WAIT_INTERVAL_MS).then(() => false),
+        ])
+      }
+      if (!captureEnded) waitedMs += NC_STILL_WAIT_INTERVAL_MS
       const still = await this.resolveAttachment(entry, 'trigger-only', startedAt + waitBoundMs)
       // The ring cut of a parcel delivery spends real time inside the attempt:
       // the bound is elapsed time, never only the count of sleeps.
@@ -5015,7 +5047,7 @@ export class NcDispatcher {
           meta: {
             ruleId: entry.ruleId,
             eventId: entry.recordId,
-            waitedMs: (i + 1) * NC_STILL_WAIT_INTERVAL_MS,
+            waitedMs,
             kind: still.name,
           },
         })
@@ -5647,10 +5679,13 @@ export class NcDispatcher {
             locale: this.texts.language,
           })
           if (image === null) return null
-          return stillOf(
-            image,
-            entry.payload.targetSettings?.debugTools === true ? source : undefined,
-          )
+          return {
+            ...stillOf(
+              image,
+              entry.payload.targetSettings?.debugTools === true ? source : undefined,
+            ),
+            takenAt: file.timestamp,
+          }
         }
       } catch (err) {
         this.deps.logger.debug('attachment media read failed', {

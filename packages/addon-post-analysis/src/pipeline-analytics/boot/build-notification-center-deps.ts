@@ -27,6 +27,7 @@ import { DeviceZoneResolver } from '../device-zone-resolver.js'
 import { FaceRecognizer } from '../face-recognizer.js'
 import { FrameState } from '../frame/frame-state.js'
 import type { LinkedCamerasCache } from '../services/event-kinds.js'
+import type { SyntheticTrackMaterializer } from '../services/synthetic-track.js'
 import { DetectionCoverageCache } from '../runtime/detection-coverage-cache.js'
 import { SceneMonitorProvider } from '../scene/scene-monitor-provider.js'
 import { TrackAliasStore } from '../store/track-alias-store.js'
@@ -45,6 +46,7 @@ export interface BuildNotificationCenterDeps {
   readonly frameState: () => FrameState
   readonly faceRecognizer: () => FaceRecognizer | null
   readonly trackAliasStore: () => TrackAliasStore | null
+  readonly syntheticTracks: () => SyntheticTrackMaterializer | null
   readonly cutNotificationRecordedClip: (
     req: NcRecordedClipRequest,
   ) => Promise<NcRecordedClipResult>
@@ -111,6 +113,10 @@ export class BuildNotificationCenterBase {
 
   protected get faceRecognizer(): FaceRecognizer | null {
     return this.deps.faceRecognizer()
+  }
+
+  protected get syntheticTracks(): SyntheticTrackMaterializer | null {
+    return this.deps.syntheticTracks()
   }
 
   protected get trackAliasStore(): TrackAliasStore | null {

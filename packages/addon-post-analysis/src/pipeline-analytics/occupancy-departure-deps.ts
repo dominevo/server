@@ -20,6 +20,7 @@ import type {
 } from '../notification-center/recorded-clip.js'
 import {
   cutRingStill,
+  NC_PRESS_STILL_WINDOW,
   NC_RING_STILL_MAX_WIDTH,
   type NcRingStill,
   type NcRingStillPorts,
@@ -64,30 +65,52 @@ function ringBytes(base64: string): Uint8Array {
   return bytes
 }
 
-export function buildOccupancyDepartureDeps(
-  input: OccupancyDepartureDepsInput,
-): OccupancyDepartureDeps {
-  const ports: NcRingStillPorts = {
+function ringOnlyPorts(
+  input: Pick<OccupancyDepartureDepsInput, 'renderPreBufferClip' | 'derive'>,
+): NcRingStillPorts {
+  return {
     ...input.derive,
-    renderRingMp4: async (deviceId, aroundMs, halfWindowSec) => {
+    renderRingMp4: async (deviceId, aroundMs, window) => {
       const res = await input.renderPreBufferClip({
         deviceId,
         aroundMs,
         format: 'mp4',
-        preRollSec: halfWindowSec,
-        postRollSec: halfWindowSec,
+        preRollSec: window.preSec,
+        postRollSec: window.postSec,
         maxWidth: NC_RING_STILL_MAX_WIDTH,
         fps: 5,
         speed: 1,
       })
       return ringBytes(res.base64)
     },
-    renderRecordedMp4: async (deviceId, aroundMs, halfWindowSec) => {
+  }
+}
+
+/** A frame of a camera at the instant of a press. */
+export type PressStillCutter = (deviceId: number, atMs: number) => Promise<NcRingStill>
+
+/**
+ * The picture of a press (D1334): the live window at its instant, and only that. The recordings
+ * are no source here: their edge trails live by far more than a press may wait.
+ */
+export function buildPressStillCutter(
+  input: Pick<OccupancyDepartureDepsInput, 'renderPreBufferClip' | 'derive'>,
+): PressStillCutter {
+  const ports = ringOnlyPorts(input)
+  return (deviceId, atMs) => cutRingStill(ports, deviceId, atMs, NC_PRESS_STILL_WINDOW)
+}
+
+export function buildOccupancyDepartureDeps(
+  input: OccupancyDepartureDepsInput,
+): OccupancyDepartureDeps {
+  const ports: NcRingStillPorts = {
+    ...ringOnlyPorts(input),
+    renderRecordedMp4: async (deviceId, aroundMs, window) => {
       const cut = await input.cutRecordedClip({
         deviceId,
         aroundMs,
-        preRollSec: halfWindowSec,
-        postRollSec: halfWindowSec,
+        preRollSec: window.preSec,
+        postRollSec: window.postSec,
         ruleId: 'occupancy-departure-still',
         recordId: `departure-still:${String(deviceId)}:${String(aroundMs)}`,
         deadlineMs: input.now() + NC_RECORDED_FOOTAGE_WAIT_MS,

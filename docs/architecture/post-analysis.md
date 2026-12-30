@@ -2038,6 +2038,12 @@ owner; an audio call inside the window still answers `null` (`materialize`).
 See [notifications](notifications.md) for the doorbell that shipped without a
 still because of it.
 
+A sensor marker is answered as soon as its row is written; its picture is captured in the background
+and re-persisted on the same row. An audio marker is answered with its first try. Either way the
+media row and `snapshots[0].timestamp` carry the time the frame was TAKEN, and a frame too old for
+the event (2 s for a sensor, 10 s for audio), of unknown time, or a generated card is refused by name
+([D1334](../decisions/adr-1334-an-event-is-told-at-once-and-its-picture-says-when-it-was-taken.md)).
+
 ### A sensor marker gates on the TRANSITION, never on the event arriving
 
 `DeviceStateChanged` is emitted on a **slice diff**

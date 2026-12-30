@@ -32,18 +32,16 @@
  * `tags: { deviceId }` with the CAMERA id, because the question always arrives
  * as "why did 102 get a marker and 101 not".
  *
- * **The marker is also the notification's PICTURE.** A doorbell press has no
- * detection behind it, so nothing else on the notification path owns a frame of
- * it — until 2026-08-08 every device-event notification this hub ever sent was
- * text-only for exactly that reason. The fix is not a second photograph taken at
- * delivery time: the marker this projector materialises already carries a
- * `keyFrameSmall` of the camera, taken BEFORE the track is persisted, and the
- * notification simply names that track as its media owner (`buildEntries` freezes
+ * **The marker is also the notification's PICTURE, and never its delay (D1334).**
+ * A doorbell press has no detection behind it, so nothing else on the
+ * notification path owns a frame of it — until 2026-08-08 every device-event
+ * notification this hub ever sent was text-only for exactly that reason. The
+ * notification names this marker as its media owner (`buildEntries` freezes
  * `subject.trackId`) and resolves it through the ordinary attachment ladder. One
- * snapshot, one owner, one persistence point — the producer's. That is why the
- * sensor half of `handleSensorStateChanged` now runs the projection BEFORE it
- * hands the row to the notification centre, and why the snapshot here is bounded
- * ({@link SENSOR_MARKER_SNAPSHOT_TIMEOUT_MS}): the press is waiting on it.
+ * picture, one owner, one persistence point — the producer's. The projection
+ * therefore runs BEFORE the row is handed to the notification centre, but the
+ * marker it waits for is BARE: the frame is captured in the background and
+ * lands on the same marker, so a rule is evaluated from the change alone.
  */
 import { EVENT_KIND_BY_CAP, errMsg } from '@dominevo/types'
 import {
@@ -53,29 +51,20 @@ import {
 } from './event-kinds.js'
 import type { SyntheticTrackInput } from './synthetic-track.js'
 
-/**
- * The materializer half of {@link SyntheticTrackMaterializer}.
- *
- * `snapshots` is read for its LENGTH only — the projector never looks inside a
- * frame. It is here because a marker that landed WITHOUT its picture is the one
- * case the notification about that press has to know about: the marker is the
- * notification's media owner, so an empty `snapshots` is exactly why a doorbell
- * arrives text-only.
- */
+/** The materializer half of {@link SyntheticTrackMaterializer}. */
 export interface SensorMarkerSink {
   materializeOrShare(input: SyntheticTrackInput): Promise<SensorMarkerMaterialization>
 }
 
-/** The marker as the projector reads it: its id, and its snapshots for their LENGTH. */
+/** The marker as the projector reads it. Its picture is still being taken. */
 export interface SensorMarkerTrack {
   readonly trackId: string
-  readonly snapshots: readonly unknown[]
 }
 
 /**
  * What the sink answers. `debounced` is the WINDOW's marker — a second state
  * change of the same event inside the per-`(camera, kind)` window names the
- * marker the first one landed (with its media), never none.
+ * marker the first one landed, never none.
  */
 export type SensorMarkerMaterialization =
   | { readonly kind: 'materialized' | 'debounced'; readonly track: SensorMarkerTrack }
@@ -110,14 +99,6 @@ export interface SensorMarkerProjected {
    * reason, so two state changes of one press read as one marker, twice.
    */
   readonly via: 'materialized' | 'debounced'
-  /**
-   * Whether the marker carries its snapshot.
-   *
-   * A marker is persisted either way — a track must never be lost for a picture
-   * — but this is what decides whether the NOTIFICATION about the same press
-   * has anything to attach, so it is reported rather than inferred.
-   */
-  readonly hasMedia: boolean
 }
 
 /** One marker that did NOT land, and why. */
@@ -148,27 +129,25 @@ export interface SensorMarkerProjectorDeps {
   readonly producingDeviceName: (deviceId: number) => Promise<string | undefined>
   readonly onProjected: (r: SensorMarkerProjected) => void
   readonly onSkipped: (r: SensorMarkerSkipped) => void
-  /**
-   * How long the materializer may wait for the camera's snapshot.
-   *
-   * Tighter than the materializer's own default on purpose: the notification
-   * about this press waits for this projection, because the marker is its media
-   * owner. Past the bound the marker lands WITHOUT media (reported by the
-   * materializer's `onError`) and the notification ships text-only — never the
-   * other way round. See {@link SENSOR_MARKER_SNAPSHOT_TIMEOUT_MS}.
-   */
+  /** How long each try at the camera's snapshot may take. See {@link SENSOR_MARKER_SNAPSHOT_TIMEOUT_MS}. */
   readonly snapshotTimeoutMs?: number
 }
 
 /**
- * The bound a sensor marker's snapshot gets: 2.5 s.
+ * The bound one try at a sensor marker's snapshot gets: 2.5 s.
  *
- * Measured rather than guessed — a `snapshot.getSnapshot` on camera 101 answers
- * in ~0.6 s end-to-end from OUTSIDE the hub (the cap serves a ≤10 s cached
- * frame; `force` is never set here). 2.5 s leaves four times the observed cost
- * and still bounds what the doorbell notification waits for.
+ * Measured rather than guessed — a `snapshot.getSnapshot` answers in ~0.6 s
+ * end-to-end from OUTSIDE the hub. Nothing is held up by it: the notification
+ * polls for the frame under its own bound (`NC_STILL_WAIT_MS`).
  */
 export const SENSOR_MARKER_SNAPSHOT_TIMEOUT_MS = 2_500
+
+/**
+ * How long before the change a sensor marker's frame may have been taken: the
+ * bound a notification's own still gate has (D225), so a frame stored for the
+ * change is one the notification may show.
+ */
+export const SENSOR_MARKER_FRAME_MAX_AGE_MS = 2_000
 
 /**
  * Project one `DeviceStateChanged` of a mapped sensor/control cap into a
@@ -176,8 +155,7 @@ export const SENSOR_MARKER_SNAPSHOT_TIMEOUT_MS = 2_500
  * markers that landed. Best-effort (telemetry, D8).
  *
  * Every camera is materialized CONCURRENTLY — the notification about this
- * event waits for the markers, so N cameras cost one snapshot bound, not N —
- * and reported afterwards in camera order. A materializer that throws for one
+ * event waits for the marker rows, never for their pictures — and reported afterwards in camera order. A materializer that throws for one
  * camera no longer propagates to the caller (where it was logged against the
  * SENSOR): it is reported as `not-materialized` on ITS camera, carrying the
  * rejection's message in `error`, and the other cameras still land.
@@ -212,8 +190,7 @@ export async function projectSensorMarkers(
   }
 
   const producingDeviceName = await deps.producingDeviceName(data.deviceId)
-  // Concurrently: the notification waits for these markers, and N cameras one
-  // after another cost N snapshot bounds before the centre saw anything.
+  // Concurrently: the notification waits for these rows.
   // Reported in CAMERA order afterwards, so the log reads the same as before.
   const settled = await Promise.allSettled(
     cameraIds.map((cameraId) =>
@@ -224,6 +201,7 @@ export async function projectSensorMarkers(
         kind: descriptor.kind,
         timestamp,
         snapshotTimeoutMs: deps.snapshotTimeoutMs ?? SENSOR_MARKER_SNAPSHOT_TIMEOUT_MS,
+        maxFrameAgeMs: SENSOR_MARKER_FRAME_MAX_AGE_MS,
         ...(producingDeviceName !== undefined ? { producingDeviceName } : {}),
       }),
     ),
@@ -252,7 +230,6 @@ export async function projectSensorMarkers(
       kind: descriptor.kind,
       trackId: result.track.trackId,
       selfCamera: cameraId === data.deviceId,
-      hasMedia: result.track.snapshots.length > 0,
       via: result.kind,
     })
   })

@@ -20,9 +20,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NotificationCenter } from '../../notification-center/index.js'
 import { MotionEpisodeTracker } from '../motion-episode-tracker.js'
 import { SyntheticTrackMaterializer } from '../services/synthetic-track.js'
+import { TrackStore } from '../store/track-store.js'
 import {
   bootSensorWiring,
-  FAKE_SNAPSHOT,
   flushSensorWiring,
   SENSOR_WIRING_CAMERA_ID,
   SENSOR_WIRING_SENSOR_ID,
@@ -40,6 +40,16 @@ const flush = flushSensorWiring
 /** Emit one `DeviceStateChanged` exactly as `device-state-mirror` does. */
 function emitSlice(bus: FakeEventBus, capName: string, slice: Record<string, unknown>): void {
   bus.bus.emit(makeDeviceStateChangedEvent(SENSOR_ID, capName, slice))
+}
+
+/** One doorbell marker, and its picture landed on it after the hand-off. */
+async function expectOnePicturedMarker({ addon }: Booted): Promise<void> {
+  await vi.waitFor(async () => {
+    const markers = (await addon.listTracks({ deviceId: CAMERA_ID })).filter(
+      (t) => t.className === 'doorbell',
+    )
+    expect(markers.map((t) => t.snapshots.length)).toEqual([1])
+  })
 }
 
 async function boot(logger: IScopedLogger = makeSilentLogger()): Promise<Booted> {
@@ -342,12 +352,24 @@ describe('a marker materialize that rejects is a warn on its camera', () => {
  */
 describe('shutdown drains an in-flight sensor handler', () => {
   let booted: Booted | undefined
+  /** Park every marker's row write until `held` resolves. */
+  const holdMarkerRows = (held: Promise<void>): void => {
+    const write = TrackStore.prototype.persistSyntheticTrack
+    vi.spyOn(TrackStore.prototype, 'persistSyntheticTrack').mockImplementation(async function (
+      this: TrackStore,
+      track,
+    ) {
+      await held
+      return write.call(this, track)
+    })
+  }
   const rejections: unknown[] = []
   const onRejection = (reason: unknown): void => {
     rejections.push(reason)
   }
 
   afterEach(async () => {
+    vi.restoreAllMocks()
     process.off('unhandledRejection', onRejection)
     rejections.length = 0
     if (booted) await booted.addon.shutdown()
@@ -361,24 +383,15 @@ describe('shutdown drains an in-flight sensor handler', () => {
       release = r
     })
     const rec = makeLogRecorder()
-    const { addon, bus } = await bootSensorWiring({
-      logger: rec.logger,
-      snapshot: {
-        getSnapshot: {
-          query: async () => {
-            await held
-            return FAKE_SNAPSHOT
-          },
-        },
-      },
-    })
+    holdMarkerRows(held)
+    const { addon, bus } = await bootSensorWiring({ logger: rec.logger })
     const now = Date.now()
     emitSlice(bus, 'contact', {
       entryOpen: false,
       lastChangedAt: now - 60_000,
     })
     await flush()
-    // The door opens: the row lands, and the marker's snapshot is now HELD.
+    // The door opens: the row lands, and the marker's own row is now HELD.
     emitSlice(bus, 'contact', { entryOpen: true, lastChangedAt: now })
     await flush()
 
@@ -405,16 +418,8 @@ describe('shutdown drains an in-flight sensor handler', () => {
     const held = new Promise<void>((r) => {
       release = r
     })
-    const { addon, bus } = await bootSensorWiring({
-      snapshot: {
-        getSnapshot: {
-          query: async () => {
-            await held
-            return FAKE_SNAPSHOT
-          },
-        },
-      },
-    })
+    holdMarkerRows(held)
+    const { addon, bus } = await bootSensorWiring()
     const now = Date.now()
     emitSlice(bus, 'contact', {
       entryOpen: false,
@@ -426,7 +431,7 @@ describe('shutdown drains an in-flight sensor handler', () => {
 
     const shutdown = addon.shutdown()
     try {
-      // The handler is still parked on its snapshot — and the episodes close anyway.
+      // The handler is still parked on its marker — and the episodes close anyway.
       await vi.waitFor(() => expect(closed).toHaveBeenCalledWith('addon-shutdown'), {
         timeout: 500,
       })
@@ -476,11 +481,19 @@ describe('two state changes of one press name the SAME marker', () => {
     const trackIds = persisted.mock.calls.map((call) => call[1])
     expect(trackIds[0]).toBeDefined()
     expect(trackIds[1]).toBe(trackIds[0])
-    const markers = (await booted.addon.listTracks({ deviceId: CAMERA_ID })).filter(
-      (t) => t.className === 'doorbell',
-    )
-    expect(markers).toHaveLength(1)
-    expect(markers[0]?.snapshots.length).toBeGreaterThan(0)
+    await expectOnePicturedMarker(booted)
+  })
+
+  it('a press reaches the centre while no picture has been taken yet (D1334)', async () => {
+    const persisted = vi
+      .spyOn(NotificationCenter.prototype, 'onSensorEventPersisted')
+      .mockImplementation(() => {})
+    booted = await bootSensorWiring({
+      snapshot: { getSnapshot: { query: () => new Promise(() => undefined) } },
+    })
+    emitSlice(booted.bus, 'doorbell', { lastPressedAt: Date.now(), pressCountSinceStart: 1 })
+    await vi.waitFor(() => expect(persisted).toHaveBeenCalledTimes(1), { timeout: 1_000 })
+    expect(persisted.mock.calls[0]?.[1]).toBeDefined()
   })
 
   it('a re-emitted slice with an OLDER stamp is not a second press (advance gate)', async () => {
@@ -506,11 +519,7 @@ describe('two state changes of one press name the SAME marker', () => {
     await flush()
     expect(persisted).toHaveBeenCalledTimes(1)
     expect(persisted.mock.calls[0]?.[1]).toBeDefined()
-    const markers = (await booted.addon.listTracks({ deviceId: CAMERA_ID })).filter(
-      (t) => t.className === 'doorbell',
-    )
-    expect(markers).toHaveLength(1)
-    expect(markers[0]?.snapshots.length).toBeGreaterThan(0)
+    await expectOnePicturedMarker(booted)
   })
 })
 

@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The rule for a container made of controls (which forms it lists, and the one it takes by itself) is one shared helper for every provider
 - The record of a change of form keeps the part's name, room and role; the preview has a list of what is lost
+### Changed
+
+- The snapshot answer carries the time the picture was taken
 
 ## [0.1.189] - 2026-12-30
 

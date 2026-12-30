@@ -52,9 +52,10 @@ export const ROLLUP_INTERVAL_MS: number = 60_000
 export const RECONCILE_INTERVAL_MS: number = 5 * 60_000
 export const RETENTION_INTERVAL_MS: number = 10 * 60_000
 /**
- * ONE exact row count per boot (a `COUNT(*)` is a full scan on the history thread), taken late so
- * boot is not spent scanning the raw table. After it the figures move with the writes and deletes
- * the addon itself makes — an estimate, labelled so in the docs.
+ * ONE row count per boot, taken late and series by series: each statement is a range of the primary
+ * key, so the thread that owns the file is never held by a scan of a whole tier (D447, D1334: that
+ * scan held a doorbell notification for 2.9 s). After it the figures move with the writes and
+ * deletes the addon itself makes — an estimate, labelled so in the docs.
  */
 export const FIRST_COUNT_DELAY_MS: number = 90_000
 
@@ -115,6 +116,8 @@ export class HistoryRuntime {
   private readonly tierCounts = new Map<StoredTier, TierCount>()
   private readonly startedAt: number
   private timers: ReturnType<typeof setInterval>[] = []
+  /** The count walks every series: it ends when the addon stops. */
+  private stopped = false
   private countTimeout: ReturnType<typeof setTimeout> | null = null
   private ready = false
 
@@ -335,6 +338,7 @@ export class HistoryRuntime {
   }
 
   async stop(): Promise<void> {
+    this.stopped = true
     for (const t of this.timers) clearInterval(t)
     this.timers = []
     if (this.countTimeout !== null) clearTimeout(this.countTimeout)
@@ -380,7 +384,11 @@ export class HistoryRuntime {
   async refreshCounts(): Promise<void> {
     for (const tier of ['raw', '5m', '1h', '1d'] as const) {
       const deltaAtCount = this.counters.rowDeltaOf(tier)
-      const rows = await this.store.countRows(tier)
+      let rows = 0
+      for (const series of this.registry.all()) {
+        rows += await this.store.countSeriesRows(tier, series.id)
+        if (this.stopped) return
+      }
       this.tierCounts.set(tier, { rows, countedAt: this.deps.clock(), deltaAtCount })
     }
   }

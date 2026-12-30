@@ -1336,7 +1336,6 @@ interface SensorSliceTransition {
 /** The marker one camera's projection landed for a state change. */
 interface SensorMarkerRef {
   readonly trackId: string
-  readonly hasMedia: boolean
 }
 /**
  * How often the addon asks "is a gallery sample outside the cluster face
@@ -1407,7 +1406,7 @@ const EmbeddingEnabledSchema = z.boolean()
 // Level below which audio frames are treated as silence and never trigger
 // a level-path event. Expressed in dBFS (0 = digital full-scale).
 //
-// ⚠ This number crosses the D459 audio-scale epoch. Until 2026-09-11 a native
+// ! This number crosses the D459 audio-scale epoch. Until 2026-09-11 a native
 // G.711 camera reported levels 12.04 dB (PCMU) / 18.06 dB (PCMA) low, so this
 // floor silently admitted 12-18 dB LESS of the world on those cameras than on
 // an AAC/Opus one. With the decoder corrected, the two populations are finally
@@ -4657,6 +4656,7 @@ export default class PipelineAnalyticsAddon
       frameState: () => this.frameState,
       faceRecognizer: () => this.faceRecognizer,
       trackAliasStore: () => this.trackAliasStore,
+      syntheticTracks: () => this.syntheticTracks,
       cutNotificationRecordedClip: (req) => this.cutNotificationRecordedClip(req),
       deviceAlertSettingsMirror: () => this.deviceAlertSettingsMirror,
       cameraPicturesMirror: () => this.cameraPicturesMirror,
@@ -12210,11 +12210,10 @@ export default class PipelineAnalyticsAddon
     // derived once in `resolveSensorEventCameras`. Debounced per
     // (camera, kind), best-effort (telemetry).
     //
-    // It runs BEFORE the notification and the notification waits for it: the
-    // marker carries the camera's frame, and it is the ONLY media a device
-    // event owns. The durable row is already written at this point, so what is
-    // being delayed is one notification by a bounded snapshot fetch
-    // (`SENSOR_MARKER_SNAPSHOT_TIMEOUT_MS`) — never the record.
+    // It runs BEFORE the notification, which names the marker as its media
+    // owner. What is awaited is the marker's ROW: its frame is captured in the
+    // background and lands on the same marker (D1334), so the rules are
+    // evaluated from the change alone.
     const markerByCamera = new Map<number, SensorMarkerRef>()
     const materializer = this.syntheticTracks
     if (materializer !== null) {
@@ -12228,10 +12227,7 @@ export default class PipelineAnalyticsAddon
             // track still materializes), it never blocks the projection.
             producingDeviceName: (deviceId) => this.resolveProducingDeviceName(deviceId),
             onProjected: (r) => {
-              markerByCamera.set(r.cameraId, {
-                trackId: r.trackId,
-                hasMedia: r.hasMedia,
-              })
+              markerByCamera.set(r.cameraId, { trackId: r.trackId })
               // `debounced`: a second state change of the same event, inside
               // the (camera, kind) window, sharing the marker the first one
               // landed — its own reason, so one press never reads as two markers.
@@ -12244,10 +12240,7 @@ export default class PipelineAnalyticsAddon
                   reason: r.via,
                   sourceDeviceId: r.sourceDeviceId,
                   selfCamera: r.selfCamera,
-                  // Whether the notification about this press has a picture to
-                  // attach. `false` is the marker landing without its snapshot
-                  // — the materializer's own line says which step failed.
-                  hasMedia: r.hasMedia,
+                  // The picture has its own line when it lands, or when it does not.
                 },
               })
             },
@@ -12331,8 +12324,7 @@ export default class PipelineAnalyticsAddon
       ...(turn === 'overtaken' ? { overtaken: true } : {}),
     }
     // NC device-event trigger (D-2), now carrying the marker the press just
-    // produced as its media owner. The id is passed whether or not the marker
-    // got its picture: it is the provenance of this notification either way,
+    // produced as its media owner. The marker's picture is still being taken: the id is the provenance of this notification either way,
     // and an owner that resolves to no media degrades through the ordinary
     // ladder (which says so) rather than through a second code path. A camera
     // with NO marker at all still notifies — text-only, and the centre names

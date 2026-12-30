@@ -95,9 +95,16 @@ describe('row counts move with the writes instead of rescanning', () => {
     h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
     emitState(h, 1, 'battery', { level: 50 })
     await h.settle()
-    const count = vi.spyOn(h.runtime.store, 'countRows')
+    // One count per series and tier, each a primary-key range (`history-query-plans.spec.ts`):
+    // never one statement over a whole tier, which holds the thread that owns the file.
+    const count = vi.spyOn(h.runtime.store, 'countSeriesRows')
+    const seriesIds = h.runtime.registry.all().map((series) => series.id)
+    expect(seriesIds.length).toBeGreaterThan(0)
     await h.runtime.refreshCounts()
-    expect(count).toHaveBeenCalledTimes(4)
+    const counts = 4 * seriesIds.length
+    expect(count.mock.calls).toEqual(
+      ['raw', '5m', '1h', '1d'].flatMap((tier) => seriesIds.map((id) => [tier, id])),
+    )
     const raw = (): number | null =>
       h.runtime.status().tiers.find((t) => t.tier === 'raw')?.rows ?? null
     expect(raw()).toBe(1)
@@ -111,7 +118,7 @@ describe('row counts move with the writes instead of rescanning', () => {
     const five = (): number | null =>
       h.runtime.status().tiers.find((t) => t.tier === '5m')?.rows ?? null
     expect(five()).toBeGreaterThanOrEqual(1)
-    expect(count).toHaveBeenCalledTimes(4)
+    expect(count).toHaveBeenCalledTimes(counts)
 
     // retention takes the raw rows away: the estimate follows
     const series = h.runtime.registry.all()[0]

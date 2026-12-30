@@ -223,7 +223,7 @@ describe('SnapshotAddon (wrapper)', () => {
     const { ctx, getNativeProvider } = makeCtx({ nativeFactory: () => native })
     const provider = getProvider(addon, await initAddon(addon, ctx))
     const out = await provider.getSnapshot({ deviceId: 1 })
-    expect(out).toEqual({ base64: 'AAA', contentType: 'image/jpeg' })
+    expect(out).toMatchObject({ base64: 'AAA', contentType: 'image/jpeg' })
     expect(getNativeProvider).toHaveBeenCalledWith(snapshotCapability, 1)
     expect(native.getSnapshot).toHaveBeenCalledWith({ deviceId: 1 })
   })
@@ -234,7 +234,7 @@ describe('SnapshotAddon (wrapper)', () => {
     const provider = getProvider(addon, await initAddon(addon, ctx))
     await provider.getSnapshot({ deviceId: 1 })
     const second = await provider.getSnapshot({ deviceId: 1 })
-    expect(second).toEqual({ base64: 'BBB', contentType: 'image/jpeg' })
+    expect(second).toMatchObject({ base64: 'BBB', contentType: 'image/jpeg' })
     expect(native.getSnapshot).toHaveBeenCalledTimes(1)
   })
 
@@ -272,7 +272,7 @@ describe('SnapshotAddon (wrapper)', () => {
 
     // Prime cache.
     const first = await provider.getSnapshot({ deviceId: 1 })
-    expect(first).toEqual({ base64: 'STALE', contentType: 'image/jpeg' })
+    expect(first).toMatchObject({ base64: 'STALE', contentType: 'image/jpeg' })
 
     // Force expiry of fresh window so the addon hits the native again.
     // freshTtlMs default = 5000; advance virtual time using fake timers.
@@ -280,7 +280,7 @@ describe('SnapshotAddon (wrapper)', () => {
     try {
       vi.setSystemTime(Date.now() + 20_000) // > 15 s non-battery default, < staleTtlMs (60_000)
       const second = await provider.getSnapshot({ deviceId: 1 })
-      expect(second).toEqual({ base64: 'STALE', contentType: 'image/jpeg' })
+      expect(second).toMatchObject({ base64: 'STALE', contentType: 'image/jpeg' })
       // 1 warn: native throw. Broker fallback returns silently because
       // the test ctx exposes no `cameraStreams` cap on the DeviceProxy
       // (no RTSP entries to grab from) — that's a valid "no streams"
@@ -310,7 +310,7 @@ describe('SnapshotAddon (wrapper)', () => {
     try {
       vi.setSystemTime(Date.now() + 20_000)
       const second = await provider.getSnapshot({ deviceId: 7 })
-      expect(second).toEqual({ base64: 'OLD', contentType: 'image/jpeg' })
+      expect(second).toMatchObject({ base64: 'OLD', contentType: 'image/jpeg' })
       expect(logger.info).toHaveBeenCalledWith(
         'snapshot: soft miss — serving the cached frame',
         expect.objectContaining({
@@ -883,7 +883,7 @@ describe('SnapshotAddon coalescing / SWR / force', () => {
     ])
 
     expect(native.getSnapshot).toHaveBeenCalledTimes(1)
-    expect(a).toEqual({ base64: 'frame-1', contentType: 'image/jpeg' })
+    expect(a).toMatchObject({ base64: 'frame-1', contentType: 'image/jpeg' })
     expect(a).toEqual(b)
     expect(b).toEqual(c)
   })
@@ -908,7 +908,7 @@ describe('SnapshotAddon coalescing / SWR / force', () => {
     ])
 
     expect(native.getSnapshot).toHaveBeenCalledTimes(1)
-    expect(results[0]).toEqual({ base64: 'f1', contentType: 'image/jpeg' })
+    expect(results[0]).toMatchObject({ base64: 'f1', contentType: 'image/jpeg' })
   })
 
   it('force bypasses a fresh cache and re-captures once past the hold window', async () => {
@@ -924,7 +924,7 @@ describe('SnapshotAddon coalescing / SWR / force', () => {
     const provider = getProvider(addon, await initAddon(addon, ctx))
 
     const first = await provider.getSnapshot({ deviceId: 1 })
-    expect(first).toEqual({ base64: 'v1', contentType: 'image/jpeg' })
+    expect(first).toMatchObject({ base64: 'v1', contentType: 'image/jpeg' })
     // A plain call within the fresh window serves cache — no new capture.
     await provider.getSnapshot({ deviceId: 1 })
     expect(native.getSnapshot).toHaveBeenCalledTimes(1)
@@ -935,7 +935,7 @@ describe('SnapshotAddon coalescing / SWR / force', () => {
       vi.setSystemTime(Date.now() + 5_000)
       const forced = await provider.getSnapshot({ deviceId: 1, force: true })
       expect(native.getSnapshot).toHaveBeenCalledTimes(2)
-      expect(forced).toEqual({ base64: 'v2', contentType: 'image/jpeg' })
+      expect(forced).toMatchObject({ base64: 'v2', contentType: 'image/jpeg' })
     } finally {
       vi.useRealTimers()
     }
@@ -973,7 +973,11 @@ describe('SnapshotAddon cached=1 media — a peek, never a capture', () => {
         if (opts.prefix === 'media') served = opts.handler
         return { baseUrl: '/x', prefix: opts.prefix, dispose: async () => undefined }
       },
-      proxy: async (opts) => ({ baseUrl: '/x', prefix: opts.prefix, dispose: async () => undefined }),
+      proxy: async (opts) => ({
+        baseUrl: '/x',
+        prefix: opts.prefix,
+        dispose: async () => undefined,
+      }),
     }
     const withPlane: AddonContext = { ...ctx, dataPlane }
     const provider = getProvider(addon, await initAddon(addon, withPlane))

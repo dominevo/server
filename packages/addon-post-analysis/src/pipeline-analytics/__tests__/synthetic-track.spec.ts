@@ -59,6 +59,7 @@ const okSnapshot: SnapshotClient = {
   getSnapshot: async () => ({
     base64: Buffer.from('jpeg-bytes').toString('base64'),
     contentType: 'image/jpeg',
+    capturedAt: 1_000,
   }),
 }
 
@@ -278,7 +279,11 @@ describe('SyntheticTrackMaterializer', () => {
     }
     const m = new SyntheticTrackMaterializer({
       snapshot: {
-        getSnapshot: async () => ({ base64: raw4k.toString('base64'), contentType: 'image/jpeg' }),
+        getSnapshot: async () => ({
+          base64: raw4k.toString('base64'),
+          contentType: 'image/jpeg',
+          capturedAt: 1_000,
+        }),
       },
       media,
       tracks: makeTracks().sink,
@@ -386,9 +391,9 @@ describe('SyntheticTrackMaterializer', () => {
   })
 
   it('takes the PER-CALL bound over the default, and names the camera on the drop', async () => {
-    // The sensor projection is awaited by the doorbell notification, so it
-    // passes its own tight bound; the generous default belongs to the audio
-    // marker, which nothing waits on. Without the per-call override this test
+    // The notification about a sensor change is polling for this frame, so the
+    // projection passes its own tight bound; the generous default belongs to the
+    // audio marker, which nothing waits on. Without the per-call override this test
     // hangs for the default 10 s.
     const media = makeMedia()
     const tracks = makeTracks()
@@ -482,14 +487,18 @@ describe('SyntheticTrackMaterializer — a debounced sensor projection shares th
   const press = (timestamp: number) =>
     ({ cameraId: 101, sourceDeviceId: 101, source: 'sensor', kind: 'doorbell', timestamp }) as const
 
-  it('two calls inside the window resolve to the SAME trackId with its media', async () => {
+  it('two calls inside the window resolve to the SAME trackId, which gets the one picture', async () => {
     const tracks = makeTracks()
     let releaseSnapshot: () => void = () => undefined
     const slowSnapshot: SnapshotClient = {
       getSnapshot: () =>
         new Promise((resolve) => {
           releaseSnapshot = () =>
-            resolve({ base64: Buffer.from('jpeg').toString('base64'), contentType: 'image/jpeg' })
+            resolve({
+              base64: Buffer.from('jpeg').toString('base64'),
+              contentType: 'image/jpeg',
+              capturedAt: 1_000,
+            })
         }),
     }
     let n = 0
@@ -502,18 +511,26 @@ describe('SyntheticTrackMaterializer — a debounced sensor projection shares th
       now: () => 1_000,
     })
 
-    const first = m.materializeOrShare(press(1))
-    const second = m.materializeOrShare(press(8))
-    releaseSnapshot()
-    const [a, b] = await Promise.all([first, second])
+    // Neither call waits for the picture (D1334): the snapshot is still unanswered here.
+    const [a, b] = await Promise.all([
+      m.materializeOrShare(press(1)),
+      m.materializeOrShare(press(8)),
+    ])
 
     expect(a.kind).toBe('materialized')
     expect(b.kind).toBe('debounced')
     if (a.kind === 'not-materialized' || b.kind === 'not-materialized') throw new Error('no marker')
     expect(b.track.trackId).toBe(a.track.trackId)
-    expect(b.track.snapshots).toHaveLength(1)
-    // ONE marker, one snapshot: the window is shared, not re-materialized.
-    expect(tracks.rows).toHaveLength(1)
+    expect(tracks.rows.map((row) => row.snapshots.length)).toEqual([0])
+
+    releaseSnapshot()
+    await m.whenMediaSettled()
+    // ONE marker, one picture: the window is shared, not re-materialized, and the picture lands on
+    // the marker both changes named.
+    expect(tracks.rows.map((row) => [row.trackId, row.snapshots.length])).toEqual([
+      ['synth-0', 0],
+      ['synth-0', 1],
+    ])
   })
 
   it('a window whose marker did not land shares nothing: not-materialized, named', async () => {
@@ -577,6 +594,7 @@ describe('SyntheticTrackMaterializer — a sensor window belongs to ONE sensor (
     expect(back.track.trackId).not.toBe(front.track.trackId)
     expect(back.track.producingDeviceName).toBe('Back door')
     expect(frontAgain).toMatchObject({ kind: 'debounced', track: { trackId: front.track.trackId } })
-    expect(tracks.rows).toHaveLength(2)
+    await m.whenMediaSettled()
+    expect(new Set(tracks.rows.map((row) => row.trackId)).size).toBe(2)
   })
 })

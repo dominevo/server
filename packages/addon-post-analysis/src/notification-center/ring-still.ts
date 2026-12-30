@@ -45,6 +45,23 @@ import { type NcRecordedGifPorts } from './recorded-gif.js'
  *  decoder to reach a frame AT the instant without spending a GOP of memory. */
 export const NC_RING_STILL_HALF_WINDOW_SEC = 1
 
+/** Which seconds around the instant are cut. The frame is `postSec` before the end of the cut. */
+export interface NcRingStillWindow {
+  readonly preSec: number
+  readonly postSec: number
+}
+
+const DEPARTURE_WINDOW: NcRingStillWindow = {
+  preSec: NC_RING_STILL_HALF_WINDOW_SEC,
+  postSec: NC_RING_STILL_HALF_WINDOW_SEC,
+}
+
+/**
+ * A press is pictured while its notification waits (D1334), so the cut waits only half a second
+ * past the instant. Half a second still holds a frame of a stream of three frames a second.
+ */
+export const NC_PRESS_STILL_WINDOW: NcRingStillWindow = { preSec: 1, postSec: 0.5 }
+
 /** Width the ring cut is muxed at — the shelf's own still envelope. */
 export const NC_RING_STILL_MAX_WIDTH = 960
 
@@ -56,18 +73,18 @@ export type NcRingStillRecorded =
 /** What the cut reaches outside itself: the ring, the recordings, and the
  *  derive's ports. */
 export interface NcRingStillPorts extends Omit<NcRecordedGifPorts, 'logger'> {
-  /** The ring's mp4 around `aroundMs`, `halfWindowSec` on each side; `null`
-   *  (or a throw) when the ring held nothing there. */
+  /** The ring's mp4 of `window` around `aroundMs`; `null` (or a throw) when the
+   *  ring held nothing there. */
   readonly renderRingMp4: (
     deviceId: number,
     aroundMs: number,
-    halfWindowSec: number,
+    window: NcRingStillWindow,
   ) => Promise<Uint8Array | null>
   /** The same window from the RECORDINGS (review M2). Absent = no fallback. */
   readonly renderRecordedMp4?: (
     deviceId: number,
     aroundMs: number,
-    halfWindowSec: number,
+    window: NcRingStillWindow,
   ) => Promise<NcRingStillRecorded>
 }
 
@@ -77,14 +94,17 @@ export interface NcRingStill {
   readonly contentType: string
 }
 
-/** ffmpeg arguments: the frame one half-window before the end of `input`. */
-export function ringStillArgs(input: string): readonly string[] {
+/** ffmpeg arguments: the frame `postSec` before the end of `input`. */
+export function ringStillArgs(
+  input: string,
+  postSec: number = NC_RING_STILL_HALF_WINDOW_SEC,
+): readonly string[] {
   return [
     '-hide_banner',
     '-loglevel',
     'error',
     '-sseof',
-    `-${String(NC_RING_STILL_HALF_WINDOW_SEC)}`,
+    `-${String(postSec)}`,
     '-i',
     input,
     '-frames:v',
@@ -106,10 +126,11 @@ async function footageAt(
   ports: NcRingStillPorts,
   deviceId: number,
   atMs: number,
+  window: NcRingStillWindow,
 ): Promise<Uint8Array> {
   let ringMiss: string
   try {
-    const ring = await ports.renderRingMp4(deviceId, atMs, NC_RING_STILL_HALF_WINDOW_SEC)
+    const ring = await ports.renderRingMp4(deviceId, atMs, window)
     if (ring !== null && ring.byteLength > 0) return ring
     ringMiss = RING_EMPTY
   } catch (err) {
@@ -117,7 +138,7 @@ async function footageAt(
   }
   const recorded = ports.renderRecordedMp4
   if (recorded === undefined) throw new Error(ringMiss)
-  const cut = await recorded(deviceId, atMs, NC_RING_STILL_HALF_WINDOW_SEC)
+  const cut = await recorded(deviceId, atMs, window)
   if (cut.ok && cut.mp4.byteLength > 0) return cut.mp4
   const recordedMiss = cut.ok ? 'empty recorded cut' : cut.reason
   throw new Error(`no frame at that instant — ring: ${ringMiss}; recordings: ${recordedMiss}`)
@@ -128,11 +149,12 @@ export async function cutRingStill(
   ports: NcRingStillPorts,
   deviceId: number,
   atMs: number,
+  window: NcRingStillWindow = DEPARTURE_WINDOW,
 ): Promise<NcRingStill> {
-  const mp4 = await footageAt(ports, deviceId, atMs)
+  const mp4 = await footageAt(ports, deviceId, atMs, window)
   const file = await ports.writeTemp(mp4)
   try {
-    const ran = await ports.run(await ports.resolveFfmpeg(), ringStillArgs(file))
+    const ran = await ports.run(await ports.resolveFfmpeg(), ringStillArgs(file, window.postSec))
     if (!ran.ok) throw new Error(`ring still decode failed: ${ran.error.slice(-300)}`)
     if (ran.stdout.byteLength === 0) throw new Error('ring still decode produced no bytes')
     return { base64: ran.stdout.toString('base64'), contentType: 'image/jpeg' }

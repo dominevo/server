@@ -77,6 +77,7 @@ applies-to:
   - packages/addon-admin-ui/src/pages/system/hub-rule-schema-probe.ts
   - packages/addon-post-analysis/src/pipeline-analytics/services/audio-marker-projector.ts
   - packages/addon-post-analysis/src/pipeline-analytics/services/sensor-marker-projector.ts
+  - packages/addon-post-analysis/src/notification-center/evaluation-cycle.ts
   - packages/addon-post-analysis/src/pipeline-analytics/pipeline/package/package-collector-mirror.ts
   - packages/addon-post-analysis/src/shared/llm-vision/prompt-hygiene.ts
   - packages/types/src/notification/audio-condition.ts
@@ -155,7 +156,7 @@ covers:
   - packages/addon-media-library/src/notifications/**
   - packages/addon-post-analysis/src/notification-center/**
   - packages/addon-notifiers/src/**
-last-verified: 2026-11-12
+last-verified: 2026-12-30
 ---
 
 # Notifications
@@ -169,7 +170,7 @@ flowchart TD
     subgraph analytics["pipeline-analytics process (post-processing node only)"]
         P[persist moment<br/>object event · track close · sensor ·<br/>audio · package · occupancy edge] --> EV[RULE EVALUATION<br/>notification-center, serialized evalChain]
         EV -->|per matched rule × target| OB[(OUTBOX<br/>SQLite, durable, dedup by<br/>ruleId : trackId-or-record-generation : targetId)]
-        OB -->|drain every 2s, batch 20,<br/>backoff 5s→300s, 8 attempts| DI[DISPATCHER]
+        OB -->|drain every 2s (at once for a device event), batch 20,<br/>backoff 5s→300s, 8 attempts| DI[DISPATCHER]
         DI --> MS[media store<br/>best still AVAILABLE at send time]
         DI --> FS[fMP4 SEAM<br/>mp4 only: own ffmpeg, -c:v copy,<br/>native H.264 + AAC, D85]
         FS -.->|declined: H.265 · remote broker ·<br/>child would not start| SB
@@ -295,9 +296,8 @@ therefore text-only, from the day the centre was written until 2026-08-08, when
 the operator caught it on a real 12:44 press (gif and video attached, no photo).
 
 The fix is **not** a second photograph taken at delivery time. The same state
-change already materialises a synthetic marker track carrying a snapshot of the
-camera, taken BEFORE the track is persisted
-(`services/sensor-marker-projector.ts` → `SyntheticTrackMaterializer`). So:
+change already materialises a synthetic marker track carrying a picture of the
+camera (`services/sensor-marker-projector.ts` → `SyntheticTrackMaterializer`). So:
 
 - `handleSensorStateChanged` runs the projection **before** it hands the row to
   the centre, and passes the marker's id: `onSensorEventPersisted(ev, trackId)`.
@@ -308,15 +308,35 @@ camera, taken BEFORE the track is persisted
 - One snapshot, one owner, one persistence point — the producer's. The feed and
   the timeline read the same marker, so the picture is not duplicated.
 
-The snapshot is bounded at `SENSOR_MARKER_SNAPSHOT_TIMEOUT_MS` (2.5 s, against a
-measured ~0.6 s) because the notification now waits for it. Past the bound the
-marker lands **without** media rather than not at all, and the notification ships
-text-only. Both no-picture states are named, per camera:
+**The event never waits for its picture ([D1334](../decisions/adr-1334-an-event-is-told-at-once-and-its-picture-says-when-it-was-taken.md)).** What is awaited before the
+hand-off is the marker's ROW, written bare; its frame is captured in the background and lands on the
+same marker. From a press to the message leaving:
 
-| State | Line |
+| Step | Cost |
+| --- | --- |
+| Device state reaches post-analysis, timeline row and bare marker written | two writes |
+| Rules evaluated, outbox row written | one pass of the evaluation chain |
+| Delivery | at once: a `device-event` that queued a row runs the drain itself (`evaluation-cycle.ts`), it does not wait for the 2 s tick |
+| Picture | the live window (doorbell only): 0.5 s of post-roll, one cut, one decode, at most 1.5 s (`NC_PRESS_STILL_WINDOW`, `DEFAULT_PRESS_STILL_TIMEOUT_MS`); on a miss the snapshot, 2.5 s a try; then the D60 retries |
+| Still wait | ends when the capture ends (`stillLanding`), at most `NC_STILL_WAIT_MS` (3 s) |
+| Footage | a rule with a GIF or a clip still waits for its post-roll and the cut |
+
+The live window is the broker's clip ring. It exists only while the camera has one: asking for it
+starts nothing and wakes nothing, and a camera without one answers at once and is pictured by the
+snapshot.
+
+**A frame is stored with the time it was taken.** `snapshot.getSnapshot` answers `capturedAt`; a
+frame from more than 2 s before a sensor change (`SENSOR_MARKER_FRAME_MAX_AGE_MS`), of unknown time,
+or a generated card is refused, and the reason is on the marker's line. `maxAgeMs` asks for a recent
+frame under the cap's ordinary gates and never wakes a sleeping camera, so a sleeping camera's event
+has no picture unless its last frame is that recent.
+
+| State | Line, per camera |
 | --- | --- |
 | No marker at all (the projection failed, or the window's marker never landed) | `device event has no marker track — this notification ships text-only` (warn, centre) |
-| Marker landed, snapshot did not | `no still could be resolved — this notification ships text-only` (info, dispatcher) + `synthetic track error` with `snapshotTimeout` |
+| The picture landed | `synthetic marker media attached`, with `source` (`live-window` / `snapshot`), `offsetMs` from the event and `attempt` |
+| No picture | `synthetic marker media not attached (gave-up / stale-refused)` with the reason, and `no still could be resolved — this notification ships text-only` (info, dispatcher) |
+| Sent | `notification delivered` with `eventToSentMs` and, when it carries a still, `pictureAgeMs` (how old the picture was when the message left) |
 
 **Superseded by D897 (2026-10-21):** a sensor rule has the same picture selector
 and the same render stage as a detection rule again, and its stored gif / clip are
@@ -349,8 +369,8 @@ all for a sensor rule — a note plus the linked-cameras picker, nothing else.
 
 **A debounced change shares the window's marker** (2026-09-29). The marker is
 debounced per `(camera, kind, sensor)` for 10 s, and a change inside that window is
-answered with the marker the window's FIRST change landed — awaited while it is
-still landing, same `trackId`, same media — logged `synthetic sensor-track
+answered with the marker the window's FIRST change landed — awaited while its row
+is being written, same `trackId`, same media — logged `synthetic sensor-track
 projected` with `reason: debounced` (`materializeOrShare`). It used to answer
 `null`: one doorbell press on camera 101 arrived as two `DeviceStateChanged` 7 ms
 apart, the debounced one won the rule and shipped without a still while the

@@ -271,6 +271,30 @@ describe('SnapshotAddon × battery cap — sleeping-aware cache E2E', () => {
     expect(snapshotNative.getCallCount()).toBe(1)
   })
 
+  it('an ask for a recent frame never wakes it, and the answer keeps its own time (D1334)', async () => {
+    const battery = makeBatteryProviderWithState()
+    const snapshotNative = makeSnapshotNativeWithCounter()
+    const ctx = makeCtxRoutingCaps({
+      battery: battery.provider,
+      batteryStateHandle: battery.stateHandle,
+      snapshot: snapshotNative.provider,
+      isBattery: true,
+    })
+    const provider = await initAddon(addon, ctx)
+    battery.setSleeping(true)
+
+    // Nothing was ever photographed: the card says so.
+    const card = await provider.getSnapshot({ deviceId: 42, maxAgeMs: 0 })
+    expect(card?.capturedAt).toBeNull()
+
+    battery.setSleeping(false)
+    const awake = await provider.getSnapshot({ deviceId: 42 })
+    battery.setSleeping(true)
+    const asleep = await provider.getSnapshot({ deviceId: 42, maxAgeMs: 0 })
+    expect(snapshotNative.getCallCount()).toBe(1)
+    expect(asleep?.capturedAt).toBe(awake?.capturedAt)
+  })
+
   it('DOES capture a sleeping battery cam when the operator forces it', async () => {
     // `force` is the operator saying "fresh frame, I accept the wake" —
     // the cap input documents exactly that.
