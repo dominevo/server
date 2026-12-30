@@ -40,7 +40,7 @@ const REACT_SHIM = join(
 )
 
 /**
- * The modules the host registry provides (host API 4 adds no module over API 2: only kit exports; a plugin of an older API uses a subset). Never
+ * The modules the host registry provides (host API 5 added `react-native-webview`, 37 `react-native-svg`; a plugin of an older API uses a subset). Never
  * bundled. Pure-JS dependencies (zustand, ...) are bundled by the plugin itself.
  */
 export const RN_PLUGIN_HOST_MODULES = [
@@ -57,6 +57,7 @@ export const RN_PLUGIN_HOST_MODULES = [
   'expo-screen-orientation',
   'react-native-volume-manager',
   'react-native-webview',
+  'react-native-svg',
   '@dominevo/viewer-kit',
 ] as const
 

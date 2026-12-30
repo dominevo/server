@@ -174,6 +174,31 @@ describe('buildRnPlugin', () => {
     }
   })
 
+  it('leaves react-native-svg to the host and names it as needed: an app draws with the library of the viewer', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'rn-plugin-svg-'))
+    try {
+      const entry = join(out, 'svg.ts')
+      writeFileSync(
+        entry,
+        "import { Path, Svg } from 'react-native-svg'\nexport const hostApi = 37\nexport const drawn = [Svg, Path]\n",
+      )
+      await buildRnPlugin({ entry, outDir: out })
+      const mod: { exports: { drawn?: readonly unknown[] } } = { exports: {} }
+      new Function('require', 'module', 'exports', readFileSync(join(out, 'index.native.js'), 'utf8'))(
+        (id: string): unknown => (id === 'react-native-svg' ? { Svg: 'host Svg', Path: 'host Path' } : {}),
+        mod,
+        mod.exports,
+      )
+      expect(mod.exports.drawn).toEqual(['host Svg', 'host Path'])
+      expect(JSON.parse(readFileSync(join(out, 'build.json'), 'utf8'))).toEqual({
+        hostApi: 37,
+        nativeModules: ['react', 'react-native-svg'],
+      })
+    } finally {
+      rmSync(out, { recursive: true, force: true })
+    }
+  })
+
   it('reads a text-asset import at build time as a string, with no require left', async () => {
     const out = mkdtempSync(join(tmpdir(), 'rn-plugin-asset-'))
     try {

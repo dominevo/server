@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The app build leaves react-native-svg to the viewer, so an app can draw lines and arcs (host API 37).
+
 ## [0.1.30] - 2026-12-29
 
 ### Changed

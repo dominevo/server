@@ -12,10 +12,10 @@
  * export by name is declared here only to describe a signature; it is not a runtime name.
  */
 import type { ComponentType, ReactElement, ReactNode, RefObject } from 'react'
-import type { LayoutChangeEvent, ScrollViewProps, StyleProp, TextStyle, ViewStyle } from 'react-native'
+import type { LayoutChangeEvent, ScrollViewProps, StyleProp, TextStyle, ViewProps, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 36`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Host API 25 adds no module id: `useKitCatalog` (an app's own texts), `useKitFeatureRetry` and `KIT_THEME`, and `useKitLaunchParams` hands a new object at every open, each detected by presence. Host API 26 adds no module id: `AppSections` takes five sections where it took four, detected by `(KIT_MAX_APP_SECTIONS ?? 4) >= 5`. Host API 27 adds no module id: `useKitAi`, the shell's assistant, detected by presence. Host API 28 adds no module id: `useKitKeepKeys` and `KIT_KEEPABLE_KEYS`, for a surface that needs keys the desktop window's menu takes, detected by presence. Host API 29 adds no module id: the notification rules of the apps (`AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`), each detected by presence. Host API 30 adds no module id: what the hub knows of the destinations a rule names (`knownTargets`, `enabled` on a target option), and a last parameter for it in `RuleTargetsText`; an older host ignores the parameter. Host API 31 adds no module id: `KitPdfView`, the plain mode of `LogView` with `plainLogLines` / `appendLogText` / `prependLogText`, `shareTemporary` and `canShare` on `useKitShareMedia`, and the props `imageCache`, `fitStage` and `zoomImage` of `MediaViewer`, `maxBarActions` of `ScreenToolbar` and `onSubmit` of `SearchField`; the exports and the two methods are detected by presence, the props are ignored by an older host. Host API 32 adds no module id: the bar of `AppSections` holds six entries, Settings included, and `useAppSectionsSettingsPlacement` says where Settings is. Host API 33 adds no module id: a forgiving search (`fuzzySearch`, `fuzzyScore`), the bar of a choice (`SelectionBar`) and a row that is swiped (`SwipeRow`, `swipeAccessibility`), each detected by presence, and the props `selection` and `swipeActions` of `DataListRow`, `leading` of the chips, `busy` and `inline` of `ActionButton`, ignored by an older host. Host API 34 adds no module id: `useKitOpenDevice`, detected by presence. Host API 35 adds no module id: `useKitPlace`, detected by presence. Host API 36 adds no module id: `KIT_FILES_END_WITH_PERSON`, the files of an app follow the person, and `chatChoices` of `useKitAi` with `choice`, `conversation`, `ext` and `onLine` of a chat, each detected by presence. Some additions came without a number of their own and are marked where they are declared: `availabilityDetail` of `useSpeechInput`, `chat` of `useKitAi`, four `Row` props and the `heat` colours. Type only: the host exports no such value. */
-export type HOST_API = 36
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 37`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Host API 25 adds no module id: `useKitCatalog` (an app's own texts), `useKitFeatureRetry` and `KIT_THEME`, and `useKitLaunchParams` hands a new object at every open, each detected by presence. Host API 26 adds no module id: `AppSections` takes five sections where it took four, detected by `(KIT_MAX_APP_SECTIONS ?? 4) >= 5`. Host API 27 adds no module id: `useKitAi`, the shell's assistant, detected by presence. Host API 28 adds no module id: `useKitKeepKeys` and `KIT_KEEPABLE_KEYS`, for a surface that needs keys the desktop window's menu takes, detected by presence. Host API 29 adds no module id: the notification rules of the apps (`AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`), each detected by presence. Host API 30 adds no module id: what the hub knows of the destinations a rule names (`knownTargets`, `enabled` on a target option), and a last parameter for it in `RuleTargetsText`; an older host ignores the parameter. Host API 31 adds no module id: `KitPdfView`, the plain mode of `LogView` with `plainLogLines` / `appendLogText` / `prependLogText`, `shareTemporary` and `canShare` on `useKitShareMedia`, and the props `imageCache`, `fitStage` and `zoomImage` of `MediaViewer`, `maxBarActions` of `ScreenToolbar` and `onSubmit` of `SearchField`; the exports and the two methods are detected by presence, the props are ignored by an older host. Host API 32 adds no module id: the bar of `AppSections` holds six entries, Settings included, and `useAppSectionsSettingsPlacement` says where Settings is. Host API 33 adds no module id: a forgiving search (`fuzzySearch`, `fuzzyScore`), the bar of a choice (`SelectionBar`) and a row that is swiped (`SwipeRow`, `swipeAccessibility`), each detected by presence, and the props `selection` and `swipeActions` of `DataListRow`, `leading` of the chips, `busy` and `inline` of `ActionButton`, ignored by an older host. Host API 34 adds no module id: `useKitOpenDevice`, detected by presence. Host API 35 adds no module id: `useKitPlace`, detected by presence. Host API 36 adds no module id: `KIT_FILES_END_WITH_PERSON`, the files of an app follow the person, and `chatChoices` of `useKitAi` with `choice`, `conversation`, `ext` and `onLine` of a chat, each detected by presence. Host API 37 adds the `react-native-svg` host module (iOS, Android and the web) and what an app needs to draw its own controls: `useKitValueDrag`, `ClimateDial`, `fill` of `Sparkline`, the tone `heat`, `radius.tile` and `sky` of the theme, and a `KitScreenScroll` that stands still while a control is dragged. The exports and the theme values are detected by presence; a bundle that imports `react-native-svg` at the top declares `hostApi: 37`. Some additions came without a number of their own and are marked where they are declared: `availabilityDetail` of `useSpeechInput`, `chat` of `useKitAi`, four `Row` props and the `heat` colours. Type only: the host exports no such value. */
+export type HOST_API = 37
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -97,8 +97,12 @@ export interface KitTheme {
     readonly md: 6
     readonly lg: 8
     readonly xl: 12
+    /** Host API 37: a tile of a dashboard, and any card as round as it. Absent on an older host. */
+    readonly tile?: 24
     readonly pill: 999
   }
+  /** Host API 37: a clear sky, from its top to the horizon, the same in both themes: what is seen behind a blind. Absent on an older host. */
+  readonly sky?: { readonly clearTop: string; readonly clearBottom: string }
   readonly typography: {
     /** `xl`, `xxl` and `xxxl` are host API 21 (absent on an older host). */
     readonly size: { readonly xs: 11; readonly sm: 12; readonly md: 14; readonly lg: 16; readonly xl: 20; readonly xxl: 26; readonly xxxl: 30 }
@@ -188,7 +192,7 @@ export declare const kitScrollBottomPadding: ((base: number, inset: number) => n
 export type KitScreenScrollProps = ScrollViewProps
 
 /**
- * A screen-level ScrollView: under `AppSections` it adds the bottom bar's inset to the content's bottom padding (base = `paddingBottom` ?? `paddingVertical` ?? `padding` ?? 0, numbers only), keeps every other style key, and adds 0 outside `AppSections` or with the side rail. Use it for every screen scroller instead of `ScrollView`; a `FlatList` keeps `kitScrollBottomPadding(base, useKitBottomInset())`. Host API 13: an app that uses it declares `hostApi: 13`.
+ * A screen-level ScrollView: under `AppSections` it adds the bottom bar's inset to the content's bottom padding (base = `paddingBottom` ?? `paddingVertical` ?? `padding` ?? 0, numbers only), keeps every other style key, and adds 0 outside `AppSections` or with the side rail. Use it for every screen scroller instead of `ScrollView`; a `FlatList` keeps `kitScrollBottomPadding(base, useKitBottomInset())`. Host API 37: it also stands still while a control on it is being dragged. Host API 13: an app that uses it declares `hostApi: 13`.
  */
 export declare function KitScreenScroll(props: KitScreenScrollProps): ReactElement
 
@@ -900,7 +904,8 @@ export interface KeyValueCardProps {
 }
 export declare function KeyValueCard(props: KeyValueCardProps): ReactElement
 
-export type SparklineTone = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'muted'
+/** `heat` is host API 37: an older host draws no colour for it. */
+export type SparklineTone = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'heat' | 'muted'
 export interface SparklineProps {
   /** `null` / `undefined` is a gap, never `0`. */
   readonly samples: readonly (number | null | undefined)[]
@@ -909,6 +914,8 @@ export interface SparklineProps {
   readonly width?: number
   readonly height?: number
   readonly tone?: SparklineTone
+  /** Host API 37: as wide as the box it is in, from edge to edge (`width` is ignored), `height` tall, with the area under the line filled. A gap stays a gap, in the area too. An older host ignores it and draws the small line. */
+  readonly fill?: boolean
 }
 export declare function Sparkline(props: SparklineProps): ReactElement
 
@@ -2805,3 +2812,89 @@ export interface KitPlace {
 }
 /** Host API 35: where a person is in an app that keeps its page in its own state (the open rule, the room), brought back when the app is opened again. Use it as that state, called at the app's root, with the id of the source inside the value. A link that opens the app ends it, so a choice that must survive one belongs in `useKitStorage`. A value that looks like a credential is not remembered. An app with a `NavigationContainer` needs none of it. Absent on an older viewer: decide once at module level with `typeof kit.useKitPlace === 'function'`. */
 export declare const useKitPlace: ((name: string) => KitPlace) | undefined
+
+// --- host API 37: gestures and drawing for controls an app draws itself --------------------------
+// An app may also `import { Svg, Path } from 'react-native-svg'`: by name, and from the root only.
+
+export interface KitValueDragOptions {
+  /** `null` = unknown: nothing is shown for it and no step can be taken from it. */
+  readonly value: number | null
+  readonly min: number
+  readonly max: number
+  readonly step: number
+  /** Default `x`, more to the right. `y`: more is up, for a tall slider. */
+  readonly axis?: 'x' | 'y'
+  /**
+   * Where a drag begins. `value` (the default): at the value there is, so a finger put down anywhere on a tile makes no jump;
+   * an unknown value cannot be dragged. `finger`: at the place that is touched, also for an unknown value; everything inside
+   * must then have `pointerEvents: 'none'`, or the place is measured in the wrong box.
+   */
+  readonly start?: 'value' | 'finger'
+  /** Points at each end that are not part of the way, such as half a thumb. Default 0. */
+  readonly inset?: number
+  /** What it sets, and the value in words, for a screen reader. */
+  readonly label: string
+  readonly valueText: string
+  readonly disabled?: boolean
+  /** Each new value under the finger; `null` when the drag is over, sent or not. */
+  readonly onPreview?: (value: number | null) => void
+  /** Once, when the finger is let go, also at the value it had; and for each step of a screen reader or an arrow key. */
+  readonly onCommit: (value: number) => void
+  /** What a tap does, for who cannot tap: the double tap of a screen reader, Enter and Space. */
+  readonly onActivate?: () => void
+}
+export interface KitValueDrag {
+  /** The props of the box that is dragged: `<View {...drag.bind(style)}>`. It measures the box, so give it the size of the whole way. */
+  readonly bind: (style?: StyleProp<ViewStyle>) => ViewProps
+  /** The value under the finger, else the one that was given. */
+  readonly shown: number | null
+  /** `shown` as a part of the way, 0 to 1; `null` when unknown. */
+  readonly fraction: number | null
+  readonly dragging: boolean
+  /** How long the box is along the axis, to place a thumb; 0 before it is measured. */
+  readonly length: number
+  /** Ends the gesture, begun or not: the old value is back and nothing is sent. Call it when a long press opened something. */
+  readonly cancel: () => void
+}
+/**
+ * Host API 37: a value that is dragged on a box the app draws, in a page that scrolls. A movement along the axis takes the
+ * finger and cancels the press of a `Pressable` inside; one across it scrolls. The page stands still during a drag (inside
+ * `KitScreenScroll` or `SheetModal`). A second finger, or the app leaving the screen, ends the drag with nothing sent. The
+ * box is one adjustable element for a screen reader. After a release `shown` is `value` again: keep the sent value until the
+ * hub answers. Absent on an older viewer: decide once at module level with `typeof kit.useKitValueDrag === 'function'`.
+ */
+export declare const useKitValueDrag: ((options: KitValueDragOptions) => KitValueDrag) | undefined
+
+export type ClimateDialValue =
+  | { readonly kind: 'target'; readonly target: number }
+  | { readonly kind: 'band'; readonly low: number; readonly high: number }
+export interface ClimateDialProps {
+  /** What it sets, for a screen reader; `null` when steps beside it do the same and the dial says nothing. A dial with a band is only read out: give each end its own steps. */
+  readonly label: string | null
+  readonly valueText: string
+  /** `null` = the device names no range: the track alone. */
+  readonly range: { readonly min: number; readonly max: number; readonly step: number } | null
+  /** The temperature of the room; `null` = unknown. */
+  readonly current: number | null
+  /** What it moves towards; `null` = none, or unknown. Not read when there is a band. */
+  readonly target: number | null
+  readonly band?: { readonly low: number; readonly high: number } | null
+  /** `works`: the stretch from the room to the target is filled. `waits`: it is an outline. `ring`: a thin line, for a mode that moves towards no temperature. `off`: the grey track. */
+  readonly activity: 'works' | 'waits' | 'ring' | 'off'
+  /** A colour of the theme for the stretch, the one of the mode. */
+  readonly color: string
+  /** The colour the dial is drawn on, seen inside an outline: the one of your tile, on which the grey track stays visible. Default the page's `background`. */
+  readonly background?: string
+  /** Handles are drawn and can be moved. Default false. */
+  readonly movable?: boolean
+  readonly onPreview?: (value: ClimateDialValue | null) => void
+  /** Once, when the handle is let go. */
+  readonly onCommit?: (value: ClimateDialValue) => void
+  /** The width; default 220. The height is about 0.85 of it. */
+  readonly size?: number
+  /** Drawn in the middle; takes no touch. */
+  readonly children?: ReactNode
+  readonly testID?: string
+}
+/** Host API 37: the round control of a thermostat, the one of the viewer's device page. Only a finger put down on a handle moves it. Absent on an older viewer: `typeof kit.ClimateDial === 'function'`. */
+export declare const ClimateDial: ((props: ClimateDialProps) => ReactElement) | undefined

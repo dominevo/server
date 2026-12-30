@@ -6,6 +6,10 @@ export interface ViewStyle {
 export interface LayoutChangeEvent {
   readonly nativeEvent: { readonly layout: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } }
 }
+export interface ViewProps {
+  readonly style?: StyleProp<ViewStyle>
+  readonly [key: string]: unknown
+}
 export interface ScrollViewProps {
   readonly contentContainerStyle?: StyleProp<ViewStyle>
   readonly [key: string]: unknown

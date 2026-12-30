@@ -311,7 +311,7 @@ flowchart LR
   R --> E
   R --> L
   R --> X
-  E --> M1["react, react-native, react-native-video*, expo-image, safe-area-context, expo-linear-gradient, @tanstack/react-query, @react-navigation/native*, @react-navigation/native-stack, @dominevo/viewer-kit"]
+  E --> M1["react, react-native, react-native-video*, expo-image, safe-area-context, expo-linear-gradient, react-native-svg, @tanstack/react-query, @react-navigation/native*, @react-navigation/native-stack, @dominevo/viewer-kit"]
   L -->|"first require, once"| N["require() of the native package"]
   N -->|"throws"| F["'not available in this build', onLoadError logs the cause"]
   N -->|"loads"| OK["module object, cached"]
@@ -333,8 +333,7 @@ not a host API.
 
 ## Native modules a plugin may use
 
-The ids at host API 4. API 3 and 4 added kit exports and no id; the three lazy ids (async-storage,
-screen orientation, volume manager) are the ones that arrived at API 2; the table's Since column says which.
+The ids and the host API each arrived at (the Since column). Most API steps add kit exports and no id.
 
 | Module id | What it is for | Loaded | Since | If the binary lacks it |
 | --- | --- | --- | --- | --- |
@@ -344,6 +343,7 @@ screen orientation, volume manager) are the ones that arrived at API 2; the tabl
 | `expo-image` | images with caching and a placeholder; pass `useAuthHeaders` output as `source.headers` for hub media | eager | 1 | n/a |
 | `react-native-safe-area-context` | insets for a screen that draws edge to edge (the shell already removes the top one) | eager | 1 | n/a |
 | `expo-linear-gradient` | gradients for overlays and scrims | eager | 1 | n/a |
+| `react-native-svg` | drawing a line, an arc or a curve of one's own. By name and from the root: `import { Svg, Path }`; a subpath is refused by the host. A bundle that imports it declares `hostApi: 37` | eager | 37 | n/a: part of every binary; a viewer below 37 refuses it by name |
 | `@tanstack/react-query` | the app's own query client, shared with the kit's `useCapQuery`; use it for `useQueries` and cache control | eager | 1 | n/a |
 | `@react-navigation/native` | `NavigationContainer` (the host's remembers where the person was), `useNavigation`, `useRoute`, `useFocusEffect` | eager | 1 | n/a |
 | `@react-navigation/native-stack` | the app's own stack for pushed screens, inside its independent tree | eager | 1 | n/a |
@@ -351,10 +351,10 @@ screen orientation, volume manager) are the ones that arrived at API 2; the tabl
 | `@react-native-async-storage/async-storage` | small key-value storage kept on the device: a toggle, a last-used tab, a draft. Prefix keys with the app id: the store is shared | lazy | 2 | `require` throws "not available in this build": the app fails to open on that binary, or handle it with a guarded dynamic `import()` |
 | `expo-screen-orientation` | locking or unlocking orientation for a player (`kitOrientation` in the kit is the guarded version: prefer it) | lazy | 2 | the same; the kit's guarded wrapper is a no-op instead |
 | `react-native-volume-manager` | reading and setting the system volume for a player. On web the host provides a no-op stub with the same API | lazy | 2 | the same on native; never on web |
+| `react-native-webview` | a page inside an app. It has no web build: on the web an app renders DOM instead | lazy | 5 | the same; on the web it always throws |
 
 Not provided, so never `require`d: `expo-router` (an app navigates with its own native-stack),
-`expo-camera`, `expo-file-system`, `expo-haptics` (use the kit's `haptics`), `react-native-webview`,
-any module that needs native code the binary was not built with. A feature that needs one is a
+`expo-camera`, `expo-file-system`, `expo-haptics` (use the kit's `haptics`), any module that needs native code the binary was not built with. A feature that needs one is a
 viewer release first, then a new host API or a new id, then the plugin.
 
 ### Lazy modules
@@ -377,8 +377,8 @@ undefined on the phone while every spec over the source, with its stand-in modul
 that show it run the built bundle: `plugin-bundle-host-modules.spec.ts` of the media app evaluates both
 bundles as the viewer does and waits for the storage to be read and written.
 
-Web is a first-class target: `index.web.js` is the same source, and the web viewer provides all
-thirteen ids (the volume manager as a stub), with `react-native` mapped to react-native-web.
+Web is a first-class target: `index.web.js` is the same source, and the web viewer provides every
+id but `react-native-webview` (the volume manager as a stub), with `react-native` mapped to react-native-web.
 
 ## What the kit gives an app
 
@@ -405,6 +405,7 @@ numbers. Exports, grouped:
 | Desktop keys (API 28) | `useKitKeepKeys(keys, active)`, `KIT_KEEPABLE_KEYS`: keeps Ctrl plus a letter from the desktop window's menu while the surface has the keyboard |
 | Notification rules of the apps (API 29; what the hub knows of their destinations, API 30) | `AppRulesPage`, `RuleForm`, `useAppRules`, `useRuleTargetsText`, `changeOutcome`; `absent` (a hub without app rules) is not an empty list, and `useAppRules` with scope `'all'` behind a `RuleForm` needs `ownerUserId` |
 | Showing a file (API 31) | `KitPdfView`; `LogView` with `mode: 'plain'`, its lines built by `plainLogLines`, `appendLogText`, `prependLogText`; `shareTemporary` / `canShare` of `useKitShareMedia` (a share that leaves no copy); `imageCache`, `fitStage`, `zoomImage` of `MediaViewer`, `maxBarActions` of `ScreenToolbar`, `onSubmit` of `SearchField`. An older host ignores the props, so an app that must leave no copy of an image on the device checks `KitPdfView` or `plainLogLines` before it relies on `imageCache` |
+| Controls an app draws itself (API 37) | `useKitValueDrag(options)`: a value dragged on a box of the app, sideways or upright, in a page that scrolls; `ClimateDial`, the round control of the device page, with plain props; `Sparkline` with `fill`; `useKitTheme().radius.tile` and `.sky`. `KitScreenScroll` stands still while a control is dragged |
 
 An app guards an export that arrived after its declared `hostApi` with
 `typeof kit.X === 'function'`; one that declares `hostApi: 4` may use everything above except what is marked with a later API (`useKitBottomInset` is 8: on a host 7 it is `undefined`, and the app then adds no spacer because that host still pads the body itself).

@@ -57,7 +57,8 @@ The host modules a native app may `require`: `react`, `react-native`,
 `@react-navigation/native-stack`, `@dominevo/viewer-kit`; from host API 2 the
 lazy `@react-native-async-storage/async-storage`, `expo-screen-orientation`,
 `react-native-volume-manager`; from host API 5 `react-native-webview` (native
-only). Anything else is a viewer release first. A native app reaches the hub only
+only); from host API 37 `react-native-svg` (`import { Svg, Path }`, by name and
+from the root only). Anything else is a viewer release first. A native app reaches the hub only
 through the kit: no `fetch` with a hand-made token.
 
 Who sees the app: `adminOnly`, `roles`, `requiresFeature` (a feature a non-admin
@@ -81,7 +82,8 @@ evaluation). Above the viewer's: the "update the app" screen.
   (`StatusPill`, `StatTile`, `FormSheet`, `SecretField`, ...); 7 `Timeline`,
   `MediaViewer`; 8 the bottom-bar inset; 9 `useKitStorage`, `SegmentedTabs`;
   13 `KitScreenScroll`; 14 `Selector`; 15 shared files; 16 media sharing; 17 to 18
-  test push / call helpers. The index file's `HOST_API` doc comment lists every step.
+  test push / call helpers; 37 `useKitValueDrag`, `ClimateDial`, a filled
+  `Sparkline`. The index file's `HOST_API` doc comment lists every step.
 - An export newer than your declared number is guarded:
   `typeof kit.X === 'function'`, and the app degrades.
 - The scaffold declares 4 (`AppSections`-era). Raise or lower it to match what the
