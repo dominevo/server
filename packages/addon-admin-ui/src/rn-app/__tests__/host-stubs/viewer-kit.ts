@@ -1,0 +1,165 @@
+/**
+ * Stands for the host's kit in the specs. `host` is what a spec sets: who is signed in (their storage
+ * and places), the hub's answers, the connection and whether the app is on screen.
+ */
+import {
+  createElement,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+
+export type FakeAnswer = (input: unknown) => unknown
+
+interface FakeHost {
+  person: string
+  status: 'connected' | 'connecting' | 'offline'
+  frameActive: boolean
+  language: 'en' | 'it'
+  /** `capability.method` to what the hub answers; a method that is not here does not exist on it. */
+  answers: Map<string, FakeAnswer>
+  calls: string[]
+  /** Person to place name to value: kept as the viewer keeps it, per person. */
+  places: Map<string, Map<string, unknown>>
+  warnings: string[]
+}
+
+const fresh = (): FakeHost => ({
+  person: 'a',
+  status: 'connected',
+  frameActive: true,
+  language: 'en',
+  answers: new Map(),
+  calls: [],
+  places: new Map(),
+  warnings: [],
+})
+
+export let host: FakeHost = fresh()
+const listeners = new Set<() => void>()
+let version = 0
+
+export function resetHost(): void {
+  host = fresh()
+  version += 1
+}
+
+/** A change of the host the screens must see: connection, frame. */
+export function change(next: Partial<FakeHost>): void {
+  Object.assign(host, next)
+  version += 1
+  for (const listener of listeners) listener()
+}
+
+const useHostState = (): number =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => version,
+  )
+
+const client = {
+  query: async (capability: string, method: string, input?: object): Promise<unknown> => {
+    const path = `${capability}.${method}`
+    host.calls.push(path)
+    if (host.status !== 'connected') throw new Error('not connected')
+    const answer = host.answers.get(path)
+    return answer ? answer(input) : null
+  },
+  mutate: async (): Promise<never> => {
+    throw new Error('the app sends no command')
+  },
+}
+
+export const useCapClient = () => client
+export const useKitHubConnection = () => {
+  useHostState()
+  return { status: host.status, since: 0 }
+}
+export const useKitFrameActive = (): boolean => {
+  useHostState()
+  return host.frameActive
+}
+export const useKitDeviceChanges = (): void => {}
+export const useKitLanguage = () => ({ preference: host.language, resolved: host.language })
+
+export function useKitCatalog(catalogs: Record<string, Record<string, string>>) {
+  const texts = catalogs[host.language] ?? catalogs['en'] ?? {}
+  return (key: string, vars?: Record<string, string | number>): string =>
+    (texts[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars?.[name] ?? ''))
+}
+
+export function useKitPlace(name: string) {
+  const [person] = useState(() => host.person)
+  const places = host.places.get(person) ?? new Map<string, unknown>()
+  host.places.set(person, places)
+  const [value, setValue] = useState<unknown>(() => places.get(name) ?? null)
+  return {
+    ready: true,
+    value,
+    set: (next: unknown) => {
+      places.set(name, next)
+      setValue(next)
+    },
+  }
+}
+
+export const useKitTheme = () => ({
+  mode: 'dark',
+  colors: {},
+  spacing: { xs: 2, sm: 4, md: 8, lg: 12, xl: 16, '2xl': 24, '3xl': 32 },
+  radius: { sm: 4, md: 8, lg: 12, tile: 20 },
+  typography: {
+    size: { xs: 11, sm: 12, md: 14, lg: 16, xl: 20 },
+    weight: { regular: '500', medium: '600', bold: '700' },
+  },
+})
+
+export const logger = {
+  debug: () => {},
+  info: () => {},
+  warn: (scope: string, message: string) => void host.warnings.push(`${scope}: ${message}`),
+  error: () => {},
+}
+
+export const KitScreenScroll = ({ children }: { children?: ReactNode }): ReactElement =>
+  createElement('div', null, children)
+
+export const Section = ({
+  title,
+  children,
+}: {
+  title?: string
+  children?: ReactNode
+}): ReactElement =>
+  createElement(
+    'section',
+    null,
+    title === undefined ? null : createElement('h2', null, title),
+    children,
+  )
+
+export const SkeletonBox = (): ReactElement => {
+  useEffect(() => {}, [])
+  return createElement('div', { 'data-testid': 'skeleton' })
+}
+
+export function EmptyState(props: {
+  title: string
+  body?: string
+  action?: { label: string; onPress: () => void }
+}): ReactElement {
+  return createElement(
+    'div',
+    null,
+    createElement('strong', null, props.title),
+    props.body === undefined ? null : createElement('p', null, props.body),
+    props.action === undefined
+      ? null
+      : createElement('button', { onClick: props.action.onPress }, props.action.label),
+  )
+}

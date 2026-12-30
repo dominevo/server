@@ -8,6 +8,7 @@ import type {
 } from '@dominevo/types'
 import { BaseAddon, adminUiCapability, appSourceCapability } from '@dominevo/types'
 import { buildApps } from './apps'
+import { readDashboardsNativeEntry } from './dashboards-native-entry'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -46,7 +47,12 @@ export class AdminUIAddon extends BaseAddon {
       getVersion: async () => ({ version: __APP_VERSION__ }),
     }
     const appSource: IAppSourceProvider = {
-      listApps: async () => buildApps(await this.readAddonPages()),
+      listApps: async () =>
+        buildApps(
+          await this.readAddonPages(),
+          // Read each time: a bundle deployed by hand over this package is offered at once.
+          readDashboardsNativeEntry(path.join(__dirname, '..', '..')),
+        ),
     }
     return [
       { capability: adminUiCapability, provider },

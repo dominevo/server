@@ -16,6 +16,21 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: [
+      // The modules the viewer provides to the app in `src/rn-app`: stand-ins for its specs.
+      {
+        find: /^react-native$/,
+        replacement: path.join(
+          repoRoot,
+          'packages/addon-admin-ui/src/rn-app/__tests__/host-stubs/react-native.ts',
+        ),
+      },
+      {
+        find: /^@dominevo\/viewer-kit$/,
+        replacement: path.join(
+          repoRoot,
+          'packages/addon-admin-ui/src/rn-app/__tests__/host-stubs/viewer-kit.ts',
+        ),
+      },
       {
         find: /^@dominevo\/types\/device-template-catalogue$/,
         replacement: path.join(repoRoot, 'packages/types/src/device-template-catalogue.ts'),

@@ -28,6 +28,9 @@
       "@dominevo/types/*": [
         "../types/src/*"
       ],
+      "@dominevo/viewer-kit": [
+        "../viewer-kit/index.d.ts"
+      ],
       "@dominevo/sdk": [
         "../sdk/src/index.ts"
       ],

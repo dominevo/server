@@ -26,6 +26,6 @@ describe('the dashboards app', () => {
   })
 
   it('is offered beside the Admin app', () => {
-    expect(buildApps([]).map((app) => app.id)).toEqual(['admin', 'dashboards'])
+    expect(buildApps([], null).map((app) => app.id)).toEqual(['admin', 'dashboards'])
   })
 })

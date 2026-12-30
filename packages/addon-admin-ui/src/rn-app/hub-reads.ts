@@ -1,0 +1,115 @@
+/**
+ * The hub as the kit reaches it, typed: a kit read gives `unknown`, so every answer is parsed with the
+ * schema its capability exports. A method the hub does not have (the kit answers `null`) fails as the
+ * tRPC client of the web page does, so the data layer says "not on this hub" the same way.
+ */
+import {
+  addonsCapability,
+  calendarsReadCapability,
+  dashboardsCapability,
+  deviceHistoryCapability,
+  deviceManagerCapability,
+  deviceTilesCapability,
+  pipelineAnalyticsCapability,
+  placesCapability,
+  weatherForecastCapability,
+} from '@dominevo/types'
+import { type KitCapClient, logger } from '@dominevo/viewer-kit'
+import type { z } from 'zod'
+import type { DashboardHubReads } from '../dashboards/data/host'
+import type { DashboardsPort } from '../dashboards/data/port'
+
+/** A read the hub never answers errors instead of hanging. */
+const READ_DEADLINE_MS = 20_000
+
+/** The hub answered, and this version cannot read it. */
+export class UnreadableAnswer extends Error {
+  constructor(path: string) {
+    super(`the hub's answer to ${path} could not be read`)
+    this.name = 'UnreadableAnswer'
+  }
+}
+
+interface Read<T> {
+  readonly query: (input?: unknown) => Promise<T>
+}
+
+function read<T>(
+  client: KitCapClient,
+  capability: string,
+  method: string,
+  output: z.ZodType<T>,
+): Read<T> {
+  const path = `${capability}.${method}`
+  return {
+    query: async (input) => {
+      const answer = await client.query(
+        capability,
+        method,
+        typeof input === 'object' && input !== null ? input : {},
+        { deadlineMs: READ_DEADLINE_MS },
+      )
+      if (answer === null) throw new Error(`No procedure found on path "${path}"`)
+      const parsed = output.safeParse(answer)
+      if (!parsed.success) {
+        logger.warn('dashboards', `the answer of ${path} could not be read`, {
+          issues: parsed.error.issues.length,
+        })
+        throw new UnreadableAnswer(path)
+      }
+      return parsed.data
+    },
+  }
+}
+
+export function createHubReads(client: KitCapClient): DashboardHubReads {
+  const tiles = deviceTilesCapability.methods
+  const calendars = calendarsReadCapability.methods
+  const weather = weatherForecastCapability.methods
+  const history = deviceHistoryCapability.methods
+  return {
+    deviceTiles: {
+      getTiles: read(client, 'deviceTiles', 'getTiles', tiles.getTiles.output),
+      listSections: read(client, 'deviceTiles', 'listSections', tiles.listSections.output),
+      resolveWidgets: read(client, 'deviceTiles', 'resolveWidgets', tiles.resolveWidgets.output),
+    },
+    places: { list: read(client, 'places', 'list', placesCapability.methods.list.output) },
+    deviceManager: {
+      listAll: read(
+        client,
+        'deviceManager',
+        'listAll',
+        deviceManagerCapability.methods.listAll.output,
+      ),
+    },
+    calendarsRead: {
+      listCalendars: read(client, 'calendarsRead', 'listCalendars', calendars.listCalendars.output),
+      listEvents: read(client, 'calendarsRead', 'listEvents', calendars.listEvents.output),
+    },
+    pipelineAnalytics: {
+      listRecentTracks: read(
+        client,
+        'pipelineAnalytics',
+        'listRecentTracks',
+        pipelineAnalyticsCapability.methods.listRecentTracks.output,
+      ),
+    },
+    weatherForecast: {
+      getForecast: read(client, 'weatherForecast', 'getForecast', weather.getForecast.output),
+      listPlaces: read(client, 'weatherForecast', 'listPlaces', weather.listPlaces.output),
+    },
+    addons: { list: read(client, 'addons', 'list', addonsCapability.methods.list.output) },
+    deviceHistory: {
+      listSeries: read(client, 'deviceHistory', 'listSeries', history.listSeries.output),
+      query: read(client, 'deviceHistory', 'query', history.query.output),
+    },
+  }
+}
+
+/** The dashboards themselves. The app writes none yet. */
+export function createDashboardReads(client: KitCapClient): Pick<DashboardsPort, 'list' | 'get'> {
+  const { list, get } = dashboardsCapability.methods
+  const listed = read(client, 'dashboards', 'list', list.output)
+  const one = read(client, 'dashboards', 'get', get.output)
+  return { list: () => listed.query({}), get: (id) => one.query({ id }) }
+}
