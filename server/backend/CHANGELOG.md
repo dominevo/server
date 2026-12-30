@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.260] - 2026-12-30
+
 ### Added
 
 - The preview of a change of form lists what is lost: dashboards and people's access that name the part, its tags and its name in templates

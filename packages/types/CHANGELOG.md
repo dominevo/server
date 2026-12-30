@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.190] - 2026-12-30
+
 ### Added
 
 - The rule for a container made of controls (which forms it lists, and the one it takes by itself) is one shared helper for every provider

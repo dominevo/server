@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.259",
+  "version": "0.1.260",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,9 +68,9 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.217",
-        "@dominevo/addon-pipeline": ">=0.1.51",
-        "@dominevo/addon-provider-hikvision": ">=0.1.13"
+        "@dominevo/addon-admin-ui": ">=0.1.218",
+        "@dominevo/addon-provider-esphome": ">=0.1.13",
+        "@dominevo/addon-provider-homematic": ">=0.1.34"
       },
       "wrapper": {
         "desktop": ">=0.1.0",

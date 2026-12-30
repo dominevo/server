@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.218] - 2026-12-30
+
 ### Added
 
 - The preview of a change of form lists what belongs to the part and does not move, such as dashboards, a person's access and tags
