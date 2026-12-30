@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.125] - 2026-12-30
+
 ### Fixed
 
 - A notification set to open on the live view now opens on it also when the rule does not send the live link

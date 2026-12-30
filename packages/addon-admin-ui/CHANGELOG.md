@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.212] - 2026-12-30
+
 ### Changed
 
 - Dashboards: the code of an alarm and the keys of a TV remote are in the sheet of the device, and nothing on a dashboard leads to the administration pages any more

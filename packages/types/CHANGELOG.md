@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.184] - 2026-12-30
+
 ### Changed
 
 - The live protocol carries sound and recordings, and a command may have a number that its answer repeats

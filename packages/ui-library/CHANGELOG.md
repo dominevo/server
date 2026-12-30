@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.138] - 2026-12-30
+
 ### Changed
 
 - The live player lets the hub decide the "Automatic" quality where the hub can: it says how large the view is, answers questions about codecs, and tells when the link is too slow for more.
