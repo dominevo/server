@@ -11,18 +11,20 @@
  */
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { isHubOwnedRequestHeader, WATCH_TALK_SESSION_HEADER } from '@dominevo/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createTalkHandler } from '../talk-handler.js'
 import { TalkLeases } from '../talk-lease.js'
 import { createTalkSessions, type TalkSessions } from '../talk-sessions.js'
-import { fakeIntercom, quietLogger, type FakeIntercom } from './talk-fixtures.js'
+import { type FakeIntercom, fakeIntercom, quietLogger } from './talk-fixtures.js'
 
 let server: Server
 let base = ''
 let intercom: FakeIntercom
 let leases: TalkLeases
 let sessions: TalkSessions
+let logger: ReturnType<typeof quietLogger>
 
 /** What the hub writes for one login. */
 const as = (login: string): Record<string, string> => ({
@@ -34,7 +36,8 @@ beforeEach(async () => {
   intercom = fakeIntercom()
   leases = new TalkLeases()
   sessions = createTalkSessions({ logger: quietLogger(), intercom, leases })
-  const handler = createTalkHandler({ logger: quietLogger(), sessions })
+  logger = quietLogger()
+  const handler = createTalkHandler({ logger, sessions })
   server = createServer((req, res) => {
     void handler(req, res)
   })
@@ -209,5 +212,69 @@ describe('talk plane: close', () => {
         })
       ).status,
     ).toBe(204)
+  })
+})
+
+describe('talk plane: the session id in a header', () => {
+  const named = (sid: string, login = 'u1') => ({
+    ...as(login),
+    [WATCH_TALK_SESSION_HEADER]: sid,
+  })
+  const session = (method: 'POST' | 'DELETE', headers: Record<string, string>, query = '') =>
+    fetch(`${base}/7/session${query}`, { method, headers })
+  const chunk = (headers: Record<string, string>, query: string) =>
+    fetch(`${base}/7/audio?${query}`, {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/octet-stream' },
+      body: new Uint8Array(Buffer.alloc(800, 1)),
+    })
+  const openSid = async (): Promise<string> =>
+    ((await (await open()).json()) as { sid: string }).sid
+  const everythingLogged = (): string =>
+    JSON.stringify(
+      [logger.debug, logger.info, logger.warn, logger.error].map(
+        (level) => vi.mocked(level).mock.calls,
+      ),
+    )
+
+  it('is a header a client may write: the hub does not take it for its own', () => {
+    expect(isHubOwnedRequestHeader(WATCH_TALK_SESSION_HEADER)).toBe(false)
+  })
+
+  it('serves every request that names a session, and no line holds the id', async () => {
+    const sid = await openSid()
+    const again = await session('POST', named(sid))
+    expect(again.status).toBe(201)
+    expect(((await again.json()) as { sid: string }).sid).toBe(sid)
+    expect((await chunk(named(sid), 'seq=0')).status).toBe(204)
+    await new Promise((r) => setTimeout(r, 250))
+    expect(intercom.frames).toHaveLength(1)
+    expect((await session('DELETE', named(sid))).status).toBe(204)
+    expect(intercom.ends).toEqual([7])
+    expect((await chunk(named(sid), 'seq=1')).status).toBe(410)
+    expect(everythingLogged()).not.toContain(sid)
+  })
+
+  it('judges the owner as it does for the query', async () => {
+    const sid = await openSid()
+    expect((await session('POST', named(sid, 'u2'))).status).toBe(410)
+    expect((await chunk(named(sid, 'u2'), 'seq=0')).status).toBe(410)
+    expect((await session('DELETE', named(sid, 'u2'))).status).toBe(204)
+    expect(intercom.ends).toEqual([])
+  })
+
+  it('takes both when they say the same, and refuses them 400 when they differ', async () => {
+    const sid = await openSid()
+    expect((await chunk(named(sid), `sid=${sid}&seq=0`)).status).toBe(204)
+    for (const res of [
+      await session('POST', named(sid), '?sid=other'),
+      await chunk(named('other'), `sid=${sid}&seq=1`),
+      await session('DELETE', named('other'), `?sid=${sid}`),
+    ]) {
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ reason: 'bad-request' })
+    }
+    expect(intercom.ends).toEqual([])
+    expect(everythingLogged()).not.toContain(sid)
   })
 })

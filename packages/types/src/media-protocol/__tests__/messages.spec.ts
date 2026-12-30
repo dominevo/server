@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { MEDIA_CLOSE_CODES, mediaByeReasonOf } from '../close.js'
 import { decodeMediaMessage, encodeMediaMessage, wrapMediaRun } from '../header.js'
 import {
-  type HubMessage,
-  MEDIA_FEATURES,
   decodeHubMessage,
   featuresKnownBy,
+  type HubMessage,
+  MEDIA_FEATURES,
 } from '../hub-messages.js'
 import { MEDIA_TEXT_MAX_CHARS } from '../limits.js'
 import { encodeMediaText } from '../message-text.js'
@@ -379,7 +379,7 @@ describe('text messages', () => {
 
   it('a page from before the recordings, talk and clips leaves their words out and keeps the rest', () => {
     const golden =
-      '{"t":"welcome","limits":{"streams":4},"features":["auto","sound","recorded","talk","clips"]}'
+      '{"t":"welcome","limits":{"streams":4},"features":["auto","sound","recorded","talk","clips","sound-only"]}'
     const features = [...MEDIA_FEATURES]
     expect(encodeMediaText({ t: 'welcome', limits: { streams: 4 }, features })).toBe(golden)
     expect(featuresKnownBy(['auto']).parse(JSON.parse(golden).features)).toEqual(['auto'])

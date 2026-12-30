@@ -12,21 +12,22 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
+  callerCredentialKeyOf,
   type DataPlaneHandler,
+  errMsg,
   type IScopedLogger,
+  parseWatchTalkPath,
   WATCH_LIVE_HEADERS,
   WATCH_TALK_CHUNK_MAX_BYTES,
   WATCH_TALK_CODEC,
   WATCH_TALK_IDLE_MS,
   WATCH_TALK_MAX_MS,
   WATCH_TALK_SAMPLE_RATE,
+  WATCH_TALK_SESSION_HEADER,
+  WatchTalkAudioQuerySchema,
   type WatchTalkRefusal,
   type WatchTalkRefusalReason,
   type WatchTalkSession,
-  WatchTalkAudioQuerySchema,
-  callerCredentialKeyOf,
-  errMsg,
-  parseWatchTalkPath,
 } from '@dominevo/types'
 
 import { TalkOpenRefusedError, type TalkSession, type TalkSessions } from './talk-sessions.js'
@@ -64,6 +65,19 @@ function header(req: IncomingMessage, name: string): string | undefined {
   const value = req.headers[name]
   return Array.isArray(value) ? value[0] : value
 }
+
+/**
+ * The session a request names, in {@link WATCH_TALK_SESSION_HEADER} or in `?sid=`; `null` when it
+ * names none. `conflict`: it names two.
+ */
+function namedSid(req: IncomingMessage, url: URL): { readonly sid: string | null } | 'conflict' {
+  const inHeader = header(req, WATCH_TALK_SESSION_HEADER) ?? null
+  const inQuery = url.searchParams.get('sid')
+  if (inHeader !== null && inQuery !== null && inHeader !== inQuery) return 'conflict'
+  return { sid: inHeader ?? inQuery }
+}
+
+const TWO_SESSIONS = 'the header and the query name two sessions'
 
 /** The audio body, or `null` when it is over `limit` (the rest is discarded, not buffered). */
 function readBody(req: IncomingMessage, limit: number): Promise<Buffer | null> {
@@ -145,12 +159,13 @@ export function createTalkHandler(deps: TalkHandlerDeps): DataPlaneHandler {
     owner: string,
   ) => {
     req.resume()
+    const named = namedSid(req, url)
+    if (named === 'conflict') {
+      refuse(res, deviceId, 'bad-request', undefined, TWO_SESSIONS)
+      return
+    }
     try {
-      const session = await sessions.open({
-        deviceId,
-        owner,
-        sid: url.searchParams.get('sid'),
-      })
+      const session = await sessions.open({ deviceId, owner, sid: named.sid })
       const payload = JSON.stringify(sessionBody(session))
       res.writeHead(201, {
         'Content-Type': 'application/json',
@@ -179,8 +194,14 @@ export function createTalkHandler(deps: TalkHandlerDeps): DataPlaneHandler {
     deviceId: number,
     owner: string,
   ) => {
+    const named = namedSid(req, url)
+    if (named === 'conflict') {
+      req.resume()
+      refuse(res, deviceId, 'bad-request', undefined, TWO_SESSIONS)
+      return
+    }
     const query = WatchTalkAudioQuerySchema.safeParse({
-      sid: url.searchParams.get('sid') ?? '',
+      sid: named.sid ?? '',
       seq: url.searchParams.get('seq') ?? '',
     })
     const type = header(req, 'content-type')?.split(';')[0]?.trim().toLowerCase()
@@ -220,8 +241,19 @@ export function createTalkHandler(deps: TalkHandlerDeps): DataPlaneHandler {
     })
   }
 
-  const handleClose = async (res: ServerResponse, url: URL, deviceId: number, owner: string) => {
-    const sid = url.searchParams.get('sid')
+  const handleClose = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+    deviceId: number,
+    owner: string,
+  ) => {
+    const named = namedSid(req, url)
+    if (named === 'conflict') {
+      refuse(res, deviceId, 'bad-request', undefined, TWO_SESSIONS)
+      return
+    }
+    const { sid } = named
     if (sid === null || sid === '') {
       refuse(res, deviceId, 'bad-request', undefined, 'sid is required')
       return
@@ -262,7 +294,7 @@ export function createTalkHandler(deps: TalkHandlerDeps): DataPlaneHandler {
       }
       if (resource === 'session' && req.method === 'DELETE') {
         req.resume()
-        await handleClose(res, url, deviceId, owner)
+        await handleClose(req, res, url, deviceId, owner)
         return
       }
       if (resource === 'audio' && req.method === 'POST') {

@@ -261,6 +261,8 @@ describe('registerCorsPolicy — HTTP', () => {
       .split(',')
       .map((name) => name.trim())
     expect(granted).toContain('x-dominevo-lang')
+    // A page of another origin names its talk session in a header, not in the address.
+    expect(granted).toContain('x-dominevo-talk-session')
   })
 
   it('grants Chromium’s private-network preflight to an allowed origin only', async () => {

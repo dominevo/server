@@ -62,12 +62,13 @@ export const CORS_ALLOWED_METHODS = 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTION
  * Request headers a cross-origin caller may send. `authorization` is the
  * whole point; `range` is recorded-media seeking; the `trpc-*` / `x-trpc-*`
  * names are what `@trpc/client` links may add; `x-dominevo-lang` is the
- * language the SDK sends on every request. NOT `x-dominevo-exchange`:
+ * language the SDK sends on every request; `x-dominevo-talk-session` names a
+ * talk session outside the address. NOT `x-dominevo-exchange`:
  * the cookie→bearer exchange is a same-origin mechanism and a cross-origin
  * page has no business asking for it.
  */
 export const CORS_ALLOWED_HEADERS =
-  'authorization, content-type, range, if-range, if-none-match, cache-control, trpc-accept, x-trpc-source, x-trpc-batch-mode, x-dominevo-lang'
+  'authorization, content-type, range, if-range, if-none-match, cache-control, trpc-accept, x-trpc-source, x-trpc-batch-mode, x-dominevo-lang, x-dominevo-talk-session'
 
 /**
  * Response headers a cross-origin script may read. The byte-range trio is

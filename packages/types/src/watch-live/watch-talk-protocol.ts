@@ -8,6 +8,9 @@
  * DELETE /addon/stream-broker/talk/<deviceId>/session?sid=<sid>        -> 204   (idempotent)
  * ```
  *
+ * A request that takes `?sid=` also takes it as {@link WATCH_TALK_SESSION_HEADER}, which keeps the
+ * id out of the address. Both given and different: `400 bad-request`.
+ *
  * The credential is the `Authorization: Bearer` header, never the query. The hub runs the talk
  * check per request (`deviceGate: 'talk'`: `intercom` create on that camera).
  *
@@ -27,10 +30,13 @@
  */
 import { z } from 'zod'
 
-import { WATCH_LIVE_REFUSAL_REASONS, liveMediaDeviceIdOfPath } from './watch-live-protocol.js'
+import { liveMediaDeviceIdOfPath, WATCH_LIVE_REFUSAL_REASONS } from './watch-live-protocol.js'
 
 /** The plane the protocol is served on: `/addon/<broker>/talk/...`. */
 export const WATCH_TALK_PLANE_PREFIX = 'talk'
+
+/** The talk session of a request, in place of `?sid=`. */
+export const WATCH_TALK_SESSION_HEADER = 'x-dominevo-talk-session'
 
 /** A talk session is ended by the server this long after it began. */
 export const WATCH_TALK_MAX_MS = 600_000
