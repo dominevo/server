@@ -1,5 +1,5 @@
 /**
- * The model of the dashboards and the ports it is read and stored through also run inside the phone
+ * The model of the dashboards and the data layer (its ports and hooks) also run inside the phone
  * app, where there is no page of a browser: whatever they lead to, over any number of files, is a file
  * of theirs or a package the phone app has. So no React DOM, no router, nothing of the admin UI.
  */
@@ -9,19 +9,6 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = join(import.meta.dirname, '..')
 
-/** The hooks beside these still read through the admin UI: `docs/architecture/ui.md` says which. */
-const SHARED_DATA = [
-  'call-failure',
-  'draft-saver',
-  'fake-port',
-  'hub-port',
-  'port',
-  'read-errors',
-  'safety-read',
-  'saver-pool',
-  'send-over',
-  'use-dashboards',
-]
 const PACKAGES = new Set([
   '@dominevo/sdk',
   '@dominevo/types',
@@ -66,7 +53,7 @@ function reachedFrom(entries: readonly string[]): readonly string[] {
   // A set goes on over what is added while it is walked.
   for (const file of reached) {
     // One step out of the dashboards is one too many: what is behind it says nothing more.
-    if (relative(ROOT, file).startsWith('..')) continue
+    if (isOfTheAdminUi(relative(ROOT, file))) continue
     for (const target of importsOf(withoutComments(readFileSync(file, 'utf8')))) {
       if (target.startsWith('.')) reached.add(fileOf(file, target))
     }
@@ -74,23 +61,31 @@ function reachedFrom(entries: readonly string[]): readonly string[] {
   return [...reached]
 }
 
-const MODEL = readdirSync(join(ROOT, 'model'))
-  .filter((name) => /\.tsx?$/.test(name))
-  .map((name) => join(ROOT, 'model', name))
-const DATA = SHARED_DATA.map((name) => join(ROOT, 'data', `${name}.ts`))
+/** Every source of a folder; the specs are in their own. */
+const sourcesOf = (folder: string): readonly string[] =>
+  readdirSync(join(ROOT, folder))
+    .filter((name) => /\.tsx?$/.test(name))
+    .map((name) => join(ROOT, folder, name))
 
-describe('the model and the ports of the dashboards', () => {
+/** What fills the host for the admin UI, and what is not of the dashboards at all. */
+const isOfTheAdminUi = (file: string): boolean => file.startsWith('..') || file.startsWith('admin/')
+
+const MODEL = sourcesOf('model')
+const DATA = sourcesOf('data')
+
+describe('the model and the data layer of the dashboards', () => {
   const files = reachedFrom([...MODEL, ...DATA])
 
   it('have their sources read', () => {
     expect(MODEL.length).toBeGreaterThan(10)
-    expect(files).toEqual(expect.arrayContaining(DATA))
+    expect(DATA.length).toBeGreaterThan(25)
+    expect(files).toEqual(expect.arrayContaining([...DATA]))
   })
 
   it('lead to nothing the phone app does not have', () => {
     const found = files.flatMap((path) => {
       const file = relative(ROOT, path)
-      const outside = file.startsWith('..') ? [`${file}: of the admin UI`] : []
+      const outside = isOfTheAdminUi(file) ? [`${file}: of the admin UI`] : []
       return [...outside, ...foreignIn(file, readFileSync(path, 'utf8'))]
     })
     expect(found).toEqual([])
