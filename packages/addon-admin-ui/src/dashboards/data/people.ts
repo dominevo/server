@@ -5,12 +5,11 @@
  */
 import { type DeviceInfo, DeviceRole, DeviceType, type Place } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
-import { useTrpcClient } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
 import { textSetting } from '../widgets/widget-props'
 import { homeWords, isNamed } from './home-words'
+import { useDashboardHost } from './host'
 import { NOT_READY_RETRY } from './read-errors'
 import { STRUCTURE_READ_MS, useStructureRead } from './rooms'
 
@@ -107,7 +106,7 @@ export interface PlacesRead {
 }
 
 export function usePlaces(callerId: string, enabled = true): PlacesRead {
-  const client = useTrpcClient()
+  const client = useDashboardHost().useHub()
   return useQuery({
     queryKey: ['dashboards', callerId, 'places'],
     queryFn: () => client.places.list.query({}),
@@ -137,8 +136,8 @@ export function homePlaceOf(
 
 /** The people the widgets of a page are of; nothing is asked when there is no such widget. */
 export function usePeopleRead(callerId: string, widgets: readonly DashboardWidget[]): People {
-  const client = useTrpcClient()
-  const { i18n } = useTranslation()
+  const { useHub, words: texts } = useDashboardHost()
+  const client = useHub()
   const mine = widgets.filter(isPeopleWidget)
   const enabled = mine.length > 0
   const queryKey = useMemo(() => ['dashboards', callerId, 'household'], [callerId])
@@ -175,7 +174,7 @@ export function usePeopleRead(callerId: string, widgets: readonly DashboardWidge
     const chosen = chosenKey
       .split('\n')
       .map((ids) => (ids === '' ? [] : ids.split(',').map(Number)))
-    const words = homeWords(i18n)
+    const words = homeWords(texts.homeWords)
     return {
       readOf: (widget) => {
         if (!data) return { status: error === null ? 'pending' : 'failed' }
@@ -205,7 +204,7 @@ export function usePeopleRead(callerId: string, widgets: readonly DashboardWidge
     places,
     placesFailed,
     refetchPlaces,
-    i18n,
+    texts,
     enabled,
     connected,
     reloadDevices,

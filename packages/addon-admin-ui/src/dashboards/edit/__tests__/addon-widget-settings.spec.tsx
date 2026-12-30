@@ -1,13 +1,16 @@
 /** The settings of a widget of an addon: the form its schema draws, and nothing it did not ask. */
 import type { WidgetMetadataEntry } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { render } from '../../__fixtures__/in-host'
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addonWidget, listed } from '../../__fixtures__/addon-widgets'
 import { NO_CONTAINERS } from '../../__fixtures__/no-containers'
 import { AddonWidgetSettings } from '../AddonWidgetSettings'
 import type { WidgetContent } from '../WidgetSettings'
+
+vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }))
 
 const form = vi.hoisted(() => ({ broken: false }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => {

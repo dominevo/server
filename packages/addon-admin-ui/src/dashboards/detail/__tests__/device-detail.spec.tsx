@@ -5,7 +5,8 @@
 import type { DeviceDetail, DeviceTile, TileSections } from '@dominevo/types'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { render } from '../../__fixtures__/in-host'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import '../../../i18n'
@@ -23,6 +24,8 @@ import {
 import { camera, tile } from '../../__fixtures__/tiles'
 import { DeviceDetailView, type DeviceDetailViewProps } from '../DeviceDetailView'
 import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
+
+vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }))
 
 const hub = vi.hoisted(() => {
   const allowed = {
@@ -53,11 +56,8 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   useTrpcClient: () => hub.client,
   useLiveEvent: () => undefined,
 }))
-vi.mock('../../../hooks/useConnectionHealth', () => ({
-  useConnectionHealth: () => ({ kind: 'connected' }),
-}))
 vi.mock('../../widgets/CameraLive', () => ({ CameraLive: () => <p>live view</p> }))
-vi.mock('../../data/send-now', () => ({
+vi.mock('../../admin/send-now', () => ({
   sendNow: (send: (signal: AbortSignal) => Promise<unknown>) => send(new AbortController().signal),
 }))
 

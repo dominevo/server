@@ -25,7 +25,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
 vi.mock('../../../contexts/auth-context', () => ({
   useAuth: () => ({ user: { id: 'bob', username: 'bob', isAdmin: false } }),
 }))
-vi.mock('../../data/send-now', () => ({
+vi.mock('../../admin/send-now', () => ({
   sendNow: (send: (signal: AbortSignal) => Promise<unknown>) => send(new AbortController().signal),
 }))
 

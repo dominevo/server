@@ -1,7 +1,8 @@
 /** The widgets that are of no device: the time, a note and the agenda. */
 import type { CalendarEvent } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import { render } from '../../__fixtures__/in-host'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
 import { AgendaWidget } from '../AgendaWidget'

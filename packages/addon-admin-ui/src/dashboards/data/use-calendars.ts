@@ -1,13 +1,13 @@
 /** The calendars of the hub and what is on them, for who may read them. */
 import type { CalendarEntry, CalendarEvent } from '@dominevo/types'
-import { useTrpcClient } from '@dominevo/ui-library'
 import { AGENDA_DAYS, midnight } from '../model/agenda'
+import { useDashboardHost } from './host'
 import { useWidgetRead, type WidgetRead } from './widget-read'
 
 const CALENDARS_READ_MS = 5 * 60_000
 
 export function useCalendars(): WidgetRead<readonly CalendarEntry[]> {
-  const client = useTrpcClient()
+  const client = useDashboardHost().useHub()
   return useWidgetRead({
     key: ['calendars'],
     read: () => client.calendarsRead.listCalendars.query(),
@@ -20,7 +20,7 @@ export function useNextEvents(
   calendarIds: readonly string[],
   now: number,
 ): WidgetRead<readonly CalendarEvent[]> {
-  const client = useTrpcClient()
+  const client = useDashboardHost().useHub()
   const startMs = midnight(now)
   return useWidgetRead({
     key: ['calendar-events', startMs, ...calendarIds],

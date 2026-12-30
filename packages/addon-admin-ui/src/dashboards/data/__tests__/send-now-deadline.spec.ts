@@ -1,7 +1,7 @@
 /** A command nobody answers is taken back without the caller naming a deadline. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { reportSdkConnectionState } from '../../../lib/connection-health'
-import { sendNow } from '../send-now'
+import { sendNow } from '../../admin/send-now'
 
 beforeEach(() => {
   reportSdkConnectionState('connected')

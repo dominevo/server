@@ -1,6 +1,6 @@
 /** The forecast of a place and the places a person may choose, for who may read them. */
 import { WEATHER_BELIEVED_MS, type WeatherForecastAnswer, type WeatherPlace } from '@dominevo/types'
-import { useTrpcClient } from '@dominevo/ui-library'
+import { useDashboardHost } from './host'
 import { isNotOnThisHub } from './read-errors'
 import { useWidgetRead, type WidgetRead } from './widget-read'
 
@@ -21,7 +21,7 @@ export type Forecast =
   | { readonly state: 'needs-update' }
 
 export function useForecast(placeId: string): WidgetRead<Forecast> {
-  const client = useTrpcClient()
+  const client = useDashboardHost().useHub()
   return useWidgetRead<Forecast>({
     key: ['weather', placeId],
     everyMs: (last) => (last?.state === 'ready' ? FORECAST_READ_MS : NO_FORECAST_READ_MS),
@@ -51,7 +51,7 @@ export const isTooOld = (ageMs: number): boolean => ageMs >= WEATHER_BELIEVED_MS
 
 /** The home, the places of the house and the person's own: never those of somebody else. */
 export function useWeatherPlaces(): WidgetRead<readonly WeatherPlace[]> {
-  const client = useTrpcClient()
+  const client = useDashboardHost().useHub()
   return useWidgetRead({
     key: ['weather-places'],
     everyMs: PLACES_READ_MS,

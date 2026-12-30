@@ -1,12 +1,15 @@
 /** Who the widgets of a page are of: an answer that did not change gives the same object. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react'
+import { waitFor } from '@testing-library/react'
+import { renderHook } from '../../__fixtures__/in-host'
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 import '../../../i18n'
 import { HOUSE_PLACE, phoneOf } from '../../__fixtures__/demo-people'
 import { widget } from '../../__fixtures__/documents'
 import { usePeopleRead } from '../people'
+
+vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }))
 
 const CLIENT = vi.hoisted(() => ({
   deviceManager: { listAll: { query: vi.fn() } },

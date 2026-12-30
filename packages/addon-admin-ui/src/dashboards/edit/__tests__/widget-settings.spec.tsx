@@ -3,7 +3,8 @@ import type { DeviceTile } from '@dominevo/types'
 import type { DashboardPage } from '@dominevo/types/client'
 import { ConfirmDialogProvider, type DeviceScopeListProps } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { render } from '../../__fixtures__/in-host'
 import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,6 +13,8 @@ import { widget } from '../../__fixtures__/documents'
 import { NO_CONTAINERS } from '../../__fixtures__/no-containers'
 import { PageTilesContext } from '../../data/page-tiles'
 import { type WidgetChange, WidgetSettings, type WidgetSettingsProps } from '../WidgetSettings'
+
+vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }))
 
 vi.mock('../../data/use-calendars', () => ({
   useCalendars: () => ({

@@ -1,7 +1,8 @@
 /** The chart of a device that is in one state or another, and of a reading chosen for it. */
 import type { DeviceTile } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import { render } from '../../../__fixtures__/in-host'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../i18n'
@@ -18,9 +19,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   useLiveEvent: () => undefined,
 }))
 vi.mock('../../../../contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'one' } }) }))
-vi.mock('../../../../hooks/useConnectionHealth', () => ({
-  useConnectionHealth: () => ({ kind: 'connected' }),
-}))
 vi.mock('../../use-element-size', () => ({
   useElementSize: () => ({ ref: () => undefined, size: { width: 320, height: 120 } }),
 }))

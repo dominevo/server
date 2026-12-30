@@ -5,6 +5,7 @@ import { type RenderResult, render } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useMenuFold } from '../../../hooks/use-menu-fold'
 import type { DashboardsPort } from '../../data/port'
+import { AdminDashboardHost } from '../../admin/AdminDashboardHost'
 import { DashboardsPortContext } from '../../data/use-dashboards'
 import { DashboardPage } from '../DashboardPage'
 
@@ -40,25 +41,27 @@ export function openAt(path: string, port: DashboardsPort): RenderResult {
   return render(
     <QueryClientProvider client={client}>
       <DashboardsPortContext.Provider value={port}>
-        <ConfirmDialogProvider>
-          <MemoryRouter initialEntries={[path]}>
-            <Address />
-            <Menu />
-            <BrowserBack />
-            <Link to="/devices">Devices</Link>
-            <Routes>
-              <Route
-                path="/dashboard/:id?/:pageId?"
-                element={<DashboardPage base="/dashboard" />}
-              />
-              <Route
-                path="/dashboards/:id?/:pageId?"
-                element={<DashboardPage base="/dashboards" />}
-              />
-              <Route path="*" element={<p>Elsewhere</p>} />
-            </Routes>
-          </MemoryRouter>
-        </ConfirmDialogProvider>
+        <AdminDashboardHost>
+          <ConfirmDialogProvider>
+            <MemoryRouter initialEntries={[path]}>
+              <Address />
+              <Menu />
+              <BrowserBack />
+              <Link to="/devices">Devices</Link>
+              <Routes>
+                <Route
+                  path="/dashboard/:id?/:pageId?"
+                  element={<DashboardPage base="/dashboard" />}
+                />
+                <Route
+                  path="/dashboards/:id?/:pageId?"
+                  element={<DashboardPage base="/dashboards" />}
+                />
+                <Route path="*" element={<p>Elsewhere</p>} />
+              </Routes>
+            </MemoryRouter>
+          </ConfirmDialogProvider>
+        </AdminDashboardHost>
       </DashboardsPortContext.Provider>
     </QueryClientProvider>,
   )

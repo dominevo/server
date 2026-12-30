@@ -18,7 +18,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useTrpcClient: () => ({ deviceTiles: { run: { mutate: hub.run } } }),
 }))
-vi.mock('../../data/send-now', () => ({
+vi.mock('../../admin/send-now', () => ({
   sendNow: (send: (signal: AbortSignal) => Promise<unknown>) => send(new AbortController().signal),
 }))
 

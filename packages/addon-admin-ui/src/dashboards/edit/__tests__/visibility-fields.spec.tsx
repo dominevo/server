@@ -2,7 +2,8 @@
 import type { AutomationWhen } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { render } from '../../__fixtures__/in-host'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tilesOf } from '../../__fixtures__/addon-widgets'
 import { HOME_PAGE, widget } from '../../__fixtures__/documents'
@@ -11,6 +12,8 @@ import { PageTilesContext } from '../../data/page-tiles'
 import type { DashboardVerdict } from '../../data/port'
 import { DashboardsPortContext } from '../../data/use-dashboards'
 import { type WidgetChange, WidgetSettings } from '../WidgetSettings'
+
+vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }))
 
 vi.mock('../../../pages/build/automation/automation-data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../pages/build/automation/automation-data')>()),

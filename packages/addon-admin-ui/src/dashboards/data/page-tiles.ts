@@ -4,10 +4,9 @@
  * may be lost; a hidden page asks nothing and reads once when it is seen again.
  */
 import type { DeviceTile } from '@dominevo/types'
-import { heroLang, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useDashboardHost } from './host'
 import { useLiveRead, useOnceLater } from './live-read'
 import { SAFETY_READ_MS } from './safety-read'
 
@@ -93,9 +92,9 @@ const withTile = (batch: TileBatch, deviceId: number, tile: DeviceTile): TileBat
 
 /** `deviceIds` in any order, repeated or not. */
 export function usePageTiles(callerId: string, deviceIds: readonly number[]): PageTiles {
-  const client = useTrpcClient()
+  const { useHub, language: locale } = useDashboardHost()
+  const client = useHub()
   const queries = useQueryClient()
-  const locale = heroLang(useTranslation().i18n.language)
   const idsKey = [...new Set(deviceIds)].sort((a, b) => a - b).join(',')
   const ids = useMemo(() => (idsKey === '' ? [] : idsKey.split(',').map(Number)), [idsKey])
   const queryKey = useMemo(

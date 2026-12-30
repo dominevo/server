@@ -1,7 +1,7 @@
 /** What a widget reads on its own, beside the tiles of the page. */
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { useAuth } from '../../contexts/auth-context'
 import { callFailureOf } from './call-failure'
+import { useDashboardHost } from './host'
 import { NOT_READY_RETRY } from './read-errors'
 
 /** What was read before stays while the hub does not answer. */
@@ -21,7 +21,7 @@ export interface WidgetReadOptions<T> {
 
 export function useWidgetRead<T>(options: WidgetReadOptions<T>): WidgetRead<T> {
   const { key, read, everyMs, enabled = true } = options
-  const callerId = useAuth().user?.id
+  const callerId = useDashboardHost().personId
   const query = useQuery({
     queryKey: ['dashboards', callerId, ...key],
     queryFn: read,

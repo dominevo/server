@@ -1,7 +1,8 @@
 /** The battery of a device, for a person who is not an administrator. */
 import type { DeviceTile } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { render } from '../../__fixtures__/in-host'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
@@ -19,9 +20,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useTrpcClient: () => person.client,
   useLiveEvent: () => undefined,
-}))
-vi.mock('../../../hooks/useConnectionHealth', () => ({
-  useConnectionHealth: () => ({ kind: 'connected' }),
 }))
 vi.mock('../../../contexts/auth-context', () => ({
   useAuth: () => ({ user: { id: 'bob', username: 'bob', isAdmin: false } }),

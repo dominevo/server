@@ -2,7 +2,8 @@
 import type { DashboardWidget } from '@dominevo/types/client'
 import type { WidgetRegistry, WidgetSlotProps } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { render } from '../../__fixtures__/in-host'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addonWidget,
@@ -14,6 +15,8 @@ import {
 import { lampOn } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
 import { WidgetCell } from '../WidgetCell'
+
+vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }))
 
 const page = vi.hoisted(() => ({
   registry: null as WidgetRegistry | null,

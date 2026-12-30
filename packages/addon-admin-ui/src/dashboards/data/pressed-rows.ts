@@ -7,6 +7,7 @@
  */
 import type { ResolvedWidget } from '@dominevo/types'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useDashboardHost } from './host'
 
 export const KEPT_MS = 5_000
 
@@ -66,6 +67,7 @@ export interface PressedRows {
 }
 
 export function usePressedRows(batches: readonly AnsweredLists[] | undefined): PressedRows {
+  const { attention } = useDashboardHost()
   const [presses, setPresses] = useState<readonly Press[]>([])
   // Only to draw again: every row is judged by the clock when it is drawn.
   const [now, setNow] = useState(() => Date.now())
@@ -120,11 +122,11 @@ export function usePressedRows(batches: readonly AnsweredLists[] | undefined): P
     if (next === Number.POSITIVE_INFINITY) return undefined
     const look = (): void => setNow(Date.now())
     const timer = setTimeout(look, Math.max(0, next - Date.now()))
-    document.addEventListener('visibilitychange', look)
+    const stop = attention.subscribe(look)
     return () => {
       clearTimeout(timer)
-      document.removeEventListener('visibilitychange', look)
+      stop()
     }
-  }, [next])
+  }, [next, attention])
   return { rowsOf, press, release }
 }

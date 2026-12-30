@@ -1,18 +1,26 @@
 /** How a page asks for what the hub works out: once for all of it, and not at every change. */
 import { RESOLVE_WIDGETS_MAX, type ResolveWidgetItem } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, renderHook } from '@testing-library/react'
+import { act } from '@testing-library/react'
+import { renderHook } from '../../__fixtures__/in-host'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAutoWidgetsRead } from '../auto-widgets'
 import { SAFETY_READ_MS } from '../safety-read'
+
+vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }))
 
 const hub = vi.hoisted(() => ({
   resolve: vi.fn(),
   listener: { current: (_event: unknown): void => undefined },
   health: { kind: 'connected' },
 }))
-vi.mock('../../../hooks/useConnectionHealth', () => ({ useConnectionHealth: () => hub.health }))
+vi.mock('../../../lib/connection-health', () => ({
+  getConnectionHealthStore: () => ({
+    subscribe: () => () => undefined,
+    getSnapshot: () => hub.health,
+  }),
+}))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useTrpcClient: () => ({ deviceTiles: { resolveWidgets: { query: hub.resolve } } }),

@@ -3,7 +3,8 @@ import type { DeviceDetail, DeviceTile } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { ConfirmDialogProvider, loadIconGlyphs } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { render } from '../../../../__fixtures__/in-host'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { settlePrompt } from '../../../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
@@ -43,9 +44,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   }),
   useLiveEvent: () => undefined,
 }))
-vi.mock('../../../../../hooks/useConnectionHealth', () => ({
-  useConnectionHealth: () => ({ kind: 'connected' }),
-}))
 vi.mock('../../../../../contexts/auth-context', () => ({
   useAuth: () => ({ user: { id: 'one', isAdmin: true } }),
 }))
@@ -53,7 +51,7 @@ vi.mock('../../../../../contexts/auth-context', () => ({
 vi.mock('../../../use-element-size', () => ({
   useElementSize: () => ({ ref: () => undefined, size: null }),
 }))
-vi.mock('../../../../data/send-now', () => ({
+vi.mock('../../../../admin/send-now', () => ({
   sendNow: (send: (signal: AbortSignal) => Promise<unknown>) => send(new AbortController().signal),
 }))
 

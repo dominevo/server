@@ -3,18 +3,13 @@
  * room with nothing for them is not in it. A widget of a room keeps the id of the room alone: which
  * devices it has, its name and its icon come from here each time, so they follow the house.
  */
-import {
-  EventCategory,
-  type TileContainer,
-  type TileLocation,
-  type TileSections,
-} from '@dominevo/types'
+import type { TileContainer, TileLocation, TileSections } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
-import { useLiveEvent, useTrpcClient } from '@dominevo/ui-library'
 import { type QueryKey, type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import { mainChildOf } from '../model/containers'
 import { textSetting } from '../widgets/widget-props'
+import { useDashboardHost } from './host'
 import { type LiveReadOptions, useLiveRead } from './live-read'
 import { isNotOnThisHub, NOT_READY_RETRY } from './read-errors'
 
@@ -33,7 +28,7 @@ export const roomIdOf = (widget: DashboardWidget): string | undefined =>
 const roomsKey = (callerId: string) => ['dashboards', callerId, 'rooms'] as const
 
 export function useRooms(callerId: string, enabled = true): UseQueryResult<TileSections> {
-  const client = useTrpcClient()
+  const client = useDashboardHost().useHub()
   return useQuery({
     queryKey: roomsKey(callerId),
     queryFn: () => client.deviceTiles.listSections.query({}),
@@ -60,7 +55,7 @@ export const useContainers = (callerId: string, enabled = true): readonly TileCo
  * perhaps made, or given another main child, since the page was opened.
  */
 export function useMainChild(callerId: string): (deviceId: number) => Promise<number> {
-  const client = useTrpcClient()
+  const client = useDashboardHost().useHub()
   const queries = useQueryClient()
   return useCallback(
     async (deviceId) => {
@@ -164,14 +159,10 @@ export function useStructureRead(
     apartMs: APART_MS,
     enabled,
   })
-  const changed = (): void => {
+  const { useStructureChanges } = useDashboardHost()
+  useStructureChanges(() => {
     if (enabled) reloadSoon()
-  }
-  useLiveEvent(EventCategory.DeviceMetaChanged, changed)
-  useLiveEvent(EventCategory.DeviceRegistered, changed)
-  useLiveEvent(EventCategory.DeviceUnregistered, changed)
-  useLiveEvent(EventCategory.DeviceEnabled, changed)
-  useLiveEvent(EventCategory.DeviceDisabled, changed)
+  })
   return { connected, reload }
 }
 

@@ -12,7 +12,7 @@ import type { TFunction } from 'i18next'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePageTilesContext } from '../data/page-tiles'
-import { sendNow } from '../data/send-now'
+import { sendNow } from '../admin/send-now'
 import { askingFirst, isGuarded } from './asks-first'
 import { WidgetTapsContext } from './Tap'
 

@@ -1,7 +1,7 @@
 /** The addons the hub has, started or not, named in the reader's language. */
-import { useTrpcClient } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { useDashboardHost } from './host'
 import { SAFETY_READ_MS } from './safety-read'
 
 /** They change only when an addon is installed or updated. */
@@ -32,7 +32,7 @@ export interface InstalledAddons {
 
 /** `watch`: read now and again, for who waits for one of them. */
 export function useInstalledAddons({ watch = false } = {}): InstalledAddons {
-  const client = useTrpcClient()
+  const client = useDashboardHost().useHub()
   const { data, isError, dataUpdatedAt, refetch } = useQuery({
     queryKey: ['dashboards', 'addons'],
     queryFn: () => client.addons.list.query(),

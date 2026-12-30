@@ -1,6 +1,6 @@
 /** The last things some cameras saw. */
 import type { RecentTracksPage } from '@dominevo/types'
-import { useTrpcClient } from '@dominevo/ui-library'
+import { useDashboardHost } from './host'
 import { SAFETY_READ_MS } from './safety-read'
 import { useWidgetRead, type WidgetRead } from './widget-read'
 
@@ -10,7 +10,7 @@ const SIGHTINGS = 12
 
 /** `cameraIds` are ones the person may see: the hub refuses the whole read for one that is not. */
 export function useSightings(cameraIds: readonly number[]): WidgetRead<readonly Sighting[]> {
-  const client = useTrpcClient()
+  const client = useDashboardHost().useHub()
   return useWidgetRead({
     key: ['sightings', ...cameraIds],
     read: async () => {

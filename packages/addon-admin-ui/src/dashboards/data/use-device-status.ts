@@ -4,7 +4,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { useAuth } from '../../contexts/auth-context'
+import { useDashboardHost } from './host'
 import { useLiveRead } from './live-read'
 import { SAFETY_READ_MS } from './safety-read'
 import { NOT_READY_RETRY } from './read-errors'
@@ -33,7 +33,7 @@ export const deviceStatusKey = (
 /** `null` = the hub answered, and the device has reported nothing. */
 export function useDeviceStatus<T>(options: DeviceStatusOptions<T>): WidgetRead<T | null> {
   const { cap, deviceId, read, schema, enabled = true } = options
-  const callerId = useAuth().user?.id
+  const callerId = useDashboardHost().personId
   const queryKey = useMemo(
     () => deviceStatusKey(callerId, cap, deviceId),
     [callerId, cap, deviceId],

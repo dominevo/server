@@ -1,7 +1,7 @@
 /** Who a rule can name: everybody on the hub for an admin, the people of the dashboard for the others. */
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useDashboardHost } from './host'
 import type { DashboardPerson } from './port'
 import { useDashboardsPort } from './use-dashboards'
 
@@ -26,7 +26,7 @@ export interface PeopleOptions {
 export function usePeople(options: PeopleOptions): People {
   const { callerId, dashboardId, isAdmin, enabled } = options
   const port = useDashboardsPort()
-  const { t } = useTranslation()
+  const { words } = useDashboardHost()
   const { data, isError } = useQuery({
     queryKey: ['dashboards', callerId, 'people', isAdmin ? 'all' : dashboardId],
     queryFn: async (): Promise<readonly DashboardPerson[]> => {
@@ -40,10 +40,10 @@ export function usePeople(options: PeopleOptions): People {
   })
   return useMemo(() => {
     const nameOf = ({ displayName, isOwner }: DashboardPerson): string =>
-      displayName ?? t(isOwner ? 'dashboards.people.owner' : 'dashboards.people.nameless')
+      displayName ?? (isOwner ? words.owner : words.nameless)
     const people = (data ?? [])
       .map((person) => ({ id: person.userId, name: nameOf(person) }))
       .toSorted((a, b) => a.name.localeCompare(b.name))
     return { state: data ? 'answered' : isError ? 'failed' : 'pending', people }
-  }, [data, isError, t])
+  }, [data, isError, words])
 }

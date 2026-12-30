@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { freePort, gate, LocalHub } from '../../../../../sdk/src/__tests__/local-hub'
 import { getConnectionHealthStore, reportSdkConnectionState } from '../../../lib/connection-health'
-import { sendNow } from '../send-now'
+import { sendNow } from '../../admin/send-now'
 
 const LOCK = 101
 const RETRY_MS = 20

@@ -2,33 +2,11 @@
  * Reads a query of a page again while it is looked at: when one of its devices changes, and when the
  * hub is back. The interval of the query covers an event that got lost.
  */
-import { EventCategory } from '@dominevo/types'
-import { useLiveEvent } from '@dominevo/ui-library'
 import { type QueryKey, type UseQueryResult, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
-import { useConnectionHealth } from '../../hooks/useConnectionHealth'
+import { useDashboardHost, useHubConnected } from './host'
 
 const EVENT_WINDOW_MS = 400
-
-function numberAt(value: unknown, key: string): number | undefined {
-  if (typeof value !== 'object' || value === null) return undefined
-  const found: unknown = Reflect.get(value, key)
-  return typeof found === 'number' ? found : undefined
-}
-
-interface ChangeEvent {
-  readonly data: unknown
-  readonly source: { readonly type: string; readonly id: string | number }
-}
-
-/** An event names its device in its data or as its source. */
-function changedDevice({ data, source }: ChangeEvent): number | undefined {
-  return (
-    numberAt(data, 'deviceId') ?? (source.type === 'device' ? numberAt(source, 'id') : undefined)
-  )
-}
-
-const isHidden = (): boolean => document.visibilityState === 'hidden'
 
 /** One timer at a time: a second call while it waits changes nothing. */
 export function useOnceLater(run: () => void, delayMs: number | (() => number)): () => void {
@@ -79,6 +57,7 @@ export interface LiveRead {
 export function useLiveRead(options: LiveReadOptions): LiveRead {
   const { queryKey, read, devices, apartMs = 0, enabled = true } = options
   const queries = useQueryClient()
+  const { attention, useDeviceChanges } = useDashboardHost()
   const { refetch, isFetching, dataUpdatedAt } = read
   // Asked while a read is on its way: that one may have left too early, so one more follows it. It
   // is never cancelled for the next, or steady changes and a slow hub would never show anything.
@@ -95,13 +74,13 @@ export function useLiveRead(options: LiveReadOptions): LiveRead {
     if (isFetching || !oneMore.current) return
     oneMore.current = false
     // A hidden page reads when it is seen again.
-    if (!isHidden()) void refetch({ cancelRefetch: false })
-  }, [isFetching, refetch])
+    if (attention.isSeen()) void refetch({ cancelRefetch: false })
+  }, [isFetching, refetch, attention])
   const forgetNext = useCallback(() => {
     oneMore.current = false
   }, [])
 
-  const connected = useConnectionHealth().kind === 'connected'
+  const connected = useHubConnected()
   const wasConnected = useRef(connected)
   useEffect(() => {
     // What changed while the hub was away told nobody.
@@ -110,14 +89,11 @@ export function useLiveRead(options: LiveReadOptions): LiveRead {
   }, [connected, reload])
 
   const reloadIfSeen = useCallback(() => {
-    if (!isHidden()) reload()
-  }, [reload])
+    if (attention.isSeen()) reload()
+  }, [reload, attention])
   const reloadSoon = useOnceLater(reloadIfSeen, () =>
     Math.max(EVENT_WINDOW_MS, Math.max(dataUpdatedAt, lastAsked.current) + apartMs - Date.now()),
   )
-  useLiveEvent(EventCategory.DeviceStateChanged, (event) => {
-    const about = changedDevice(event)
-    if (about !== undefined && devices.has(about)) reloadSoon()
-  })
+  useDeviceChanges(devices, reloadSoon)
   return { connected, reload, reloadIfSeen, reloadSoon, forgetNext }
 }

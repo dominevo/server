@@ -1,12 +1,15 @@
 /** Writing a computed value: its result is seen before it is kept, and only admins say of what. */
 import { ConfirmDialogProvider, type DeviceValuePickerMultiProps } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { render } from '../../__fixtures__/in-host'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
 import { START_VALUE } from '../value-draft'
 import { type WidgetChange, WidgetSettings, type WidgetSettingsProps } from '../WidgetSettings'
+
+vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }))
 
 const power = (deviceId: number) => ({ deviceId, cap: 'power-meter', path: 'power' })
 const hub = vi.hoisted(() => ({ resolve: vi.fn() }))

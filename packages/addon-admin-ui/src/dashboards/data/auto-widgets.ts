@@ -5,10 +5,9 @@
  */
 import { RESOLVE_WIDGETS_MAX, type ResolvedWidget, type ResolveWidgetItem } from '@dominevo/types'
 import { autoWidgetKey, autoWidgetOf, type DashboardWidget } from '@dominevo/types/client'
-import { heroLang, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useDashboardHost } from './host'
 import { useLiveRead } from './live-read'
 import { SAFETY_READ_MS } from './safety-read'
 import { type AutoRow, usePressedRows } from './pressed-rows'
@@ -101,9 +100,9 @@ export function useAutoWidgetsRead(
   callerId: string,
   items: readonly ResolveWidgetItem[],
 ): AutoWidgets {
-  const client = useTrpcClient()
+  const { useHub, language: locale } = useDashboardHost()
+  const client = useHub()
   const queries = useQueryClient()
-  const locale = heroLang(useTranslation().i18n.language)
   const asked = JSON.stringify(items.map(withoutTitle))
   const queryKey = useMemo(
     () => ['dashboards', callerId, 'auto-widgets', locale, asked],

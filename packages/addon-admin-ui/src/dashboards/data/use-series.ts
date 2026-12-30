@@ -4,10 +4,10 @@
  * several at once, and first whether the history is installed: both are for administrators.
  */
 import type { DeviceHistoryQueryResult, DeviceHistorySeriesInfo } from '@dominevo/types'
-import { HISTORY_WINDOW_MS, type HistoryWindow, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { type DashboardHubReads, useDashboardHost } from './host'
 
-export const DAY_MS = HISTORY_WINDOW_MS['24h']
+export const DAY_MS = 24 * 60 * 60_000
 export const SERIES_FRESH_MS = 60_000
 const MAX_POINTS = 400
 
@@ -16,7 +16,7 @@ export function useSeriesList(
   callerId: string,
   deviceId: number | undefined,
 ): UseQueryResult<readonly DeviceHistorySeriesInfo[]> {
-  const client = useTrpcClient()
+  const client = useDashboardHost().useHub()
   return useQuery({
     queryKey: ['dashboards', callerId, 'series', deviceId],
     staleTime: SERIES_FRESH_MS,
@@ -26,14 +26,19 @@ export function useSeriesList(
   })
 }
 
+interface SeriesSpan {
+  readonly from: number
+  readonly to: number
+}
+
 export interface SeriesQuestion {
   readonly deviceId: number
   readonly key: string
-  readonly window: HistoryWindow
+  readonly window: SeriesSpan
 }
 
 export const readSeries = (
-  client: ReturnType<typeof useTrpcClient>,
+  client: DashboardHubReads,
   { deviceId, key, window }: SeriesQuestion,
 ): Promise<DeviceHistoryQueryResult> =>
   client.deviceHistory.query.query({

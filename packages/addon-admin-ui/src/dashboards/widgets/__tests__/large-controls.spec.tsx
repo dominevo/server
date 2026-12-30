@@ -3,7 +3,8 @@ import type { DeviceTile } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { render } from '../../__fixtures__/in-host'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
@@ -69,9 +70,6 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   useLiveEvent: (_category: unknown, tell: (event: unknown) => void) => {
     changed.add(tell)
   },
-}))
-vi.mock('../../../hooks/useConnectionHealth', () => ({
-  useConnectionHealth: () => ({ kind: 'connected' }),
 }))
 vi.mock('../../../contexts/auth-context', () => ({
   useAuth: () => ({ user: { id: 'bob', username: 'bob', isAdmin: false } }),
