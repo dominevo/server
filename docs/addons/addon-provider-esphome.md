@@ -6,6 +6,34 @@ covers:
 
 # addon-provider-esphome — package notes
 
+## The form of a board
+
+A board is a container that can become one of its controls (D1216, `esphome-board-controls.ts`). A
+control is a switch, light or cover of no entity category. Everything else (a `config` switch such as
+a status LED, buttons, numbers, selects, events, sensors) stays a child in every form.
+
+Each control is a form. The board takes one by itself only when it has exactly one control and:
+
+- the control is not a garage, gate or door cover, by its device class or by the role the operator
+  gave the child: those are offered, never taken;
+- the board lists nothing else that makes it more than that control: a main entity this addon cannot
+  show (climate, fan, lock, siren, valve, media player, camera...), an infrared or radio transmitter,
+  or an entity on a sub-device.
+
+What the last connect found is stored on the board (`config.controls`, `config.otherMainParts`),
+because an absorbed control has no child row. A board that is away answers from it; a connected one
+must agree with it before it declares a fold. One connect is enough: the library lists a board whole.
+
+| The firmware changed | A container | A board that became a control |
+| --- | --- | --- |
+| one more control | both are forms, a fold not applied yet is withdrawn | stays; the new one is a child and a form |
+| the control is gone | the rule applies to what is left | stays, unavailable, one warn; it returns with the entity |
+| the control was renamed | a new child, as before: an entity id is made from its name | followed under the same form key, when exactly one control of that kind and class went and one came; otherwise unavailable |
+
+While the entity behind a folded board is gone, going back to a container waits (D1327): no child can
+be created for it. The core keeps the last forms it was told when a board lists none, so a board that
+lost its only control still shows that form, and picking it is refused.
+
 ## Importing board encryption keys
 
 An integration holds a list of boards; each row carries the board's API

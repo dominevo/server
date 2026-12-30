@@ -9,7 +9,8 @@ import {
   type InferNativeProvider,
 } from '@dominevo/types'
 import type { EspState } from '../esphome-link.js'
-import { EspChildDevice, type EspStateOrigin } from './esp-child-device.js'
+import { EspChildDevice } from './esp-child-device.js'
+import type { EspStateOrigin } from './esp-entity-feed.js'
 
 /**
  * An ESPHome `event` entity (a button or remote that reports presses). The event

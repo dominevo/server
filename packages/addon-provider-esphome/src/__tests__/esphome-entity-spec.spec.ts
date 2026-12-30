@@ -12,6 +12,7 @@ function entity(partial: Partial<EspEntity> & Pick<EspEntity, 'id' | 'type'>): E
     supportsPosition: false,
     supportsStop: false,
     isStatusBinarySensor: false,
+    onSubDevice: false,
     supportsBrightness: false,
     min: null,
     max: null,

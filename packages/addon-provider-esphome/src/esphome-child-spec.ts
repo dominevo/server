@@ -1,6 +1,6 @@
 import { DeviceRole, DeviceType, type DeviceContext, type IDevice } from '@dominevo/types'
 import { EspActuatorDevice } from './devices/esp-actuator-device.js'
-import type { EspChildConfig } from './devices/esp-child-device.js'
+import type { EspChildConfig } from './devices/esp-child-config.js'
 import { EspEventDevice } from './devices/esp-event-device.js'
 import { EspSensorDevice } from './devices/esp-sensor-device.js'
 import type { ChildKind, ChildPlan } from './esphome-entity-spec.js'

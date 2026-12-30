@@ -1,8 +1,12 @@
 import { z } from 'zod'
 import {
+  automaticControlFold,
   BaseDevice,
   buildDeviceAdminUrl,
+  type ContainerFoldDeclaration,
+  controlForms,
   deviceAdminLinkCapability,
+  type DeviceForm,
   type InferNativeProvider,
   DeviceFeature,
   DeviceRole,
@@ -13,18 +17,29 @@ import {
   resyncCapability,
   resyncThroughAdoption,
 } from '@dominevo/types'
+import {
+  ESP_CONTROLS,
+  type EspBoardParts,
+  type EspControl,
+  espControlSchema,
+  readBoardParts,
+  sameParts,
+} from '../esphome-board-controls.js'
 import { childConfigFor, childFactoryFor, deviceTypeOf, roleOf } from '../esphome-child-spec.js'
 import { planBoard, type ChildPlan } from '../esphome-entity-spec.js'
 import { espIrOverrides } from '../esphome-ir-overrides.js'
 import { planIrServices, type IrServicePlan } from '../esphome-ir-plan.js'
 import { espBoardIdentifiers } from '../esphome-identifiers.js'
 import { espLinkHub } from '../esphome-link-hub.js'
+import { actuatorFeatures, EspActuatorBehavior } from './esp-actuator-behavior.js'
+import { EspEntityFeed } from './esp-entity-feed.js'
 import { EspIrTransmitterDevice } from './esp-ir-transmitter-device.js'
 
 /**
  * Persisted config of a board container. One board = one container; its
- * children are derived from the board's own entity list on every connect, so
- * nothing about them is persisted here.
+ * children are derived from the board's own entity list on every connect. Only its
+ * controls are persisted: they are the forms it can take (planning#1462), and the
+ * one it became has no child row to describe it.
  */
 export const espContainerSchema = z.object({
   brokerId: z.string().min(1),
@@ -43,22 +58,35 @@ export const espContainerSchema = z.object({
   webServerPort: z.number().int().min(0).optional(),
   /** The board's `.local` name, from its node name. */
   mdnsName: z.string().optional(),
+  /** The controls of the last connect; absent until a board with one has connected. */
+  controls: z.array(espControlSchema).optional(),
+  /** What else made the board more than a single control on that connect. */
+  otherMainParts: z.array(z.string()).optional(),
 })
 
 export type EspContainerConfig = z.infer<typeof espContainerSchema>
 
 /**
- * The parent device of one ESPHome board. It owns no control cap itself: it
+ * The device of one ESPHome board. As a container it owns no control cap itself; once
+ * a fold was applied it IS one of its controls (planning#1462). Either way it
  * declares {@link getAccessoryChildren} and the kernel spawns and reconciles one
  * child per mapped entity (switch, light, sensor, power meter...). The children
  * come from the live link, so a container restored while the board is
  * unreachable spawns nothing and prunes nothing (see {@link onProbe}).
  */
 export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
-  readonly features: readonly DeviceFeature[] = [DeviceFeature.Resyncable]
+  readonly features: readonly DeviceFeature[]
 
   private readonly brokerId: string
   private readonly integrationId: string | undefined
+  /** The key of the control this board became, or null while it is a container. */
+  private readonly foldedKey: string | null
+  /** That control as the stored record describes it; null when the record has none. */
+  private readonly absorbed: EspControl | null
+  private readonly feed: EspEntityFeed | null = null
+  /** Set by `removeDevice`: the kernel replaced or removed this instance; nothing may run on it. */
+  private disposed = false
+  private goneSaid = false
   /** False until the kernel has finished the registration reconcile (onActivate). */
   private registrationSettled = false
   /** A connect arrived while that reconcile was still spawning children. */
@@ -70,7 +98,21 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
 
   constructor(ctx: DeviceContext) {
     const cfg = espContainerSchema.parse(ctx.persistedConfig ?? {})
-    super(ctx, espContainerSchema, { type: DeviceType.Container })
+    // Once a fold was applied the device is built as that type, from the STORED fold and controls
+    // only: a board that is away at boot comes back as what it was.
+    const fold = ctx.deviceMeta.fold
+    const applied = fold?.appliedAt !== undefined ? fold : undefined
+    const absorbed = cfg.controls?.find((control) => control.key === applied?.primaryChildKey)
+    super(ctx, espContainerSchema, {
+      type: applied?.type ?? DeviceType.Container,
+      ...(absorbed?.role !== undefined ? { role: absorbed.role } : {}),
+    })
+    this.foldedKey = applied?.primaryChildKey ?? null
+    this.absorbed = absorbed ?? null
+    this.features = [
+      DeviceFeature.Resyncable,
+      ...(absorbed !== undefined ? actuatorFeatures(absorbed.child) : []),
+    ]
     // Re-sync with the source (#459, Q6): this binding is what makes Resyncable true.
     this.ctx.registerNativeCap(
       resyncCapability,
@@ -79,8 +121,152 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
     this.ctx.registerNativeCap(deviceAdminLinkCapability, this.adminLinkProvider())
     this.brokerId = cfg.brokerId
     this.integrationId = cfg.integrationId
-    this.online = espLinkHub.link(this.brokerId) !== null
+    this.online = espLinkHub.link(this.brokerId) !== null && !this.absorbedGone()
     void this.updateSourceInfo({ id: this.brokerId, system: 'esphome' })
+    if (absorbed !== undefined) this.feed = this.driveControl(ctx, absorbed)
+  }
+
+  /** Give the board the caps, the state and the commands of the control it became. */
+  private driveControl(ctx: DeviceContext, control: EspControl): EspEntityFeed {
+    const feed = new EspEntityFeed({
+      ctx,
+      deviceId: this.id,
+      brokerId: this.brokerId,
+      ownedEntityIds: () => actuator.ownedEntityIds(),
+      applyState: (state) => actuator.applyState(state),
+      markOnline: () => this.markOnline(true),
+    })
+    const actuator = new EspActuatorBehavior(this, ctx, feed, control.child)
+    actuator.registerCaps()
+    feed.attach()
+    return feed
+  }
+
+  /** The board is connected and no longer lists the control it became. */
+  private absorbedGone(): boolean {
+    if (this.foldedKey === null) return false
+    const link = espLinkHub.link(this.brokerId)
+    if (link === null) return false
+    const entityId = this.absorbed?.child.entityId
+    return !link.entities().some((entity) => entity.id === entityId)
+  }
+
+  /** A board whose control is gone is not usable, however well its session does. */
+  override markOnline(online: boolean): void {
+    super.markOnline(online && !this.absorbedGone())
+  }
+
+  override async removeDevice(): Promise<void> {
+    this.disposed = true
+    this.feed?.detach()
+  }
+
+  /**
+   * The form this board takes by itself: its only control, when nothing else makes it more than that
+   * and moving it opens no way in. Once applied it is the stored one, frozen. A connected board must
+   * still agree with the stored controls; one that is away answers from them, so a boot without the
+   * board does not withdraw a fold the core has not applied yet.
+   */
+  override getContainerFold(): ContainerFoldDeclaration | null {
+    const stored = this.ctx.deviceMeta.fold
+    if (stored?.appliedAt !== undefined) {
+      return { type: stored.type, primaryChildKey: stored.primaryChildKey }
+    }
+    const parts = this.storedParts()
+    if (parts === null || parts.otherMainParts.length > 0) return null
+    const live = this.liveParts()
+    if (live !== null && !sameParts(parts, live)) return null
+    return automaticControlFold(parts.controls, ESP_CONTROLS)
+  }
+
+  /** The forms the operator may pick (planning#1462): one per control, connected or not. */
+  override getContainerForms(): readonly DeviceForm[] {
+    return controlForms(
+      this.storedParts()?.controls ?? [],
+      ESP_CONTROLS.typeOf,
+      (control) => control.name || control.key,
+    )
+  }
+
+  private storedParts(): EspBoardParts | null {
+    const { controls, otherMainParts } = this.config.values
+    return controls === undefined ? null : { controls, otherMainParts: otherMainParts ?? [] }
+  }
+
+  /** What the connected board is made of now, or null while it is away. */
+  private liveParts(): EspBoardParts | null {
+    const link = espLinkHub.link(this.brokerId)
+    if (link === null) return null
+    return readBoardParts({
+      link,
+      brokerId: this.brokerId,
+      irServices: espIrOverrides.get(this.id),
+      stored: this.storedParts()?.controls ?? [],
+      absorbedKey: this.foldedKey,
+    })
+  }
+
+  /**
+   * Store what the connected board is made of, only when it changed. The kernel asks a device for its
+   * forms when it registers, and this write rebuilds the device, so nothing may run after it.
+   */
+  private async storeParts(): Promise<void> {
+    if (this.disposed) return
+    const live = this.liveParts()
+    if (live === null) return
+    try {
+      const next = { ...live, controls: await this.withChildRoles(live.controls) }
+      const stored = this.storedParts()
+      const unchanged = stored === null ? next.controls.length === 0 : sameParts(stored, next)
+      if (this.disposed) return
+      if (unchanged) {
+        this.sayAbsorbedGone()
+        return
+      }
+      this.ctx.logger.info('esphome: the controls of the board changed', {
+        tags: { deviceId: this.id },
+        meta: {
+          brokerId: this.brokerId,
+          controls: next.controls.map((control) => control.key),
+          otherMainParts: next.otherMainParts,
+        },
+      })
+      await this.ctx.devices.applyDerivedSpec(this.id, { config: { ...next } })
+    } catch (err: unknown) {
+      this.ctx.logger.warn('esphome: the controls of the board were not stored', {
+        tags: { deviceId: this.id },
+        meta: { brokerId: this.brokerId, error: errMsg(err) },
+      })
+    }
+  }
+
+  /**
+   * The role the operator gave each control's child. It decides whether a cover may be taken by
+   * itself, so a read that fails stores nothing: the next connect asks again. The control the board
+   * became has no child, and keeps the role it was stored with.
+   */
+  private async withChildRoles(controls: readonly EspControl[]): Promise<readonly EspControl[]> {
+    const children = await this.ctx.devices.getChildren(this.id)
+    return Promise.all(
+      controls.map(async (control) => {
+        const child = children.find((c) => c.stableId === `${this.stableId}-${control.key}`)
+        if (child === undefined) return control
+        const meta = await this.ctx.api.deviceManager.loadMeta.query({ deviceId: child.id })
+        if (meta === null) return control
+        const role = espControlSchema.shape.role.safeParse(meta.role ?? undefined).data
+        const { role: _stored, ...rest } = control
+        return role === undefined ? rest : { ...rest, role }
+      }),
+    )
+  }
+
+  private sayAbsorbedGone(): void {
+    if (this.goneSaid || !this.absorbedGone()) return
+    this.goneSaid = true
+    this.ctx.logger.warn('esphome: the control this board became is gone; it stays unavailable', {
+      tags: { deviceId: this.id },
+      meta: { brokerId: this.brokerId, primaryChildKey: this.foldedKey },
+    })
   }
 
   /**
@@ -185,9 +371,12 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
   override async onActivate(): Promise<void> {
     this.registrationSettled = true
     void this.declareBoardIdentity()
-    if (!this.connectDuringRegistration) return
-    this.connectDuringRegistration = false
-    await this.reconcileBoard()
+    if (this.connectDuringRegistration) {
+      this.connectDuringRegistration = false
+      await this.reconcileBoard()
+      return
+    }
+    await this.enqueue(() => this.storeParts())
   }
 
   /** The board session connected. Deferred while registration is still spawning. */
@@ -217,7 +406,15 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
       this.connectDuringRegistration = true
       return Promise.resolve()
     }
-    const run = this.reconcileChain.then(() => this.reprobe())
+    return this.enqueue(async () => {
+      if (this.disposed) return
+      await this.reprobe()
+      await this.storeParts()
+    })
+  }
+
+  private enqueue(work: () => Promise<void>): Promise<void> {
+    const run = this.reconcileChain.then(work)
     this.reconcileChain = run.then(
       () => undefined,
       () => undefined,
@@ -250,7 +447,12 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
       })
       return []
     }
-    const entityChildren = planBoard(link.entities()).map((plan) => this.childSpec(plan))
+    const controls = new Map(
+      (this.liveParts()?.controls ?? []).map((control) => [control.child.entityId, control]),
+    )
+    const entityChildren = planBoard(link.entities())
+      .map((plan) => this.childSpec(plan, controls.get(plan.entity?.id)))
+      .filter((spec) => spec.stableIdSuffix !== this.foldedKey)
     const transmitters = planIrServices(link.listServices(), espIrOverrides.get(this.id)).map(
       (plan) => this.irChildSpec(plan),
     )
@@ -300,11 +502,12 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
     }
   }
 
-  private childSpec(plan: ChildPlan): AccessoryChildSpec {
-    const role = roleOf(plan.kind)
+  /** `control`: the record of a plan that is one of the board's controls; its key outlives a rename. */
+  private childSpec(plan: ChildPlan, control: EspControl | undefined): AccessoryChildSpec {
+    const role = control?.role ?? roleOf(plan.kind)
     const name = plan.name.length > 0 ? plan.name : this.name
     return {
-      stableIdSuffix: plan.key,
+      stableIdSuffix: control?.key ?? plan.key,
       meta: {
         type: deviceTypeOf(plan.kind),
         name,

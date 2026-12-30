@@ -92,6 +92,7 @@ function baseEntity(entity: Entity, id: string): Omit<EspEntity, 'type'> {
     supportsPosition: false,
     supportsStop: false,
     isStatusBinarySensor: false,
+    onSubDevice: (entity.deviceId ?? 0) !== 0,
     supportsBrightness: false,
     min: null,
     max: null,
@@ -164,6 +165,29 @@ export function toEspEntity(entity: Entity): EspEntity | null {
     default:
       return null
   }
+}
+
+/** Unmapped kinds that are a setting or a text: a board that has one is not more than its control. */
+const UNMAPPED_SETTINGS: ReadonlySet<Entity['type']> = new Set<Entity['type']>([
+  'text',
+  'date',
+  'time',
+  'datetime',
+  'update',
+])
+
+/** The kinds of the operator-facing entities this addon drops, settings aside. */
+export function unmappedControlsOf(entities: readonly Entity[]): readonly string[] {
+  const kinds = entities
+    .filter(
+      (entity) =>
+        toEspEntity(entity) === null &&
+        !UNMAPPED_SETTINGS.has(entity.type) &&
+        entity.disabledByDefault !== true &&
+        categoryOf(entity) === 'none',
+    )
+    .map((entity) => entity.type)
+  return [...new Set(kinds)]
 }
 
 /**
@@ -321,6 +345,7 @@ export function createStateMapper(
 class ClientLink implements EspLink {
   private readonly client: EspHomeClient
   private readonly boardEntities: readonly EspEntity[]
+  private readonly boardUnmapped: readonly string[]
   private readonly boardInfo: EspBoardInfo
   private readonly stateMapper: EspStateMapper
   private readonly stateHandlers = new Set<(state: EspState) => void>()
@@ -329,13 +354,17 @@ class ClientLink implements EspLink {
   private closed = false
   private closedByUs = false
 
-  constructor(client: EspHomeClient, encrypted: boolean, host: string, logger: IScopedLogger | null) {
+  constructor(
+    client: EspHomeClient,
+    encrypted: boolean,
+    host: string,
+    logger: IScopedLogger | null,
+  ) {
     this.client = client
     const discovered = client.entitiesByDevice(undefined)
     this.stateMapper = createStateMapper(discovered, logger)
-    this.boardEntities = discovered
-      .map(toEspEntity)
-      .filter((e): e is EspEntity => e !== null)
+    this.boardEntities = discovered.map(toEspEntity).filter((e): e is EspEntity => e !== null)
+    this.boardUnmapped = unmappedControlsOf(discovered)
     const info = client.deviceInfo()
     this.boardInfo = {
       name: info?.name ?? '',
@@ -363,6 +392,10 @@ class ClientLink implements EspLink {
 
   entities(): readonly EspEntity[] {
     return this.boardEntities
+  }
+
+  unmappedControls(): readonly string[] {
+    return this.boardUnmapped
   }
 
   snapshot(): readonly EspState[] {

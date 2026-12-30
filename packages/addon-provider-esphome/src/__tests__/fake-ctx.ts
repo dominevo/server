@@ -1,4 +1,5 @@
 import {
+  type ContainerFoldRecord,
   DeviceType,
   type DeviceContext,
   type IDeviceRuntimeState,
@@ -43,19 +44,28 @@ export interface FakeCtx {
  */
 export function makeCtx(
   persistedConfig: Record<string, unknown>,
-  options: { readonly type?: DeviceType; readonly logs?: LogLine[]; readonly api?: object } = {},
+  options: {
+    readonly type?: DeviceType
+    readonly logs?: LogLine[]
+    readonly api?: object
+    readonly fold?: ContainerFoldRecord
+    readonly stableId?: string
+    /** The device manager the container writes its derived config through (default: nothing happens). */
+    readonly devices?: object
+  } = {},
 ): FakeCtx {
   let runtimeStateRef: IDeviceRuntimeState | null = null
   const providers = new Map<string, unknown>()
   const capOptions = new Map<string, unknown>()
   const type = options.type ?? DeviceType.Container
+  const stableId = options.stableId ?? 'esp:test:7'
   const ctx = {
     id: 7,
-    stableId: 'esp:test:7',
+    stableId,
     parentDeviceId: null,
     deviceMeta: {
       id: 7,
-      stableId: 'esp:test:7',
+      stableId,
       addonId: 'provider-esphome',
       type,
       name: 'Test',
@@ -63,6 +73,7 @@ export function makeCtx(
       disabled: false,
       parentDeviceId: null,
       metadata: null,
+      ...(options.fold !== undefined ? { fold: options.fold } : {}),
     },
     persistedConfig,
     initialRuntimeState: {},
@@ -87,6 +98,10 @@ export function makeCtx(
     },
     logger: captureLogger(options.logs ?? []),
     api: options.api ?? {},
+    devices: options.devices ?? {
+      getChildren: async () => [],
+      applyDerivedSpec: async () => {},
+    },
   } as unknown as DeviceContext
   return { ctx, providers, capOptions }
 }

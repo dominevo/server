@@ -73,7 +73,7 @@ function binaryKind(deviceClass: string): ChildKind {
 }
 
 /** Operator-facing entities only: no firmware plumbing, nothing the board hides by default. */
-function isExposed(entity: EspEntity): boolean {
+export function isExposed(entity: EspEntity): boolean {
   if (entity.disabledByDefault) return false
   if (entity.category === 'diagnostic') return false
   if (entity.type === 'binary_sensor' && entity.isStatusBinarySensor) return false

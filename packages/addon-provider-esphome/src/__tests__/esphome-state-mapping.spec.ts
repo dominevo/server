@@ -2,7 +2,7 @@ import { DeviceType } from '@dominevo/types'
 import type { Entity, TelemetryEvent } from 'esphome-client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { EspActuatorDevice } from '../devices/esp-actuator-device.js'
-import { createStateMapper } from '../esphome-client-link.js'
+import { createStateMapper, toEspEntity, unmappedControlsOf } from '../esphome-client-link.js'
 import { espLinkHub } from '../esphome-link-hub.js'
 import { captureLogger, makeCtx, type LogLine } from './fake-ctx.js'
 import { FakeLink, entity } from './fake-link.js'
@@ -31,7 +31,11 @@ describe('state mapping by key', () => {
     }
     expect(mapper.map(sw)).toEqual({ type: 'switch', id: 'switch-doorbell_bussano', state: true })
     const bin: TelemetryEvent = { entity: 'Door', key: 12, type: 'binary_sensor', state: true }
-    expect(mapper.map(bin)).toEqual({ type: 'binary_sensor', id: 'binary_sensor-door', state: true })
+    expect(mapper.map(bin)).toEqual({
+      type: 'binary_sensor',
+      id: 'binary_sensor-door',
+      state: true,
+    })
     const cov: TelemetryEvent = { entity: 'Shutter', key: 13, type: 'cover', position: 0.5 }
     expect(mapper.map(cov)).toMatchObject({ type: 'cover', id: 'cover-shutter', position: 0.5 })
     const sen: TelemetryEvent = { entity: 'Temp', key: 14, type: 'sensor', state: 21.5 }
@@ -101,5 +105,28 @@ describe('a real-shaped state reaches the child device', () => {
     link.push({ type: 'switch', id: 'switch-other', state: false })
     const dropped = lines.filter((l) => l.message.includes('does not own'))
     expect(dropped).toHaveLength(1)
+  })
+})
+
+describe('what the adapter says about the entities it reads', () => {
+  it('names the kinds it cannot show, once each; settings and hidden entities are not among them', () => {
+    const listed: Entity[] = [
+      { type: 'switch', key: 1, name: 'Relay', objectId: 'relay' },
+      { type: 'climate', key: 2, name: 'Heat', objectId: 'heat' },
+      { type: 'climate', key: 3, name: 'Cool', objectId: 'cool' },
+      { type: 'lock', key: 4, name: 'Latch', objectId: 'latch' },
+      { type: 'text', key: 5, name: 'Label', objectId: 'label' },
+      { type: 'update', key: 6, name: 'Firmware', objectId: 'firmware' },
+      { type: 'siren', key: 7, name: 'Beeper', objectId: 'beeper', entityCategory: 1 },
+      { type: 'fan', key: 8, name: 'Fan', objectId: 'fan', disabledByDefault: true },
+    ]
+    expect(unmappedControlsOf(listed)).toEqual(['climate', 'lock'])
+  })
+
+  it('knows an entity of a sub-device; the board itself is device 0', () => {
+    const relay: Entity = { type: 'switch', key: 1, name: 'Relay', objectId: 'relay' }
+    expect(toEspEntity(relay)?.onSubDevice).toBe(false)
+    expect(toEspEntity({ ...relay, deviceId: 0 })?.onSubDevice).toBe(false)
+    expect(toEspEntity({ ...relay, deviceId: 5 })?.onSubDevice).toBe(true)
   })
 })

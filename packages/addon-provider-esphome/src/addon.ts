@@ -15,6 +15,7 @@ import {
   type ConfigUISchemaWithValues,
   type CreateDeviceOrigin,
   type CreateDeviceSpec,
+  type DeviceClassRow,
   type DeviceConstructor,
   type DeviceSummary,
   type DiscoveryCandidate,
@@ -74,6 +75,9 @@ import type { EspServiceArgValue, EspServiceInfo } from './esphome-link.js'
 export { espServiceActions as customActions } from './custom-actions.js'
 
 const DEFAULTS: EspAddonConfig = {}
+
+/** The shape `generateStableId` gives a board. */
+const BOARD_STABLE_ID = /^esp:[^:]+:board$/
 
 const execFileAsync = promisify(execFile)
 
@@ -147,6 +151,18 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
   protected readonly providerName = 'ESPHome'
   protected readonly deviceClasses: Partial<Record<DeviceType, DeviceConstructor<IDevice>>> = {
     [DeviceType.Container]: EspContainerDevice,
+  }
+
+  /**
+   * A board that became one of its controls is stored with that control's type, which is no key of
+   * {@link deviceClasses}: the default lookup would skip the row and the device would be gone at the
+   * next boot. Its stable id names it (planning#1462); a child has a suffix after `:board`.
+   */
+  protected override deviceClassForRow(
+    row: DeviceClassRow,
+  ): DeviceConstructor<IDevice> | undefined {
+    if (BOARD_STABLE_ID.test(row.stableId)) return EspContainerDevice
+    return super.deviceClassForRow(row)
   }
 
   private registry: EspBrokerRegistry | null = null

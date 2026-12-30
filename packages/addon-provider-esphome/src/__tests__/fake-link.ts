@@ -33,6 +33,7 @@ export function entity(partial: Partial<EspEntity> & Pick<EspEntity, 'id' | 'typ
     supportsPosition: false,
     supportsStop: false,
     isStatusBinarySensor: false,
+    onSubDevice: false,
     supportsBrightness: false,
     min: null,
     max: null,
@@ -51,6 +52,7 @@ export class FakeLink implements EspLink {
     args: Record<string, EspServiceArgValue>
   }[] = []
   services: readonly EspServiceInfo[] = []
+  unmapped: readonly string[] = []
   closed = false
   boardInfo: EspBoardInfo = BOARD_INFO
   private states: EspState[]
@@ -66,6 +68,9 @@ export class FakeLink implements EspLink {
 
   entities(): readonly EspEntity[] {
     return this.board
+  }
+  unmappedControls(): readonly string[] {
+    return this.unmapped
   }
   snapshot(): readonly EspState[] {
     return this.states

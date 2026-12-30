@@ -23,7 +23,8 @@ import {
 import { decodeBinary, decodeNumber, decodeText } from '../esphome-decode.js'
 import { takeReading } from '../esphome-reading.js'
 import type { EspState } from '../esphome-link.js'
-import { EspChildDevice, stampOnChange, type EspStateOrigin } from './esp-child-device.js'
+import { EspChildDevice } from './esp-child-device.js'
+import { stampOnChange, type EspStateOrigin } from './esp-entity-feed.js'
 
 type PowerField = keyof Pick<
   PowerMeterStatus,

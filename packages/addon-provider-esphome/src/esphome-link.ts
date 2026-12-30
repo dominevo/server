@@ -38,6 +38,8 @@ export interface EspEntity {
   readonly supportsStop: boolean
   /** A binary sensor the firmware itself reserves for the API connection status. */
   readonly isStatusBinarySensor: boolean
+  /** The board declares this entity on one of its sub-devices, not on itself. */
+  readonly onSubDevice: boolean
   /** Light only: the colour modes can dim. */
   readonly supportsBrightness: boolean
   /** Number only. */
@@ -229,6 +231,11 @@ export class EspServiceError extends Error {
 /** One live session with one board. */
 export interface EspLink {
   entities(): readonly EspEntity[]
+  /**
+   * The kinds of the entities this addon cannot show but that make the board more than its other
+   * controls (a climate, a lock, a camera). A board with one is never a single control.
+   */
+  unmappedControls(): readonly string[]
   /** The latest known state of every entity that has reported one. */
   snapshot(): readonly EspState[]
   info(): EspBoardInfo
