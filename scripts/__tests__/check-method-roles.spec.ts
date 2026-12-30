@@ -5,7 +5,11 @@
 import { describe, expect, it } from 'vitest'
 import type { MethodAccessRecord } from '../../packages/types/src/generated/method-access-map.js'
 import type { FeatureCatalogDeclaration } from '../../packages/types/src/generated/feature-catalog.js'
-import { type RoleGuardInput, roleViolations } from '../check-method-roles.ts'
+import {
+  adminAuthRoleViolations,
+  type RoleGuardInput,
+  roleViolations,
+} from '../check-method-roles.ts'
 import { extractCalls, refusedCalls } from '../check-viewer-calls-allowed.ts'
 
 describe('check-method-roles', () => {
@@ -64,6 +68,37 @@ describe('check-method-roles: features (planning#921)', () => {
   it("refuses a 'feature' role that carries no feature id", () => {
     const v = roleViolations(input({ 'faceGallery.a': rec({ featureId: null }) }, []))
     expect(v).toHaveLength(1)
+  })
+})
+
+describe('check-method-roles: admin-tier methods', () => {
+  const cap = (auth: 'admin' | 'protected', role?: 'baseline' | 'device' | 'admin') => [
+    {
+      name: 'demo-cap',
+      scope: 'system' as const,
+      methods: { run: { auth, ...(role === undefined ? {} : { role }) } },
+    },
+  ]
+
+  it('every admin method of every capability is an admin or feature method', () => {
+    expect(adminAuthRoleViolations()).toEqual([])
+  })
+
+  it.each(['baseline', 'device'] as const)('refuses an admin method labelled %s', (role) => {
+    const v = adminAuthRoleViolations(cap('admin', role), {})
+    expect(v.map((x) => x.path)).toEqual(['demoCap.run'])
+    expect(v[0]?.reason).toContain(role)
+  })
+
+  it('accepts an unlabelled admin method and a protected baseline one', () => {
+    expect(adminAuthRoleViolations(cap('admin'), {})).toEqual([])
+    expect(adminAuthRoleViolations(cap('protected', 'baseline'), {})).toEqual([])
+  })
+
+  it('accepts a listed exception, and refuses one that names nothing', () => {
+    expect(adminAuthRoleViolations(cap('admin', 'baseline'), { 'demoCap.run': 'why' })).toEqual([])
+    const v = adminAuthRoleViolations(cap('admin'), { 'demoCap.run': 'why' })
+    expect(v.map((x) => x.path)).toEqual(['demoCap.run'])
   })
 })
 

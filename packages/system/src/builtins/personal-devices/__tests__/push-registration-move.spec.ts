@@ -62,6 +62,7 @@ async function setup() {
     hubId: async () => 'hub',
     device: (id) => ({ deviceId: id, installationId: 'install-1', appVersion: '' }),
     ownerOf: async () => 'alice',
+    ownerIsAdmin: async () => false,
     emit: (change) => events.push(change),
     now: () => T0 + 10,
   })

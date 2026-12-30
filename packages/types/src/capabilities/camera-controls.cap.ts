@@ -240,7 +240,7 @@ export const cameraControlsCapability = {
     listFor: method(
       z.object({ deviceId: CameraIdSchema, userId: z.string().min(1) }),
       CameraControlsListForResultSchema,
-      { role: 'baseline', auth: 'admin', kind: 'query' },
+      { role: 'admin', auth: 'admin', kind: 'query' },
     ),
     /**
      * Whether the camera has any linked action or linked device for `list` to offer, before who

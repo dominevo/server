@@ -68,6 +68,7 @@ async function phones() {
         appVersion: '0.1.83',
       }),
       ownerOf: async () => 'alice',
+      ownerIsAdmin: async () => false,
       emit: () => undefined,
       now: () => clock.now,
     })

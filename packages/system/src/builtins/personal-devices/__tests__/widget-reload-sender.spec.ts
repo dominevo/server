@@ -39,6 +39,7 @@ async function setup(answer: { status: number; body?: unknown } = { status: 200 
     device: (id) =>
       id === DEVICE ? { deviceId: id, installationId: INSTALLATION, appVersion: '1' } : null,
     ownerOf: async () => 'alice',
+    ownerIsAdmin: async () => false,
     emit: () => undefined,
     now: () => 1_800_000_000_000,
   })

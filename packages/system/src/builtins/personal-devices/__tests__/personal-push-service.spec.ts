@@ -96,6 +96,7 @@ async function setup(
     }),
   }
   const owners = new Map<number, string | null>([[DEVICE, 'alice']])
+  const admins = new Set<string>(['root'])
   const devices = new Map<number, string>([[DEVICE, INSTALLATION]])
   const appVersions = new Map<number, string>([[DEVICE, '0.1.83']])
   const clock = { now: T0 }
@@ -124,6 +125,7 @@ async function setup(
         : { deviceId: id, installationId, appVersion: appVersions.get(id) ?? '' }
     },
     ownerOf: async (id) => owners.get(id) ?? null,
+    ownerIsAdmin: async (userId) => admins.has(userId),
     emit: (change) => events.push(change),
     now: () => clock.now,
   })
@@ -136,6 +138,7 @@ async function setup(
     relay,
     service,
     owners,
+    admins,
     appVersions,
     devices,
     clock,
@@ -1335,6 +1338,7 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
     expect(world.testMedia).toHaveBeenCalledWith({
       cameraDeviceId: CAMERA,
       kinds: ['image', 'video'],
+      audienceUserId: 'alice',
     })
   })
 
@@ -1432,6 +1436,67 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
     })
   })
 
+  const testWithImage = () =>
+    world.service.sendTest({
+      deviceId: DEVICE,
+      notification: TEXT,
+      mediaKinds: ['image'],
+      cameraDeviceId: CAMERA,
+    })
+
+  it('names no audience when the tested phone belongs to an administrator', async () => {
+    world.owners.set(DEVICE, 'root')
+    await testWithImage()
+    expect(world.testMedia).toHaveBeenCalledWith({ cameraDeviceId: CAMERA, kinds: ['image'] })
+  })
+
+  it('names the owner as audience when the owner role cannot be read', async () => {
+    world.owners.set(DEVICE, 'root')
+    vi.spyOn(world.admins, 'has').mockImplementation(() => {
+      throw new Error('users unreadable')
+    })
+    await testWithImage()
+    expect(world.testMedia).toHaveBeenCalledWith({
+      cameraDeviceId: CAMERA,
+      kinds: ['image'],
+      audienceUserId: 'root',
+    })
+  })
+
+  it('reports no-access on the admin test when the owner may not see the camera', async () => {
+    world.testMedia.mockResolvedValueOnce({
+      media: [{ kind: 'image', status: 'refused', reason: 'no-access' }],
+    })
+    const out = await testWithImage()
+    expect(out.media).toEqual([{ kind: 'image', status: 'refused', reason: 'no-access' }])
+    expect(sealed(0).att).toBeUndefined()
+  })
+
+  it.each([
+    ['an unowned phone', (w: World) => void w.owners.set(DEVICE, null)],
+    [
+      'an unreadable owner',
+      (w: World) =>
+        void vi.spyOn(w.owners, 'get').mockImplementationOnce(() => {
+          throw new Error('device unreadable')
+        }),
+    ],
+  ])('attaches no camera media for %s: the text alone goes out', async (_name, arrange) => {
+    arrange(world)
+    const out = await testWithImage()
+    expect(out).toEqual({
+      status: 'sent',
+      trimmed: false,
+      media: [{ kind: 'image', status: 'refused', reason: 'no-access' }],
+    })
+    expect(world.testMedia).not.toHaveBeenCalled()
+    expect(sealed(0).att).toBeUndefined()
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      'test push media withheld: the phone has no readable owner',
+      expect.objectContaining({ tags: { deviceId: DEVICE } }),
+    )
+  })
+
   it('still sends the text when every kind is refused, or the producer does not answer', async () => {
     world.testMedia.mockResolvedValueOnce({
       media: [{ kind: 'image', status: 'refused', reason: 'no-snapshot' }],
@@ -1509,6 +1574,7 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
   })
 
   it('says not-sent for a produced kind when the push itself did not go out', async () => {
+    world.owners.set(999, 'alice')
     const out = await world.service.sendTest({
       deviceId: 999,
       notification: TEXT,
@@ -1535,7 +1601,7 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
     expect(sealed(0).att).toEqual(['LIVE_GRANT:https://hub.test/live#g1'])
   })
 
-  it('names the owner as the audience on the self test, and nobody on the admin test', async () => {
+  it('names the owner as the audience on the self test and on the admin test', async () => {
     await world.service.sendSelfTest({
       caller: alice,
       deviceId: DEVICE,
@@ -1557,6 +1623,7 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
     expect(world.testMedia).toHaveBeenLastCalledWith({
       cameraDeviceId: CAMERA,
       kinds: ['image'],
+      audienceUserId: 'alice',
     })
   })
 

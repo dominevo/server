@@ -897,7 +897,7 @@ export const personalDeviceAppCapability = {
     getLiveProtocol: method(
       z.object({ deviceId: z.number().int().positive() }),
       z.object({ liveProtocol: z.enum(PERSONAL_DEVICE_LIVE_PROTOCOLS) }),
-      { role: 'baseline', auth: 'admin', kind: 'query' },
+      { role: 'admin', auth: 'admin', kind: 'query' },
     ),
     /**
      * Tell one phone's widgets to reload (planning#1443): a silent push of the `widgets` type to
@@ -908,7 +908,7 @@ export const personalDeviceAppCapability = {
     reloadWidgets: method(
       z.object({ deviceId: z.number().int().positive() }),
       PersonalDeviceReloadWidgetsResultSchema,
-      { role: 'baseline', auth: 'admin', kind: 'mutation', internal: true },
+      { role: 'admin', auth: 'admin', kind: 'mutation', internal: true },
     ),
     /** Stop pushing to this phone: revoke its relay device and forget the credential. */
     unregisterPush: method(PersonalDeviceRefSchema, PersonalDeviceUnregisterPushResultSchema, {
@@ -922,12 +922,14 @@ export const personalDeviceAppCapability = {
      * Admin only: seal and send one test notification to one phone's push registration.
      * With `mediaKinds`, the media of `cameraDeviceId` is taken now and attached as links;
      * the answer lists each kind in `media`. A gif or a video makes the call take 5 to 15 s.
+     * Camera media goes only to a phone whose owner may see that camera (`no-access`
+     * otherwise, and for a phone with no readable owner); an administrator's phone gets it.
      */
     sendTestPush: method(
       PersonalDeviceSendTestPushInputSchema,
       PersonalDeviceSendTestPushResultSchema,
       {
-        role: 'baseline',
+        role: 'admin',
         auth: 'admin',
         kind: 'mutation',
         access: 'create',

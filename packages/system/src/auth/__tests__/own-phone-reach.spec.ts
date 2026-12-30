@@ -77,7 +77,9 @@ const CAPS = ['personal-device-self', 'personal-device-app']
 const NAMING_METHODS = Object.entries(METHOD_ACCESS_MAP)
   .filter(([path, meta]) => CAPS.includes(meta.capName) && path in METHOD_DEVICE_SELECTORS)
   .map(([path]) => path)
-const PHONE_METHODS = NAMING_METHODS.filter((path) => !WALKIE_METHODS.has(path))
+const OWNER_METHODS = NAMING_METHODS.filter((path) => !WALKIE_METHODS.has(path))
+const PHONE_METHODS = OWNER_METHODS.filter((path) => METHOD_ACCESS_MAP[path]?.role !== 'admin')
+const OPERATOR_METHODS = OWNER_METHODS.filter((path) => METHOD_ACCESS_MAP[path]?.role === 'admin')
 
 describe('a camera-only person on their own phone', () => {
   it('covers the call, push and registration methods', () => {
@@ -95,6 +97,18 @@ describe('a camera-only person on their own phone', () => {
         'personalDeviceApp.sendSelfTestCall',
       ]),
     )
+  })
+
+  it('leaves the operator methods to an administrator, own phone or not', () => {
+    expect(OPERATOR_METHODS).toEqual(
+      expect.arrayContaining([
+        'personalDeviceApp.getLiveProtocol',
+        'personalDeviceApp.sendTestPush',
+      ]),
+    )
+    for (const path of OPERATOR_METHODS) {
+      expect(ask(path, { deviceId: OWN_PHONE }).ok, path).toBe(false)
+    }
   })
 
   it.each(PHONE_METHODS)('%s is allowed on the own phone', (path) => {
@@ -147,7 +161,6 @@ describe('the other devices an own-phone call names', () => {
     ['personalDeviceApp.sendSelfTestCall', (id) => ({ cameraId: id })],
     ['personalDeviceApp.sendSelfTestPush', (id) => ({ cameraDeviceId: id })],
     ['personalDeviceApp.sendSelfTestPush', (id) => ({ notification: { deviceId: id } })],
-    ['personalDeviceApp.sendTestPush', (id) => ({ cameraDeviceId: id })],
   ]
 
   it.each(NAMING)('%s keeps needing the grant for %o', (path, naming) => {

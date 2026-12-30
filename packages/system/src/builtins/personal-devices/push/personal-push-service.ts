@@ -93,6 +93,8 @@ export interface PersonalPushPorts {
   hubId(): Promise<string>
   device(deviceId: number): PushDeviceView | null
   ownerOf(deviceId: number): Promise<string | null>
+  /** Whether this user is an administrator. */
+  ownerIsAdmin(userId: string): Promise<boolean>
   emit(change: PushChange): void
   now(): number
   /** The neutral visible body in the hub's language, refreshed off the push path. Absent or failing: English. */
@@ -390,15 +392,56 @@ export class PersonalPushService {
    * Nothing in production calls this yet, on purpose: P2 ships the registration and the relay
    * client; routing a notification rule's output here is a later slice.
    */
-  /** The admin test push: one notification to one phone, answered as the cap's result. */
+  /**
+   * The admin test push: one notification to one phone, answered as the cap's result. Camera
+   * media is for the phone's owner, so it follows what that owner may see.
+   */
   async sendTest(
     input: PersonalDeviceSendTestPushInput,
   ): Promise<PersonalDeviceSendTestPushResult> {
-    return this.sendTestWithMedia(input.deviceId, input.notification, {
+    const ask = {
       deviceId: input.deviceId,
       kinds: input.mediaKinds ?? [],
       cameraDeviceId: input.cameraDeviceId ?? null,
-    })
+    }
+    const audience =
+      ask.kinds.length === 0 || ask.cameraDeviceId === null
+        ? {}
+        : await this.testMediaAudience(input.deviceId)
+    return this.sendTestWithMedia(input.deviceId, input.notification, { ...ask, ...audience })
+  }
+
+  /**
+   * Who the media of an admin test is checked against: the owner of the tested phone. No
+   * readable owner withholds it; an owner not known to be an administrator is named, so the
+   * notification centre applies its access check.
+   */
+  private async testMediaAudience(
+    deviceId: number,
+  ): Promise<Pick<TestPushMediaAsk, 'audienceUserId' | 'withheld'>> {
+    let owner: string | null = null
+    let error: string | undefined
+    try {
+      owner = await this.ports.ownerOf(deviceId)
+    } catch (err: unknown) {
+      error = errorText(err)
+    }
+    if (owner === null) {
+      this.ports.logger.warn('test push media withheld: the phone has no readable owner', {
+        tags: { deviceId },
+        meta: error === undefined ? {} : { error },
+      })
+      return { withheld: 'no-access' }
+    }
+    try {
+      if (await this.ports.ownerIsAdmin(owner)) return {}
+    } catch (err: unknown) {
+      this.ports.logger.warn('test push media: the owner role could not be read', {
+        tags: { deviceId },
+        meta: { error: errorText(err) },
+      })
+    }
+    return { audienceUserId: owner }
   }
 
   /**

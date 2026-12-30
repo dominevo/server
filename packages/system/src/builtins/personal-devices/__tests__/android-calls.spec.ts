@@ -85,6 +85,7 @@ async function world(answer: () => RelaySendOutcome = () => ({ kind: 'sent' })) 
     hubId: async () => HUB_ID,
     device: () => ({ deviceId: PHONE, installationId: 'install-1', appVersion: '1.0.0' }),
     ownerOf: async () => 'alice',
+    ownerIsAdmin: async () => false,
     emit: () => {},
     now: () => T0,
     credentials: { mint, revoke: async () => 0 },

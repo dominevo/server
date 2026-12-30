@@ -807,6 +807,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         return info?.ownerUserId ?? null
       },
+      ownerIsAdmin: async (userId) =>
+        (await this.ctx.api.userManagement.listUsers.query()).some(
+          (user) => user.id === userId && user.isAdmin,
+        ),
       emit: (change) => {
         this.ctx.eventBus.emit(
           createEvent(

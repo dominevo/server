@@ -11,6 +11,9 @@
  *     `device` or a declared feature, nothing else;
  *   - a credential / account / installation method a person could reach;
  *   - an actuation method (D403's list) a person could NOT reach;
+ *   - an `auth: 'admin'` method whose role is neither `admin` nor a feature:
+ *     the two declarations say different things about who calls it
+ *     (planning#1761), unless it is listed in `ADMIN_AUTH_ROLE_EXCEPTIONS`;
  *   - a cap-level `role: 'baseline'` or `'device'` — it would hand a person
  *     every method of the cap at once; those are decided method by method;
  *   - any change against `scripts/method-role-baseline.json` that was not
@@ -33,6 +36,8 @@ import {
   METHOD_ACCESS_MAP,
   type MethodAccessRecord,
   METHOD_ROLES,
+  type MethodRoleSource,
+  resolveMethodRole,
 } from '../packages/types/src/index.js'
 import { ACTUATION_CAPS } from './lib/actuation-caps.ts'
 
@@ -55,6 +60,54 @@ const ADMIN_ONLY: readonly RegExp[] = [
 export interface RoleViolation {
   readonly path: string
   readonly reason: string
+}
+
+/**
+ * `auth: 'admin'` methods that keep a role other than `admin` or a feature,
+ * path → why a person who is not an administrator has to reach it.
+ */
+const ADMIN_AUTH_ROLE_EXCEPTIONS: Readonly<Record<string, string>> = {}
+
+/** The part of a capability definition the admin-tier rule reads. */
+export interface AuthRoleCapability {
+  readonly name: string
+  readonly scope: MethodRoleSource['capScope']
+  readonly role?: MethodRoleSource['capRole']
+  readonly methods: Readonly<
+    Record<
+      string,
+      { readonly auth: MethodRoleSource['auth']; readonly role?: MethodRoleSource['methodRole'] }
+    >
+  >
+}
+
+/** Read from the definitions, not the method table: `internal` methods are judged too. */
+export function adminAuthRoleViolations(
+  capabilities: readonly AuthRoleCapability[] = ALL_CAPABILITY_DEFINITIONS,
+  exceptions: Readonly<Record<string, string>> = ADMIN_AUTH_ROLE_EXCEPTIONS,
+): RoleViolation[] {
+  const out: RoleViolation[] = []
+  const used = new Set<string>()
+  for (const cap of capabilities) {
+    const capPath = cap.name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())
+    for (const [name, method] of Object.entries(cap.methods)) {
+      if (method.auth !== 'admin' && method.auth !== 'superAdmin') continue
+      const { role } = resolveMethodRole({
+        methodRole: method.role,
+        capRole: cap.role,
+        auth: method.auth,
+        capScope: cap.scope,
+      })
+      if (role === 'admin' || role === 'feature') continue
+      const methodPath = `${capPath}.${name}`
+      if (methodPath in exceptions) used.add(methodPath)
+      else out.push({ path: methodPath, reason: `auth '${method.auth}' method labelled '${role}'` })
+    }
+  }
+  for (const path of Object.keys(exceptions)) {
+    if (!used.has(path)) out.push({ path, reason: 'listed as an exception, but needs none' })
+  }
+  return out
 }
 
 /** What the guard judges: the method table and the declared features. */
@@ -141,7 +194,7 @@ function readBaseline(): Record<string, string> {
 }
 
 function main(): void {
-  const violations = roleViolations()
+  const violations = [...roleViolations(), ...adminAuthRoleViolations()]
   if (violations.length > 0) {
     console.error(`✖ method roles: ${violations.length} violation(s)`)
     for (const v of violations) console.error(`  • ${v.path}: ${v.reason}`)

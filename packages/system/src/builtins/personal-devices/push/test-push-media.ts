@@ -31,8 +31,10 @@ export interface TestPushMediaAsk {
   readonly deviceId: number
   readonly kinds: readonly NcTestMediaKind[]
   readonly cameraDeviceId: number | null
-  /** The non-admin owner the media is for; absent on the admin test. */
+  /** The non-admin owner of the phone the media is for; absent when that owner is an administrator. */
   readonly audienceUserId?: string
+  /** Set when nothing may be asked of the producer: every kind is refused with this. */
+  readonly withheld?: 'no-access'
   /** Whose live view a `live` kind opens: the asking user, admin or not. */
   readonly liveUserId?: string
 }
@@ -84,9 +86,14 @@ export async function gatherTestMedia(
 ): Promise<GatheredTestMedia> {
   const kinds = [...new Set(input.kinds)]
   const { cameraDeviceId } = input
-  const answer = cameraDeviceId === null ? null : await ask(ports, input, kinds, cameraDeviceId)
+  const { withheld } = input
+  const answer =
+    cameraDeviceId === null || withheld !== undefined
+      ? null
+      : await ask(ports, input, kinds, cameraDeviceId)
   const gathered = kinds.map((kind): GatheredKind => {
     if (cameraDeviceId === null) return { kind, reason: 'camera-not-found' }
+    if (withheld !== undefined) return { kind, reason: withheld }
     const item = answer?.media.find((entry) => entry.kind === kind)
     if (item === undefined) return { kind, reason: 'producer-unavailable' }
     return item.status === 'produced' ? { kind, url: item.url } : { kind, reason: item.reason }
