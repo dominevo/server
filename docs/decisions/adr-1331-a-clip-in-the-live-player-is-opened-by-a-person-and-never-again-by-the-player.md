@@ -1,0 +1,76 @@
+---
+id: D1331
+title: A clip in the live player is opened by a person, and never again by the player
+status: accepted
+date: 2026-12-30
+supersedes:
+applies-to:
+  - packages/ui-library/src/media-player/view/**
+---
+
+## Context
+
+The hub plays a clip that a provider keeps, on the camera or on a home hub, on the live protocol (D1330). For
+the player it looks like a recording (D1329) with another start. Four things make it something else:
+
+- **To open one may wake a camera that sleeps on its battery**, and it takes up to 45 s. Everything the player
+  does to get a live picture back (another connection, another stream, a retry with a pause) would wake it again.
+- **Its positions are ms from its first picture**, not moments of the clock, and its length is not known at first.
+- **What it can do depends on where it comes from, and the hub says so only when it is asked.** There is no word
+  in `opened` or `clipInfo` for it, and the contract tells the page to offer everything.
+- **A streamed clip does a `resume` or a new speed at once, from the last picture it sent**, and keeps nothing before
+  the keyframe there. The way a recording goes on from the picture on the screen (`resume`, then `seek` back) is
+  refused: the `resume` threw away what the `seek` asks for.
+
+## Decision
+
+**An `open` of a clip goes to the hub for a command of the page, and for nothing else.** The clip has a stream of its
+own (`ViewClip`). Whatever ends it, the view says `over` once, with the reason and where it stood, and stays there. Per case:
+
+| What happens | What the player does |
+| --- | --- |
+| The connection is lost, the hub restarts, `source-lost`, `failed`, `closed`, the decoder breaks | over; `isFinal: false` |
+| Refused: `battery-asleep`, `busy`, `source-unavailable` … | over, with the hub's word |
+| `not-found`, or the right is withdrawn | over and final; the picture is taken away |
+| Nothing for 50 s while it opens (the hub gives up after 45 s) | over, `no-picture`; the clip is given back |
+| It should move and stands for 20 s (the hub gives up a silent source after 15 s) | over, `frozen` |
+| The page goes away before the hub was asked | over, `page-hidden`; the hub is not asked |
+| The page goes away and comes back | goes on if the connection lived, else over |
+| `reconnect`, "try now", a new address of the hub | the clip goes on as it is; nothing is opened |
+| The view is made anew for the same clip, or nobody asked for it (`isAsked: false`) | over, `not-asked` |
+| The last picture | `ended`; the stream stays open, and a clip that is a file can be played again on it |
+
+Two things do open again, because they cost the camera nothing, or the contract asks for it. A connection that was
+not heard for two seconds is asked for a sign of life *before* the `open`, and replaced when it is dead: nothing was asked yet.
+And after `codec-unasked` the device is asked, and the clip opened once more for each codec, only when the device can play it.
+
+**A clip is given back the moment it is left**, also while it opens: a stream that is closed late counts against the two of a
+connection. Leaving it always ends its stream, also for `goLive`: a new stream of the view's own camera follows, which may be
+another camera than that of the clip.
+
+**The two axes never meet.** `LiveSession.clip` has the commands of a clip and `onClip` its news, in ms from its first picture.
+`timeline` stays that of the camera: a position or `goLive` there leads out of the clip; `pause`, `resume`, `setRate` and `step` there
+are refused while a clip is shown.
+
+**A command that this clip cannot do is told, and what was shown goes on as if nothing had been asked**, paused or playing. A
+refused drag or step back is refused by the player itself from then on in this clip. The position is always sent *before* a `resume` or
+a speed. When the hub may refuse the way back, the `resume` waits for its answer.
+
+A quality chosen in a clip is kept for the camera; the clip is not asked for it, nor for the size of the view. Nobody talks in a
+clip. A clip of the provider `analytics` is a visit of the recorder and is refused with `is-a-recording`: it is played with `timeline`.
+
+## Consequences
+
+- After a short loss of the network the person has to press play again. The page has the position for it in `over`.
+- A page that opens a clip by itself (a link, an effect) wakes a camera: the player cannot know. It says so in `isAsked`.
+- A page learns that a clip cannot be dragged from the first drag. A word of the hub in `clipInfo` would spare that.
+- A way back out of a pause costs one more trip to the hub.
+- At a high speed the hub can be further ahead than the three seconds it keeps. A `resume` then goes on from there, and what
+  lies between is left out.
+
+## Enforcement
+
+The specs `clip-*.spec.ts` of the view, on `clip-hub.ts` and `clip-stream-model.ts`: a hub written after the real one, for both kinds of
+clip. `clip-never-again.spec.ts` counts the `open`s after each end; `clip-overtaken.spec.ts` runs every order of two and three
+commands that are sent before a picture comes. It is a copy: when `media-clips/streamed-clip.ts` or
+`recorded/clip-stream-feeder.ts` changes, nothing checks that the model follows. No spec plays the bytes of a real clip in a browser.

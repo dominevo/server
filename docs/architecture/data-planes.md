@@ -726,6 +726,14 @@ What a command does depends on where the clip comes from, and what it cannot do 
 - Log: `media stream shows a clip` and `media stream: a clip is refused`, once per stream, with the provider, the clip id
   and the time since the `open`; never the address of the clip. The feeder's own lines (`clip-stream:…`) carry `connectionId`.
 
+**The web player plays clips** (`packages/ui-library/src/media-player/view/view-clip.ts`,
+[D1331](../decisions/adr-1331-a-clip-in-the-live-player-is-opened-by-a-person-and-never-again-by-the-player.md)).
+A view starts in one with `start: { kind: 'clip', clipId, provider, camera, offsetMs }`, or goes there with `LiveSession.clip.open`;
+`onClip` tells its state, length, position, refusals and end. `timeline.goLive()` or a position on `timeline` leads out of it, and gives it
+back to the hub at once. The player sends the `open` of a clip only for the page: whatever ends one, it says `over` with the reason and
+the position, and opens nothing. It sends a position before a `resume` or a speed, because a streamed clip does those at once
+and keeps nothing before them. What a clip cannot do is told as `refused command-unsupported`, and the picture goes on.
+
 **Sound on the live protocol** (`stream-broker/camera-sound/`, `media-session/stream-sound.ts`). Always
 AAC, the same on both transports; `welcome.features` has the word `sound`.
 
