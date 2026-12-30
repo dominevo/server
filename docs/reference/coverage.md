@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**323 units · 12903 source files · 312 units claimed by at least one document (12862 files).**
+**323 units · 12916 source files · 312 units claimed by at least one document (12875 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -48,6 +48,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/types/src/automation` | 79 | `automations` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0954-actions-are-declared-list-entries-not-devices-one-actions-surface-over-action-source-providers.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md`, +27 more | 2026-12-28 |
 | `packages/types/src/composition` | 74 | `automations` | `architecture/device-model.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, +24 more | 2026-11-26 |
 | `packages/addon-pipeline` | 70 | `detection-execution`, `tooling` | `architecture/detection-execution.md`, `decisions/adr-0742-a-coreml-package-is-loaded-once-in-a-child-before-the-pool-loads-it-and-a-yolo26-coreml-export-is-static.md`, `decisions/adr-0823-onnx-webgpu-holds-one-inference-session-per-os-process.md`, +20 more | 2026-12-22 |
+| `packages/ui-library/src/media-player` | 70 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1323-the-live-players-sound-has-its-own-element-is-never-sought-and-never-stops-the-picture.md`, +5 more | 2026-12-29 |
 | `packages/types/src/notification` | 69 | `notification-center` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `design/2026-08-19-viewer-notification-rule-parity.md` _(covers)_, `architecture/notifications.md`, +46 more, 3 ADRs | 2026-12-27 |
 | `packages/addon-pipeline/src/pipeline-runner` | 68 | `pipeline-orchestration`, `zones` | `architecture/data-planes.md`, `architecture/detection-execution.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +46 more, 14 ADRs | 2026-12-22 |
 | `server/backend/src/auth` | 67 | `auth` | `architecture/authentication.md`, `decisions/adr-0858-the-native-app-signs-in-through-dedicated-hub-app-flows-never-the-admin-ui.md`, `decisions/adr-1276-a-relayed-request-from-an-unknown-proxy-is-never-the-home-network.md`, +32 more, 1 ADR | 2026-12-26 |
@@ -56,7 +57,6 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-training/src/page` | 60 | `cloud-training` | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0790-a-machine-proposed-retrain-box-is-a-draft-until-the-operator-confirms-it.md`, +3 more, 1 ADR | 2026-10-14 |
 | `packages/addon-pipeline/src/session-decode` | 58 | `decode-and-data-planes` | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +16 more, 4 ADRs | 2026-08-29 |
 | `packages/addon-provider-zigbee-z2m` | 58 | `device-providers` | `addons/addon-provider-zigbee-z2m.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-11-26 |
-| `packages/ui-library/src/media-player` | 57 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1323-the-live-players-sound-has-its-own-element-is-never-sought-and-never-stops-the-picture.md`, +4 more | 2026-12-29 |
 | `packages/addon-matter-broker` | 55 | `ecosystem-exports` | `addons/addon-matter-broker.md` _(covers)_, `decisions/adr-1012-a-broker-is-referenced-by-id-and-owns-nothing-of-its-users.md`, `decisions/adr-1013-one-instance-model.md`, +3 more | 2026-09-29 |
 | `packages/addon-provider-dreame` | 55 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0424-a-publisher-that-owns-a-feed-reports-its-death-a-dead-session-is-closed-never-re-published.md`, +5 more, 2 ADRs | 2026-11-26 |
 | `packages/addon-provider-hikvision` | 55 | `device-providers` | `addons/addon-provider-hikvision.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +14 more, 2 ADRs | 2026-11-26 |

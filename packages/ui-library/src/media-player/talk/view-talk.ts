@@ -29,7 +29,7 @@ export class ViewTalk implements TalkCommands {
   private talks: readonly OneTalk[] = []
   private state: TalkState = { state: 'idle' }
   private said: TalkNews | null = null
-  private letGoAt = -Infinity
+  private ownBusyUntil = -Infinity
   private before: Promise<boolean> = Promise.resolve(true)
   private hasBegun = false
   private isClosing = false
@@ -66,13 +66,13 @@ export class ViewTalk implements TalkCommands {
       openMicrophone,
       now,
       before: this.before,
-      letGoAt: () => this.letGoAt,
+      ownBusyUntil: () => this.ownBusyUntil,
       tell: (state) => this.is(state),
     })
     this.talks = [...this.talks, talk]
     this.before = talk.settled
     void talk.settled.then(() => {
-      if (talk.hadSession) this.letGoAt = now()
+      this.ownBusyUntil = Math.max(this.ownBusyUntil, talk.busyUntil)
       this.talks = this.talks.filter((other) => other !== talk)
     })
     this.is({ state: 'starting' })

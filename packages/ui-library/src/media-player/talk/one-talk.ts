@@ -26,7 +26,12 @@ import { VoiceWindow } from './voice-window'
 export const SESSION_MAX_MS = 20_000
 /** From `talk.start`, or `talk.stop`, to the word of the hub. */
 export const HUB_WORD_MAX_MS = 5_000
-/** A session is over 30 s after the last request. */
+/** So long the hub may hold the speaker for a request before it answers: three calls of 5 s to the camera. */
+export const HUB_OPENS_MAX_MS = 15_000
+/**
+ * From one request to the next. The hub ends a session 30 s after the last request came in, so one that
+ * took 15 s to open is renewed at once: with one that is lost (8 s) and the pause (4 s) the next goes at 27 s.
+ */
 export const RENEW_EVERY_MS = 15_000
 const RENEW_AGAIN_MS = 4_000
 const RENEW_MAX_MS = 8_000
@@ -61,8 +66,8 @@ export interface OneTalkInput {
   readonly openMicrophone: OpenMicrophone
   /** The talk before. `false`: the hub never said that it is over. */
   readonly before: Promise<boolean>
-  /** When a talk of this view was last let go of by the hub. */
-  readonly letGoAt: () => number
+  /** Until then a camera that is busy may be so because of an earlier talk of this view. */
+  readonly ownBusyUntil: () => number
   readonly now: () => number
   readonly tell: (state: TalkState) => void
 }
@@ -75,7 +80,9 @@ export class OneTalk {
   readonly settled: Promise<boolean>
   private settle: (isSure: boolean) => void = () => undefined
   /** The hub opened a session for it. */
-  hadSession = false
+  private hadSession = false
+  /** When the request went that has no answer. The hub may have it, and open a session for nobody. */
+  private unansweredSince: number | null = null
   private isSettled = false
   private phase: Phase = 'microphone'
   private readonly pressedAt: number
@@ -107,6 +114,12 @@ export class OneTalk {
 
   get isOver(): boolean {
     return this.phase === 'over'
+  }
+
+  /** Asked when it is settled: until when the hub may still call the camera busy because of it. */
+  get busyUntil(): number {
+    if (this.hadSession) return this.input.now() + LETS_GO_MAX_MS
+    return this.unansweredSince === null ? -Infinity : this.unansweredSince + HUB_OPENS_MAX_MS
   }
 
   /** Everything that needs the touch of the person happens in this call. */
@@ -167,13 +180,18 @@ export class OneTalk {
   }
 
   private async asksForSession(): Promise<void> {
-    const { camera, askForSession, now, letGoAt } = this.input
+    const { camera, askForSession, now, ownBusyUntil } = this.input
     const { signal } = this.gone
+    const sentAt = now()
+    this.unansweredSince = sentAt
     const answer = await asked(askForSession, { camera, sid: null, ms: SESSION_MAX_MS, signal })
+    if (answer.ok || answer.status !== null) this.unansweredSince = null
     this.hadSession = answer.ok
-    if (answer.ok) return this.isOver ? this.givesBack(answer.sid) : this.attaches(answer.sid)
+    if (answer.ok) {
+      return this.isOver ? this.givesBack(answer.sid) : this.attaches(answer.sid, sentAt)
+    }
     if (this.isOver) return this.settles(true)
-    if (isBusy(answer) && now() - letGoAt() < LETS_GO_MAX_MS) {
+    if (isBusy(answer) && now() < ownBusyUntil()) {
       return this.in(BUSY_AGAIN_MS, () => void this.asksForSession())
     }
     this.settles(true)
@@ -181,11 +199,11 @@ export class OneTalk {
     this.over({ state: 'refused', reason: refusalOf(answer), retryAfterS }, wordOf(answer))
   }
 
-  private attaches(talkSid: string): void {
+  private attaches(talkSid: string, sentAt: number): void {
     this.phase = 'asked'
     this.askedAt = this.input.now()
     this.stream.talk({ t: 'talk.start', talkSid })
-    this.renewsIn(RENEW_EVERY_MS, talkSid)
+    this.renewsAfter(sentAt, talkSid)
     this.in(HUB_WORD_MAX_MS, () => {
       this.over({ state: 'refused', reason: 'no-answer', retryAfterS: null }, 'talk.start')
     })
@@ -227,6 +245,7 @@ export class OneTalk {
     if (this.phase !== 'talking') return
     try {
       for (const { payload, beforeMs } of this.frames.take(samples, rate)) {
+        if (this.window.isUnheard(this.input.now())) return this.end('connection-lost', 'no ack')
         this.sends(payload, spokenAt - beforeMs)
       }
     } catch {
@@ -248,16 +267,21 @@ export class OneTalk {
     this.window.sent(seq, now)
   }
 
+  private renewsAfter(sentAt: number, sid: string): void {
+    this.renewsIn(Math.max(0, sentAt + RENEW_EVERY_MS - this.input.now()), sid)
+  }
+
   private renewsIn(ms: number, sid: string): void {
     this.renewTimer = setTimeout(() => void this.renews(sid), ms)
   }
 
   private async renews(sid: string): Promise<void> {
-    const { camera, askForSession } = this.input
+    const { camera, askForSession, now } = this.input
     const { signal } = this.released
+    const sentAt = now()
     const answer = await asked(askForSession, { camera, sid, ms: RENEW_MAX_MS, signal })
     if (this.isOver) return
-    if (answer.ok) return this.renewsIn(RENEW_EVERY_MS, sid)
+    if (answer.ok) return this.renewsAfter(sentAt, sid)
     if (isOver(answer)) {
       return this.end(isNoRight(answer) ? 'no-right' : 'session-lost', wordOf(answer))
     }

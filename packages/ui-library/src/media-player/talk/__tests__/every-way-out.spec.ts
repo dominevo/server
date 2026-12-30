@@ -1,6 +1,7 @@
 /**
  * However a talk ends, and whatever it was doing: the microphone is given back at once, the page is told one
- * end, nothing is left running here, and the speaker of the camera is free for the next one.
+ * end, nothing is left running here, and the speaker of the camera is given back: by the player, and not by the
+ * hub after its 5 s of silence, except where `lateFor` says that nobody can.
  *
  * Disarm (each was run): no `microphone.close()` in `over` -> every row; `givesBack` without its
  * `talk.stop` -> "released while the hub opens it"; `fits` not called by `shows` -> "another stream",
@@ -22,37 +23,61 @@ const PHASES = [
   ['talking', 3_500],
 ] as const
 
+type Phase = (typeof PHASES)[number][0]
+
 interface Way {
   readonly name: string
   readonly reason: TalkEnd
+  /** The phases in which the session comes to a stream that is gone, or does not take it any more. */
+  readonly lateFor: readonly Phase[]
   readonly go: (talk: TalkRig) => void | Promise<void>
 }
 
 const WAYS: readonly Way[] = [
-  { name: 'released', reason: 'released', go: ({ view }) => view.session.talk.stop() },
+  {
+    name: 'released',
+    reason: 'released',
+    lateFor: [],
+    go: ({ view }) => view.session.talk.stop(),
+  },
   {
     name: 'lost connection',
     reason: 'connection-lost',
+    // `talk.start` was still on its way.
+    lateFor: ['asking for the session', 'waiting for talk.started'],
     go: ({ view, hub }) => {
-      view.hub.last().drop(1006)
-      hub.ends(null)
+      const socket = view.hub.last()
+      socket.drop(1006)
+      hub.lost(socket)
     },
   },
-  { name: 'hidden page', reason: 'page-hidden', go: ({ view }) => view.session.hidden() },
+  {
+    name: 'hidden page',
+    reason: 'page-hidden',
+    lateFor: [],
+    go: ({ view }) => view.session.hidden(),
+  },
   {
     name: 'into a recording',
     reason: 'recording',
+    lateFor: ['asking for the session'],
     go: ({ view }) => view.session.timeline.seek(5),
   },
   {
     name: 'another stream',
     reason: 'stream-changed',
+    lateFor: ['asking for the session'],
     go: async ({ view }) => {
       view.session.setQuality('high')
       await view.drawn()
     },
   },
-  { name: 'view closed', reason: 'view-closed', go: ({ view }) => view.session.close() },
+  {
+    name: 'view closed',
+    reason: 'view-closed',
+    lateFor: ['asking for the session'],
+    go: ({ view }) => view.session.close(),
+  },
 ]
 
 const slow = async (): Promise<TalkRig> => {
@@ -61,8 +86,8 @@ const slow = async (): Promise<TalkRig> => {
   return shown(talk)
 }
 
-describe.each(WAYS)('$name', ({ reason, go }) => {
-  it.each(PHASES)('while %s', async (_phase, afterMs) => {
+describe.each(WAYS)('$name', ({ reason, lateFor, go }) => {
+  it.each(PHASES)('while %s', async (phase, afterMs) => {
     const talk = await slow()
     talk.view.session.talk.start()
     await flush(afterMs)
@@ -81,6 +106,12 @@ describe.each(WAYS)('$name', ({ reason, go }) => {
     expect(talk.microphone).toMatchObject({ opened: 1, closed: 1 })
     expect(talk.hub.session).toBeNull()
     expect(talk.hub.isSpeakerHeld).toBe(false)
+    const { endings } = talk.hub
+    if (phase === 'asking for the microphone') expect(endings).toEqual([])
+    else {
+      expect(endings).toHaveLength(1)
+      expect(endings[0] === 'silence').toBe(lateFor.includes(phase))
+    }
     const after = talk.view.hub.sockets.flatMap(({ voice }) => voice).length
     expect(after).toBe(spoken)
     talk.view.session.close()

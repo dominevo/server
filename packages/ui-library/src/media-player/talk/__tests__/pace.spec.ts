@@ -1,7 +1,7 @@
 /** When a word was said, and whether it may still go. */
 import { expect, it } from 'vitest'
 import { SpeechClock } from '../speech-clock'
-import { UNCONFIRMED_MAX_MS, VoiceWindow, WAITING_MAX_BYTES } from '../voice-window'
+import { UNCONFIRMED_MAX_MS, UNHEARD_MAX_MS, VoiceWindow, WAITING_MAX_BYTES } from '../voice-window'
 
 it('what was said while the page was busy is as old as it is', () => {
   const clock = new SpeechClock()
@@ -46,4 +46,14 @@ it('asks once a second whether a link that said nothing is back', () => {
   expect(sent).toBeGreaterThanOrEqual(26 + 7)
   window.confirmed(sent - 1)
   expect(window.mayGo(10_000, 0)).toBe(true)
+})
+
+it('a link is dead after so much voice without a word, not after so much time', () => {
+  const window = new VoiceWindow()
+  for (let now = 0; now <= UNHEARD_MAX_MS; now += 40) expect(window.isUnheard(now)).toBe(false)
+  expect(window.isUnheard(UNHEARD_MAX_MS + 40)).toBe(true)
+  window.confirmed(0)
+  // The page stood still, or nothing was said: the hub had nothing to confirm.
+  expect(window.isUnheard(60_000)).toBe(false)
+  expect(window.isUnheard(60_000)).toBe(false)
 })

@@ -734,12 +734,16 @@ The log says `media stream talk started` and `media stream talk refused`, and th
 press, `.stop()` on the release; `onTalk` tells whether a press would do something and how each talk ended.
 
 - **The page asks for the session** (`TalkOptions.askForSession`): only it knows the login. The player decides when, repeats it
-  every 15 s, and never asks for a new one by itself.
+  every 15 s, and never asks for a new one by itself. The 15 s count from when the request before was sent, as the hub's 30 s count from
+  when it came in: after a camera that took long to open, the first repetition goes at once.
 - **The microphone first, then the session.** Nobody's camera is held or woken while a person is being asked for the microphone.
 - **What was said before `talk.started` is not sent**, and a frame the line does not take in time is dropped, not queued:
   over 4 KB still in the browser, or the oldest unconfirmed frame older than a second.
 - **The microphone is given back in the same call** that ends the talk, whatever ended it: release, refusal, `talk.ended`, a lost
-  connection, a hidden page, a recording, another stream of the view (another quality), the end of the view.
+  connection, a hidden page (also while the picture goes on in picture in picture), a recording, another stream of the view (another
+  quality), the end of the view.
+- **A dead link** ends the talk with `connection-lost` after 5 s of voice without a `talk.ack` (`UNHEARD_MAX_MS`). On a slow link the
+  confirmations are late, but they come, and the talk goes on.
 - **Own microphone.** On a page that is not secure (plain `http` to an address of the LAN) a browser has none.
   A page inside an app hands in its own samples with `openMicrophone`.
 - **Hearing oneself.** The sound of the camera goes on. The browser's echo cancellation keeps it out of what is sent.

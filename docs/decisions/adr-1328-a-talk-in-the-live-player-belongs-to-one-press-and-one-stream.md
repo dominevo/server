@@ -28,7 +28,7 @@ Three simple ways are wrong:
 A talk is one press on one stream. Nothing but a press begins one: a lost session, a new stream and a reconnection end
 it, with a reason of a closed list. The microphone is opened in the press; the session is asked for when it is there. A session that
 came too late is given back on the stream (`talk.start`, then `talk.stop`), which reaches only a session that no other stream
-speaks for. The next press waits until the hub has ended the talk before. The microphone is given back in the call that ends the talk
+speaks for, and only on a stream that is live. The next press waits until the hub has ended the talk before. The microphone is given back in the call that ends the talk
 and waits for no answer.
 
 The capture worklet is loaded from a `data:` address: a library has no file on the page's server, and the web view of an
@@ -37,11 +37,14 @@ iPhone does not load one from a `blob:` address.
 ## Consequences
 
 - A change of quality while talking ends the talk with `stream-changed`. The page may keep the quality as it is while its button is held.
-- If the stream is gone when the session arrives, nobody can give it back: the camera's speaker is free after the hub's 5 s without a voice.
+- If the stream is gone, or shows a recording, when the session arrives, nobody gives it back: the camera's speaker is free after the
+  hub's 5 s without a voice.
+- A request that was sent and then given up may still hold the speaker, for the 15 s the hub can take to open. Until then `busy` may be our
+  own opening, and the next press asks again instead of being refused. If it is somebody else, the person is told that much later.
 - A page with a content policy needs `data:` in `script-src`, or its own `openMicrophone`.
 - What is said before `talk.started` is not heard. The page shows `starting` until then.
 
 ## Enforcement
 
-`packages/ui-library/src/media-player/talk/__tests__/every-way-out.spec.ts`: each way out in each phase, with the microphone and the
-speaker given back. `talk.spec.ts` for the order of the requests. The worklet in a real iPhone web view: nothing, by hand.
+`packages/ui-library/src/media-player/talk/__tests__/every-way-out.spec.ts`: each way out in each phase, with the microphone
+given back, and the speaker given back by the player and not by the hub's silence, except in the phases it names. `talk.spec.ts` for the order of the requests. The worklet in a real iPhone web view: nothing, by hand.

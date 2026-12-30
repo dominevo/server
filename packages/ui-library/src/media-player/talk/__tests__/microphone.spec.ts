@@ -154,6 +154,7 @@ it.each([
   ['NotAllowedError', 'microphone-denied'],
   ['NotFoundError', 'no-microphone'],
   ['NotReadableError', 'microphone-busy'],
+  ['AbortError', 'microphone-busy'],
   ['TypeError', 'microphone-failed'],
 ])('%s is %s', async (name, reason) => {
   openBrowserMicrophone(events)
@@ -168,10 +169,12 @@ it('a module that does not load gives the microphone back', async () => {
   openBrowserMicrophone(events)
   given.resolve()
   await settled()
-  loaded.reject(new Error('no'))
+  // What a browser says of a module; of a microphone it means that another application has it.
+  loaded.reject(new DOMException('Unable to load a worklet module.', 'AbortError'))
   await settled()
   expect(track.isStopped).toBe(true)
-  expect(events.failed).toHaveBeenCalledWith('microphone-failed', 'Error')
+  expect(events.failed).toHaveBeenCalledTimes(1)
+  expect(events.failed).toHaveBeenCalledWith('microphone-failed', 'AbortError')
 })
 
 it('tells when the system takes it away', async () => {

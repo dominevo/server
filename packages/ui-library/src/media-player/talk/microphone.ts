@@ -43,7 +43,8 @@ export const hasBrowserMicrophone = (): boolean =>
   typeof navigator.mediaDevices?.getUserMedia === 'function' &&
   typeof AudioWorkletNode !== 'undefined'
 
-const nameOf = (error: unknown): string | null => (error instanceof Error ? error.name : null)
+const nameOf = (error: unknown): string | null =>
+  error instanceof Error || error instanceof DOMException ? error.name : null
 
 function troubleOf(name: string | null): MicrophoneTrouble {
   switch (name) {
@@ -80,6 +81,8 @@ class BrowserMicrophone implements Microphone {
       this.context = context
       this.runs(context)
       const module = context.audioWorklet.addModule(CAPTURE_ADDRESS)
+      // Its `AbortError` is not the one of a microphone.
+      module.catch((error: unknown) => this.fails(error, 'microphone-failed'))
       const stream = navigator.mediaDevices.getUserMedia(ASKED).then((given) => this.holds(given))
       Promise.all([stream, module]).then(
         ([given]) => this.listens(context, given),
@@ -147,11 +150,10 @@ class BrowserMicrophone implements Microphone {
     if (context.state !== 'running') context.resume().catch(() => undefined)
   }
 
-  private fails(error: unknown): void {
+  private fails(error: unknown, trouble = troubleOf(nameOf(error))): void {
     if (this.isClosed) return
     this.close()
-    const name = nameOf(error)
-    this.events.failed(troubleOf(name), name)
+    this.events.failed(trouble, nameOf(error))
   }
 }
 

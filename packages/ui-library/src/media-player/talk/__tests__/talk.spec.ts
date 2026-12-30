@@ -2,7 +2,9 @@
  * Talking through a camera, on the stream of its live picture.
  *
  * Disarm (each was run): `before` not awaited -> "a press right after"; no busy retry -> "lets go";
- * `mayGo` always true -> "a link that stands"; the sample time left out of `sends` -> "says when".
+ * `mayGo` always true -> "a link that stands"; the sample time left out of `sends` -> "says when"; the first
+ * renewal timed from `talk.start` -> "took long to open"; `busyUntil` without `unansweredSince` -> "our own
+ * opening"; `isUnheard` not asked -> "the link is dead"; no look at `attempt` in `changed` -> "the page answers".
  */
 import type { MediaRefusalWord } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -166,6 +168,47 @@ describe('a talk', () => {
     expect(talk.last()?.state).toBe('talking')
   })
 
+  it('goes on when the camera took long to open and the first of them did not get through', async () => {
+    const talk = await shown(talkRig())
+    // The longest the hub takes; it counts from when it was asked.
+    talk.times.requestMs = 15_000
+    talk.view.session.talk.start()
+    await goes(talk, 200)
+    talk.times.requestMs = 50
+    talk.hub.answers.push('lost')
+    await goes(talk, 45_000)
+    expect(talk.last()?.state).toBe('talking')
+    expect(talk.hub.endings).toEqual([])
+  })
+
+  it('ends when nothing of the voice is confirmed for 5 s: the link is dead', async () => {
+    const talk = await talking(talkRig())
+    talk.hub.confirms = false
+    await goes(talk, 4_500)
+    expect(talk.last()?.state).toBe('talking')
+    await goes(talk, 1_000)
+    expect(talk.last()).toMatchObject({ state: 'ended', reason: 'connection-lost' })
+    expect(talk.microphone.isOpen).toBe(false)
+  })
+
+  it('also when the browser cannot get rid of it', async () => {
+    const talk = await talking(talkRig())
+    talk.hub.confirms = false
+    talk.view.hub.last().waitingBytes = 100_000
+    // The hub hears nothing and ends it too, but its word does not come through.
+    clearTimeout(talk.hub.session?.idle)
+    await goes(talk, 5_500)
+    expect(talk.last()).toMatchObject({ state: 'ended', reason: 'connection-lost' })
+  })
+
+  it('goes on over a link that is only slow', async () => {
+    const talk = await shown(talkRig())
+    talk.times.ackMs = 4_000
+    talk.view.session.talk.start()
+    await goes(talk, 25_000)
+    expect(talk.last()?.state).toBe('talking')
+  })
+
   it.each([
     [410, 'session-gone', 'session-lost'],
     [404, 'not-found', 'no-right'],
@@ -257,11 +300,10 @@ describe('no talk', () => {
 
   it('a hub that never answers the request, or talk.start', async () => {
     const talk = await shown(talkRig())
-    talk.times.requestMs = 60_000
+    talk.hub.answers.push('lost')
     talk.view.session.talk.start()
     await goes(talk, 20_100)
     expect(talk.last()).toMatchObject({ state: 'refused', reason: 'no-answer' })
-    talk.times.requestMs = 10
     talk.hub.isSilent = true
     talk.view.session.talk.start()
     await goes(talk, 6_000)
@@ -286,7 +328,8 @@ describe('one press after another', () => {
     await goes(talk, 2_000)
     expect(talk.last()?.state).toBe('talking')
     expect(talk.hub.session?.sid).toBe('sid-2')
-    expect(talk.hub.requests).toEqual([null, null])
+    // The camera has not let go of its speaker yet when the hub says that the talk is over.
+    expect(talk.hub.requests).toEqual([null, null, null])
   })
 
   it('while the camera lets go of its speaker after the talk before, busy is not the answer', async () => {
@@ -316,6 +359,44 @@ describe('one press after another', () => {
     expect(talk.last()).toMatchObject({ state: 'ended', reason: 'released' })
   })
 
+  it.each([
+    ['another stream', (talk: TalkRig) => talk.view.session.setQuality('high')],
+    ['a reconnection', (talk: TalkRig) => talk.view.session.reconnect()],
+  ] as const)('%s while the hub opens: busy is our own opening, and not the answer', async (_name, go) => {
+    const talk = await shown(talkRig())
+    talk.times.requestMs = 6_000
+    talk.view.session.talk.start()
+    await goes(talk, 1_000)
+    go(talk)
+    await talk.view.drawn()
+    expect(talk.news()).toContainEqual(
+      expect.objectContaining({ state: 'ended', reason: 'stream-changed' }),
+    )
+    talk.times.requestMs = 50
+    talk.view.session.talk.start()
+    await goes(talk, 4_000)
+    expect(talk.last()?.state).toBe('starting')
+    await goes(talk, 2_000)
+    expect(talk.last()?.state).toBe('talking')
+    // The one that was opened for the press before.
+    expect(talk.hub.session?.sid).toBe('sid-1')
+  })
+
+  it('... but no longer than the hub can take to open', async () => {
+    const talk = await shown(talkRig())
+    talk.times.requestMs = 60_000
+    talk.view.session.talk.start()
+    await goes(talk, 1_000)
+    talk.view.session.setQuality('high')
+    await talk.view.drawn()
+    talk.times.requestMs = 50
+    talk.view.session.talk.start()
+    await goes(talk, 13_000)
+    expect(talk.last()?.state).toBe('starting')
+    await goes(talk, 2_000)
+    expect(talk.last()).toMatchObject({ state: 'refused', reason: 'busy' })
+  })
+
   it('somebody else who talks is told at once', async () => {
     const talk = await shown(talkRig())
     talk.hub.isTakenByOther = true
@@ -337,5 +418,29 @@ describe('one press after another', () => {
     await goes(talk, 2_000)
     expect(talk.last()?.state).toBe('talking')
     expect(talk.microphone.opened - talk.microphone.closed).toBe(1)
+  })
+})
+
+describe('the page answers the end of a talk that another stream ended', () => {
+  const ends = async (go: (talk: TalkRig) => void): Promise<TalkRig> => {
+    const talk = await talking(talkRig())
+    talk.view.events.talk.mockImplementation(({ state }) => {
+      if (state === 'ended') go(talk)
+    })
+    talk.view.session.setQuality('high')
+    await talk.view.drawn()
+    await talk.view.drawn()
+    expect(talk.view.opens().length).toBeGreaterThan(1)
+    return talk
+  }
+
+  it('it closes the view: no stream stays open', async () => {
+    const talk = await ends(({ view }) => view.session.close())
+    expect(talk.view.openStreams()).toEqual([])
+  })
+
+  it('it asks for the picture again: one stream stays open', async () => {
+    const talk = await ends(({ view }) => view.session.reconnect())
+    expect(talk.view.openStreams()).toHaveLength(1)
   })
 })

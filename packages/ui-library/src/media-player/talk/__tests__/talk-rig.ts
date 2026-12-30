@@ -2,7 +2,9 @@
  * A view that talks, against a hub that keeps the rules of the real one: `media-session/stream-talks.ts`,
  * `talk/talk-sessions.ts` and `talk/talk-handler.ts` of the pipeline addon. One login has one session for
  * a camera; one stream is its voice; it ends with the stream, after 5 s without a voice, and 30 s after
- * its last request; the camera lets go of its speaker a moment after the end, and is busy until then.
+ * its last request came in; the camera lets go of its speaker a moment after the end. The speaker is held
+ * from the moment a request comes in, whoever still waits for its answer. What a stream is told is read in
+ * order. `endings` says how each session ended: `silence` is one that nobody gave back.
  */
 import type { HubMessage, MediaFeature, PageMessage } from '@dominevo/types/media-protocol'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
@@ -29,6 +31,8 @@ const BLOCK_MS = 10
 
 interface Session {
   readonly sid: string
+  /** When its last request came in. */
+  askedAt: number
   voice: { readonly socket: FakeSocket; readonly stream: number } | null
   idle: Timer
   renew: Timer | null
@@ -36,8 +40,11 @@ interface Session {
 
 export interface TalkTimes {
   microphoneMs: number
+  /** What the hub takes to answer a request. It has it at once. */
   requestMs: number
+  /** What a message of a stream takes to the hub. */
   startMs: number
+  ackMs: number
   /** From the end of a talk until the speaker is free. */
   letsGoMs: number
 }
@@ -52,8 +59,10 @@ const no = (status: number | null, reason: string | null): TalkSessionAnswer => 
 /** The talk plane and the streams, for one login and one camera. */
 export class TalkHub {
   readonly requests: (string | null)[] = []
-  /** The next answers, in place of the real ones. */
-  readonly answers: TalkSessionAnswer[] = []
+  /** The next answers, in place of the real ones. `lost`: the request never comes in. */
+  readonly answers: (TalkSessionAnswer | 'lost')[] = []
+  /** How each session ended. `gone`: its stream was closed, or lost. */
+  readonly endings: (Ended | 'gone')[] = []
   session: Session | null = null
   isSpeakerHeld = false
   isTakenByOther = false
@@ -62,52 +71,83 @@ export class TalkHub {
   isSilent = false
   confirms = true
   private count = 0
+  private readonly recordings = new WeakMap<FakeSocket, Set<number>>()
 
   constructor(private readonly times: TalkTimes) {}
 
   readonly ask: AskForTalkSession = ({ sid }) => {
     this.requests.push(sid)
+    const scripted = this.answers.shift()
+    if (scripted === 'lost') return new Promise(() => undefined)
+    const answer = scripted === undefined ? this.judges(sid) : (): TalkSessionAnswer => scripted
     return new Promise((resolve) => {
-      setTimeout(() => resolve(this.answers.shift() ?? this.opens(sid)), this.times.requestMs)
+      setTimeout(() => resolve(answer()), this.times.requestMs)
     })
   }
 
-  private opens(sid: string | null): TalkSessionAnswer {
+  /** The request comes in. @returns what it is answered with, when the camera is ready. */
+  private judges(sid: string | null): () => TalkSessionAnswer {
     const { session } = this
+    const askedAt = Date.now()
     if (session !== null && (sid === null || sid === session.sid)) {
+      session.askedAt = askedAt
       if (session.voice !== null) this.renews(session)
-      return { ok: true, sid: session.sid }
+      return () => ({ ok: true, sid: session.sid })
     }
-    if (sid !== null) return no(410, 'session-gone')
-    if (this.isSpeakerHeld || this.isTakenByOther) return no(409, 'busy')
+    if (sid !== null) return () => no(410, 'session-gone')
+    if (this.isSpeakerHeld || this.isTakenByOther) return () => no(409, 'busy')
     this.isSpeakerHeld = true
+    return () => this.opens(askedAt)
+  }
+
+  private opens(askedAt: number): TalkSessionAnswer {
     this.count += 1
-    const made = `sid-${String(this.count)}`
-    this.session = { sid: made, voice: null, idle: this.idles(), renew: null }
-    return { ok: true, sid: made }
+    const sid = `sid-${String(this.count)}`
+    this.session = { sid, askedAt, voice: null, idle: this.idles(), renew: null }
+    return { ok: true, sid }
   }
 
   command(message: PageMessage, socket: FakeSocket): void {
-    if (message.t === 'talk.start') {
-      const { stream, talkSid } = message
-      setTimeout(() => this.starts(socket, stream, talkSid), this.times.startMs)
+    setTimeout(() => {
+      if (socket.closedWith === null) this.reads(message, socket)
+    }, this.times.startMs)
+  }
+
+  private reads(message: PageMessage, socket: FakeSocket): void {
+    const recordings = this.recordings.get(socket) ?? new Set<number>()
+    this.recordings.set(socket, recordings)
+    switch (message.t) {
+      case 'talk.start':
+        return this.starts(socket, message.stream, message.talkSid)
+      case 'talk.stop':
+        return this.endsOf(socket, message.stream, 'stopped')
+      case 'seek':
+        recordings.add(message.stream)
+        return this.endsOf(socket, message.stream, 'stopped')
+      case 'goLive':
+        return void recordings.delete(message.stream)
+      case 'close':
+        return this.endsOf(socket, message.stream, null)
     }
-    // In order: what was sent after `talk.start` is read after it.
-    if (message.t === 'talk.stop') {
-      const { stream } = message
-      setTimeout(() => {
-        if (this.session?.voice?.stream === stream) this.ends('stopped')
-      }, this.times.startMs)
-    }
-    if (message.t === 'close' && this.session?.voice?.stream === message.stream) this.ends(null)
+  }
+
+  /** The hub notices that the connection is gone. */
+  lost(socket: FakeSocket): void {
+    if (this.session?.voice?.socket === socket) this.ends(null)
+  }
+
+  private endsOf(socket: FakeSocket, stream: number, reason: Ended | null): void {
+    const voice = this.session?.voice
+    if (voice?.socket === socket && voice.stream === stream) this.ends(reason)
   }
 
   private starts(socket: FakeSocket, stream: number, talkSid: string): void {
-    if (this.isSilent || socket.said('close').some((closed) => closed.stream === stream)) return
+    if (this.isSilent) return
     const { session } = this
     const refuse = (reason: NonNullable<TalkHub['refuses']>): void =>
       socket.say({ t: 'talk.refused', stream, reason })
     if (this.refuses !== null) return refuse(this.refuses)
+    if (this.recordings.get(socket)?.has(stream) === true) return refuse('command-unsupported')
     if (session?.sid !== talkSid) return refuse('session-gone')
     if (session.voice !== null) return refuse('busy')
     session.voice = { socket, stream }
@@ -116,7 +156,10 @@ export class TalkHub {
       if (this.session?.voice?.socket !== socket) return
       clearTimeout(this.session.idle)
       this.session.idle = this.idles()
-      if (this.confirms) socket.say({ t: 'talk.ack', stream, seq })
+      if (!this.confirms) return
+      const confirm = (): void => socket.say({ t: 'talk.ack', stream, seq })
+      if (this.times.ackMs === 0) confirm()
+      else setTimeout(confirm, this.times.ackMs)
     }
     socket.say({ t: 'talk.started', stream })
   }
@@ -126,6 +169,7 @@ export class TalkHub {
     const { session } = this
     if (session === null) return
     this.session = null
+    this.endings.push(reason ?? 'gone')
     clearTimeout(session.idle)
     if (session.renew !== null) clearTimeout(session.renew)
     setTimeout(() => {
@@ -142,7 +186,8 @@ export class TalkHub {
 
   private renews(session: Session): void {
     if (session.renew !== null) clearTimeout(session.renew)
-    session.renew = setTimeout(() => this.ends('session-gone'), RENEW_WITHIN_MS)
+    const left = Math.max(0, session.askedAt + RENEW_WITHIN_MS - Date.now())
+    session.renew = setTimeout(() => this.ends('session-gone'), left)
   }
 }
 
@@ -205,7 +250,7 @@ export interface TalkRig {
 const FEATURES: readonly MediaFeature[] = ['auto', 'sound', 'recorded', 'talk']
 
 export function talkRig(options: RigOptions & { readonly canTalk?: boolean } = {}): TalkRig {
-  const times: TalkTimes = { microphoneMs: 100, requestMs: 50, startMs: 20, letsGoMs: 0 }
+  const times: TalkTimes = { microphoneMs: 100, requestMs: 50, startMs: 20, ackMs: 0, letsGoMs: 0 }
   const hub = new TalkHub(times)
   const microphone = new FakeMicrophone(times)
   const { canTalk = true } = options

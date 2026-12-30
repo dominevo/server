@@ -157,6 +157,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
     sessionRef.current = session
     latest.current.onSession?.(session)
     const onVisibility = (): void => {
+      if (document.hidden) session.pageHidden()
       if (!document.hidden) session.visible()
       else if (!isWatchedOutside(video)) session.hidden()
     }

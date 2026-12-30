@@ -257,9 +257,8 @@ export class LiveSession {
   private fitsView(): void {
     // Whatever is on its way is looked at when it is shown.
     if (this.isOver || this.main?.isShown !== true || this.next !== null) return
-    const { wanted } = this
-    if (this.plan.isAsking || !wanted.isOfOldSize(this.main)) return
-    wanted.leastMs = 0
+    if (this.plan.isAsking || !this.wanted.isOfOldSize(this.main)) return
+    this.wanted.leastMs = 0
     this.askForChoice()
   }
 
@@ -290,6 +289,11 @@ export class LiveSession {
     this.trouble.startOver()
     this.input.link.tryNow()
     if (this.plan.isAsking && this.main === null) void this.attach()
+  }
+
+  /** Nobody is at the page, though its picture may be watched outside of it: the microphone goes. */
+  pageHidden(): void {
+    this.voice.hidden()
   }
 
   hidden(): void {
@@ -590,8 +594,11 @@ export class LiveSession {
 
   /** The other stream is on the screen: the one before it goes at once. */
   private changed(stream: ViewStream, cause: ChangeCause): void {
+    const { attempt } = this
     this.next = null
     this.closeMain()
+    // The page heard that its talk is over, and may have closed the view or begun it anew.
+    if (attempt !== this.attempt) return stream.close()
     this.shows(stream)
     this.time.goesOnWith(stream)
     this.profile = stream.profile
