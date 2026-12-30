@@ -34,7 +34,9 @@ export function CameraTile({ data, onLongPress }: CameraTileProps): ReactElement
   const blind = isBlind(data)
   const word = blind ? data.line : data.stateWords[state]
   const label = labelOf(data.name, word, data.statusWord)
-  const play = !blind && data.live !== 'never' ? () => setPlaying(true) : undefined
+  // A tap may wake a camera: not from who may only look.
+  const tappable = !blind && data.live !== 'never' && data.readOnly !== true
+  const play = tappable ? () => setPlaying(true) : undefined
   return (
     <TileBox size={data.size}>
       {blind ? null : (

@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Dashboards look and behave as before; preparation for showing them natively in the phone app.
-- Administrators get a second, beta Dashboard app drawn by the phone itself: it shows the pages of a dashboard on top, opens your other dashboards from the current name, and lists widget names; widgets are not drawn yet (needs a viewer with host API 37).
+- Administrators get a second, beta Dashboard app drawn by the phone itself: it shows your dashboards with live tiles, to look at only for now; weather, calendar and other widgets without a tile open on the web page (needs a viewer with host API 37).
 
 ## [0.1.221] - 2026-12-30
 

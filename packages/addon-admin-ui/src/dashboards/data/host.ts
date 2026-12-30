@@ -81,3 +81,9 @@ export function useHubConnected(): boolean {
   const { subscribe, isConnected } = useDashboardHost().connection
   return useSyncExternalStore(subscribe, isConnected, isConnected)
 }
+
+/** Whether the person is looking: no read is repeated while they are not. */
+export function useHostSeen(): boolean {
+  const { subscribe, isSeen } = useDashboardHost().attention
+  return useSyncExternalStore(subscribe, isSeen, isSeen)
+}

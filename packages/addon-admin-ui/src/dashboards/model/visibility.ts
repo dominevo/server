@@ -20,7 +20,8 @@ export type HiddenBecause = 'screen' | 'people' | 'condition' | 'empty'
 
 export interface Looker {
   readonly breakpoint: DashboardBreakpoint
-  readonly callerId: string
+  /** Absent where the app is not told who is looking: a rule about people then hides nothing. */
+  readonly callerId: string | undefined
   /** What the hub said of the condition of a widget; nothing said yet shows it. */
   readonly verdictOf: (widgetId: string) => DashboardVerdict | undefined
   /** An automatic list that found nothing, and everything it looked at answered. */
@@ -34,8 +35,8 @@ export const hasRule = ({ visible }: DashboardWidget): boolean =>
 const hidesWhenEmpty = (widget: DashboardWidget): boolean =>
   autoWidgetOf(widget) === 'auto-list' && widget.config['empty'] === 'hide'
 
-function isForThem({ visible }: DashboardWidget, callerId: string): boolean {
-  if (visible?.people === undefined) return true
+function isForThem({ visible }: DashboardWidget, callerId: string | undefined): boolean {
+  if (visible?.people === undefined || callerId === undefined) return true
   const { mode, userIds } = visible.people
   return userIds.includes(callerId) === (mode === 'only')
 }

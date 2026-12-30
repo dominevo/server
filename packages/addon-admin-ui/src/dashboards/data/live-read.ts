@@ -81,16 +81,16 @@ export function useLiveRead(options: LiveReadOptions): LiveRead {
   }, [])
 
   const connected = useHubConnected()
-  const wasConnected = useRef(connected)
-  useEffect(() => {
-    // What changed while the hub was away told nobody.
-    if (connected && !wasConnected.current) reload()
-    wasConnected.current = connected
-  }, [connected, reload])
-
   const reloadIfSeen = useCallback(() => {
     if (attention.isSeen()) reload()
   }, [reload, attention])
+  const wasConnected = useRef(connected)
+  useEffect(() => {
+    // What changed while the hub was away told nobody. A hidden page reads when it is seen again.
+    if (connected && !wasConnected.current) reloadIfSeen()
+    wasConnected.current = connected
+  }, [connected, reloadIfSeen])
+
   const reloadSoon = useOnceLater(reloadIfSeen, () =>
     Math.max(EVENT_WINDOW_MS, Math.max(dataUpdatedAt, lastAsked.current) + apartMs - Date.now()),
   )

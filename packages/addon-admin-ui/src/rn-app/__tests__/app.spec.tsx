@@ -66,7 +66,6 @@ describe('the dashboards app', () => {
     expect(tab('Home').getAttribute('aria-selected')).toBe('true')
     expect(screen.getByText('Oven')).toBeTruthy()
     expect(screen.getByText('Kitchen camera')).toBeTruthy()
-    expect(screen.getByText(TEXT['dashboardsApp.notDrawn'])).toBeTruthy()
   })
 
   it('opens the sheet of the dashboards from the current name, and another from it', async () => {
@@ -194,11 +193,13 @@ describe('the dashboards app', () => {
     await screen.findByText(TEXT['dashboardsApp.tooOld.title'])
   })
 
-  it('says a hub that lacks the tiles could not give the names', async () => {
+  it('says on each tile that a hub lacks the tiles', async () => {
     serveDashboards(() => HELD)
     host.answers.delete('deviceTiles.getTiles')
     open()
-    await screen.findByText(TEXT['dashboardsApp.namesFailed'])
+    expect((await screen.findAllByText(TEXT['dashboardsApp.tile.unread'])).length).toBeGreaterThan(
+      0,
+    )
   })
 
   it('says an answer that does not parse could not be read, and offers to try again', async () => {

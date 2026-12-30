@@ -2205,8 +2205,14 @@ viewer shell (`native-apps.md`), host API 37, built into `dist/rn-app`. It is a 
 `dashboards-native`, for administrators only, offered only while the bundle is built; the web app is
 unchanged. It reads the hub and writes nothing. The line on top holds the pages of the open dashboard (of a
 dashboard with one page, its own name), and the current name opens the sheet of the person's dashboards;
-dashboard and page are remembered per person (`useKitPlace`). Of a page it shows the names of the
-widgets, with no widget drawn yet.
+dashboard and page are remembered per person (`useKitPlace`). A page is drawn with the tiles (below), on
+the layout of the screen's width, sections and visibility rules included (`page/`). A rule about who is
+looking hides nothing: the app is not told who that is. `map/` turns a widget and its device's tile into
+a tile's plain data, one file per kind, with no React; a widget that is of no device, the lights of a
+room apart, is a tile with its name that opens on the web page. A size a tile has no drawing for takes
+the nearest smaller one in the same cells. Until the app sends commands every tile is "look only", set by
+`look-only.ts`, and no callback is handed to a tile. A device change is read at once, the rest at the
+data layer's intervals, and nothing while the app is not looked at.
 **The tiles of the app** are `src/rn-app/tiles/`, drawn from plain data: words already translated, values
 already read, the hub's icon key, the size in grid cells. A tile holds no device and calls nothing of the
 hub; what a person does comes back as a callback, so something that is not the app's code can describe the

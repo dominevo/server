@@ -30,6 +30,12 @@ interface BlindsTileProps {
   readonly onOpen?: (id: string) => void
 }
 
+/** Under a picture: which blind it is; where there is one, the title says that, so where it stands. */
+function under(data: BlindsTileData, blind: BlindData): string {
+  if (data.blinds.length > 1) return blind.name
+  return isBlind(data) ? '' : blind.line
+}
+
 export function BlindsTile({ data, onOpen }: BlindsTileProps): ReactElement {
   const { colors, spacing, typography } = useTileLook()
   return (
@@ -57,7 +63,7 @@ export function BlindsTile({ data, onOpen }: BlindsTileProps): ReactElement {
                 numberOfLines={1}
                 style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}
               >
-                {blind.name}
+                {under(data, blind)}
               </Text>
             </Pressable>
           ))}

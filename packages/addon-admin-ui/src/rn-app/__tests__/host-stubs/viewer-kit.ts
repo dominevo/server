@@ -26,6 +26,8 @@ interface FakeHost {
   /** Person to place name to value: kept as the viewer keeps it, per person. */
   places: Map<string, Map<string, unknown>>
   warnings: string[]
+  /** Who is told when devices change: the app registers, a spec fires. */
+  deviceListeners: Set<(ids: readonly number[]) => void>
 }
 
 const fresh = (): FakeHost => ({
@@ -37,6 +39,7 @@ const fresh = (): FakeHost => ({
   calls: [],
   places: new Map(),
   warnings: [],
+  deviceListeners: new Set(),
 })
 
 export let host: FakeHost = fresh()
@@ -86,7 +89,23 @@ export const useKitFrameActive = (): boolean => {
   useHostState()
   return host.frameActive
 }
-export const useKitDeviceChanges = (): void => {}
+export function useKitDeviceChanges(
+  ids: readonly number[],
+  changed: (ids: readonly number[]) => void,
+): void {
+  const key = ids.join(',')
+  useEffect(() => {
+    const listen = (which: readonly number[]): void => {
+      if (which.some((id) => key.split(',').includes(String(id)))) changed(which)
+    }
+    host.deviceListeners.add(listen)
+    return () => void host.deviceListeners.delete(listen)
+  }, [key, changed])
+}
+
+export function fireDeviceChange(...ids: number[]): void {
+  for (const listener of host.deviceListeners) listener(ids)
+}
 export const useKitLanguage = () => ({ preference: host.language, resolved: host.language })
 
 export function useKitCatalog(catalogs: Record<string, Record<string, string>>) {

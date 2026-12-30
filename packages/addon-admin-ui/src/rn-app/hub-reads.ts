@@ -107,9 +107,16 @@ export function createHubReads(client: KitCapClient): DashboardHubReads {
 }
 
 /** The dashboards themselves. The app writes none yet. */
-export function createDashboardReads(client: KitCapClient): Pick<DashboardsPort, 'list' | 'get'> {
-  const { list, get } = dashboardsCapability.methods
+export function createDashboardReads(
+  client: KitCapClient,
+): Pick<DashboardsPort, 'list' | 'get' | 'judgeConditions'> {
+  const { list, get, judgeConditions } = dashboardsCapability.methods
+  const judged = read(client, 'dashboards', 'judgeConditions', judgeConditions.output)
   const listed = read(client, 'dashboards', 'list', list.output)
   const one = read(client, 'dashboards', 'get', get.output)
-  return { list: () => listed.query({}), get: (id) => one.query({ id }) }
+  return {
+    list: () => listed.query({}),
+    get: (id) => one.query({ id }),
+    judgeConditions: (conditions) => judged.query({ conditions }),
+  }
 }

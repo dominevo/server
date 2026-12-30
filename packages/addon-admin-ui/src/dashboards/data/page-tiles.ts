@@ -6,7 +6,7 @@
 import type { DeviceTile } from '@dominevo/types'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
-import { useDashboardHost } from './host'
+import { useDashboardHost, useHostSeen } from './host'
 import { useLiveRead, useOnceLater } from './live-read'
 import { SAFETY_READ_MS } from './safety-read'
 
@@ -95,6 +95,7 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
   const { useHub, language: locale } = useDashboardHost()
   const client = useHub()
   const queries = useQueryClient()
+  const seen = useHostSeen()
   const idsKey = [...new Set(deviceIds)].sort((a, b) => a - b).join(',')
   const ids = useMemo(() => (idsKey === '' ? [] : idsKey.split(',').map(Number)), [idsKey])
   const queryKey = useMemo(
@@ -106,7 +107,7 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
     queryKey,
     enabled: ids.length > 0,
     networkMode: 'always',
-    refetchInterval: SAFETY_READ_MS,
+    refetchInterval: seen ? SAFETY_READ_MS : false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: 'always',
     // A page being edited gains and loses devices: the tiles already read stay while the new one is

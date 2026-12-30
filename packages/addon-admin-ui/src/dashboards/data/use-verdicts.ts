@@ -6,9 +6,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { devicesRead } from '../model/visibility'
+import { useHostSeen } from './host'
 import { useLiveRead } from './live-read'
+import type { DashboardCondition, DashboardsPort, DashboardVerdict } from './port'
 import { SAFETY_READ_MS } from './safety-read'
-import type { DashboardCondition, DashboardVerdict } from './port'
 import { useDashboardsPort } from './use-dashboards'
 
 export type VerdictOf = (widgetId: string) => DashboardVerdict | undefined
@@ -18,14 +19,24 @@ export function useVerdicts(
   conditions: readonly DashboardCondition[],
 ): VerdictOf {
   const port = useDashboardsPort()
+  return useJudgedVerdicts(callerId, conditions, (asked) => port.judgeConditions(asked))
+}
+
+/** The same, for who reaches the hub without a whole dashboards port. */
+export function useJudgedVerdicts(
+  callerId: string,
+  conditions: readonly DashboardCondition[],
+  judge: DashboardsPort['judgeConditions'],
+): VerdictOf {
+  const seen = useHostSeen()
   const asked = JSON.stringify(conditions)
   const queryKey = useMemo(() => ['dashboards', callerId, 'verdicts', asked], [callerId, asked])
   const read = useQuery({
     queryKey,
-    queryFn: () => port.judgeConditions(conditions),
+    queryFn: () => judge(conditions),
     enabled: conditions.length > 0,
     networkMode: 'always',
-    refetchInterval: SAFETY_READ_MS,
+    refetchInterval: seen ? SAFETY_READ_MS : false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: 'always',
     // While a page is edited, what was said of its other widgets stays. Never of another person.

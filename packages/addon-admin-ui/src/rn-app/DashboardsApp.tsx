@@ -1,6 +1,7 @@
 /**
  * The dashboards of the hub on the phone: the pages of the open one on top, the chosen page below, both
- * remembered for the person. It reads only; the dashboards are edited on the web page.
+ * remembered for the person. It reads only, and only while it is looked at; the dashboards are edited on
+ * the web page.
  */
 
 import {
@@ -12,16 +13,17 @@ import {
 } from '@dominevo/viewer-kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { View } from 'react-native'
 import type { DashboardSummary } from '../dashboards/data/port'
 import { dashboardListQuery, dashboardQuery, readAgain } from '../dashboards/data/use-dashboards'
 import { chosenPageOf, keptPages, rememberedPages } from './chosen-page'
-import { DashboardPageList } from './DashboardPages'
 import { DashboardsSheet } from './DashboardsSheet'
 import { createDashboardReads } from './hub-reads'
 import { useKitHubConnection, useKitPlace } from './kit-parts'
 import { NativeDashboardHost, PERSON } from './native-host'
 import { PageNames } from './PageNames'
+import { DashboardPageView } from './page/DashboardPageView'
+import { StaleNote } from './StaleNote'
 import { Loading, StateView } from './StateViews'
 import { readStateOf } from './screen-state'
 import { useWords } from './words'
@@ -41,50 +43,20 @@ function useReadAgainOnReturn(): void {
   }, [current, queries])
 }
 
-interface StaleNoteProps {
-  readonly onRetry: () => void
-}
-
-function StaleNote({ onRetry }: StaleNoteProps): ReactElement {
-  const { colors, spacing, typography } = useKitTheme()
-  const text = useWords()
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.md,
-        paddingHorizontal: spacing.lg,
-      }}
-    >
-      <Text style={{ color: colors.warning, fontSize: typography.size.sm }}>
-        {text('dashboardsApp.stale')}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onRetry}
-        style={{ paddingVertical: spacing.sm }}
-      >
-        <Text style={{ color: colors.primary, fontSize: typography.size.sm }}>
-          {text('dashboardsApp.retry')}
-        </Text>
-      </Pressable>
-    </View>
-  )
-}
-
 /** The read of the open dashboard: the screen needs it too, to say that what it shows is old. */
 function useOpenDashboard(id: string | undefined, reads: Reads) {
   const link = useKitHubConnection().status
+  const seen = useKitFrameActive()
   return useQuery({
     ...dashboardQuery(PERSON, id ?? '', reads),
-    enabled: id !== undefined && link === 'connected',
+    enabled: id !== undefined && link === 'connected' && seen,
   })
 }
 
 interface OpenDashboardProps {
   readonly summary: DashboardSummary
   readonly read: ReturnType<typeof useOpenDashboard>
+  readonly reads: Reads
   readonly page: string | undefined
   readonly onPage: (pageId: string) => void
   readonly onOpenDashboards: () => void
@@ -93,11 +65,12 @@ interface OpenDashboardProps {
 function OpenDashboard({
   summary,
   read,
+  reads,
   page,
   onPage,
   onOpenDashboards,
 }: OpenDashboardProps): ReactElement {
-  const { spacing, colors, typography } = useKitTheme()
+  const { spacing } = useKitTheme()
   const text = useWords()
   const queries = useQueryClient()
   const link = useKitHubConnection().status
@@ -126,13 +99,15 @@ function OpenDashboard({
         opensLabel={text('dashboardsApp.openDashboards')}
       />
       <KitScreenScroll contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
-        <Text style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}>
-          {text('dashboardsApp.notDrawn')}
-        </Text>
         {state !== 'ready' || !answer ? (
           <StateView state={state} onRetry={() => void read.refetch()} />
         ) : shown ? (
-          <DashboardPageList key={shown.id} page={shown} />
+          <DashboardPageView
+            key={shown.id}
+            page={shown}
+            judge={reads.judgeConditions}
+            old={link === 'offline' || read.isError}
+          />
         ) : (
           <EmptyState title={text('dashboardsApp.gone')} />
         )}
@@ -148,7 +123,11 @@ function Dashboards(): ReactElement {
   const reads = useMemo(() => createDashboardReads(client), [client])
   const link = useKitHubConnection().status
   // Nothing is asked of a hub that is not there: it is asked when it is.
-  const list = useQuery({ ...dashboardListQuery(PERSON, reads), enabled: link === 'connected' })
+  const seen = useKitFrameActive()
+  const list = useQuery({
+    ...dashboardListQuery(PERSON, reads),
+    enabled: link === 'connected' && seen,
+  })
   const place = useKitPlace('dashboard')
   const pagePlace = useKitPlace('page')
   const [choosing, setChoosing] = useState(false)
@@ -176,6 +155,7 @@ function Dashboards(): ReactElement {
             key={chosen.id}
             summary={chosen}
             read={open}
+            reads={reads}
             page={pages[chosen.id]}
             onPage={(pageId) =>
               pagePlace.set(keptPages({ ...pages, [chosen.id]: pageId }, dashboards))

@@ -9,7 +9,7 @@ import { type QueryKey, type UseQueryResult, useQuery, useQueryClient } from '@t
 import { useCallback, useMemo } from 'react'
 import { mainChildOf } from '../model/containers'
 import { textSetting } from '../widgets/widget-props'
-import { useDashboardHost } from './host'
+import { useDashboardHost, useHostSeen } from './host'
 import { type LiveReadOptions, useLiveRead } from './live-read'
 import { isNotOnThisHub, NOT_READY_RETRY } from './read-errors'
 
@@ -29,12 +29,13 @@ const roomsKey = (callerId: string) => ['dashboards', callerId, 'rooms'] as cons
 
 export function useRooms(callerId: string, enabled = true): UseQueryResult<TileSections> {
   const client = useDashboardHost().useHub()
+  const seen = useHostSeen()
   return useQuery({
     queryKey: roomsKey(callerId),
     queryFn: () => client.deviceTiles.listSections.query({}),
     enabled,
     networkMode: 'always',
-    refetchInterval: STRUCTURE_READ_MS,
+    refetchInterval: seen ? STRUCTURE_READ_MS : false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: 'always',
     ...NOT_READY_RETRY,
