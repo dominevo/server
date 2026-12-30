@@ -176,6 +176,11 @@ export const CLIP_STILL_DISPOSITION_HEADER = 'x-dominevo-disposition'
  * copies of a header name is how one of them stops being checked.
  */
 export const CLIP_STREAM_TRANSPORT_HEADER = 'x-dominevo-clip-transport'
+/**
+ * Where in the clip a stream begins that was dialled with `startMs`, in ms from the start of the clip.
+ * It may be a little before what was asked for. Absent: the stream begins with the clip (D1332).
+ */
+export const CLIP_STREAM_START_HEADER = 'x-dominevo-clip-start-ms'
 
 export const ClipSchema = z.object({
   /** Opaque, provider-namespaced id. The default provider encodes the time
@@ -584,6 +589,11 @@ export const ClipStreamDialSchema = z.object({
   servedAudio: ClipStreamAudioSchema,
   /** Why `servedAudio` is `none` although sound was asked for. */
   audioReason: ClipStreamAudioReasonSchema.optional(),
+  /**
+   * This clip can be dialled from any position, with `startMs`. Said on every dial, also on one that
+   * asked for none. Absent is no: the stream begins with the clip, whatever was asked for (D1332).
+   */
+  startsAnywhere: z.boolean().optional(),
 })
 export type ClipStreamDial = z.infer<typeof ClipStreamDialSchema>
 
@@ -1081,6 +1091,11 @@ export const videoclipsCapability = {
          * ask is zero).
          */
         audio: ClipStreamAudioSchema.optional(),
+        /**
+         * Where the stream is to begin, in ms from the start of the clip. Absent: with the clip. A
+         * provider that cannot do it ignores it and leaves `startsAnywhere` out of its answer (D1332).
+         */
+        startMs: z.number().int().nonnegative().optional(),
         /**
          * The operator's authorisation to wake a sleeping camera for this
          * dial — the same {@link ClipWakeSchema} the byte reads carry. Absent

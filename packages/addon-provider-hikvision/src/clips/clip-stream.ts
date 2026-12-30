@@ -71,6 +71,7 @@ import {
   type DrainGate,
   writableStdio,
 } from './clip-stream-mux.js'
+import { type ClipStreamStart, clipStreamStart } from './clip-stream-start.js'
 import type { VideoAccessUnit } from './rtsp/rtp-depacketize.js'
 import { openRtspReplay, type RtspReplaySession } from './rtsp/rtsp-replay-session.js'
 
@@ -125,7 +126,8 @@ export type ClipStreamAudioAsk = ClipStreamAudioCodec | 'none'
 
 /** The peer, as the producer sees it. */
 export interface ClipStreamSink {
-  begin(contentType: string): void
+  /** @param startMs where in the clip the stream begins, 0 with it. */
+  begin(contentType: string, startMs: number): void
   write(chunk: Buffer): boolean
   onceDrain(listener: () => void): void
   onceClose(listener: () => void): void
@@ -158,6 +160,8 @@ export interface ClipStreamRequest {
   readonly camera: ClipStreamCamera
   readonly row: HikvisionClipRow
   readonly audio: ClipStreamAudioAsk
+  /** Where in the clip to begin, in ms. Absent: with the clip. */
+  readonly startMs?: number
   readonly sink: ClipStreamSink
 }
 
@@ -275,18 +279,32 @@ class ClipStreamRun {
    *  the one that happened to be holding the closure. */
   private stderr = ''
   private readonly startedAt = Date.now()
+  /** `null`: it begins with the clip. */
+  private readonly beginning: ClipStreamStart | null
 
   constructor(
     private readonly request: ClipStreamRequest,
     private readonly deps: RunDeps,
-  ) {}
+  ) {
+    this.beginning = clipStreamStart(request.row, request.startMs ?? 0)
+  }
+
+  /** How much of the clip there is from where the stream begins, by its catalog row. */
+  private get rowMs(): number {
+    const { startMs, endMs } = this.request.row
+    return endMs - startMs - (this.beginning?.offsetMs ?? 0)
+  }
 
   private get tags(): { deviceId: number } {
     return { deviceId: this.request.camera.deviceId }
   }
 
   private get meta(): Record<string, unknown> {
-    return { clipKey: this.request.row.clipKey, audio: this.request.audio }
+    return {
+      clipKey: this.request.row.clipKey,
+      audio: this.request.audio,
+      startMs: this.beginning?.offsetMs ?? 0,
+    }
   }
 
   async run(): Promise<ClipStreamOutcome> {
@@ -322,6 +340,7 @@ class ClipStreamRun {
           username: this.request.camera.username,
           password: this.request.camera.password,
           playbackPath: this.request.row.playbackPath,
+          ...(this.beginning === null ? {} : { range: this.beginning.range }),
         },
         {
           onVideo: (unit) => this.onVideo(unit),
@@ -560,7 +579,10 @@ class ClipStreamRun {
       // The status line is written on the FIRST MUXED BYTE, never before:
       // until then every refusal still owns it, and a camera that serves
       // nothing must answer a status with a reason, not an empty 200.
-      this.request.sink.begin(clipStreamContentTypeFor(this.muxedAudio))
+      this.request.sink.begin(
+        clipStreamContentTypeFor(this.muxedAudio),
+        this.beginning?.offsetMs ?? 0,
+      )
     }
     this.bytesOut += chunk.byteLength
     const accepted = this.request.sink.write(chunk)
@@ -637,7 +659,7 @@ class ClipStreamRun {
         elapsedMs: Date.now() - this.startedAt,
         muxExit: code,
         deliveredMs: this.deliveredMs,
-        rowMs: this.request.row.endMs - this.request.row.startMs,
+        rowMs: this.rowMs,
         short: this.isShort(),
       },
     })
@@ -652,7 +674,7 @@ class ClipStreamRun {
           ...this.meta,
           branch: 'stream-short',
           deliveredMs: this.deliveredMs,
-          rowMs: this.request.row.endMs - this.request.row.startMs,
+          rowMs: this.rowMs,
         },
       })
     }
@@ -667,7 +689,7 @@ class ClipStreamRun {
    */
   private isShort(): boolean | null {
     if (this.deliveredMs === null) return null
-    const rowMs = this.request.row.endMs - this.request.row.startMs
+    const { rowMs } = this
     if (rowMs <= 0) return null
     return this.deliveredMs < rowMs - 1_000
   }

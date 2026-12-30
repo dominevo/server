@@ -389,6 +389,7 @@ describe('dialClipStream', () => {
       transport: 'forward-only',
       served: 'high',
       servedAudio: 'pcmu',
+      startsAnywhere: true,
     })
     expect(built.dials).toEqual([
       { deviceId: 3833, clipKey: clipKeyFor(101, 'ch01_0001'), audio: 'pcmu' },

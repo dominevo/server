@@ -20,12 +20,12 @@
  *
  * ## What this session does, and does not
  *
- * `OPTIONS`, `DESCRIBE`, one `SETUP` per track, one `PLAY`, `TEARDOWN`.
- * Forward-only, exactly the transport the contract declares: it never sends a
- * second `PLAY`, never a `Range: clock=`, never a `Scale` and never
- * `Rate-Control`. The feasibility note measured that those work and that
- * `Scale: 8.0` silently corrupts while answering 200 — none of it is reachable
- * from here, so none of it can be got wrong here.
+ * `DESCRIBE`, one `SETUP` per track, one `PLAY`, `TEARDOWN`. The `PLAY` may
+ * name where to begin (`Range: clock=`, D1332), and that is all: another
+ * position is another session, so it never sends a second `PLAY`, never a
+ * `Scale` and never `Rate-Control`. The feasibility note measured that those
+ * work and that `Scale: 8.0` silently corrupts while answering 200 — none of
+ * it is reachable from here, so none of it can be got wrong here.
  *
  * ## Two things that kill a session, both measured on this fleet
  *
@@ -138,6 +138,8 @@ export interface RtspReplayTarget {
    * any business composing one. A handle is a handle.
    */
   readonly playbackPath: string
+  /** Where the camera begins, for the `Range` of the `PLAY`. Absent: with the recording. */
+  readonly range?: string
 }
 
 export interface RtspReplayHandlers {
@@ -614,7 +616,7 @@ async function handshake(
     channel += 2
   }
 
-  const play = await send('PLAY', sessionUrl, { Range: 'npt=0.000-' })
+  const play = await send('PLAY', sessionUrl, { Range: target.range ?? 'npt=0.000-' })
   if (play.status !== 200) {
     return failOpen('camera-refused', `PLAY answered ${String(play.status)}`)
   }
@@ -627,6 +629,7 @@ async function handshake(
       codec: video.codec,
       clockRate: video.clockRate,
       audio: audio !== undefined,
+      range: target.range ?? null,
       // Never the URL: it carries no credential, but it is long and the file
       // handle inside it is what identifies the clip anyway.
       parameterSets: video.parameterSets.length,

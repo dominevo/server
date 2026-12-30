@@ -94,6 +94,8 @@ export interface PrepareStreamDialInput {
    * caller that said nothing gets.
    */
   readonly audio: ClipStreamAudioAsk
+  /** Where in the clip to begin, in ms. Absent: with the clip. */
+  readonly startMs?: number
 }
 
 export type PrepareStreamDialOutcome =
@@ -588,7 +590,13 @@ export function createHikvisionVideoclipsProvider(
      * and NO fetch: the URL is one shot on this provider's own listener and
      * the camera is opened when the broker dials it.
      */
-    dialClipStream: async ({ deviceId, clipId, profile, audio }): Promise<ClipStreamDial> => {
+    dialClipStream: async ({
+      deviceId,
+      clipId,
+      profile,
+      audio,
+      startMs,
+    }): Promise<ClipStreamDial> => {
       const tags = { deviceId }
       const refuse = (code: ClipExportFailure, detail: string, meta: ClipReadMeta): never => {
         deps.logger.warn('videoclips: refusing a clip stream dial', {
@@ -628,7 +636,10 @@ export function createHikvisionVideoclipsProvider(
       const askedAudio: ClipStreamAudioAsk = audio ?? 'none'
       const audioReason: ClipStreamAudioReason | null =
         askedAudio === 'none' ? 'not-requested' : null
-      const outcome = await deps.prepareStreamDial({ device, row, audio: askedAudio })
+      const outcome = await deps.prepareStreamDial({
+        ...{ device, row, audio: askedAudio },
+        ...(startMs === undefined ? {} : { startMs }),
+      })
       if (outcome.kind === 'refused') {
         return refuse(outcome.code, outcome.detail, { clipKey: row.clipKey })
       }
@@ -642,6 +653,8 @@ export function createHikvisionVideoclipsProvider(
         // before its first audio frame arrives, so that answer is in the
         // stream's own `moov` and the broker reads it there.
         servedAudio: askedAudio,
+        // The camera takes a position with the `PLAY` (D1332).
+        startsAnywhere: true,
         ...(audioReason !== null ? { audioReason } : {}),
       }
     },

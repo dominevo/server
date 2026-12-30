@@ -35,6 +35,7 @@ import {
   CLIP_STILL_DISPOSITION_HEADER,
   CLIP_STILL_REASON_CODE_HEADER,
   CLIP_STILL_REASON_HEADER,
+  CLIP_STREAM_START_HEADER,
   CLIP_STREAM_TRANSPORT_HEADER,
   clipReasonHeaderValue,
   type IScopedLogger,
@@ -310,7 +311,8 @@ export type ClipStreamRouteOutcome =
 
 /** The peer as the producer sees it. */
 export interface ClipStreamRouteSink {
-  begin(contentType: string): void
+  /** @param startMs where in the clip the stream begins, 0 with it. */
+  begin(contentType: string, startMs: number): void
   write(chunk: Buffer): boolean
   onceDrain(listener: () => void): void
   /** The listener runs at once when the peer is gone already. */
@@ -329,6 +331,8 @@ export interface ClipStreamTarget {
    * `none`; the dial says what the broker negotiated.
    */
   readonly audio: ClipStreamAudioAsk
+  /** Where in the clip to begin, in ms. Absent: with the clip. */
+  readonly startMs?: number
 }
 
 /**
@@ -438,8 +442,12 @@ export function createClipStreamHandler(
       })
     }
     const sink: ClipStreamRouteSink = {
-      begin: (contentType) => {
-        res.writeHead(200, { 'content-type': contentType, ...STREAM_HEADERS })
+      begin: (contentType, startMs) => {
+        res.writeHead(200, {
+          'content-type': contentType,
+          ...STREAM_HEADERS,
+          ...(startMs > 0 ? { [CLIP_STREAM_START_HEADER]: String(startMs) } : {}),
+        })
       },
       write: (chunk) => res.write(chunk),
       onceDrain: (listener) => {

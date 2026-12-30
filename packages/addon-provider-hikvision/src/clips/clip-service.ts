@@ -251,6 +251,7 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
         camera: cameraFor(camera),
         row,
         audio: target.audio,
+        ...(target.startMs === undefined ? {} : { startMs: target.startMs }),
         sink,
       })
     } finally {
@@ -738,7 +739,7 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
       return { kind: 'ok', bytes: await readFile(file.path), durationMs: file.durationMs }
     },
 
-    prepareStreamDial: async ({ device, row, audio }) => {
+    prepareStreamDial: async ({ device, row, audio, startMs }) => {
       // Mirrored so the ROUTE — reached without a cap call — resolves the same
       // row the dial was minted for.
       rowsByKey.set(rowKey(device.deviceId, row.clipKey), row)
@@ -746,6 +747,7 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
         deviceId: device.deviceId,
         clipKey: row.clipKey,
         audio,
+        ...(startMs === undefined ? {} : { startMs }),
       })
       if (ticket.kind === 'refused') {
         return { kind: 'refused', code: 'fetch-failed', detail: ticket.detail }

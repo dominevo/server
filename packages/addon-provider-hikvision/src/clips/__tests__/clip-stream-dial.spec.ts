@@ -70,7 +70,7 @@ function dialWith(
     stream: async (target, sink) => {
       const outcome = await stream(target)
       if (outcome.kind === 'served') {
-        sink.begin('video/quicktime')
+        sink.begin('video/quicktime', 0)
         sink.write(Buffer.from('ftypqt  '))
         sink.end()
       }

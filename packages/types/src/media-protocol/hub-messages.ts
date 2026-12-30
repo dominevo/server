@@ -217,6 +217,12 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     audioReason: SilenceReasonSchema.nullable(),
     /** The provider says the file did not arrive whole; `null` when it does not say so. */
     incomplete: openWordSchema(['stream-short', 'stream-empty']).nullable(),
+    /** A position behind the picture that is shown can be asked for. Absent: the hub does not say. */
+    seekBack: z.boolean().optional(),
+    /** `scrubStart` and `scrubTo` are answered. Absent: the hub does not say. */
+    drag: z.boolean().optional(),
+    /** The speeds this clip plays at, ascending. A faster one is answered with the fastest of them. */
+    rates: z.array(z.number().positive()).min(1).readonly().optional(),
   }),
   /** Whether sound is being sent, each time that changes. */
   z.object({
