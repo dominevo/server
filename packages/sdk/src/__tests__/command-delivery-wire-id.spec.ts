@@ -211,14 +211,15 @@ describe.each([
     const reconnected = nextState(system, 'connected')
     hub.askReconnect()
     await reconnected
-    await flushed(system)
+    // The socket client refuses a query asked while it still swaps its sockets.
+    await vi.waitFor(() => flushed(system), WAIT)
     hub.answerGate.open()
 
     // A client that keeps the old socket for it delivers the answer; one that
     // writes it again is stopped, and the outcome is unknown.
     const ended = await outcome
     expect(ended === 'delivered' || isCommandOutcomeUnknownError(ended)).toBe(true)
-    await flushed(system)
+    await vi.waitFor(() => flushed(system), WAIT)
     expect(hub.unlocked).toEqual([FRONT_DOOR])
   })
 
