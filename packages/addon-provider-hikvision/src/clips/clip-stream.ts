@@ -246,6 +246,10 @@ class ClipStreamRun {
   private heldAudio: Buffer[] = []
   private mux: ChildProcess | null = null
   private replay: RtspReplaySession | null = null
+  /** The replay from its first packet on, however its open ends. `null`: there is none. */
+  private opening: Promise<RtspReplaySession | null> = Promise.resolve(null)
+  /** Ends an open that nobody waits for any more. */
+  private readonly abandon = new AbortController()
   private muxedAudio: ClipStreamAudioCodec | null = null
   private silence: ClipStreamSilence | null = null
   private videoGate: DrainGate | null = null
@@ -307,10 +311,12 @@ class ClipStreamRun {
       // thing a bounded producer must not do.
       this.sever('peer-closed', 'the peer closed the stream')
     })
+    // It left while this ask waited for the camera, which is not opened then.
+    if (this.answered) return
 
     let replay: RtspReplaySession
     try {
-      replay = await this.deps.openReplay(
+      const opening = this.deps.openReplay(
         {
           host: this.request.camera.host,
           username: this.request.camera.username,
@@ -325,13 +331,21 @@ class ClipStreamRun {
             ? {}
             : { onAudio: (payload: Buffer) => this.onAudio(payload) }),
         },
-        { logger: this.deps.logger, deviceId: this.request.camera.deviceId },
+        {
+          logger: this.deps.logger,
+          deviceId: this.request.camera.deviceId,
+          signal: this.abandon.signal,
+        },
       )
+      this.opening = opening.catch(() => null)
+      replay = await opening
     } catch (err: unknown) {
       // The replay logged its own branch. This is the producer's refusal.
       this.refuse('camera-refused', err instanceof Error ? err.message : String(err))
       return
     }
+    // The answer was given meanwhile, and closes it.
+    if (this.answered) return
     this.replay = replay
     if (this.request.audio !== 'none' && !replay.hasAudio) {
       this.silence = 'no-audio-track'
@@ -699,7 +713,10 @@ class ClipStreamRun {
   private answer(outcome: ClipStreamOutcome): void {
     this.answered = true
     this.disposeGates()
-    this.slotFreed = this.replay?.close() ?? Promise.resolve()
+    this.abandon.abort()
+    // Also a replay that is still being opened, and one that opens although it
+    // was given up: played for nobody it held the camera's only slot.
+    this.slotFreed = this.opening.then((replay) => replay?.close())
     if (outcome.kind !== 'served') this.mux?.kill('SIGKILL')
     this.settle?.(outcome)
     this.settle = null

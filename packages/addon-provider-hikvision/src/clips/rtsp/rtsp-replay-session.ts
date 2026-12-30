@@ -115,6 +115,8 @@ export const RTSP_SEGMENT_QUIET_MS = 3_000
  */
 export const RTSP_TEARDOWN_FLUSH_MS = 2_000
 
+const GIVEN_UP = 'the replay was given up while it was opened'
+
 export interface RtspReplayTarget {
   readonly host: string
   /**
@@ -196,6 +198,8 @@ export interface RtspReplayDeps {
   readonly handshakeTimeoutMs?: number
   readonly idleTimeoutMs?: number
   readonly segmentQuietMs?: number
+  /** Nobody waits for this replay any more: the open is given up, and rejects. */
+  readonly signal?: AbortSignal
   /** Seam for the spec. {@link RTSP_TEARDOWN_FLUSH_MS} otherwise. */
   readonly teardownFlushMs?: number
 }
@@ -213,14 +217,34 @@ interface PendingRequest {
  * Open a replay and start delivering.
  *
  * Rejects when the session could not be OPENED — the handshake is where a
- * refusal has somewhere to go. Once it resolves, every later outcome travels
- * on {@link RtspReplaySession.ended}, because by then bytes may already be at
- * the peer and a throw would have nowhere to be caught.
+ * refusal has somewhere to go — and only once this provider holds nothing of
+ * the camera any more: whoever dials next relies on it. Once it resolves,
+ * every later outcome travels on {@link RtspReplaySession.ended}, because by
+ * then bytes may already be at the peer and a throw would have nowhere to be
+ * caught.
  */
 export async function openRtspReplay(
   target: RtspReplayTarget,
   handlers: RtspReplayHandlers,
   deps: RtspReplayDeps,
+): Promise<RtspReplaySession> {
+  let gone: Promise<void> = Promise.resolve()
+  try {
+    return await handshake(target, handlers, deps, (slotFreed) => {
+      gone = slotFreed
+    })
+  } catch (err: unknown) {
+    await gone
+    throw err
+  }
+}
+
+/** @param holds told at once what resolves when the camera is free again. */
+async function handshake(
+  target: RtspReplayTarget,
+  handlers: RtspReplayHandlers,
+  deps: RtspReplayDeps,
+  holds: (slotFreed: Promise<void>) => void,
 ): Promise<RtspReplaySession> {
   const tags = { deviceId: deps.deviceId }
   const handshakeTimeoutMs = deps.handshakeTimeoutMs ?? RTSP_HANDSHAKE_TIMEOUT_MS
@@ -249,6 +273,7 @@ export async function openRtspReplay(
   const slotFreed = new Promise<void>((resolve) => {
     slotResolve = resolve
   })
+  holds(slotFreed)
   let idleTimer: ReturnType<typeof setTimeout> | null = null
   let handshakeTimer: ReturnType<typeof setTimeout> | null = null
   let videoChannel = -1
@@ -280,7 +305,8 @@ export async function openRtspReplay(
   const releaseSocket = (flush: boolean): void => {
     const live = socket
     socket = null
-    if (live === null) {
+    // Closed by the camera already: its `close` is not emitted a second time.
+    if (live === null || live.closed) {
       slotResolve?.()
       slotResolve = null
       return
@@ -306,6 +332,11 @@ export async function openRtspReplay(
     if (handshakeTimer !== null) clearTimeout(handshakeTimer)
     idleTimer = null
     handshakeTimer = null
+    deps.signal?.removeEventListener('abort', onAbort)
+    // Whoever waits for an answer gets none: a handshake that went on waiting
+    // held the camera's slot for ever (planning#1751).
+    const unanswered = pending
+    pending = null
     const tail = depacketizer?.flush() ?? null
     if (tail !== null) {
       videoUnits += 1
@@ -342,6 +373,21 @@ export async function openRtspReplay(
     })
     releaseSocket(teardown === 'sent')
     endResolve?.(end)
+    unanswered?.fail(new Error(end.kind === 'failed' ? end.detail : GIVEN_UP))
+  }
+
+  /**
+   * Given up from outside. A `SETUP` that is on its way may already hold the
+   * camera, and only its answer names the session a `TEARDOWN` needs: so that
+   * one is waited for, under the bound of a teardown.
+   */
+  const onAbort = (): void => {
+    if (pending?.method === 'SETUP' && rtspSession === null) {
+      const timer = setTimeout(() => finish({ kind: 'closed' }), teardownFlushMs)
+      timer.unref?.()
+      return
+    }
+    finish({ kind: 'closed' })
   }
 
   /**
@@ -426,10 +472,17 @@ export async function openRtspReplay(
       }
     }
     pending = null
+    if (deps.signal?.aborted === true) {
+      finish({ kind: 'closed' })
+      request.fail(new Error(GIVEN_UP))
+      return
+    }
     request.settle(response)
   }
 
   const onMedia = (channel: number, packet: Buffer): void => {
+    // The camera goes on sending until it has read the `TEARDOWN`.
+    if (settled) return
     const parsed = parseRtpPacket(packet)
     // An RTCP report on the odd channel is not media and must not re-arm the
     // segment-quiet timer: a keepalive that kept the session "alive" would
@@ -482,6 +535,9 @@ export async function openRtspReplay(
     finish({ kind: 'complete', deliveredMs: deliveredMs() })
   })
 
+  deps.signal?.addEventListener('abort', onAbort, { once: true })
+  if (deps.signal?.aborted === true) onAbort()
+
   handshakeTimer = setTimeout(() => {
     finish({
       kind: 'failed',
@@ -499,9 +555,12 @@ export async function openRtspReplay(
     throw new Error(detail)
   }
 
+  const opening = socket
   await new Promise<void>((resolve, reject) => {
-    socket?.once('connect', resolve)
-    socket?.once('error', reject)
+    if (opening.destroyed) return reject(new Error(GIVEN_UP))
+    opening.once('connect', resolve)
+    opening.once('error', reject)
+    opening.once('close', () => reject(new Error(GIVEN_UP)))
   }).catch((err: unknown) =>
     failOpen('transport', err instanceof Error ? err.message : String(err)),
   )

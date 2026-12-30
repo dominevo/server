@@ -313,6 +313,7 @@ export interface ClipStreamRouteSink {
   begin(contentType: string): void
   write(chunk: Buffer): boolean
   onceDrain(listener: () => void): void
+  /** The listener runs at once when the peer is gone already. */
   onceClose(listener: () => void): void
   end(): void
   destroy(): void
@@ -445,7 +446,9 @@ export function createClipStreamHandler(
         res.once('drain', listener)
       },
       onceClose: (listener) => {
-        res.once('close', listener)
+        // A close that was before the listener is not told again.
+        if (res.closed || res.destroyed) listener()
+        else res.once('close', listener)
       },
       end: () => {
         res.end()

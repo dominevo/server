@@ -90,7 +90,18 @@ export interface ReplayLeaseBusy {
   readonly detail: string
 }
 
-export type ReplayLease = ReplayLeaseHeld | ReplayLeaseBusy
+/** Whoever asked is gone: the camera was not taken for it, and nothing is to be released. */
+export interface ReplayLeaseAbandoned {
+  readonly kind: 'abandoned'
+  readonly detail: string
+}
+
+const ABANDONED: ReplayLeaseAbandoned = {
+  kind: 'abandoned',
+  detail: 'whoever asked for the replay is gone',
+}
+
+export type ReplayLease = ReplayLeaseHeld | ReplayLeaseBusy | ReplayLeaseAbandoned
 
 export interface ReplayLane {
   /**
@@ -98,8 +109,17 @@ export interface ReplayLane {
    * called at most once, by an ask that is not speculative, and the holder is
    * expected to abandon its work and release. The ask then waits the ordinary
    * wait for that to happen — which for a first-frame mint is milliseconds.
+   *
+   * `signal` ends the wait of an ask nobody waits for any more. A page that
+   * jumps three times leaves two asks behind, and the camera is opened for
+   * the third only (planning#1751).
    */
-  acquire(deviceId: number, purpose: ReplayPurpose, yieldNow?: () => void): Promise<ReplayLease>
+  acquire(
+    deviceId: number,
+    purpose: ReplayPurpose,
+    yieldNow?: () => void,
+    signal?: AbortSignal,
+  ): Promise<ReplayLease>
   /** For a cheap question that must not wait (D54). */
   held(deviceId: number): boolean
 }
@@ -113,22 +133,46 @@ export interface ReplayLaneDeps {
 interface Holding {
   readonly purpose: ReplayPurpose
   readonly sinceMs: number
-  readonly waiters: (() => void)[]
   readonly yieldNow: (() => void) | null
   yielded: boolean
+}
+
+/** One ask in the queue of a camera. */
+interface Waiter {
+  readonly purpose: ReplayPurpose
+  /**
+   * Takes the slot for this ask at once, inside the release of the one before
+   * it: woken to take it later, it would race with whoever asks in between.
+   */
+  grant(): void
 }
 
 export function createReplayLane(deps: ReplayLaneDeps): ReplayLane {
   const now = deps.now ?? ((): number => Date.now())
   const waitMs = deps.waitMs ?? REPLAY_LANE_WAIT_MS
   const holding = new Map<number, Holding>()
+  const queues = new Map<number, readonly Waiter[]>()
+
+  const leave = (deviceId: number, waiter: Waiter): void => {
+    const rest = (queues.get(deviceId) ?? []).filter((other) => other !== waiter)
+    if (rest.length === 0) queues.delete(deviceId)
+    else queues.set(deviceId, rest)
+  }
+
+  /** What somebody waits for goes before what nobody does. */
+  const queue = (deviceId: number, waiter: Waiter): void => {
+    const waiting = queues.get(deviceId) ?? []
+    const firstIdle = waiting.findIndex(({ purpose }) => SPECULATIVE.has(purpose))
+    const at = SPECULATIVE.has(waiter.purpose) || firstIdle === -1 ? waiting.length : firstIdle
+    queues.set(deviceId, waiting.toSpliced(at, 0, waiter))
+  }
 
   const take = (
     deviceId: number,
     purpose: ReplayPurpose,
     yieldNow: (() => void) | null,
   ): ReplayLeaseHeld => {
-    const entry: Holding = { purpose, sinceMs: now(), waiters: [], yieldNow, yielded: false }
+    const entry: Holding = { purpose, sinceMs: now(), yieldNow, yielded: false }
     holding.set(deviceId, entry)
     let released = false
     return {
@@ -138,51 +182,60 @@ export function createReplayLane(deps: ReplayLaneDeps): ReplayLane {
         released = true
         if (holding.get(deviceId) !== entry) return
         holding.delete(deviceId)
-        // One waiter, the oldest. The rest re-check on their own deadline —
-        // waking every waiter would have them all race for a slot only one
-        // can have, and the losers would then be refused having already
-        // waited, which is the worst of both answers.
-        entry.waiters.shift()?.()
+        const next = queues.get(deviceId)?.[0]
+        if (next === undefined) return
+        leave(deviceId, next)
+        next.grant()
       },
     }
   }
 
+  const askToYield = (deviceId: number, purpose: ReplayPurpose, current: Holding): void => {
+    if (SPECULATIVE.has(purpose) || !SPECULATIVE.has(current.purpose)) return
+    if (current.yieldNow === null || current.yielded) return
+    current.yielded = true
+    deps.logger.debug('videoclips: asking a speculative replay to give the slot back', {
+      tags: { deviceId },
+      meta: { branch: 'replay-yield', asked: purpose, holder: current.purpose },
+    })
+    current.yieldNow()
+  }
+
+  const waitFor = (
+    deviceId: number,
+    purpose: ReplayPurpose,
+    yieldNow: (() => void) | null,
+    signal: AbortSignal | undefined,
+  ): Promise<ReplayLeaseHeld | ReplayLeaseAbandoned | 'timeout'> =>
+    new Promise((resolve) => {
+      const settle = (outcome: ReplayLeaseHeld | ReplayLeaseAbandoned | 'timeout'): void => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
+        leave(deviceId, waiter)
+        resolve(outcome)
+      }
+      const waiter: Waiter = {
+        purpose,
+        grant: () => settle(take(deviceId, purpose, yieldNow)),
+      }
+      const onAbort = (): void => settle(ABANDONED)
+      const timer = setTimeout(() => settle('timeout'), waitMs)
+      signal?.addEventListener('abort', onAbort, { once: true })
+      queue(deviceId, waiter)
+    })
+
   return {
     held: (deviceId) => holding.has(deviceId),
-    acquire: async (deviceId, purpose, yieldNow) => {
+    acquire: async (deviceId, purpose, yieldNow, signal) => {
       const askedAt = now()
+      if (signal?.aborted === true) return ABANDONED
       const current = holding.get(deviceId)
       if (current === undefined) return take(deviceId, purpose, yieldNow ?? null)
-      if (
-        !SPECULATIVE.has(purpose) &&
-        SPECULATIVE.has(current.purpose) &&
-        current.yieldNow !== null &&
-        !current.yielded
-      ) {
-        current.yielded = true
-        deps.logger.debug('videoclips: asking a speculative replay to give the slot back', {
-          tags: { deviceId },
-          meta: { branch: 'replay-yield', asked: purpose, holder: current.purpose },
-        })
-        current.yieldNow()
-      }
-      await new Promise<void>((resolve) => {
-        let timer: ReturnType<typeof setTimeout> | null = null
-        const wake = (): void => {
-          if (timer !== null) clearTimeout(timer)
-          timer = null
-          resolve()
-        }
-        timer = setTimeout(() => {
-          timer = null
-          const index = current.waiters.indexOf(wake)
-          if (index !== -1) current.waiters.splice(index, 1)
-          resolve()
-        }, waitMs)
-        current.waiters.push(wake)
-      })
-      const after = holding.get(deviceId)
-      if (after === undefined) return take(deviceId, purpose, yieldNow ?? null)
+      const waiting = waitFor(deviceId, purpose, yieldNow ?? null, signal)
+      askToYield(deviceId, purpose, current)
+      const outcome = await waiting
+      if (outcome !== 'timeout') return outcome
+      const after = holding.get(deviceId) ?? current
       const heldForMs = now() - after.sinceMs
       const waitedMs = now() - askedAt
       const detail =

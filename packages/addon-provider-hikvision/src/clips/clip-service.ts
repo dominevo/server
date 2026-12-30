@@ -228,7 +228,17 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
         detail: 'no-catalog-row: list this window before asking for its stream',
       }
     }
-    const lease = await lane.acquire(target.deviceId, 'stream')
+    // A peer that leaves while it waits leaves the queue, and the camera is not opened for it.
+    const left = new AbortController()
+    sink.onceClose(() => left.abort())
+    const lease = await lane.acquire(target.deviceId, 'stream', undefined, left.signal)
+    if (lease.kind === 'abandoned') {
+      logger.info('videoclips: the peer of a clip stream left before the camera was free', {
+        tags: { deviceId: target.deviceId },
+        meta: { clipKey: target.clipKey, branch: 'peer-left' },
+      })
+      return { kind: 'cut' }
+    }
     if (lease.kind === 'busy') {
       // Refused BY NAME with the surface still alive, and never by dialling a
       // camera we already know will answer 500 (D611/D315). The lane logged
@@ -312,7 +322,7 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
     const held = await store.pathIfPresent(deviceId, clipKey)
     if (held === null) {
       const lease = await lane.acquire(deviceId, purpose)
-      if (lease.kind === 'busy') {
+      if (lease.kind !== 'held') {
         return { kind: 'refused', code: 'replay-busy', detail: lease.detail }
       }
       let fetched
@@ -454,7 +464,7 @@ export function createClipService(deps: ClipServiceDeps): ClipService {
     // operator's tap aborts this mid-replay instead of queueing behind it.
     const evict = new AbortController()
     const lease = await lane.acquire(deviceId, 'still', () => evict.abort())
-    if (lease.kind === 'busy') {
+    if (lease.kind !== 'held') {
       // DEFERRED, not final: the slot is busy NOW. A still that costs half a
       // second is worth asking for again — which is precisely what was not
       // true when a still cost the clip's whole duration.
