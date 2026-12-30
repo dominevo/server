@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An image field says why an image was not saved when the time to send it had passed.
+
 ## [0.1.219] - 2026-12-30
 
 ### Changed
@@ -18,9 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The preview of a change of form lists what belongs to the part and does not move, such as dashboards, a person's access and tags
-### Changed
-
-- An image field says why an image was not saved when the time to send it had passed.
 
 ## [0.1.217] - 2026-12-30
 
