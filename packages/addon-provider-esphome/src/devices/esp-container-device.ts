@@ -17,7 +17,6 @@ import {
   resyncCapability,
   resyncThroughAdoption,
 } from '@dominevo/types'
-import { BOARD_FORM_POLICY } from '../board-form-policy.js'
 import {
   boardFold,
   childKeys,
@@ -181,10 +180,10 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
   }
 
   /**
-   * The form this board takes by itself, as far as {@link BOARD_FORM_POLICY} lets it take one. A form
-   * that was applied is the stored one, frozen. A connected board must still agree with the stored
-   * controls; one that is away answers from them, so a boot without the board does not withdraw a fold
-   * the core has not applied yet.
+   * The form this board takes by itself: its only control, when it is nothing else. A form that was
+   * applied is the stored one, frozen. A connected board must still agree with the stored controls; one
+   * that is away answers from them, so a boot without the board does not withdraw a fold the core has
+   * not applied yet.
    */
   override getContainerFold(): ContainerFoldDeclaration | null {
     const stored = this.ctx.deviceMeta.fold
@@ -195,7 +194,7 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
     if (parts === null) return null
     const live = this.liveParts()
     if (live !== null && !sameParts(parts, live)) return null
-    return boardFold(parts, BOARD_FORM_POLICY)
+    return boardFold(parts)
   }
 
   /** The forms the operator may pick (planning#1462): one per control, connected or not. */

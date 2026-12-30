@@ -18,10 +18,9 @@ import {
   sameControls,
 } from '@dominevo/types'
 import { z } from 'zod'
-import type { BoardFormPolicy } from './board-form-policy.js'
 import { espChildSchema } from './devices/esp-child-config.js'
 import { childConfigFor, deviceTypeOf } from './esphome-child-spec.js'
-import { type ChildPlan, isExposed, planBoard } from './esphome-entity-spec.js'
+import { type ChildKind, type ChildPlan, isExposed, planBoard } from './esphome-entity-spec.js'
 import { type IrServicesSetting, planIrServices } from './esphome-ir-plan.js'
 import type { EspLink } from './esphome-link.js'
 
@@ -92,11 +91,8 @@ export function sameParts(a: EspBoardParts, b: EspBoardParts): boolean {
 }
 
 /** The form a board of these parts takes without being asked, or null. */
-export function boardFold(
-  parts: EspBoardParts,
-  policy: BoardFormPolicy,
-): ContainerFoldDeclaration | null {
-  if (policy === 'offer' || parts.otherMainParts.length > 0) return null
+export function boardFold(parts: EspBoardParts): ContainerFoldDeclaration | null {
+  if (parts.otherMainParts.length > 0) return null
   return automaticControlFold(parts.controls, ESP_CONTROLS)
 }
 
@@ -105,6 +101,16 @@ export function knownMac(raw: string | undefined): string | null {
   const mac = normaliseMac(raw ?? '')
   return mac.ok ? mac.value : null
 }
+
+const SENSOR_KINDS: ReadonlySet<ChildKind> = new Set<ChildKind>([
+  'numeric-sensor',
+  'enum-sensor',
+  'contact',
+  'flood',
+  'smoke',
+  'motion',
+  'binary',
+])
 
 function isControl(plan: ChildPlan): boolean {
   return (
@@ -231,6 +237,22 @@ export interface EspBoardReading {
   readonly sameBoard: boolean
 }
 
+/**
+ * What the other children say about the board. A button that opens a way in makes it an entry panel, and
+ * its one switch only a part of that. A light on a board that measures something is its status light: a
+ * power meter does not count, a dimmer has one too.
+ */
+function saidByTheRest(link: EspLink, controls: readonly EspControl[]): readonly string[] {
+  const rest = planBoard(link.entities()).filter((plan) => !isControl(plan))
+  const measures = rest.some(
+    ({ kind, entity }) => SENSOR_KINDS.has(kind) && entity?.category === 'none',
+  )
+  return [
+    ...rest.filter(({ kind, name }) => kind === 'button' && isWayIn(name)).map(({ key }) => key),
+    ...(measures && controls.every(({ child }) => child.kind === 'light') ? ['measures'] : []),
+  ]
+}
+
 /** What the connected board is made of now. The library lists a board whole, so one read is enough. */
 export function readBoardParts(reading: EspBoardReading): EspBoardParts {
   const { link, irServices, stored, absorbedKey, sameBoard } = reading
@@ -243,6 +265,7 @@ export function readBoardParts(reading: EspBoardReading): EspBoardParts {
       ...(link.entities().some((entity) => entity.onSubDevice && isExposed(entity))
         ? ['sub-device']
         : []),
+      ...saidByTheRest(link, live),
     ].toSorted(),
   }
 }

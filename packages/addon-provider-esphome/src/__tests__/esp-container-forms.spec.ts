@@ -1,6 +1,6 @@
 /**
- * The forms an ESPHome board can take (planning#1462). It takes none by itself; the rule for a board
- * that would is in `esp-board-form-policy.spec.ts`.
+ * The forms an ESPHome board can take (planning#1462). Which one it takes by itself is in
+ * `esp-board-fold.spec.ts`.
  */
 import {
   type CoverStatus,
@@ -57,12 +57,12 @@ function switchOf(w: BoardWorld): SwitchProvider {
 }
 
 describe('which board becomes its control', () => {
-  it('one control: a form to pick, never taken; settings, sensors and buttons are not controls', async () => {
+  it('one control is a form, and taken once the board was read; settings, sensors and buttons are not controls', async () => {
     const w = await board([RELAY, ...REST])
     expect(w.last.forms).toEqual([
       { key: 'switch-relay', type: DeviceType.Switch, label: 'Switch' },
     ])
-    expect(w.registered.map((r) => r.fold)).toEqual([null, null])
+    expect(w.registered.map((r) => r.fold?.primaryChildKey)).toEqual([undefined, 'switch-relay'])
     expect(w.device.type).toBe(DeviceType.Container)
     expect(w.childKeys).toContain('switch-relay')
   })

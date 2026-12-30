@@ -1,10 +1,7 @@
-/**
- * The rule for a board that becomes its only control by itself (planning#1462). It is switched off
- * (`BOARD_FORM_POLICY`); this spec switches it on, so that turning the policy keeps every exception.
- */
+/** Which ESPHome board becomes its control by itself, and every board that does not (planning#1462). */
 import { DeviceRole, DeviceType } from '@dominevo/types'
 import type { Entity } from 'esphome-client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   BoardWorld,
   decoded,
@@ -16,8 +13,6 @@ import {
   SECOND,
   SHUTTER,
 } from './board-world.js'
-
-vi.mock('../board-form-policy.js', () => ({ BOARD_FORM_POLICY: 'by-itself' }))
 
 let world: BoardWorld
 
@@ -96,6 +91,39 @@ describe('which board becomes its control', () => {
     const w = await board([entity])
     expect(w.last.forms).toHaveLength(1)
     expect(w.last.fold).toBeNull()
+  })
+
+  it('an entry panel is not its one switch: a button that opens a way in keeps the board', async () => {
+    const w = await board([
+      RELAY,
+      { type: 'button', key: 44, name: 'Doorbell Door', objectId: 'door' },
+    ])
+    expect(w.last.forms).toHaveLength(1)
+    expect(w.last.fold).toBeNull()
+  })
+
+  it('a light on a board that measures something is its status light', async () => {
+    const climate: Entity = {
+      type: 'sensor',
+      key: 45,
+      name: 'Temp',
+      objectId: 'temp',
+      deviceClass: 'temperature',
+    }
+    const w = await board([LAMP, climate])
+    expect(w.last.forms).toHaveLength(1)
+    expect(w.last.fold).toBeNull()
+  })
+
+  it('a dimmer that reads its own power is a light', async () => {
+    const power: Entity = {
+      type: 'sensor',
+      key: 46,
+      name: 'Power',
+      objectId: 'power',
+      deviceClass: 'power',
+    }
+    expect((await board([LAMP, power])).last.fold?.primaryChildKey).toBe('light-lamp')
   })
 
   it('nor one the operator called so on its child', async () => {

@@ -12,21 +12,21 @@ A board is a container that can become one of its controls (D1216, `esphome-boar
 control is a switch, light or cover of no entity category. Everything else (a `config` switch such as
 a status LED, buttons, numbers, selects, events, sensors) stays a child in every form.
 
-Each control is a form, and only the operator's pick converts a board, a new one included. The
-container is the form in force until then. A cover of the garage, gate or door class takes the matching
-role where it has none, so it asks before it moves.
+Each control is a form the operator can pick, and pick away from. A cover of the garage, gate or door
+class takes the matching role where it has none, so it asks before it moves.
 
-`board-form-policy.ts` is the one place that decides this (`BOARD_FORM_POLICY`, today `offer`). The
-other value, `by-itself`, converts a board that has exactly one control when:
+A board that has exactly one control becomes it by itself, existing boards included, when:
 
 - the control opens no way in: not by a cover's device class, not by the role, and not by any name (its
   own, or the name or room the operator gave the child). A relay called "Gate" counts like a gate cover;
 - the board lists nothing else that makes it more than that control: a main entity this addon cannot
   show (climate, fan, lock, siren, valve, media player, camera...), an infrared or radio transmitter,
-  or an entity on a sub-device.
+  an entity on a sub-device, or a button that opens a way in (an entry panel);
+- the control is not a light on a board that also measures something, a power meter apart: that is its
+  status light.
 
-It is not in use because a person has to read what a change loses first (the preview lists it), and
-because a sensor board with a status light of no category would become a light.
+The parts that name the child and cannot be moved (its history, a dashboard card, an access grant) go
+without a preview in that case. A board left out here still lists its forms.
 
 What the last connect found is stored on the board (`config.controls`, `config.otherMainParts`) with
 the MAC address it was read from (`config.macAddress`), because an absorbed control has no child row. A

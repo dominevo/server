@@ -78,8 +78,9 @@ gate reads names, and the device's own may say nothing.
 
 What a fold loses is named before it is confirmed (`lost`): a dashboard or an access grant that names the
 child, its tags, its alias. No owner can move those today, and an access grant should not move without a
-person: the device is more than the part it was given for. This is also why a provider whose devices are
-commonly named that way offers its forms and does not fold by itself (ESPHome, `BOARD_FORM_POLICY`).
+person: the device is more than the part it was given for. A device that takes its form by itself goes
+without that list being read. The operator accepted this for boards with a single control, so ESPHome
+does it too, as Homematic does; a board that is more than its control only offers its forms.
 
 ## Consequences
 
