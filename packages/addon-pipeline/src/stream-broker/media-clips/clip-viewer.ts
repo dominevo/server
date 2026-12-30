@@ -47,7 +47,7 @@ export class ConnectionClips implements ClipViewer {
     if (place === null) return null
     const clip = new OneClip(input, {
       ...{ access, open, readerLog, connectionId, sound: { logger, spawn, ffmpegPath } },
-      place,
+      ...{ place, left: null },
       onFree: () => {
         place.free()
         this.playing.delete(clip)

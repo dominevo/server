@@ -39,6 +39,7 @@ describe.each(['web-socket', 'data-channel'] as const)('a clip on a %s', (carrie
     expect(rig.said('clipInfo').at(-1)).toEqual({
       ...{ t: 'clipInfo', stream: 1, durationMs: 2_000 },
       ...{ audio: false, audioReason: 'no-track', incomplete: null },
+      ...{ seekBack: false, drag: false, rates: [0.25, 0.5, 1, 1.5, 2, 4, 8] },
     })
     expect(rig.said('ended')).toEqual([
       { t: 'ended', stream: 1, reason: 'clip-end', fallback: false },

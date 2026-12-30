@@ -151,6 +151,8 @@ export type ClipStreamDialAnswer =
       readonly servedAudio?: string
       /** Why {@link servedAudio} is `none` although sound was asked for. */
       readonly audioReason?: string
+      /** The clip can be dialled again from any position. Absent is no (D1332). */
+      readonly startsAnywhere?: boolean
     }
   /** The provider predates `videoclips.dialClipStream` — the file path is the only one it has. */
   | { readonly kind: 'unavailable'; readonly detail: string }
@@ -235,6 +237,8 @@ export interface ClipIncompleteReport {
 }
 
 export interface ClipStreamHandlers {
+  /** Where in the clip the stream begins, before its first byte. Not said: with the clip. */
+  onStart?(startsAtMs: number): void
   onData(chunk: Uint8Array): void
   /**
    * The body ended. `report` is the provider's word on whether it was whole —
@@ -309,6 +313,8 @@ export interface ClipStreamFeederDeps {
   readonly stallTimeoutMs?: number
   /** Media in hand before pacing starts. Absent ⇒ {@link CLIP_STREAM_PREROLL_MS}. */
   readonly prerollMs?: number
+  /** The stream was dialled to begin here (D1332). Absent: it begins with the clip. */
+  readonly startMs?: number
   /** Wall clock for pacing; tests inject one. Absent ⇒ `Date.now`. */
   readonly now?: () => number
 }
@@ -418,6 +424,8 @@ export interface ClipStreamPlayback extends TimelineSessionClipFeeder {
   soundTally(): ClipSoundTally
   /** The first moment a seek can still go to; `null` while any will do. */
   reachesBackToMs(): number | null
+  /** Up to where the clip has arrived; all of it when the stream has ended. */
+  reachesAheadToMs(): number
 }
 
 export function createClipStreamFeeder(deps: ClipStreamFeederDeps): ClipStreamPlayback {
@@ -503,6 +511,8 @@ class ClipStreamFeeder implements ClipStreamPlayback {
   private readonly maxBufferedBytes: number
   private readonly stallTimeoutMs: number
   private readonly prerollMs: number
+  /** What the stream counts as 0 is this moment of the clip. */
+  private startsAtMs: number
   /** True while the pacer is waiting for the cushion to refill after a starve. */
   private rebuffering = false
   private readonly now: () => number
@@ -512,6 +522,7 @@ class ClipStreamFeeder implements ClipStreamPlayback {
     this.maxBufferedBytes = deps.maxBufferedBytes ?? CLIP_STREAM_BUFFER_MAX_BYTES
     this.stallTimeoutMs = deps.stallTimeoutMs ?? CLIP_STREAM_STALL_MS
     this.prerollMs = deps.prerollMs ?? CLIP_STREAM_PREROLL_MS
+    this.startsAtMs = deps.startMs ?? 0
     this.now = deps.now ?? (() => Date.now())
     this.tags = { deviceId: deps.handle.deviceId, clipId: deps.handle.clipId }
     this.kept = deps.sink.pushPlacedUnit === undefined ? null : new ClipKeptMedia()
@@ -611,7 +622,24 @@ class ClipStreamFeeder implements ClipStreamPlayback {
 
   reachesBackToMs(): number | null {
     if (this.kept === null) return this.headMs
-    return this.kept.startsAtMs ?? this.queue[0]?.ptsMs ?? null
+    const first = this.kept.startsAtMs ?? this.queue[0]?.ptsMs
+    return first ?? (this.startsAtMs > 0 ? this.startsAtMs : null)
+  }
+
+  reachesAheadToMs(): number {
+    return this.streamEnded ? Infinity : (this.arrivedMs ?? this.startsAtMs)
+  }
+
+  /**
+   * A stream that was dialled for a position begins a little before it. Who watches goes on from there:
+   * the camera sends no faster than it plays, so the way up to the position would only be waited for.
+   */
+  private onStart(startsAtMs: number): void {
+    this.startsAtMs = startsAtMs
+    const isOnItsWay = this.pendingSeekMs !== null && this.pendingSeekMs === this.deps.startMs
+    if (this.rate !== 0 && isOnItsWay) {
+      this.pendingSeekMs = Math.min(startsAtMs, this.pendingSeekMs ?? startsAtMs)
+    }
   }
 
   /** What was kept is to be handed over again, up to the position that is looked for. */
@@ -868,6 +896,7 @@ class ClipStreamFeeder implements ClipStreamPlayback {
       opened = await this.deps.open(
         answer.url,
         {
+          onStart: (startsAtMs) => this.onStart(startsAtMs),
           onData: (chunk) => this.onData(chunk),
           onEnd: (report) => this.onEnd(report),
           onError: (err) => this.cut('stream-failed', err.message),
@@ -954,9 +983,10 @@ class ClipStreamFeeder implements ClipStreamPlayback {
       return
     }
     for (const unit of units) {
-      this.queue.push(unit)
+      const ptsMs = unit.ptsMs + this.startsAtMs
+      this.queue.push(this.startsAtMs === 0 ? unit : { ...unit, ptsMs })
       this.queuedBytes += unit.data.byteLength
-      this.arrivedMs = unit.ptsMs
+      this.arrivedMs = ptsMs
     }
     this.settleAudioFromMoov()
     if (units.length > 0 || this.audioQueue.length > 0) this.onUnitsArrived()
@@ -1012,7 +1042,8 @@ class ClipStreamFeeder implements ClipStreamPlayback {
     this.settleAudioFromMoov()
     const framer = this.audioFramer
     if (framer === null) return
-    for (const frame of framer.push(unit)) {
+    const { startsAtMs } = this
+    for (const frame of framer.push({ ...unit, ptsMs: unit.ptsMs + startsAtMs })) {
       this.audioArrived += 1
       this.audioQueue.push(frame)
       this.audioQueuedBytes += frame.data.byteLength
@@ -1059,7 +1090,9 @@ class ClipStreamFeeder implements ClipStreamPlayback {
       queued: this.queue.length,
     })
     // Absent is `null`, never 0: a stream that emitted nothing has no length.
-    this.settleDuration(this.streamEnd.durationMs)
+    // From a position on it is not the length of the clip, and how far before that position the camera
+    // began it does not say.
+    this.settleDuration(this.startsAtMs === 0 ? this.streamEnd.durationMs : null)
     if (this.pendingSeekMs !== null) {
       this.resolvePendingSeek(this.seekToken)
       return

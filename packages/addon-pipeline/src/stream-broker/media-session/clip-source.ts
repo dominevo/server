@@ -11,8 +11,8 @@ import type {
 export type ClipStart = Extract<MediaStart, { kind: 'clip' }>
 
 type ClipInfoSaid = Extract<HubMessage, { t: 'clipInfo' }>
-/** What is known of a clip. */
-export type ClipInfo = Pick<ClipInfoSaid, 'durationMs' | 'audio' | 'audioReason' | 'incomplete'>
+/** What is known of a clip, and what it allows. */
+export type ClipInfo = Required<Omit<ClipInfoSaid, 't' | 'stream'>>
 
 /** The moments of a clip are ms from its first picture. */
 export interface ClipEvents extends RecordedEvents {

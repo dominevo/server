@@ -1,3 +1,4 @@
+import type { ClipPlaybackOptions } from '@dominevo/types'
 import type {
   ClipDialArgs,
   ClipDialCapInput,
@@ -8,13 +9,16 @@ import { clipDialCapInput, clipReadCapInput } from './clip-cap-input.js'
 import { dialAnswerFromError } from './clip-stream-dial-answer.js'
 import type { ClipStreamDialAnswer } from './clip-stream-feeder.js'
 
-/** The two methods of `videoclips`, as the addon calls them. */
+/** The methods of `videoclips`, as the addon calls them. */
 export interface ClipCapCalls {
   readBytes(input: ClipReadCapInput): Promise<{ readonly base64: string }>
   dial(
     input: ClipDialCapInput,
   ): Promise<Omit<Extract<ClipStreamDialAnswer, { kind: 'dialed' }>, 'kind'>>
+  options(input: ClipOptionsCapInput): Promise<Pick<ClipPlaybackOptions, 'rates'>>
 }
+
+export type ClipOptionsCapInput = { readonly deviceId: number; readonly provider: string }
 
 /** How the clips a provider keeps are reached, for every host that plays them. */
 export interface ClipAccess {
@@ -22,6 +26,8 @@ export interface ClipAccess {
   readonly readBytes: (args: ClipReadArgs) => Promise<Uint8Array>
   /** Asks for the clip's stream (D597). Never throws. */
   readonly dial: (args: ClipDialArgs) => Promise<ClipStreamDialAnswer>
+  /** The speeds the clips of this provider play at (D612). `null`: it does not say. Never throws. */
+  readonly rates: (args: ClipOptionsCapInput) => Promise<readonly number[] | null>
 }
 
 /**
@@ -47,9 +53,8 @@ export function createClipAccess(calls: ClipCapCalls): ClipAccess {
     // the mux is spawned once, before the first byte, so the ask cannot come later (D600).
     dial: async (args) => {
       try {
-        const { url, expiresAtMs, served, servedAudio, audioReason } = await calls.dial(
-          clipDialCapInput(args),
-        )
+        const answer = await calls.dial(clipDialCapInput(args))
+        const { url, expiresAtMs, served, servedAudio, audioReason, startsAnywhere } = answer
         return {
           kind: 'dialed',
           url,
@@ -57,10 +62,17 @@ export function createClipAccess(calls: ClipCapCalls): ClipAccess {
           ...(typeof served === 'string' ? { served } : {}),
           ...(typeof servedAudio === 'string' ? { servedAudio } : {}),
           ...(typeof audioReason === 'string' ? { audioReason } : {}),
+          ...(startsAnywhere === true ? { startsAnywhere } : {}),
         }
       } catch (err) {
         return dialAnswerFromError(err)
       }
     },
+    // Optional too, and a provider that does not answer has not restricted anything.
+    rates: ({ deviceId, provider }) =>
+      calls.options({ deviceId, provider }).then(
+        ({ rates }) => rates,
+        () => null,
+      ),
   }
 }

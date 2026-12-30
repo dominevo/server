@@ -36,7 +36,9 @@ describe.each(['web-socket', 'data-channel'] as const)('on a real %s', (carrier)
       expiresAtMs: Date.now() + 60_000,
       ...{ served: 'low', servedAudio: audio },
     }))
-    const access = createClipAccess({ dial, readBytes: async () => ({ base64: '' }) })
+    const readBytes: ClipCapCalls['readBytes'] = async () => ({ base64: '' })
+    const options: ClipCapCalls['options'] = async () => ({ rates: [1] })
+    const access = createClipAccess({ dial, readBytes, options })
     const clips = { access, ffmpegPath: () => null }
     rig = await new SocketRig(carrier, undefined, undefined, clips).start()
     return { rig, dial }

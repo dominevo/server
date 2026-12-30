@@ -53,24 +53,37 @@ export class ProviderModel {
   gate: Promise<void> = Promise.resolve()
   readonly socket = { pause: vi.fn(), resume: vi.fn(), destroy: vi.fn() }
   readonly opened: string[] = []
+  /** The speeds it says; `null`: it does not. */
+  rates: readonly number[] | null = null
+  /** Streams that were open at the same time as another one: a camera refuses that. */
+  overlaps = 0
+  private playing = 0
+  private startMs = 0
   handlers: ClipStreamHandlers | null = null
 
   readonly access = {
-    dial: vi.fn<ClipAccess['dial']>(async ({ audio }) => {
+    dial: vi.fn<ClipAccess['dial']>(async ({ audio, startMs = 0 }) => {
       await this.gate
       if (this.answer !== null) return this.answer
       const url = URL_OF_CLIP
+      this.startMs = startMs
       return { kind: 'dialed', url, expiresAtMs: 0, servedAudio: audio, ...this.dialed }
     }),
     readBytes: vi.fn<ClipAccess['readBytes']>(async () => {
       await this.gate
       return this.bytes
     }),
+    rates: vi.fn<ClipAccess['rates']>(async () => this.rates),
   }
 
   readonly open: ClipStreamOpener = async (url, handlers) => {
     this.opened.push(url)
     this.handlers = handlers
+    if (this.playing > 0) this.overlaps += 1
+    this.playing += 1
+    // It counts in whole seconds, as a camera does.
+    const startsAtMs = Math.floor(this.startMs / 1_000) * 1_000
+    if (this.dialed.startsAnywhere === true && startsAtMs > 0) handlers.onStart?.(startsAtMs)
     // As a socket does: the bytes come after the answer.
     if (this.arrivesWhole) {
       queueMicrotask(() =>
@@ -80,7 +93,13 @@ export class ProviderModel {
         }),
       )
     }
-    return { kind: 'open', connection: this.socket }
+    let isOpen = true
+    const destroy = (): void => {
+      if (isOpen) this.playing -= 1
+      isOpen = false
+      this.socket.destroy()
+    }
+    return { kind: 'open', connection: { ...this.socket, destroy } }
   }
 
   arrives(from: number, to = this.bytes.length): void {

@@ -9,25 +9,41 @@ import type {
 import type { ClipAccess } from '../recorded/clip-access.js'
 import { ClipSourceError, createClipFileSource } from '../recorded/clip-file-source.js'
 import { dialAnswerFromError } from '../recorded/clip-stream-dial-answer.js'
-import type { ClipStreamOpener } from '../recorded/clip-stream-feeder.js'
+import type { ClipStreamDialAnswer, ClipStreamOpener } from '../recorded/clip-stream-feeder.js'
 import { clampPlaybackRate } from '../recorded/control-protocol.js'
 import type { ClipPlace } from './clip-places.js'
 import { refusalOf, wordOf } from './clip-refusals.js'
 import type { ClipWay, ClipWayDeps } from './clip-way.js'
 import { FiledClip } from './filed-clip.js'
+import { CLIP_JUMP_WAIT_MS, CLIP_RATES_WAIT_MS } from './limits.js'
 import { loggedId, withLoggedId } from './logged-id.js'
+import { OpenedClip } from './opened-clip.js'
 import { StreamedClip } from './streamed-clip.js'
 
 export interface OneClipDeps extends Omit<ClipWayDeps, 'input' | 'profile'> {
   readonly access: ClipAccess
   readonly open: ClipStreamOpener
   readonly place: Pick<ClipPlace, 'holdsFile' | 'fileIsHere'>
-  /** Nothing of the clip is held any more, and nobody works for it. */
-  readonly onFree: () => void
+  /** What an `open` of the same page left of this clip a moment ago. */
+  readonly left: OpenedClip | null
+  /**
+   * Nobody works for the clip any more, and nothing of it is held but `left`, which the page may come
+   * back for: it is dropped by who takes it.
+   */
+  readonly onFree: (left: OpenedClip | null) => void
 }
 
 const AWAKE = 'authorised'
 const BUSY: OpenRefusal = { reason: 'busy', fallback: false }
+
+/** @returns `null` when it takes longer. */
+const within = async <T>(answer: Promise<T>, ms: number): Promise<T | null> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms)
+  })
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer))
+}
 
 /** What can wait until it is known how the clip is played. */
 const canWait = (command: RecordedCommand): boolean => {
@@ -51,6 +67,7 @@ export class OneClip implements ClipPlayer {
   private isStopped = false
   private isRefused = false
   private closed = false
+  private opened: OpenedClip | null = null
   private did: Readonly<Record<string, unknown>> = {}
   private readonly askedAt = performance.now()
   private readonly profile: CamProfile | null
@@ -123,9 +140,13 @@ export class OneClip implements ClipPlayer {
     this.closed = true
     this.did = this.way?.close() ?? {}
     // Else the provider still works for it, and the place is given back when it is done.
-    if (this.way !== null || !this.isAsked || this.isRefused) this.deps.onFree()
+    if (this.way !== null || !this.isAsked || this.isRefused) this.free()
     this.way = null
     return this.did
+  }
+
+  private free(): void {
+    this.deps.onFree(this.opened?.isThere === true ? this.opened : null)
   }
 
   private async look(offsetMs: number): Promise<void> {
@@ -137,7 +158,7 @@ export class OneClip implements ClipPlayer {
     }
     if (this.closed) {
       found?.close()
-      return this.deps.onFree()
+      return this.free()
     }
     if (found === null) return
     this.way = found
@@ -164,18 +185,33 @@ export class OneClip implements ClipPlayer {
     const shared: ClipWayDeps = { ...this.deps, input: this.input, profile }
     // Sound is asked for whether or not somebody listens now: the stream cannot gain it later, and
     // it costs an encoder here only while somebody does (D1330).
-    const dialed = await access.dial({ ...handle, audio: 'opus' })
+    const dial = (startMs: number): Promise<ClipStreamDialAnswer> =>
+      access.dial({ ...handle, audio: 'opus', ...(startMs > 0 ? { startMs } : {}) })
+    const streamed = (opened: OpenedClip): ClipWay => {
+      this.opened = opened
+      const served = opened.dialed.answer.served ?? null
+      return new StreamedClip({
+        ...{ ...shared, opened, dial, open },
+        onShown: (atMs) => this.logShown(atMs, served),
+        onRefused: (refusal, detail) => this.refuse(refusal, detail),
+      })
+    }
+    if (this.deps.left !== null) return streamed(this.deps.left)
+    const asked = this.kept.find((command) => command.t === 'seek')?.atMs ?? clip.offsetMs
+    // A little into the clip the stream is there as soon from its start.
+    const from = asked > CLIP_JUMP_WAIT_MS ? Math.round(asked) : 0
+    const says = access.rates({ deviceId, provider })
+    const dialed = await dial(from)
     if (this.closed) return null
     if (dialed.kind === 'refused') {
       this.refuse(refusalOf(wordOf(dialed)), dialed.detail === '' ? dialed.code : dialed.detail)
       return null
     }
     if (dialed.kind === 'dialed') {
-      return new StreamedClip({
-        ...{ ...shared, dialed, open },
-        onShown: (atMs) => this.logShown(atMs, dialed.served ?? null),
-        onRefused: (refusal, detail) => this.refuse(refusal, detail),
-      })
+      const rates = await within(says, CLIP_RATES_WAIT_MS)
+      if (this.closed) return null
+      const startMs = dialed.startsAnywhere === true ? from : 0
+      return streamed(new OpenedClip({ answer: dialed, rates, startMs }, open))
     }
     return this.readFile(handle, shared)
   }

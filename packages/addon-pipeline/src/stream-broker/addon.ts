@@ -712,6 +712,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       access: createClipAccess({
         readBytes: (args) => this.ctx.api.videoclips.readClipBytes.query(args),
         dial: (args) => this.ctx.api.videoclips.dialClipStream.query(args),
+        options: (args) => this.ctx.api.videoclips.getPlaybackOptions.query(args),
       }),
       ffmpegPath: () => recordings.ffmpegPath(),
     }

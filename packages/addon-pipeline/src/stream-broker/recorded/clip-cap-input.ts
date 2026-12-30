@@ -28,6 +28,8 @@ export interface ClipReadArgs {
 export interface ClipDialArgs extends ClipReadArgs {
   /** The session's negotiated audio codec (D600); `none` is a real ask. */
   readonly audio: ClipStreamAudioAsk
+  /** Where in the clip the stream is to begin, in ms. Absent: with the clip (D1332). */
+  readonly startMs?: number
 }
 
 /**
@@ -46,6 +48,7 @@ export type ClipReadCapInput = {
 /** `videoclips.dialClipStream` input, as the broker sends it. */
 export type ClipDialCapInput = ClipReadCapInput & {
   readonly audio: ClipStreamAudioAsk
+  readonly startMs?: number
 }
 
 export function clipReadCapInput(args: ClipReadArgs): ClipReadCapInput {
@@ -59,5 +62,6 @@ export function clipReadCapInput(args: ClipReadArgs): ClipReadCapInput {
 }
 
 export function clipDialCapInput(args: ClipDialArgs): ClipDialCapInput {
-  return { ...clipReadCapInput(args), audio: args.audio }
+  const { audio, startMs } = args
+  return { ...clipReadCapInput(args), audio, ...(startMs === undefined ? {} : { startMs }) }
 }

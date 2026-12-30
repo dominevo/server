@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   CLIP_STILL_REASON_CODE_HEADER,
   CLIP_STILL_REASON_HEADER,
+  CLIP_STREAM_START_HEADER,
   CLIP_STREAM_TRANSPORT_HEADER,
 } from '@dominevo/types'
 import { createHttpClipStreamOpener } from '../clip-stream-http'
@@ -90,6 +91,32 @@ describe('createHttpClipStreamOpener', () => {
     expect(opened).toMatchObject({ kind: 'refused', code: 'abandoned' })
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(requests).toBe(0)
+  })
+
+  it.each([
+    [{ [CLIP_STREAM_START_HEADER]: '10000' }, ['start 10000', 'data', 'end']],
+    [{}, ['data', 'end']],
+    [{ [CLIP_STREAM_START_HEADER]: 'soon' }, ['data', 'end']],
+  ])('says where the stream begins, before its first byte: %j', async (headers, expected) => {
+    listener = await listen((_req, res) => {
+      res.writeHead(200, { [CLIP_STREAM_TRANSPORT_HEADER]: 'forward-only', ...headers })
+      res.end(Buffer.from([1]))
+    })
+    const said: string[] = []
+    const { url } = listener
+    await new Promise<void>((resolve) => {
+      const handlers: ClipStreamHandlers = {
+        onStart: (startsAtMs) => said.push(`start ${String(startsAtMs)}`),
+        onData: () => said.push('data'),
+        onEnd: () => {
+          said.push('end')
+          resolve()
+        },
+        onError: () => resolve(),
+      }
+      void createHttpClipStreamOpener()(url, handlers, new AbortController().signal)
+    })
+    expect(said).toEqual(expected)
   })
 
   it('an ordinary forward-only stream still opens and delivers', async () => {

@@ -1,4 +1,4 @@
-import type { MediaAccept } from '@dominevo/types'
+import { CLIP_BROKER_PACED_RATES, type MediaAccept } from '@dominevo/types'
 import { ReadTurns } from '../media-recorded/read-turns.js'
 import { TimelinePlayer } from '../media-recorded/recorded-player.js'
 import type { ClipInfo, RecordedCommand } from '../media-session/index.js'
@@ -36,6 +36,7 @@ export class FiledClip implements ClipWay {
       audio,
       audioReason: audio ? null : why,
       incomplete: null,
+      ...{ seekBack: true, drag: true, rates: CLIP_BROKER_PACED_RATES },
     }
     const lane = new ReadTurns().lane()
     const access = { locate: source.locate, readBytes: source.readBytes }

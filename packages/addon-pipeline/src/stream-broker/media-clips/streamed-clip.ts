@@ -1,4 +1,4 @@
-import type { MediaAccept } from '@dominevo/types'
+import { CLIP_BROKER_PACED_RATES, type MediaAccept } from '@dominevo/types'
 import { RecordedCodecs } from '../media-recorded/recorded-codecs.js'
 import { SoundReader } from '../media-recorded/sound-reader.js'
 import {
@@ -18,13 +18,14 @@ import { clampPlaybackRate } from '../recorded/control-protocol.js'
 import type { FeederStateTransition, PlacedUnit } from '../recorded/recorded-feeder.js'
 import { refusalOf, silenceOf } from './clip-refusals.js'
 import { type ClipWay, type ClipWayDeps, isProfile } from './clip-way.js'
-import { CLIP_STEPS_MAX } from './limits.js'
+import { CLIP_JUMP_SETTLE_MS, CLIP_JUMP_WAIT_MS, CLIP_STEPS_MAX } from './limits.js'
 import { withLoggedId } from './logged-id.js'
-
-export type DialedClip = Extract<ClipStreamDialAnswer, { kind: 'dialed' }>
+import type { OpenedClip } from './opened-clip.js'
 
 export interface StreamedClipDeps extends ClipWayDeps {
-  readonly dialed: DialedClip
+  readonly opened: OpenedClip
+  /** Asks for the same clip from another position. */
+  readonly dial: (startMs: number) => Promise<ClipStreamDialAnswer>
   readonly open: ClipStreamOpener
   /** One line per stream, when its first picture is there. */
   readonly onShown: (atMs: number) => void
@@ -37,21 +38,33 @@ interface Waiting {
   readonly steps: number
   /** The number of the newest speed or `resume`. */
   readonly rateCmd: number | undefined
+  /** That speed is not the one that was asked for: it is answered although it is there already. */
+  readonly isOwed: boolean
 }
 
-const NOTHING: Waiting = { steps: 0, rateCmd: undefined }
+const NOTHING: Waiting = { steps: 0, rateCmd: undefined, isOwed: false }
 const REFUSED = 'refused:'
 
 /**
  * A clip that its provider streams (planning#1368), through the feeder of the WebRTC view. It goes
  * forward, and back only as far as the feeder keeps: what it cannot do is said before it is tried. A
  * change of position or speed is a new run from a keyframe, with the number of its command.
+ *
+ * A provider that begins a stream anywhere (D1332) is dialled again for a position the stream does not
+ * reach. The old stream is let go before that, at once: a camera plays one recording at a time.
  */
 export class StreamedClip implements ClipWay {
-  private readonly feeder: ClipStreamPlayback
+  private feeder: ClipStreamPlayback
+  /** Counts the dials: what an earlier one still says is not heard. */
+  private turn = 0
+  /** The position that a dial is on its way for. The feeder there is has been let go. */
+  private isDialling = false
+  private cancelDial = (): void => {}
+  private readonly startsAnywhere: boolean
+  private readonly fastest: number
   private readonly codecs: RecordedCodecs
   private readonly sound: SoundReader
-  private info: ClipInfo = { durationMs: null, audio: false, audioReason: null, incomplete: null }
+  private info: ClipInfo
   private report: ClipAudioReport | null = null
   /** The number that the next run answers. */
   private runCmd: number | undefined
@@ -67,6 +80,8 @@ export class StreamedClip implements ClipWay {
   private lastEpochMs = -Infinity
   private isShown = false
   private isOver = false
+  /** It is over because it was played to its end. */
+  private isPlayedOut = false
   /** Its pictures cannot be played by this device: none leaves. */
   private isBlocked = false
   private closed = false
@@ -75,8 +90,16 @@ export class StreamedClip implements ClipWay {
   private soundCame = 0
 
   constructor(private readonly deps: StreamedClipDeps) {
-    const { input, dialed, open, profile, sound, readerLog, connectionId } = deps
-    const { deviceId, stream, clip, events, accept } = input
+    const { input, opened, sound } = deps
+    const { deviceId, events, accept } = input
+    const { answer, rates, startMs } = opened.dialed
+    this.startsAnywhere = answer.startsAnywhere === true
+    const served = rates ?? CLIP_BROKER_PACED_RATES
+    this.fastest = Math.max(...served)
+    this.info = {
+      ...{ durationMs: null, audio: false, audioReason: null, incomplete: null },
+      ...{ seekBack: this.startsAnywhere, drag: false, rates: served },
+    }
     this.codecs = new RecordedCodecs(accept)
     this.sound = new SoundReader(
       {
@@ -86,22 +109,41 @@ export class StreamedClip implements ClipWay {
       },
       input.sound,
     )
-    this.feeder = createClipStreamFeeder({
+    this.feeder = this.follow(answer, opened.open, startMs)
+  }
+
+  /** The feeder of one dial. */
+  private follow(
+    dialed: ClipStreamDialAnswer,
+    open: ClipStreamOpener,
+    startMs: number,
+  ): ClipStreamPlayback {
+    const { input, profile, readerLog, connectionId } = this.deps
+    const { deviceId, stream, clip, events } = input
+    const { turn } = this
+    const isNow = (): boolean => !this.closed && turn === this.turn
+    const feeder = createClipStreamFeeder({
       handle: { deviceId, clipId: clip.clipId, provider: clip.provider, profile },
       dial: () => Promise.resolve(dialed),
-      open,
+      ...{ open, startMs },
       audio: 'opus',
       sink: {
         pushAccessUnit: () => {},
-        pushPlacedUnit: (unit) => this.unit(unit),
-        pushPlacedSound: (placed) => {
-          if (!this.closed && !this.isBlocked) this.sound.take(placed)
+        pushPlacedUnit: (unit) => {
+          if (isNow()) this.unit(unit)
         },
-        ready: () => (this.closed ? null : events.ready()),
+        pushPlacedSound: (placed) => {
+          if (isNow() && !this.isBlocked) this.sound.take(placed)
+        },
+        ready: () => (isNow() ? events.ready() : null),
       },
-      onState: (transition) => this.state(transition),
+      onState: (transition) => {
+        if (isNow()) this.state(transition)
+      },
       onPosition: () => {},
-      onAudio: (report) => this.heard(report),
+      onAudio: (report) => {
+        if (isNow()) this.heard(report)
+      },
       onLog: (message, data) =>
         readerLog.info(message, {
           tags: { deviceId },
@@ -109,6 +151,15 @@ export class StreamedClip implements ClipWay {
         }),
       now: () => performance.now(),
     })
+    // Both are `null` for a feeder that was let go.
+    void feeder.durationMs().then((ms) => {
+      const durationMs = ms === null ? null : Math.round(ms)
+      if (durationMs !== null && durationMs > 0) this.know({ durationMs })
+    })
+    void feeder.incomplete().then((report) => {
+      if (report !== null) this.know({ incomplete: report.code })
+    })
+    return feeder
   }
 
   get hasSound(): boolean {
@@ -116,19 +167,15 @@ export class StreamedClip implements ClipWay {
   }
 
   open(atMs: number, cmd?: number): void {
-    void this.feeder.durationMs().then((ms) => {
-      const durationMs = ms === null ? null : Math.round(ms)
-      if (durationMs !== null && durationMs > 0) this.know({ durationMs })
-    })
-    void this.feeder.incomplete().then((report) => {
-      if (report !== null) this.know({ incomplete: report.code })
-    })
     this.hearSpeed()
     this.goTo(atMs, cmd)
   }
 
   cannot(command: RecordedCommand): string | null {
-    if (this.isOver) return command.t === 'pause' ? null : 'the clip is over'
+    const isJump = command.t === 'seek' || command.t === 'scrubCommit'
+    if (this.isOver && !(isJump && this.canBeginAgain)) {
+      return command.t === 'pause' ? null : 'the clip is over'
+    }
     switch (command.t) {
       case 'seek':
       case 'scrubCommit':
@@ -148,14 +195,16 @@ export class StreamedClip implements ClipWay {
   }
 
   command(command: RecordedCommand): void {
-    if (this.isOver || this.isBlocked) return
+    const isJump = command.t === 'seek' || command.t === 'scrubCommit'
+    if (this.isBlocked || (this.isOver && !isJump)) return
     switch (command.t) {
       case 'seek':
       case 'scrubCommit':
         return this.goTo(command.atMs, command.cmd)
       case 'setRate':
-        this.speed = command.rate
-        return this.applyRate(command.cmd)
+        // Faster than the camera sends it would only stand still: the answer is the speed there is.
+        this.speed = Math.min(command.rate, this.fastest)
+        return this.applyRate(command.cmd, this.speed !== command.rate)
       case 'pause':
         if (this.isPaused) return
         this.isPaused = true
@@ -193,8 +242,9 @@ export class StreamedClip implements ClipWay {
   }
 
   close(): Readonly<Record<string, unknown>> {
-    if (!this.closed) this.countSound()
+    if (!this.closed && !this.isDialling) this.countSound()
     this.closed = true
+    this.cancelDial()
     this.sound.close()
     this.feeder.dispose()
     const { pictures, soundCame: came, sound } = this
@@ -213,7 +263,12 @@ export class StreamedClip implements ClipWay {
 
   // ── Position and speed ────────────────────────────────────────────────────
 
+  private get canBeginAgain(): boolean {
+    return this.startsAnywhere && this.isPlayedOut
+  }
+
   private reaches(atMs: number): string | null {
+    if (this.startsAnywhere) return null
     const from = this.feeder.reachesBackToMs()
     if (from === null || atMs >= from) return null
     return `a streamed clip goes back to ${String(Math.round(from))} ms now`
@@ -225,8 +280,46 @@ export class StreamedClip implements ClipWay {
     this.runCmd = cmd
     this.isLooking = true
     this.isStopped = false
+    if (this.needsDial(atMs)) this.dialFor(atMs)
+    else void this.feeder.seek(atMs)
     this.hearSpeed()
-    void this.feeder.seek(atMs)
+  }
+
+  private needsDial(atMs: number): boolean {
+    if (!this.startsAnywhere) return false
+    if (this.isDialling || this.isOver) return true
+    const from = this.feeder.reachesBackToMs() ?? 0
+    return atMs < from || atMs > this.feeder.reachesAheadToMs() + CLIP_JUMP_WAIT_MS
+  }
+
+  /** The stream there is ends now, so that the camera is free when the last of quick jumps is dialled. */
+  private dialFor(atMs: number): void {
+    this.cancelDial()
+    if (!this.isDialling) this.countSound()
+    this.turn += 1
+    this.isDialling = true
+    this.isOver = false
+    this.isPlayedOut = false
+    this.feeder.dispose()
+    this.deps.input.events.state('loading')
+    const timer = setTimeout(() => void this.dialNow(atMs), CLIP_JUMP_SETTLE_MS)
+    this.cancelDial = () => clearTimeout(timer)
+  }
+
+  private async dialNow(atMs: number): Promise<void> {
+    const { turn } = this
+    const startMs = Math.round(atMs)
+    const dialed = await this.deps.dial(startMs)
+    // Overtaken: nobody comes for that address, and the camera is not opened for it.
+    if (this.closed || turn !== this.turn) return
+    if (dialed.kind !== 'dialed') {
+      const code = dialed.kind === 'refused' ? dialed.code : 'stream-unavailable'
+      return this.failed(`${REFUSED}${code}`)
+    }
+    this.isDialling = false
+    this.feeder = this.follow(dialed, this.deps.open, startMs)
+    this.feeder.setRate(this.rateNow)
+    void this.feeder.seek(startMs)
   }
 
   private step(cmd: number | undefined): void {
@@ -239,27 +332,27 @@ export class StreamedClip implements ClipWay {
   }
 
   /** To stand still is done at once; to move begins a run, and waits for one that is on its way. */
-  private applyRate(cmd: number | undefined): void {
+  private applyRate(cmd: number | undefined, isOwed = false): void {
     const rate = this.isPaused ? 0 : this.speed
     if (this.isStopped) return this.deps.input.events.state('paused')
-    if (rate === this.rateNow) {
-      this.waiting = { ...this.waiting, rateCmd: undefined }
+    if (rate === this.rateNow && (!isOwed || rate === 0)) {
+      this.waiting = { ...this.waiting, rateCmd: undefined, isOwed: false }
       return
     }
     if (rate !== 0 && this.isLooking) {
-      this.waiting = { ...this.waiting, rateCmd: cmd }
+      this.waiting = { ...this.waiting, rateCmd: cmd, isOwed }
       return
     }
     if (rate !== 0) {
       this.runCmd = cmd
       this.isLooking = true
     }
-    this.waiting = { ...this.waiting, rateCmd: undefined }
-    this.setRateNow(rate)
+    this.waiting = { ...this.waiting, rateCmd: undefined, isOwed: false }
+    this.setRateNow(rate, isOwed)
   }
 
-  private setRateNow(rate: number): void {
-    if (rate === this.rateNow) return
+  private setRateNow(rate: number, isOwed = false): void {
+    if (rate === this.rateNow && !isOwed) return
     this.rateNow = rate
     this.hearSpeed()
     this.feeder.setRate(rate)
@@ -303,7 +396,9 @@ export class StreamedClip implements ClipWay {
   private show(atMs: number): void {
     if (this.isShown) return
     this.isShown = true
-    const { input, dialed, onShown } = this.deps
+    const { input, opened, onShown } = this.deps
+    opened.settled()
+    const { answer: dialed } = opened.dialed
     const served = isProfile(dialed.served) ? dialed.served : null
     input.events.served({ served, codecPath: 'as-is', reduced: null })
     onShown(atMs)
@@ -333,12 +428,13 @@ export class StreamedClip implements ClipWay {
     const { waiting } = this
     this.isLooking = false
     this.waiting = NOTHING
-    this.applyRate(waiting.rateCmd)
+    this.applyRate(waiting.rateCmd, waiting.isOwed)
     for (let left = waiting.steps; left > 0; left -= 1) this.feeder.stepFrame(1)
   }
 
   private ended(): void {
     this.isOver = true
+    this.isPlayedOut = true
     this.hearSpeed()
     if (!this.isShown) {
       return this.deps.onRefused(refusalOf('stream-empty'), 'the clip has no pictures')

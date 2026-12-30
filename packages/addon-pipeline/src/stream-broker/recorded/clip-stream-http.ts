@@ -18,6 +18,7 @@ import { request as httpRequest, type IncomingMessage } from 'node:http'
 import {
   CLIP_STILL_REASON_CODE_HEADER,
   CLIP_STILL_REASON_HEADER,
+  CLIP_STREAM_START_HEADER,
   CLIP_STREAM_TRANSPORT_HEADER,
 } from '@dominevo/types'
 import type {
@@ -173,6 +174,8 @@ export function createHttpClipStreamOpener(options: ClipStreamHttpOptions = {}):
           })
           return
         }
+        const startsAtMs = Number(headerText(res, CLIP_STREAM_START_HEADER) ?? 0)
+        if (Number.isFinite(startsAtMs) && startsAtMs > 0) handlers.onStart?.(startsAtMs)
         res.on('data', (chunk: Buffer) => handlers.onData(chunk))
         // Trailers are readable only HERE — they arrive after the last chunk,
         // and `res.trailers` is empty until the message is complete.

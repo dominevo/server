@@ -52,6 +52,7 @@ it('is read once, and plays to its end with its length known from the start', as
     {
       ...{ t: 'clipInfo', stream: 1, durationMs: 2_000 },
       ...{ audio: true, audioReason: null, incomplete: null },
+      ...{ seekBack: true, drag: true, rates: [0.25, 0.5, 1, 1.5, 2, 4, 8] },
     },
   ])
   expect(rig.runs()).toMatchObject([{ source: 'clip', atMs: 0 }])
