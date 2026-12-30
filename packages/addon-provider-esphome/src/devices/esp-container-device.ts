@@ -18,6 +18,7 @@ import {
   resyncThroughAdoption,
 } from '@dominevo/types'
 import {
+  classRoleOf,
   ESP_CONTROLS,
   type EspBoardParts,
   type EspControl,
@@ -103,9 +104,10 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
     const fold = ctx.deviceMeta.fold
     const applied = fold?.appliedAt !== undefined ? fold : undefined
     const absorbed = cfg.controls?.find((control) => control.key === applied?.primaryChildKey)
+    const role = absorbed === undefined ? undefined : (absorbed.role ?? classRoleOf(absorbed.child))
     super(ctx, espContainerSchema, {
       type: applied?.type ?? DeviceType.Container,
-      ...(absorbed?.role !== undefined ? { role: absorbed.role } : {}),
+      ...(role !== undefined ? { role } : {}),
     })
     this.foldedKey = applied?.primaryChildKey ?? null
     this.absorbed = absorbed ?? null
@@ -504,7 +506,9 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
 
   /** `control`: the record of a plan that is one of the board's controls; its key outlives a rename. */
   private childSpec(plan: ChildPlan, control: EspControl | undefined): AccessoryChildSpec {
-    const role = control?.role ?? roleOf(plan.kind)
+    const config = childConfigFor(plan, this.brokerId)
+    // The core fills a role only where there is none, so the operator's own stays.
+    const role = control?.role ?? classRoleOf(config) ?? roleOf(plan.kind)
     const name = plan.name.length > 0 ? plan.name : this.name
     return {
       stableIdSuffix: control?.key ?? plan.key,
@@ -515,7 +519,7 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
         ...(this.integrationId !== undefined ? { integrationId: this.integrationId } : {}),
         ...(role !== undefined ? { role: String(role) } : {}),
       },
-      config: { ...childConfigFor(plan, this.brokerId) },
+      config: { ...config },
       factory: childFactoryFor(plan.kind),
     }
   }

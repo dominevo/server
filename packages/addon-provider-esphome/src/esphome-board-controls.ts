@@ -46,11 +46,17 @@ const GUARDED_CLASS_ROLE: Readonly<Record<string, DeviceRole>> = {
   door: DeviceRole.CoverDoor,
 }
 
+/** The role a device takes from its class: a garage, a gate or a door asks before it moves. */
+export function classRoleOf(
+  child: Pick<EspControl['child'], 'kind' | 'deviceClass'>,
+): DeviceRole | undefined {
+  return child.kind === 'cover' ? GUARDED_CLASS_ROLE[child.deviceClass ?? ''] : undefined
+}
+
 /** A garage, a gate or a door, by its class or by the role the operator gave it. */
 function opensAWayIn({ child, role }: EspControl): boolean {
   if (child.kind !== 'cover') return false
-  const classRole = GUARDED_CLASS_ROLE[child.deviceClass ?? '']
-  return [role, classRole].some((r) => r !== undefined && coverAsksBeforeMoving(r))
+  return [role, classRoleOf(child)].some((r) => r !== undefined && coverAsksBeforeMoving(r))
 }
 
 /** Through the schema, so a stored config and a fresh one spell their fields in one order. */

@@ -15,7 +15,7 @@ a status LED, buttons, numbers, selects, events, sensors) stays a child in every
 Each control is a form. The board takes one by itself only when it has exactly one control and:
 
 - the control is not a garage, gate or door cover, by its device class or by the role the operator
-  gave the child: those are offered, never taken;
+  gave the child: those are offered, never taken. A cover of one of these classes takes the matching role where it has none, so it asks before it moves;
 - the board lists nothing else that makes it more than that control: a main entity this addon cannot
   show (climate, fan, lock, siren, valve, media player, camera...), an infrared or radio transmitter,
   or an entity on a sub-device.

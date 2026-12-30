@@ -123,6 +123,31 @@ describe('which board becomes its control', () => {
     expect(w.last.fold).toBeNull()
   })
 
+  it.each([
+    ['garage', DeviceRole.CoverGarage],
+    ['gate', DeviceRole.CoverGate],
+    ['door', DeviceRole.CoverDoor],
+  ])('a cover of class %s asks before it moves, as a child and as the board', async (deviceClass, role) => {
+    const w = await board([{ ...GARAGE, deviceClass }])
+    const child = w.device.getAccessoryChildren().find((s) => s.stableIdSuffix === 'cover-big_door')
+    expect(child?.meta.role).toBe(role)
+    await w.applyForm('cover-big_door')
+    expect(w.device.role).toBe(role)
+  })
+
+  it('a role the operator gave a garage door wins over its class', async () => {
+    world.childRoles.set('cover-big_door', DeviceRole.CoverShutter)
+    const w = await board([GARAGE])
+    await w.applyForm('cover-big_door')
+    expect(w.device.role).toBe(DeviceRole.CoverShutter)
+  })
+
+  it('a shutter gets no role from its class', async () => {
+    const w = await board([SHUTTER])
+    const child = w.device.getAccessoryChildren().find((s) => s.stableIdSuffix === 'cover-shutter')
+    expect(child?.meta.role).toBeUndefined()
+  })
+
   it('a cover the operator called a garage is not taken by itself, and keeps asking once picked', async () => {
     world.childRoles.set('cover-shutter', DeviceRole.CoverGarage)
     const w = await board([SHUTTER])
