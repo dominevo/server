@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.126] - 2026-12-30
+
 ### Changed
 
 - When a device goes back to a container, only the rules and mutes it had taken from its child return to the child

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.119] - 2026-12-30
+
 ### Changed
 
 - The method catalogue describes the way back of a device to a container, with what moves, what stays and what could not be read

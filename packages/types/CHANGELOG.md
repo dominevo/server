@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.186] - 2026-12-30
+
 ### Changed
 
 - A re-point can name the references it moves, and the result of a change of form says what is created, moved, kept and lost

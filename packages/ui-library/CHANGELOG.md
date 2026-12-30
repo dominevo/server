@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.139] - 2026-12-30
+
 ### Changed
 
 - The live player plays recordings on the connection of the live picture: jump, drag, step, pause, speed, and back to live (planning#1368)

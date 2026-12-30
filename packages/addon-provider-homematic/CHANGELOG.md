@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.33] - 2026-12-30
+
 ### Added
 
 - A device with one or more actuators lists each of them as a form it can take

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-30
+
 ### Changed
 
 - Needs server 0.1.256 or later, the first one with the change of form it offers
