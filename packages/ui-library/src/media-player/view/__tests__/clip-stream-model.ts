@@ -1,7 +1,7 @@
 /**
  * A clip that its camera streams, by the rules of the real hub: `media-clips/streamed-clip.ts` and
  * `recorded/clip-stream-feeder.ts` of the pipeline addon. It goes forward, and back only as far as is
- * kept. What it cannot do is refused before anything changes; every position, speed and `resume` is a
+ * kept (`clip-kept-model.ts`). What it cannot do is refused before anything changes; every position, speed and `resume` is a
  * run from a keyframe; and after its last picture it takes nothing but a pause. Only what is ahead of what
  * was sent is waited for: a speed and a `resume` go on at once from there, and of what is before the
  * keyframe there nothing is left. While a position is waited for only its newest keyframe is held: what
@@ -12,11 +12,10 @@
  * pause, and the next position, `resume` or step dials again.
  */
 import type { HubMessage } from '@dominevo/types/media-protocol'
+import { ClipKeptModel } from './clip-kept-model'
 import { type Command, PICTURE_MS, type RecordedStream } from './recorded-rig'
 
-export const KEYFRAME_MS = 1_000
-/** The page has up to two seconds that were not drawn, and the hub keeps a little more. */
-export const KEPT_MS = 3_000
+/** The page has up to two seconds that were not drawn. */
 const AHEAD_MS = 2_000
 const TICK_MS = 20
 const STEPS_MAX = 16
@@ -30,6 +29,8 @@ type State = Extract<HubMessage, { t: 'state' }>['state']
 
 export interface ClipStreamFacts {
   readonly durationMs: number
+  /** From one keyframe to the next. */
+  readonly gopMs: number
   /** Until a position ahead of what was sent is here. */
   readonly jumpMs: number
   /** See `HubModelOptions`. */
@@ -47,8 +48,6 @@ type PositionAsk = 'seek' | 'scrubCommit' | 'resume' | 'step'
 const numbered = (cmd: number | undefined): { readonly cmd?: number } =>
   cmd === undefined ? {} : { cmd }
 
-const keyframeOf = (atMs: number): number => Math.floor(atMs / KEYFRAME_MS) * KEYFRAME_MS
-
 /** A position that is not here yet, and how far the bytes are. */
 interface Coming {
   readonly fromMs: number
@@ -58,7 +57,7 @@ interface Coming {
 
 export class ClipStreamModel {
   private headMs: number | null = null
-  private keptFromMs = 0
+  private readonly kept: ClipKeptModel
   private coming: Coming | null = null
   private runCmd: number | undefined
   private isLooking = true
@@ -82,7 +81,9 @@ export class ClipStreamModel {
     private readonly facts: ClipStreamFacts,
     /** Before the first run. */
     private readonly opened: () => void,
-  ) {}
+  ) {
+    this.kept = new ClipKeptModel(facts.gopMs)
+  }
 
   open(atMs: number, cmd: number | undefined): void {
     this.goTo(atMs, cmd, 'seek')
@@ -223,7 +224,7 @@ export class ClipStreamModel {
   private get reachesBackToMs(): number | null {
     const { arrivedMs } = this
     if (arrivedMs === null) return null
-    return this.coming === null ? this.keptFromMs : keyframeOf(arrivedMs)
+    return this.coming === null ? this.kept.fromMs : this.kept.keyframeOf(arrivedMs)
   }
 
   private lands(askedMs: number): void {
@@ -232,13 +233,13 @@ export class ClipStreamModel {
     const { lastMs } = this
     const atMs = Math.min(lastMs, Math.floor(askedMs / PICTURE_MS) * PICTURE_MS)
     this.opened()
-    this.keptFromMs = keyframeOf(atMs)
+    this.kept.begins(atMs, PICTURE_MS, this.rateNow)
     this.headMs = atMs
     const isStill = this.rateNow === 0
     const { runCmd: cmd } = this
     this.runCmd = undefined
     this.pictures.plays(atMs, {
-      ...{ source: 'clip', isStill, follow: 0, burst: (atMs - this.keptFromMs) / PICTURE_MS },
+      ...{ source: 'clip', isStill, follow: 0, burst: (atMs - this.kept.fromMs) / PICTURE_MS },
       ...{ rate: isStill ? this.speed : this.rateNow, ...numbered(cmd) },
     })
     this.tells(isStill ? 'paused' : 'playing')
@@ -261,7 +262,7 @@ export class ClipStreamModel {
       while (this.headMs !== null && this.headMs + PICTURE_MS <= until) {
         if (this.headMs >= this.lastMs) return this.ends()
         this.headMs += PICTURE_MS
-        this.keptFromMs = Math.max(this.keptFromMs, keyframeOf(this.headMs - KEPT_MS))
+        this.kept.takes(this.headMs, rateNow)
         this.pictures.follows(1, rateNow)
       }
     }, TICK_MS)
@@ -270,6 +271,7 @@ export class ClipStreamModel {
   private stepsOnce(): void {
     if (this.headMs === null || this.headMs >= this.lastMs) return
     this.headMs += PICTURE_MS
+    this.kept.takes(this.headMs, 0)
     this.pictures.stands()
   }
 

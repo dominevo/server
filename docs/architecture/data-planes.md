@@ -698,7 +698,7 @@ What a command does depends on where the clip comes from, and what it cannot do 
 | Command | A clip that is streamed (cameras) | A clip that is one file (home hub) |
 | --- | --- | --- |
 | `pause`, `resume`, `setRate` | yes; a `resume` and a new speed are a new `run` | yes |
-| `seek`, `scrubCommit` | with `seekBack` anywhere; without it forward anywhere, and back as far as is kept: about 3 s of viewing behind the newest picture sent (12 s of the clip at 4x), and after a jump, a new speed or a `resume` to the keyframe before it | anywhere |
+| `seek`, `scrubCommit` | with `seekBack` anywhere; without it forward anywhere, and back as far as is kept: from the last keyframe that is at least 3 s of viewing (12 s of the clip at 4x) before the newest keyframe sent, so up to one distance between keyframes more; only the hub knows how far, ask and take a refusal; and after a jump, a new speed or a `resume` to the keyframe before it | anywhere |
 | `step` | forward | both ways |
 | `scrubStart`, `scrubTo` | refused | yes, as in a recording |
 | `setAudio` | yes | yes |
@@ -740,13 +740,13 @@ back to the hub at once. The player sends the `open` of a clip only for the page
 the position, and opens nothing; `insecure-address` and `no-media-source` are such reasons too, before the view is handed over. A page may
 answer any news at once with another command: the last one holds. It sends a position before a `resume` or a speed, because a streamed clip does those at once
 and keeps nothing before them. What a clip cannot do is told as `refused command-unsupported`, and the picture goes on;
-what `clipInfo` rules out is not even sent. `info` hands `seekBack`, `drag`, `rates` and `incomplete` (`stream-short`: it ends early, `stream-empty`: there was no picture)
+what `clipInfo` rules out for certain (a drag, and without `seekBack` a position after the end) is not even sent. `info` hands `seekBack`, `drag`, `rates` and `incomplete` (`stream-short`: it ends early, `stream-empty`: there was no picture)
 to the page, and `rate` tells the speed there really is.
 
 **The web player lends its sound to who records the picture** (`packages/ui-library/src/media-player/sink/sound-tap.ts`,
 [D1333](../decisions/adr-1333-the-live-player-lends-its-sound-as-one-track-that-is-decoded-apart-from-what-is-heard.md)).
 `LiveSession.askForSoundTrack` gives one audio track that lives through a reconnect, another quality, a recording and a clip, silent where
-there is no sound; `soundTrackOutlook` says beforehand whether there would be any. While it is lent the hub is asked for sound (`setAudio on`) although
+there is no sound; `soundTrackOutlook` says beforehand whether there would be any. The news `blocked`, also in the middle, means that the browser wants a touch in the page. While it is lent the hub is asked for sound (`setAudio on`) although
 the view may be muted: `setAudio` does not say that a person listens.
 
 **Sound on the live protocol** (`stream-broker/camera-sound/`, `media-session/stream-sound.ts`). Always

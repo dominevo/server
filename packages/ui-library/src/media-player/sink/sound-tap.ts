@@ -96,6 +96,11 @@ export class SoundTap {
     return outlet
   }
 
+  /** It is given back. An outlet has nothing behind it to cut: what goes into it is cut here. */
+  dropOutlet(outlet: SoundOutlet): void {
+    this.out.disconnect(outlet)
+  }
+
   knows(part: PicturePart): boolean {
     return this.frames.has(part)
   }
@@ -221,8 +226,10 @@ export class SoundTap {
     if (chunk === null) {
       this.failures += 1
       this.restsUntil = this.input.now() + REST_MS
+      this.cuts()
+      // Last: whoever hears it may close this.
       if (this.failures >= BROKEN_MAX) this.is('failed')
-      return this.cuts()
+      return
     }
     this.failures = 0
     const { context } = this.input
@@ -288,15 +295,16 @@ export class SoundTap {
     const { series } = this
     this.series = null
     this.placing.breaks()
-    this.endsAtS = 0
     if (series !== null) this.fades(series, this.input.context.currentTime)
+    this.endsAtS = 0
   }
 
   private fades({ bus, pieces }: Series, fromS: number): void {
     bus.gain.setValueAtTime(1, fromS)
     bus.gain.linearRampToValueAtTime(0, fromS + FADE_S)
     for (const piece of pieces) piece.stop(fromS + FADE_S)
-    if (pieces.length === 0) return bus.disconnect()
+    // The last one is over already, and says it no more.
+    if (this.endsAtS <= this.input.context.currentTime) return bus.disconnect()
     pieces.at(-1)?.addEventListener('ended', () => bus.disconnect())
   }
 

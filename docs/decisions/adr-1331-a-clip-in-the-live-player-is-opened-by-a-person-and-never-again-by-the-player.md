@@ -65,8 +65,10 @@ another camera than that of the clip.
 are refused while a clip is shown.
 
 **A command that this clip cannot do is told, and what was shown goes on as if nothing had been asked**, paused or playing. What
-`clipInfo` rules out the player refuses itself, and the hub never hears of it: a drag, and a position further back than the three seconds of
-viewing that the hub may keep, or after the end. A nearer one is still asked for. Without that word a
+`clipInfo` rules out for certain the player refuses itself, and the hub never hears of it: a drag, and with `seekBack: false` a position
+after the end. **How far back such a clip still goes only the hub knows, so it is asked.** It keeps from the last keyframe that is
+at least three seconds of viewing before the newest keyframe it sent, and lets go only when it sends another one: with a keyframe every four seconds that is up to
+almost six seconds behind the picture on the screen, and the player does not know how far apart the keyframes are. A limit of three seconds in the player refused jumps that the hub would have done. Without that word a
 refused drag or step back is refused by the player from then on in this clip. The position is always sent *before* a `resume` or
 a speed. When the hub may refuse the way back, the `resume` waits for its answer.
 
@@ -85,14 +87,15 @@ clip. A clip of the provider `analytics` is a visit of the recorder and is refus
 - A page that opens a clip by itself (a link, an effect) wakes a camera: the player cannot know. It says so in `isAsked`.
 - On an older hub a page learns that a clip cannot be dragged from the first drag. That one cannot step back it learns from the first step everywhere.
 - A way back out of a pause costs one more trip to the hub.
-- At a high speed the hub can be further ahead than the three seconds it keeps. A `resume` then goes on from there, and what
+- At a high speed the hub can be further ahead than what it keeps. A `resume` then goes on from there, and what
   lies between is left out.
 
 ## Enforcement
 
 The specs `clip-*.spec.ts` of the view, on `clip-hub.ts` and `clip-stream-model.ts`: a hub written after the real one, for both kinds of
-clip. `clip-never-again.spec.ts` counts the `open`s after each end; `clip-overtaken.spec.ts` runs every order of two and three
+clip; `clip-kept-model.ts` is what it keeps, with keyframes as far apart as a spec wants. `clip-never-again.spec.ts` counts the `open`s after each end; `clip-overtaken.spec.ts` runs every order of two and three
 commands that are sent before a picture comes; `clip-allows.spec.ts` what is refused here and which speed is told; `clip-busy.spec.ts` a camera
 that somebody else took; `clip-left.spec.ts` what a clip leaves behind on the timeline of the camera.
 `page-calls.spec.ts` lets the page close, open or leave from inside each news. The hub is a copy: when `media-clips/streamed-clip.ts` or
-`recorded/clip-stream-feeder.ts` changes, nothing checks that the model follows. No spec plays the bytes of a real clip in a browser.
+`recorded/clip-stream-feeder.ts` or
+`recorded/clip-kept-media.ts` changes, nothing checks that the model follows. No spec plays the bytes of a real clip in a browser.

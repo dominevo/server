@@ -148,3 +148,21 @@ it('of quick jumps the last one counts, and nothing is left loading', async () =
   expect(state(view)).toBe('paused')
   standsAt(view, stood)
 })
+
+it.each(
+  PLACES,
+)('%s: it leads to the live picture, and nothing of the clip is left', async (_, before, after) => {
+  const { view } = await stranded(before, after)
+  view.session.timeline.goLive()
+  await view.plays(1_000)
+  expect(view.opens().map(({ start }) => start.kind)).toEqual(['clip', 'live'])
+  expect(view.openStreams()).toHaveLength(1)
+  expect(view.clips.held).toBe(0)
+  expect(view.of('over')).toMatchObject([{ reason: 'left' }])
+  expect(view.events.state.mock.calls.at(-1)?.[0]).toEqual({ state: 'playing' })
+  const dials = view.clips.dials
+  const told = view.clipNews().length
+  await view.plays(30_000)
+  expect(view.clips.dials).toBe(dials)
+  expect(view.clipNews()).toHaveLength(told)
+})

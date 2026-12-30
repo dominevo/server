@@ -16,8 +16,6 @@ import { ViewTimeline } from './view-timeline'
 
 /** The hub gives up a source that sends nothing after 15 s, and says so: it comes first. */
 export const CLIP_FROZEN_MS = 20_000
-/** So much of what was shown the hub keeps, as long as it took to see it: that may still be there. */
-const HUB_KEEPS_MS = 3_000
 
 const OF_A_PLACE: ReadonlySet<string> = new Set(['seek', 'scrubCommit'])
 
@@ -87,7 +85,7 @@ export class ClipTimeline extends ViewTimeline {
   }
 
   override seek(atMs: number): void {
-    if (this.isOutOfReach(atMs)) return this.voice.refuse('seek', UNSUPPORTED)
+    if (this.isTooLate(atMs)) return this.voice.refuse('seek', UNSUPPORTED)
     this.remembers()
     this.holdsResume(atMs)
     super.seek(atMs)
@@ -107,7 +105,7 @@ export class ClipTimeline extends ViewTimeline {
 
   override scrubCommit(atMs: number, dragId?: string): void {
     if (this.drag === null) {
-      if (this.isOutOfReach(atMs)) return this.voice.refuse('scrubCommit', UNSUPPORTED)
+      if (this.isTooLate(atMs)) return this.voice.refuse('scrubCommit', UNSUPPORTED)
       this.remembers()
       this.holdsResume(atMs)
     }
@@ -234,12 +232,12 @@ export class ClipTimeline extends ViewTimeline {
     return this.allows.drag ?? this.canDrag
   }
 
-  /** The hub said that it cannot go back, and that is further than it may have by chance. */
-  private isOutOfReach(atMs: number): boolean {
-    if (this.allows.seekBack !== false || positionOf(atMs) === null) return false
-    if (this.isAllHere) return true
-    const keptMs = HUB_KEEPS_MS * Math.max(1, this.servedRate)
-    return this.shownMs !== null && atMs < this.shownMs - keptMs
+  /**
+   * A clip that cannot go back takes no position after its end. Before it, only the hub knows how far back
+   * it can: it keeps from a keyframe on, and is asked.
+   */
+  private isTooLate(atMs: number): boolean {
+    return this.allows.seekBack === false && this.isAllHere && positionOf(atMs) !== null
   }
 
   private tellsRate(rate: number): void {

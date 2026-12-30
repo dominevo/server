@@ -36,7 +36,12 @@ audio context at the picture on the screen. Nothing is connected to the speakers
   that. Mute and volume are of the element alone. A view that nobody asks makes no context and sends what it always sent.
 - **One track until it is given back.** A reconnect, another quality, a recording or a clip changes what is in it, never the track. It is silent
   meanwhile, and `SoundTrackNews` says why. It ends when the view closes or the browser gives the context up, and says so.
-- **One context for the view, a track of its own for each who asks.**
+- **One context for the view, a track of its own for each who asks.** One that is given back is cut off at once, whoever else has one.
+- **`ended` is the last word.** A page may answer any news at once. When it hears of the end the view is closed already and lends nothing more; and
+  who hears a change after somebody else who answered it hears what is so by then, or nothing.
+- **The browser may stop the context at any time**, not only before the first sound. One that is `suspended` is started again at once; when that does not
+  help within half a second the news is `blocked`, and the next touch is used. `interrupted` is the word of iOS when another app takes the sound, mostly for a moment: it goes on
+  by itself, so it is left alone and is `blocked` only after three seconds.
 - **Something always goes into it**: a constant zero, for the recorder of WebKit.
 - **At the picture.** A stretch overlaps the one before by 5 ms. From 35 ms of error on, 8 ms of each stretch are left out or
   heard twice; from 150 ms on, or after a hole, it starts anew. Sound that is late is kept as far behind as it was late in the last thirty
@@ -58,14 +63,15 @@ audio context at the picture on the screen. Nothing is connected to the speakers
   late shows only after 100 ms, because an error there would stay for half a minute.
 - A correction is a jump in the wave. In speech it is not heard; in a steady tone it can be.
 - The browser may want a touch for the context: ask in the press that starts the recording. Else the news is `blocked`, and the next touch
-  is used. The page can record without sound until then: the track is there already.
+  is used. The same news can come in the middle of a recording. The page can record without sound until then: the track is there already.
 - Only AAC of low complexity in frames of 1024 samples has such a header. The hub sends nothing else of its own; AAC that a camera sends as
   another kind is heard and not lent (`codec`).
 - **Not verified:** a phone, and a web view in an app; what a phone call or another app does to a context there (it is started again when the page is
-  back, and at the next touch); whether an audio context changes how iOS treats the sound of the element that is heard.
+  back, and at the next touch; how long `interrupted` lasts there is assumed); whether an audio context changes how iOS treats the sound of the element that is heard.
 
 ## Enforcement
 
 `sound-tap.spec.ts` looks at what is in the track every 5 ms, how loud and how far from the picture; `sound-track.spec.ts` at what the hub is asked
-and what the person hears. Their audio context is a model that leaves out samples or refuses short input as the browsers do. The recorded
+and what the person hears; `sound-track-blocked.spec.ts` stops the context before and in the middle, `sound-track-page.spec.ts` answers the news at once, and
+`sound-track-places.spec.ts` follows one track through the camera, clips and a recording. Their audio context is a model that leaves out samples or refuses short input as the browsers do. The recorded
 files (tone, length, reconnect, mute, flash and beep) were measured by hand in Chrome and in WebKit; no gate repeats that.

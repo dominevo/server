@@ -27,6 +27,8 @@ import type {
 
 /** A browser that is about to start needs a moment, and is not blocked. */
 const STARTS_MS = 500
+/** Another app has the sound, mostly for a moment, and the browser goes on by itself after it. */
+const INTERRUPTED_MS = 3_000
 /** What the hub sends mostly. */
 const USUAL = 'audio/mp4; codecs="mp4a.40.2"'
 
@@ -58,6 +60,12 @@ interface Studio {
   readonly over: AbortController
 }
 
+/** The browser does not let it sound: how it says so, and the clock until the page is told. */
+interface Standstill {
+  readonly state: string
+  readonly timer: ReturnType<typeof setTimeout>
+}
+
 /** What the hub says of its silence, or of its refusal to send any. */
 function silenceOf(reason: string | null): SoundTrackSilence {
   if (reason !== null && isDenied(reason)) return 'no-right'
@@ -85,6 +93,7 @@ export class SoundLoans {
   private studio: Studio | null = null
   private limits = new WeakMap<PicturePart, SoundLimit>()
   private isBlocked = false
+  private standstill: Standstill | null = null
   private said: SoundTrackNews | null = null
   private isOver = false
   /** `false`: this browser has none, which does not change. */
@@ -148,7 +157,11 @@ export class SoundLoans {
     const { now } = this
     if (isAlike(this.said, now)) return
     this.said = now
-    for (const loan of this.loans) loan.tell(now)
+    for (const loan of this.loans) {
+      // The one before it may have changed everything: then the others heard that already, or have ended.
+      if (this.said !== now) return
+      if (this.loans.includes(loan)) loan.tell(now)
+    }
   }
 
   silence(): void {
@@ -163,8 +176,9 @@ export class SoundLoans {
   }
 
   close(): void {
-    this.ends('view-closed')
+    // First: a page that asks again when it hears of the end gets none.
     this.isOver = true
+    this.ends('view-closed')
   }
 
   private get obstacle(): Exclude<SoundTrackObstacle, 'browser' | 'view-closed'> | null {
@@ -200,7 +214,7 @@ export class SoundLoans {
     const tap = new SoundTap({ context, choice, pictureNow, changed, now })
     const studio: Studio = { context, tap, over: new AbortController() }
     this.studio = studio
-    context.addEventListener('statechange', () => this.changed(studio))
+    context.addEventListener('statechange', () => this.stateChanged(studio))
     onTouches(studio.over.signal, () => this.wakes())
     if (context.state !== 'running') this.starts(studio)
     return studio
@@ -212,11 +226,33 @@ export class SoundLoans {
       () => this.changed(studio),
       () => this.changed(studio),
     )
-    setTimeout(() => {
-      if (this.studio !== studio || studio.context.state === 'running') return
+    this.waits(studio.context.state)
+  }
+
+  /** So long the browser may take. One clock for each state: touches do not put it off. */
+  private waits(state: string): void {
+    if (state === 'running' || this.standstill?.state === state) return
+    this.goesOn()
+    const blocked = (): void => {
       this.isBlocked = true
       this.tells()
-    }, STARTS_MS)
+    }
+    const timer = setTimeout(blocked, state === 'interrupted' ? INTERRUPTED_MS : STARTS_MS)
+    this.standstill = { state, timer }
+  }
+
+  private goesOn(): void {
+    if (this.standstill !== null) clearTimeout(this.standstill.timer)
+    this.standstill = null
+  }
+
+  private stateChanged(studio: Studio): void {
+    if (this.studio !== studio) return
+    const { state } = studio.context
+    // It may be let go on at once. One that is interrupted goes on by itself, and is left alone.
+    if (state === 'suspended') this.starts(studio)
+    else if (state === 'interrupted') this.waits(state)
+    this.changed(studio)
   }
 
   private changed(studio: Studio): void {
@@ -224,7 +260,10 @@ export class SoundLoans {
     const { state } = studio.context
     // Nobody here closed it.
     if (state === 'closed') return this.ends('browser')
-    if (state === 'running') this.isBlocked = false
+    if (state === 'running') {
+      this.isBlocked = false
+      this.goesOn()
+    }
     this.tells()
   }
 
@@ -256,7 +295,7 @@ export class SoundLoans {
 
   private stops({ outlet, track }: Loan): void {
     track.stop()
-    outlet.disconnect()
+    this.studio?.tap.dropOutlet(outlet)
   }
 
   private closesIfUnused(): boolean {
@@ -265,6 +304,7 @@ export class SoundLoans {
     this.studio = null
     this.said = null
     this.isBlocked = false
+    this.goesOn()
     this.limits = new WeakMap()
     studio?.over.abort()
     studio?.tap.close()

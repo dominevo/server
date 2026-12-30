@@ -37,6 +37,8 @@ type Info = Omit<Extract<HubMessage, { t: 'clipInfo' }>, 't' | 'stream'>
 export interface ClipHubOptions {
   readonly way?: 'stream' | 'file'
   readonly durationMs?: number
+  /** From one keyframe to the next, of a clip that is streamed. The page is never told. */
+  readonly gopMs?: number
   /** The camera wakes, looks for the clip and sends its first bytes. */
   readonly openMs?: number
   readonly jumpMs?: number
@@ -152,10 +154,10 @@ class ClipOfHub {
     if (open.start.kind !== 'clip') throw new Error('this is no clip')
     const opened = (): void => this.isShown()
     const pictures = new RecordedStream(socket, open.stream)
-    const { durationMs, jumpMs, answersPosition } = hub
+    const { durationMs, gopMs, jumpMs, answersPosition } = hub
     if (hub.way === 'stream') {
       const { startsAnywhere, rates } = hub
-      const facts = { durationMs, jumpMs, answersPosition, startsAnywhere }
+      const facts = { durationMs, gopMs, jumpMs, answersPosition, startsAnywhere }
       const dials = (): boolean => hub.dialsAgain()
       const fastest = Math.max(...rates)
       this.way = new ClipStreamModel(pictures, { ...facts, fastest, dials }, opened)
@@ -194,6 +196,7 @@ class ClipOfHub {
 export class ClipHub {
   readonly way: 'stream' | 'file'
   readonly durationMs: number
+  readonly gopMs: number
   readonly jumpMs: number
   readonly asksCodec: boolean
   readonly codec: string
@@ -221,6 +224,7 @@ export class ClipHub {
   constructor(options: ClipHubOptions = {}) {
     const { way = 'stream', durationMs = 20_000, openMs = 0, jumpMs = 100 } = options
     this.way = way
+    this.gopMs = options.gopMs ?? 1_000
     ;[this.durationMs, this.openMs, this.jumpMs] = [durationMs, openMs, jumpMs]
     this.asksCodec = options.asksCodec === true
     this.codec = options.codec ?? CODEC
@@ -282,11 +286,11 @@ export class ClipHub {
       return socket.say({ t: 'refused', stream, ...refused })
     }
     if (start.kind === 'live') {
-      accepts(open, socket, { recorded: true, talk: open.talk })
+      accepts(open, socket, { recorded: true, talk: open.talk, ...this.opened })
       return delivers(socket, stream)
     }
     if (start.kind === 'recorded') {
-      accepts(open, socket, { recorded: true })
+      accepts(open, socket, { recorded: true, ...this.opened })
       return new RecordedStream(socket, stream).plays(start.atMs)
     }
     if (this.clips.filter((one) => one.socket === socket).length >= PLACES) {
@@ -330,15 +334,20 @@ export interface ClipRig extends RecordedRig {
 
 export interface ClipRigOptions extends RigOptions {
   readonly hub?: ClipHubOptions
+  /** Given: `onOpen` and `onCommand` have to reach it. */
+  readonly clips?: ClipHub
 }
 
-export function clipRig({ hub, ...options }: ClipRigOptions = {}): ClipRig {
-  const clips = new ClipHub(hub)
+export function clipRig({
+  hub,
+  clips = new ClipHub(hub),
+  ...options
+}: ClipRigOptions = {}): ClipRig {
   const made = recordedRig({
     features: () => CLIP_FEATURES,
-    ...options,
     onOpen: clips.opens,
     onCommand: clips.hears,
+    ...options,
   })
   const screen = new PlayingScreen(made.screen, flush)
   const clipNews = (): readonly ClipNews[] => made.events.clip.mock.calls.map(([one]) => one)

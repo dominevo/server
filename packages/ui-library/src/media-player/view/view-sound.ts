@@ -172,8 +172,9 @@ export class ViewSound {
     if (this.isOver) return
     this.stops()
     this.isOver = true
-    if (this.report.askedMs !== null) this.say({ state: 'ended', reason: null })
+    // Both are over before the page hears of either.
     this.loans.close()
+    if (this.report.askedMs !== null) this.say({ state: 'ended', reason: null })
   }
 
   private starts(): void {

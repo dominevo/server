@@ -54,13 +54,12 @@ export type ClipIncomplete = 'stream-short' | 'stream-empty' | 'other'
 
 /**
  * What a clip allows. A field that is not there: the hub is an older one and does not say, so it shows
- * only when it is asked. What is not allowed is refused with `command-unsupported`, and the hub never
- * hears of it.
+ * only when it is asked. What is not allowed is refused with `command-unsupported`.
  */
 export interface ClipAllows {
   /**
-   * It can be sent back, and played again after its end. `false`: not further back than the few seconds
-   * that the hub keeps.
+   * It can be sent back anywhere, and played again after its end. `false`: only as far back as the hub
+   * still has it. That is some seconds, how many only the hub knows, and a position before that is refused.
    */
   readonly seekBack?: boolean
   /** Pictures follow a finger: `scrubStart` and `scrubTo`. */

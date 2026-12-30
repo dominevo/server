@@ -11,7 +11,8 @@ interface SoundLevel {
 
 export interface SoundNode {
   connect(to: SoundNode): unknown
-  disconnect(): void
+  /** @param from without it: from everything it is connected to. */
+  disconnect(from?: SoundNode): void
 }
 
 export interface SoundGain extends SoundNode {

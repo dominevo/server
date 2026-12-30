@@ -37,7 +37,10 @@ export type SoundTrackSilence =
 export type SoundTrackNews =
   | { readonly kind: 'sounding' }
   | { readonly kind: 'silent'; readonly reason: SoundTrackSilence }
-  /** The browser wants a touch in the page first. The next one is used, and the track is silent until then. */
+  /**
+   * The browser wants a touch in the page, before the first sound or in the middle of it. The next one is
+   * used, and the track is silent until then.
+   */
   | { readonly kind: 'blocked' }
   /** The last word. The track is over, and nobody gave it back. */
   | { readonly kind: 'ended'; readonly reason: 'view-closed' | 'browser' }

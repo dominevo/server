@@ -32,6 +32,8 @@ export class FakeSocket {
   readonly voice: MediaMessage[] = []
   /** Told of each voice frame. */
   onVoice: ((message: MediaMessage, socket: FakeSocket) => void) | null = null
+  /** Told of each picture that leaves, for what leaves with it. */
+  onPicture: ((stream: number, timeMs: number, run: number) => void) | null = null
   /** What the page sent and the browser still holds. */
   waitingBytes = 0
   closedWith: number | null = null
@@ -87,6 +89,7 @@ export class FakeSocket {
   ): void {
     const payload = joinNalUnits([new Uint8Array(size).fill(1)])
     this.media({ kind: 'video-unit', timeMs, epoch: 1, run, stream, flags }, payload)
+    this.onPicture?.(stream, timeMs, run)
   }
   soundConfig(stream: number, config: AudioConfig = AAC_16K, run = 1, epoch = 1): void {
     const header = { kind: 'audio-config', timeMs: 0, epoch, run, stream } as const

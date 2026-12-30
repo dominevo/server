@@ -165,6 +165,17 @@ describe('sound that is here in time', () => {
 })
 
 describe('sound that comes late', () => {
+  it('of one stream says nothing of the next one: that is at the picture at once', async () => {
+    const made = room({ aheadMs: -500 })
+    await made.runs(3_000)
+    expect(farthest(made.heard(1_000))).toBeGreaterThan(400)
+    made.aheadMs = 300
+    made.begins({ feed: 2 }, 60_000)
+    await made.runs(1_000)
+    expect(made.heard(800).every(isWhole)).toBe(true)
+    expect(farthest(made.heard(800))).toBeLessThan(5)
+  })
+
   it('is whole all the same, and as far behind as it is late', async () => {
     const made = room({ aheadMs: -300 })
     await made.runs(5_000)
@@ -269,6 +280,36 @@ it('feeds the track also where there is no sound, for a recorder that would stan
   expect(made.studio.isFed).toBe(true)
   made.tap.close()
   expect(made.studio.isFed).toBe(false)
+})
+
+describe('what was heard is let go', () => {
+  /** What always feeds the track, and the track. */
+  const AT_REST = 2
+
+  it.each([
+    ['after its last sound', 200],
+    ['in the middle of it', 600],
+  ])('each time the picture stands, %s', async (_, aheadMs) => {
+    const made = room({ aheadMs })
+    for (let times = 0; times < 5; times += 1) {
+      made.moves = true
+      await made.runs(1_000)
+      expect(made.studio.edges).toBeGreaterThan(AT_REST)
+      made.moves = false
+      await made.runs(1_000)
+      expect(made.studio.edges).toBe(AT_REST)
+    }
+  })
+
+  it('also where nothing came of it', async () => {
+    const made = room()
+    made.studio.isBroken = true
+    await made.runs(5_000)
+    expect(made.studio.decodes).toBeGreaterThan(3)
+    made.moves = false
+    await made.runs(1_000)
+    expect(made.studio.edges).toBe(AT_REST)
+  })
 })
 
 it('leaves nothing behind when it is closed', async () => {

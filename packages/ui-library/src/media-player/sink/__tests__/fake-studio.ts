@@ -34,8 +34,10 @@ class FakeNode implements SoundNode {
   connect(to: SoundNode): void {
     this.to.add(to)
   }
-  disconnect(): void {
-    this.to.clear()
+  /** As in a browser, it is an error to cut an edge that is not there. */
+  disconnect(to?: SoundNode): void {
+    if (to === undefined) return this.to.clear()
+    if (!this.to.delete(to)) throw new DOMException('not connected', 'InvalidAccessError')
   }
 }
 
@@ -99,6 +101,7 @@ export class FakeStudio implements SoundContext {
   resumes = 0
   readonly outlets: { readonly node: SoundNode; readonly track: MediaStreamTrack }[] = []
   private readonly buffers = new WeakMap<SoundBuffer, FakeBuffer>()
+  private nodes: readonly FakeNode[] = []
   private pieces: readonly FakePiece[] = []
   private listeners: readonly (() => void)[] = []
 
@@ -124,6 +127,22 @@ export class FakeStudio implements SoundContext {
   is(state: string): void {
     this.state = state
     for (const listener of this.listeners) listener()
+  }
+
+  /** From one node to another, all there are: what is not cut stays for as long as the context. */
+  get edges(): number {
+    return this.nodes.reduce((sum, { to }) => sum + to.size, 0)
+  }
+
+  /** Something is connected to the track, be it silent. */
+  isConnected(track: MediaStreamTrack): boolean {
+    const outlet = this.outlets.find((one) => one.track === track)
+    return outlet !== undefined && this.nodes.some(({ to }) => to.has(outlet.node))
+  }
+
+  private adds<Node extends FakeNode>(node: Node): Node {
+    this.nodes = [...this.nodes, node]
+    return node
   }
 
   /** What is in the tracks at that moment: now, or of what is placed already. */
@@ -175,11 +194,11 @@ export class FakeStudio implements SoundContext {
   }
 
   createGain(): SoundGain {
-    return new FakeGain()
+    return this.adds(new FakeGain())
   }
 
   createBufferSource(): SoundPiece {
-    const piece = new FakePiece()
+    const piece = this.adds(new FakePiece())
     this.pieces = [...this.pieces, piece]
     return piece
   }
@@ -189,9 +208,10 @@ export class FakeStudio implements SoundContext {
   createConstantSource(): SoundStillness {
     const feeds = (isFed: boolean): void => void (this.isFed = isFed)
     const offset = new FakeGain().gain
-    return Object.assign(new FakeNode(), {
+    const node = Object.assign(new FakeNode(), {
       ...{ offset, start: () => feeds(true), stop: () => feeds(false) },
     })
+    return this.adds(node)
   }
 
   createMediaStreamDestination(): SoundNode & {
