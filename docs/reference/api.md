@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**273 capabilities · 2086 methods.**
+**273 capabilities · 2087 methods.**
 
 ## Method index
 
@@ -1312,6 +1312,7 @@
 | `personalDeviceSelf.setWalkieDnd` | mutation | protected | personal-device-self |
 | `personalDeviceSelf.answerCall` | mutation | protected | personal-device-self |
 | `personalDeviceSelf.declineCall` | mutation | protected | personal-device-self |
+| `personalDeviceSelf.callPass` | mutation | protected | personal-device-self |
 | `petFeeder.getStatus` | query | protected | pet-feeder (auto) |
 | `petFeeder.feed` | mutation | protected | pet-feeder |
 | `petFeeder.cancelFeed` | mutation | protected | pet-feeder |
@@ -5316,7 +5317,7 @@
 
 ### `personal-device-self` → `personalDeviceSelf.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-self.cap.ts:41`
+- **Source:** `packages/types/src/capabilities/personal-device-self.cap.ts:72`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceSelfProvider`
@@ -5329,6 +5330,7 @@
 | setWalkieDnd | `personalDeviceSelf.setWalkieDnd` | mutation | protected | `{ deviceId: number; installationId: string; dnd: boolean }` | `{ ok: true }` |
 | answerCall | `personalDeviceSelf.answerCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |
 | declineCall | `personalDeviceSelf.declineCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |
+| callPass | `personalDeviceSelf.callPass` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallPassResultSchema` |
 
 ### `pet-feeder` → `petFeeder.*`
 

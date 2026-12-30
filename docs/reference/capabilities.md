@@ -257,7 +257,7 @@ Singleton or collection providers, addressed without a device.
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |
 | `permissions` | 3 | — | — | — | — | `local-auth` |
 | `personal-device-app` | 20 | — | — | — | — | `provider-personal-devices` |
-| `personal-device-self` | 6 | — | — | — | — | `provider-personal-devices` |
+| `personal-device-self` | 7 | — | — | — | — | `provider-personal-devices` |
 | `pickable-entities` | 1 | — | — | — | — | `core-blocks` |
 | `pipeline-executor` | 31 | — | — | — | — | `detection-pipeline` |
 | `pipeline-orchestrator` | 76 | — | — | — | — | `pipeline-orchestrator` |

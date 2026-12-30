@@ -14810,6 +14810,15 @@ export function createCapRouter_personalDeviceSelf(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.declineCall(methodInput as any)
       }),
+    callPass: protectedProcedure
+      .input(personalDeviceSelfCapability.methods.callPass.input.loose())
+      .output(personalDeviceSelfCapability.methods.callPass.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-self', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.callPass(methodInput as any)
+      }),
   })
 }
 

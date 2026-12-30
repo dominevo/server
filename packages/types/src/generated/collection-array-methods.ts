@@ -178,7 +178,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 26 caps, 226 methods.
+ * Coverage: 26 caps, 227 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -202,7 +202,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "notification-own-history": ["deleteOwn", "getOwnEntry", "getOwnHistory", "getOwnTrackTexts", "getOwnUnread", "markOwnRead"],
   "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listMyDeviceStops", "listSnoozes", "setMyDeviceStop", "updateRule"],
   "personal-device-app": ["adopt", "cancelWatchPairing", "createWatchPairing", "getMovement", "listMine", "listMyGroups", "listStays", "register", "registerPush", "report", "sendSelfTestCall", "sendSelfTestPush", "setGroupMute", "unregister", "unregisterPush", "updatePush"],
-  "personal-device-self": ["answerCall", "declineCall", "setWalkieDnd", "walkieRelease", "walkieStart", "walkieTargets"],
+  "personal-device-self": ["answerCall", "callPass", "declineCall", "setWalkieDnd", "walkieRelease", "walkieStart", "walkieTargets"],
   "services": ["run"],
   "sharing": ["grant", "listGrants", "listSharedWithMe", "revoke"],
   "storage-admin": ["dropOrphanedKind", "unsetStaleSettingsKey"],

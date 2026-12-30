@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1910 shared schemas.**
+**1912 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -9669,6 +9669,15 @@ Enum: `"foreground" \| "background"`
 
 - `level`: `number`
 - `charging`: `boolean`
+
+### `PersonalDeviceCallPassRefusalSchema`
+
+Enum: `"unknown" \| "no-access" \| "camera-gone" \| "camera-disabled" \| "unavailable"`
+
+### `PersonalDeviceCallPassResultSchema`
+
+- `{ status: "ok"; deviceId: number; talk: boolean; token: string; expiresAt: number; hubBase?: string }`
+- `{ status: "refused"; reason: PersonalDeviceCallPassRefusalSchema }`
 
 ### `PersonalDeviceCallReplyInputSchema`
 

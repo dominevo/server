@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2086 method paths across 273 capabilities.
+ * Coverage: 2087 method paths across 273 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1324,6 +1324,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'personalDeviceApp.unregisterPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null, adminGate: false } as const,
   'personalDeviceApp.updatePush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'personalDeviceSelf.answerCall': { capName: "personal-device-self", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
+  'personalDeviceSelf.callPass': { capName: "personal-device-self", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'personalDeviceSelf.declineCall': { capName: "personal-device-self", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'personalDeviceSelf.setWalkieDnd': { capName: "personal-device-self", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'personalDeviceSelf.walkieRelease': { capName: "personal-device-self", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,

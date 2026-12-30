@@ -3458,6 +3458,9 @@ export const usePersonalDeviceSelfAnswerCall: typeof trpc.personalDeviceSelf.ans
 /** Generated alias around `trpc.personalDeviceSelf.declineCall.useMutation`. */
 export const usePersonalDeviceSelfDeclineCall: typeof trpc.personalDeviceSelf.declineCall.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceSelf.declineCall.useMutation)
 
+/** Generated alias around `trpc.personalDeviceSelf.callPass.useMutation`. */
+export const usePersonalDeviceSelfCallPass: typeof trpc.personalDeviceSelf.callPass.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceSelf.callPass.useMutation)
+
 /** Generated alias around `trpc.petFeeder.feed.useMutation`. */
 export const usePetFeederFeed: typeof trpc.petFeeder.feed.useMutation = /*#__PURE__*/ alias(() => trpc.petFeeder.feed.useMutation)
 

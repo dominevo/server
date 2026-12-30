@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub writes one log line for each request that takes more than two seconds on its side.
 - An Android phone can register for doorbell calls and be rung; it receives calls only, no other notification.
 
+### Changed
+
+- The signed-in app can ask for the camera of a ringing doorbell call, also on a home reached over http.
+
+### Fixed
+
+- The doorbell device page names the phones registered for calls only, which a notification never reaches.
+
 ## [0.1.262] - 2026-12-30
 
 ### Changed

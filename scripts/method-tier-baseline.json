@@ -1223,6 +1223,7 @@
   "personalDeviceApp.unregisterPush": "protected",
   "personalDeviceApp.updatePush": "protected",
   "personalDeviceSelf.answerCall": "protected",
+  "personalDeviceSelf.callPass": "protected",
   "personalDeviceSelf.declineCall": "protected",
   "personalDeviceSelf.setWalkieDnd": "protected",
   "personalDeviceSelf.walkieRelease": "protected",

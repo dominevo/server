@@ -1248,6 +1248,7 @@
   "personalDeviceApp.unregisterPush": "baseline",
   "personalDeviceApp.updatePush": "baseline",
   "personalDeviceSelf.answerCall": "baseline",
+  "personalDeviceSelf.callPass": "baseline",
   "personalDeviceSelf.declineCall": "baseline",
   "personalDeviceSelf.setWalkieDnd": "baseline",
   "personalDeviceSelf.walkieRelease": "baseline",

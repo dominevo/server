@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2071 of 2086 methods.
+ * Coverage: 2072 of 2087 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1289,6 +1289,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "personalDeviceApp.unregisterPush": "Stop pushing to this phone: revoke its relay device and forget the credential.",
   "personalDeviceApp.updatePush": "A new APNs token, public key or send credential of an existing push registration.",
   "personalDeviceSelf.answerCall": "This phone answered a ring: every other phone ringing for it stops (\"answered elsewhere\").",
+  "personalDeviceSelf.callPass": "The live view of a ringing or answered call, for the signed-in app: a home reached over plain http cannot use the device credential. Never answers the call. Only a person who signed in themselves is served.",
   "personalDeviceSelf.declineCall": "This phone declined a ring; the ring ends when every phone declined.",
   "personalDeviceSelf.setWalkieDnd": "The caller's device refuses (or accepts again) walkie wakes; senders see it unavailable.",
   "personalDeviceSelf.walkieRelease": "Give the floor back (idempotent).",
