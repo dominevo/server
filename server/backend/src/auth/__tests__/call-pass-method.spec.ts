@@ -5,7 +5,8 @@
  *
  * Disarm: drop `isSignedInPerson` -> "a credential that is not a signed-in person" fails; drop the
  * ownership question -> "not this installation's device" fails; answer the call in the method ->
- * "never answers" fails; mint outside the call's grant -> "one grant" fails.
+ * "never answers" fails; mint outside the call's grant -> "one grant" fails; drop the answerer's
+ * hang-up from `decline` -> "hangs up" fails; hang up for any phone -> "did not answer" fails.
  */
 import {
   type PersonalDeviceCallPassResult,
@@ -90,12 +91,21 @@ async function methodWorld() {
     )
   }
 
-  /** The sibling call of the same capability, on the same router. */
-  const declineBy = async (user: AuthenticatedAgent, deviceId: number, callId: string) => {
-    const call = router.createCaller({ user, deviceScopeLookup: world.lookup })['declineCall']
-    if (call === undefined) throw new Error('declineCall is not mounted')
+  /** The sibling calls of the same capability, on the same router. */
+  const replyBy = async (
+    reply: 'answerCall' | 'declineCall',
+    user: AuthenticatedAgent,
+    deviceId: number,
+    callId: string,
+  ) => {
+    const call = router.createCaller({ user, deviceScopeLookup: world.lookup })[reply]
+    if (call === undefined) throw new Error(`${reply} is not mounted`)
     return call({ deviceId, installationId: installationOf(deviceId), callId })
   }
+  const answerBy = (user: AuthenticatedAgent, deviceId: number, callId: string) =>
+    replyBy('answerCall', user, deviceId, callId)
+  const declineBy = (user: AuthenticatedAgent, deviceId: number, callId: string) =>
+    replyBy('declineCall', user, deviceId, callId)
 
   const appOf = (userId: string) => agentOf(world.sessionOf(userId))
 
@@ -116,7 +126,7 @@ async function methodWorld() {
     }
   }
 
-  return { ...world, directory, agentOf, ask, declineBy, appOf, codeOf }
+  return { ...world, directory, agentOf, ask, answerBy, declineBy, appOf, codeOf }
 }
 
 describe('the pass asked by the signed-in app', () => {
@@ -240,6 +250,102 @@ describe('the pass asked by the signed-in app', () => {
     expect(world.minted.length).toBeGreaterThan(0)
     expect(world.lines.some((line) => line.includes('call pass given'))).toBe(true)
     for (const token of world.minted) expect(world.lines.join('\n')).not.toContain(token)
+  })
+})
+
+type MethodWorld = Awaited<ReturnType<typeof methodWorld>>
+
+/** Alice's app answered the call on her phone and holds its pass. */
+async function answeredByAlice(world: MethodWorld) {
+  const callId = await world.press()
+  const alice = await world.appOf('alice')
+  expect(await world.answerBy(alice, ALICE_PHONE, callId)).toEqual({ known: true })
+  const pass = await world.ask(alice, ALICE_PHONE, callId)
+  if (pass.status !== 'ok') throw new Error('no pass')
+  return { callId, alice, token: pass.token }
+}
+
+describe('declining on the phone that answered', () => {
+  it('hangs up: the pass ends, and no new one is given', async () => {
+    const world = await methodWorld()
+    const { callId, alice, token } = await answeredByAlice(world)
+    const media = await world.stream(token)
+    expect(await world.declineBy(alice, ALICE_PHONE, callId)).toEqual({ known: true })
+    expect(await world.verify(token)).toBeNull()
+    expect(world.hub.grants.size).toBe(0)
+    await settle()
+    expect(media.end).toHaveBeenCalled()
+    expect(await world.ask(alice, ALICE_PHONE, callId)).toEqual({
+      status: 'refused',
+      reason: 'unknown',
+    })
+  })
+
+  it('hangs up a call answered through the route too', async () => {
+    const world = await methodWorld()
+    const callId = await world.press()
+    const token = world.tokenOf(await world.answerByPost(ALICE_PHONE, callId))
+    const alice = await world.appOf('alice')
+    expect(await world.declineBy(alice, ALICE_PHONE, callId)).toEqual({ known: true })
+    expect(await world.verify(token)).toBeNull()
+  })
+
+  it('said again is harmless', async () => {
+    const world = await methodWorld()
+    const { callId, alice } = await answeredByAlice(world)
+    expect(await world.declineBy(alice, ALICE_PHONE, callId)).toEqual({ known: true })
+    expect(await world.declineBy(alice, ALICE_PHONE, callId)).toEqual({ known: false })
+    expect(world.hub.grants.size).toBe(0)
+  })
+
+  it('a phone that did not answer, rung or not, ends nothing', async () => {
+    const world = await methodWorld()
+    const { callId, token } = await answeredByAlice(world)
+    for (const [who, phone] of [
+      ['bob', BOB_PHONE],
+      ['carl', CARL_PHONE],
+      ['alice', ALICE_TABLET],
+    ] as const) {
+      expect(await world.declineBy(await world.appOf(who), phone, callId)).toEqual({
+        known: false,
+      })
+    }
+    expect(await world.verify(token)).not.toBeNull()
+    expect(world.calls.standingOf(ALICE_PHONE, callId).kind).toBe('answered')
+  })
+
+  it.each([
+    'liveUser',
+    'minted',
+  ] as const)('while the pass is being minted leaves no live pass (held at %s)', async (held) => {
+    const world = await methodWorld()
+    const callId = await world.press()
+    const alice = await world.appOf('alice')
+    await world.answerBy(alice, ALICE_PHONE, callId)
+    let release = (): void => undefined
+    world.gate[held] = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const asked = world.ask(alice, ALICE_PHONE, callId)
+    await settle()
+    expect(await world.declineBy(alice, ALICE_PHONE, callId)).toEqual({ known: true })
+    release()
+    expect(await asked).toEqual({ status: 'refused', reason: 'unknown' })
+    expect(world.hub.grants.size).toBe(0)
+    for (const token of world.minted) expect(await world.verify(token)).toBeNull()
+  })
+
+  it('before anyone answered declines as before: the others keep ringing', async () => {
+    const world = await methodWorld()
+    const callId = await world.press()
+    const alice = await world.appOf('alice')
+    expect(await world.declineBy(alice, ALICE_PHONE, callId)).toEqual({ known: true })
+    expect(world.calls.standingOf(ALICE_PHONE, callId)).toEqual({
+      kind: 'refused',
+      reason: 'declined',
+    })
+    expect(world.calls.standingOf(BOB_PHONE, callId).kind).toBe('ringing')
+    expect(await world.answerBy(alice, ALICE_PHONE, callId)).toEqual({ known: true })
   })
 })
 

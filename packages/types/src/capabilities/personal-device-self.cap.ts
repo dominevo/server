@@ -117,7 +117,10 @@ export const personalDeviceSelfCapability = {
       access: 'create',
       caller: 'required',
     }),
-    /** This phone declined a ring; the ring ends when every phone declined. */
+    /**
+     * This phone declined a ring; the ring ends when every phone declined. From the phone that
+     * answered the call it hangs up: its pass ends.
+     */
     declineCall: method(PersonalDeviceCallReplyInputSchema, PersonalDeviceCallReplyResultSchema, {
       role: 'baseline',
       auth: 'protected',

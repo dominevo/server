@@ -1290,7 +1290,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "personalDeviceApp.updatePush": "A new APNs token, public key or send credential of an existing push registration.",
   "personalDeviceSelf.answerCall": "This phone answered a ring: every other phone ringing for it stops (\"answered elsewhere\").",
   "personalDeviceSelf.callPass": "The live view of a ringing or answered call, for the signed-in app: a home reached over plain http cannot use the device credential. Never answers the call. Only a person who signed in themselves is served.",
-  "personalDeviceSelf.declineCall": "This phone declined a ring; the ring ends when every phone declined.",
+  "personalDeviceSelf.declineCall": "This phone declined a ring; the ring ends when every phone declined. From the phone that answered the call it hangs up: its pass ends.",
   "personalDeviceSelf.setWalkieDnd": "The caller's device refuses (or accepts again) walkie wakes; senders see it unavailable.",
   "personalDeviceSelf.walkieRelease": "Give the floor back (idempotent).",
   "personalDeviceSelf.walkieStart": "Take the floor on one device or group: wakes the receivers and returns where to send audio.",

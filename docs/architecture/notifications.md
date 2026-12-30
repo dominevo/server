@@ -6818,7 +6818,8 @@ A phone a call rang asks for the camera of that call on
 - `GET` answers the pass, during the ring and after this phone answered;
 - `POST {"answered": true}` answers the call and then gives the pass; a repeat gives it again and
   tells the other phones nothing more;
-- `DELETE` hangs up, and may be repeated.
+- `DELETE` hangs up, and may be repeated. `personalDeviceSelf.declineCall` from the phone that
+  answered does the same and answers `{known: true}`; said again, `{known: false}`.
 
 The pass is `{deviceId, talk, token, expiresAt, hubBase?}` (`no-store`): a live-view token for the
 camera of the call record, naming the grant of this (call, phone). Only a personal device's

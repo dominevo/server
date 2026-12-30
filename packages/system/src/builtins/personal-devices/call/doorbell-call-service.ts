@@ -240,8 +240,15 @@ export class DoorbellCallService {
     return { grantsEnded: ended, cancelled: this.cancel(call, others, 'answered-elsewhere') }
   }
 
-  /** The app declined on this phone: the others keep ringing; the call ends when none is left. */
+  /**
+   * The app declined on this phone: the others keep ringing; the call ends when none is left.
+   * From the phone that answered it, it is a hang-up.
+   */
   async decline(phoneDeviceId: number, callId: string): Promise<CallReplyResult> {
+    if (this.passes.record(callId)?.answeredBy === phoneDeviceId) {
+      await this.hangUp(phoneDeviceId, callId)
+      return { known: true }
+    }
     const call = this.callOf(phoneDeviceId, callId, 'decline')
     if (call === null) return { known: false }
     call.phones.set(phoneDeviceId, 'declined')

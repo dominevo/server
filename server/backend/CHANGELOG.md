@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The signed-in app can ask for the camera of a ringing doorbell call, also on a home reached over http.
+- A doorbell call answered in the app can be hung up from the same phone: declining it ends the call and its live view.
 
 ### Fixed
 

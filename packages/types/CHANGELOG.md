@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - personalDeviceSelf.callPass gives the signed-in app the live-view pass of a doorbell call.
+- A doorbell call answered in the app can be hung up from the same phone: declining it ends the call and its live view.
 
 ## [0.1.193] - 2026-12-30
 
