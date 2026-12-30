@@ -3,6 +3,7 @@
  * what waits must neither leave after the word of a new run nor pile up in the hub.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { STREAM_WAITING_MAX_BYTES } from '../../media-session/limits.js'
 import { fakeAllTime, HOUR, RecordedRig, type RecordedRigOptions } from './fixtures/recorded-rig.js'
 import { STEP_MS, T0 } from './fixtures/recordings-model.js'
 
@@ -104,6 +105,24 @@ describe.each(['web-socket', 'data-channel'] as const)('a slow %s', (carrier) =>
     const moments = rig.shown()
     expect(moments).toEqual(moments.map((_moment, index) => AT + index * STEP_MS))
   })
+})
+
+it('heavy pictures: the reader waits for the weight of what is not sent, not only for its time', async () => {
+  const heavy = HOUR.map((footage) => ({ ...footage, pictureBytes: 400_000 }))
+  const path = { ...SLOWER }
+  const rig = new RecordedRig(heavy, { path })
+  rig.openAt(AT)
+  await rig.run(4_000)
+  expect(rig.page.units(1)).toEqual([])
+  // What was taken by now still comes after a pause, and nothing else does.
+  rig.ask({ t: 'pause', stream: 1 })
+  await rig.run(200)
+  path.bitsPerSecond = 1_000_000_000
+  await rig.run(30_000)
+  const taken = rig.page.units(1).reduce((sum, { payload }) => sum + payload.byteLength, 0)
+  expect(taken).toBeGreaterThan(STREAM_WAITING_MAX_BYTES / 2)
+  // The one that fills it up is taken whole.
+  expect(taken).toBeLessThan(STREAM_WAITING_MAX_BYTES + 5_000_000)
 })
 
 describe('the queue of reads', () => {

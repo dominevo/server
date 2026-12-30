@@ -115,6 +115,11 @@ export class RecordedPictures {
     if (!this.closed) this.sounds.take(frame)
   }
 
+  /** Nobody listens any more: what waits of the sound is not for whoever listens next. */
+  silenced(): void {
+    this.sounds.drop()
+  }
+
   /** The recording ends here. @param say runs when its last picture has left. */
   end(say: () => void): void {
     this.afterLast = say
@@ -130,7 +135,7 @@ export class RecordedPictures {
   }
 
   ready(): Promise<void> | null {
-    if (this.closed || this.aheadMs <= RECORDED_AHEAD_MAX_MS) return null
+    if (this.closed || !this.isFull) return null
     return new Promise((resolve) => {
       this.waiting = [...this.waiting, resolve]
     })
@@ -180,6 +185,11 @@ export class RecordedPictures {
     // Pictures that go on behind a hole begin another run, and their sound may come first.
     if (epochMs > newest.epochMs + RUN_STEP_MAX_MS) return 'later'
     return { run: run.number, timeMs: run.ptsBase + epochMs - run.atMs }
+  }
+
+  /** The reader waits. What leads in to a moment and a still have no playing time, but they weigh. */
+  private get isFull(): boolean {
+    return this.aheadMs > RECORDED_AHEAD_MAX_MS || this.context.lane.roomBytes <= 0
   }
 
   private get aheadMs(): number {
@@ -355,7 +365,7 @@ export class RecordedPictures {
 
   private letGoOn(): void {
     if (this.waiting.length === 0) return
-    if (!this.closed && this.aheadMs > RECORDED_AHEAD_MAX_MS) return
+    if (!this.closed && this.isFull) return
     const waiting = this.waiting
     this.waiting = []
     for (const goOn of waiting) goOn()

@@ -210,6 +210,27 @@ describe('the sound of a recording', () => {
   })
 
   it.each([
+    0, 100, 200, 300, 400, 500,
+  ])('off and on again on a link that is too slow (%i ms later): it is there again', async (later) => {
+    const heavy = footage('aac').map((one) => ({ ...one, pictureBytes: 8_000 }))
+    const rig = new RecordedRig(heavy, { path: { bitsPerSecond: 1_000_000, roundTripMs: 40 } })
+    rig.openAt(AT, { audio: true })
+    await rig.run(3_000 + later)
+    rig.ask({ t: 'setAudio', stream: 1, on: false })
+    await rig.run(1_500)
+    const { length } = framesOf(rig)
+    await rig.run(500)
+    expect(framesOf(rig)).toHaveLength(length)
+    expect(saidOf(rig).at(-1)).toBe('not-asked')
+    rig.ask({ t: 'setAudio', stream: 1, on: true })
+    await rig.run(6_000)
+    expect(rig.runs()).toHaveLength(1)
+    expect(framesOf(rig).length).toBeGreaterThan(length + 20)
+    expect(saidOf(rig).at(-1)).toBe('on')
+    expectSoundOfThePicture(rig)
+  })
+
+  it.each([
     'no-track',
     'unsupported-codec',
   ] as const)('there is none (%s): said with the opening, and with the reason when it is asked for', async (reason) => {

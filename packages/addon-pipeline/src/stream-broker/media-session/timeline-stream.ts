@@ -255,6 +255,7 @@ export class TimelineStream implements MediaStream {
       const { media } = this.live
       if (!media.command({ t: 'setAudio', stream: this.stream, on })) return false
     } else soundLine.set(on)
+    if (!on) this.pictures.silenced()
     this.player?.setSound(on)
     if (this.showsRecorded) this.tellSilence()
     return true

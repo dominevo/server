@@ -331,6 +331,8 @@ export class MediaSession {
       ...{ deviceId, media, showing, opening: false, cancelDeadline, abort, leave },
     })
     this.say({ t: 'state', stream, state: 'loading' })
+    // The carrier may break at any message, and then everything is closed by now.
+    if (!this.streams.has(stream)) return
     media.awaitRecorded()
     const qualities = await recorded.profiles(deviceId)
     if (this.streams.has(stream)) media.startRecorded(atMs, qualities)

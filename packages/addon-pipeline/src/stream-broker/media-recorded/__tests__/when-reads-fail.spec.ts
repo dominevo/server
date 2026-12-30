@@ -170,3 +170,12 @@ describe('the lines of a reader', () => {
     expect(rig.lines('media stream: a recording could not be read')).not.toEqual([])
   })
 })
+
+it('a carrier that breaks while a recording says that it loads: nothing is armed any more', async () => {
+  const rig = new RecordedRig(HOUR)
+  rig.breakAt('state')
+  rig.openAt(AT)
+  await rig.run(100)
+  expect(rig.carrier.closed).toBe(true)
+  expect(rig.clock.pending).toBe(0)
+})
