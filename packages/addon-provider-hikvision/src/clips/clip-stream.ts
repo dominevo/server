@@ -18,11 +18,11 @@
  *    REFUSED by name (`rate-unmeasured`), never handed to ffmpeg's own default
  *    — which is 25 fps for a raw elementary stream and would play a 13 fps
  *    clip at half speed with nothing in the file to say so (D567, D604).
- * 3. **Decide the sound, once.** The audio input exists only if a µ-law
- *    payload is already held. ffmpeg probes every input before it writes a
- *    byte of output, so an audio pipe that never delivers holds the VIDEO
- *    hostage (D600). A recording with no microphone is muxed silent and says
- *    which kind of silence it is.
+ * 3. **Decide the sound, once.** The audio input exists if the camera
+ *    describes a sound track. ffmpeg waits for the input that is behind, so an
+ *    audio pipe that does not deliver holds the VIDEO hostage (D600): what the
+ *    camera leaves out is written as silence (`clip-sound-line.ts`). A
+ *    recording with no microphone is muxed silent and says so.
  * 4. **Spawn, flush what is held, and stream.**
  * 5. **End.** The camera closing the replay socket IS the end of the segment —
  *    this firmware sends no end marker and zero RTCP — so the close ends
@@ -59,6 +59,7 @@ import type { IScopedLogger, PinnedFfmpegResolver } from '@dominevo/types'
 import { type PinnedFfmpegSpawnAnswer, resolvePinnedFfmpegSpawner } from '@dominevo/types/node'
 import type { HikvisionClipRow } from './clip-catalog.js'
 import { estimateReplayFps, replayFpsIsExact } from './clip-replay-rate.js'
+import { createSoundLine, type SoundLine } from './clip-sound-line.js'
 import {
   buildClipStreamMuxArgs,
   CLIP_STREAM_AUDIO_FD,
@@ -185,7 +186,7 @@ export interface ClipStreamProducer {
 }
 
 /** Why a stream that was ASKED for sound is not carrying it. */
-export type ClipStreamSilence = 'not-requested' | 'no-audio-track' | 'audio-after-mux'
+export type ClipStreamSilence = 'not-requested' | 'no-audio-track'
 
 export function createClipStreamProducer(deps: ClipStreamProducerDeps): ClipStreamProducer {
   const openReplay = deps.openReplay ?? openRtspReplay
@@ -244,10 +245,18 @@ interface RunDeps {
   readonly flushTimeoutMs: number
 }
 
+/** One packet of sound that came before the mux was there. */
+interface HeldSound {
+  readonly payload: Buffer
+  readonly timestamp: number
+  /** The pictures that came before it. */
+  readonly afterUnits: number
+}
+
 class ClipStreamRun {
   /** Held while the rate is being probed. Nothing has reached the peer yet. */
   private heldVideo: VideoAccessUnit[] = []
-  private heldAudio: Buffer[] = []
+  private heldAudio: HeldSound[] = []
   private mux: ChildProcess | null = null
   private replay: RtspReplaySession | null = null
   /** The replay from its first packet on, however its open ends. `null`: there is none. */
@@ -255,6 +264,10 @@ class ClipStreamRun {
   /** Ends an open that nobody waits for any more. */
   private readonly abandon = new AbortController()
   private muxedAudio: ClipStreamAudioCodec | null = null
+  /** Keeps the sound with the pictures. `null`: the mux has none. */
+  private soundLine: SoundLine | null = null
+  /** What the pictures are stamped at, once it was measured. */
+  private fps = 0
   private silence: ClipStreamSilence | null = null
   private videoGate: DrainGate | null = null
   private audioGate: DrainGate | null = null
@@ -268,7 +281,6 @@ class ClipStreamRun {
   private bytesOutAtAudioWindow = 0
   private audioNotHungryLogged = false
   private accessUnits = 0
-  private audioFramesAfterMux = 0
   private audioFramesDropped = 0
   private firstByteAt: number | null = null
   /** The span the replay really delivered, from its own clock. Never the
@@ -348,7 +360,9 @@ class ClipStreamRun {
           // also what keeps a silent ask from paying for a second channel.
           ...(this.request.audio === 'none'
             ? {}
-            : { onAudio: (payload: Buffer) => this.onAudio(payload) }),
+            : {
+                onAudio: (payload: Buffer, timestamp: number) => this.onAudio(payload, timestamp),
+              }),
         },
         {
           logger: this.deps.logger,
@@ -414,26 +428,22 @@ class ClipStreamRun {
     this.startMux(rate.fps)
   }
 
-  private onAudio(payload: Buffer): void {
+  private onAudio(payload: Buffer, timestamp: number): void {
     if (this.answered) return
     if (this.mux === null) {
-      this.heldAudio.push(payload)
+      this.heldAudio.push({ payload, timestamp, afterUnits: this.heldVideo.length })
       return
     }
-    if (this.muxedAudio === null) {
-      // Sound that arrived after the decision was taken. Counted, not
-      // written: the mux has no input to take it (D600's loudest case).
-      this.audioFramesAfterMux += 1
-      if (this.silence === null) this.silence = 'audio-after-mux'
-      return
-    }
-    this.writeAudio(payload)
+    this.soundLine?.sound(payload, timestamp)
   }
 
   private startMux(fps: number): void {
     const askedAudio = this.request.audio
-    // Decided ONCE, from audio already in hand.
-    this.muxedAudio = askedAudio === 'none' || this.heldAudio.length === 0 ? null : askedAudio
+    // Decided ONCE: the mux takes no input later. A track that is described and
+    // has not delivered yet is carried, and what it leaves out is silence.
+    const hasSound = this.replay?.hasAudio === true || this.heldAudio.length > 0
+    this.muxedAudio = askedAudio === 'none' || !hasSound ? null : askedAudio
+    this.fps = fps
     if (this.muxedAudio === null && askedAudio !== 'none' && this.silence === null) {
       this.silence = 'no-audio-track'
     }
@@ -497,14 +507,20 @@ class ClipStreamRun {
     })
     child.on('close', (code) => this.onMuxClosed(code, this.stderr))
 
-    for (const unit of this.heldVideo) this.writeVideo(unit)
+    if (this.muxedAudio !== null)
+      this.soundLine = createSoundLine((bytes) => this.writeAudio(bytes))
+    else this.audioFramesDropped += this.heldAudio.length
+    // In the order they came: the sound is placed by the pictures before it.
+    const [units, frames] = [this.heldVideo, this.heldAudio]
     this.heldVideo = []
-    if (this.muxedAudio !== null) {
-      for (const payload of this.heldAudio) this.writeAudio(payload)
-    } else {
-      this.audioFramesDropped += this.heldAudio.length
-    }
     this.heldAudio = []
+    for (let n = 0; n <= units.length; n += 1) {
+      for (const { payload, timestamp, afterUnits } of frames) {
+        if (afterUnits === n) this.soundLine?.sound(payload, timestamp)
+      }
+      const unit = units[n]
+      if (unit !== undefined) this.writeVideo(unit)
+    }
   }
 
   /**
@@ -536,6 +552,7 @@ class ClipStreamRun {
     this.checkMuxProducedMedia()
     if (this.answered) return
     this.videoGate?.wrote(stdin.write(unit.bytes))
+    this.soundLine?.pictures((this.accessUnits * 1_000) / this.fps)
   }
 
   /**
@@ -617,6 +634,7 @@ class ClipStreamRun {
     // An ENDED input is flushing, not stalling, and Node emits no `drain`
     // after `end()` — a gate left armed here can never be disarmed (D604).
     this.videoGate?.dispose()
+    this.soundLine?.finish()
     writableStdio(this.mux?.stdio[CLIP_STREAM_AUDIO_FD])?.end()
     this.audioGate?.dispose()
     if (this.mux === null) {
@@ -653,8 +671,8 @@ class ClipStreamRun {
         bytesOut: this.bytesOut,
         muxedAudio: this.muxedAudio,
         silence: this.silence,
-        audioFramesAfterMux: this.audioFramesAfterMux,
         audioFramesDropped: this.audioFramesDropped,
+        ...(this.soundLine === null ? {} : { sound: this.soundLine.facts() }),
         firstByteMs: this.firstByteAt === null ? null : this.firstByteAt - this.startedAt,
         elapsedMs: Date.now() - this.startedAt,
         muxExit: code,

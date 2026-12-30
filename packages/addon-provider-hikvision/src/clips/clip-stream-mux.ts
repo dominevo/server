@@ -22,10 +22,10 @@
  *   codec pcm_mulaw in stream #1`. The `mov` brand takes it as a `ulaw` sample
  *   entry and is otherwise the same boxes, so a `pcmu` stream is
  *   `video/quicktime` — the same rule D600 measured, reached again here.
- * - **The second input still must exist before the spawn.** ffmpeg probes
- *   every input before it writes a byte of output, so an audio pipe that never
- *   delivers holds the VIDEO hostage. The decision is taken once, from audio
- *   already in hand.
+ * - **The second input still must exist before the spawn, and must not go
+ *   quiet.** ffmpeg waits for the input that is behind, so an audio pipe that
+ *   does not deliver holds the VIDEO hostage. The decision is taken once, and
+ *   what the camera leaves out is written as silence (`clip-sound-line.ts`).
  *
  * ## `-r` is passed, never omitted
  *
