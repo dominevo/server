@@ -16,10 +16,10 @@ import {
 import { makeNcRecords, ncTable } from './nc-test-deps.js'
 import {
   makePhoneWorld,
-  phone,
   PHONE_NOW,
   type PhoneWorld,
   type PhoneWorldOptions,
+  phone,
 } from './phone-world.js'
 
 export const CAMERA = 17
@@ -83,10 +83,11 @@ export interface SceneOptions extends Partial<PhoneWorldOptions> {
   readonly promise?: boolean
   /** The rule of the row was deleted. */
   readonly ruleGone?: () => boolean
+  readonly maxAttempts?: number
 }
 
 export function scene(targets: readonly Target[], options: SceneOptions = {}): Scene {
-  const { promise = true, ruleGone, dispatcher, ...rest } = options
+  const { promise = true, ruleGone, maxAttempts, dispatcher, ...rest } = options
   const promises: Scene['promises'] = []
   const givenUp: string[] = []
   let finish: (media: NcEventMedia) => void = () => undefined
@@ -139,6 +140,7 @@ export function scene(targets: readonly Target[], options: SceneOptions = {}): S
     records: records.records,
     logger: { ...silent, warn: (message: string) => void warned.push(message) },
     ...(ruleGone === undefined ? {} : { ruleGone }),
+    ...(maxAttempts === undefined ? {} : { maxAttempts }),
     deliver: (entry) => world.dispatcher.deliver(entry),
     now: () => PHONE_NOW + ahead,
     onSent: async (entry) => {

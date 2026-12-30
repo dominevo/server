@@ -63,14 +63,37 @@ function filesOf(record: NcSentRecord | NcOutboxPayload): NcRowFiles {
   return { artifactIds: record.artifactIds ?? [], attachments: record.attachments ?? [] }
 }
 
+/**
+ * The promised id that `sent` leaves dead: it carries a GIF of its own under another id (after a
+ * restart the footage is made again), or under none (the store did not take it).
+ */
+function brokenPromise(before: NcOutboxPayload, sent: NcSentRecord): string | undefined {
+  const promised = before.promisedArtifactId
+  if (promised === undefined || sent.artifactIds?.includes(promised) === true) return undefined
+  return sent.attachments?.some((a) => a.kind === 'gif') === true ? promised : undefined
+}
+
+function without(files: NcRowFiles, id: string): NcRowFiles {
+  return {
+    artifactIds: files.artifactIds.filter((other) => other !== id),
+    attachments: files.attachments.filter((a) => a.artifactId !== id),
+  }
+}
+
 /** What a send writes on its row; an absent field never overwrites what an earlier send left. */
 export function recordedSend(
   before: NcOutboxPayload,
   sent: NcSentRecord,
 ): Partial<NcOutboxPayload> {
+  const dead = brokenPromise(before, sent)
+  const kept = dead === undefined ? filesOf(before) : without(filesOf(before), dead)
   const { artifactIds, attachments } =
-    before.toldMembers === undefined ? filesOf(sent) : joinFiles(filesOf(before), filesOf(sent))
+    before.toldMembers === undefined ? filesOf(sent) : joinFiles(kept, filesOf(sent))
   return {
+    ...(sent.promisedArtifactId !== undefined
+      ? { promisedArtifactId: sent.promisedArtifactId }
+      : {}),
+    ...(dead !== undefined ? { withdrawnArtifactId: dead } : {}),
     ...(sent.confirm !== undefined ? { confirmVerdict: sent.confirm } : {}),
     ...(artifactIds.length > 0 ? { artifactIds } : {}),
     ...(attachments.length > 0 ? { attachments } : {}),
@@ -115,5 +138,29 @@ export function withLateFiles(before: NcOutboxPayload, late: NcLateFiles): NcOut
     artifactIds: [...artifactIds.filter((id) => !withdrawn || id !== notMade), ...ids],
     attachments: [...attachments.filter((a) => !withdrawn || a.artifactId !== notMade), ...added],
     ...(withdrawn ? { withdrawnArtifactId: notMade } : {}),
+  }
+}
+
+/**
+ * The files made late for rows that are still waiting. Each joins its row when the row ends: a later
+ * attempt writes the row from what it read before the files were ready.
+ */
+export class NcHeldLateFiles {
+  private readonly files = new Map<string, NcLateFiles>()
+
+  hold(entryId: string, late: NcLateFiles): void {
+    this.files.set(entryId, late)
+  }
+
+  forget(entryId: string): void {
+    this.files.delete(entryId)
+  }
+
+  /** A row ending `sent`, with the files held for it; the same object when nothing changes. */
+  into(ended: NcOutboxEntry): NcOutboxEntry {
+    const late = this.files.get(ended.id)
+    if (late === undefined || ended.status !== 'sent') return ended
+    const payload = withLateFiles(ended.payload, late)
+    return payload === null ? ended : { ...ended, payload }
   }
 }

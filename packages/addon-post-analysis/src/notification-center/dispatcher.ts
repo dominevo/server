@@ -1962,7 +1962,14 @@ export class NcDispatcher {
           entry.payload.toldMembers === undefined
             ? {}
             : { told: { members: toldIn(result.members), record } }
-        return { ok: false, error, permanent: false, retry, ...alsoTold }
+        return {
+          ok: false,
+          error,
+          permanent: false,
+          retry,
+          ...alsoTold,
+          ...(late === undefined ? {} : { late }),
+        }
       }
       const ended =
         earlier !== undefined && result.members !== undefined
@@ -2103,6 +2110,7 @@ export class NcDispatcher {
     ]
     return {
       ...(verdict !== null ? { confirm: verdict } : {}),
+      ...(promised === null ? {} : { promisedArtifactId: promised.artifactId }),
       ...(artifactIds.length > 0 ? { artifactIds } : {}),
       ...(attachments.length > 0 ? { attachments } : {}),
       ...(notification.title !== undefined && notification.title.length > 0

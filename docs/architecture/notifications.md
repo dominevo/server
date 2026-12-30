@@ -357,9 +357,15 @@ is judged when its round is sent; left out then, it leaves no error on the row.
 **The first round is on the row as soon as it is over** (`round-record.ts`): its words, its files and
 the members it told (`toldMembers`), so those people have their entry in the app's history while the
 others wait. Whatever happens in between (a snooze, a deleted rule, a cancelled backlog, a target that
-fails until the retries run out), the row then ends `sent` for the members told, never `dead`, with the
-reason in `lastError`. A member of the first round that failed for good is named there too. Once the
-others were sent to, `toldMembers` goes and the row speaks for the whole group.
+fails until the retries run out), the row then ends `sent` for the members told, never `dead`. A
+failure or a deleted rule leaves its reason in `lastError`; a snooze or a person's own stop in between
+ends the row as sent with no reason. A member of the first round that failed for good is named there
+too. Once the others were sent to, `toldMembers` goes and the row speaks for the whole group. A member
+reached on the last attempt joins `toldMembers` of a row that ends with others unreached.
+
+A round that did not wait records the id it named before the file existed (`promisedArtifactId`). A
+later round that made the file again under another id, as after a restart, replaces it on the row and
+in the history. Files made late for a row that is still waiting join it, or leave it, when it ends.
 
 The footage is made once per row (`footage-apart.ts`), filed on the delivery when it is ready
 (`outbox.fileLate`, `delivery-index.addMedia`), and logged as
