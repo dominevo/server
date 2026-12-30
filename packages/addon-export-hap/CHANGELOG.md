@@ -7,15 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A HomeKit clip that is not there is told apart from one that cannot be read now
+
 ## [0.1.22] - 2026-12-30
 
 ### Fixed
 
 - When a device goes back to a container, only the exposures it had taken from its child return to the child
-
-### Changed
-
-- A HomeKit clip that is not there is told apart from one that cannot be read now
 
 ## [0.1.21] - 2026-12-30
 

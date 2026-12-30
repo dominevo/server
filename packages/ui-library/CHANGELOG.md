@@ -10,13 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A recording in the live player goes on after a pause also when the hub sends it in two parts (planning#1368)
+- The live player of the hub's own protocol can talk through a camera: press, speak, release. The microphone is given back the moment the talk ends, whatever ended it.
 
 ## [0.1.139] - 2026-12-30
 
 ### Changed
 
 - The live player plays recordings on the connection of the live picture: jump, drag, step, pause, speed, and back to live (planning#1368)
-- The live player of the hub's own protocol can talk through a camera: press, speak, release. The microphone is given back the moment the talk ends, whatever ended it.
 
 ## [0.1.138] - 2026-12-30
 
