@@ -617,6 +617,9 @@ function callDeviceManager(api: AddonApi, method: string, input: unknown): Promi
   return (leaf.mutate ?? leaf.query)!(input)
 }
 
+/** How often one creation rebuilds a device that derives another config while it is registered. */
+const MAX_CREATION_REBUILDS = 3
+
 export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): DeviceManagerApi {
   const { api, addonId, nodeId, eventBus, registry } = opts
   // Documented type boundary: AddonApi is the generated tRPC client; the
@@ -669,45 +672,101 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     number,
     (mergedConfig: Record<string, unknown>) => Promise<() => IDevice>
   >()
+  /** What a device did while its creation has not ended. */
+  interface Creation {
+    /** It derived another config than the one it was built with. */
+    derived: boolean
+  }
   /**
    * Devices whose creation has not ended. A device can derive its config inside its own register
-   * (`onActivate`), when the instance cannot be replaced yet: `true` says one did, and the creation
-   * rebuilds it at its end (planning#1462).
+   * (`onActivate`), when the instance cannot be replaced yet: the creation rebuilds it at its end
+   * (planning#1462). Only the creation that made an entry removes it: a second one of the same id is
+   * refused by the register and must not end the first.
    */
-  const underCreation = new Map<number, boolean>()
+  const underCreation = new Map<number, Creation>()
+  /** Devices between the teardown of one instance and the register of the next: absent, not removed. */
+  const beingReplaced = new Set<number>()
+
+  /**
+   * Put a rebuilt instance in the place of the live one. The two cannot overlap (one instance per id,
+   * and a constructor registers the native caps), so when the new one fails the old one is already torn
+   * down and cannot be put back: the cause is said here, by device, and the caller gets the error.
+   */
+  const replaceLive = async <T extends IDevice>(id: number, construct: () => T): Promise<T> => {
+    beingReplaced.add(id)
+    try {
+      await deviceApi.decommission(id)
+      const rebuilt = construct()
+      const registering = deviceApi.register(rebuilt)
+      beingReplaced.delete(id)
+      await registering
+      return rebuilt
+    } catch (err: unknown) {
+      opts.logger.error(
+        'a device could not be registered again after its config changed: it is unavailable until it is created again',
+        {
+          tags: { deviceId: id, addonId },
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        },
+      )
+      throw err
+    } finally {
+      beingReplaced.delete(id)
+    }
+  }
 
   /** Register a device just built, then rebuild it when it derived another config meanwhile. */
   const registerCreated = async <T extends IDevice>(
-    device: T,
+    created: T,
     rebuild: (mergedConfig: Record<string, unknown>) => Promise<() => T>,
   ): Promise<T> => {
-    const { id, stableId } = device
-    underCreation.set(id, false)
-    let derived = false
+    const { id, stableId } = created
+    const creation: Creation = { derived: false }
+    if (registry.getById(id) === null) underCreation.set(id, creation)
     try {
-      await deviceApi.register(device)
+      await deviceApi.register(created)
+      deviceRebuildFactories.set(id, rebuild)
+      let live = created
+      for (let rebuilds = 0; creation.derived; rebuilds += 1) {
+        if (registry.getById(id) !== live) {
+          sayRemovedMeanwhile(id)
+          return live
+        }
+        if (rebuilds === MAX_CREATION_REBUILDS) {
+          opts.logger.warn(
+            'device derives another config every time it is built: it keeps the last build, the config is taken at its next start',
+            { tags: { deviceId: id, addonId }, meta: { stableId, rebuilds } },
+          )
+          return live
+        }
+        creation.derived = false
+        let construct: () => T
+        try {
+          construct = await rebuild(await loadConfigFor(id, stableId, 'apply-derived-spec'))
+        } catch (err: unknown) {
+          // Nothing was torn down (D677): the live instance runs on the config it was built with.
+          opts.logger.warn('device not rebuilt from the config it derived while it was created', {
+            tags: { deviceId: id, addonId },
+            meta: { stableId, error: err instanceof Error ? err.message : String(err) },
+          })
+          return live
+        }
+        if (registry.getById(id) !== live) {
+          sayRemovedMeanwhile(id)
+          return live
+        }
+        live = await replaceLive(id, construct)
+      }
+      return live
     } finally {
-      derived = underCreation.get(id) === true
-      underCreation.delete(id)
+      if (underCreation.get(id) === creation) underCreation.delete(id)
     }
-    deviceRebuildFactories.set(id, rebuild)
-    if (!derived || registry.getById(id) !== device) return device
-    let construct: () => T
-    try {
-      construct = await rebuild(await loadConfigFor(id, stableId, 'apply-derived-spec'))
-    } catch (err: unknown) {
-      // Nothing was torn down (D677): the live instance runs on the config it was built with.
-      opts.logger.warn('device not rebuilt from the config it derived while it was created', {
-        tags: { deviceId: id, addonId },
-        meta: { stableId, error: err instanceof Error ? err.message : String(err) },
-      })
-      return device
-    }
-    await deviceApi.decommission(id)
-    const rebuilt = construct()
-    await deviceApi.register(rebuilt)
-    return rebuilt
   }
+
+  const sayRemovedMeanwhile = (deviceId: number): void =>
+    opts.logger.info('device not rebuilt from its new config: it was removed meanwhile', {
+      tags: { deviceId, addonId },
+    })
 
   /** `loadRuntimeState` that refuses the build instead of answering `{}` (D677). */
   const loadRuntimeStateFor = (
@@ -2250,8 +2309,9 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       // keeps the meta/config rows (name/location/id preserved); the factory
       // reconstructs from the merged config + persisted meta. Devices without a
       // registered factory (no live rebuild path) get the config persisted only.
-      if (underCreation.has(deviceId)) {
-        underCreation.set(deviceId, true)
+      const creation = underCreation.get(deviceId)
+      if (creation !== undefined) {
+        creation.derived = true
         return
       }
       const rebuild = deviceRebuildFactories.get(deviceId)
@@ -2264,8 +2324,13 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       // Load BEFORE tearing down: a refused load (D677) leaves the live
       // instance standing, running on the config it had.
       const construct = await rebuild(merged)
-      await deviceApi.decommission(deviceId)
-      await deviceApi.register(construct())
+      // A removal drops the factory, a teardown only the instance.
+      const gone = registry.getById(deviceId) === null && !beingReplaced.has(deviceId)
+      if (gone || deviceRebuildFactories.get(deviceId) !== rebuild) {
+        sayRemovedMeanwhile(deviceId)
+        return
+      }
+      await replaceLive(deviceId, construct)
     },
 
     /**

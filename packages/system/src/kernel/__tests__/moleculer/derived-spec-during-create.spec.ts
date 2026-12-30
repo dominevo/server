@@ -35,7 +35,9 @@ const bus: IEventBus = { emit: () => {}, subscribe: () => () => {}, getRecent: (
 function world() {
   const ids = new Map<string, number>()
   const rows = new Map<number, Record<string, unknown>>()
-  const flags = { failRebuildLoad: false }
+  const flags = { failRebuildLoad: false, failRegisterOf: '' }
+  /** Runs while the runtime state of a rebuild is loading. */
+  const during: { load: (id: number) => Promise<void> } = { load: async () => {} }
   const loads = new Map<number, number>()
   const answer = (method: string, input: unknown): unknown => {
     const field = (name: string): unknown => Reflect.get(Object(input), name)
@@ -53,6 +55,9 @@ function world() {
     }
     if (method === 'loadConfig') return rows.get(id) ?? {}
     if (method === 'persistConfig') rows.set(id, { ...Object(field('data')) })
+    if (method === 'registerDevice' && field('name') === flags.failRegisterOf) {
+      throw new Error('hub refused')
+    }
     return method === 'getChildren' ? [] : undefined
   }
   const api = {
@@ -61,7 +66,12 @@ function world() {
       {
         get: (_t, method) => {
           if (typeof method !== 'string') return undefined
-          const fn = vi.fn(async (input: unknown) => answer(method, input))
+          const fn = vi.fn(async (input: unknown) => {
+            const said = answer(method, input)
+            const id = Number(Reflect.get(Object(input), 'deviceId'))
+            if (method === 'loadRuntimeState' && (loads.get(id) ?? 0) > 1) await during.load(id)
+            return said
+          })
           return { mutate: fn, query: fn }
         },
       },
@@ -79,14 +89,18 @@ function world() {
     registry,
     capabilityRegistry: new CapabilityRegistry(makeLogger()),
   })
-  return { devices, registry, rows, flags, logger }
+  return { devices, registry, rows, flags, during, logger }
 }
+
+/** The parts a device finds when it activates, from the ones it was built with. */
+type Derive = (built: unknown) => string | Promise<string>
 
 /** A device that finds out what it is made of when it activates, like a board that was just read. */
 function deviceOf(
   w: ReturnType<typeof world>,
   ctx: DeviceContext,
   children: readonly AccessoryChildSpec[] = [],
+  derive: Derive = () => 'one relay',
 ): IDevice {
   const device = {
     id: ctx.id,
@@ -107,16 +121,22 @@ function deviceOf(
     onProbe: async () => {},
     getAccessoryChildren: () => children,
     onActivate: async () => {
-      await w.devices.applyDerivedSpec(ctx.id, { config: { parts: 'one relay' } })
+      await w.devices.applyDerivedSpec(ctx.id, {
+        config: { parts: await derive(ctx.persistedConfig?.['parts']) },
+      })
     },
   }
   // Documented type boundary: a structural device double.
   return device as unknown as IDevice
 }
 
-function classOf(w: ReturnType<typeof world>, children: readonly AccessoryChildSpec[] = []) {
+function classOf(
+  w: ReturnType<typeof world>,
+  children: readonly AccessoryChildSpec[] = [],
+  derive?: Derive,
+) {
   function Device(ctx: DeviceContext): IDevice {
-    return deviceOf(w, ctx, children)
+    return deviceOf(w, ctx, children, derive)
   }
   // Documented type boundary: a factory used with `new`, narrowed to the constructor type.
   return Device as unknown as DeviceConstructor<IDevice>
@@ -152,6 +172,121 @@ describe('a derived config that arrives while the device is being created', () =
     expect(w.logger.warn).toHaveBeenCalledWith(
       'device not rebuilt from the config it derived while it was created',
       expect.objectContaining({ tags: { deviceId: device.id, addonId: 'provider-generic' } }),
+    )
+  })
+})
+
+/** What the warning about a config that never settles carried, each time it was logged. */
+const neverSettles = (w: ReturnType<typeof world>): readonly unknown[] =>
+  vi
+    .mocked(w.logger.warn)
+    .mock.calls.filter(([message]) => message.includes('derives another config every time'))
+    .map(([, extras]) => extras)
+
+describe('a creation that rebuilds', () => {
+  it('is not ended by a second one of the same id, which is refused', async () => {
+    const w = world()
+    let activated = (): void => {}
+    const activating = new Promise<void>((resolve) => {
+      activated = resolve
+    })
+    let read = (_parts: string): void => {}
+    const parts = new Promise<string>((resolve) => {
+      read = resolve
+    })
+    const first = w.devices.create(
+      'board-1',
+      classOf(w, [], () => {
+        activated()
+        return parts
+      }),
+      {},
+    )
+    await activating
+    await expect(w.devices.create('board-1', classOf(w), {})).rejects.toThrow(/already registered/)
+    read('one relay')
+    const device = await first
+    expect(device.name).toBe('one relay')
+    expect(w.registry.getById(device.id)).toBe(device)
+  })
+
+  it('answers the live device when the rebuilt one derives again', async () => {
+    const w = world()
+    const device = await w.devices.create(
+      'board-1',
+      classOf(w, [], (built) => (built === undefined ? 'one relay' : 'two relays')),
+      {},
+    )
+    expect(device.name).toBe('two relays')
+    expect(w.registry.getById(device.id)).toBe(device)
+    expect(neverSettles(w)).toEqual([])
+  })
+
+  it('ends with one warning when the config never settles', async () => {
+    const w = world()
+    let builds = 0
+    const device = await w.devices.create(
+      'board-1',
+      classOf(w, [], () => {
+        builds += 1
+        // Past any sane bound the spec itself stops, so a loop fails instead of hanging.
+        return builds > 20 ? 'settled' : `read ${builds}`
+      }),
+      {},
+    )
+    expect(builds).toBe(4)
+    expect(w.registry.getById(device.id)).toBe(device)
+    expect(neverSettles(w)).toEqual([
+      expect.objectContaining({ tags: { deviceId: device.id, addonId: 'provider-generic' } }),
+    ])
+  })
+
+  it('does not bring back a device removed while the rebuild was loading', async () => {
+    const w = world()
+    w.during.load = (id) => w.devices.remove(id)
+    const device = await w.devices.create('board-1', classOf(w), {})
+    expect(w.registry.getById(device.id)).toBeNull()
+    expect(w.logger.info).toHaveBeenCalledWith(
+      'device not rebuilt from its new config: it was removed meanwhile',
+      { tags: { deviceId: device.id, addonId: 'provider-generic' } },
+    )
+  })
+
+  it('names the cause when the rebuilt device cannot be registered', async () => {
+    const w = world()
+    w.flags.failRegisterOf = 'one relay'
+    await expect(w.devices.create('board-1', classOf(w), {})).rejects.toThrow('hub refused')
+    expect(w.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('could not be registered again'),
+      { tags: { deviceId: 500, addonId: 'provider-generic' }, meta: { error: 'hub refused' } },
+    )
+    // The next attempt of whoever created it is not in the way of anything left behind.
+    w.flags.failRegisterOf = ''
+    const device = await w.devices.create('board-1', classOf(w), {})
+    expect(w.registry.getById(device.id)).toBe(device)
+  })
+})
+
+describe('a config derived by a device that is already created', () => {
+  it.each([
+    'remove',
+    'decommission',
+  ] as const)('does not bring the device back after a %s while the rebuild was loading', async (how) => {
+    const w = world()
+    const device = await w.devices.create('board-1', classOf(w), { parts: 'one relay' })
+    w.during.load = (id) => w.devices[how](id)
+    // The first load of a rebuild after a creation that needed none.
+    await w.devices.applyDerivedSpec(device.id, { config: { parts: 'two relays' } })
+    expect(w.registry.getById(device.id)).toBeNull()
+  })
+
+  it('is stored, and said, when the device has no way to be rebuilt', async () => {
+    const w = world()
+    await w.devices.applyDerivedSpec(77, { config: { parts: 'one relay' } })
+    expect(w.rows.get(77)).toEqual({ parts: 'one relay' })
+    expect(w.logger.info).toHaveBeenCalledWith(
+      'derived config stored; the device takes it at its next start',
+      { tags: { deviceId: 77, addonId: 'provider-generic' } },
     )
   })
 })

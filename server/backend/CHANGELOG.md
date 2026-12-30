@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A device that finds out what it is made of while it is being added offers its forms at once, not after the next restart
+- A device removed while its new settings were loading no longer comes back
 
 ## [0.1.260] - 2026-12-30
 
