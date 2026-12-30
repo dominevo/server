@@ -74,6 +74,8 @@ export const PINS: Readonly<Record<string, number>> = {
   'packages/addon-provider-bosch/src/shc/devices/shc-gateway-device.ts': 1,
   'packages/addon-provider-dreame/src/devices/dreame-container-device.ts': 1,
   'packages/addon-provider-esphome/src/devices/esp-child-device.ts': 1,
+  // Not new: the list was a field initialiser, which this scan does not see; it moved to the constructor because a board that became one of its controls has that control's too (planning#1462).
+  'packages/addon-provider-esphome/src/devices/esp-container-device.ts': 1,
   'packages/addon-provider-gree/src/devices/gree-ac-device.ts': 2,
   'packages/addon-provider-hikvision/src/accessories/light.ts': 1,
   'packages/addon-provider-hikvision/src/hikvision-camera.ts': 1,
