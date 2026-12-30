@@ -114,6 +114,24 @@ describe('two commands of a person', () => {
     }, 120_000)
   }
 
+  // The hub forgets a pause with the recording, and keeps it over a `goLive` it refused at once.
+  for (const who of ['nothing', JUDGE_FIRST, 'the camera, to every goLive'] as const) {
+    it(`a pause from before goLive is none for the next recording, refused by ${who}`, async () => {
+      const faults: string[] = []
+      for (const between of [
+        ['drag', 'pause', 'scrubCommit', 'resume'],
+        ['pause', 'drag', 'scrubCommit', 'resume'],
+        ['drag', 'pause', 'scrubCommit'],
+        ['seek', 'pause', 'resume'],
+      ] as const) {
+        for (const gapMs of GAPS_MS) {
+          faults.push(...(await faultsOf('paused', ['goLive', ...between], gapMs, REFUSALS[who])))
+        }
+      }
+      expect(faults).toEqual([])
+    }, 120_000)
+  }
+
   for (const [who, refuse] of Object.entries(REFUSALS)) {
     for (const start of STARTS) {
       it(`settle on a view that is ${start}, refused by ${who}`, async () => {

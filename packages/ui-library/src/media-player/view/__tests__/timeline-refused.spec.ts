@@ -116,6 +116,21 @@ describe('an opening that is refused for good', () => {
     if (view.opens()[1]?.start.kind === 'recorded') expect(view.states().at(-1)).toBe('paused')
   })
 
+  it('of the live picture is told, and another `goLive` tries again', async () => {
+    const view = await recordedView(never)
+    const { timeline } = view.session
+    timeline.goLive()
+    await flush(1_000)
+    expect(view.told('refused').at(-1)).toEqual({
+      ...{ kind: 'refused', command: 'goLive', reason: 'codec-unsupported' },
+    })
+    timeline.goLive()
+    await flush(1_000)
+    expect(view.opens()).toHaveLength(3)
+    await flush(LONG_MS)
+    expect(view.opens()).toHaveLength(3)
+  })
+
   it('the commands that need a picture wait for none', async () => {
     const view = await recordedView(never)
     const { timeline } = view.session

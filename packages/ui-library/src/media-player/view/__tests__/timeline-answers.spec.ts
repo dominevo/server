@@ -380,3 +380,18 @@ describe('a run nobody asked for', () => {
     expect(view.states()).toEqual(['loading', 'playing'])
   })
 })
+
+describe('the end of the footage', () => {
+  it('is not lost when `goLive` is refused before its last pictures are drawn', async () => {
+    const view = await recordedView()
+    ends(view)
+    await flush()
+    expect(view.states().at(-1)).toBe('playing')
+    view.session.timeline.goLive()
+    await flush()
+    await refuses(view, { command: 'goLive', reason: 'busy', cmd: view.last('goLive').cmd })
+    await flush(MINUTE)
+    expect(view.states().at(-1)).toBe('ended')
+    expect(view.opens()).toHaveLength(1)
+  })
+})

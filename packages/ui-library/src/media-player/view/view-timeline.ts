@@ -68,6 +68,8 @@ export class ViewTimeline implements TimelineCommands {
   private hasEnded = false
   private endTimer: ReturnType<typeof setTimeout> | null = null
   private isStrayFingerSaid = false
+  /** No stream is tried any more, until a person asks. */
+  private isGivenUp = false
   private readonly voice: TimelineVoice
   private readonly steps: StepsAsked
   private readonly pace: HubPace
@@ -227,7 +229,8 @@ export class ViewTimeline implements TimelineCommands {
   }
 
   goLive(): void {
-    if (this.wants === 'live' || this.isOver) return
+    if (this.isOver) return
+    if (this.wants === 'live') return this.isGivenUp ? this.input.reopens() : undefined
     this.left = this.recordingNow
     this.isLookingForLive = false
     this.wants = 'live'
@@ -257,6 +260,7 @@ export class ViewTimeline implements TimelineCommands {
     const { awaited } = this
     const { kind } = this.start
     this.lost()
+    this.isGivenUp = false
     this.stream = stream
     this.run = null
     this.isMissingRun = false
@@ -298,7 +302,11 @@ export class ViewTimeline implements TimelineCommands {
 
   /** No stream shows it, and none is tried: the last picture stays. */
   cannotOpen(reason: string): void {
-    if (this.wants !== 'recorded') return
+    this.isGivenUp = true
+    if (this.wants === 'live') {
+      if (this.awaited !== null) this.voice.refuse('goLive', reason)
+      return
+    }
     this.questions.awaited = null
     this.isStopped = true
     if (this.drag !== null) this.drag.hasNothing = true
@@ -611,6 +619,7 @@ export class ViewTimeline implements TimelineCommands {
   private asksForLive(): void {
     this.isGoLiveSent = true
     this.send({ t: 'goLive', cmd: this.questions.asks('goLive') })
+    this.pace.asksForLive()
   }
 
   // ── What comes of it ──────────────────────────────────────────────────────
@@ -633,7 +642,9 @@ export class ViewTimeline implements TimelineCommands {
   }
 
   private get recordingNow(): LeftRecording {
-    const { isPaused, isStopped, hasEnded, drag, awaited } = this
+    const { isPaused, isStopped, drag, awaited } = this
+    // Its last pictures may not be on the screen yet, and nobody waits for them any more.
+    const hasEnded = this.hasEnded || this.endTimer !== null
     const isOnItsWay = awaited !== null && awaited.isQuiet !== true
     const at = drag?.atMs ?? (isOnItsWay ? this.atMs : null)
     // A drag and a change of speed have to end somewhere, too.

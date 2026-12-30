@@ -4,7 +4,8 @@ import type { StreamCommand } from '../connection'
 type PaceCommand = Extract<StreamCommand, { t: 'pause' | 'resume' | 'setRate' }>
 
 export class HubPace {
-  private isPaused = false
+  /** `null`: it stood when the view asked for the live picture, and forgets that only if it goes there. */
+  private isPaused: boolean | null = false
   /** A stream starts at normal speed. */
   private rate = 1
   private rateCmd: number | null = null
@@ -21,6 +22,11 @@ export class HubPace {
   isNew(): void {
     this.isPaused = false
     this.rate = 1
+  }
+
+  /** The live picture was asked for. A hub that does not go there stands on. */
+  asksForLive(): void {
+    if (this.isPaused === true) this.isPaused = null
   }
 
   /** Each `pause` and `resume` that went out, whoever sent it. */

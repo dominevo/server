@@ -50,6 +50,9 @@ and those without a number too, but only until it is answered itself. After its 
 whatever its number. Nothing waits for what the hub is known not to answer: a pause stands at once, a step
 is given up after 12 seconds, a second no to the same thing ends the wait.
 
+The hub forgets a pause when it leaves the recording, and keeps it over a `goLive` it refuses at once. After a
+`goLive` the view therefore does not know which it is, and says `pause` or `resume` again before it counts on it.
+
 What a person sees is where the timeline is. After a pause, with a step under way, and at a change of speed,
 the hub is sent back to the picture on the screen before it goes on. After a refused position the view is
 at that picture too: `resume` and a new connection begin there and not at what was refused. Every moment
