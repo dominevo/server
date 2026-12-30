@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The preview of a change of form lists what is lost: dashboards and people's access that name the part, its tags and its name in templates
+
+### Fixed
+
+- An addon that also runs on another node lists its widgets once, and a call meant for one addon of a node is no longer answered by another
+- Making a device one of its parts moves the groups and customised devices that use the part; they were refused before
+- A device that becomes one of its parts is still never proposed by the assistant when the part's name says gate, garage or door; for one changed earlier, give the device that name or role
+- A change of form that stops half way, because an addon could not write, is finished by itself
+- The role you gave a part goes with it when the device becomes that part, and leaves again when you change the form
+- A refused change of form lists each reason once
+
 ## [0.1.259] - 2026-12-30
 
 ### Changed
@@ -14,9 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rebuilt against updated dependencies.
 
 ## [0.1.258] - 2026-12-30
-### Added
-
-- The preview of a change of form lists what is lost: dashboards and people's access that name the part, its tags and its name in templates
 
 ### Changed
 
@@ -25,20 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Changing the form of a device is refused without a confirmed preview whenever it would join or separate a part
-### Fixed
-
-- An addon that also runs on another node lists its widgets once, and a call meant for one addon of a node is no longer answered by another
 
 ## [0.1.257] - 2026-12-30
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-- Making a device one of its parts moves the groups and customised devices that use the part; they were refused before
-- A device that becomes one of its parts is still never proposed by the assistant when the part's name says gate, garage or door; for one changed earlier, give the device that name or role
-- A change of form that stops half way, because an addon could not write, is finished by itself
-- The role you gave a part goes with it when the device becomes that part, and leaves again when you change the form
-- A refused change of form lists each reason once
 
 ## [0.1.256] - 2026-12-30
 
