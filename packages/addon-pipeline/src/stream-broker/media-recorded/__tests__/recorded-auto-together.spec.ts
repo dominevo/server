@@ -114,6 +114,27 @@ it('a proof that is old is not enough: the link is measured again', async () => 
   expect(rig.said('profile').map(({ served }) => served)).toEqual(['high', 'low'])
 })
 
+it('a stream that played fast and is back at normal speed gives the room back', async () => {
+  const rig = on(26_000_000)
+  rig.openAt(AT, AUTO)
+  await rig.run(1_000)
+  rig.ask({ t: 'setRate', stream: 1, rate: 8 })
+  rig.ask({ t: 'seek', stream: 1, atMs: AT + 20 * MINUTE })
+  await rig.run(5_000)
+  expect(servedOn(rig, 1)).toBe('high')
+  rig.ask({ t: 'setRate', stream: 1, rate: 1 })
+  await rig.run(5_000)
+  rig.openAt(AT, AUTO, 2)
+  await rig.run(1_000)
+  rig.ask({ t: 'setRate', stream: 2, rate: 4 })
+  rig.ask({ t: 'seek', stream: 2, atMs: AT + 40 * MINUTE })
+  await rig.run(1_000)
+  // It began on the smallest quality there, and needs four times `high`.
+  expect(rig.shown(2).at(-1)).toBeGreaterThanOrEqual(AT + 40 * MINUTE)
+  await rig.run(30_000)
+  expect(servedOnAll(rig, 2)).toEqual(['high', 'high'])
+})
+
 it('a named quality that is on its way is seen too', async () => {
   const rig = on(4_500_000)
   rig.openAt(AT, { profile: 'high' })

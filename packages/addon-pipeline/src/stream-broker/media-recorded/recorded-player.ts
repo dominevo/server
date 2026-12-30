@@ -160,7 +160,7 @@ export class TimelinePlayer implements RecordedPlayer {
   private readonly quality: QualityLook
   /** The player's own change, while a command waits for its picture. */
   private waits: CamProfile | null = null
-  /** What the named quality needs that is not shown yet, 0 while nobody read it. */
+  /** What the named quality needs at normal speed that is not shown yet, 0 while nobody read it. */
   private climbKbps = 0
   /** The quality the page named last; while there is {@link auto}, that chooses. */
   private named: CamProfile = LOWEST
@@ -212,7 +212,6 @@ export class TimelinePlayer implements RecordedPlayer {
       ...{ deviceId, codecs: this.codecs, locate: from.locate, reading: from.reading },
       ...{ cache: from.cache, isFast: from.isFast },
       positionMs: () => (this.closed ? null : this.positionMs),
-      speed: () => this.speed,
     })
     this.pace = new PositionPace((at) => this.fingerAt(at))
     this.climb = new Climb({
@@ -325,7 +324,7 @@ export class TimelinePlayer implements RecordedPlayer {
 
   needsKbps(): number {
     if (this.isStopped) return 0
-    return this.auto?.needsKbps() ?? this.climbKbps
+    return this.auto?.needsKbps() ?? this.climbKbps * this.speed
   }
 
   stop(): void {
@@ -557,6 +556,7 @@ export class TimelinePlayer implements RecordedPlayer {
     return new AutoQuality({
       ...{ stream, deviceId, link, logger, start, isTile: isTile({ view }) },
       look: (at) => this.quality.at(at),
+      speed: () => this.speed,
       go: (to) => this.change(to),
       told: () => {
         if (this.reader?.isAnnounced === true) this.sayServed(this.reader)

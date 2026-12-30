@@ -10,7 +10,7 @@ export type NotNow = 'not-recorded' | 'unreadable' | 'slow-disk'
 export type QualityThere =
   | {
       readonly is: 'there'
-      /** What its footage weighs per second as it is played now. */
+      /** What its footage weighs per second at normal speed. */
       readonly kbps: number
     }
   | { readonly is: 'not-now'; readonly why: NotNow }
@@ -27,7 +27,6 @@ export interface QualityLookContext {
   readonly codecs: RecordedCodecs
   /** Where the pointer is; `null` when there is no position, or nobody is there any more. */
   readonly positionMs: () => number | null
-  readonly speed: () => number
 }
 
 const notNow = (why: NotNow): QualityThere => ({ is: 'not-now', why })
@@ -37,7 +36,7 @@ export class QualityLook {
   constructor(private readonly context: QualityLookContext) {}
 
   async at(quality: CamProfile): Promise<QualityThere> {
-    const { deviceId, locate, reading, isFast, codecs, positionMs, speed } = this.context
+    const { deviceId, locate, reading, isFast, codecs, positionMs } = this.context
     const atMs = positionMs()
     if (atMs === null || reading.warm === undefined) return notNow('unreadable')
     if (!isFast()) return notNow('slow-disk')
@@ -52,7 +51,7 @@ export class QualityLook {
     const first = group?.aus[0]
     if (positionMs() === null || group === null || first === undefined) return notNow('unreadable')
     const refusal = codecs.judge(asBuffer(first.data), codecOf(first.codec))
-    if (refusal === null) return { is: 'there', kbps: weightOf(group) * speed() }
+    if (refusal === null) return { is: 'there', kbps: weightOf(group) }
     codecs.refuse(quality, atMs, refusal)
     return {
       is: 'unplayable',

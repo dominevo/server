@@ -641,7 +641,8 @@ runs the same actions on both hosts.
   `atMs` is the moment of the first picture sent, a keyframe, and not the position that was asked for: the pictures
   up to that position follow with the flag `burst` (decode, do not show). Nothing of an older run leaves after the word of a new one.
 - **Answers.** A `seek` or a `scrubTo` that is overtaken gets none, and neither does a `resume` or a `setRate` when a position
-  is asked for before its picture is there: one run, that of the position, plays at the new speed. A command may carry a number of the page, `cmd`: the `run`,
+  is asked for before its picture is there: one run, that of the position, plays at the new speed. The same when a later speed,
+  `resume` or `pause` comes before the picture of the one before it: only the last one is answered, a `pause` by its `state`. A command may carry a number of the page, `cmd`: the `run`,
   `gap`, `ended` or `refused` that answers it repeats it. A `run` that nobody asked for (a better quality, a restart of the camera)
   has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A `pause` of what
   stands still and a `resume` of what runs change nothing. A command that is refused and not

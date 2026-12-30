@@ -29,6 +29,8 @@ export interface AutoQualityContext {
   readonly isTile: boolean
   /** Reads a quality at the position. */
   readonly look: (at: CamProfile) => Promise<QualityThere>
+  /** How fast it plays, or will when it goes on: at 8x a quality needs 8 times as much. */
+  readonly speed: () => number
   /** Shows a quality from the position on, perhaps later; {@link AutoQuality.landed} or `failed` follows. */
   readonly go: (to: CamProfile) => void
   /** What the page is told of it has changed. */
@@ -58,7 +60,7 @@ export class AutoQuality {
   private readonly withheld = new Map<CamProfile, number>()
   /** Why a quality was left out, as it was written last. */
   private readonly said = new Map<CamProfile, LeftOut>()
-  /** Kbit/s, as read last: around this position, or around the one before it until it is read here. */
+  /** Kbit/s at normal speed, as read last: around this position, or around the one before it until it is read here. */
   private readonly weights = new Map<CamProfile, number>()
   private shown: CamProfile
   /** The quality the link was judged for last, and how. */
@@ -91,7 +93,7 @@ export class AutoQuality {
       provenCapacityOnly: true,
       withoutMtuStep: true,
       tiers: () => CAM_PROFILE_ORDER.filter((tier) => !this.isWithheld(tier)),
-      expectedTierKbps: (tier) => this.weights.get(tier) ?? null,
+      expectedTierKbps: (tier) => this.weightNow(tier),
       onSwitchTier: (tier, decision) => this.decided(tier, decision),
       onReduceMtu: () => {},
       // Below the smallest recording there is nothing: one is never converted.
@@ -110,7 +112,7 @@ export class AutoQuality {
 
   /** What that quality needs of the link, or the one that is on its way; 0 when nobody read it. */
   needsKbps(): number {
-    return this.weights.get(this.moving ?? this.wanted) ?? 0
+    return this.weightNow(this.moving ?? this.wanted) ?? 0
   }
 
   /** What the page is told while this quality is shown. */
@@ -246,8 +248,14 @@ export class AutoQuality {
     return this.measuring
   }
 
+  /** Kbit/s at the speed of now; `null` when nobody read it. */
+  private weightNow(tier: CamProfile): number | null {
+    const kbps = this.weights.get(tier)
+    return kbps === undefined ? null : kbps * this.context.speed()
+  }
+
   private barOf(tier: CamProfile): number {
-    return capacityBarKbps(tier, this.weights.get(tier) ?? null, AUTO_CONFIG.climbCapacityMargin)
+    return capacityBarKbps(tier, this.weightNow(tier), AUTO_CONFIG.climbCapacityMargin)
   }
 
   /** Beside what the other streams need now. */
@@ -265,7 +273,7 @@ export class AutoQuality {
     if (this.search !== search) return null
     if (there.is === 'there') {
       this.weights.set(tier, there.kbps)
-      return there.kbps
+      return this.weightNow(tier)
     }
     if (there.is === 'not-now') this.withhold(tier, there.why)
     else if (there.askAbout === null) this.withhold(tier, 'codec-unsupported')
