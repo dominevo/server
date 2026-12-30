@@ -3,17 +3,14 @@
  * clip that its camera streams cannot do everything, and says so only when it is asked: then what was
  * shown goes on as if nothing had been asked. And it is never opened again from here.
  */
-import type { HubMessage } from '@dominevo/types/media-protocol'
 import type { Joins } from '../sink'
 import type { ClipAsked } from './clip-news'
 import { isDenied } from './reasons'
 import { UNSUPPORTED } from './timeline-gate'
-import type { TimelineStream, ViewTimelineInput } from './timeline-input'
+import type { Said, TimelineStream, ViewTimelineInput } from './timeline-input'
 import type { ScrubHint, ViewStart } from './timeline-news'
 import type { Awaited } from './timeline-parts'
 import { ViewTimeline } from './view-timeline'
-
-type Said<T extends HubMessage['t']> = Omit<Extract<HubMessage, { t: T }>, 't' | 'stream'>
 
 /** The hub gives up a source that sends nothing after 15 s, and says so: it comes first. */
 export const CLIP_FROZEN_MS = 20_000

@@ -1,8 +1,12 @@
 /** What the timeline of a view needs of its stream, and of the view. */
+import type { HubMessage } from '@dominevo/types/media-protocol'
 import type { StreamCommand } from '../connection'
 import type { LiveSink, PictureFeed, PicturePart } from '../sink'
 import type { NextFrame } from './finger-pace'
 import type { CameraStart, TimelineNews } from './timeline-news'
+
+/** What the hub says of the stream that is shown. */
+export type Said<T extends HubMessage['t']> = Omit<Extract<HubMessage, { t: T }>, 't' | 'stream'>
 
 /** The stream of the view, as far as its timeline needs it. */
 export interface TimelineStream {

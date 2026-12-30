@@ -36,6 +36,29 @@ export interface LeftRecording {
   readonly goesTo: number | null
 }
 
+export interface RecordingNow extends Omit<LeftRecording, 'goesTo'> {
+  readonly drag: Drag | null
+  readonly awaited: Awaited | null
+  /** Where the view was sent to. */
+  readonly atMs: number
+  /** The same, or the picture on the screen as the hub finds it again. */
+  readonly position: number
+}
+
+export function leftOf({
+  drag,
+  awaited,
+  atMs,
+  position,
+  ...recording
+}: RecordingNow): LeftRecording {
+  const isOnItsWay = awaited !== null && awaited.isQuiet !== true
+  const at = drag?.atMs ?? (isOnItsWay ? atMs : null)
+  // A drag and a change of speed have to end somewhere, too.
+  const isBusy = drag !== null || awaited !== null
+  return { ...recording, goesTo: at ?? (isBusy ? position : null) }
+}
+
 export interface Drag {
   readonly id: string | undefined
   atMs: number | null

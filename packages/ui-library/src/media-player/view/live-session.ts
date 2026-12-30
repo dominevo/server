@@ -6,13 +6,7 @@
  */
 import type { MediaFeature, MediaQuality } from '@dominevo/types/media-protocol'
 import type { Acquired, ConnectionEnd, MediaConnection } from '../connection'
-import {
-  DecoderAnswers,
-  findMediaSource,
-  LiveSink,
-  type MediaSourceChoice,
-  type StandingPicture,
-} from '../sink'
+import { DecoderAnswers, findMediaSource, type MediaSourceChoice } from '../sink'
 import { type TalkCommands, ViewTalk } from '../talk'
 import { afterRefusal } from './after-refusal'
 import { Appointments } from './appointments'
@@ -26,7 +20,6 @@ import { decidesItself, QualityChoice } from './quality-choice'
 import {
   type Failure,
   failureOf,
-  FROZEN_MS,
   type HandOverReason,
   isDenied,
   isQuietEnd,
@@ -36,6 +29,7 @@ import { OpeningLog } from './opening-log'
 import type { ChangeCause, LiveSessionInput, OpeningReport } from './session-types'
 import { asksForSignOfLife } from './sign-of-life'
 import type { TimelineCommands } from './timeline-news'
+import { StandStill } from './stand-still'
 import { StreamBeside } from './stream-beside'
 import { TroubleLog, type TryingAgain } from './trouble-log'
 import {
@@ -46,6 +40,7 @@ import {
   type WaitingFor,
 } from './view-stream'
 import { UnknownCamera } from './unknown-camera'
+import { ViewScreen } from './view-screen'
 import { ViewSound } from './view-sound'
 import { ViewTimeline } from './view-timeline'
 import { WakePass } from './wake-pass'
@@ -59,7 +54,7 @@ export class LiveSession {
   private readonly stopMoving: () => void
   private readonly plan = new Appointments()
   private readonly unknown: UnknownCamera
-  private sink: LiveSink | null = null
+  private readonly screen: ViewScreen
   private readonly wanted: QualityChoice
   /** Asked of the hub for the stream that is shown, or being opened to be. */
   private profile: MediaQuality
@@ -70,6 +65,7 @@ export class LiveSession {
   private readonly clips: ClipsOfView
   private readonly climb: Climbing
   private readonly choosing: Choosing
+  private readonly still: StandStill
   private attempt = 0
   /** Ends the wait for the connection of an attempt that is over. */
   private attaching: AbortController | null = null
@@ -90,6 +86,17 @@ export class LiveSession {
     this.profile = input.quality
     const { mediaSource } = input
     this.choice = mediaSource === undefined ? findMediaSource() : mediaSource
+    this.screen = new ViewScreen({
+      video: input.video,
+      choice: this.choice,
+      now: this.now,
+      events: {
+        shown: (feed) => this.onShown(feed),
+        drawn: (picture) => (this.clips.drawn(picture) ? undefined : this.time.drawn(picture)),
+        stalled: (feed, standing) => this.still.stands(feed, standing),
+        failed: (detail, codec) => this.onBroken(detail, codec),
+      },
+    })
     this.answers =
       input.answers ?? new DecoderAnswers((mime) => this.choice?.canPlay(mime) === true)
     this.trouble = new TroubleLog(this.now, (state) => this.tell(state), input.random)
@@ -108,7 +115,7 @@ export class LiveSession {
     })
     this.time = new ViewTimeline({
       start: start.kind === 'clip' ? { kind: 'live' } : start,
-      sink: () => this.sink,
+      sink: () => this.screen.sink,
       isServed: () => this.hubServes('recorded'),
       reopens: () => this.reopens(),
       leavesLive: () => this.leavesLive(),
@@ -125,8 +132,8 @@ export class LiveSession {
       choice: this.choice,
       isMuted: input.isMuted !== false,
       makeElement: input.makeAudioElement ?? ((): HTMLAudioElement => new Audio()),
-      pictureNow: () => this.sink?.moment ?? null,
-      holdPicture: (ms) => this.sink?.waitsForSound(ms),
+      pictureNow: () => this.screen.sink?.moment ?? null,
+      holdPicture: (ms) => this.screen.sink?.waitsForSound(ms),
       changed: () => {
         this.main?.fitsSound()
         this.beside.now?.stream.fitsSound()
@@ -184,7 +191,7 @@ export class LiveSession {
       climb: () => this.climb,
       choosing: () => this.choosing,
       main: () => this.main,
-      activeFeed: () => this.sink?.activeFeed,
+      activeFeed: () => this.screen.sink?.activeFeed,
       isLive: () => this.time.isLive,
       isOver: () => this.isOver,
       attempt: () => this.attempt,
@@ -196,6 +203,18 @@ export class LiveSession {
       failed: (failure) => this.failed(failure),
       trouble: (trouble) => input.events.trouble(trouble),
     })
+    this.still = new StandStill({
+      plan: this.plan,
+      isOver: () => this.isOver,
+      clip: () => this.clips.current,
+      main: () => this.main,
+      next: () => this.beside.now,
+      time: this.time,
+      climb: this.climb,
+      excuse: () => this.screen.sink?.excuseStall(),
+      stepsBack: () => this.beside.change(START_PROFILE, 'step-back'),
+      isFrozen: () => this.failed({ reason: 'frozen', detail: null, leastMs: 0 }),
+    })
     this.stopMoving = input.link.onMoved(() => this.beside.change(this.profile, 'new-address'))
   }
 
@@ -204,7 +223,7 @@ export class LiveSession {
     if (this.choice === null) return this.leave('no-media-source')
     this.hasStarted = true
     this.log.begins(this.choice.api)
-    this.sink = this.sinkOf(this.choice)
+    this.screen.make()
     this.trouble.begins()
     if (this.input.isAsked !== false) this.wake.asked()
     this.sound.begin()
@@ -235,8 +254,8 @@ export class LiveSession {
         ...{ link, camera, log, events, now: this.now },
         ...{ answers: this.answers, sound: this.sound },
         nextFrame: input.nextFrame ?? nextFrame,
-        makeSink: () => (this.sink ??= this.choice === null ? null : this.sinkOf(this.choice)),
-        sink: () => this.sink,
+        makeSink: () => this.screen.make(),
+        sink: () => this.screen.sink,
         quality: () => this.wanted.quality,
         isHidden: () => this.plan.isHidden,
         isServed: (feature) => this.hubServes(feature),
@@ -245,20 +264,6 @@ export class LiveSession {
         removesPicture: () => this.removesPicture(),
       },
     })
-  }
-
-  private sinkOf(choice: MediaSourceChoice): LiveSink {
-    return new LiveSink(
-      this.input.video,
-      choice,
-      {
-        shown: (feed) => this.onShown(feed),
-        drawn: (picture) => (this.clips.drawn(picture) ? undefined : this.time.drawn(picture)),
-        stalled: (feed, standing) => this.onStanding(feed, standing),
-        failed: (detail, codec) => this.onBroken(detail, codec),
-      },
-      this.now,
-    )
   }
 
   /** The same for the life of the session. Any of it may be asked at any time. */
@@ -288,7 +293,7 @@ export class LiveSession {
 
   /** When the camera took the picture that is on the screen, epoch ms. `null` also in a clip. */
   get shownCapturedAtMs(): number | null {
-    return this.clips.isShown ? null : (this.sink?.shownCapturedAtMs ?? null)
+    return this.clips.isShown ? null : this.screen.shownCapturedAtMs
   }
 
   /** Of the picture that is on the screen, as the codec string of the camera. */
@@ -350,7 +355,7 @@ export class LiveSession {
     if (this.clips.isShown) return this.input.link.tryNow()
     if (isAsked) this.wake.asked()
     this.unknown.startOver()
-    this.sink?.excuseStall()
+    this.screen.sink?.excuseStall()
     this.trouble.begins()
     this.trouble.startOver()
     this.input.link.tryNow()
@@ -382,7 +387,7 @@ export class LiveSession {
     const wasHidden = this.plan.isHidden
     this.plan.isHidden = false
     if (this.isOver) return
-    this.sink?.resume()
+    this.screen.sink?.resume()
     this.sound.tryNow()
     const whenVisible = this.plan.takeLater()
     if (whenVisible === 'the picture') {
@@ -401,7 +406,7 @@ export class LiveSession {
 
   close(): void {
     this.stop()
-    this.sink?.close()
+    this.screen.drop()
   }
 
   private stop(): void {
@@ -477,8 +482,7 @@ export class LiveSession {
     this.closeStreams()
     this.climb.isInterrupted()
     this.sound.silence()
-    this.sink?.close()
-    this.sink = null
+    this.screen.drop()
     this.input.events.denied()
   }
 
@@ -515,13 +519,13 @@ export class LiveSession {
 
   private leavesLive(): void {
     this.voice.fits()
-    const { main, sink } = this
+    const { main } = this
     if (main === null) return
     this.plan.stopAsking()
     this.beside.close()
     this.climb.isInterrupted()
     // The stream that is given up had taken the screen: the one before it cannot have it back.
-    if ((sink?.activeFeed ?? 0) > main.feed.id) this.time.lost()
+    if ((this.screen.sink?.activeFeed ?? 0) > main.feed.id) this.time.lost()
   }
 
   private isLiveAgain(): void {
@@ -592,11 +596,10 @@ export class LiveSession {
   }
 
   private streamOf(connection: MediaConnection, asked: MediaQuality): ViewStream | null {
-    const { answers, now, input, choice } = this
+    const { answers, now, input } = this
     const profile = this.wanted.askedOn(connection, asked)
-    if (choice === null) return null
-    this.sink ??= this.sinkOf(choice)
-    const { sink } = this
+    const sink = this.screen.make()
+    if (sink === null) return null
     const stream: ViewStream = new ViewStream({
       connection,
       sink,
@@ -694,28 +697,6 @@ export class LiveSession {
     this.climb.over(stream.profile === START_PROFILE ? 'down' : 'up', null, stream)
   }
 
-  /** Told all the time while the picture stands still. */
-  private onStanding(feed: number, { forMs, isNew }: StandingPicture): void {
-    if (this.plan.isHidden || this.isOver) return
-    if (this.clips.current !== null) return this.clips.current.standing(feed, forMs)
-    // The hub said what the picture waits for.
-    if ((this.main?.waitingFor ?? null) !== null) return this.sink?.excuseStall()
-    if (this.time.isRecorded) return this.time.standing(forMs)
-    if (this.time.isGoingLive) return this.sink?.excuseStall()
-    if (isNew) return this.onStalled(feed)
-    if (forMs >= FROZEN_MS) this.onFrozen(feed)
-  }
-
-  private onFrozen(feed: number): void {
-    const { main } = this
-    const next = this.beside.now
-    // A new stream is on its way already.
-    if (main?.isShown !== true || main.feed.id !== feed || next?.cause === 'step-back') return
-    if (next?.cause === 'climb') this.climb.over('did-not-start', 'frozen')
-    else this.climb.isGivenUp()
-    this.failed({ reason: 'frozen', detail: null, leastMs: 0 })
-  }
-
   /**
    * The buffer or the decoder gave up: another player in the same element, made with the next stream.
    * Not before: an element that fails at once would fail again and again, without the pause.
@@ -725,21 +706,9 @@ export class LiveSession {
     if (codec !== null) this.answers.failed(codec)
     this.closeStreams()
     this.input.events.blanked()
-    this.sink?.close()
-    this.sink = null
+    this.screen.drop()
     if (this.clips.current !== null) return this.clips.current.broken(detail)
     this.failed({ reason: 'buffer-error', detail, leastMs: 0 })
-  }
-
-  private onStalled(feed: number): void {
-    const { main } = this
-    // While a stream is opened again the silence is explained, and has its own deadline.
-    if (main === null || !main.isShown || main.feed.id !== feed) return
-    if (this.beside.now?.cause === 'step-back') return
-    // One without a smaller picture to go to is left alone: it moves again, or it is frozen.
-    if (!this.climb.isUp || decidesItself(main.connection)) return
-    this.climb.over('stalled', null, main)
-    this.beside.change(START_PROFILE, 'step-back')
   }
 
   private onFailed(stream: ViewStream, failure: StreamFailure): void {

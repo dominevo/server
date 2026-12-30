@@ -4,17 +4,17 @@
  * hub answers to an older command is thrown away. No answer to one ends the view: it is told, and the
  * picture stays.
  */
-import type { HubMessage } from '@dominevo/types/media-protocol'
 import type { StreamCommand } from '../connection'
 import type { Joins, PictureOrigin, PicturePart } from '../sink'
 import { ExpectedPictures } from './expected-pictures'
 import { FingerPace } from './finger-pace'
 import { HubPace } from './hub-pace'
 import { HubQuestions } from './hub-questions'
+import { LateEnd } from './late-end'
 import { StepsAsked } from './steps-asked'
 import { type AskedPosition, gestureOf, isServedSpeed, positionOf, returnTo } from './timeline-asks'
 import { BAD, TimelineGate, UNSUPPORTED } from './timeline-gate'
-import type { ArrivedPicture, TimelineStream, ViewTimelineInput } from './timeline-input'
+import type { ArrivedPicture, Said, TimelineStream, ViewTimelineInput } from './timeline-input'
 import type {
   CameraStart,
   ScrubHint,
@@ -27,15 +27,12 @@ import {
   type Finger,
   type Awaited,
   type LeftRecording,
+  leftOf,
   type Run,
   stateOf,
 } from './timeline-parts'
 import { TimelineVoice } from './timeline-voice'
 
-type Said<T extends HubMessage['t']> = Omit<Extract<HubMessage, { t: T }>, 't' | 'stream'>
-
-/** A picture that is here, and was never drawn: the end is told all the same. */
-const END_LATE_MS = 1_000
 /** A slow disk or link takes its time; after this nothing comes by itself. */
 export const RECORDING_FROZEN_MS = 15_000
 const OF_A_RECORDING: ReadonlySet<string> = new Set(['seek', 'scrubCommit', 'resume', 'setRate'])
@@ -74,7 +71,7 @@ export class ViewTimeline implements TimelineCommands {
   protected isStopped = false
   private isStarving = false
   protected hasEnded = false
-  private endTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly lateEnd = new LateEnd(() => (this.isPaused ? undefined : this.isAtEnd()))
   private isStrayFingerSaid = false
   /** No stream is tried any more, until a person asks. */
   private isGivenUp = false
@@ -132,7 +129,7 @@ export class ViewTimeline implements TimelineCommands {
     if (this.wants === 'live') return !this.isLiveDrawn
     const { drag } = this
     if (drag !== null) return drag.atMs !== null && !drag.isDrawn && !drag.hasNothing
-    return this.awaited !== null && this.endTimer === null
+    return this.awaited !== null && !this.lateEnd.isWaiting
   }
 
   // ── What a person asks ────────────────────────────────────────────────────
@@ -312,7 +309,7 @@ export class ViewTimeline implements TimelineCommands {
     this.stream = null
     this.steps.forget()
     this.expected.forget()
-    this.stopWaitingForEnd()
+    this.lateEnd.stop()
     if (this.wants === 'recorded') this.say()
   }
 
@@ -381,7 +378,7 @@ export class ViewTimeline implements TimelineCommands {
     }
     this.questions.isAnswered(cmd)
     this.servedRate = rate
-    this.stopWaitingForEnd()
+    this.lateEnd.stop()
     if (isAnswer) {
       this.isStopped = false
       this.hasEnded = false
@@ -447,10 +444,7 @@ export class ViewTimeline implements TimelineCommands {
     sink?.recordingEnds()
     // It comes after the last picture, which may not be on the screen yet.
     if (cmd !== undefined || this.expected.isEmpty || this.expected.isAllDrawn) this.isAtEnd()
-    else {
-      const waitMs = (sink?.bufferMs ?? 0) + END_LATE_MS
-      this.endTimer = setTimeout(() => (this.isPaused ? undefined : this.isAtEnd()), waitMs)
-    }
+    else this.lateEnd.waits(sink?.bufferMs ?? 0)
     return true
   }
 
@@ -515,7 +509,7 @@ export class ViewTimeline implements TimelineCommands {
       drag.isDrawn = true
       this.voice.tell({ kind: 'scrub-drawn', dragId: drag.id ?? null })
     }
-    if (this.endTimer !== null && this.expected.isAllDrawn && !this.isPaused) return this.isAtEnd()
+    if (this.lateEnd.isWaiting && this.expected.isAllDrawn && !this.isPaused) return this.isAtEnd()
     this.say()
   }
 
@@ -565,7 +559,7 @@ export class ViewTimeline implements TimelineCommands {
   /** The hub is up to two seconds further, and those would be played at the old speed first. */
   private goesOnFromHere(): void {
     this.expected.drop()
-    this.stopWaitingForEnd()
+    this.lateEnd.stop()
     this.input.sink()?.plays(false)
     const cmd = this.questions.asks('setRate', true)
     this.send({ t: 'seek', atMs: this.position, cmd })
@@ -605,7 +599,7 @@ export class ViewTimeline implements TimelineCommands {
     this.finger.forget()
     this.steps.forget()
     this.expected.drop()
-    this.stopWaitingForEnd()
+    this.lateEnd.stop()
     this.isStopped = false
     this.isStarving = false
     this.hasEnded = false
@@ -665,15 +659,10 @@ export class ViewTimeline implements TimelineCommands {
   }
 
   private get recordingNow(): LeftRecording {
-    const { isPaused, isStopped, drag, awaited } = this
+    const { isPaused, isStopped, isHubLooking: isLooking, drag, awaited, atMs, position } = this
     // Its last pictures may not be on the screen yet, and nobody waits for them any more.
-    const hasEnded = this.hasEnded || this.endTimer !== null
-    const isOnItsWay = awaited !== null && awaited.isQuiet !== true
-    const at = drag?.atMs ?? (isOnItsWay ? this.atMs : null)
-    // A drag and a change of speed have to end somewhere, too.
-    const isBusy = drag !== null || awaited !== null
-    const goesTo = at ?? (isBusy ? this.position : null)
-    return { isPaused, isStopped, hasEnded, isLooking: this.isHubLooking, goesTo }
+    const hasEnded = this.hasEnded || this.lateEnd.isWaiting
+    return leftOf({ isPaused, isStopped, hasEnded, isLooking, drag, awaited, atMs, position })
   }
 
   private liveDrawn(part: PicturePart): void {
@@ -739,15 +728,10 @@ export class ViewTimeline implements TimelineCommands {
   }
 
   protected isAtEnd(): void {
-    this.stopWaitingForEnd()
+    this.lateEnd.stop()
     this.questions.awaited = null
     this.hasEnded = true
     this.say()
-  }
-
-  private stopWaitingForEnd(): void {
-    if (this.endTimer !== null) clearTimeout(this.endTimer)
-    this.endTimer = null
   }
 
   /** A position was refused: the last picture stays, and the view is where that is. */
