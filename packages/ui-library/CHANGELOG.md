@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.143] - 2026-12-30
+
 ### Changed
 
 - A picture that arrives after the time kept for it is refused with a clear message.

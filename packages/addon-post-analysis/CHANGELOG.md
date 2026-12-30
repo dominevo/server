@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.127] - 2026-12-30
+
 ### Changed
 
 - A doorbell press is told at once: the notification no longer waits for the camera's picture before its rules are read, and its photo is the moment of the press

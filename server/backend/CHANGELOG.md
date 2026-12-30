@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.262] - 2026-12-30
+
 ### Changed
 
 - A notification file can be announced before it is ready, and the hub answers when it is expected.
