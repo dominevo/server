@@ -26,6 +26,7 @@ import {
   projectShareScopeRows,
   SHARE_SCOPE_PROJECTED_METHODS,
 } from '@dominevo/server/system'
+import { logSlowCall } from './slow-call-log.js'
 import type { TrpcContext } from './trpc.context'
 import { trpcUserError } from './user-error.js'
 
@@ -111,9 +112,15 @@ const localizeSchemaOutput = t.middleware(async ({ ctx, path, next }) => {
  * reads it first, the access check included. Read on demand: a call nobody may make is refused
  * without decoding its body.
  */
-const procedure = t.procedure.use(({ next, getRawInput }) =>
-  next({ getRawInput: async () => readableInputOf(await getRawInput()) }),
-)
+const procedure = t.procedure.use(async ({ ctx, path, type, next, getRawInput }) => {
+  const readInput = async (): Promise<unknown> => readableInputOf(await getRawInput())
+  const startedAt = performance.now()
+  const out = await next({ getRawInput: readInput })
+  const durationMs = performance.now() - startedAt
+  // Not awaited: the line may not hold the answer back.
+  void logSlowCall(ctx.logger, { path, type, durationMs, ok: out.ok, readInput })
+  return out
+})
 
 /** Every authenticated procedure starts from here, so the localizing middleware wraps the answer. */
 const localized = procedure.use(localizeSchemaOutput)

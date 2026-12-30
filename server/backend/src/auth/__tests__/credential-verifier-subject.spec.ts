@@ -60,6 +60,7 @@ interface DirectoryUser {
 }
 
 interface SpyLogger {
+  info(message: string): void
   warn(message: string, options?: { meta?: Record<string, unknown> }): void
 }
 
@@ -199,6 +200,7 @@ describe('a legacy viewer row on the live user row is dropped loudly too', () =>
       (r): r is TokenScope => typeof r === 'object' && r !== null,
     )
     const h = await setup([{ id: 'u-live', isAdmin: false, scopes: stored }], false, {
+      info: () => {},
       warn: (_message, o) => warns.push(o?.meta ?? {}),
     })
     const { token } = await h.tokens.mint({
@@ -235,6 +237,7 @@ describe('an account link authenticates only for a user that exists', () => {
   it('a legacy viewer row in the claims is dropped LOUDLY: a warn names the subject', async () => {
     const warns: Record<string, unknown>[] = []
     const h = await setup([{ id: 'u-old', isAdmin: false, scopes: [] }], false, {
+      info: () => {},
       warn: (_message, o) => warns.push(o?.meta ?? {}),
     })
     const legacy: unknown = { type: 'viewer', allow: '*', block: [], features: [] }

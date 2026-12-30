@@ -275,7 +275,10 @@ describe('a legacy locations grant (planning#961)', () => {
     const { mirror, registry } = build(world)
     await mirror.refreshAll()
     const warn = vi.fn()
-    const ctx = await createTrpcContext(emptyReq, fakeAuth, registry, { warn })
+    const ctx = await createTrpcContext(emptyReq, fakeAuth, registry, {
+      info: vi.fn(),
+      warn,
+    })
     const legacy: readonly TokenScope[] = [
       {
         type: 'device',

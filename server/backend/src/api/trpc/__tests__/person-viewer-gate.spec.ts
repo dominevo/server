@@ -62,6 +62,7 @@ describe('a person is decided by the viewer row alone', () => {
   it('a non-admin with no grants row is refused a device-labelled method, logged once', async () => {
     const warns: { message: string; tags?: { userId?: string } }[] = []
     const logger: TrpcContextLogger = {
+      info: () => {},
       warn: (message, options) => {
         warns.push({ message, ...(options?.tags !== undefined ? { tags: options.tags } : {}) })
       },

@@ -79,8 +79,8 @@ function fakeAuth(payload: Record<string, unknown>): AuthService {
   return { verifyToken: () => payload } as unknown as AuthService
 }
 
-function spyLogger(): { warn: Mock<TrpcContextLogger['warn']> } {
-  return { warn: vi.fn<TrpcContextLogger['warn']>() }
+function spyLogger(): TrpcContextLogger & { warn: Mock<TrpcContextLogger['warn']> } {
+  return { info: () => {}, warn: vi.fn<TrpcContextLogger['warn']>() }
 }
 
 describe('/trpc refuses a bearer that is not an access credential', () => {

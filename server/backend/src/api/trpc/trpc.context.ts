@@ -27,6 +27,7 @@ import type { CreateWSSContextFnOptions } from '@trpc/server/adapters/ws'
 import type { FastifyRequest } from 'fastify'
 import type { AddonRegistryService } from '../../core/addon/addon-registry.service'
 import type { AuthService } from '../../core/auth/auth.service'
+import type { SlowCallLogger } from './slow-call-log.js'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { profileLanguageOf } from '../../i18n/profile-language.js'
 import {
@@ -247,7 +248,7 @@ export interface TrpcContext {
  * The logger surface the context needs — narrow on purpose, so a test passes a
  * spy and production passes the `IScopedLogger` the tRPC plugin already builds.
  */
-export interface TrpcContextLogger {
+export interface TrpcContextLogger extends SlowCallLogger {
   warn(
     message: string,
     options?: {
