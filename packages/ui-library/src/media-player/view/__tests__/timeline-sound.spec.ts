@@ -64,4 +64,18 @@ describe('no sound', () => {
     })
     expect(last(older)).toMatchObject({ reason: 'no-track', isThere: false, isServed: false })
   })
+  it('is told again when the hub that comes back does send some', async () => {
+    let isServed = false
+    const view = await liveView({
+      isMuted: false,
+      onOpen: silent,
+      features: () => FEATURES.filter((feature) => isServed || feature !== 'sound'),
+    })
+    expect(last(view)?.isServed).toBe(false)
+    isServed = true
+    view.hub.last().drop(1006)
+    await flush(500)
+    await view.shows()
+    expect(last(view)).toMatchObject({ reason: 'no-track', isThere: false, isServed: true })
+  })
 })

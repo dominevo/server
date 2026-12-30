@@ -1,8 +1,8 @@
 /**
  * One view, live or in a recording: which stream it shows, and how it gets its picture back when that
  * stream, the connection or the decoder lets it down. The rules for a second stream, for "Automatic"
- * and for a picture that stands are of a live one; a recording has `timeline`. It hands over to the other transport for what is missing
- * here, never for a failure. It draws nothing and knows no framework.
+ * and for a picture that stands are of a live one; a recording has `timeline`. It hands over to the
+ * other transport for what is missing here, never for a failure. It draws nothing.
  */
 import type { MediaFeature, MediaQuality } from '@dominevo/types/media-protocol'
 import type { Acquired, ConnectionEnd, MediaConnection } from '../connection'
@@ -101,6 +101,7 @@ export class LiveSession {
       reopens: () => this.reopens(),
       leavesLive: () => this.leavesLive(),
       isLiveAgain: () => this.isLiveAgain(),
+      staysRecorded: () => this.wanted.fitsRecording(this.main, this.profile),
       asksForLive: () => this.wake.asked(),
       profileRefused: () => this.profileRefused(),
       isFrozen: () => this.failed({ reason: 'frozen', detail: null, leastMs: 0 }),
@@ -186,9 +187,9 @@ export class LiveSession {
     // It was for the quality before.
     if (this.main !== null) this.plan.stopAsking()
     if (!this.time.isLive && this.main?.isOpened === true) {
-      // On the same stream: a second one beside it would read the recording twice.
       this.profile = quality
-      return this.main.setProfile(this.wanted.askedOn(this.main.connection, quality))
+      // The hub takes none on its way to the live picture: it is asked for when that is there.
+      return this.time.isRecorded ? this.wanted.fitsRecording(this.main, quality) : undefined
     }
     if (this.main?.isShown !== true) {
       this.profile = quality
@@ -399,8 +400,11 @@ export class LiveSession {
     const { main } = this
     if (main?.isShown !== true) return
     this.wake.satisfied()
+    const isLost = this.wanted.isLostOn(main, this.profile)
+    if (isLost) this.profile = main.profile
     this.climbFrom(main)
-    this.asksForChoiceLater()
+    if (isLost) this.askForChoice()
+    else this.asksForChoiceLater()
     this.fitsView()
   }
 
@@ -661,6 +665,7 @@ export class LiveSession {
     // The hub said what the picture waits for.
     if ((this.main?.waitingFor ?? null) !== null) return this.sink?.excuseStall()
     if (this.time.isRecorded) return this.time.standing(forMs)
+    if (this.time.isGoingLive) return this.sink?.excuseStall()
     if (isNew) return this.onStalled(feed)
     if (forMs >= FROZEN_MS) this.onFrozen(feed)
   }

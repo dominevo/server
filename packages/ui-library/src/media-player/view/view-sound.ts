@@ -285,7 +285,7 @@ export class ViewSound {
     const { state, reason } = this.now
     const { said, word } = this
     const isSame = said?.state === state && said.reason === reason
-    if (isSame && said.isThere === word.isThere) return
+    if (isSame && said.isThere === word.isThere && said.isServed === this.input.isServed()) return
     this.say({ state, reason })
   }
 

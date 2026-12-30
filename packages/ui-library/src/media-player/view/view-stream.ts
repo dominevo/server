@@ -105,7 +105,7 @@ export class ViewStream implements TimelineStream {
   profile: MediaQuality
   readonly view: MediaViewSize | null
   readonly intent: ViewStreamInput['intent']
-  readonly start: ViewStart
+  start: ViewStart
   readonly feed: PictureFeed
   readonly connection: MediaConnection
   /** The first whole picture, by the clock of the view. */
@@ -117,6 +117,12 @@ export class ViewStream implements TimelineStream {
   waitingFor: WaitingFor | null = null
   isShown = false
   soundWord: SoundWord = { isThere: null, isSent: null, reason: null }
+  /** Of the live pictures the hub shows; those of a recording may have another one. */
+  liveProfile: MediaQuality
+  /** What the hub goes back to live with: it keeps also one that a recording did not have. */
+  private askedProfile: MediaQuality
+  /** By the number of each `goLive`. */
+  private readonly liveAsks = new Map<number, MediaQuality>()
   /** What the hub was asked for last. */
   private isSoundAsked = false
   private profileBefore: MediaQuality
@@ -134,6 +140,8 @@ export class ViewStream implements TimelineStream {
   constructor(private readonly input: ViewStreamInput) {
     this.profile = input.profile
     this.profileBefore = input.profile
+    this.liveProfile = input.profile
+    this.askedProfile = input.profile
     this.view = input.view
     this.intent = input.intent
     this.connection = input.connection
@@ -151,6 +159,7 @@ export class ViewStream implements TimelineStream {
 
   open(): void {
     const { connection, sink, answers, camera, profile, intent } = this.input
+    this.start = this.input.timeline.start
     this.handle = connection.stream({
       bufferMs: () => sink.bufferMs,
       events: {
@@ -190,8 +199,12 @@ export class ViewStream implements TimelineStream {
 
   send(command: StreamCommand): void {
     if (this.isOver) return
+    if (command.t === 'goLive' && command.cmd !== undefined) {
+      this.liveAsks.set(command.cmd, this.askedProfile)
+    }
+    if (this.isOpened && !this.input.timeline.isWaiting) this.stopWaiting()
     // A picture of another place comes, and may take longer than the one of the opening.
-    if (!this.isShown && isPosition(command)) this.wait(WAITING_MAX_MS, 'no picture')
+    else if (!this.isShown && isPosition(command)) this.wait(WAITING_MAX_MS, 'no picture')
     this.handle?.send(command)
   }
 
@@ -199,6 +212,7 @@ export class ViewStream implements TimelineStream {
   setProfile(profile: MediaQuality): void {
     this.profileBefore = this.profile
     this.profile = profile
+    this.askedProfile = profile
     this.send({ t: 'setProfile', profile })
   }
 
@@ -254,21 +268,20 @@ export class ViewStream implements TimelineStream {
       case 'profile':
         return this.serves(message, this.picture ?? { profiles: [], recorded: false })
       case 'state': {
-        if (message.state !== 'waking' && message.state !== 'converting') {
-          if (message.state !== 'live') return
-          this.waitingFor = null
-          return timeline.saysLive()
-        }
-        this.waitingFor = message.state
-        if (!this.isShown) this.wait(WAITING_MAX_MS, message.state)
-        return events.waiting(message.state)
+        const { state } = message
+        const isWaiting = state === 'waking' || state === 'converting'
+        timeline.looks(isWaiting || state === 'loading')
+        if (state === 'loading') return
+        this.waitingFor = isWaiting ? state : null
+        if (!isWaiting) return
+        if (!this.isShown) this.wait(WAITING_MAX_MS, state)
+        return events.waiting(state)
       }
       case 'run':
         return this.begins(message)
       case 'gap':
-        // There is an answer, and no picture to wait for.
-        this.stopWaiting()
-        return timeline.gap(message)
+        timeline.gap(message)
+        return this.mayStopWaiting()
       case 'audio':
         this.hears(heardOf(this.soundWord, message))
         return this.fitsSound()
@@ -277,7 +290,7 @@ export class ViewStream implements TimelineStream {
       case 'refused':
         return this.refused(message)
       case 'ended':
-        if (timeline.ends(message)) return this.stopWaiting()
+        if (timeline.ends(message)) return this.mayStopWaiting()
         return this.fail({ kind: 'ended', reason: message.reason })
       default:
     }
@@ -291,15 +304,16 @@ export class ViewStream implements TimelineStream {
     const { timeline } = this.input
     const { run: number, atMs, rate, ptsBase, source } = message
     this.hasRuns = true
-    const joins = timeline.joins(message)
-    if (source !== 'live') this.waitingFor = null
+    const joins = timeline.joins(this, message)
     // An answer to an older command: the pictures of this number are not taken.
     if (joins === null) return
     if (source !== 'live') this.feed.records(joins)
     else if (this.run !== null) this.feed.restarts()
     const isOther = (this.run?.source ?? this.start.kind) !== source
     this.run = { number, source, atMs, rate, ptsBase }
-    timeline.begins(message, this.feed.part)
+    if (source === 'live')
+      this.liveProfile = this.liveAsks.get(message.cmd ?? -1) ?? this.liveProfile
+    timeline.begins(this, message, this.feed.part)
     // The camera may have no sound where its recording has, and the other way round.
     if (!isOther || this.soundWord.isThere !== false) return
     this.hears({ ...this.soundWord, isThere: true })
@@ -329,14 +343,20 @@ export class ViewStream implements TimelineStream {
     const { command, reason, codec, retryAfterS } = message
     if (command === 'setAudio') return this.hears({ ...this.soundWord, isSent: false, reason })
     if (command !== 'open') {
+      // It showed live pictures by then, and did not hear of the quality.
+      if (command === 'setProfile' && reason === 'command-unsupported') {
+        this.askedProfile = this.profileBefore
+      }
       // It is told there, and the last picture stays.
       this.input.timeline.refused(message)
-      return
+      return this.mayStopWaiting()
     }
     if (reason === 'codec-unasked' && codec !== undefined && this.questions < CODEC_QUESTIONS_MAX) {
       this.questions += 1
       this.input.answers.ask(codec)
       this.handle?.close()
+      // The person may have gone on to another position while the hub looked at this one.
+      this.input.timeline.opensAgain(this)
       return this.open()
     }
     this.fail({
@@ -387,6 +407,11 @@ export class ViewStream implements TimelineStream {
   private wait(ms: number, detail: string): void {
     this.stopWaiting()
     this.timer = setTimeout(() => this.fail({ kind: 'late', detail }), ms)
+  }
+
+  /** There may be an answer, and no picture to wait for. */
+  private mayStopWaiting(): void {
+    if (!this.input.timeline.isWaiting) this.stopWaiting()
   }
 
   private stopWaiting(): void {

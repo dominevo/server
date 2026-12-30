@@ -1,6 +1,6 @@
 /** What the timeline of a view needs of its stream, and of the view. */
 import type { StreamCommand } from '../connection'
-import type { LiveSink, PicturePart } from '../sink'
+import type { LiveSink, PictureFeed, PicturePart } from '../sink'
 import type { NextFrame } from './finger-pace'
 import type { TimelineNews, ViewStart } from './timeline-news'
 
@@ -9,6 +9,7 @@ export interface TimelineStream {
   /** The hub answered its `open`. */
   readonly isOpened: boolean
   readonly startsRecorded: boolean
+  readonly feed: Pick<PictureFeed, 'part'>
   send(command: StreamCommand): void
   /** The hub was never told of this codec. `known`: it was, on this stream. */
   answers(codec: string): 'yes' | 'no' | 'known'
@@ -32,6 +33,8 @@ export interface ViewTimelineInput {
   readonly leavesLive: () => void
   /** The live picture is on the screen again. */
   readonly isLiveAgain: () => void
+  /** The way back to live was refused. */
+  readonly staysRecorded: () => void
   /** A person asked for the live camera. */
   readonly asksForLive: () => void
   /** The chosen quality is not to be had: the one before goes on. */

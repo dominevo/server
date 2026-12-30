@@ -1,6 +1,6 @@
 /** What a recording must not lose, and what the rules of a live picture must not do to it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { liveView, NOON, PICTURE_MS, recordedView } from './recorded-rig'
+import { liveView, NOON, PICTURE_MS, recordedRig, recordedView } from './recorded-rig'
 import { accepts, delivers, flush, type RigOptions } from './view-rig'
 
 beforeEach(() => void vi.useFakeTimers())
@@ -104,6 +104,31 @@ describe('the rules of a live picture', () => {
     expect(view.last('seek').stream).toBe(1)
   })
 
+  it('open nothing larger when the hub shows a recording again while the link is measured', async () => {
+    const answers: ((mbps: number) => void)[] = []
+    const view = recordedRig({ quality: 'auto', features: () => ['recorded'] })
+    view.measureLink.mockImplementation(() => new Promise((done) => answers.push(done)))
+    view.session.start()
+    await view.shows()
+    view.session.timeline.seek(NOON)
+    view.session.timeline.goLive()
+    await flush()
+    view.hubStream().plays(NOON, { cmd: view.last('seek').cmd })
+    await flush()
+    for (const answer of answers) answer(50)
+    await flush(1_000)
+    expect(view.opens()).toHaveLength(1)
+  })
+
+  it('open no second recording beside the first when the hub moves to another address', async () => {
+    const view = await recordedView()
+    view.link.moveTo('https://other.example')
+    await flush()
+    expect(view.opens()).toHaveLength(2)
+    expect(view.openStreams()).toHaveLength(1)
+    isHere(recordedAt(view.opens().at(-1)?.start), NOON)
+  })
+
   it('do not give the screen back to a stream that lost it to a second one', async () => {
     const view = await liveView({ quality: 'low' })
     view.session.setQuality('high')
@@ -183,5 +208,56 @@ describe('a recording that should play, and does not', () => {
     expect(view.opens().length).toBeGreaterThan(1)
     isHere(recordedAt(view.opens()[1]?.start), NOON)
     expect(view.events.handOver).not.toHaveBeenCalled()
+  })
+})
+
+describe('a camera that wakes', () => {
+  it('is no reason any more to wait for a recording that stands', async () => {
+    const view = await recordedView()
+    view.session.timeline.goLive()
+    await flush()
+    const { stream } = view.hubStream()
+    view.hubStream().say({ t: 'state', stream, state: 'waking' })
+    view.session.timeline.seek(NOON + MINUTE)
+    await flush()
+    view.hubStream().plays(NOON + MINUTE, { cmd: view.last('seek').cmd })
+    view.hubStream().say({ t: 'state', stream, state: 'playing' })
+    await view.shows()
+    expect(view.states().at(-1)).toBe('playing')
+    await flush(30_000)
+    expect(view.opens().length).toBeGreaterThan(1)
+  })
+})
+
+describe('a view that is closed', () => {
+  it.each([
+    'a step',
+    'the end of the footage',
+  ])('leaves no clock behind that waited for %s', async (what) => {
+    const quiet = await recordedView()
+    quiet.session.close()
+    await flush()
+    // Of the connection, which other views may use.
+    const ofLink = vi.getTimerCount()
+    const view = await recordedView()
+    const { stream } = view.hubStream()
+    const before = vi.getTimerCount()
+    if (what === 'a step') view.session.timeline.step(1, 'one')
+    else view.hubStream().say({ t: 'ended', stream, reason: 'recording-end', fallback: false })
+    await flush()
+    expect(vi.getTimerCount()).toBeGreaterThan(before)
+    view.session.close()
+    await flush()
+    expect(vi.getTimerCount()).toBe(2 * ofLink)
+  })
+  it('waits for no frame with the last place of a finger', async () => {
+    const cancel = vi.fn()
+    const view = await recordedView({ nextFrame: () => cancel })
+    view.session.timeline.scrubStart()
+    view.session.timeline.scrubTo(NOON + MINUTE)
+    view.session.timeline.scrubTo(NOON + 2 * MINUTE)
+    expect(cancel).not.toHaveBeenCalled()
+    view.session.close()
+    expect(cancel).toHaveBeenCalledTimes(1)
   })
 })

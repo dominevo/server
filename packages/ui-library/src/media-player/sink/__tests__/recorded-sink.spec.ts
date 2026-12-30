@@ -133,4 +133,21 @@ describe('a recording in the video element of a live view', () => {
     expect(sink.shownCapturedAtMs).toBeGreaterThanOrEqual(9_000)
     expect(screen.video.paused).toBe(false)
   })
+  it('keeps no more behind the picture than a live one does, however long it plays', async () => {
+    const { screen, sink, feed, position } = opened()
+    position(5_000)
+    sink.plays(true)
+    await flush()
+    screen.draw()
+    for (let timeMs = 120; timeMs <= 60_000; timeMs += 40) feed.picture(picture(timeMs))
+    await flush()
+    const { video } = screen
+    for (let left = 60; left > 0; left -= 1) {
+      screen.draw(video.currentTime + 1)
+      await flush(250)
+    }
+    const first = screen.source().buffer?.entries[0]?.start ?? 0
+    expect(video.currentTime).toBeGreaterThan(40)
+    expect(video.currentTime - first / 1_000).toBeLessThan(25)
+  })
 })

@@ -14,6 +14,8 @@ export const FEATURES: readonly MediaFeature[] = ['auto', 'sound', 'recorded']
 export type Command = Exclude<PageMessage, { t: 'open' }>
 type Run = Extract<HubMessage, { t: 'run' }>
 
+type HubState = Extract<HubMessage, { t: 'state' }>['state']
+
 interface RunOptions extends Partial<Omit<Run, 't' | 'stream' | 'atMs'>> {
   /** The one that was asked for stands. */
   readonly isStill?: boolean
@@ -21,6 +23,8 @@ interface RunOptions extends Partial<Omit<Run, 't' | 'stream' | 'atMs'>> {
   readonly follow?: number
   /** Pictures before it, for the decoder. */
   readonly burst?: number
+  /** Told between the run and its pictures. */
+  readonly state?: HubState
 }
 
 /** One stream of the hub, from the hub's side. */
@@ -28,6 +32,7 @@ export class RecordedStream {
   /** Of the newest run. */
   number = 0
   private nextMs = 0
+  private saidState: HubState | null = null
 
   constructor(
     readonly socket: FakeSocket,
@@ -44,6 +49,8 @@ export class RecordedStream {
     const numbered = cmd === undefined ? {} : { cmd }
     const run = { t: 'run', stream, run: number, source, atMs: from, rate, ptsBase: 0 } as const
     socket.say({ ...run, ...numbered })
+    if (options.state !== undefined) this.say({ t: 'state', stream, state: options.state })
+    if (source === 'live') this.saidState = null
     socket.config(stream, 'avc1.64000b', 1, number)
     for (let left = burst; left > 0; left -= 1) this.picture({ burst: true }, rate)
     this.picture(isStill ? { still: true } : {}, rate)
@@ -59,13 +66,24 @@ export class RecordedStream {
     this.picture({ still: true })
   }
 
+  /** A state is told once, and once more after a live run, which has its own. */
   say(message: HubMessage): void {
+    if (message.t === 'state') {
+      if (message.state === this.saidState) return
+      this.saidState = message.state
+    }
     this.socket.say(message)
   }
 
   private picture(flags: { readonly burst?: boolean; readonly still?: boolean }, rate = 1): void {
     const keyframe = this.nextMs === 0
-    this.socket.picture(this.stream, this.nextMs, { ...flags, keyframe }, 8, this.number)
+    this.socket.picture(
+      this.stream,
+      Math.round(this.nextMs),
+      { ...flags, keyframe },
+      8,
+      this.number,
+    )
     this.nextMs += PICTURE_MS / rate
   }
 }

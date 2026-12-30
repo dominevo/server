@@ -64,6 +64,22 @@ export class QualityChoice {
     return profile === 'auto' ? START_PROFILE : profile
   }
 
+  /** On the same stream: a second one beside it would read the recording twice. */
+  fitsRecording(main: ViewStream | null, profile: MediaQuality): void {
+    if (main?.isOpened !== true) return
+    const asked = this.askedOn(main.connection, profile)
+    if (asked !== main.profile) main.setProfile(asked)
+  }
+
+  /** The hub shows live pictures again. @returns whether another quality was chosen on the way. */
+  isLostOn(main: ViewStream, profile: MediaQuality): boolean {
+    const { connection, liveProfile } = main
+    main.profile = liveProfile
+    if (this.askedOn(connection, profile) === liveProfile) return false
+    this.leastMs = 0
+    return true
+  }
+
   /** @returns how long to wait before the hub is asked again; longer each time. */
   nextPause(leastMs: number): number {
     return this.pace.next(leastMs)

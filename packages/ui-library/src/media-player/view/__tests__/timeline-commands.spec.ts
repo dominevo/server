@@ -409,16 +409,14 @@ describe('back to live', () => {
     expect(view.states()).toEqual(['live'])
   })
 
-  it('before the recording came is answered by `state live` alone', async () => {
+  it('before the recording came is live at once: the picture never stopped', async () => {
     const view = await liveView()
     view.session.timeline.seek(NOON)
     view.session.timeline.goLive()
     await flush()
-    expect(view.states().at(-1)).toBe('loading')
-    const hub = view.hubStream()
-    hub.say({ t: 'state', stream: hub.stream, state: 'live' })
-    await flush()
+    expect(view.last('goLive').cmd).toBeGreaterThan(view.last('seek').cmd ?? 0)
     expect(view.states().at(-1)).toBe('live')
+    const hub = view.hubStream()
     // And what follows is not dropped.
     view.session.timeline.seek(NOON)
     await flush()
