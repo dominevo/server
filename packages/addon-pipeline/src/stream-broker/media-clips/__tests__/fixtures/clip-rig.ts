@@ -55,6 +55,8 @@ export class ProviderModel {
   readonly opened: string[] = []
   /** The speeds it says; `null`: it does not. */
   rates: readonly number[] | null = null
+  /** The camera is busy for the next stream that is opened, and says so with its status. */
+  isBusy = false
   /** Streams that were open at the same time as another one: a camera refuses that. */
   overlaps = 0
   private playing = 0
@@ -78,6 +80,7 @@ export class ProviderModel {
 
   readonly open: ClipStreamOpener = async (url, handlers) => {
     this.opened.push(url)
+    if (this.isBusy) return { kind: 'refused', status: 503, code: 'replay-busy', detail: 'held' }
     this.handlers = handlers
     if (this.playing > 0) this.overlaps += 1
     this.playing += 1

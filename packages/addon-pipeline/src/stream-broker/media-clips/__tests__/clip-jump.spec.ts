@@ -133,6 +133,68 @@ describe('a jump to where the stream is not', () => {
     expect(rig.places.size).toBe(0)
   })
 
+  describe('that finds the camera busy', () => {
+    const refused = async (): Promise<ClipRig> => {
+      const rig = await playing()
+      rig.provider.isBusy = true
+      rig.ask({ t: 'seek', ...STREAM, atMs: 10_000, cmd: 4 })
+      await rig.run(400)
+      return rig
+    }
+
+    it('is refused, and the clip stands still where it was', async () => {
+      const rig = await refused()
+      expect(rig.said('refused')).toMatchObject([{ command: 'seek', reason: 'busy', cmd: 4 }])
+      expect(rig.said('state').at(-1)).toMatchObject({ state: 'paused' })
+      expect(rig.said('ended')).toEqual([])
+      expect(rig.places.size).toBe(1)
+      rig.ask({ t: 'close', ...STREAM })
+      await rig.run(20)
+      expect(rig.places.size).toBe(0)
+    })
+
+    it('a resume goes on from the picture that is shown', async () => {
+      const rig = await refused()
+      const at = rig.newest()
+      rig.provider.isBusy = false
+      rig.ask({ t: 'resume', ...STREAM, cmd: 5 })
+      await rig.run(300)
+      expect(starts(rig)).toEqual([undefined, 10_000, at])
+      rig.provider.arrives(0)
+      await rig.run(200)
+      expect(rig.runs().at(-1)).toMatchObject({ cmd: 5, rate: 1 })
+      expect(rig.said('refused')).toHaveLength(1)
+    })
+
+    it('a speed changes nothing yet, a step and another jump open it again', async () => {
+      const rig = await refused()
+      rig.ask({ t: 'setRate', ...STREAM, rate: 0.5, cmd: 5 })
+      rig.ask({ t: 'pause', ...STREAM })
+      await rig.run(300)
+      expect(starts(rig)).toHaveLength(2)
+      rig.provider.isBusy = false
+      rig.ask({ t: 'seek', ...STREAM, atMs: 20_000, cmd: 6 })
+      await rig.run(300)
+      rig.provider.arrives(0)
+      await rig.run(300)
+      expect(starts(rig).at(-1)).toBe(20_000)
+      expect(rig.newest()).toBeGreaterThanOrEqual(20_000)
+      expect(rig.provider.overlaps).toBe(0)
+    })
+
+    it('a resume is refused as one', async () => {
+      const rig = await refused()
+      rig.ask({ t: 'resume', ...STREAM, cmd: 5 })
+      await rig.run(400)
+      expect(rig.said('refused').at(-1)).toMatchObject({
+        command: 'resume',
+        reason: 'busy',
+        cmd: 5,
+      })
+      expect(rig.said('ended')).toEqual([])
+    })
+  })
+
   it('an open far into the clip is dialled there', async () => {
     const rig = new ClipRig()
     rig.provider.dialed = { served: 'low', startsAnywhere: true }
@@ -221,6 +283,27 @@ describe('a clip that is refused because the device was not asked', () => {
     await rig.run(20)
     expect(rig.places.size).toBe(0)
     expect(rig.provider.socket.destroy).toHaveBeenCalled()
+  })
+
+  it.each([
+    [0, 30_000],
+    [30_000, 0],
+  ])('opened at %i ms and again at %i ms: never two streams at once', async (first, then) => {
+    const rig = new ClipRig()
+    rig.provider.bytes = HEVC
+    rig.provider.dialed = { served: 'low', startsAnywhere: true }
+    rig.openClip({ accept: { yes: [], no: [] } }, 1, first)
+    await rig.run(100)
+    const codec = rig.said('refused')[0]?.codec ?? ''
+    rig.openClip({ accept: { yes: [codec], no: [] } }, 2, then)
+    await rig.run(500)
+    expect(rig.provider.overlaps).toBe(0)
+    expect(starts(rig)).toEqual([first, then].map((ms) => (ms === 0 ? undefined : ms)))
+    expect(rig.runs(2)).toMatchObject([{ atMs: then }])
+    rig.ask({ t: 'close', stream: 2 })
+    await rig.run(20)
+    expect(rig.places.size).toBe(0)
+    expect(rig.provider.socket.destroy).toHaveBeenCalledTimes(2)
   })
 
   it('is let go when nobody comes', async () => {

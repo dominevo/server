@@ -12,7 +12,7 @@ import { dialAnswerFromError } from '../recorded/clip-stream-dial-answer.js'
 import type { ClipStreamDialAnswer, ClipStreamOpener } from '../recorded/clip-stream-feeder.js'
 import { clampPlaybackRate } from '../recorded/control-protocol.js'
 import type { ClipPlace } from './clip-places.js'
-import { refusalOf, wordOf } from './clip-refusals.js'
+import { BUSY, refusalOf, wordOf } from './clip-refusals.js'
 import type { ClipWay, ClipWayDeps } from './clip-way.js'
 import { FiledClip } from './filed-clip.js'
 import { CLIP_JUMP_WAIT_MS, CLIP_RATES_WAIT_MS } from './limits.js'
@@ -34,7 +34,6 @@ export interface OneClipDeps extends Omit<ClipWayDeps, 'input' | 'profile'> {
 }
 
 const AWAKE = 'authorised'
-const BUSY: OpenRefusal = { reason: 'busy', fallback: false }
 
 /** @returns `null` when it takes longer. */
 const within = async <T>(answer: Promise<T>, ms: number): Promise<T | null> => {

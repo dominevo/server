@@ -23,6 +23,11 @@ export const NOT_BOUND_WORDS = [
   '" not registered for device ',
 ] as const
 
+/** The provider's word for a camera whose only playback somebody else has. */
+export const REPLAY_BUSY = 'replay-busy'
+/** For now: nothing is wrong with what was asked for. */
+export const BUSY: OpenRefusal = { reason: 'busy', fallback: false }
+
 /** The word for a refusal, where the call itself gave none. */
 export const wordOf = ({ code, detail }: { readonly code: string; readonly detail: string }) =>
   code === 'fetch-failed' && NOT_BOUND_WORDS.some((words) => detail.includes(words))

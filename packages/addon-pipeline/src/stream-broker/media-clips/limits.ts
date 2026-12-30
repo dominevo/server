@@ -32,7 +32,7 @@ export const CLIP_RATES_WAIT_MS = 1_000
 
 /**
  * A clip that is refused because the device was not asked about its codec stays open so long, for the
- * same page. Less than another viewer of the camera waits for its only place (3 s).
+ * same page. Less than another viewer of the camera waits for its only place (4.5 s).
  */
 export const CLIP_UNASKED_KEPT_MS = 2_000
 /** What may arrive for it meanwhile; above it the provider is paused. */

@@ -16,7 +16,7 @@ import {
 } from '../recorded/clip-stream-feeder.js'
 import { clampPlaybackRate } from '../recorded/control-protocol.js'
 import type { FeederStateTransition, PlacedUnit } from '../recorded/recorded-feeder.js'
-import { refusalOf, silenceOf } from './clip-refusals.js'
+import { BUSY, REPLAY_BUSY, refusalOf, silenceOf } from './clip-refusals.js'
 import { type ClipWay, type ClipWayDeps, isProfile } from './clip-way.js'
 import { CLIP_JUMP_SETTLE_MS, CLIP_JUMP_WAIT_MS, CLIP_STEPS_MAX } from './limits.js'
 import { withLoggedId } from './logged-id.js'
@@ -45,13 +45,17 @@ interface Waiting {
 const NOTHING: Waiting = { steps: 0, rateCmd: undefined, isOwed: false }
 const REFUSED = 'refused:'
 
+/** What a position is looked for with. */
+type PositionAsk = Extract<RecordedCommand['t'], 'seek' | 'scrubCommit' | 'resume' | 'step'>
+
 /**
  * A clip that its provider streams (planning#1368), through the feeder of the WebRTC view. It goes
  * forward, and back only as far as the feeder keeps: what it cannot do is said before it is tried. A
  * change of position or speed is a new run from a keyframe, with the number of its command.
  *
  * A provider that begins a stream anywhere (D1332) is dialled again for a position the stream does not
- * reach. The old stream is let go before that, at once: a camera plays one recording at a time.
+ * reach. The old stream is let go before that, at once: a camera plays one recording at a time. When
+ * somebody else has it by then, the jump is refused, and the clip stands still until the next command.
  */
 export class StreamedClip implements ClipWay {
   private feeder: ClipStreamPlayback
@@ -60,6 +64,8 @@ export class StreamedClip implements ClipWay {
   /** The position that a dial is on its way for. The feeder there is has been let go. */
   private isDialling = false
   private cancelDial = (): void => {}
+  /** The last dial found the camera busy: there is no stream, and the next position is dialled. */
+  private isStranded = false
   private readonly startsAnywhere: boolean
   private readonly fastest: number
   private readonly codecs: RecordedCodecs
@@ -68,6 +74,8 @@ export class StreamedClip implements ClipWay {
   private report: ClipAudioReport | null = null
   /** The number that the next run answers. */
   private runCmd: number | undefined
+  /** What the position that is looked for was asked with. `null`: with the `open`. */
+  private askedBy: PositionAsk | null = null
   /** The position that was asked for last has no picture yet. */
   private isLooking = true
   private waiting = NOTHING
@@ -168,7 +176,7 @@ export class StreamedClip implements ClipWay {
 
   open(atMs: number, cmd?: number): void {
     this.hearSpeed()
-    this.goTo(atMs, cmd)
+    this.goTo(atMs, cmd, cmd === undefined ? null : 'seek')
   }
 
   cannot(command: RecordedCommand): string | null {
@@ -200,7 +208,7 @@ export class StreamedClip implements ClipWay {
     switch (command.t) {
       case 'seek':
       case 'scrubCommit':
-        return this.goTo(command.atMs, command.cmd)
+        return this.goTo(command.atMs, command.cmd, command.t)
       case 'setRate':
         // Faster than the camera sends it would only stand still: the answer is the speed there is.
         this.speed = Math.min(command.rate, this.fastest)
@@ -214,6 +222,10 @@ export class StreamedClip implements ClipWay {
         if (!this.isPaused && !this.isStopped) return
         this.isPaused = false
         this.isStopped = false
+        if (this.isStranded) {
+          this.rateNow = this.speed
+          return this.goTo(this.positionMs, command.cmd, 'resume')
+        }
         return this.applyRate(command.cmd)
       case 'step':
         return this.step(command.cmd)
@@ -274,10 +286,11 @@ export class StreamedClip implements ClipWay {
     return `a streamed clip goes back to ${String(Math.round(from))} ms now`
   }
 
-  private goTo(atMs: number, cmd: number | undefined): void {
+  private goTo(atMs: number, cmd: number | undefined, by: PositionAsk | null): void {
     // A speed that waits is answered after this position, with its own number.
     this.waiting = { ...this.waiting, steps: 0 }
     this.runCmd = cmd
+    this.askedBy = by
     this.isLooking = true
     this.isStopped = false
     if (this.needsDial(atMs)) this.dialFor(atMs)
@@ -287,7 +300,7 @@ export class StreamedClip implements ClipWay {
 
   private needsDial(atMs: number): boolean {
     if (!this.startsAnywhere) return false
-    if (this.isDialling || this.isOver) return true
+    if (this.isDialling || this.isOver || this.isStranded) return true
     const from = this.feeder.reachesBackToMs() ?? 0
     return atMs < from || atMs > this.feeder.reachesAheadToMs() + CLIP_JUMP_WAIT_MS
   }
@@ -300,7 +313,10 @@ export class StreamedClip implements ClipWay {
     this.isDialling = true
     this.isOver = false
     this.isPlayedOut = false
+    this.isStranded = false
     this.feeder.dispose()
+    // One that was kept for this page, and that the feeder had not taken over yet.
+    if (this.deps.opened.isThere) this.deps.opened.drop()
     this.deps.input.events.state('loading')
     const timer = setTimeout(() => void this.dialNow(atMs), CLIP_JUMP_SETTLE_MS)
     this.cancelDial = () => clearTimeout(timer)
@@ -324,7 +340,7 @@ export class StreamedClip implements ClipWay {
 
   private step(cmd: number | undefined): void {
     this.isPaused = true
-    if (this.isStopped) this.goTo(this.positionMs, cmd)
+    if (this.isStopped || this.isStranded) this.goTo(this.positionMs, cmd, 'step')
     this.applyRate(undefined)
     if (!this.isLooking) return this.feeder.stepFrame(1)
     const steps = Math.min(CLIP_STEPS_MAX, this.waiting.steps + 1)
@@ -443,11 +459,26 @@ export class StreamedClip implements ClipWay {
   }
 
   private failed(reason: string): void {
+    if (this.isShown && this.askedBy !== null && reason === `${REFUSED}${REPLAY_BUSY}`) {
+      return this.strand(this.askedBy)
+    }
     this.isOver = true
     this.hearSpeed()
     if (this.isShown) return this.lost('source-lost', reason)
     const code = reason.startsWith(REFUSED) ? reason.slice(REFUSED.length) : reason
     this.deps.onRefused(refusalOf(code), reason)
+  }
+
+  private strand(by: PositionAsk): void {
+    const cmd = this.runCmd
+    this.isStranded = true
+    this.isLooking = false
+    this.waiting = NOTHING
+    this.runCmd = undefined
+    this.isPaused = true
+    this.rateNow = 0
+    this.hearSpeed()
+    if (!this.isStopped) this.deps.input.events.refused(by, BUSY, cmd)
   }
 
   /** After the feeder is done with this picture: what follows closes it. */
