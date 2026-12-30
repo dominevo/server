@@ -956,7 +956,7 @@ export function createCoreBlocksRemovalHook(
           if (fate.kind === 'hand-edited' || fate.kind === 'unreadable') {
             const detail =
               fate.kind === 'hand-edited'
-                ? 'the code was edited by hand: re-point it yourself'
+                ? 'the link was saved by an earlier version, or its code was edited: open it, save it again, then retry'
                 : 'the trigger parameters cannot be read: it may name this device'
             deps.logger.warn('core-blocks: a trigger was not re-pointed', {
               tags: { deviceId: fromDeviceId },

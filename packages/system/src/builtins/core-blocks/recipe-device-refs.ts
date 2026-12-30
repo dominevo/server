@@ -368,7 +368,8 @@ export type RecipeRewrite =
   | { readonly kind: 'rewrite'; readonly code: string }
   | { readonly kind: 'cannot'; readonly why: 'hand-edited' | 'unreadable'; readonly detail: string }
 
-const HAND_EDITED = 'the code was edited by hand or by an older generator: re-point it yourself'
+const HAND_EDITED =
+  'it was saved by an earlier version of the editor, or its code was edited: open it, save it again, then retry'
 
 /** The recipe after `change`, as the code to save, or why it cannot be. */
 async function regenerate(
