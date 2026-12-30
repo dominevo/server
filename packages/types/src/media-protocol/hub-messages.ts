@@ -34,6 +34,8 @@ export const MEDIA_FEATURES = [
   'recorded',
   /** `talk.start` on a live stream. Whether a camera can be talked to is in its `opened`. */
   'talk',
+  /** A start in a clip that a provider keeps, on the camera itself or on a home hub. */
+  'clips',
 ] as const
 export type MediaFeature = (typeof MEDIA_FEATURES)[number]
 
@@ -154,6 +156,8 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     t: z.literal('state'),
     ...onStream,
     state: openWordSchema(['waking', 'loading', 'converting', 'live', 'playing', 'paused']),
+    /** Only on the answer to a `goLive` of a stream that shows live pictures already. */
+    cmd: MediaCommandIdSchema,
   }),
   /** What the attach cost and gave, once per attach. */
   z.object({
@@ -202,11 +206,13 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     fallback: z.boolean(),
     cmd: MediaCommandIdSchema,
   }),
+  /** What is known of the clip a stream shows: after `opened`, and again each time more is known. */
   z.object({
     t: z.literal('clipInfo'),
     ...onStream,
-    /** Measured on the file; `null` when it could not be, never 0. */
+    /** Measured on the file; `null` while it is not known, or when it could not be, never 0. */
     durationMs: z.number().int().positive().nullable(),
+    /** The clip has sound that can be given, whether or not somebody asked for it. */
     audio: z.boolean(),
     audioReason: SilenceReasonSchema.nullable(),
     /** The provider says the file did not arrive whole; `null` when it does not say so. */

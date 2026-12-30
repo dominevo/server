@@ -71,7 +71,7 @@ import type {
   IScopedLogger,
   IVideoclipsProvider,
 } from '@dominevo/types'
-import { VIDEOCLIPS_MAX_READ_BYTES } from '@dominevo/types'
+import { clipExportFailure, VIDEOCLIPS_MAX_READ_BYTES } from '@dominevo/types'
 
 import type { HksvBuildOutcome } from './build-outcome.js'
 import type { ClipLocationRefusal } from './clip-location.js'
@@ -432,21 +432,23 @@ export function createHksvVideoclipsProvider(deps: HksvVideoclipsDeps): IVideocl
    * The catalog row for one clip, or a THROW naming which of the three things
    * went wrong: not ours, not held, or held with no bytes behind it. Shared by
    * the two byte paths so they can never disagree about what a clip id means.
+   * The refusals begin with the word of the clip vocabulary, so that a player can tell a clip that is
+   * not there from one that cannot be read now.
    */
   async function findRecord(deviceId: number, clipId: string): Promise<HksvClipRecord> {
     if (!clipId.startsWith(`${HKSV_CLIP_SOURCE}:`)) {
-      throw new Error(`videoclips: clip id "${clipId}" was not minted by the HomeKit source`)
+      throw notHeld(`clip id "${clipId}" was not minted by the HomeKit source`)
     }
     if (!clipId.startsWith(`${HKSV_CLIP_SOURCE}:${String(deviceId)}:`)) {
-      throw new Error(
-        `videoclips: clip id "${clipId}" belongs to another camera — ids are self-contained ` +
+      throw notHeld(
+        `clip id "${clipId}" belongs to another camera — ids are self-contained ` +
           'and name the device that teed them',
       )
     }
     const measured = await measure(deviceId)
     if (measured === null) {
-      throw new Error(
-        `videoclips: device ${String(deviceId)} has no HomeKit clip source — it is not exported ` +
+      throw notHeld(
+        `device ${String(deviceId)} has no HomeKit clip source — it is not exported ` +
           'to HomeKit, or HomeKit recording is off for it',
       )
     }
@@ -463,7 +465,7 @@ export function createHksvVideoclipsProvider(deps: HksvVideoclipsDeps): IVideocl
         tags: { deviceId },
         meta: { clipId, branch: 'no-catalog-row' },
       })
-      throw new Error(`videoclips: no clip "${clipId}" is held for device ${String(deviceId)}`)
+      throw notHeld(`no clip "${clipId}" is held for device ${String(deviceId)}`)
     }
     if (!catalog.files.has(record.file)) {
       deps.logger.warn('videoclips: the fMP4 for a listed HomeKit clip is gone', {
@@ -471,12 +473,18 @@ export function createHksvVideoclipsProvider(deps: HksvVideoclipsDeps): IVideocl
         meta: { clipId, branch: CLIP_FILE_MISSING, file: record.file },
       })
       throw new Error(
-        `videoclips: clip "${clipId}" has a sidecar but no bytes (${CLIP_FILE_MISSING})`,
+        clipExportFailure(
+          'no-file-for-window',
+          `clip "${clipId}" has a sidecar but no bytes (${CLIP_FILE_MISSING})`,
+        ),
       )
     }
     return record
   }
 }
+
+/** The clip is not one of this camera here: a foreign id and an unknown one are the same to a player. */
+const notHeld = (detail: string): Error => new Error(clipExportFailure('catalog-miss', detail))
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)

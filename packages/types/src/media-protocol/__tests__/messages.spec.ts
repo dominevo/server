@@ -111,6 +111,7 @@ const HUB: readonly HubMessage[] = [
   },
   { t: 'state', stream: 1, state: 'waking' },
   { t: 'state', stream: 1, state: 'converting' },
+  { t: 'state', stream: 1, state: 'live', cmd: 7 },
   { t: 'attach', stream: 1, burstMs: 800, burstBytes: 45_000, drainMs: 12, source: 'current-gop' },
   {
     t: 'run',
@@ -162,6 +163,14 @@ const HUB: readonly HubMessage[] = [
     audioReason: 'no-track',
     incomplete: 'stream-short',
   },
+  {
+    t: 'clipInfo',
+    stream: 1,
+    durationMs: null,
+    audio: true,
+    audioReason: null,
+    incomplete: null,
+  },
   { t: 'audio', stream: 1, on: false, reason: 'rate' },
   { t: 'talk.started', stream: 1 },
   { t: 'talk.refused', stream: 1, reason: 'busy' },
@@ -201,6 +210,32 @@ describe('text messages', () => {
     })
     expect(text.length).toBeLessThan(MEDIA_TEXT_MAX_CHARS)
     expect(decodePageMessage(text).ok).toBe(true)
+  })
+
+  it.each([
+    ['a line break', { clipId: 'a\nb' }],
+    ['a zero', { clipId: 'a\u0000b' }],
+    ['a sign that turns the text around', { clipId: 'a\u202eb' }],
+    ['no id', { clipId: '' }],
+    ['a provider with a space', { provider: 'a b' }],
+    ['a provider that is a query', { provider: 'a?b=c' }],
+  ])('takes no clip with %s, and says whose open it was', (_, over) => {
+    const start = { kind: 'clip', clipId: 'c-1', provider: 'example', offsetMs: 0, ...over }
+    const open = { ...PAGE.find(({ t }) => t === 'open'), start }
+    expect(decodePageMessage(JSON.stringify(open))).toMatchObject({
+      ok: false,
+      reason: 'invalid',
+      command: 'open',
+      stream: 1,
+    })
+  })
+
+  it('takes the ids providers really make', () => {
+    const open = PAGE.find(({ t }) => t === 'open')
+    for (const clipId of ['native:x:onboard:0:/mnt/sd/2026/clip 1.mp4', 'día-ü-日']) {
+      const start = { kind: 'clip', clipId, provider: '@dominevo/addon-example', offsetMs: 0 }
+      expect(decodePageMessage(JSON.stringify({ ...open, start })).ok).toBe(true)
+    }
   })
 
   it('hands back what is needed to answer a message it does not know, or cannot take', () => {
@@ -339,9 +374,9 @@ describe('text messages', () => {
     })
   })
 
-  it('a page from before the recordings and talk leaves their words out and keeps the rest', () => {
+  it('a page from before the recordings, talk and clips leaves their words out and keeps the rest', () => {
     const golden =
-      '{"t":"welcome","limits":{"streams":4},"features":["auto","sound","recorded","talk"]}'
+      '{"t":"welcome","limits":{"streams":4},"features":["auto","sound","recorded","talk","clips"]}'
     const features = [...MEDIA_FEATURES]
     expect(encodeMediaText({ t: 'welcome', limits: { streams: 4 }, features })).toBe(golden)
     expect(featuresKnownBy(['auto']).parse(JSON.parse(golden).features)).toEqual(['auto'])

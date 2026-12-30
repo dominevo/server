@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { CamProfile, ClipBytes, IScopedLogger } from '@dominevo/types'
+import { clipExportFailureOf } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { HksvBuildOutcome } from '../build-outcome.js'
@@ -432,6 +433,25 @@ describe('getClipPlayback serves the bytes by handle', () => {
     await expect(h.provider.getClipPlayback({ deviceId: DEVICE_ID, clipId })).rejects.toThrow(
       /another camera/,
     )
+  })
+
+  it('says in the words of a player that a clip is not there', async () => {
+    const h = harness()
+    const foreign = await h.writeClip({ streamId: 1, startedAtMs: 1_000, deviceId: 102 })
+    const gone = await h.writeClip({ streamId: 1, startedAtMs: 1_000 })
+    await rm(join(root, String(DEVICE_ID), clipFileNames(gone).clip))
+    const wordFor = async (clipId: string): Promise<string | null> => {
+      try {
+        await readBytes(h, { deviceId: DEVICE_ID, clipId })
+        return null
+      } catch (err) {
+        return clipExportFailureOf(err instanceof Error ? err.message : String(err))
+      }
+    }
+    expect(await wordFor('analytics:1:2:abc')).toBe('catalog-miss')
+    expect(await wordFor(foreign)).toBe('catalog-miss')
+    expect(await wordFor(`hksv:${String(DEVICE_ID)}:1-2`)).toBe('catalog-miss')
+    expect(await wordFor(gone)).toBe('no-file-for-window')
   })
 
   it('refuses a clip whose fMP4 is gone, in the words the row already used', async () => {

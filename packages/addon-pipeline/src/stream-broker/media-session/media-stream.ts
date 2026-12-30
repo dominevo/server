@@ -33,6 +33,8 @@ export interface MediaStream {
   arrived?(): void
   /** What it shows now, when that changes: the question its right is judged by. */
   readonly showing?: MediaReachKind
+  /** Of live pictures: what the page was told of them last. */
+  readonly liveState?: 'loading' | 'live'
   /** What its pictures take of the link, in kbit/s: 0 while nothing is known. */
   needsKbps(): number
   /** Resolves when nothing works for it any more after {@link close}; `null` when nothing does. */

@@ -88,6 +88,14 @@
  * the codec, never the content: whether the recording has a microphone track
  * is only ever knowable from the stream.
  *
+ * ## A host that places pictures by their own moment (planning#1368)
+ *
+ * With {@link FeederSink.pushPlacedUnit} the host gets each picture with its place in the clip, sound
+ * the same way, and may hold the pace ({@link FeederSink.ready}). Such a host begins a run for every
+ * position and speed, and a run begins with a keyframe: so what was handed over last is kept
+ * (`clip-kept-media.ts`), and a change of speed, a resume and a short jump back begin again from there.
+ * Without that sink nothing is kept and nothing here changes.
+ *
  * ## Every exit is logged
  *
  * Opened, first frame (with the time since the seek and since the dial),
@@ -96,6 +104,7 @@
  * `data`, which the broker's `onLog` puts in `tags`.
  */
 import { CLIP_SOURCE_MAX_BYTES } from './clip-file-source.js'
+import { ClipKeptMedia } from './clip-kept-media.js'
 import {
   createClipAudioFramer,
   type ClipAudioFrame,
@@ -110,7 +119,13 @@ import {
   type Fmp4AudioUnit,
   type Fmp4StreamEnd,
 } from './fmp4-stream-demux.js'
-import type { FeederSink, FeederState, FeederStateTransition } from './recorded-feeder.js'
+import type {
+  FeederSink,
+  FeederState,
+  FeederStateTransition,
+  PlacedSound,
+  PlacedUnit,
+} from './recorded-feeder.js'
 import type { AccessUnit } from './segment-demux.js'
 import type { ClipPlaybackHandle, TimelineSessionClipFeeder } from './timeline-session.js'
 
@@ -286,6 +301,8 @@ export interface ClipStreamFeederDeps {
   onPosition(epochMs: number): void
   /** Every exit and every refused verb. `deviceId` is in every `data`. */
   onLog?(msg: string, data: Record<string, unknown>): void
+  /** The answer of {@link TimelineSessionClipFeeder.audio}, before the first picture is pushed. */
+  onAudio?(report: ClipAudioReport): void
   /** Backlog ceiling before the socket is paused. Absent ⇒ {@link CLIP_STREAM_BUFFER_MAX_BYTES}. */
   readonly maxBufferedBytes?: number
   /** Silence on the socket before the stream is cut. Absent ⇒ {@link CLIP_STREAM_STALL_MS}. */
@@ -384,11 +401,20 @@ interface DurationWaiter {
   (value: number | null): void
 }
 
-export function createClipStreamFeeder(deps: ClipStreamFeederDeps): TimelineSessionClipFeeder {
+/** The feeder, with what a host asks before it lets a command through. */
+export interface ClipStreamPlayback extends TimelineSessionClipFeeder {
+  durationMs(): Promise<number | null>
+  audio(): Promise<ClipAudioReport>
+  incomplete(): Promise<ClipIncompleteReport | null>
+  /** The first moment a seek can still go to; `null` while any will do. */
+  reachesBackToMs(): number | null
+}
+
+export function createClipStreamFeeder(deps: ClipStreamFeederDeps): ClipStreamPlayback {
   return new ClipStreamFeeder(deps)
 }
 
-class ClipStreamFeeder implements TimelineSessionClipFeeder {
+class ClipStreamFeeder implements ClipStreamPlayback {
   private phase: Phase = 'idle'
   private connection: ClipStreamConnection | null = null
   /** Armed for the length of one `open()`; aborted by {@link teardown}. */
@@ -398,7 +424,14 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
   /** The RTP rate the audio sender negotiated — a CONVERSION, not a clock. */
   private readonly audioClockHz: number
   private readonly audioAsk: ClipStreamAudioAsk
-  private readonly audioPush: ((data: Uint8Array, rtpTs: number) => void) | null
+  private readonly audioPush: ((frame: ClipAudioFrame) => void) | null
+  /** Only for a host that places pictures: see {@link ClipKeptMedia}. */
+  private readonly kept: ClipKeptMedia | null
+  /** The next picture does not follow the one before it. */
+  private nextCut: PlacedUnit['cut'] = null
+  /** Counts the holds of the pace: one that is overtaken moves nothing. */
+  private holdTurn = 0
+  private isHeld = false
   private audioFramer: ClipAudioFramer | null = null
   private audioQueue: ClipAudioFrame[] = []
   private audioQueuedBytes = 0
@@ -470,6 +503,7 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
     this.prerollMs = deps.prerollMs ?? CLIP_STREAM_PREROLL_MS
     this.now = deps.now ?? (() => Date.now())
     this.tags = { deviceId: deps.handle.deviceId, clipId: deps.handle.clipId }
+    this.kept = deps.sink.pushPlacedUnit === undefined ? null : new ClipKeptMedia()
     // The ask is what THIS SESSION can send, resolved once: a sink function
     // that is not there is the same answer as a codec that was not
     // negotiated, and both mean the audio track is never followed.
@@ -493,19 +527,25 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
    * a session that offered a codec on the dial but wired no push for it would
    * otherwise make the provider transcode for nobody.
    */
-  private resolveAudioPush(
-    deps: ClipStreamFeederDeps,
-  ): ((data: Uint8Array, rtpTs: number) => void) | null {
+  private resolveAudioPush(deps: ClipStreamFeederDeps): ((frame: ClipAudioFrame) => void) | null {
     const { sink, audio } = deps
+    const { pushPlacedSound: placed, pushAudioOpus: opus, pushAudioPcmu: pcmu } = sink
     if (audio === 'opus') {
-      const opus = sink.pushAudioOpus
-      return opus === undefined ? null : (data, ts) => opus.call(sink, data, ts)
+      if (placed !== undefined) return (frame) => placed.call(sink, this.placedSound(frame))
+      if (opus === undefined) return null
+      return ({ data, ptsMs }) => opus.call(sink, data, this.stampAudio(ptsMs))
     }
     if (audio === 'pcmu') {
-      const pcmu = sink.pushAudioPcmu
-      return pcmu === undefined ? null : (data, ts) => pcmu.call(sink, data, ts)
+      if (pcmu === undefined) return null
+      return ({ data, ptsMs }) => pcmu.call(sink, data, this.stampAudio(ptsMs))
     }
     return null
+  }
+
+  private placedSound({ data, ptsMs, durationMs }: ClipAudioFrame): PlacedSound {
+    const { audio } = this.demuxer
+    const channels = audio.kind === 'ready' ? audio.channels : 1
+    return { data, epochMs: ptsMs, sound: { kind: 'opus', channels, durationMs } }
   }
 
   // ── the verbs ────────────────────────────────────────────────────────────
@@ -522,37 +562,61 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
       if (this.headMs !== null) this.deps.onPosition(this.headMs)
       return
     }
-    if (this.headMs !== null && epochMs < this.headMs) {
+    const earliestMs = this.reachesBackToMs()
+    if (earliestMs !== null && epochMs < earliestMs) {
       // REFUSED BY NAME. The frames behind the head were never kept, and the
       // camera cannot re-send them; the viewer is told where the head really
       // is so its playhead does not draw a position nobody can reach.
       this.log('clip-stream:seek-backward-refused', {
         targetMs: epochMs,
         headMs: this.headMs,
-        behindMs: this.headMs - epochMs,
+        behindMs: earliestMs - epochMs,
       })
-      this.deps.onPosition(this.headMs)
+      if (this.headMs !== null) this.deps.onPosition(this.headMs)
       return
     }
     this.seekStartedAt = this.now()
     this.stopPacing()
     this.pendingSeekMs = epochMs
+    const { headMs } = this
+    this.goBackToKept()
     if (this.phase === 'idle') {
       await this.open(token)
       if (token !== this.seekToken) return
       if (!this.isStreaming()) return
-    } else if (this.headMs !== null && epochMs > this.headMs && this.clockHasAdvanced) {
+    } else if (headMs !== null && epochMs > headMs && this.clockHasAdvanced) {
       // A forward jump: unmistakable to the receiver, like any other seek.
       this.clock.markDiscontinuity(SEEK_DISCONTINUITY_MS)
       this.emitState('loading', 'seek-forward', token)
       this.log('clip-stream:seek-forward', {
         targetMs: epochMs,
-        headMs: this.headMs,
+        headMs,
         arrivedMs: this.arrivedMs,
         queued: this.queue.length,
       })
     }
     this.resolvePendingSeek(token)
+  }
+
+  reachesBackToMs(): number | null {
+    if (this.kept === null) return this.headMs
+    return this.kept.startsAtMs ?? this.queue[0]?.ptsMs ?? null
+  }
+
+  /** What was kept is to be handed over again, up to the position that is looked for. */
+  private goBackToKept(): void {
+    if (this.kept === null) return
+    this.nextCut = 'seek'
+    this.pendingSteps = 0
+    const { bytes } = this.kept
+    const { units, frames } = this.kept.takeBack()
+    if (units.length === 0) return
+    this.queue = [...units, ...this.queue]
+    this.audioQueue = [...frames, ...this.audioQueue]
+    const ofSound = frames.reduce((sum, { data }) => sum + data.byteLength, 0)
+    this.audioQueuedBytes += ofSound
+    this.queuedBytes += bytes - ofSound
+    this.headMs = null
   }
 
   setRate(rate: number): void {
@@ -588,6 +652,7 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
     this.audioRate = next
     this.refreshAudioReport()
     if (this.phase !== 'streaming' || this.pendingSeekMs !== null) return
+    if (this.kept !== null && this.headMs !== null) return void this.seek(this.headMs)
     if (wasPaused) this.emitState('playing', 'set-rate-resume', this.seekToken)
     this.startPacing()
   }
@@ -692,6 +757,7 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
     this.queuedBytes = 0
     this.audioQueue = []
     this.audioQueuedBytes = 0
+    this.kept?.takeBack()
   }
 
   /** A method, not a field read: `open()` moves the phase behind an await
@@ -1037,7 +1103,8 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
   private applyBackpressure(): void {
     // Deferred until the socket is in hand: `open()` re-applies it then.
     if (this.connection === null) return
-    const held = this.queuedBytes + this.audioQueuedBytes + this.demuxer.pendingBytes
+    const kept = this.kept?.bytes ?? 0
+    const held = this.queuedBytes + this.audioQueuedBytes + this.demuxer.pendingBytes + kept
     if (!this.socketPaused && held > this.maxBufferedBytes) {
       this.socketPaused = true
       this.connection?.pause()
@@ -1092,7 +1159,8 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
     while (this.queue.length > 0) {
       const next = this.queue[0]
       if (next === undefined || (burst > 0 && next.ptsMs > target)) break
-      this.pushNext()
+      const after = this.queue[1]
+      this.pushNext(after === undefined || after.ptsMs > target ? this.shownRole : 'prime')
       burst += 1
     }
     this.pendingSeekMs = null
@@ -1181,7 +1249,27 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
     this.tick()
   }
 
+  /** What a picture is that is there to be seen. */
+  private get shownRole(): PlacedUnit['role'] {
+    return this.rate === 0 ? 'still' : 'play'
+  }
+
+  /** The host has enough: the pace goes on when it says so, and what was held is not caught up with. */
+  private hold(until: Promise<void>): void {
+    const turn = (this.holdTurn += 1)
+    const since = this.now()
+    this.isHeld = true
+    void until.then(() => {
+      if (turn !== this.holdTurn) return
+      this.isHeld = false
+      this.anchorWall += this.now() - since
+      this.tick()
+    })
+  }
+
   private stopPacing(): void {
+    this.holdTurn += 1
+    this.isHeld = false
     if (this.paceTimer !== null) clearTimeout(this.paceTimer)
     this.paceTimer = null
   }
@@ -1196,6 +1284,7 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
    */
   private tick(): void {
     this.paceTimer = null
+    if (this.isHeld) return
     if (this.phase !== 'streaming' || this.rate === 0 || this.pendingSeekMs !== null) return
     for (;;) {
       const video = this.queue[0]
@@ -1217,6 +1306,8 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
       const ptsMs = takeVideo ? (video?.ptsMs ?? 0) : (audio?.ptsMs ?? 0)
       const due = this.anchorWall + (ptsMs - this.anchorPts) / this.rate
       const wait = due - this.now()
+      const held = wait > 0 ? null : (this.deps.sink.ready?.() ?? null)
+      if (held !== null) return this.hold(held)
       if (takeVideo) {
         if (wait > 0) {
           this.paceTimer = setTimeout(() => this.tick(), Math.min(wait, WAIT_TICK_MS))
@@ -1248,6 +1339,7 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
     if (frame === undefined) return false
     this.audioQueue = this.audioQueue.slice(1)
     this.audioQueuedBytes -= frame.data.byteLength
+    this.kept?.sound(frame)
     if (!audioPlaysAtRate(this.rate)) {
       this.audioDroppedRate += 1
       return true
@@ -1256,7 +1348,7 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
       this.audioDroppedLate += 1
       return true
     }
-    this.audioPush?.(frame.data, this.stampAudio(frame.ptsMs))
+    this.audioPush?.(frame)
     this.audioPushed += 1
     if (!this.firstAudioLogged) {
       this.firstAudioLogged = true
@@ -1272,11 +1364,12 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
   }
 
   /** Push the head of the queue onto the track. False when the queue is empty. */
-  private pushNext(): boolean {
+  private pushNext(role: PlacedUnit['role'] = this.shownRole): boolean {
     const unit = this.queue.shift()
     if (unit === undefined) return false
     this.queuedBytes -= unit.data.byteLength
-    this.deps.sink.pushAccessUnit(unit.data, this.clock.stamp(unit.ptsMs), unit.codec)
+    this.kept?.picture(unit)
+    this.handOver(unit, role)
     this.clockHasAdvanced = true
     // The head only ever advances: a source with B-frames pushes in decode
     // order, and the head is the furthest instant already handed over.
@@ -1295,6 +1388,16 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
     }
     this.applyBackpressure()
     return true
+  }
+
+  private handOver({ data, codec, keyframe, ptsMs }: AccessUnit, role: PlacedUnit['role']): void {
+    const { sink } = this.deps
+    if (sink.pushPlacedUnit === undefined) {
+      return sink.pushAccessUnit(data, this.clock.stamp(ptsMs), codec)
+    }
+    const { nextCut: cut, rate } = this
+    this.nextCut = null
+    sink.pushPlacedUnit({ data, codec, keyframe, epochMs: ptsMs, rate, role, cut })
   }
 
   private finish(): void {
@@ -1375,6 +1478,7 @@ class ClipStreamFeeder implements TimelineSessionClipFeeder {
     this.audioReport = report
     const now = this.audioNow(report)
     this.audioEmitted = now
+    this.deps.onAudio?.(now)
     const waiters = this.audioWaiters.splice(0)
     for (const resolve of waiters) resolve(now)
   }

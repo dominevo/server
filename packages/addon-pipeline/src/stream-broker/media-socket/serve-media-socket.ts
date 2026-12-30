@@ -23,7 +23,9 @@ import { WebSocketServer } from 'ws'
 import { sessionViewerCounts, type ViewerCounts } from '../live-viewers.js'
 import { type ChannelDoorDeps, createChannelDoor } from '../media-channel/channel-door.js'
 import { ownAddresses } from '../media-channel/own-addresses.js'
+import { ClipPlaces, ConnectionClips } from '../media-clips/index.js'
 import { ConnectionRecordings, MemoryWindows } from '../media-recorded/index.js'
+import type { ClipAccess } from '../recorded/clip-access.js'
 import type { RecordedAccess } from '../recorded/recorded-reading.js'
 import { createTalkDesk, type TalkForStreams } from '../talk/talk-desk.js'
 import { loadWerift } from '../webrtc/session.js'
@@ -44,6 +46,12 @@ export interface MediaRecordings {
   readonly ffmpegPath: () => string | null
 }
 
+/** How this host reaches the clips that providers keep. */
+export interface MediaClips {
+  readonly access: ClipAccess
+  readonly ffmpegPath: () => string | null
+}
+
 export interface ServeMediaSocketInput {
   readonly logger: IScopedLogger
   readonly dataPlane: Pick<AddonDataPlane, 'serve'> | undefined
@@ -52,6 +60,8 @@ export interface ServeMediaSocketInput {
   readonly settings: () => MediaSocketSettings
   /** Absent: a stream shows live pictures only. */
   readonly recordings?: MediaRecordings
+  /** Absent: a stream starts in no clip. */
+  readonly clips?: MediaClips
   /** The talk plane beside this one. Absent: nobody talks here. */
   readonly talk?: TalkForStreams
   /** What a data channel is made with. Absent: the WebRTC stack and the addresses of this host. */
@@ -93,13 +103,14 @@ function refuse(logger: IScopedLogger, socket: Duplex, [status, reason]: Refusal
 export async function serveMediaSocket(
   input: ServeMediaSocketInput,
 ): Promise<MediaSocketServed | null> {
-  const { dataPlane, manager, settings, recordings, talk } = input
+  const { dataPlane, manager, settings, recordings, clips, talk } = input
   const logger = input.logger.child('media-socket')
   if (dataPlane === undefined) {
     logger.warn('media socket: this host has no data plane, the plane is not served')
     return null
   }
   const windows = new MemoryWindows()
+  const places = new ClipPlaces()
   const connections = new MediaConnections({
     settings,
     logger,
@@ -109,6 +120,15 @@ export async function serveMediaSocket(
           recordedFor: ({ connectionId, userId }) =>
             new ConnectionRecordings({
               ...{ ...recordings, windows, logger, connectionId, person: userId },
+              sources: manager.mediaLiveSources(),
+            }),
+        }),
+    ...(clips === undefined
+      ? {}
+      : {
+          clipsFor: ({ connectionId, userId }) =>
+            new ConnectionClips({
+              ...{ ...clips, places, logger, connectionId, person: userId },
               sources: manager.mediaLiveSources(),
             }),
         }),

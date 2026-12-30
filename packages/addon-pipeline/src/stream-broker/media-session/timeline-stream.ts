@@ -7,8 +7,14 @@ import {
   type MediaReachKind,
 } from '@dominevo/types'
 import type { SilenceReason } from '../camera-sound/sound-frame.js'
+import type { ClipEvents, ClipInfo, ClipPlayer, ClipViewer } from './clip-source.js'
 import { heard } from './device-answers.js'
-import { OPENING_MAX_MS, OPENING_WAIT_MAX_MS, RECORDED_OPENING_MAX_MS } from './limits.js'
+import {
+  CLIP_OPENING_MAX_MS,
+  OPENING_MAX_MS,
+  OPENING_WAIT_MAX_MS,
+  RECORDED_OPENING_MAX_MS,
+} from './limits.js'
 import type { SessionLog } from './line-budget.js'
 import type { LinkMeter } from './link-meter.js'
 import type {
@@ -20,11 +26,17 @@ import type {
   ServedPicture,
 } from './live-source.js'
 import type { LivePicture } from './live-stream.js'
-import { type AckMessage, type MediaStream, numbered, type StreamCommand } from './media-stream.js'
+import {
+  type AckMessage,
+  type MediaStream,
+  numbered,
+  type StreamCommand,
+  type StreamEnd,
+} from './media-stream.js'
 import { RecordedPictures } from './recorded-pictures.js'
 import type {
   RecordedAsk,
-  RecordedEvents,
+  RecordedCommand,
   RecordedPlayer,
   RecordedSoundFrame,
   RecordedUnit,
@@ -59,7 +71,12 @@ export interface TimelineStreamContext extends Pick<LivePlace, 'lane' | 'line' |
   readonly meter: LinkMeter
   readonly clock: SessionClock
   readonly logger: SessionLog
-  readonly recorded: RecordedViewer
+  /** Absent: this host has no recordings. */
+  readonly recorded?: RecordedViewer
+  /** Absent: this host reaches no clips. */
+  readonly clips?: ClipViewer
+  /** This host has recordings, and this person may watch those of this camera. */
+  readonly hasRecordings: () => boolean
   readonly say: (message: HubMessage) => void
   readonly onNotRewritten: (reason: string) => void
   /** The opener of live pictures: a wait is told, and `signal` ends it. */
@@ -69,7 +86,9 @@ export interface TimelineStreamContext extends Pick<LivePlace, 'lane' | 'line' |
     signal: AbortSignal,
   ) => Promise<LiveOpening>
   readonly startLive: (request: LiveOpenRequest, opening: OpenedLive, place: LivePlace) => LivePart
-  /** A stream that was to start in a recording does not open. `null`: its line is written. */
+  /** The stream is over, and nobody on the page asked for it. */
+  readonly fail: (end: StreamEnd) => void
+  /** A stream that was to start in stored pictures does not open. `null`: its line is written. */
   readonly refuseOpen: (refusal: OpenRefusal, detail: string | null) => void
 }
 
@@ -88,6 +107,20 @@ interface GoingLive {
 
 type SaidState = Extract<HubMessage, { t: 'state' }>['state']
 
+/** The commands that only stored pictures take. */
+const STORED_COMMANDS = {
+  seek: true,
+  scrubStart: true,
+  scrubTo: true,
+  scrubCommit: true,
+  setRate: true,
+  pause: true,
+  resume: true,
+  step: true,
+} as const satisfies Record<RecordedCommand['t'], true>
+const isStoredCommand = (command: StreamCommand): command is RecordedCommand =>
+  Object.hasOwn(STORED_COMMANDS, command.t)
+
 const NO_ANSWER = { reason: 'source-unavailable', fallback: false } as const
 
 /**
@@ -97,6 +130,9 @@ const NO_ANSWER = { reason: 'source-unavailable', fallback: false } as const
  * live goes on until the first recorded picture is there. On the way back a recording stops at once,
  * with its last picture on the screen, until the first live one is there.
  *
+ * A stream that starts in a clip is the same one: the clip is behind {@link ClipPlayer} until the first
+ * live picture is there, and is let go then. From live pictures the way back is to the recordings.
+ *
  * Sound belongs to the stream and follows what is shown: live sound ends with the last live picture,
  * and with it what this stream needs of the camera's encoder.
  */
@@ -104,6 +140,12 @@ export class TimelineStream implements MediaStream {
   private readonly pictures: RecordedPictures
   private live: ShownLive | null = null
   private player: RecordedPlayer | null = null
+  /** The player, while the stream is on the clip it started in. */
+  private clip: ClipPlayer | null = null
+  private clipInfo: ClipInfo | null = null
+  private clipInfoSaid = ''
+  /** What the clip that was let go did, for the line of the stream. */
+  private clipDid: Readonly<Record<string, unknown>> = {}
   /** The page asked for the recording last, and it is not refused. */
   private wantsRecorded = false
   /** The finger is down: its next position may be readable when the last one was not. */
@@ -138,11 +180,13 @@ export class TimelineStream implements MediaStream {
     this.pictures = new RecordedPictures({
       ...{ stream, deviceId, lane, line, soundLine, meter, logger, say, onNotRewritten },
       settled: (seq) => this.player?.settled(seq),
+      source: () => (this.clip === null ? 'recorded' : 'clip'),
     })
   }
 
   get showing(): MediaReachKind {
-    return this.live === null ? 'recordings' : 'live'
+    if (this.live !== null) return 'live'
+    return this.clip === null ? 'recordings' : 'clips'
   }
 
   /** Shows live pictures from here on: those the stream starts with, or those it comes back to. */
@@ -157,21 +201,53 @@ export class TimelineStream implements MediaStream {
     return { media: this, begin: () => part.begin() }
   }
 
-  /** For a stream that starts in a recording: from here on it has so long, the lookup included. */
-  awaitRecorded(): void {
+  /** For a stream that starts in stored pictures: from here on it has so long, the lookup included. */
+  awaitStored(): void {
     this.saidState = 'loading'
-    this.cancelOpening = this.context.clock.after(RECORDED_OPENING_MAX_MS, () =>
-      this.context.refuseOpen(NO_ANSWER, 'the recordings did not answer'),
+    const isClip = this.context.request.start.kind === 'clip'
+    const [maxMs, who] = isClip
+      ? ([CLIP_OPENING_MAX_MS, 'the clip'] as const)
+      : ([RECORDED_OPENING_MAX_MS, 'the recordings'] as const)
+    this.cancelOpening = this.context.clock.after(maxMs, () =>
+      this.context.refuseOpen(NO_ANSWER, `${who} did not answer`),
     )
+    if (isClip) this.takeClip()
   }
 
-  /** The qualities are known. Nothing of the camera itself is touched. */
-  startRecorded(atMs: number, qualities: readonly CamProfile[]): void {
+  /** The qualities are known. Nothing of the camera itself was touched. */
+  startStored(qualities: readonly CamProfile[]): void {
+    const { start } = this.context.request
     this.qualities = qualities
     // The page moved on already, while the camera was looked up.
-    if (this.isOpened || this.wantsRecorded || this.goingLive !== null) return
+    if (this.isOpened || this.goingLive !== null || start.kind === 'live') return
+    if (start.kind === 'recorded') {
+      if (this.wantsRecorded) return
+      this.wantsRecorded = true
+      return this.recordings()?.open(start.atMs)
+    }
     this.wantsRecorded = true
-    this.recordings().open(atMs)
+    this.clip?.open(start.offsetMs)
+  }
+
+  private takeClip(): void {
+    const { request, clips, logger, soundLine } = this.context
+    const { start, stream, camera: deviceId, profile, accept } = request
+    if (start.kind !== 'clip') return
+    const { wanted: sound } = soundLine
+    const input = { stream, deviceId, profile, accept, sound, logger, clip: start }
+    this.clip = clips?.play({ ...input, events: this.events }) ?? null
+    this.player = this.clip
+    if (this.clip !== null) return
+    this.context.refuseOpen({ reason: 'busy', fallback: false }, 'too many clips are open')
+  }
+
+  /** Live pictures are shown: nothing of the clip is needed any more. */
+  private leaveClip(): void {
+    if (this.clip === null) return
+    this.clipDid = this.clip.close()
+    this.clip = null
+    this.player = null
+    this.recordedSilence = null
   }
 
   ack(message: AckMessage): void {
@@ -185,6 +261,12 @@ export class TimelineStream implements MediaStream {
   }
 
   command(message: StreamCommand): boolean {
+    const refusal = this.cannot(message)
+    if (refusal !== null) {
+      // A drag was refused with its first word: what the finger does then says nothing new.
+      if (message.t !== 'scrubTo') this.logRefusedCommand(message.t, refusal)
+      return false
+    }
     switch (message.t) {
       case 'goLive':
         this.goLive(message.cmd)
@@ -192,7 +274,7 @@ export class TimelineStream implements MediaStream {
       case 'setAudio':
         return this.setAudio(message.on)
       case 'warm':
-        this.recordings().warm(message.atMs)
+        this.recordings()?.warm(message.atMs)
         return true
       case 'accept':
         this.accept = heard(this.accept, message)
@@ -203,7 +285,7 @@ export class TimelineStream implements MediaStream {
       case 'setProfile':
         if (!this.wantsRecorded) return this.live?.media.command(message) ?? false
         this.profile = message.profile
-        this.recordings().setProfile(message.profile)
+        this.recordings()?.setProfile(message.profile)
         return true
       case 'seek':
       case 'scrubStart':
@@ -212,15 +294,15 @@ export class TimelineStream implements MediaStream {
         this.stopGoingLive()
         this.wantsRecorded = true
         this.isDragging = message.t === 'scrubStart'
-        return this.recordings().command(message)
+        return this.recordings()?.command(message) ?? false
       case 'scrubTo':
         if (this.isDragging) this.wantsRecorded = true
-        return this.recordings().command(message)
+        return this.recordings()?.command(message) ?? false
       case 'setRate':
       case 'pause':
       case 'resume':
       case 'step':
-        return this.wantsRecorded && this.recordings().command(message)
+        return this.wantsRecorded && (this.recordings()?.command(message) ?? false)
       default:
         return this.live?.media.command(message) ?? false
     }
@@ -242,10 +324,32 @@ export class TimelineStream implements MediaStream {
     this.stopGoingLive()
     const live = this.leaveLive()
     const recorded =
-      this.player === null ? {} : { ...this.pictures.close(), ...this.player.close() }
+      this.player === null && this.pictures.isUntouched
+        ? {}
+        : { ...this.pictures.close(), ...this.clipDid, ...this.player?.close() }
     this.context.lane.close()
     const openMs = Math.round(this.context.clock.now() - this.openedAt)
     return { ...live, ...recorded, ...this.context.soundLine.facts(), openMs }
+  }
+
+  /** Why what the stream shows does not take this command; it changes nothing then. */
+  private cannot(message: StreamCommand): string | null {
+    const isStored = isStoredCommand(message)
+    if (this.clip === null) {
+      const needsRecordings = isStored || message.t === 'warm'
+      return needsRecordings && this.context.recorded === undefined ? 'no recordings here' : null
+    }
+    if (isStored) return this.clip.cannot(message)
+    if (message.t === 'setProfile') return 'a clip is played in the quality it was opened with'
+    return message.t === 'warm' ? 'a clip prepares no other place' : null
+  }
+
+  private logRefusedCommand(command: string, detail: string): void {
+    const { request, logger } = this.context
+    logger.info('media stream command refused', {
+      tags: { deviceId: request.camera },
+      meta: { stream: this.stream, command, reason: 'command-unsupported', detail },
+    })
   }
 
   /** What is asked for holds for whatever the stream shows, now and later. */
@@ -266,20 +370,22 @@ export class TimelineStream implements MediaStream {
     if (reason !== null) this.context.soundLine.silent(reason)
   }
 
-  private recordings(): RecordedPlayer {
-    this.player ??= this.context.recorded.play({
-      stream: this.context.request.stream,
-      deviceId: this.context.request.camera,
-      profile: this.profile,
-      accept: this.accept,
-      sound: this.context.soundLine.wanted,
-      logger: this.context.logger,
-      events: this.events,
-    })
+  /** What plays stored pictures: the clip, or else the recordings. */
+  private recordings(): RecordedPlayer | null {
+    this.player ??=
+      this.context.recorded?.play({
+        stream: this.context.request.stream,
+        deviceId: this.context.request.camera,
+        profile: this.profile,
+        accept: this.accept,
+        sound: this.context.soundLine.wanted,
+        logger: this.context.logger,
+        events: this.events,
+      }) ?? null
     return this.player
   }
 
-  private readonly events: RecordedEvents = {
+  private readonly events: ClipEvents = {
     unit: (unit) => this.unit(unit),
     sound: (frame) => this.sound(frame),
     silence: (reason) => {
@@ -300,12 +406,30 @@ export class TimelineStream implements MediaStream {
     },
     ended: (cmd) => {
       if (this.closed || !this.wantsRecorded) return
-      const reason = 'recording-end'
+      const reason = this.clip === null ? 'recording-end' : 'clip-end'
       this.pictures.end(() =>
         this.say({ t: 'ended', stream: this.stream, reason, fallback: false, ...numbered(cmd) }),
       )
     },
     refused: (command, refusal, cmd) => this.refused(command, refusal, cmd),
+    info: (info) => {
+      this.clipInfo = info
+      this.sayClipInfo()
+    },
+    lost: ({ reason, detail }) => {
+      if (this.closed) return
+      if (this.isOpened) return this.context.fail({ reason, fallback: false, detail })
+      this.context.refuseOpen(NO_ANSWER, detail)
+    },
+  }
+
+  /** After `opened`, and again when more is known. */
+  private sayClipInfo(): void {
+    const { clip, clipInfo: info } = this
+    const said = JSON.stringify(info)
+    if (!this.isOpened || clip === null || info === null || said === this.clipInfoSaid) return
+    this.clipInfoSaid = said
+    this.say({ t: 'clipInfo', stream: this.stream, ...info })
   }
 
   private get stream(): number {
@@ -367,7 +491,8 @@ export class TimelineStream implements MediaStream {
     this.cancelOpening()
     const picture = this.served ?? { served: null, codecPath: 'as-is', reduced: null }
     this.servedSaid = JSON.stringify(picture)
-    const facts = { audio: this.player?.hasSound ?? false, talk: false, recorded: true }
+    const recorded = this.context.hasRecordings()
+    const facts = { audio: this.player?.hasSound ?? false, talk: false, recorded }
     this.say({
       t: 'opened',
       stream: this.stream,
@@ -375,6 +500,7 @@ export class TimelineStream implements MediaStream {
       ...picture,
       ...facts,
     })
+    this.sayClipInfo()
     this.tellSilence()
   }
 
@@ -390,12 +516,19 @@ export class TimelineStream implements MediaStream {
   }
 
   private goLive(cmd: number | undefined): void {
-    if (this.live !== null) {
-      if (!this.wantsRecorded && !this.isDragging) return
-      this.wantsRecorded = false
-      this.isDragging = false
-      this.player?.stop()
-      return this.tellState('live')
+    const { live } = this
+    if (live !== null) {
+      const isShown = !this.wantsRecorded && !this.isDragging
+      if (!isShown) {
+        this.wantsRecorded = false
+        this.isDragging = false
+        this.player?.stop()
+      }
+      if (cmd === undefined) return isShown ? undefined : this.tellState('live')
+      // Nothing begins, so no `run` answers: what is true now does.
+      this.saidState = null
+      const state = live.media.liveState ?? 'live'
+      return this.say({ t: 'state', stream: this.stream, state, cmd })
     }
     if (this.goingLive !== null) {
       this.goingLive.cmd = cmd
@@ -456,6 +589,7 @@ export class TimelineStream implements MediaStream {
   }
 
   private showLive(request: LiveOpenRequest, opening: OpenedLive, cmd: number | undefined): void {
+    this.leaveClip()
     const { served, codecPath, reduced } = opening.opened
     const { auto: steps } = opening
     const auto = steps === undefined ? {} : { auto: { step: steps.start, why: 'start' } as const }
@@ -464,7 +598,8 @@ export class TimelineStream implements MediaStream {
     } else {
       this.isOpened = true
       this.cancelOpening()
-      this.say({ t: 'opened', stream: this.stream, ...opening.opened, recorded: true, ...auto })
+      const recorded = this.context.hasRecordings()
+      this.say({ t: 'opened', stream: this.stream, ...opening.opened, recorded, ...auto })
     }
     // A recorded picture that follows has to say what it is again.
     this.servedSaid = ''

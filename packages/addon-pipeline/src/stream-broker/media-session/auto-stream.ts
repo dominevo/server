@@ -140,6 +140,10 @@ export class AutoStream implements MediaStream {
     return this.told
   }
 
+  get liveState(): 'loading' | 'live' {
+    return this.context.live.liveState
+  }
+
   /** The first pictures are out, and they are the ones to begin with: the link may be asked now. */
   begin(served: ServedPicture = this.served): void {
     if (this.closed || this.climbing) return

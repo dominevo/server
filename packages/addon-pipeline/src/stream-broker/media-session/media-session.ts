@@ -16,6 +16,7 @@ import {
 } from '@dominevo/types'
 import { AutoStream } from './auto-stream.js'
 import type { MediaCarrier } from './carrier.js'
+import type { ClipViewer } from './clip-source.js'
 import {
   CONTROL_WAITING_MAX,
   HELLO_MAX_MS,
@@ -65,6 +66,8 @@ export interface MediaSessionDeps {
   readonly live: LiveOpener
   /** The recordings, for this connection. Absent: there are none to be had here. */
   readonly recorded?: RecordedViewer
+  /** The clips that providers keep, for this connection. Absent: none can be reached from here. */
+  readonly clips?: ClipViewer
   /** The talk sessions of this person. Absent: nobody talks here. */
   readonly talk?: TalkDesk
   readonly logger: IScopedLogger
@@ -279,10 +282,8 @@ export class MediaSession {
     }
     const entry = this.deps.gate.enter(request)
     if (!entry.ok) return this.refuse(request, entry.refusal, entry.detail)
-    const { recorded } = this.deps
-    if (request.start.kind === 'recorded' && recorded !== undefined) {
-      return void this.openRecorded(request, request.start.atMs, recorded, () => entry.leave())
-    }
+    const viewer = this.viewerOf(request)
+    if (viewer !== undefined) return void this.openStored(request, viewer, () => entry.leave())
     if (!isLive(request)) {
       entry.leave()
       const refusal = { reason: 'command-unsupported', fallback: true } as const
@@ -335,14 +336,19 @@ export class MediaSession {
     return open
   }
 
-  private async openRecorded(
+  /** Who has the stored pictures this stream starts in; `undefined` when nobody here does. */
+  private viewerOf({ start }: OpenRequest): RecordedViewer | ClipViewer | undefined {
+    if (start.kind === 'live') return undefined
+    return start.kind === 'clip' ? this.deps.clips : this.deps.recorded
+  }
+
+  private async openStored(
     request: OpenRequest,
-    atMs: number,
-    recorded: RecordedViewer,
+    viewer: Pick<RecordedViewer, 'profiles'>,
     leave: () => void,
   ): Promise<void> {
     const { stream, camera: deviceId } = request
-    const media = this.timelineStream(request, recorded)
+    const media = this.timelineStream(request)
     const abort = new AbortController()
     const showing = reachKindOfStart(request.start)
     const cancelDeadline = (): void => {}
@@ -352,19 +358,29 @@ export class MediaSession {
     this.say({ t: 'state', stream, state: 'loading' })
     // The carrier may break at any message, and then everything is closed by now.
     if (!this.streams.has(stream)) return
-    media.awaitRecorded()
-    const [qualities] = await Promise.all([recorded.profiles(deviceId), this.talks.look(request)])
-    if (this.streams.has(stream)) media.startRecorded(atMs, qualities)
+    media.awaitStored()
+    if (!this.streams.has(stream)) return
+    const [qualities] = await Promise.all([viewer.profiles(deviceId), this.talks.look(request)])
+    if (this.streams.has(stream)) media.startStored(qualities)
   }
 
-  private timelineStream(request: OpenRequest, recorded: RecordedViewer): TimelineStream {
+  private hasRecordings(camera: number): boolean {
+    return this.deps.recorded !== undefined && this.deps.gate.mayPlay(camera, 'recordings')
+  }
+
+  private timelineStream(request: OpenRequest): TimelineStream {
     const { stream, camera } = request
+    const { recorded, clips } = this.deps
     const lane = this.scheduler.openLane<LivePicture>()
     const say = (message: HubMessage): void => this.say(message)
     const { meter, clock, log: logger } = this
     const sound = { stream, deviceId: camera, lane, meter, logger, say }
     return new TimelineStream({
-      ...{ request, recorded, lane, meter, clock, logger, say },
+      ...{ request, lane, meter, clock, logger, say },
+      ...(recorded === undefined ? {} : { recorded }),
+      ...(clips === undefined ? {} : { clips }),
+      hasRecordings: () => this.hasRecordings(camera),
+      fail: (end) => this.streamFailed(stream, end),
       line: new StreamLine(stream),
       soundLine: new SoundLine(sound, request.audio),
       onNotRewritten: (reason) => this.deps.notRewritten.note(camera, reason),
@@ -420,15 +436,14 @@ export class MediaSession {
     }
     const { auto: steps } = opening
     const starts = steps === undefined ? {} : { auto: { step: steps.start, why: 'start' } as const }
-    const { recorded: viewer, gate } = this.deps
-    const recorded = viewer !== undefined && gate.mayPlay(request.camera, 'recordings')
+    const recorded = this.hasRecordings(request.camera)
     this.say({ t: 'opened', stream, ...opening.opened, recorded, ...starts })
     // The carrier may break at any message, and then everything is closed by now.
     if (!this.streams.has(stream)) return opening.release()
     const part =
-      viewer === undefined
+      this.deps.recorded === undefined
         ? this.livePart(request, opening, { lane: this.scheduler.openLane(), signal })
-        : this.timelineStream(request, viewer).startLive(request, opening)
+        : this.timelineStream(request).startLive(request, opening)
     this.streams.set(stream, { ...open, media: part.media, cancelDeadline: () => {} })
     part.begin()
   }
@@ -568,11 +583,12 @@ export class MediaSession {
     })
   }
 
-  /** What this connection serves: recordings and talk only where this host has them. */
+  /** What this connection serves: recordings, clips and talk only where this host has them. */
   private get features(): MediaFeature[] {
-    const { recorded, talk } = this.deps
+    const { recorded, clips, talk } = this.deps
     return MEDIA_FEATURES.filter((word) => {
       if (word === 'recorded') return recorded !== undefined
+      if (word === 'clips') return clips !== undefined
       return word === 'talk' ? talk !== undefined : true
     })
   }
@@ -631,6 +647,7 @@ export class MediaSession {
     const talksEnded = this.talks.close(end)
     for (const stream of this.streams.keys()) this.endStream(stream, end, detail ?? null)
     this.deps.recorded?.close()
+    this.deps.clips?.close()
     this.cancelStallCheck?.()
     this.cancelHelloCheck()
     logger.info('media session ended', {

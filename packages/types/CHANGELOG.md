@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A re-point can be judged without what leaves the target first; the forms of a device say what earlier changes left on it and what each thing left may do
 - The preview of a device going back to a container names the addons that could not say what they keep on it
 - The forms of a device say separately what a form that was not taken still waits for
+- Live protocol: the feature word clips, the state that answers goLive on live pictures, and bounds on the clip a page names
 
 ## [0.1.185] - 2026-12-30
 

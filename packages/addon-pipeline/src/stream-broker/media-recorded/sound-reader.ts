@@ -87,6 +87,11 @@ export class SoundReader {
     this.hand({ data, config, epochMs, durationMs })
   }
 
+  /** It is known without a packet that there is none. */
+  none(reason: SilenceReason): void {
+    this.finds(reason)
+  }
+
   close(): void {
     this.isPlaying = false
     this.stop()

@@ -1,12 +1,13 @@
 import {
   type ConnectionPlace,
-  hasPlace,
   type HubConnectionEnd,
+  hasPlace,
   type IScopedLogger,
   type MediaByeReason,
   type MediaReach,
 } from '@dominevo/types'
 import {
+  type ClipViewer,
   type LiveOpener,
   type MediaCarrier,
   type MediaCarrierEvents,
@@ -41,6 +42,8 @@ export interface MediaConnectionsDeps {
   readonly openerFor: (caller: MediaConnectionCaller) => LiveOpener
   /** The recordings, for one connection. Absent: this host reads none. */
   readonly recordedFor?: (caller: MediaConnectionCaller) => RecordedViewer
+  /** The clips that providers keep, for one connection. Absent: none can be reached. */
+  readonly clipsFor?: (caller: MediaConnectionCaller) => ClipViewer
   /** The talk sessions of who is asking. Absent: nobody talks here. */
   readonly talkFor?: (caller: MediaConnectionCaller) => TalkDesk | undefined
 }
@@ -139,7 +142,7 @@ export class MediaConnections {
       connection.session?.close('protocol-error', 'too many messages')
       return true
     }
-    const { logger, settings, openerFor, recordedFor, talkFor } = this.deps
+    const { logger, settings, openerFor, recordedFor, clipsFor, talkFor } = this.deps
     const carrier = carrierOf({
       confirmed: (total) => connection.session?.confirmed(total),
       lost: (detail) => connection.session?.carrierLost(detail),
@@ -158,6 +161,7 @@ export class MediaConnections {
       gate: createReachGate(caller.reach, this.places, caller),
       live: openerFor(caller),
       ...(recordedFor === undefined ? {} : { recorded: recordedFor(caller) }),
+      ...(clipsFor === undefined ? {} : { clips: clipsFor(caller) }),
       ...(talk === undefined ? {} : { talk }),
       logger,
       notRewritten: this.notRewritten,

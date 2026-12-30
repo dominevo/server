@@ -566,9 +566,9 @@ the same limits and the same review.
   then 500 a second, 1 MB waiting for one client whatever it confirmed, 16 MB of pictures
   waiting per stream and 64 MB per connection, and a client that does not
   even answer a ping for a whole period of 30 s is cut.
-- **What it serves.** The camera's stream, or a conversion of it (below), with its sound. Recordings and talk as well (below). There are
-  no clips yet: a start in a clip is refused with `command-unsupported` and `fallback`. A sleeping camera is woken only by
-  `play`; a `glance` of one that is awake is a consumer like any other, as on the JPEG and LL-HLS
+- **What it serves.** The camera's stream, or a conversion of it (below), with its sound. Recordings, clips and talk as well (below).
+  On a hub that lacks one of them its start is refused with `command-unsupported` and `fallback`. A sleeping camera is woken only by
+  `play`, and by the `open` of a clip; a `glance` of one that is awake is a consumer like any other, as on the JPEG and LL-HLS
   planes. A camera that is switched off or removed, on this node or another, ends its streams with
   `ended source-lost`. Each stream counts as a person watching (`ws-live`).
 - **A source on another node is shared with WebRTC** and is let go when nobody uses it
@@ -642,9 +642,11 @@ runs the same actions on both hosts.
   up to that position follow with the flag `burst` (decode, do not show). Nothing of an older run leaves after the word of a new one.
 - **Answers.** A `seek` or a `scrubTo` that is overtaken gets none. A command may carry a number of the page, `cmd`: the `run`,
   `gap`, `ended` or `refused` that answers it repeats it. A `run` that nobody asked for (a better quality, a restart of the camera)
-  has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A command that is refused and not
+  has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A `pause` of what
+  stands still and a `resume` of what runs change nothing. A command that is refused and not
   overtaken gets its `refused`, and the stream goes on; a `scrubTo` that cannot be read gets one per drag, and none once a picture was shown.
-  A `state` is told only when it changes: a `goLive` on pictures that never stopped may have no answer at all. The numbers may come out of order: a
+  A `state` is told only when it changes, but a `goLive` with a `cmd` while live pictures are shown is answered
+  each time with the `state` that is true now, which repeats the `cmd`; there is no new `run`, and the pictures go on. The numbers may come out of order: a
   `resume` or a `setRate` that waited for the picture of a later `seek` brings its `run` after it, and when that fails it is refused as `setRate`.
   On the way back to live `setProfile` is refused with `command-unsupported`. No footage within two minutes: `gap`, with where it goes on. At the end, after its last picture, `ended recording-end`; the stream
   stays, and `seek` or `goLive` go on with it until the page sends `close`.
@@ -663,6 +665,60 @@ runs the same actions on both hosts.
   fragment a stream is at. Each has 2 MB beside it for the other qualities; nothing is read ahead while the median read takes over 600 ms.
 - Log: `media stream shows a recording`, `media stream: a recording is refused`, `media stream: nothing was recorded there`, each with
   the command, the reason, the bytes and the time since the command.
+
+**Clips on the live protocol** (`stream-broker/media-clips/`, `media-session/clip-source.ts`,
+[D1330](../decisions/adr-1330-a-clip-on-the-live-protocol-asks-its-provider-for-opus-and-the-hub-makes-aac-of-it-only-while-somebody-listens.md)).
+A clip is what a provider keeps, on the camera or on a home hub (`videoclips`). It comes the way the WebRTC view gets it
+([below](#clip-playback-two-paths-behind-one-pointer)): the same dial, demuxer and feeder, so a camera of another node
+needs nothing more. No live stream is touched, and nothing is converted.
+
+The contract for a page:
+
+1. `welcome.features` says `clips` when the hub has them. Without the word do not ask: play the clip as before.
+2. `open` with `start: { kind: 'clip', clipId, provider, offsetMs }`. `clipId` and `provider` are those of the `videoclips` list;
+   `camera` is the camera of that clip. `offsetMs` counts from the first picture. `profile: 'auto'` is the provider's own
+   choice; `high`, `mid` and `low` are a wish, and `opened.served` says what came (`null`: the provider does not say).
+3. **The `open` is a person's own act, and it wakes a sleeping camera.** Never open a clip again by yourself, not
+   even after a lost connection; ask with a press.
+4. While it opens: `state loading`. Then `opened`, `clipInfo`, a `run` with `source: 'clip'` and the pictures. It can take 45 s
+   (the camera wakes, looks for the file, sends the first bytes); after that `refused source-unavailable`.
+5. **Every position is in ms from the first picture**, in `run.atMs` too: `atMs + (time - ptsBase) * rate`.
+6. `clipInfo { durationMs, audio, audioReason, incomplete }` comes again each time more is known. `durationMs` is `null` until the
+   last byte is here: draw no length before it, and no zero. `incomplete` says that the provider sent less than the clip has.
+7. After the last picture `ended clip-end`; the stream stays until `close`. `ended source-lost` is not the end of the clip: the
+   provider stopped in the middle, and the stream is over. `ended failed`: a picture came that the device cannot play.
+
+What a command does depends on where the clip comes from, and what it cannot do is refused with `command-unsupported` and its
+`cmd`, and changes nothing. A page offers everything, and takes a refusal as "not with this clip".
+
+| Command | A clip that is streamed (cameras) | A clip that is one file (home hub) |
+| --- | --- | --- |
+| `pause`, `resume`, `setRate` | yes; a `resume` and a new speed are a new `run` | yes |
+| `seek`, `scrubCommit` | forward anywhere; back about 3 s behind the newest picture sent | anywhere |
+| `step` | forward | both ways |
+| `scrubStart`, `scrubTo` | refused | yes, as in a recording |
+| `setAudio` | yes | yes |
+| `setProfile`, `warm` | refused | refused |
+| `goLive` | yes; the clip is let go with the first live picture | the same |
+| after `ended clip-end` | `goLive` and `close` only; to play it again, `open` it again | all of the above |
+
+- A `seek` forward may wait for the camera (`state loading`), one behind the end shows the last picture and ends. A new `run` begins at the keyframe
+  before the position, with `burst` up to it. A speed over what the camera delivers stands still now and then.
+- After `goLive` the clip is gone: a `seek` is then one in the recordings, and refused on a hub without them.
+- While the clip is not open yet, `seek`, `pause`, `resume`, `setRate` and `setAudio` are kept and done then; the others are refused.
+- **Refused at the `open`**, always with `fallback: false`: `not-found` (no such clip, a clip of another camera, or a camera this person may not
+  see the clips of: the same answer), `battery-asleep` and `battery-unavailable` (it did not wake), `codec-unsupported` and
+  `codec-unasked` with the `codec` (before a byte of picture is sent; ask the device, and open again), `busy`, `source-unavailable`. A provider knows the
+  clips it has listed: list the day before a clip of it is opened from a link.
+- **Sound** is AAC, as everywhere here, at normal speed only. `clipInfo.audio` says whether there is any, before somebody asks. It is
+  one encoder of this stream, which runs only while the clip plays and somebody listens; the AAC of a file leaves as it is.
+- **What it costs** (`media-clips/limits.ts`): 2 clips open per connection, 4 per person, 8 per hub, then `busy`. At most 64 MB wait for
+  one clip; over that the provider's socket is paused, and goes on at half. A provider that is paused for longer than it
+  allows cuts the stream, which is `ended source-lost`: a long clip that stands still for minutes can end that way.
+- **The right to the clips** is asked with the `open` and for every command. Withdrawn, the stream ends. Every end frees the
+  dial, the file, the encoder and the place, also while the provider has not answered yet.
+- Log: `media stream shows a clip` and `media stream: a clip is refused`, once per stream, with the provider, the clip id
+  and the time since the `open`; never the address of the clip. The feeder's own lines (`clip-stream:…`) carry `connectionId`.
 
 **Sound on the live protocol** (`stream-broker/camera-sound/`, `media-session/stream-sound.ts`). Always
 AAC, the same on both transports; `welcome.features` has the word `sound`.

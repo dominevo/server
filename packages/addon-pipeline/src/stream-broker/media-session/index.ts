@@ -5,6 +5,14 @@
  */
 
 export type { MediaCarrier, MediaCarrierEvents, MediaCarrierKind } from './carrier.js'
+export type {
+  ClipEvents,
+  ClipInfo,
+  ClipPlayer,
+  ClipPlayInput,
+  ClipStart,
+  ClipViewer,
+} from './clip-source.js'
 export { heard } from './device-answers.js'
 export { PIECE_BYTES } from './limits.js'
 export type {
@@ -24,8 +32,8 @@ export type {
   StepOpening,
   StepRefusal,
 } from './live-source.js'
-export { numbered } from './media-stream.js'
 export { MediaSession, type MediaSessionDeps } from './media-session.js'
+export { numbered } from './media-stream.js'
 export { NotRewrittenLog } from './not-rewritten-log.js'
 export type {
   RecordedAsk,
@@ -37,5 +45,5 @@ export type {
   RecordedUnit,
   RecordedViewer,
 } from './recorded-source.js'
-export type { TalkDesk, TalkEndWord, TalkVoice } from './stream-talks.js'
 export { reachKindOfStart, type StreamEntry, type StreamGate } from './stream-gate.js'
+export type { TalkDesk, TalkEndWord, TalkVoice } from './stream-talks.js'

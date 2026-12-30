@@ -1,84 +1,61 @@
-import type { ConfigUISchema, ProviderRegistration } from '@dominevo/types'
-import { clientLogTags, createClientLogIngest, entryDeviceId } from './client-log-ingest'
-import { type BrokerFfmpegWiring, wireBrokerFfmpeg } from './stream-broker/ffmpeg-reresolve.js'
+import type { CamProfile, ConfigUISchema, ProviderRegistration } from '@dominevo/types'
 import {
-  BaseAddon,
-  EventCategory,
-  createEvent,
-  streamBrokerCapability,
-  cameraStreamsCapability,
-  webrtcSessionCapability,
-  errMsg,
-  IntercomStatusSchema,
-  bareAddonId,
-  memoizePinnedFfmpeg,
   addonWidgetsSourceCapability,
+  armRemovalReconcile,
+  BaseAddon,
+  bareAddonId,
+  cameraStreamsCapability,
+  createEvent,
   createLogChannelsProvider,
+  type DurableState,
+  deviceRemovalHookCapability,
+  EventCategory,
+  errMsg,
+  hasIntercomBinding,
+  type IAddonWidgetsSourceProvider,
+  type IDeviceRemovalHookProvider,
+  IntercomStatusSchema,
+  type IScopedLogger,
+  type LogChannelsProviderHandle,
   loadContributionCapability,
   logChannelsCapability,
-  type IAddonWidgetsSourceProvider,
-  type IScopedLogger,
-  type DurableState,
-  type IDeviceRemovalHookProvider,
-  armRemovalReconcile,
-  hasIntercomBinding,
-  deviceRemovalHookCapability,
-  type LogChannelsProviderHandle,
+  memoizePinnedFfmpeg,
+  streamBrokerCapability,
+  webrtcSessionCapability,
 } from '@dominevo/types'
+import { ChildCostRegistry } from '@dominevo/types/node'
+import {
+  type BrokerDeviceSettings,
+  type DeviceKeyMirror,
+  flattenByDevice,
+  groupByDevice,
+  mergeRtspTokens,
+  type ProbeSnapshotsOfDevice,
+  type ProfileAssignment,
+  probeSnapshotsMirror,
+  profileMapMirror,
+  type RtspTokensOfDevice,
+  rtspTokensMirror,
+} from './broker-device-state.js'
+import { startBrokerMemReport } from './broker-mem-report.js'
+import { clientLogTags, createClientLogIngest, entryDeviceId } from './client-log-ingest'
+import {
+  type DeviceRemovalDeps,
+  retractRemovedDevice,
+  subscribeDeviceRemoval,
+} from './device-removal.js'
+import { createBrokerRemovalHook } from './device-removal-hook.js'
+import { CameraStreamsProvider, WebrtcSessionProvider } from './device-scoped-providers'
+import { EventLoopStallMonitor } from './event-loop-stall-monitor'
+import { serveWatchLive } from './jpeg-live/serve-watch-live.js'
+import type { WatchLiveSessions } from './jpeg-live/watch-live-sessions.js'
+import { type LiveHlsServed, serveLiveHls } from './live-hls/serve-live-hls.js'
 // The declarations RUN on first evaluation of that module; importing the list
 // by VALUE is what pins it to one instance. A bare side-effect import let the
 // bundler emit it twice — see the note on `STREAM_BROKER_LOG_CHANNELS`.
 import { STREAM_BROKER_LOG_CHANNELS } from './log-channels.js'
-import { streamBrokerWidgets } from './widget-catalog.js'
-import { type ProbedSnapshotMap } from './stream-broker/probed-summary.js'
 import {
-  flattenByDevice,
-  groupByDevice,
-  mergeRtspTokens,
-  probeSnapshotsMirror,
-  profileMapMirror,
-  rtspTokensMirror,
-  type BrokerDeviceSettings,
-  type DeviceKeyMirror,
-  type ProbeSnapshotsOfDevice,
-  type ProfileAssignment,
-  type RtspTokensOfDevice,
-} from './broker-device-state.js'
-import { hwAccelOptionLabel } from './stream-broker/stream-broker-manager'
-import {
-  StreamBrokerManager,
-  type ProfileMapPersister,
-  type DeviceOverride,
-  DeviceOverridesMapSchema,
-  type DeviceOverridesMap,
-  RtspEnabledSchema,
-  type RtspEnabledBlob,
-} from './stream-broker/stream-broker-manager'
-import { JOIN_BURST_MAX_SPAN_LIMIT_MS, JOIN_BURST_MIN_SPAN_MS } from './rtsp/join-burst-bound.js'
-import { DEFAULT_PREBUFFER_SEC, PREBUFFER_MAX_SEC, PREBUFFER_MIN_SEC } from './prebuffer.js'
-import { DEFAULT_PRIME_BURST_BOUND } from './rtsp/rtsp-restreamer.js'
-import { CameraStreamsProvider, WebrtcSessionProvider } from './device-scoped-providers'
-import { BrokerWebrtcServer } from './webrtc/broker-webrtc-server'
-import { clipDialCapInput, clipReadCapInput } from './recorded/clip-cap-input.js'
-import { dialAnswerFromError } from './recorded/clip-stream-dial-answer.js'
-import { startBrokerMemReport } from './broker-mem-report.js'
-import { EventLoopStallMonitor } from './event-loop-stall-monitor'
-import {
-  retractRemovedDevice,
-  subscribeDeviceRemoval,
-  type DeviceRemovalDeps,
-} from './device-removal.js'
-import { createBrokerRemovalHook } from './device-removal-hook.js'
-import { TokenRecovery } from './rtsp-token-recovery.js'
-import type { FfmpegHwAccelSetting } from './stream-broker/ffmpeg-invocation'
-import { FFMPEG_HW_ACCEL_SETTINGS } from './stream-broker/ffmpeg-invocation'
-import type { CamProfile } from '@dominevo/types'
-import { talkLeaseConsumers } from './talk/talk-consumers.js'
-import { TalkLeases } from './talk/talk-lease.js'
-import { serveTalk } from './talk/serve-talk.js'
-import type { TalkSessions } from './talk/talk-sessions.js'
-import { serveWatchLive } from './jpeg-live/serve-watch-live.js'
-import {
+  type MediaClips,
   type MediaRecordings,
   type MediaSocketServed,
   serveMediaSocket,
@@ -89,9 +66,31 @@ import {
   mediaSocketFields,
   mediaSocketSettingsOf,
 } from './media-socket/settings.js'
-import { type LiveHlsServed, serveLiveHls } from './live-hls/serve-live-hls.js'
-import type { WatchLiveSessions } from './jpeg-live/watch-live-sessions.js'
-import { ChildCostRegistry } from '@dominevo/types/node'
+import { DEFAULT_PREBUFFER_SEC, PREBUFFER_MAX_SEC, PREBUFFER_MIN_SEC } from './prebuffer.js'
+import { createClipAccess } from './recorded/clip-access.js'
+import { JOIN_BURST_MAX_SPAN_LIMIT_MS, JOIN_BURST_MIN_SPAN_MS } from './rtsp/join-burst-bound.js'
+import { DEFAULT_PRIME_BURST_BOUND } from './rtsp/rtsp-restreamer.js'
+import { TokenRecovery } from './rtsp-token-recovery.js'
+import type { FfmpegHwAccelSetting } from './stream-broker/ffmpeg-invocation'
+import { FFMPEG_HW_ACCEL_SETTINGS } from './stream-broker/ffmpeg-invocation'
+import { type BrokerFfmpegWiring, wireBrokerFfmpeg } from './stream-broker/ffmpeg-reresolve.js'
+import { type ProbedSnapshotMap } from './stream-broker/probed-summary.js'
+import {
+  type DeviceOverride,
+  type DeviceOverridesMap,
+  DeviceOverridesMapSchema,
+  hwAccelOptionLabel,
+  type ProfileMapPersister,
+  type RtspEnabledBlob,
+  RtspEnabledSchema,
+  StreamBrokerManager,
+} from './stream-broker/stream-broker-manager'
+import { serveTalk } from './talk/serve-talk.js'
+import { talkLeaseConsumers } from './talk/talk-consumers.js'
+import { TalkLeases } from './talk/talk-lease.js'
+import type { TalkSessions } from './talk/talk-sessions.js'
+import { BrokerWebrtcServer } from './webrtc/broker-webrtc-server'
+import { streamBrokerWidgets } from './widget-catalog.js'
 
 /** Seams `hydratePersistedRtspState` needs (durable handles + broker sinks). */
 export interface PersistedRtspStateDeps {
@@ -708,6 +707,14 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       }
     }
     const intercomApi = this.ctx.api.intercom
+    // One way to the clips of every provider, for both hosts that play them.
+    const clips: MediaClips = {
+      access: createClipAccess({
+        readBytes: (args) => this.ctx.api.videoclips.readClipBytes.query(args),
+        dial: (args) => this.ctx.api.videoclips.dialClipStream.query(args),
+      }),
+      ffmpegPath: () => recordings.ffmpegPath(),
+    }
     // One way to the recordings for both hosts of the timeline: the WebRTC view and the media plane.
     const recordings: MediaRecordings = {
       access: {
@@ -875,63 +882,9 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       // each session gets a TimelineSession; the feeder locates + reads segments here.
       locateRecordedSegment: recordings.access.locate,
       readRecordedSegmentBytes: recordings.access.readBytes,
-      // CLIP playback over the SAME WebRTC session (D575): one bounded,
-      // by-handle fetch of a whole compressed file, then every frame is
-      // decoded in this process (D9/D18). `videoclips.readClipBytes` is an
-      // OPTIONAL cap method — a provider that does not implement it throws,
-      // and the clip source turns that into a named refusal the operator sees
-      // rather than a frozen frame.
-      readClipBytes: async (args) => {
-        // `provider` is NAMED, always. This broker lives in the same addon as the
-        // RECORDER's videoclips provider, and with no provider named the
-        // in-process resolution handed the read to that sibling — which
-        // implements the method only to explain that an analytics visit has
-        // no file behind it. Every onboard clip died on that sentence
-        // (3628, 2026-09-21): a flash of video, then nothing.
-        // `provider` is the WHOLE pin, and it is now honoured on both paths:
-        // the hub's mount (`pinnedProvider`) and — since D593 — the Moleculer
-        // transport this call really travels on (`narrowToPinnedProvider`).
-        //
-        // A second field here was tried and was never read. This call leaves
-        // the runner over Moleculer, which used to take `candidates[0]` of
-        // every service exposing `videoclips.readClipBytes`: the recorder
-        // ("an analytics visit has no file behind it"), then export-hap
-        // ("was not minted by the HomeKit source") after a redeploy in a
-        // different order — the same clip, two different wrong answers, with
-        // the provider named twice over and nothing reading either field
-        // (measured 2026-09-22). A pin belongs where the dispatch happens.
-        //
-        // `wake` rides along only when the viewer's `playClip` set it — the
-        // operator path; `clipReadCapInput` is the one composition.
-        const res = await this.ctx.api.videoclips.readClipBytes.query(clipReadCapInput(args))
-        return new Uint8Array(Buffer.from(res.base64, 'base64'))
-      },
-      // The clip STREAM's dial (D597): one cap call for a one-shot URL on the
-      // provider's own loopback listener, then the broker dials it directly
-      // — the restream precedent (`getStreamWithCodec`), one addon over. The
-      // pin is the same pin `readClipBytes` learned to carry. A thrown error
-      // is CLASSIFIED, never rethrown: a provider that predates the method
-      // is `unavailable`, a clip-vocabulary refusal keeps its code.
-      dialClipStream: async (args) => {
-        try {
-          // The session's negotiated audio codec (D600) is always sent, `none`
-          // included: the mux is spawned once, before the first byte, so the
-          // ask cannot arrive later — and a provider older than the field
-          // ignores it and serves the video-only stream it always did. `wake`
-          // is the viewer's, from its `playClip`, and absent otherwise.
-          const dial = await this.ctx.api.videoclips.dialClipStream.query(clipDialCapInput(args))
-          return {
-            kind: 'dialed',
-            url: dial.url,
-            expiresAtMs: dial.expiresAtMs,
-            ...(typeof dial.served === 'string' ? { served: dial.served } : {}),
-            ...(typeof dial.servedAudio === 'string' ? { servedAudio: dial.servedAudio } : {}),
-            ...(typeof dial.audioReason === 'string' ? { audioReason: dial.audioReason } : {}),
-          }
-        } catch (err) {
-          return dialAnswerFromError(err)
-        }
-      },
+      // CLIP playback over the SAME WebRTC session: the file (D575) and the stream (D597).
+      readClipBytes: clips.access.readBytes,
+      dialClipStream: clips.access.dial,
       readRecordedGopBytes: recordings.access.readGop,
       resolveFfmpegPath: recordings.ffmpegPath,
     })
@@ -1066,6 +1019,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       manager: this.brokerManager,
       settings: () => mediaSocketSettingsOf(this.config),
       recordings,
+      clips,
       talk: { sessions: () => this.watchTalk, hasIntercom },
     })
 

@@ -39,6 +39,9 @@ export const RECORDED_AHEAD_MAX_MS = 2_000
 /** A recording that did not open by then is not waited for: a disk may have to start. */
 export const RECORDED_OPENING_MAX_MS = 30_000
 
+/** The same for a clip: its camera may have to wake up, look for the file and send the first bytes. */
+export const CLIP_OPENING_MAX_MS = 45_000
+
 /** What one stream may have waiting, the burst of its attach included. */
 export const STREAM_WAITING_MAX_BYTES = 16 * 1024 * 1024
 

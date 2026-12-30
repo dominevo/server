@@ -1,28 +1,23 @@
-import type { CamProfile, IScopedLogger } from '@dominevo/types'
+import type { CamProfile } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
 import { type AudioChildSpawn, spawnEncoderChild } from '../aac/aac-encoder-child.js'
 import type { RecordedPlayer, RecordedPlayInput, RecordedViewer } from '../media-session/index.js'
 import { LineBudget } from '../media-session/line-budget.js'
 import { systemClock } from '../media-session/session-clock.js'
-import type { MediaLiveSources } from '../media-socket/live-sources.js'
 import { createRecordedReading, type RecordedAccess } from '../recorded/recorded-reading.js'
 import { soundOfFragment } from '../recorded/segment-sound.js'
+import { type CameraQualitiesDeps, cameraQualities } from './camera-qualities.js'
 import type { MemoryWindow, MemoryWindows } from './memory-windows.js'
 import { type ReadLane, ReadTurns } from './read-turns.js'
 import { TimelinePlayer } from './recorded-player.js'
 
-export interface RecordedViewerDeps {
+export interface RecordedViewerDeps extends CameraQualitiesDeps {
   readonly access: RecordedAccess
-  /** Only the list of qualities: it opens nothing. */
-  readonly sources: Pick<MediaLiveSources, 'slots'>
   /** Shared by every connection of the hub. */
   readonly windows: MemoryWindows
   readonly ffmpegPath: () => string | null
   /** Starts the encoder of the sound. Absent: a child process. */
   readonly spawn?: AudioChildSpawn
-  readonly logger: IScopedLogger
-  /** On the lines of the reader: which connection it reads for. */
-  readonly connectionId: string
   /** Who watches: what they keep in memory is counted over all their connections. */
   readonly person: string
 }
@@ -48,19 +43,8 @@ export class ConnectionRecordings implements RecordedViewer {
     this.failureLog = new LineBudget(deps.logger, systemClock)
   }
 
-  async profiles(deviceId: number): Promise<readonly CamProfile[]> {
-    try {
-      const slots = await this.deps.sources.slots(deviceId)
-      return slots
-        .filter(({ sourceCamStreamId }) => sourceCamStreamId !== null)
-        .map(({ profile }) => profile)
-    } catch (err) {
-      this.deps.logger.warn('media stream: the qualities of the camera are not known', {
-        tags: { deviceId },
-        meta: { connectionId: this.deps.connectionId, error: errMsg(err) },
-      })
-      return []
-    }
+  profiles(deviceId: number): Promise<readonly CamProfile[]> {
+    return cameraQualities(this.deps, deviceId)
   }
 
   play(input: RecordedPlayInput): RecordedPlayer {

@@ -25,6 +25,8 @@ export interface RecordedPicturesContext {
   readonly meter: LinkMeter
   readonly logger: SessionLog
   readonly say: (message: HubMessage) => void
+  /** Asked when a run begins. */
+  readonly source: () => 'recorded' | 'clip'
   readonly onNotRewritten: (reason: string) => void
   /** The pictures of this position are with the page, or were given up. */
   readonly settled: (seq: number) => void
@@ -171,6 +173,11 @@ export class RecordedPictures {
     return this.kbps
   }
 
+  /** Nothing was ever given to it. */
+  get isUntouched(): boolean {
+    return this.units === null
+  }
+
   close(): Readonly<Record<string, unknown>> {
     this.drop()
     this.closed = true
@@ -249,7 +256,7 @@ export class RecordedPictures {
       t: 'run',
       stream,
       run: number,
-      source: 'recorded',
+      source: this.context.source(),
       atMs,
       rate,
       ptsBase,

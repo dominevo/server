@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 import { specLogger } from '../../../__tests__/fixtures/gop-stream.js'
 import type { GopAttachHandlers } from '../../../stream-broker/gop-attach/gop-attachment.js'
 import { codecStringOf } from '../../codec-string.js'
+import type { ClipViewer } from '../../clip-source.js'
 import type { LiveOpener, LiveOpening } from '../../live-source.js'
 import { MediaSession } from '../../media-session.js'
 import { NotRewrittenLog } from '../../not-rewritten-log.js'
@@ -80,6 +81,7 @@ export class SessionRig {
       readonly opener?: LiveOpener
       readonly gate?: StreamGate
       readonly recorded?: (logger: IScopedLogger) => RecordedViewer
+      readonly clips?: (logger: IScopedLogger) => ClipViewer
       readonly talk?: TalkDesk
       readonly runs?: boolean
       /** `false`: the page did not introduce itself. */
@@ -108,6 +110,7 @@ export class SessionRig {
       gate: options.gate ?? OPEN_GATE,
       live: opener,
       ...(options.recorded === undefined ? {} : { recorded: options.recorded(this.logger) }),
+      ...(options.clips === undefined ? {} : { clips: options.clips(this.logger) }),
       ...(options.talk === undefined ? {} : { talk: options.talk }),
       logger: this.logger,
       notRewritten: new NotRewrittenLog(this.logger),

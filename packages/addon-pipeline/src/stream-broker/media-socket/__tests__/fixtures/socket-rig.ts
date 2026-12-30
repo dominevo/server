@@ -41,6 +41,7 @@ import { WEBRTC_FALLBACK_PROFILE } from '../../../webrtc/webrtc-fallback-profile
 import { MEDIA_SOCKET_DEFAULTS, type MediaSocketSettings } from '../../limits.js'
 import type { MediaLiveSources } from '../../live-sources.js'
 import {
+  type MediaClips,
   type MediaRecordings,
   type MediaSocketServed,
   serveMediaSocket,
@@ -219,6 +220,7 @@ export class SocketRig {
     readonly carrier: MediaCarrierKind = 'web-socket',
     readonly recordings?: MediaRecordings,
     readonly talk?: TalkForStreams,
+    readonly clips?: MediaClips,
   ) {
     this.sources = {
       slots: vi.fn<MediaLiveSources['slots']>(async (deviceId) => [
@@ -268,6 +270,7 @@ export class SocketRig {
       },
       settings: () => this.settings,
       ...(this.recordings === undefined ? {} : { recordings: this.recordings }),
+      ...(this.clips === undefined ? {} : { clips: this.clips }),
       ...(this.talk === undefined ? {} : { talk: this.talk }),
       channel: { werift: () => this.werift(), addresses: () => this.addresses() },
     })

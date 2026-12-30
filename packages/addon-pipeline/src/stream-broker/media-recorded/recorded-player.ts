@@ -17,8 +17,8 @@ import {
   type ScrubTierMiss,
 } from '../recorded/recorded-feeder.js'
 import type { RecordedAccess, RecordedReading } from '../recorded/recorded-reading.js'
-import { readFragmentSound } from '../recorded/segment-sound.js'
 import type { ScrubFragmentCache } from '../recorded/scrub-fragment-cache.js'
+import { readFragmentSound } from '../recorded/segment-sound.js'
 import { TimelineSession } from '../recorded/timeline-session.js'
 import { Climb, type Warmed } from './climb.js'
 import { PositionPace } from './position-pace.js'
@@ -44,6 +44,8 @@ export interface PlayerReading {
   readonly release: () => void
   /** `false`: the disk is slow, and nothing is read that nobody waits for. */
   readonly isFast: () => boolean
+  /** What its own lines call it. Absent: a recording. */
+  readonly noun?: 'recording' | 'clip'
   /** The lines of the reader itself, within their own budget. */
   readonly onLog: (message: string, data: Record<string, unknown>) => void
 }
@@ -861,7 +863,7 @@ export class TimelinePlayer implements RecordedPlayer {
     attempt.isDone = true
     if (attempt.command === 'setRate') return
     this.opened += 1
-    this.log('media stream shows a recording', attempt.command, {
+    this.log(`media stream shows a ${this.noun}`, attempt.command, {
       atMs: this.positionMs === null ? null : Math.round(this.positionMs),
       profile: reader?.profile ?? null,
     })
@@ -873,7 +875,7 @@ export class TimelinePlayer implements RecordedPlayer {
     detail: string,
   ): void {
     this.refusals += 1
-    this.log('media stream: a recording is refused', command, {
+    this.log(`media stream: a ${this.noun} is refused`, command, {
       reason,
       codec: codec ?? null,
       detail,
@@ -894,6 +896,10 @@ export class TimelinePlayer implements RecordedPlayer {
   private logGap(atMs: number, nextAtMs: number | null, command: RecordedAsk | null): void {
     const reason = 'no footage within two minutes'
     this.log('media stream: nothing was recorded there', command, { atMs, nextAtMs, reason })
+  }
+
+  private get noun(): string {
+    return this.from.noun ?? 'recording'
   }
 
   /** Every line says what it cost since the command: the time, and what was read. */

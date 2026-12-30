@@ -63,7 +63,7 @@ describe('a pause', () => {
   })
 
   it('takes nothing of the link, and neither does the end of what there is', async () => {
-    const started = vi.spyOn(TimelineStream.prototype, 'startRecorded')
+    const started = vi.spyOn(TimelineStream.prototype, 'startStored')
     const until = AT + 8_000
     const rig = new RecordedRig([{ profile: 'low', from: T0, to: until }])
     rig.openAt(AT)

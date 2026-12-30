@@ -15,6 +15,19 @@ import {
 } from './message-fields.js'
 import { type MediaTextResult, decodeMediaText } from './message-text.js'
 
+/** An id of the provider's own making: any text, without what no id has. */
+const ClipIdSchema = z
+  .string()
+  .min(1)
+  .max(1024)
+  .regex(/^\P{C}+$/u)
+/** The id of an addon. */
+const ClipProviderSchema = z
+  .string()
+  .min(1)
+  .max(256)
+  .regex(/^[A-Za-z0-9@/._-]+$/)
+
 /** Where a stream starts. One that starts in a recording or a clip never touches the live camera. */
 export const MediaStartSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -25,9 +38,9 @@ export const MediaStartSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('recorded'), atMs: MediaPositionSchema }),
   z.object({
     kind: z.literal('clip'),
-    clipId: z.string().min(1).max(1024),
+    clipId: ClipIdSchema,
     /** Which provider holds the file. */
-    provider: z.string().min(1).max(256),
+    provider: ClipProviderSchema,
     /** From the first picture of the clip. Required: a missing position is not zero. */
     offsetMs: MediaDurationSchema,
   }),

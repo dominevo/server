@@ -22,8 +22,8 @@ import { PictureClock } from './picture-clock.js'
 import { PictureLedger } from './picture-ledger.js'
 import type { OutgoingPicture, StreamLane } from './scheduler.js'
 import type { SessionClock } from './session-clock.js'
-import { StandStill, type StandStillReason } from './stand-still.js'
 import { SoundLine } from './sound-line.js'
+import { StandStill, type StandStillReason } from './stand-still.js'
 import { StreamLine } from './stream-line.js'
 import { StreamSound } from './stream-sound.js'
 import type { PlacedPicture } from './stream-timeline.js'
@@ -155,6 +155,10 @@ export class LiveStream implements MediaStream {
         ? null
         : new StreamSound({ clock, sound, pictures: this.pictures, line: this.soundLine })
     this.delivery = new DeliveryRecord((at) => context.meter.hasArrived(at), this.openedAt)
+  }
+
+  get liveState(): 'loading' | 'live' {
+    return this.run === 0 || this.standStill.on ? 'loading' : 'live'
   }
 
   attach(attach: (handlers: GopAttachHandlers) => GopAttachHandle): void {
