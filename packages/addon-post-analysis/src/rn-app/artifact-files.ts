@@ -1,10 +1,10 @@
 /**
  * artifact-files — a file of the artifact library as the notification detail reads it: the wire shape of
- * `nc.getArtifact`, the per-id confirmation (found, absent, or failed — never thrown) and where a thumbnail of the
+ * `nc.getArtifact`, the per-id confirmation (found, absent, still being made, or failed — never thrown) and where a thumbnail of the
  * file is fetched from. Pure; the hooks are `use-artifact-checks`.
  */
 import { z } from 'zod'
-import { siblingArtifactPath } from './nc-artifact-thumb.js'
+import { NcArtifactMakingSchema, siblingArtifactPath } from './nc-artifact-thumb.js'
 
 export const NcActivityFileSchema = z.object({
   id: z.string().min(1),
@@ -29,28 +29,38 @@ export type ActivityFile = z.infer<typeof NcActivityFileSchema>
  * unverified, never gone.
  */
 export type ArtifactCheck =
-  | { readonly state: 'found'; readonly file: ActivityFile }
+  /** `late`: it came while the person was looking (`artifact-making`). */
+  | { readonly state: 'found'; readonly file: ActivityFile; readonly late?: true }
   | { readonly state: 'absent' }
+  /** The hub is still making it; it is asked for again. */
+  | { readonly state: 'making' }
   | { readonly state: 'failed' }
+
+/** What ONE read answered: `making` comes with the moment after which the hub no longer says it. */
+export type ArtifactAnswer =
+  | Exclude<ArtifactCheck, { readonly state: 'making' }>
+  | { readonly state: 'making'; readonly giveUpAtMs: number }
 
 export type ArtifactChecks = ReadonlyMap<string, ArtifactCheck>
 
 export const NcActivityArtifactAnswerSchema = z.object({
   artifact: NcActivityFileSchema.nullable(),
+  making: NcArtifactMakingSchema,
 })
 
 export type ActionCall = (input: Readonly<Record<string, unknown>>) => Promise<unknown>
 
-/** One per-id read: found, absent, or failed (never thrown). */
+/** One per-id read: found, absent, still being made, or failed (never thrown). */
 export async function confirmArtifact(
   call: ActionCall,
   artifactId: string,
-): Promise<ArtifactCheck> {
+): Promise<ArtifactAnswer> {
   try {
     const answer = NcActivityArtifactAnswerSchema.parse(await call({ artifactId }))
-    return answer.artifact === null
+    if (answer.artifact !== null) return { state: 'found', file: answer.artifact }
+    return answer.making === undefined
       ? { state: 'absent' }
-      : { state: 'found', file: answer.artifact }
+      : { state: 'making', giveUpAtMs: answer.making.giveUpAtMs }
   } catch {
     return { state: 'failed' }
   }

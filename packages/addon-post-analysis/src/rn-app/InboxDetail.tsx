@@ -20,9 +20,12 @@ import {
 import { z } from 'zod'
 import { ActionSheet, ErrorState, SheetIconButton } from './kit24.js'
 import { Block, BlockSkeleton, CardRow } from './NcUi.js'
+import { MakingFiles } from './MakingFiles.js'
 import { SheetFrame } from './SheetFrame.js'
 import { useInboxEntryByRef } from './inbox-api.js'
+import { makingAttachments } from './inbox-attachments.js'
 import {
+  galleryLoadOf,
   inboxGalleryItems,
   mediaArtifactIds,
   fileOfGalleryId,
@@ -367,12 +370,14 @@ function EntryGallery({
     },
     missingReason: (reason) => t(`app.activity.gallery.reason.${reason}`),
   }
+  const items = inboxGalleryItems(entry, checks, fmt)
+  const making = makingAttachments(entry, checks)
   return (
     <View style={styles.gallery}>
       <KitMediaGallery
         testID="nc-inbox-gallery"
-        items={inboxGalleryItems(entry, checks, fmt)}
-        load="ready"
+        items={items}
+        load={galleryLoadOf(items, making)}
         canDelete={canDeleteFiles({ fileOnly: false }, isAdmin)}
         onShare={async (item) => {
           const file = fileOfGalleryId(checks, item.id)
@@ -418,6 +423,7 @@ function EntryGallery({
         onRetry={retry}
         onStartLive={() => undefined}
       />
+      <MakingFiles files={making} />
     </View>
   )
 }

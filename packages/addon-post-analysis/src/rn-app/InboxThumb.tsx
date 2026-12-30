@@ -1,6 +1,7 @@
 /**
  * InboxThumb — the first picture of an entry, at the size its view gives it (planning#1600): the artifact's own
- * bytes, or its video's poster; a mark when it is gone.
+ * bytes, or its video's poster; a mark when it is gone, the mark of a picture while the hub is still making it (a row
+ * reads once: only the open entry asks again).
  */
 import React, { useState } from 'react'
 import { Image, StyleSheet, View, type ViewStyle } from 'react-native'
@@ -8,6 +9,7 @@ import { Icon, useAuthHeaders, useCapClient, useHubUrl, useKitTheme } from '@dom
 import { artifactIdOf } from './inbox-gallery.js'
 import { callNcAction, useNcRead } from './nc-api.js'
 import { artifactThumbPath, NcGetArtifactAnswerSchema } from './nc-artifact-thumb.js'
+import { ATTACHMENT_ICONS } from './inbox-attachments.js'
 import { ICON } from './nc-tokens.js'
 import { useNcT } from './use-nc-t.js'
 
@@ -30,13 +32,23 @@ export function InboxThumb({
   )
   const path = artifactThumbPath(artifact.data?.artifact ?? null)
   if (path === null || broken) {
-    const gone = broken || artifact.data?.artifact === null
+    const making = !broken && artifact.data?.making !== undefined
+    const gone = broken || (artifact.data?.artifact === null && !making)
+    const reason = gone ? 'gone' : making ? 'making' : null
     return (
       <View
         style={[style, styles.empty, { backgroundColor: colors.surfaceHover }]}
-        {...(gone ? { accessibilityLabel: t('app.activity.gallery.reason.gone') } : {})}
+        {...(reason === null
+          ? {}
+          : { accessibilityLabel: t(`app.activity.gallery.reason.${reason}`) })}
       >
-        {gone ? <Icon name="file-x" size={ICON.md} color={colors.foregroundSubtle} /> : null}
+        {reason === null ? null : (
+          <Icon
+            name={gone ? 'file-x' : ATTACHMENT_ICONS.still}
+            size={ICON.md}
+            color={colors.foregroundSubtle}
+          />
+        )}
       </View>
     )
   }

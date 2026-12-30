@@ -22,6 +22,15 @@ describe('artifactThumbPath', () => {
     expect(artifactThumbPath(null)).toBeNull()
     expect(NcGetArtifactAnswerSchema.parse({ artifact: null }).artifact).toBeNull()
   })
+  it('knows a file still being made, and reads the rest of an answer whose `making` it cannot', () => {
+    const making = { readyAtMs: 1, giveUpAtMs: 2 }
+    expect(NcGetArtifactAnswerSchema.parse({ artifact: null, making }).making).toEqual(making)
+    const record = { ...base, mediaType: 'gif' }
+    for (const wrong of [null, 'soon', { readyAtMs: 'x', giveUpAtMs: 2 }, { giveUpAtMs: -1 }]) {
+      const read = NcGetArtifactAnswerSchema.parse({ artifact: record, making: wrong })
+      expect(read).toEqual({ artifact: record, making: undefined })
+    }
+  })
   it('derives a sibling path without the query tail', () => {
     expect(siblingArtifactPath('/a/b/c?x=1', 'd')).toBe('/a/b/d')
     expect(siblingArtifactPath('c', 'd')).toBeNull()

@@ -57,6 +57,7 @@ export const ACTIVITY_EN: Readonly<Record<string, string>> = {
   'app.activity.gallery.reason.not-stored': 'The hub could not store this file when it was sent',
   'app.activity.gallery.reason.gone': 'No longer available',
   'app.activity.gallery.reason.checking': 'Checking this file',
+  'app.activity.gallery.reason.making': 'Still being made',
   'app.activity.gallery.reason.unverified': 'Could not be checked',
   'app.activity.gallery.unverifiedHint':
     'Some files could not be checked. The ones shown were found.',
@@ -161,6 +162,7 @@ export const ACTIVITY_IT: Readonly<Record<string, string>> = {
     "L'hub non ha potuto salvare questo file quando è stato inviato",
   'app.activity.gallery.reason.gone': 'Non più disponibile',
   'app.activity.gallery.reason.checking': 'Verifica del file in corso',
+  'app.activity.gallery.reason.making': 'Ancora in preparazione',
   'app.activity.gallery.reason.unverified': 'Non è stato possibile verificarlo',
   'app.activity.gallery.unverifiedHint':
     'Alcuni file non sono stati verificati. Quelli mostrati sono stati trovati.',

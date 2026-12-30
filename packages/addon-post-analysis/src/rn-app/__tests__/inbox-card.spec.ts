@@ -16,6 +16,7 @@ vi.mock('@dominevo/viewer-kit', async () => ({
   useKitBottomInset: () => 0,
   kitScrollBottomPadding: () => 0,
   MediaViewer: () => null,
+  useKitFrameActive: () => true,
   useKitTheme: () => ({ colors: {} }),
   useKitLanguage: () => ({ preference: 'it', resolved: 'it' }),
   useCapClient: () => ({}),

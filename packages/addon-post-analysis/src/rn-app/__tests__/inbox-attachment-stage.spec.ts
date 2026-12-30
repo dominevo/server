@@ -8,6 +8,8 @@ const viewer = vi.fn()
 vi.mock('@dominevo/viewer-kit', async () => ({
   Icon: (await import('./host-stubs/kit-icon.js')).Icon,
   useKitTheme: () => ({ colors: {} }),
+  SkeletonBox: () => null,
+  useKitFrameActive: () => true,
   useKitLanguage: () => ({ preference: 'en', resolved: 'en' }),
   useCapClient: () => client,
   useHubUrl: () => (path: string) => `https://hub.example.com${path}`,

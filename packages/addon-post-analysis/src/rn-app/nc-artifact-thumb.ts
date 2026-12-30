@@ -28,9 +28,19 @@ export const NcArtifactThumbRecordSchema = z.object({
 })
 export type NcArtifactThumbRecord = z.infer<typeof NcArtifactThumbRecordSchema>
 
-/** `nc.getArtifact` answers `null` when the row is gone (expired, deleted). */
+/**
+ * Beside a `null` record when the hub is still making the file (planning#1754). A hub that does not know the field
+ * leaves it out, and one that cannot be read counts as left out: it never costs the answer.
+ */
+export const NcArtifactMakingSchema = z
+  .object({ readyAtMs: z.number().int().positive(), giveUpAtMs: z.number().int().positive() })
+  .optional()
+  .catch(undefined)
+
+/** `nc.getArtifact` answers a `null` record when the file is gone (expired, deleted), or with `making` not there yet. */
 export const NcGetArtifactAnswerSchema = z.object({
   artifact: NcArtifactThumbRecordSchema.nullable(),
+  making: NcArtifactMakingSchema,
 })
 
 /**

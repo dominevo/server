@@ -27,6 +27,12 @@ describe('confirmArtifact', () => {
         throw new Error('offline')
       }, 'a1'),
     ).toEqual({ state: 'failed' })
+    expect(
+      await confirmArtifact(
+        async () => ({ artifact: null, making: { readyAtMs: 5, giveUpAtMs: 9 } }),
+        'a1',
+      ),
+    ).toEqual({ state: 'making', giveUpAtMs: 9 })
     expect(await confirmArtifact(async () => ({ nonsense: true }), 'a1')).toEqual({
       state: 'failed',
     })

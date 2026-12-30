@@ -4,6 +4,7 @@
  * whether a file is still on the hub is asked where it is drawn.
  */
 import type { InboxEntry, InboxMedia } from './inbox-schemas.js'
+import type { ArtifactChecks } from './artifact-files.js'
 import { artifactIdOf } from './inbox-gallery.js'
 
 export interface InboxAttachment {
@@ -51,6 +52,19 @@ export function attachmentsOf(
           : all.slice(0, at + 1).filter((other) => other.labelKey === file.labelKey).length,
     }
   })
+}
+
+/** A file's name, with its number when there are more of that name. */
+export function attachmentName(a: InboxAttachment, t: (key: string) => string): string {
+  return a.nth === null ? t(a.labelKey) : `${t(a.labelKey)} ${a.nth}`
+}
+
+/** The files of an entry the hub is still making. */
+export function makingAttachments(
+  entry: Pick<InboxEntry, 'media' | 'thumbnail'>,
+  checks: ArtifactChecks,
+): readonly InboxAttachment[] {
+  return attachmentsOf(entry).filter((a) => checks.get(a.id)?.state === 'making')
 }
 
 /** The file shown: the one the person picked while it exists, else the first photo, else the first file. */

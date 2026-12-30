@@ -11,6 +11,7 @@ import Video from 'react-native-video'
 import {
   Icon,
   MediaViewer,
+  SkeletonBox,
   useAuthHeaders,
   useHubUrl,
   useKitTheme,
@@ -19,10 +20,10 @@ import {
 import { fileThumbPath, type ActivityFile } from './artifact-files.js'
 import {
   ATTACHMENT_ICONS,
+  attachmentName,
   attachmentsOf,
   chosenAttachment,
   stageOf,
-  type InboxAttachment,
 } from './inbox-attachments.js'
 import type { InboxEntry } from './inbox-schemas.js'
 import { controlHitSlop, CONTROL, ICON, RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
@@ -72,7 +73,7 @@ export function AttachmentStage(props: AttachmentStageProps): React.JSX.Element 
   const check = checks.get(shown.id)
   const file = check?.state === 'found' ? check.file : null
   const sound = stageOf(attachments) === 'sound'
-  const label = nameOf(shown, t)
+  const label = attachmentName(shown, t)
   const problem =
     check?.state === 'absent'
       ? t('app.activity.gallery.reason.gone')
@@ -101,7 +102,7 @@ export function AttachmentStage(props: AttachmentStageProps): React.JSX.Element 
                 key={a.id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={nameOf(a, t)}
+                accessibilityLabel={attachmentName(a, t)}
                 testID={`nc-stage-tab-${a.id}`}
                 onPress={() => {
                   if (active) return
@@ -122,7 +123,7 @@ export function AttachmentStage(props: AttachmentStageProps): React.JSX.Element 
                     },
                   ]}
                 >
-                  {nameOf(a, t)}
+                  {attachmentName(a, t)}
                 </Text>
               </Pressable>
             )
@@ -148,6 +149,8 @@ export function AttachmentStage(props: AttachmentStageProps): React.JSX.Element 
         />
         {problem !== null ? (
           <Problem text={problem} {...(check?.state === 'absent' ? {} : { onRetry: ask })} />
+        ) : check?.state === 'making' ? (
+          <Making />
         ) : file === null ? null : (
           <Shown
             key={shown.id}
@@ -196,10 +199,6 @@ export function AttachmentStage(props: AttachmentStageProps): React.JSX.Element 
       )}
     </View>
   )
-}
-
-function nameOf(a: InboxAttachment, t: ReturnType<typeof useNcT>): string {
-  return a.nth === null ? t(a.labelKey) : `${t(a.labelKey)} ${a.nth}`
 }
 
 interface MediaSource {
@@ -449,6 +448,20 @@ function RoundButton({
     >
       <Icon name={icon} size={corner ? ICON.md : ICON.lg} color={colors.onMedia} />
     </Pressable>
+  )
+}
+
+/** The hub is still making the file: the box loads, and says why it takes a moment (planning#1754). */
+function Making(): React.JSX.Element {
+  const { colors } = useKitTheme()
+  const t = useNcT()
+  return (
+    <View style={[styles.cover, styles.center]} pointerEvents="none" testID="nc-stage-making">
+      <SkeletonBox />
+      <Text style={[styles.problem, { color: colors.foregroundMuted }]}>
+        {t('app.activity.gallery.reason.making')}
+      </Text>
+    </View>
   )
 }
 

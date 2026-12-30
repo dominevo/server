@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { ActivityFile, ArtifactChecks } from '../artifact-files.js'
+import type { ActivityFile, ArtifactCheck, ArtifactChecks } from '../artifact-files.js'
 import {
   artifactIdOf,
+  galleryLoadOf,
   fileOfGalleryId,
   inboxGalleryItems,
   mediaArtifactIds,
@@ -76,6 +77,61 @@ describe('inbox gallery items', () => {
     expect(items[0]).toMatchObject({ missing: { reason: 'reason:gone' } })
     expect(items[1]).toMatchObject({ missing: { reason: 'reason:unverified' } })
     expect(fileOfGalleryId(checks, 'a1')).toBeUndefined()
+  })
+
+  it('leaves out a file still being made, and puts one that came late after the others', () => {
+    const entry: InboxEntry = {
+      ...ENTRY,
+      media: [
+        { kind: 'still', ref: 'artifact:late' },
+        { kind: 'still', ref: 'artifact:a1' },
+        { kind: 'gif', ref: 'artifact:g' },
+      ],
+    }
+    const shown = (first: ArtifactChecks): readonly string[] =>
+      inboxGalleryItems(entry, first, FMT).map((i) => i.id)
+    const quick: [string, ArtifactCheck] = ['a1', { state: 'found', file: FILE }]
+    expect(
+      shown(
+        new Map<string, ArtifactCheck>([
+          quick,
+          ['late', { state: 'making' }],
+          ['g', { state: 'making' }],
+        ]),
+      ),
+    ).toEqual(['a1'])
+    const file = { ...FILE, id: 'late' }
+    // The gallery opens on the first still: it stays the one the person is looking at.
+    expect(
+      shown(
+        new Map<string, ArtifactCheck>([
+          quick,
+          ['late', { state: 'found', file, late: true }],
+          ['g', { state: 'absent' }],
+        ]),
+      ),
+    ).toEqual(['a1', 'g', 'late'])
+  })
+
+  it('waits only when there is nothing to open on', () => {
+    const checks: ArtifactChecks = new Map([['a1', { state: 'found', file: FILE }]])
+    const stills = inboxGalleryItems(
+      { ...ENTRY, media: ENTRY.media?.slice(0, 1) ?? [] },
+      checks,
+      FMT,
+    )
+    const clips = inboxGalleryItems(
+      { ...ENTRY, media: ENTRY.media?.slice(2, 3) ?? [] },
+      checks,
+      FMT,
+    )
+    expect(galleryLoadOf(stills, [])).toBe('ready')
+    expect(galleryLoadOf([], [])).toBe('ready')
+    expect(galleryLoadOf(stills, [{ kind: 'gif' }])).toBe('ready')
+    expect(galleryLoadOf(stills, [{ kind: 'still' }])).toBe('ready')
+    expect(galleryLoadOf([], [{ kind: 'gif' }])).toBe('loading')
+    expect(galleryLoadOf(clips, [{ kind: 'gif' }])).toBe('ready')
+    expect(galleryLoadOf(clips, [{ kind: 'still' }])).toBe('loading')
   })
 
   it('turns a found animated or video file into the matching kind', () => {

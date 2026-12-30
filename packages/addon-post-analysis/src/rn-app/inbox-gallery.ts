@@ -2,9 +2,10 @@
  * inbox-gallery — one inbox entry's media as the kit's `MediaGallery` items (planning#1426), pure.
  * The entry names each file by `artifact:<id>`; whether the file is still on the hub is answered per id
  * (`useArtifactChecks`). Until an id answered the tile says "checking", never "gone"; a failed read is
- * "unverified". A `crop` keeps its `cropOf`.
+ * "unverified". A `crop` keeps its `cropOf`. A file the hub is still making is no item yet: the gallery knows a file that
+ * is there and one that was removed, so it is drawn next to it (`MakingFiles`).
  */
-import type { GalleryItem, GalleryKind } from '@dominevo/viewer-kit'
+import type { GalleryItem, GalleryKind, GalleryLoad } from '@dominevo/viewer-kit'
 import { fileThumbPath, type ActivityFile, type ArtifactChecks } from './artifact-files.js'
 import type { InboxEntry, InboxMedia } from './inbox-schemas.js'
 
@@ -84,21 +85,42 @@ function itemOf(
   }
 }
 
-/** One item per named file; a reference this app cannot read is skipped. */
+/**
+ * One item per named file; a reference this app cannot read is skipped, a file still being made is left out. One that came
+ * while the person was looking goes after the others: the gallery opens on the first still, and must not move to it.
+ */
 export function inboxGalleryItems(
   entry: InboxEntry,
   checks: ArtifactChecks,
   fmt: InboxGalleryFormat,
 ): readonly GalleryItem[] {
   const items: GalleryItem[] = []
+  const late: GalleryItem[] = []
   const seen = new Set<string>()
   for (const media of entry.media ?? []) {
     const id = artifactIdOf(media.ref)
     if (id === null || seen.has(id)) continue
     seen.add(id)
-    items.push(itemOf(media, id, checks, entry, fmt))
+    const check = checks.get(id)
+    if (check?.state === 'making') continue
+    const arrived = check?.state === 'found' && check.late === true
+    ;(arrived ? late : items).push(itemOf(media, id, checks, entry, fmt))
   }
-  return items
+  return [...items, ...late]
+}
+
+/**
+ * Whether the gallery can be drawn. It opens on the first still by itself, so with no other still it waits for one that is being
+ * made: drawn before, it would open on another file and leave it when the still comes.
+ */
+export function galleryLoadOf(
+  items: readonly GalleryItem[],
+  making: readonly { readonly kind: InboxMedia['kind'] }[],
+): GalleryLoad {
+  if (making.length === 0) return 'ready'
+  const awaitsStill =
+    making.some((file) => file.kind === 'still') && !items.some((item) => item.kind === 'still')
+  return items.length === 0 || awaitsStill ? 'loading' : 'ready'
 }
 
 /** The file behind a gallery item, or `undefined` for a missing one. */
