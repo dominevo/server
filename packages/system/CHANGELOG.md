@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The answer that somebody already talks through a camera has a text in English and Italian
 - A device that became its child can go back to a container, or change from one form to another, with one preview of what moves and what stays
 - A phone that a doorbell call rang can open the camera of that call, answer it and hang up; the pass ends with the call.
+- A phone can say which live protocol its notification views use
 
 ### Changed
 

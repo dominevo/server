@@ -7,10 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.262] - 2026-12-30
 ### Added
 
 - A live-view pass of a doorbell call stops working, and its open streams close, as soon as the call ends for that phone.
+
+## [0.1.262] - 2026-12-30
 
 ### Changed
 

@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 771 methods carry a device reference, of which
- * 281 are on SYSTEM-scope caps.
+ * Coverage: 772 methods carry a device reference, of which
+ * 282 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
