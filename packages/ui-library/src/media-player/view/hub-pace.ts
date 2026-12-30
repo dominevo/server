@@ -64,6 +64,13 @@ export class HubPace {
     this.send({ t: isPaused ? 'pause' : 'resume', cmd: again })
   }
 
+  /** @param served what it plays at, which may be less than was asked. @returns whether it is the answer. */
+  rateAnswered(cmd: number | undefined, served: number): boolean {
+    if (cmd === undefined || cmd !== this.rateCmd) return false
+    this.rate = served
+    return true
+  }
+
   /** @returns whether it was the newest speed, and `served` holds again. */
   rateRefused(cmd: number | undefined, served: number): boolean {
     if (cmd !== this.rateCmd) return false

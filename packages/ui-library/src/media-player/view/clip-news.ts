@@ -30,6 +30,7 @@ export interface ClipCommands {
   scrubStart(dragId?: string): void
   scrubTo(offsetMs: number, hint?: ScrubHint): void
   scrubCommit(offsetMs: number, dragId?: string): void
+  /** One that is too fast is played at the fastest there is: `rate` in the news says which that was. */
   setRate(rate: number): void
   pause(): void
   resume(): void
@@ -42,11 +43,38 @@ export interface ClipCommands {
  */
 export type ClipState = 'opening' | 'loading' | 'playing' | 'paused' | 'ended'
 
-/** `durationMs` is `null` until it is known. `incomplete`: the file did not arrive whole. */
-export type ClipInfo = Pick<
-  Extract<HubMessage, { t: 'clipInfo' }>,
-  'durationMs' | 'audio' | 'audioReason' | 'incomplete'
->
+type SaidOfClip = Extract<HubMessage, { t: 'clipInfo' }>
+
+/**
+ * What is missing of a clip. `stream-short`: the camera sent less of it than its list says there is, so
+ * it ends early. `stream-empty`: it sent no picture at all. `other`: something else, which this player
+ * does not know.
+ */
+export type ClipIncomplete = 'stream-short' | 'stream-empty' | 'other'
+
+/**
+ * What a clip allows. A field that is not there: the hub is an older one and does not say, so it shows
+ * only when it is asked. What is not allowed is refused with `command-unsupported`, and the hub never
+ * hears of it.
+ */
+export interface ClipAllows {
+  /**
+   * It can be sent back, and played again after its end. `false`: not further back than the few seconds
+   * that the hub keeps.
+   */
+  readonly seekBack?: boolean
+  /** Pictures follow a finger: `scrubStart` and `scrubTo`. */
+  readonly drag?: boolean
+  /** Its speeds, the slowest first. A faster one than the last is played at the last. */
+  readonly rates?: readonly number[]
+}
+
+/** `durationMs` is `null` until it is known. `incomplete` is `null` while nothing is known to be missing. */
+export interface ClipInfo
+  extends Pick<SaidOfClip, 'durationMs' | 'audio' | 'audioReason'>,
+    ClipAllows {
+  readonly incomplete: ClipIncomplete | null
+}
 
 /** Why a clip is over. Any other word is the refusal of the hub. */
 export type ClipEnd =
@@ -87,12 +115,15 @@ export type ClipNews =
   | ({ readonly kind: 'info' } & ClipInfo)
   /** Of the picture on the screen: four a second while it plays, else each one. */
   | { readonly kind: 'position'; readonly offsetMs: number }
+  /** How fast it plays from here on: when that changes, and when it is less than was asked. */
+  | { readonly kind: 'rate'; readonly rate: number }
   /** The first picture of this drag is on the screen. */
   | { readonly kind: 'scrub-drawn'; readonly dragId: string | null }
   | { readonly kind: 'step'; readonly stepId: string | null; readonly isDrawn: boolean }
   /**
-   * One command was not done, and the clip goes on as before. `command-unsupported`: not with this
-   * clip, or not to this place. The hub does not say beforehand what a clip can do.
+   * One command was not done. `command-unsupported`: not with this clip, or not to this place, and it
+   * goes on as before. `busy`: somebody else has the camera. The clip stands at its last picture; the
+   * next position, or `resume` for the same one, tries again and plays.
    */
   | { readonly kind: 'refused'; readonly command: string; readonly reason: string }
   /** The last word of a clip, once, unless the page closed the view. Its last picture stays, unless the

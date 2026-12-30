@@ -80,7 +80,7 @@ export class ViewTimeline implements TimelineCommands {
   protected readonly voice: TimelineVoice
   private readonly gate: TimelineGate
   protected readonly steps: StepsAsked
-  private readonly pace: HubPace
+  protected readonly pace: HubPace
   protected readonly finger: FingerPace<Finger>
   private isOver = false
 

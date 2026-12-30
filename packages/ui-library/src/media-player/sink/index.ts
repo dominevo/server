@@ -2,5 +2,7 @@ export { type LivePicture, LiveSink, type LiveSinkEvents, type PictureFeed } fro
 export { type PictureMoment, type SoundLimit, SoundSink, type SoundSinkEvents } from './sound-sink'
 export type { Joins } from './recorded-playhead'
 export type { PictureOrigin, PicturePart } from './timeline'
+export { makeSoundContext, type SoundContext, type SoundOutlet } from './sound-context'
+export { SoundTap } from './sound-tap'
 export { DecoderAnswers, findMediaSource, type MediaSourceChoice } from './media-source'
 export type { StandingPicture } from './stalls'

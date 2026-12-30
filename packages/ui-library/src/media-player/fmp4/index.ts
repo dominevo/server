@@ -1,3 +1,4 @@
+export { type AdtsFramer, adtsFramerOf } from './adts'
 export {
   type AacFraming,
   aacFramingOf,

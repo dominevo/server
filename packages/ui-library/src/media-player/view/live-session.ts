@@ -29,6 +29,7 @@ import { type OpenedPicture, ViewStream, type WaitingFor } from './view-stream'
 import { UnknownCamera } from './unknown-camera'
 import { ViewScreen } from './view-screen'
 import { ViewSound } from './view-sound'
+import type { LentSound, OnSoundTrack, SoundNotLent, SoundTrackOutlook } from './sound-track-news'
 import { ViewTimeline } from './view-timeline'
 import { WakePass } from './wake-pass'
 
@@ -124,6 +125,7 @@ export class LiveSession {
       choice: this.choice,
       isMuted: input.isMuted !== false,
       makeElement: input.makeAudioElement ?? ((): HTMLAudioElement => new Audio()),
+      ...(input.makeSoundContext === undefined ? {} : { makeContext: input.makeSoundContext }),
       pictureNow: () => this.screen.sink?.moment ?? null,
       holdPicture: (ms) => this.screen.sink?.waitsForSound(ms),
       changed: () => {
@@ -367,6 +369,20 @@ export class LiveSession {
    */
   setMuted(isMuted: boolean): void {
     this.sound.setMuted(isMuted)
+  }
+
+  /** Whether a track of the sound would have something in it. Read it again when `onSound` is told. */
+  get soundTrackOutlook(): SoundTrackOutlook {
+    return this.sound.loans.outlook
+  }
+
+  /**
+   * The sound as a track, for who records the picture: also while the view is muted, and what a person
+   * hears stays as it is. Best called in a touch. It is one track until it is given back, silent wherever
+   * there is no sound; each who asks has their own. Closing the view ends it.
+   */
+  askForSoundTrack(tell: OnSoundTrack): LentSound | SoundNotLent {
+    return this.sound.loans.ask(tell)
   }
 
   /** The view is drawn in another size. */

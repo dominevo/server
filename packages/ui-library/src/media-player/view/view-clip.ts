@@ -63,6 +63,7 @@ export class ViewClip {
       profileRefused: () => undefined,
       isFrozen: () => this.ends({ reason: 'frozen' }),
       tell: (news) => this.heard(news),
+      tellRate: (rate) => this.tell({ kind: 'rate', rate }),
       nextFrame: host.nextFrame,
       now: host.now,
     })
@@ -226,8 +227,11 @@ export class ViewClip {
         talk: () => undefined,
         shown: () => undefined,
         attached: ({ source }) => host.log.attached(source),
-        clipInfo: ({ durationMs, audio, audioReason, incomplete }) =>
-          this.tell({ kind: 'info', durationMs, audio, audioReason, incomplete }),
+        clipInfo: ({ durationMs, audio, audioReason, incomplete, seekBack, drag, rates }) => {
+          const allows = { seekBack, drag, rates }
+          timeline.knows(allows)
+          this.tell({ kind: 'info', durationMs, audio, audioReason, incomplete, ...allows })
+        },
         failed: (failure) => this.failed(failure),
       },
     })

@@ -12,6 +12,7 @@ const BACK_MS = 1_000
 export interface SoundSeries {
   readonly mime: string
   readonly init: Uint8Array
+  readonly specificConfig: Uint8Array
   readonly framing: AacFraming
 }
 
@@ -35,6 +36,10 @@ export class SoundFrames {
     return this.series.has(part)
   }
 
+  seriesOf(part: PicturePart): SoundSeries | null {
+    return this.series.get(part) ?? null
+  }
+
   /** Its frames cannot be played any more, until there is another config. */
   forget(part: PicturePart): void {
     this.series.delete(part)
@@ -48,7 +53,8 @@ export class SoundFrames {
     const mime = audioMimeOf(config.codecString)
     const known = this.series.get(part)
     if (known === undefined || known.mime !== mime || !isAlike(known.init, init)) {
-      this.series.set(part, { mime, init, framing })
+      const specificConfig = config.specificConfig.slice()
+      this.series.set(part, { mime, init, specificConfig, framing })
     }
     return mime
   }
@@ -81,6 +87,11 @@ export class SoundFrames {
     return due ?? null
   }
 
+  /** The first one that begins then, or later. */
+  startingAt(part: PicturePart, timeMs: number): SoundFrame | null {
+    return this.frames.find((frame) => frame.part === part && frame.timeMs >= timeMs) ?? null
+  }
+
   /** That one and all that follow it for the same decoder. */
   from(first: SoundFrame): readonly SoundFrame[] {
     return this.frames
@@ -88,7 +99,15 @@ export class SoundFrames {
       .filter(({ series }) => series === first.series)
   }
 
-  private newest(part: PicturePart): SoundFrame | undefined {
+  /** The ones before it for the same decoder. */
+  before(frame: SoundFrame, count: number): readonly SoundFrame[] {
+    return this.frames
+      .slice(0, Math.max(0, this.frames.indexOf(frame)))
+      .filter(({ series }) => series === frame.series)
+      .slice(-count)
+  }
+
+  newest(part: PicturePart): SoundFrame | undefined {
     return this.frames.findLast((frame) => frame.part === part)
   }
 }

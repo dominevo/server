@@ -11,6 +11,7 @@ import { type FakeHub, type FakeSocket, fakeHub } from '../../connection/__tests
 import { HubLink, type Ticket } from '../../connection'
 import { type FakeScreen, fakeScreen } from '../../sink/__tests__/fake-media'
 import { type FakeSpeaker, fakeSpeaker } from '../../sink/__tests__/fake-speaker'
+import type { SoundContext } from '../../sink'
 import { LiveSession } from '../live-session'
 import type { LiveSessionEvents } from '../session-types'
 import type { NextFrame } from '../finger-pace'
@@ -45,6 +46,7 @@ export interface RigOptions {
   /** Given: a view that opens with sound, or is unmuted later. */
   readonly isMuted?: boolean
   readonly speaker?: FakeSpeaker
+  readonly makeSoundContext?: () => SoundContext | null
   readonly viewSize?: () => MediaViewSize | null
   readonly start?: ViewStart
   readonly talk?: TalkOptions
@@ -163,6 +165,9 @@ export function rig(options: RigOptions = {}): Rig {
       random: () => 0,
       ...(options.isMuted === undefined ? {} : { isMuted: options.isMuted }),
       makeAudioElement: () => (options.speaker ?? fakeSpeaker()).audio,
+      ...(options.makeSoundContext === undefined
+        ? {}
+        : { makeSoundContext: options.makeSoundContext }),
       ...(options.start === undefined ? {} : { start: options.start }),
       ...(options.talk === undefined ? {} : { talk: options.talk }),
       ...(options.nextFrame === undefined ? {} : { nextFrame: options.nextFrame }),

@@ -6,6 +6,10 @@
  * was sent is waited for: a speed and a `resume` go on at once from there, and of what is before the
  * keyframe there nothing is left. While a position is waited for only its newest keyframe is held: what
  * came before that is gone, and a position there is refused.
+ *
+ * A camera that can begin anywhere is dialled again for a position the stream does not reach, also after its
+ * end. When somebody else has it by then, that is refused with `busy`: the clip stands still, which is no
+ * pause, and the next position, `resume` or step dials again.
  */
 import type { HubMessage } from '@dominevo/types/media-protocol'
 import { type Command, PICTURE_MS, type RecordedStream } from './recorded-rig'
@@ -16,6 +20,10 @@ export const KEPT_MS = 3_000
 const AHEAD_MS = 2_000
 const TICK_MS = 20
 const STEPS_MAX = 16
+/** So far before what has arrived a jump waits for it. */
+const JUMP_WAIT_MS = 3_000
+/** Of quick jumps only the last is dialled. */
+const JUMP_SETTLE_MS = 200
 
 type Timer = ReturnType<typeof setTimeout>
 type State = Extract<HubMessage, { t: 'state' }>['state']
@@ -26,7 +34,15 @@ export interface ClipStreamFacts {
   readonly jumpMs: number
   /** See `HubModelOptions`. */
   readonly answersPosition: boolean
+  /** Its camera begins a stream anywhere. */
+  readonly startsAnywhere: boolean
+  /** Of its speeds: a faster one is answered with this. */
+  readonly fastest: number
+  /** The camera is dialled once more. @returns `false`: somebody else has it. */
+  readonly dials: () => boolean
 }
+
+type PositionAsk = 'seek' | 'scrubCommit' | 'resume' | 'step'
 
 const numbered = (cmd: number | undefined): { readonly cmd?: number } =>
   cmd === undefined ? {} : { cmd }
@@ -48,10 +64,15 @@ export class ClipStreamModel {
   private isLooking = true
   private waitingSteps = 0
   private waitingRate: number | undefined
+  private isRateOwed = false
   private isPaused = false
   private speed = 1
   private rateNow = 1
   private isOver = false
+  private isPlayedOut = false
+  private isDialling = false
+  /** The last dial found the camera busy. */
+  private isStranded = false
   private looking: Timer | null = null
   private playing: Timer | null = null
   private saidState: State = 'loading'
@@ -64,7 +85,7 @@ export class ClipStreamModel {
   ) {}
 
   open(atMs: number, cmd: number | undefined): void {
-    this.goTo(atMs, cmd)
+    this.goTo(atMs, cmd, 'seek')
   }
 
   close(): void {
@@ -79,10 +100,13 @@ export class ClipStreamModel {
   }
 
   cannot(command: Command): boolean {
-    if (this.isOver) return command.t !== 'pause'
+    const isJump = command.t === 'seek' || command.t === 'scrubCommit'
+    const beginsAgain = isJump && this.facts.startsAnywhere && this.isPlayedOut
+    if (this.isOver && !beginsAgain) return command.t !== 'pause'
     switch (command.t) {
       case 'seek':
       case 'scrubCommit':
+        if (this.facts.startsAnywhere) return false
         return this.reachesBackToMs !== null && command.atMs < this.reachesBackToMs
       case 'step':
         return command.dir === -1
@@ -95,24 +119,26 @@ export class ClipStreamModel {
   }
 
   hears(command: Command): void {
-    if (this.isOver) return
+    if (this.isOver && command.t !== 'seek' && command.t !== 'scrubCommit') return
     switch (command.t) {
       case 'seek':
       case 'scrubCommit':
-        return this.goTo(command.atMs, command.cmd)
+        return this.goTo(command.atMs, command.cmd, command.t)
       case 'setRate':
-        this.speed = command.rate
-        return this.appliesRate(command.cmd)
+        this.speed = Math.min(command.rate, this.facts.fastest)
+        return this.appliesRate(command.cmd, this.speed !== command.rate)
       case 'pause':
         if (this.isPaused) return
         this.isPaused = true
         return this.appliesRate(undefined)
       case 'resume':
-        if (!this.isPaused) return
+        if (!this.isPaused && !this.isStranded) return
         this.isPaused = false
+        if (this.isStranded) return this.goTo(this.headMs ?? 0, command.cmd, 'resume')
         return this.appliesRate(command.cmd)
       case 'step':
         this.isPaused = true
+        if (this.isStranded) this.goTo(this.headMs ?? 0, command.cmd, 'step')
         this.appliesRate(undefined)
         if (!this.isLooking) return this.stepsOnce()
         this.waitingSteps = Math.min(STEPS_MAX, this.waitingSteps + 1)
@@ -121,10 +147,54 @@ export class ClipStreamModel {
     }
   }
 
-  private goTo(atMs: number, cmd: number | undefined): void {
+  private goTo(atMs: number, cmd: number | undefined, by: PositionAsk): void {
     this.waitingSteps = 0
     this.runCmd = cmd
-    this.looksFor(atMs)
+    if (this.isStranded) this.rateNow = this.isPaused ? 0 : this.speed
+    if (this.needsDial(atMs)) this.dialsFor(atMs, by)
+    else this.looksFor(atMs)
+  }
+
+  private needsDial(atMs: number): boolean {
+    const { arrivedMs, reachesBackToMs, lastMs } = this
+    if (!this.facts.startsAnywhere || arrivedMs === null) return false
+    if (this.isDialling || this.isOver || this.isStranded) return true
+    return atMs < (reachesBackToMs ?? 0) || Math.min(atMs, lastMs) > arrivedMs + JUMP_WAIT_MS
+  }
+
+  /** The stream there is ends at once. */
+  private dialsFor(atMs: number, by: PositionAsk): void {
+    this.stops()
+    this.isLooking = true
+    this.isDialling = true
+    this.isOver = false
+    this.isPlayedOut = false
+    this.isStranded = false
+    this.tells('loading')
+    this.looking = setTimeout(() => {
+      if (!this.facts.dials()) return this.strands(by)
+      this.looking = setTimeout(() => {
+        this.isDialling = false
+        this.lands(atMs)
+      }, this.facts.jumpMs)
+    }, JUMP_SETTLE_MS)
+  }
+
+  private strands(command: PositionAsk): void {
+    const { stream } = this.pictures
+    const answer = numbered(this.runCmd)
+    this.stops()
+    this.isDialling = false
+    this.isStranded = true
+    this.isLooking = false
+    this.waitingSteps = 0
+    this.waitingRate = undefined
+    this.isRateOwed = false
+    this.runCmd = undefined
+    this.rateNow = 0
+    const refused = { command, reason: 'busy', fallback: false } as const
+    this.pictures.say({ t: 'refused', stream, ...refused, ...answer })
+    this.tells('paused')
   }
 
   private looksFor(atMs: number): void {
@@ -174,10 +244,11 @@ export class ClipStreamModel {
     this.tells(isStill ? 'paused' : 'playing')
     if (askedMs > lastMs) return this.ends()
     this.isLooking = false
-    const { waitingRate, waitingSteps } = this
+    const { waitingRate, waitingSteps, isRateOwed } = this
     this.waitingRate = undefined
+    this.isRateOwed = false
     this.waitingSteps = 0
-    this.appliesRate(waitingRate)
+    this.appliesRate(waitingRate, isRateOwed)
     for (let left = waitingSteps; left > 0; left -= 1) this.stepsOnce()
     if (this.rateNow !== 0 && !this.isLooking) this.goesOn(atMs)
   }
@@ -203,8 +274,9 @@ export class ClipStreamModel {
   }
 
   /** To stand still is done at once; to move is a run, and waits for one that is on its way. */
-  private appliesRate(cmd: number | undefined): void {
+  private appliesRate(cmd: number | undefined, isOwed = false): void {
     const rate = this.isPaused ? 0 : this.speed
+    if (this.isStranded) return this.tells('paused')
     if (this.isLooking && rate !== this.rateNow && !this.facts.answersPosition) {
       // Only the last one is answered, and the run on its way is at its speed.
       this.rateNow = rate
@@ -212,11 +284,14 @@ export class ClipStreamModel {
       if (rate === 0) this.tells('paused')
       return
     }
-    if (rate === this.rateNow || (rate !== 0 && this.isLooking)) {
-      this.waitingRate = rate === this.rateNow ? undefined : cmd
+    const isThere = rate === this.rateNow && (!isOwed || rate === 0)
+    if (isThere || (rate !== 0 && this.isLooking)) {
+      this.waitingRate = isThere ? undefined : cmd
+      this.isRateOwed = !isThere && isOwed
       return
     }
     this.waitingRate = undefined
+    this.isRateOwed = false
     this.rateNow = rate
     if (rate === 0) {
       if (this.playing !== null) clearInterval(this.playing)
@@ -235,6 +310,7 @@ export class ClipStreamModel {
   private ends(): void {
     this.stops()
     this.isOver = true
+    this.isPlayedOut = true
     const { stream } = this.pictures
     this.pictures.say({ t: 'ended', stream, reason: 'clip-end', fallback: false })
   }

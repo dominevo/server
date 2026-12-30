@@ -43,6 +43,7 @@ when it is muted.
 - The view keeps the config of each stream, so a new sink does not depend on the hub to repeat it.
 - Every reason for silence is told once: the hub's own, `no-track`, `codec`, `no usable config`,
   `no config`, `no-picture`. A stream that is not shown yet cannot silence the one that is.
+- Sound for a recording of the picture comes from elsewhere, and leaves this element alone (D1333).
 - Another way to correct the sound has to be measured on both kinds of media source first.
 
 ## Enforcement

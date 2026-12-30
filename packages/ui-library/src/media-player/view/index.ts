@@ -1,8 +1,10 @@
 export { type ClimbReport, measureLink } from './climb'
 export type {
+  ClipAllows,
   ClipAsked,
   ClipCommands,
   ClipEnd,
+  ClipIncomplete,
   ClipInfo,
   ClipNews,
   ClipOver,
@@ -13,6 +15,15 @@ export type { FailureReason, HandOverReason, MissingFunction, SystemLimit } from
 export { LiveSession } from './live-session'
 export type { LiveSessionEvents, LiveViewState, OpeningReport } from './session-types'
 export type { SoundNews, SoundReport, SoundState } from './sound-news'
+export type {
+  LentSound,
+  OnSoundTrack,
+  SoundNotLent,
+  SoundTrackNews,
+  SoundTrackObstacle,
+  SoundTrackOutlook,
+  SoundTrackSilence,
+} from './sound-track-news'
 export type {
   OnTimeline,
   ScrubHint,

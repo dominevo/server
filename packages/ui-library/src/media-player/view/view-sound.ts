@@ -2,20 +2,23 @@
  * The sound of a view, and the one owner of mute: while it is muted no sound is asked of the hub, and
  * there is no element that could make any. It outlives the streams and the picture's own element, so
  * a change of quality or of connection keeps what the person chose. Nothing here stops a picture.
+ * Who asks for the sound as a track has it from `loans`, muted or not, and changes nothing here.
  */
 import type { AudioConfig } from '@dominevo/types/media-protocol'
 import { RetryPace, STEADY_MS } from '../connection'
 import {
+  makeSoundContext,
   type MediaSourceChoice,
   type PictureMoment,
   type PicturePart,
+  type SoundContext,
   type SoundLimit,
   SoundSink,
 } from '../sink'
+import { onTouches } from './next-touch'
+import { SoundLoans } from './sound-loans'
 import { NO_SOUND_YET, type SoundNews, type SoundReport, type SoundWord } from './sound-news'
 
-/** What a person does that a browser takes for a wish to hear something. */
-const TOUCHES = ['pointerup', 'touchend', 'click', 'keydown'] as const
 /** An element that broke at once would break again at once. */
 const FAILED_LEAST_MS = 1_000
 
@@ -24,6 +27,8 @@ export interface ViewSoundInput {
   readonly choice: MediaSourceChoice | null
   readonly isMuted: boolean
   readonly makeElement: () => HTMLAudioElement
+  /** For a track. Default: the browser's own. */
+  readonly makeContext?: () => SoundContext | null
   /** What is on the screen. */
   readonly pictureNow: () => PictureMoment | null
   /** The sound comes so much too late for the picture. `null`: it does not matter any more. */
@@ -42,6 +47,7 @@ export interface ViewSoundInput {
 type Said = Pick<SoundNews, 'state' | 'reason'>
 
 export class ViewSound {
+  readonly loans: SoundLoans
   private isMuted: boolean
   /** One for the life of the view: a browser that let a person start it lets it start again. */
   private element: HTMLAudioElement | null = null
@@ -68,11 +74,23 @@ export class ViewSound {
   constructor(private readonly input: ViewSoundInput) {
     this.isMuted = input.isMuted
     this.pace = new RetryPace(input.random)
+    this.loans = new SoundLoans({
+      choice: input.choice,
+      makeContext: input.makeContext ?? makeSoundContext,
+      pictureNow: input.pictureNow,
+      configOf: (part) => this.configs.get(part),
+      word: () => this.word,
+      isServed: input.isServed,
+      isAlone: () => this.isAlone,
+      changed: input.changed,
+      now: input.now,
+    })
   }
 
-  /** Of the hub: sound is sent only while somebody listens. */
+  /** Of the hub: sound is sent only while somebody listens, or has a track of it. */
   get isAsked(): boolean {
-    return this.hasBegun && !this.isOver && !this.isMuted && this.failure === null
+    const isListening = !this.isMuted && this.failure === null
+    return this.hasBegun && !this.isOver && (isListening || this.loans.isAsked)
   }
 
   /** The view starts. */
@@ -100,11 +118,13 @@ export class ViewSound {
   hubSaid(word: SoundWord): void {
     this.word = word.isThere === null ? { ...word, isThere: this.word.isThere } : word
     if (this.hasBegun) this.tell()
+    this.loans.tells()
   }
 
   /** @param config `null`: the hub sent one that cannot be read. */
   config(part: PicturePart, config: AudioConfig | null): void {
     this.configs.set(part, config)
+    this.loans.config(part, config)
     if (this.sink === null) return
     this.introduces(this.sink, part)
     this.tell()
@@ -112,6 +132,7 @@ export class ViewSound {
 
   frame(part: PicturePart, timeMs: number, payload: Uint8Array): void {
     const { sink } = this
+    this.loans.frame(part, timeMs, payload)
     if (sink === null) return
     if (!sink.knows(part) && !this.limits.has(part)) this.introduces(sink, part)
     sink.frame(part, timeMs, payload)
@@ -124,6 +145,7 @@ export class ViewSound {
     this.isAlone = true
     this.stops()
     this.tell()
+    this.loans.silence()
   }
 
   /** The view has a stream. */
@@ -132,11 +154,13 @@ export class ViewSound {
     this.isAlone = false
     if (!this.isMuted) this.makeSink()
     this.tell()
+    this.loans.tells()
   }
 
   /** The page is back: what failed in the background is no measure for now. */
   tryNow(): void {
     this.pace.reset()
+    this.loans.wakes()
     if (this.againTimer === null) return
     this.stops()
     this.makeSink()
@@ -149,6 +173,7 @@ export class ViewSound {
     this.stops()
     this.isOver = true
     if (this.report.askedMs !== null) this.say({ state: 'ended', reason: null })
+    this.loans.close()
   }
 
   private starts(): void {
@@ -231,12 +256,7 @@ export class ViewSound {
     this.touches = null
     if (!waits) return
     this.touches = new AbortController()
-    const { signal } = this.touches
-    for (const touch of TOUCHES) {
-      // Before the page does anything with it, which may be to stop it.
-      const options = { signal, capture: true }
-      document.addEventListener(touch, () => this.sink?.tryAgain(), options)
-    }
+    onTouches(this.touches.signal, () => this.sink?.tryAgain())
   }
 
   private onFailed(detail: string): void {

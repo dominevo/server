@@ -16,8 +16,8 @@ the player it looks like a recording (D1329) with another start. Four things mak
 - **To open one may wake a camera that sleeps on its battery**, and it takes up to 45 s. Everything the player
   does to get a live picture back (another connection, another stream, a retry with a pause) would wake it again.
 - **Its positions are ms from its first picture**, not moments of the clock, and its length is not known at first.
-- **What it can do depends on where it comes from, and the hub says so only when it is asked.** There is no word
-  in `opened` or `clipInfo` for it, and the contract tells the page to offer everything.
+- **What it can do depends on where it comes from.** `clipInfo` says it (`seekBack`, `drag`, `rates`); an older hub says it only when
+  it is asked, and no hub says beforehand whether a clip can go one picture back.
 - **A streamed clip does a `resume` or a new speed at once, from the last picture it sent**, and keeps nothing before
   the keyframe there. The way a recording goes on from the picture on the screen (`resume`, then `seek` back) is
   refused: the `resume` threw away what the `seek` asks for.
@@ -64,9 +64,17 @@ another camera than that of the clip.
 `timeline` stays that of the camera: a position or `goLive` there leads out of the clip; `pause`, `resume`, `setRate` and `step` there
 are refused while a clip is shown.
 
-**A command that this clip cannot do is told, and what was shown goes on as if nothing had been asked**, paused or playing. A
-refused drag or step back is refused by the player itself from then on in this clip. The position is always sent *before* a `resume` or
+**A command that this clip cannot do is told, and what was shown goes on as if nothing had been asked**, paused or playing. What
+`clipInfo` rules out the player refuses itself, and the hub never hears of it: a drag, and a position further back than the three seconds of
+viewing that the hub may keep, or after the end. A nearer one is still asked for. Without that word a
+refused drag or step back is refused by the player from then on in this clip. The position is always sent *before* a `resume` or
 a speed. When the hub may refuse the way back, the `resume` waits for its answer.
+
+**The speed that counts is that of the `run`.** A speed over the fastest of `rates` is asked for as the fastest, and a hub that
+answers with less than was asked is believed: the player goes on with that speed and tells it (`rate`).
+
+**A jump that finds the camera taken** (`refused busy`) leaves the clip standing at its last picture, and nothing is waited for. The next
+jump plays by itself. A `resume` is sent as a position, that of the picture on the screen: the hub would go on from the last one it *sent*.
 
 A quality chosen in a clip is kept for the camera; the clip is not asked for it, nor for the size of the view. Nobody talks in a
 clip. A clip of the provider `analytics` is a visit of the recorder and is refused with `is-a-recording`: it is played with `timeline`.
@@ -75,7 +83,7 @@ clip. A clip of the provider `analytics` is a visit of the recorder and is refus
 
 - After a short loss of the network the person has to press play again. The page has the position for it in `over`.
 - A page that opens a clip by itself (a link, an effect) wakes a camera: the player cannot know. It says so in `isAsked`.
-- A page learns that a clip cannot be dragged from the first drag. A word of the hub in `clipInfo` would spare that.
+- On an older hub a page learns that a clip cannot be dragged from the first drag. That one cannot step back it learns from the first step everywhere.
 - A way back out of a pause costs one more trip to the hub.
 - At a high speed the hub can be further ahead than the three seconds it keeps. A `resume` then goes on from there, and what
   lies between is left out.
@@ -84,6 +92,7 @@ clip. A clip of the provider `analytics` is a visit of the recorder and is refus
 
 The specs `clip-*.spec.ts` of the view, on `clip-hub.ts` and `clip-stream-model.ts`: a hub written after the real one, for both kinds of
 clip. `clip-never-again.spec.ts` counts the `open`s after each end; `clip-overtaken.spec.ts` runs every order of two and three
-commands that are sent before a picture comes; `clip-left.spec.ts` what a clip leaves behind on the timeline of the camera.
+commands that are sent before a picture comes; `clip-allows.spec.ts` what is refused here and which speed is told; `clip-busy.spec.ts` a camera
+that somebody else took; `clip-left.spec.ts` what a clip leaves behind on the timeline of the camera.
 `page-calls.spec.ts` lets the page close, open or leave from inside each news. The hub is a copy: when `media-clips/streamed-clip.ts` or
 `recorded/clip-stream-feeder.ts` changes, nothing checks that the model follows. No spec plays the bytes of a real clip in a browser.

@@ -1,7 +1,7 @@
 /** What a live view is given, and what it says. */
 import type { MediaQuality, MediaViewSize } from '@dominevo/types/media-protocol'
 import type { HubLink } from '../connection'
-import type { DecoderAnswers, MediaSourceChoice } from '../sink'
+import type { DecoderAnswers, MediaSourceChoice, SoundContext } from '../sink'
 import type { TalkNews, TalkOptions } from '../talk'
 import type { ClimbReport } from './climb'
 import type { ClipNews } from './clip-news'
@@ -83,6 +83,8 @@ export interface LiveSessionInput {
   readonly isMuted?: boolean
   /** What the sound comes out of. Default: an element of its own, in no page. */
   readonly makeAudioElement?: () => HTMLAudioElement
+  /** What a track of the sound is made with. Default: the browser's own, once a track is asked for. */
+  readonly makeSoundContext?: () => SoundContext | null
   /** Given: the view can be talked through, with `LiveSession.talk`. */
   readonly talk?: TalkOptions
   /** `false`: the view opens by itself, and wakes no camera. */

@@ -1,7 +1,7 @@
 /** The way into a clip: what the hub is asked, what the page hears meanwhile, and how long it waits. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DecoderAnswers } from '../../sink'
-import { CLIP, clipRig, type ClipRig, clipView, CODEC } from './clip-hub'
+import { CLIP, clipRig, type ClipRig, clipView, CODEC, RATES } from './clip-hub'
 import { FEATURES } from './recorded-rig'
 import { flush } from './view-rig'
 
@@ -45,6 +45,7 @@ describe('a view that starts in a clip', () => {
       audio: true,
       audioReason: null,
       incomplete: null,
+      ...{ seekBack: false, drag: false, rates: RATES },
     }
     expect(view.of('info')).toEqual([first])
     view.clips.newest.knows({ durationMs: 20_000 })
@@ -168,7 +169,8 @@ describe('the no of the hub', () => {
 describe('a codec the hub was never told of', () => {
   it('is asked of the device, and the clip opened once more when it can', async () => {
     const view = await clipView({ hub: { asksCodec: true } })
-    expect(view.clips.dials).toBe(2)
+    expect(view.clipOpens()).toHaveLength(2)
+    expect(view.clips.dials).toBe(1)
     expect(view.clipOpens().at(-1)?.accept.yes).toContain(CODEC)
     expect(view.clipStates()).toEqual(['opening', 'playing'])
   })

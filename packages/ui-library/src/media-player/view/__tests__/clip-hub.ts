@@ -2,7 +2,8 @@
  * The hub with clips that providers keep, by the rules of the real one: `media-session/timeline-stream.ts`
  * and `media-clips/clip-player.ts`, `clip-places.ts` of the pipeline addon. Its provider is dialed once for
  * each `open`; it gives up after 45 s; two are open per connection, and a place that was given back while
- * the provider still worked is free when that is done.
+ * the provider still worked is free when that is done. One that is refused with `codec-unasked` stays open
+ * for 2 s: the same clip in the same quality on the same connection is not dialled again (`clip-viewer.ts`).
  */
 import type { HubMessage, MediaFeature, PageMessage } from '@dominevo/types/media-protocol'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
@@ -22,6 +23,9 @@ import { accepts, delivers, flush, type Open, type RigOptions } from './view-rig
 
 export const CLIP_OPENING_MAX_MS = 45_000
 export const PLACES = 2
+export const UNASKED_KEPT_MS = 2_000
+/** `CLIP_BROKER_PACED_RATES`: those of a clip whose provider names none. */
+export const RATES = [0.25, 0.5, 1, 1.5, 2, 4, 8] as const
 export const CLIP_FEATURES: readonly MediaFeature[] = [...FEATURES, 'clips']
 export const CLIP = { clipId: 'visit/7 of the door', provider: '@dominevo/addon-camera' } as const
 /** What `RecordedStream` sends. */
@@ -46,6 +50,11 @@ export interface ClipHubOptions {
   readonly isSilent?: boolean
   /** See `HubModelOptions`. */
   readonly answersPosition?: boolean
+  /** Its camera is dialled again where a jump goes. */
+  readonly startsAnywhere?: boolean
+  readonly rates?: readonly number[]
+  /** It does not say what a clip allows. */
+  readonly isOlder?: boolean
 }
 
 /** What can wait until the clip is open. */
@@ -75,6 +84,8 @@ class ClipOfHub {
     private readonly hub: ClipHub,
     readonly socket: FakeSocket,
     readonly open: Open,
+    /** It was left a moment ago for this page, and is open still. */
+    isLeft: boolean,
   ) {
     this.say({ t: 'state', stream: open.stream, state: 'loading' })
     if (hub.isSilent) {
@@ -82,7 +93,7 @@ class ClipOfHub {
       return
     }
     this.timers = [
-      setTimeout(() => this.answered(), hub.openMs),
+      setTimeout(() => this.answered(), isLeft ? 0 : hub.openMs),
       setTimeout(() => this.refuses('source-unavailable'), CLIP_OPENING_MAX_MS),
     ]
   }
@@ -134,13 +145,20 @@ class ClipOfHub {
     if (hub.refusal !== null) return this.refuses(hub.refusal)
     const { codec } = hub
     if (hub.asksCodec && no.includes(codec)) return this.refuses('codec-unsupported', codec)
-    if (hub.asksCodec && !yes.includes(codec)) return this.refuses('codec-unasked', codec)
+    if (hub.asksCodec && !yes.includes(codec)) {
+      hub.leaves(this)
+      return this.refuses('codec-unasked', codec)
+    }
     if (open.start.kind !== 'clip') throw new Error('this is no clip')
     const opened = (): void => this.isShown()
     const pictures = new RecordedStream(socket, open.stream)
     const { durationMs, jumpMs, answersPosition } = hub
     if (hub.way === 'stream') {
-      this.way = new ClipStreamModel(pictures, { durationMs, jumpMs, answersPosition }, opened)
+      const { startsAnywhere, rates } = hub
+      const facts = { durationMs, jumpMs, answersPosition, startsAnywhere }
+      const dials = (): boolean => hub.dialsAgain()
+      const fastest = Math.max(...rates)
+      this.way = new ClipStreamModel(pictures, { ...facts, fastest, dials }, opened)
     } else {
       const file = { from: 0, to: durationMs, readMs: hub.readMs, answersPosition }
       this.way = new HubModel(file).fileOf(open, socket, opened)
@@ -186,7 +204,11 @@ export class ClipHub {
   openMs: number
   refusal: Refused['reason'] | null
   readonly opened: Partial<Extract<HubMessage, { t: 'opened' }>>
-  info: Info = { durationMs: null, audio: true, audioReason: null, incomplete: null }
+  readonly startsAnywhere: boolean
+  readonly rates: readonly number[]
+  info: Info
+  /** Somebody else has the camera. */
+  isBusy = false
   /** The camera cannot be opened, and a view tries again. */
   refusesCamera: Refused['reason'] | null = null
   /** The judge of rights. */
@@ -194,6 +216,7 @@ export class ClipHub {
   /** Each one went to the camera. */
   dials = 0
   private clips: readonly ClipOfHub[] = []
+  private left: { readonly clip: ClipOfHub; readonly at: number } | null = null
 
   constructor(options: ClipHubOptions = {}) {
     const { way = 'stream', durationMs = 20_000, openMs = 0, jumpMs = 100 } = options
@@ -205,6 +228,14 @@ export class ClipHub {
     this.answersPosition = options.answersPosition !== false
     this.opened = { audio: options.hasSound === true }
     this.refusal = options.refuses ?? null
+    this.startsAnywhere = options.startsAnywhere === true
+    this.rates = options.rates ?? RATES
+    const isFile = way === 'file'
+    const allows = { seekBack: isFile || this.startsAnywhere, drag: isFile, rates: this.rates }
+    this.info = {
+      ...{ durationMs: null, audio: true, audioReason: null, incomplete: null },
+      ...(options.isOlder === true ? {} : allows),
+    }
   }
 
   /** Places that are taken. */
@@ -220,6 +251,27 @@ export class ClipHub {
 
   isFree(clip: ClipOfHub): void {
     this.clips = this.clips.filter((one) => one !== clip)
+  }
+
+  /** For another position. @returns `false`: somebody else has the camera. */
+  dialsAgain(): boolean {
+    this.dials += 1
+    return !this.isBusy
+  }
+
+  leaves(clip: ClipOfHub): void {
+    this.left = { clip, at: performance.now() }
+  }
+
+  private takesUp(open: Open, socket: FakeSocket): boolean {
+    const { left } = this
+    this.left = null
+    if (left === null || performance.now() - left.at >= UNASKED_KEPT_MS) return false
+    const { clip } = left
+    const [first, second] = [clip.open.start, open.start]
+    if (first.kind !== 'clip' || second.kind !== 'clip' || clip.socket !== socket) return false
+    const isClip = first.clipId === second.clipId && first.provider === second.provider
+    return isClip && clip.open.camera === open.camera && clip.open.profile === open.profile
   }
 
   readonly opens = (open: Open, socket: FakeSocket): void => {
@@ -241,8 +293,9 @@ export class ClipHub {
       const refused = { command: 'open', reason: 'busy', fallback: false } as const
       return socket.say({ t: 'refused', stream, ...refused })
     }
-    this.dials += 1
-    this.clips = [...this.clips, new ClipOfHub(this, socket, open)]
+    const isLeft = this.takesUp(open, socket)
+    if (!isLeft) this.dials += 1
+    this.clips = [...this.clips, new ClipOfHub(this, socket, open, isLeft)]
   }
 
   readonly hears = (message: PageMessage, socket: FakeSocket): void => {

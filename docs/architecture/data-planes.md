@@ -739,7 +739,15 @@ A view starts in one with `start: { kind: 'clip', clipId, provider, camera, offs
 back to the hub at once. The player sends the `open` of a clip only for the page: whatever ends one, it says `over` with the reason and
 the position, and opens nothing; `insecure-address` and `no-media-source` are such reasons too, before the view is handed over. A page may
 answer any news at once with another command: the last one holds. It sends a position before a `resume` or a speed, because a streamed clip does those at once
-and keeps nothing before them. What a clip cannot do is told as `refused command-unsupported`, and the picture goes on.
+and keeps nothing before them. What a clip cannot do is told as `refused command-unsupported`, and the picture goes on;
+what `clipInfo` rules out is not even sent. `info` hands `seekBack`, `drag`, `rates` and `incomplete` (`stream-short`: it ends early, `stream-empty`: there was no picture)
+to the page, and `rate` tells the speed there really is.
+
+**The web player lends its sound to who records the picture** (`packages/ui-library/src/media-player/sink/sound-tap.ts`,
+[D1333](../decisions/adr-1333-the-live-player-lends-its-sound-as-one-track-that-is-decoded-apart-from-what-is-heard.md)).
+`LiveSession.askForSoundTrack` gives one audio track that lives through a reconnect, another quality, a recording and a clip, silent where
+there is no sound; `soundTrackOutlook` says beforehand whether there would be any. While it is lent the hub is asked for sound (`setAudio on`) although
+the view may be muted: `setAudio` does not say that a person listens.
 
 **Sound on the live protocol** (`stream-broker/camera-sound/`, `media-session/stream-sound.ts`). Always
 AAC, the same on both transports; `welcome.features` has the word `sound`.

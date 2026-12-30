@@ -8,6 +8,9 @@
  * Sound has an element of its own beside the picture's, which always stays muted. `isMuted` of the
  * player, or `setMuted` of its session, is the only switch; `onSound` tells what became of it.
  *
+ * Who records the picture asks its session for the sound: `soundTrackOutlook` says beforehand whether there
+ * is any, and `askForSoundTrack` gives a track that lives until it is given back, also of a muted view.
+ *
  * A view starts live, or with `start` in a recording, and `LiveSession.timeline` takes it from one to
  * the other on the same stream. `onTimeline` tells what is shown. A hub that can has the feature
  * `recorded` in its `HubWord`, and a camera with recordings says so in `OpenedPicture.recorded`.
@@ -55,9 +58,11 @@ export {
 } from './talk'
 export {
   type ClimbReport,
+  type ClipAllows,
   type ClipAsked,
   type ClipCommands,
   type ClipEnd,
+  type ClipIncomplete,
   type ClipInfo,
   type ClipNews,
   type ClipOver,
@@ -66,19 +71,26 @@ export {
   type HandOverReason,
   lastPictureOf,
   LiveSession,
+  type LentSound,
   type LiveViewState,
   measureLink,
   MediaLivePlayer,
   type MediaLivePlayerProps,
   type MissingFunction,
   type OnClip,
+  type OnSoundTrack,
   type OnTimeline,
   type OpenedPicture,
   type OpeningReport,
   type ScrubHint,
   type SoundNews,
+  type SoundNotLent,
   type SoundReport,
   type SoundState,
+  type SoundTrackNews,
+  type SoundTrackObstacle,
+  type SoundTrackOutlook,
+  type SoundTrackSilence,
   type SystemLimit,
   type TimelineCommands,
   type TimelineNews,

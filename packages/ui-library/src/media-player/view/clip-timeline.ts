@@ -1,11 +1,13 @@
 /**
  * The timeline of one clip. It is that of a recording, on the axis of the clip, with two differences. A
- * clip that its camera streams cannot do everything, and says so only when it is asked: then what was
- * shown goes on as if nothing had been asked. And it is never opened again from here.
+ * clip that its camera streams cannot do everything. What the hub said of it is refused here; an older
+ * hub says it only when it is asked, and then what was shown goes on as if nothing had been asked. And
+ * it is never opened again from here.
  */
-import type { Joins } from '../sink'
-import type { ClipAsked } from './clip-news'
+import type { Joins, PicturePart } from '../sink'
+import type { ClipAllows, ClipAsked } from './clip-news'
 import { isDenied } from './reasons'
+import { isServedSpeed, positionOf } from './timeline-asks'
 import { UNSUPPORTED } from './timeline-gate'
 import type { Said, TimelineStream, ViewTimelineInput } from './timeline-input'
 import type { ScrubHint, ViewStart } from './timeline-news'
@@ -14,6 +16,10 @@ import { ViewTimeline } from './view-timeline'
 
 /** The hub gives up a source that sends nothing after 15 s, and says so: it comes first. */
 export const CLIP_FROZEN_MS = 20_000
+/** So much of what was shown the hub keeps, as long as it took to see it: that may still be there. */
+const HUB_KEEPS_MS = 3_000
+
+const OF_A_PLACE: ReadonlySet<string> = new Set(['seek', 'scrubCommit'])
 
 /** What goes on when a command is refused. */
 interface Before {
@@ -31,6 +37,8 @@ interface Pending {
 
 export interface ClipTimelineInput extends Omit<ViewTimelineInput, 'start'> {
   readonly clip: ClipAsked
+  /** It plays at another speed, or at less than was asked. */
+  readonly tellRate: (rate: number) => void
 }
 
 export class ClipTimeline extends ViewTimeline {
@@ -38,6 +46,10 @@ export class ClipTimeline extends ViewTimeline {
   // From there on nothing before the last keyframe is left of a streamed clip.
   protected override readonly isPlaceFirst: boolean = true
   private readonly clip: ClipAsked
+  private readonly tellRate: (rate: number) => void
+  /** As the hub said it. */
+  private allows: ClipAllows = {}
+  private toldRate = 1
   private before: Before | null = null
   private pending: readonly Pending[] = []
   /** The hub reached this one, and its pictures were not taken: a newer command was on its way. */
@@ -51,9 +63,10 @@ export class ClipTimeline extends ViewTimeline {
   private canDrag = true
   private canStepBack = true
 
-  constructor({ clip, ...input }: ClipTimelineInput) {
+  constructor({ clip, tellRate, ...input }: ClipTimelineInput) {
     super({ ...input, start: { kind: 'recorded', atMs: clip.offsetMs ?? 0 } })
     this.clip = clip
+    this.tellRate = tellRate
   }
 
   override get start(): ViewStart {
@@ -74,25 +87,27 @@ export class ClipTimeline extends ViewTimeline {
   }
 
   override seek(atMs: number): void {
+    if (this.isOutOfReach(atMs)) return this.voice.refuse('seek', UNSUPPORTED)
     this.remembers()
     this.holdsResume(atMs)
     super.seek(atMs)
   }
 
   override scrubStart(dragId?: string): void {
-    if (!this.canDrag) return this.voice.refuse('scrubStart', UNSUPPORTED)
+    if (!this.mayDrag) return this.voice.refuse('scrubStart', UNSUPPORTED)
     if (this.drag === null) this.remembers()
     super.scrubStart(dragId)
   }
 
   override scrubTo(atMs: number, hint?: ScrubHint): void {
     // The refusal of its start said it all.
-    if (this.drag === null && !this.canDrag) return
+    if (this.drag === null && !this.mayDrag) return
     super.scrubTo(atMs, hint)
   }
 
   override scrubCommit(atMs: number, dragId?: string): void {
     if (this.drag === null) {
+      if (this.isOutOfReach(atMs)) return this.voice.refuse('scrubCommit', UNSUPPORTED)
       this.remembers()
       this.holdsResume(atMs)
     }
@@ -100,8 +115,12 @@ export class ClipTimeline extends ViewTimeline {
   }
 
   override setRate(rate: number): void {
+    const fastest = this.allows.rates?.at(-1) ?? Infinity
+    const served = isServedSpeed(rate) ? Math.min(rate, fastest) : rate
+    // Nothing changes, and the answer is due all the same.
+    if (served !== rate && served === this.servedRate) this.tellsRate(served)
     this.remembers()
-    super.setRate(rate)
+    super.setRate(served)
   }
 
   override pause(): void {
@@ -135,6 +154,21 @@ export class ClipTimeline extends ViewTimeline {
   }
 
   // ── What the hub says ─────────────────────────────────────────────────────
+
+  /** What the clip can do. */
+  knows({ seekBack, drag, rates }: ClipAllows): void {
+    this.allows = { seekBack, drag, rates }
+  }
+
+  override begins(stream: TimelineStream, run: Said<'run'>, part: PicturePart): void {
+    super.begins(stream, run, part)
+    if (stream !== this.stream) return
+    const { rate, cmd } = run
+    const isLess = this.pace.rateAnswered(cmd, rate) && rate < this.rate
+    // Else the next stretch would be asked for at the speed there is not.
+    if (isLess) this.rate = rate
+    if (isLess || rate !== this.toldRate) this.tellsRate(rate)
+  }
 
   override joins(stream: TimelineStream, run: Said<'run'>): Joins | null {
     const joins = super.joins(stream, run)
@@ -171,7 +205,11 @@ export class ClipTimeline extends ViewTimeline {
     // The hub ends the stream next, and the page has to know why.
     if (isDenied(reason)) return this.voice.refuse(command, reason)
     if (isOld) this.pending = this.pending.filter(({ awaited }) => awaited.cmd !== cmd)
-    if (reason !== UNSUPPORTED || command === 'setRate') return super.refused(word)
+    if (reason !== UNSUPPORTED || command === 'setRate') {
+      // Its answer is this one: no picture comes that would let the `resume` go.
+      if (!isOld && OF_A_PLACE.has(command)) this.isResumeHeld = false
+      return super.refused(word)
+    }
     switch (command) {
       case 'scrubStart':
         return this.dragRefused()
@@ -187,7 +225,26 @@ export class ClipTimeline extends ViewTimeline {
 
   /** @param atMs where a person goes to. What lies behind the picture on the screen may be gone. */
   private holdsResume(atMs: number): void {
-    this.isResumeHeld = this.isPaused && this.shownMs !== null && atMs < this.shownMs
+    const { seekBack } = this.allows
+    const mayBeRefused = seekBack !== true && this.shownMs !== null && atMs < this.shownMs
+    this.isResumeHeld = this.isPaused && mayBeRefused
+  }
+
+  private get mayDrag(): boolean {
+    return this.allows.drag ?? this.canDrag
+  }
+
+  /** The hub said that it cannot go back, and that is further than it may have by chance. */
+  private isOutOfReach(atMs: number): boolean {
+    if (this.allows.seekBack !== false || positionOf(atMs) === null) return false
+    if (this.isAllHere) return true
+    const keptMs = HUB_KEEPS_MS * Math.max(1, this.servedRate)
+    return this.shownMs !== null && atMs < this.shownMs - keptMs
+  }
+
+  private tellsRate(rate: number): void {
+    this.toldRate = rate
+    this.tellRate(rate)
   }
 
   private letsResume(): void {
