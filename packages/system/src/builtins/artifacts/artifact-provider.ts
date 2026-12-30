@@ -136,6 +136,17 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
     if ((await deps.service.countOwned(input.owner)) >= ARTIFACT_MAX_PER_OWNER) {
       return { ok: false, reason: 'too-many-for-owner' }
     }
+    const { reservedId } = input
+    if (
+      reservedId !== undefined &&
+      (await deps.service.reservations.open(reservedId, input.owner, deviceId)) === null
+    ) {
+      deps.logger.info('artifact media import refused: its id is not open for it', {
+        ...tags,
+        meta: { id: reservedId, owner: input.owner },
+      })
+      return { ok: false, reason: 'reservation-closed' }
+    }
     const opened = await deps.peerBytes.open(input.ticket)
     if (opened.kind === 'refused') {
       deps.logger.info('artifact media import refused: ticket', {
@@ -171,7 +182,7 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
       actor: input.actor,
       deviceId,
       body: received.body,
-      ...(input.reservedId !== undefined ? { reservedId: input.reservedId } : {}),
+      ...(reservedId !== undefined ? { reservedId } : {}),
     })
   }
 
@@ -235,7 +246,7 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
       const id = await deps.service.reservations.reserve(input)
       return id === null ? { ok: false, reason: 'bad-window' } : { ok: true, id }
     },
-    giveUp: async ({ id }) => ({ gaveUp: await deps.service.giveUpReservation(id) }),
+    giveUp: async ({ id, owner }) => ({ gaveUp: await deps.service.giveUpReservation(id, owner) }),
     openRead: async ({ id }) => {
       const row = await deps.service.describe(ARTIFACT_ID_PATTERN.test(id) ? id : '')
       if (row === null) return { ok: false, reason: 'unknown' }

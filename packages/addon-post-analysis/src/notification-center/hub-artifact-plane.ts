@@ -60,7 +60,7 @@ export interface HubArtifactsApi {
     >
   }
   readonly giveUp: {
-    mutate(input: { id: string }): Promise<{ readonly gaveUp: boolean }>
+    mutate(input: { id: string; owner: ArtifactOwner }): Promise<{ readonly gaveUp: boolean }>
   }
   readonly setOwned: {
     mutate(input: { owner: ArtifactOwner; ids: string[] }): Promise<{
@@ -201,10 +201,13 @@ export class NcHubArtifactPlane {
   }
 
   /** The body of a reserved id will not come: whoever asks for it is told so. */
-  async giveUp({ artifactId }: NcArtifactReservation, deviceId: number): Promise<void> {
+  async giveUp(
+    { artifactId, ownerRecordId }: NcArtifactReservation,
+    deviceId: number,
+  ): Promise<void> {
     this.deps.index.letGo(artifactId)
     try {
-      await this.deps.api.giveUp.mutate({ id: artifactId })
+      await this.deps.api.giveUp.mutate({ id: artifactId, owner: this.ownerOf(ownerRecordId) })
     } catch (err) {
       this.deps.logger.warn('notification media could not be given up: its id ends by itself', {
         tags: { deviceId },

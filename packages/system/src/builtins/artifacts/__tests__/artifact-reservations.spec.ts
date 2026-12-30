@@ -94,15 +94,16 @@ async function fill(
   fx: Fixture,
   reservedId: string,
   by: ArtifactOwner = owner,
+  deviceId = CAMERA,
 ): Promise<ArtifactStoreResult> {
-  const received = await fx.world.media.receive(CAMERA, Readable.from([gif()]), 'image/gif')
+  const received = await fx.world.media.receive(deviceId, Readable.from([gif()]), 'image/gif')
   if (!received.ok) throw new Error(received.reason)
   return fx.world.service.storeMedia({
     owner: by,
     // Narrower and wider than what was promised: the reservation decides.
     read: { kind: 'signed-in' },
     actor: { userId: 'system', isAdmin: true },
-    deviceId: CAMERA,
+    deviceId,
     body: received.body,
     reservedId,
   })
@@ -163,7 +164,7 @@ describe('a reserved id on the byte route', () => {
     expect(nobody).toEqual({ status: 404, body: '{"reason":"unknown"}', retry: null })
     expect(await read(id)).toEqual(nobody)
     expect(await read(`${id}?w=abc`)).toEqual(nobody)
-    await fx.provider.giveUp({ id })
+    await fx.provider.giveUp({ id, owner })
     expect(await read(id)).toEqual(nobody)
   })
 
@@ -198,7 +199,7 @@ describe('a reserved id on the byte route', () => {
   it('answers 410 as soon as its maker gives up', async () => {
     const fx = await start()
     const id = await reserve(fx)
-    expect(await fx.provider.giveUp({ id })).toEqual({ gaveUp: true })
+    expect(await fx.provider.giveUp({ id, owner })).toEqual({ gaveUp: true })
     expect((await fetch(`${fx.base}/${id}`, { headers: who('alice') })).status).toBe(410)
     expect(await fill(fx, id)).toEqual({ ok: false, reason: 'reservation-closed' })
   })
@@ -222,7 +223,26 @@ describe('reserving', () => {
     expect(await fill(fx, id)).toEqual(closed)
     expect(await fill(fx, `art_${'x'.repeat(22)}`)).toEqual(closed)
     // An arrived body is not something to give up on.
-    expect(await fx.provider.giveUp({ id })).toEqual({ gaveUp: false })
+    expect(await fx.provider.giveUp({ id, owner })).toEqual({ gaveUp: false })
+  })
+
+  it('is given up only by the owner it was reserved for', async () => {
+    const fx = await start()
+    const id = await reserve(fx)
+    const other = { ...owner, recordId: 'ncm_2' }
+    expect(await fx.provider.giveUp({ id, owner: other })).toEqual({ gaveUp: false })
+    expect((await fetch(`${fx.base}/${id}`, { headers: who('alice') })).status).toBe(425)
+    expect(await fx.provider.giveUp({ id, owner })).toEqual({ gaveUp: true })
+  })
+
+  it('takes no body of another device than the one it was reserved for', async () => {
+    const fx = await start()
+    const id = await reserve(fx)
+    expect(await fill(fx, id, owner, CAMERA + 1)).toEqual({
+      ok: false,
+      reason: 'reservation-closed',
+    })
+    expect((await fill(fx, id)).ok).toBe(true)
   })
 
   it('refuses a window that is over, upside down or too far ahead', async () => {

@@ -142,7 +142,7 @@ export const artifactsCapability = {
         /**
          * The id {@link reserve} handed out for this body (`media` only): it is stored under that
          * id, readable by whom the reservation named. Refused `reservation-closed` when the id was
-         * never reserved for this owner, is already filled, or was given up.
+         * never reserved for this owner and device, is already filled, or was given up.
          */
         reservedId: ArtifactIdSchema.optional(),
       }),
@@ -175,11 +175,15 @@ export const artifactsCapability = {
       ]),
       { kind: 'mutation', auth: 'admin' },
     ),
-    /** The body of a reserved id will not come: its readers are answered 410 from now on. */
-    giveUp: method(z.object({ id: ArtifactIdSchema }), z.object({ gaveUp: z.boolean() }), {
-      kind: 'mutation',
-      auth: 'admin',
-    }),
+    /**
+     * The body of a reserved id will not come: its readers are answered 410 from now on. Only the
+     * owner it was reserved for gives it up.
+     */
+    giveUp: method(
+      z.object({ id: ArtifactIdSchema, owner: ArtifactOwnerSchema }),
+      z.object({ gaveUp: z.boolean() }),
+      { kind: 'mutation', auth: 'admin' },
+    ),
     /**
      * Hand an ADDON one stored body as a peer-bytes ticket: the bytes never travel on a cap method
      * and no path is revealed. A ticket is same-host and one-shot. Unknown id: `unknown`.

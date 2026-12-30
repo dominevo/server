@@ -114,10 +114,10 @@ export class ArtifactService {
     })
   }
 
-  /** The body of a reserved id will not come. False when it did, or when the id was never reserved. */
-  giveUpReservation(id: string): Promise<boolean> {
+  /** The body of a reserved id will not come. False when it did, or when `owner` never reserved it. */
+  giveUpReservation(id: string, owner: ArtifactOwner): Promise<boolean> {
     return this.exclusive(async () =>
-      (await this.describe(id)) === null ? this.reservations.giveUp(id) : false,
+      (await this.describe(id)) === null ? this.reservations.giveUp(id, owner) : false,
     )
   }
 
@@ -264,7 +264,9 @@ export class ArtifactService {
       }
       const { reservedId } = input
       const reserved =
-        reservedId === undefined ? null : await this.reservations.open(reservedId, input.owner)
+        reservedId === undefined
+          ? null
+          : await this.reservations.open(reservedId, input.owner, input.deviceId)
       if (reservedId !== undefined && reserved === null) return refuse('reservation-closed')
       const id = reserved?.id ?? (this.deps.newId ?? newArtifactId)()
       const row: ArtifactRow = {

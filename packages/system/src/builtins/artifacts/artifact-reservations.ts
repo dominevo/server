@@ -37,6 +37,10 @@ export type ReservationStanding =
   | { readonly state: 'filled' }
   | { readonly state: 'gone' }
 
+function isSameOwner(a: ArtifactOwner, b: ArtifactOwner): boolean {
+  return a.addonId === b.addonId && a.kind === b.kind && a.recordId === b.recordId
+}
+
 /** Reservations of one device removed per page. */
 const REMOVE_PAGE = 200
 
@@ -78,25 +82,25 @@ export class ArtifactReservations {
     return giveUpAtMs <= this.deps.now() ? { state: 'gone' } : { state, readyAtMs, giveUpAtMs }
   }
 
-  /** The reservation a body of `owner` may still fill; null when there is none. */
-  async open(id: string, owner: ArtifactOwner): Promise<ArtifactReservation | null> {
+  /** The reservation a body of `owner` about `deviceId` may still fill; null when there is none. */
+  async open(
+    id: string,
+    owner: ArtifactOwner,
+    deviceId: number,
+  ): Promise<ArtifactReservation | null> {
     const found = await this.find(id)
     if (found === null || this.standingOf(found).state !== 'making') return null
-    const same =
-      found.owner.addonId === owner.addonId &&
-      found.owner.kind === owner.kind &&
-      found.owner.recordId === owner.recordId
-    return same ? found : null
+    return isSameOwner(found.owner, owner) && found.deviceId === deviceId ? found : null
   }
 
   async filled(id: string): Promise<void> {
     await this.deps.rows.patch(id, { state: 'filled' })
   }
 
-  /** Mark a reserved id as one whose body will not come. False when nobody reserved it. */
-  async giveUp(id: string): Promise<boolean> {
+  /** Mark a reserved id as one whose body will not come. False when `owner` did not reserve it. */
+  async giveUp(id: string, owner: ArtifactOwner): Promise<boolean> {
     const found = await this.find(id)
-    if (found === null) return false
+    if (found === null || !isSameOwner(found.owner, owner)) return false
     if (found.state === 'gone') return true
     await this.deps.rows.patch(id, { state: 'gone' })
     this.deps.logger.info('artifact reservation given up', {

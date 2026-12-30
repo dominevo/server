@@ -87,8 +87,9 @@ function harness(over: {
       },
     },
     giveUp: {
-      mutate: async ({ id }) => {
+      mutate: async ({ id, owner }) => {
         calls.push(`give up ${id}`)
+        owners.push(owner)
         return { gaveUp: true }
       },
     },
@@ -193,6 +194,7 @@ describe('an id given out before its body exists (D1334)', () => {
     if (reserved === null) throw new Error('not reserved')
     await h.plane.giveUp(reserved, 12)
     expect(h.calls).toEqual(['reserve', `give up ${STORED}`])
+    expect(h.owners).toEqual([h.reserves[0]?.owner])
     expect(h.index.making(STORED, bob)).toBeNull()
   })
 
