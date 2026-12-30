@@ -1385,7 +1385,7 @@ class ClipStreamFeeder implements ClipStreamPlayback {
     const unit = this.queue.shift()
     if (unit === undefined) return false
     this.queuedBytes -= unit.data.byteLength
-    this.kept?.picture(unit)
+    this.kept?.picture(unit, this.rate)
     this.handOver(unit, role)
     this.clockHasAdvanced = true
     // The head only ever advances: a source with B-frames pushes in decode
