@@ -70,6 +70,8 @@ const REFINED: ReadonlySet<string> = new Set([
   'media-library.setAgeLimit',
   // The window must be ordered and at most the raw history tier, checked by refines.
   'personal-device-app.listStays',
+  // An iPhone (the default platform) needs its APNs token, checked by a refine.
+  'personal-device-app.registerPush',
   'pipeline-orchestrator.setAgentReachableHost',
   // The PIN is a 4-10 digit pattern; an empty string does not pass it.
   'lock-credentials.setCredential',

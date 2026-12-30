@@ -445,6 +445,14 @@ export class PersonalPushService {
     const deviceId = input.deviceId
     const device = await this.ownedDevice(deviceId, input.caller)
     if (input.installationId !== undefined) this.assertInstallation(device, input.installationId)
+    // Before the rate limit: its slots are shared with the test call, which such a phone can use.
+    if (await this.callsOnly(deviceId)) {
+      this.ports.logger.warn('personal device self test push refused: this phone gets calls only', {
+        tags: { deviceId },
+        meta: { reason: 'calls-only' },
+      })
+      return { status: 'refused', reason: 'calls-only' }
+    }
     const notification = input.notification ?? DEFAULT_SELF_TEST_NOTIFICATION
     // A refused group is refused before the rate limit counts the ask.
     const face =

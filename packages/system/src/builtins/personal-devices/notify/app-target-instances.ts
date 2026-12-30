@@ -35,7 +35,8 @@ function refuse(): never {
 }
 
 /**
- * The `dominevo-app` targets as `integration-instances`: one per push registration, COMPUTED on
+ * The `dominevo-app` targets as `integration-instances`: one per push registration that gets
+ * notifications (a phone registered for calls only, D1337, has none), COMPUTED on
  * every read. Nothing is stored, so a registration that goes (unregister, removal hook) takes its
  * target with it and the two can never disagree.
  */

@@ -253,6 +253,18 @@ describe('an Android phone gets calls only', () => {
     )
   })
 
+  it('a test push is refused before it spends the rate limit the test call shares', async () => {
+    const w = await world()
+    await w.register()
+    for (let ask = 0; ask < 20; ask++) {
+      expect(await w.push.sendSelfTest({ deviceId: PHONE, caller: alice })).toEqual({
+        status: 'refused',
+        reason: 'calls-only',
+      })
+    }
+    expect(w.push.admitSelfTest(PHONE, alice)).toEqual({ kind: 'admitted' })
+  })
+
   it('is not a phone that gets notifications, and the pages are told it gets calls only', async () => {
     const w = await world()
     await w.register()

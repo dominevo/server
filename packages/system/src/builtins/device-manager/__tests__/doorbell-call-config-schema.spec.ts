@@ -64,6 +64,32 @@ describe('doorbell-call derived form', () => {
     expect(parseDoorbellCallFormPatch({ doorbellCall_notCallable: 'bob' })).toEqual({})
   })
 
+  it('names the phones registered for calls only, and says "Notification" does not reach them', () => {
+    const schema = buildDoorbellCallConfigSchema({
+      ...options,
+      candidates: [
+        { recipient: 'user:alice', label: 'alice', canBeCalled: true },
+        { recipient: 'device:31', label: 'Alice phone', canBeCalled: true, callsOnly: true },
+        { recipient: 'device:32', label: 'Alice tablet', canBeCalled: true },
+      ],
+    })
+    const fields = schema?.sections[0]?.fields ?? []
+    expect(fields.map((field) => field.type)).toEqual(['info', 'editable-array'])
+    expect(fields[0]).toMatchObject({
+      type: 'info',
+      key: 'doorbellCall_callsOnly',
+      variant: 'info',
+      labelKey: 'server:fields.doorbellCall_callsOnly.label',
+      content: 'Alice phone',
+    })
+    expect(parseDoorbellCallFormPatch({ doorbellCall_callsOnly: 'Alice phone' })).toEqual({})
+  })
+
+  it('does not say "Notification" reaches a phone registered for calls only', () => {
+    const description = buildDoorbellCallConfigSchema(options)?.sections[0]?.description
+    expect(description).toContain('registered for calls only never gets one')
+  })
+
   it('keeps a stored entry whose recipient is no longer offered, so a save does not drop it unseen', () => {
     const schema = buildDoorbellCallConfigSchema({
       ...options,
