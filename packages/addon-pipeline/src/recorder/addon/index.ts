@@ -951,6 +951,7 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
       // round trip. The hour ledger is write-behind on the same hook: losing
       // a persist costs one silent re-seed from the walk (D148).
       onIndexed: (row, absPath) => {
+        this.calendar.segmentWritten(row.deviceId, row.profile)
         const ledger = this.segmentHours
         if (ledger && !this.ledgerWriteGate.run(() => ledger.recordSegment(row))) {
           // The row is short by this path and only this process knows: the

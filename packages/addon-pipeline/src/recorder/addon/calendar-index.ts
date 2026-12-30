@@ -265,10 +265,12 @@ export class CalendarIndex {
   private readonly profileFor = new Map<number, string>()
   private readonly profilesFor = new Map<number, readonly string[]>()
   private readonly profilesInFlight = new Map<number, Promise<readonly string[]>>()
-  /** `deviceId:profile` → whether the device records that profile, resolved
-   *  once. Same stability trade as {@link profileFor}: a config change that
-   *  adds a profile mid-session is picked up on restart, not on a timer. */
-  private readonly recordsProfile = new Map<string, boolean>()
+  /** What {@link segmentWritten} heard of: `deviceId` → the profiles written since the start. */
+  private readonly written = new Map<number, ReadonlySet<string>>()
+  /** `deviceId:profile` of every profile the device records. One it does not
+   *  record YET is asked again each time: a "no" is one shallow read, and kept
+   *  it would outlive the first segment (planning#1750). */
+  private readonly recordsProfile = new Set<string>()
   private readonly recordsInFlight = new Map<string, Promise<boolean>>()
   /** When the last FOREGROUND scan ran, so background work can yield to it. */
   private lastForegroundAt = 0
@@ -435,6 +437,23 @@ export class CalendarIndex {
   invalidateAll(): void {
     this.byDevice.clear()
     this.hours.clear()
+  }
+
+  /**
+   * A segment was written: its profile has footage from here on, whatever was
+   * answered before (planning#1750). Only the FIRST one of a profile does
+   * anything, in memory; this is called for every segment.
+   */
+  segmentWritten(deviceId: number, profile: string): void {
+    const written = this.written.get(deviceId)
+    if (written?.has(profile) === true) return
+    this.written.set(deviceId, new Set([...(written ?? []), profile]))
+    this.recordsProfile.add(`${deviceId}:${profile}`)
+    const known = this.profilesFor.get(deviceId)
+    if (known?.includes(profile) === true) return
+    if (known !== undefined) this.profilesFor.set(deviceId, [...known, profile].sort())
+    // Availability is read from one of them: it is picked again.
+    this.profileFor.delete(deviceId)
   }
 
   invalidate(deviceId: number, atMs: number): void {
@@ -710,8 +729,11 @@ export class CalendarIndex {
     const running = this.profilesInFlight.get(deviceId)
     if (running) return running
     const resolve = (async (): Promise<readonly string[]> => {
-      const found = await profilesWithFootage(this.deps.roots(), deviceId)
-      this.profilesFor.set(deviceId, found)
+      const onDisk = await profilesWithFootage(this.deps.roots(), deviceId)
+      const written = this.written.get(deviceId) ?? []
+      const found = [...new Set([...onDisk, ...written])].sort()
+      // Nothing YET is not an answer to keep: the first segment may come any moment.
+      if (found.length > 0) this.profilesFor.set(deviceId, found)
       return found
     })()
     this.profilesInFlight.set(deviceId, resolve)
@@ -756,10 +778,7 @@ export class CalendarIndex {
       return this.availabilityProfileFor(deviceId)
     }
     const key = `${deviceId}:${requested}`
-    const cached = this.recordsProfile.get(key)
-    if (cached !== undefined) {
-      return cached ? requested : this.availabilityProfileFor(deviceId)
-    }
+    if (this.recordsProfile.has(key)) return requested
     const running = this.recordsInFlight.get(key)
     const records =
       running !== undefined
@@ -775,7 +794,7 @@ export class CalendarIndex {
             this.recordsInFlight.set(key, probe)
             try {
               const r = await probe
-              this.recordsProfile.set(key, r)
+              if (r) this.recordsProfile.add(key)
               return r
             } finally {
               if (this.recordsInFlight.get(key) === probe) this.recordsInFlight.delete(key)
