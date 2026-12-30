@@ -24,7 +24,10 @@ export type PushRegistrationBody = {
   readonly publicKeyJwk: string
   readonly keyFingerprint: string
   readonly previousKeyFingerprint?: string | undefined
-  readonly apnsToken: string
+  /** iPhone rows only. */
+  readonly apnsToken?: string | undefined
+  /** Android rows only: the relay holds the phone's call token (D1337). */
+  readonly callPush?: boolean | undefined
   readonly voipToken?: string | undefined
   readonly watchVoipToken?: string | undefined
   readonly watchPublicKeyJwk?: string | undefined
@@ -48,7 +51,8 @@ export const PushRegistrationBodySchema: z.ZodType<PushRegistrationBody> = z.obj
   keyFingerprint: z.string().min(1),
   /** The key before the last rotation; for the log only, the phone's extension keeps the old private half. */
   previousKeyFingerprint: z.string().optional(),
-  apnsToken: z.string().meta({ secret: true }),
+  apnsToken: z.string().optional().meta({ secret: true }),
+  callPush: z.boolean().optional(),
   /**
    * The phone's CALL token (D1160). The relay holds the one it sends to; here its presence says
    * the phone can be rung as a system call. Absent: it cannot.
@@ -79,6 +83,14 @@ export const PushRegistrationBodySchema: z.ZodType<PushRegistrationBody> = z.obj
   registeredAt: z.number(),
   updatedAt: z.number(),
 })
+
+/**
+ * A registration that is for calls and nothing else (D1337): an Android phone. No alert, widget,
+ * walkie wake or other push is ever tried for it. Every row written before D1337 is an iPhone's.
+ */
+export function isCallsOnly(body: Pick<PushRegistrationBody, 'platform'>): boolean {
+  return body.platform === 'android'
+}
 
 /**
  * `deviceRemoval` is `none` on purpose: the tombstone drives the removal hook, and the hook must

@@ -571,6 +571,7 @@
   "personal-device.push-not-registered": "This device has no push registration",
   "personal-device.push-key-invalid": "The push public key is not a valid RSA key",
   "personal-device.push-relay-invalid": "The push relay address is not acceptable",
+  "personal-device.push-platform-mismatch": "That field does not belong to the platform this phone registered for push",
   "personal-device.rate-limited": "Too many test notifications: try again in {retryAfter} s",
   "personal-device.group-not-found": "That notification group does not exist or you cannot use it",
   "fields.doublePress_enabled.label": "Detect double press",

@@ -2137,6 +2137,24 @@ send to it answers `success: false` with `push-lost: <reason>`.
 - A phone that is also a Home Assistant or Zentik target gets one notification per target; a rule
   that must reach it once names one of them.
 
+### An Android phone gets calls and nothing else ([D1337](../decisions/adr-1337-an-android-phone-registers-for-doorbell-calls-only-proved-by-key-attestation.md))
+
+`registerPush` with `platform: 'android'` (absent = `ios`) takes no APNs token, iPhone call token,
+watch or widget push; `callPush: true` says the relay holds the phone's call token, and the hub
+never takes the token itself. The answer carries `callsOnly: true` and the device credential, so
+`call-live/<callId>` works. `updatePush` takes `callPush` and refuses a field of the other platform
+(`personal-device.push-platform-mismatch`).
+
+Such a registration is NOT a `dominevo-app` target. An alert or test push is refused
+(`refused: calls-only`), a widget reload is `dropped: calls-only`, a walkie wake is skipped and
+logged `calls-only`. `personalDeviceApp.listMine` and the doorbell list's candidates say
+`callsOnly: true`.
+
+The ring and its cancel leave through the same relay send as an iPhone's, in the order they were
+asked for. The hub sends each once; the relay's answers are named drops (`calls-only`,
+`fcm-unavailable`, `fcm-failed`), and only `410` with `tokenKind: voip` forgets the call token
+(`callPush`). Nothing here has been proved on a phone.
+
 ## Reloading a phone's widgets — `WidgetWatch` ([D1209](../decisions/adr-1209-a-phones-widgets-are-reloaded-by-what-the-phone-itself-read-on-discrete-facts-within-a-ration.md), planning#1443)
 
 A phone's home-screen widgets refresh on a system timeline; the hub can also tell them to reload

@@ -1,4 +1,5 @@
 import type { IScopedLogger, PersonalDeviceReloadWidgetsResult } from '@dominevo/types'
+import { isCallsOnly } from '../push/push-record-kinds.js'
 import type { PushRegistrationStore } from '../push/push-registration-store.js'
 import type { RelaySendOutcome } from '../push/relay-client.js'
 
@@ -34,6 +35,7 @@ export class WidgetReloadSender {
     if (row.body.state === 'lost') {
       return this.dropped(deviceId, 'push-lost', row.body.lostReason)
     }
+    if (isCallsOnly(row.body)) return this.dropped(deviceId, 'calls-only')
     if (row.body.widgetPush !== true) return this.dropped(deviceId, 'no-widget-push')
     const transport = this.ports.transports[row.body.platform]
     if (transport === undefined) return this.dropped(deviceId, 'no-transport', row.body.platform)
@@ -62,6 +64,10 @@ export class WidgetReloadSender {
       case 'no-widget-token':
         await this.ports.widgetTokenLost(deviceId, 'no-widget-token')
         return this.dropped(deviceId, 'no-widget-token')
+      case 'calls-only':
+        return this.dropped(deviceId, 'calls-only')
+      case 'fcm-unavailable':
+      case 'fcm-failed':
       case 'no-voip-token':
       case 'no-watch-token':
       case 'invalid-token-kind':

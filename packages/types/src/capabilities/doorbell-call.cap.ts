@@ -48,6 +48,11 @@ export const DoorbellCallCandidateSchema = z.object({
    * as a call, and the form says so. Absent = not known (the read failed): never shown as "no".
    */
   canBeCalled: z.boolean().optional(),
+  /**
+   * `true`: every phone behind this recipient is registered for calls only (Android, D1337), so a
+   * `notification` entry reaches nothing. Absent = no, or not known.
+   */
+  callsOnly: z.boolean().optional(),
 })
 export type DoorbellCallCandidate = z.infer<typeof DoorbellCallCandidateSchema>
 

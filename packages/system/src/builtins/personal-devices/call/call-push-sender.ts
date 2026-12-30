@@ -1,5 +1,6 @@
 import type { IScopedLogger } from '@dominevo/types'
 import { EnvelopeKeyError } from '../push/envelope-encryptor.js'
+import { isCallsOnly } from '../push/push-record-kinds.js'
 import type {
   PushRegistrationStore,
   ResolvedPushRegistration,
@@ -25,13 +26,19 @@ export interface CallTransport {
 }
 
 /**
- * The platforms a phone may be called on. `android` is a SEAM, deliberately empty (D1160): the
- * app has no push transport there, so no transport is wired and such a phone is refused with
- * `no-transport`. Building one means adding its entry to the addon's transports, nothing here.
+ * The platforms a phone may be called on. Both leave through the push relay, which picks the
+ * push service from the registration (D1337). A platform with no transport is refused by name
+ * with `no-transport` (D1160).
  */
 export const CALL_PLATFORMS = ['ios', 'android'] as const
 export type CallPlatform = (typeof CALL_PLATFORMS)[number]
 export type CallTransports = Readonly<Partial<Record<CallPlatform, CallTransport>>>
+
+/** The one relay send carries the call push of every platform. */
+export function relayCallTransports(send: CallTransport['send']): CallTransports {
+  const transport: CallTransport = { send }
+  return { ios: transport, android: transport } satisfies Record<CallPlatform, CallTransport>
+}
 
 function isCallPlatform(platform: string): platform is CallPlatform {
   return CALL_PLATFORMS.some((known) => known === platform)
@@ -60,6 +67,9 @@ export type CallDropReason =
   | 'relay-failed'
   | 'call-token-dead'
   | 'no-voip-token'
+  | 'calls-only'
+  | 'fcm-unavailable'
+  | 'fcm-failed'
 
 /** Where a call push to one phone goes, or why it cannot go at all. */
 type CallRoute =
@@ -88,9 +98,37 @@ export interface CallPushSenderPorts {
  * transport; every push that did not leave is logged with its reason and the call it belonged to.
  */
 export class CallPushSender {
+  /** Per phone and call: resolves once the latest push of it was handed to its transport. */
+  private readonly issuing = new Map<string, Promise<void>>()
+
   constructor(private readonly ports: CallPushSenderPorts) {}
 
+  /**
+   * The pushes of one call to one phone leave in the order they were asked for: a cancel never
+   * overtakes a ring that is still being sealed. It does not wait for the relay's answer.
+   */
   async send(deviceId: number, ring: RingRequest): Promise<CallSendResult> {
+    const key = `${deviceId}:${ring.callId}`
+    const previous = this.issuing.get(key)
+    let issued = (): void => {}
+    const mine = new Promise<void>((resolve) => {
+      issued = resolve
+    })
+    this.issuing.set(key, mine)
+    try {
+      await previous
+      return await this.sendNow(deviceId, ring, issued)
+    } finally {
+      issued()
+      if (this.issuing.get(key) === mine) this.issuing.delete(key)
+    }
+  }
+
+  private async sendNow(
+    deviceId: number,
+    ring: RingRequest,
+    issued: () => void,
+  ): Promise<CallSendResult> {
     const route = this.routeOf(await this.ports.store.getResolved(deviceId))
     if (route.kind === 'refused') return this.dropped(deviceId, ring, route.reason, route.detail)
     const { row, transport } = route
@@ -110,11 +148,13 @@ export class CallPushSender {
       }
       throw err
     }
-    const outcome = await transport.send({
+    const answer = transport.send({
       credential: row.sendCredential,
       payload: built.payload,
       expiration: built.expiration,
     })
+    issued()
+    const outcome = await answer
     switch (outcome.kind) {
       case 'sent':
         return { status: 'sent' }
@@ -136,6 +176,10 @@ export class CallPushSender {
         // The hub holds a call token the relay does not: logged per phone, nothing is forgotten
         // (the relay may learn its token any time), so canRing keeps answering from the hub's row.
         return this.dropped(deviceId, ring, 'no-voip-token', 'the relay has no call token')
+      case 'calls-only':
+      case 'fcm-unavailable':
+      case 'fcm-failed':
+        return this.dropped(deviceId, ring, outcome.kind)
       case 'no-watch-token':
       case 'no-widget-token':
       case 'invalid-token-kind':
@@ -171,7 +215,10 @@ export class CallPushSender {
     if (row.body.state === 'lost') {
       return { kind: 'refused', reason: 'push-lost', detail: row.body.lostReason }
     }
-    if (row.body.voipToken === undefined || row.body.voipToken === '') {
+    const hasCallToken = isCallsOnly(row.body)
+      ? row.body.callPush === true
+      : row.body.voipToken !== undefined && row.body.voipToken !== ''
+    if (!hasCallToken) {
       return { kind: 'refused', reason: 'no-call-token' }
     }
     const transport = isCallPlatform(row.body.platform)

@@ -65,6 +65,11 @@ export const PersonalDeviceSummarySchema = z.object({
   model: z.string(),
   /** Ms epoch of the last accepted report; null = it never reported. */
   lastReportAt: z.number().nullable(),
+  /**
+   * `true`: the phone is registered for calls only (Android, D1337). It can be rung and gets no
+   * notification. Absent for every other phone, and when the registration could not be read.
+   */
+  callsOnly: z.boolean().optional(),
 })
 export type PersonalDeviceSummary = z.infer<typeof PersonalDeviceSummarySchema>
 
@@ -187,7 +192,7 @@ export type PersonalDeviceReportResult = z.infer<typeof PersonalDeviceReportResu
 
 /** The only APNs environment the public relay accepts (planning#957: production APNs only). */
 export const PERSONAL_DEVICE_PUSH_ENVIRONMENTS = ['production'] as const
-export const PERSONAL_DEVICE_PUSH_PLATFORMS = ['ios'] as const
+export const PERSONAL_DEVICE_PUSH_PLATFORMS = ['ios', 'android'] as const
 
 /**
  * The phone's device at the push relay, and the credential that sends to it. The relay's address
@@ -221,14 +226,20 @@ export const PersonalDeviceWatchPushSchema = PushPublicKeySchema.extend({
 })
 export type PersonalDeviceWatchPush = z.infer<typeof PersonalDeviceWatchPushSchema>
 
-export const PersonalDeviceRegisterPushInputSchema = PushPublicKeySchema.extend({
+const RegisterPushFieldsSchema = PushPublicKeySchema.extend({
   deviceId: z.number().int().positive(),
   installationId: InstallationIdSchema,
-  platform: z.enum(PERSONAL_DEVICE_PUSH_PLATFORMS),
+  /**
+   * Absent reads as `ios`. An `android` registration is for CALLS ONLY (D1337): it carries no
+   * APNs token, iPhone call token, watch or widget push, and the hub never takes its FCM token.
+   */
+  platform: z.enum(PERSONAL_DEVICE_PUSH_PLATFORMS).optional(),
   appId: z.string().min(3).max(160),
   environment: z.enum(PERSONAL_DEVICE_PUSH_ENVIRONMENTS),
-  /** Kept for diagnostics only; the relay holds the token that is used. */
-  apnsToken: z.string().min(1).max(512),
+  /** iPhone only, and required there. Kept for diagnostics; the relay holds the token it uses. */
+  apnsToken: z.string().min(1).max(512).optional(),
+  /** Android only: the relay holds this phone's call token, so it can be rung. */
+  callPush: z.boolean().optional(),
   /** The phone's CALL token, when its build can ring as a system call (see `voipToken` below). */
   voipToken: VoipTokenSchema.optional(),
   /** The independent Watch app's own call token and key; the walkie wake to the watch is sealed for ITS key. */
@@ -247,11 +258,34 @@ export const PersonalDeviceRegisterPushInputSchema = PushPublicKeySchema.extend(
    */
   extensionCredential: z.enum(['missing']).optional(),
 })
+
+/** What only an iPhone registration may carry. */
+const IOS_ONLY_PUSH_FIELDS = ['apnsToken', 'voipToken', 'watch', 'widgetPush'] as const
+
+export const PersonalDeviceRegisterPushInputSchema = RegisterPushFieldsSchema.superRefine(
+  (input, ctx) => {
+    const refuse = (field: string, message: string): void => {
+      ctx.addIssue({ code: 'custom', path: [field], message })
+    }
+    if (input.platform === 'android') {
+      for (const field of IOS_ONLY_PUSH_FIELDS) {
+        if (input[field] !== undefined) refuse(field, 'not part of an Android registration')
+      }
+      return
+    }
+    if (input.apnsToken === undefined) refuse('apnsToken', 'required for an iPhone')
+    if (input.callPush !== undefined) refuse('callPush', 'only for an Android registration')
+  },
+)
 export type PersonalDeviceRegisterPushInput = z.infer<typeof PersonalDeviceRegisterPushInputSchema>
 
 export const PersonalDeviceUpdatePushInputSchema = z.object({
   deviceId: z.number().int().positive(),
   installationId: InstallationIdSchema,
+  /** The platform of the registration; when given it must be the stored one. */
+  platform: z.enum(PERSONAL_DEVICE_PUSH_PLATFORMS).optional(),
+  /** Android only: `true` once the relay holds a call token again, `false` withdraws it. */
+  callPush: z.boolean().optional(),
   apnsToken: z.string().min(1).max(512).optional(),
   /** A new call token; `null` withdraws it (the phone can no longer be rung as a call). */
   voipToken: VoipTokenSchema.nullable().optional(),
@@ -302,6 +336,7 @@ export type PersonalDeviceExtensionCredential = z.infer<
 export const PERSONAL_DEVICE_WIDGET_RELOAD_DROPS = [
   'no-registration',
   'push-lost',
+  'calls-only',
   'no-widget-push',
   'no-transport',
   'widget-token-dead',
@@ -319,6 +354,7 @@ export const PERSONAL_DEVICE_WIDGET_RELOAD_UNREACHABLE: readonly PersonalDeviceW
   [
     'no-registration',
     'push-lost',
+    'calls-only',
     'no-widget-push',
     'no-transport',
     'widget-token-dead',
@@ -345,6 +381,11 @@ export const PersonalDevicePushResultSchema = z.object({
    * address is absent or not https. `updatePush` does not re-mint the credential and omits it.
    */
   mediaBase: z.string().nullable().optional(),
+  /**
+   * `registerPush` of an Android phone only: the registration was taken, for calls only. A hub
+   * without Android calls refuses the registration instead.
+   */
+  callsOnly: z.boolean().optional(),
   /** `updatePush` only: the live protocol now stored for this phone. */
   liveProtocol: z.enum(PERSONAL_DEVICE_LIVE_PROTOCOLS).optional(),
 })
@@ -686,6 +727,7 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
   'push-not-registered',
   'push-key-invalid',
   'push-relay-invalid',
+  'push-platform-mismatch',
   'rate-limited',
   'group-not-found',
   'scope-not-found',

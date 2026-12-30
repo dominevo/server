@@ -27,6 +27,8 @@ export interface DoorbellCallProviderPorts {
   users(): Promise<readonly CallUser[]>
   /** Whether a call push to this phone could leave right now (a call token, a transport). */
   canRing(phoneDeviceId: number): Promise<boolean>
+  /** Whether this phone gets calls and no notification (D1337). */
+  callsOnly?(phoneDeviceId: number): Promise<boolean>
 }
 
 /** `null` = the read failed: not known, which is never "no" (D393). */
@@ -68,6 +70,15 @@ async function candidatesOf(ports: DoorbellCallProviderPorts): Promise<DoorbellC
       phones.map(async (phone) => [phone.deviceId, await ringableOf(ports, phone)] as const),
     ),
   )
+  const callsOnly = new Set<number>()
+  for (const phone of phones) {
+    if (await callsOnlyOf(ports, phone)) callsOnly.add(phone.deviceId)
+  }
+  /** A user gets calls only when they have phones and every one of them does. */
+  const userCallsOnly = (userId: string): boolean => {
+    const own = phones.filter((phone) => phone.userId === userId)
+    return own.length > 0 && own.every((phone) => callsOnly.has(phone.deviceId))
+  }
   return [
     ...[...labels].map(([userId, label]) => ({
       recipient: `user:${userId}`,
@@ -79,11 +90,13 @@ async function candidatesOf(ports: DoorbellCallProviderPorts): Promise<DoorbellC
             .map((phone) => ringable.get(phone.deviceId) ?? null),
         ),
       ),
+      ...(userCallsOnly(userId) ? { callsOnly: true } : {}),
     })),
     ...phones.map((phone) => ({
       recipient: `device:${phone.deviceId}`,
       label: `${phone.name} (${labels.get(phone.userId) ?? phone.userId})`,
       ...canBeCalled(ringable.get(phone.deviceId) ?? null),
+      ...(callsOnly.has(phone.deviceId) ? { callsOnly: true } : {}),
     })),
   ]
 }
@@ -97,6 +110,19 @@ async function ringableOf(ports: DoorbellCallProviderPorts, phone: CallPhone): P
       meta: { error: err instanceof Error ? err.message : String(err) },
     })
     return null
+  }
+}
+
+/** Not known reads as no: the form never claims a restriction it did not read. */
+async function callsOnlyOf(ports: DoorbellCallProviderPorts, phone: CallPhone): Promise<boolean> {
+  try {
+    return (await ports.callsOnly?.(phone.deviceId)) === true
+  } catch (err: unknown) {
+    ports.logger.warn('doorbell call form: whether this phone gets calls only could not be read', {
+      tags: { deviceId: phone.deviceId },
+      meta: { error: err instanceof Error ? err.message : String(err) },
+    })
+    return false
   }
 }
 

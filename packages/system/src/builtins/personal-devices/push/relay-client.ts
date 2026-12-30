@@ -22,6 +22,10 @@
  *    apply, the system carries no data for a widget reload. Besides the answers above it says 422
  *    `no-widget-token` and 410 `gone` with `tokenKind: 'widgets'`, 429 with its own bucket. A relay
  *    that does not know the type answers 400.
+ *  - A device registered with an FCM token (Android, D1337) takes `voip` pushes only. The relay
+ *    says 422 `calls-only` for any other push, 503 `fcm-unavailable` when it cannot use Firebase,
+ *    502 `fcm-failed` after its own one retry, and 410 `gone` with `tokenKind: 'voip'` for a dead
+ *    token. The hub sends a ring once and forgets nothing but on that 410.
  *  - `DELETE devices/:id` Bearer credential: 200 revoked, 401 wrong credential, 404 unknown or off.
  */
 
@@ -113,6 +117,12 @@ export type RelaySendOutcome =
   | { readonly kind: 'credential-lost'; readonly reason: 'unknown-credential' | 'revoked' }
   | { readonly kind: 'gone'; readonly tokenKind?: RelayTokenKind }
   | { readonly kind: 'no-voip-token' }
+  /** The relay sends only calls to this device (D1337). */
+  | { readonly kind: 'calls-only' }
+  /** The relay cannot use Firebase: nothing about this phone. */
+  | { readonly kind: 'fcm-unavailable' }
+  /** Firebase failed the message, the relay's retry included. */
+  | { readonly kind: 'fcm-failed' }
   /** The relay has no Watch call token for this device (planning#1305): the hub's copy is stale. */
   | { readonly kind: 'no-watch-token' }
   /** The relay has no widget token for this device (planning#1443): the hub's flag is stale. */
@@ -349,9 +359,17 @@ export class RelayClient {
             return { kind: 'no-widget-token' }
           case 'invalid-token-kind':
             return { kind: 'invalid-token-kind' }
+          case 'calls-only':
+            return { kind: 'calls-only' }
           default:
             return { kind: 'failed', status, reason: relayStatus ?? 'HTTP 422' }
         }
+      case 502:
+      case 503:
+        // Only the relay's own body names these; a proxy's 502/503 stays a plain failure.
+        if (status === 502 && relayStatus === 'fcm-failed') return { kind: 'fcm-failed' }
+        if (status === 503 && relayStatus === 'fcm-unavailable') return { kind: 'fcm-unavailable' }
+        return { kind: 'failed', status, reason: relayStatus ?? `HTTP ${status}` }
       case 429:
         return { kind: 'rate-limited', retryAfter: retryAfterOf(answer) }
       case 400:

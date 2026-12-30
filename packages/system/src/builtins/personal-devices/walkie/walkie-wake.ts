@@ -6,6 +6,7 @@ import {
   WalkieWakeSchema,
 } from '@dominevo/types'
 import { EnvelopeKeyError, encryptWithPublicKey } from '../push/envelope-encryptor.js'
+import { isCallsOnly } from '../push/push-record-kinds.js'
 import type {
   PushRegistrationStore,
   ResolvedPushRegistration,
@@ -68,8 +69,8 @@ interface Endpoint {
 /**
  * Wakes one device for a walkie session: a phone through its call token (a call push sealed for
  * the phone's key), a watch through the Watch app's call token on its phone's registration (sealed
- * for the WATCH's key). A device with no such token, or on a platform that has no transport
- * (Android), is skipped `no-transport`.
+ * for the WATCH's key). A device with no such token is skipped `no-transport`. An Android phone,
+ * and a watch paired to one, gets calls only (D1337): the skip is logged `calls-only`.
  */
 export class WalkieWakeSender {
   constructor(private readonly ports: WalkieWakeSenderPorts) {}
@@ -114,12 +115,16 @@ export class WalkieWakeSender {
 
   async wake(deviceId: number, wake: WalkieWake): Promise<WalkieWakeResult> {
     const route = this.ports.routeOf(deviceId)
-    const row = route === null ? null : await this.ports.store.getResolved(route.registrationDeviceId)
+    const row =
+      route === null ? null : await this.ports.store.getResolved(route.registrationDeviceId)
     const endpoints = route === null ? [] : this.endpointsOf(row, route.form)
     if (route === null || row === null || endpoints.length === 0) {
       this.ports.logger.info('walkie wake skipped: no push path to this device', {
         tags: { deviceId },
-        meta: { reason: 'no-transport', sessionId: wake.sessionId },
+        meta: {
+          reason: row !== null && isCallsOnly(row.body) ? 'calls-only' : 'no-transport',
+          sessionId: wake.sessionId,
+        },
       })
       return { status: 'skipped', reason: 'no-transport' }
     }
@@ -127,7 +132,14 @@ export class WalkieWakeSender {
     const reached: RelayWakeTarget[] = []
     let rateLimited = false
     for (const endpoint of endpoints) {
-      const sent = await this.sendOne(deviceId, route.registrationDeviceId, row, endpoint, wake, expiration)
+      const sent = await this.sendOne(
+        deviceId,
+        route.registrationDeviceId,
+        row,
+        endpoint,
+        wake,
+        expiration,
+      )
       if (sent === 'sent') reached.push(endpoint.target)
       else if (sent === 'rate-limited') rateLimited = true
     }
@@ -211,6 +223,9 @@ export class WalkieWakeSender {
         // As a doorbell call: the relay may learn its call token any time, nothing is forgotten.
         return drop(outcome.kind, 'the relay has no call token')
       case 'relay-disabled':
+      case 'calls-only':
+      case 'fcm-unavailable':
+      case 'fcm-failed':
         return drop(outcome.kind)
     }
   }

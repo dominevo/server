@@ -36,7 +36,7 @@ import type { PushDeliveryStore } from './delivery-store.js'
 import { signPushActionToken } from './push-action-token.js'
 import { pushExpirationOf } from './push-ttl.js'
 import { KeepInFrontHolds, pushRuleIdOf, type PushHold } from './keep-in-front-hold.js'
-import type { PushRegistrationBody } from './push-record-kinds.js'
+import { isCallsOnly, type PushRegistrationBody } from './push-record-kinds.js'
 import type { PushRegistrationStore } from './push-registration-store.js'
 import type { RelayClient } from './relay-client.js'
 import { SelfTestLimiter } from './self-test-limiter.js'
@@ -253,6 +253,40 @@ export class PersonalPushService {
   /** The live protocol this phone chose; `webrtc` for none. Throws when it cannot be read. */
   async liveProtocolOf(deviceId: number): Promise<PersonalDeviceLiveProtocol> {
     return liveProtocolIn((await this.ports.store.get(deviceId))?.liveProtocol)
+  }
+
+  /** Whether this phone is registered for calls only (D1337). Throws when it cannot be read. */
+  async callsOnly(deviceId: number): Promise<boolean> {
+    const row = await this.ports.store.get(deviceId)
+    return row !== null && isCallsOnly(row)
+  }
+
+  /** The phones that get notifications: every registration but the ones for calls only. */
+  async alertRegistrations(): Promise<readonly number[]> {
+    return (await this.ports.store.list())
+      .filter((row) => !isCallsOnly(row.body))
+      .map((row) => row.deviceId)
+  }
+
+  /** Marks the calls-only phones of a list. A row that cannot be read is left unmarked. */
+  async withCallsOnly<T extends { readonly deviceId: number }>(
+    devices: readonly T[],
+  ): Promise<(T & { readonly callsOnly?: true })[]> {
+    return Promise.all(
+      devices.map(async (device) => {
+        try {
+          return (await this.callsOnly(device.deviceId))
+            ? { ...device, callsOnly: true as const }
+            : device
+        } catch (err: unknown) {
+          this.ports.logger.warn('personal device push registration unreadable', {
+            tags: { deviceId: device.deviceId },
+            meta: { error: errorText(err) },
+          })
+          return device
+        }
+      }),
+    )
   }
 
   unregisterPush(input: PersonalDeviceRef & Called): Promise<PersonalDeviceUnregisterPushResult> {
@@ -713,6 +747,13 @@ export class PersonalPushService {
       })
       return { status: 'push-lost', reason: row.body.lostReason ?? 'unknown' }
     }
+    if (isCallsOnly(row.body)) {
+      this.ports.logger.warn('personal device push dropped: this phone gets calls only', {
+        tags: { deviceId },
+        meta: { reason: 'calls-only' },
+      })
+      return { status: 'refused', reason: 'calls-only' }
+    }
     // A per-phone push wears a sender identity ONLY when the caller passed one (a notification
     // group's face). Without it the phone shows the app icon and a plain title: a category fallback
     // made the phone fill the missing icon from its cached category (a house).
@@ -834,6 +875,9 @@ export class PersonalPushService {
           meta: { status: 422, reason: 'no-voip-token' },
         })
         return { status: 'failed', reason: 'no-voip-token' }
+      case 'calls-only':
+      case 'fcm-unavailable':
+      case 'fcm-failed':
       case 'no-watch-token':
       case 'no-widget-token':
       case 'invalid-token-kind':
@@ -901,11 +945,15 @@ export class PersonalPushService {
     return this.serialised(deviceId, () => this.markLost(deviceId, reason))
   }
 
-  /** APNs declared the phone's call token dead: drop it (keychain cleared by the store); alerts stay. */
+  /** The push service declared the phone's call token dead: drop it (keychain cleared by the store); alerts stay. */
   callTokenLost(deviceId: number): Promise<void> {
     return this.serialised(deviceId, async () => {
-      await this.ports.store.patch(deviceId, { voipToken: null, updatedAt: this.ports.now() })
-      this.ports.logger.warn('personal device call token dropped: APNs declared it dead', {
+      await this.ports.store.patch(deviceId, {
+        voipToken: null,
+        callPush: null,
+        updatedAt: this.ports.now(),
+      })
+      this.ports.logger.warn('personal device call token dropped: declared dead', {
         tags: { deviceId },
       })
       this.ports.emit({ deviceId, change: 'updated' })
@@ -1010,24 +1058,28 @@ export class PersonalPushService {
       )
     }
     const now = this.ports.now()
+    const platform = input.platform ?? 'ios'
+    const android = platform === 'android'
     await this.ports.store.put(deviceId, {
       installationId: input.installationId,
-      platform: input.platform,
+      platform,
       appId: input.appId,
       environment: input.environment,
       relayDeviceId: input.relay.relayDeviceId,
       sendCredential: input.relay.sendCredential,
       publicKeyJwk: input.publicKeyJwk,
       keyFingerprint: input.keyFingerprint,
-      apnsToken: input.apnsToken,
-      ...(input.voipToken === undefined ? {} : { voipToken: input.voipToken }),
-      ...(input.widgetPush === true ? { widgetPush: true } : {}),
+      // Each platform keeps its own fields only.
+      ...(android || input.apnsToken === undefined ? {} : { apnsToken: input.apnsToken }),
+      ...(android || input.voipToken === undefined ? {} : { voipToken: input.voipToken }),
+      ...(android && input.callPush === true ? { callPush: true } : {}),
+      ...(!android && input.widgetPush === true ? { widgetPush: true } : {}),
       // The same relay device registering again is the same phone: its choice stays.
       ...(existing?.body.relayDeviceId === input.relay.relayDeviceId &&
       existing.body.liveProtocol !== undefined
         ? { liveProtocol: existing.body.liveProtocol }
         : {}),
-      ...(input.watch === undefined
+      ...(android || input.watch === undefined
         ? {}
         : {
             watchVoipToken: input.watch.voipToken,
@@ -1040,7 +1092,7 @@ export class PersonalPushService {
     })
     this.ports.logger.info('personal device push registered', {
       tags: { deviceId },
-      meta: { appId: input.appId, relayDeviceId: input.relay.relayDeviceId },
+      meta: { platform, appId: input.appId, relayDeviceId: input.relay.relayDeviceId },
     })
     this.ports.emit({ deviceId, change: 'registered' })
     // A reinstall registers a NEW relay device; the one it replaces is revoked with its own credential.
@@ -1065,9 +1117,12 @@ export class PersonalPushService {
     )
     // A failed read of the addresses is `null` (logged by `moreBase`), never a failed registration.
     const mediaBase = await this.moreBase(deviceId)
-    return extensionCredential === null
-      ? { ok: true, mediaBase }
-      : { ok: true, mediaBase, extensionCredential }
+    return {
+      ok: true,
+      mediaBase,
+      ...(android ? { callsOnly: true } : {}),
+      ...(extensionCredential === null ? {} : { extensionCredential }),
+    }
   }
 
   /**
@@ -1138,6 +1193,7 @@ export class PersonalPushService {
     this.assertInstallation(device, input.installationId)
     const row = await this.ports.store.get(deviceId)
     if (row === null) throw personalDeviceError('push-not-registered', deviceId)
+    this.assertPlatformFields(deviceId, row, input)
     if ((input.publicKeyJwk === undefined) !== (input.keyFingerprint === undefined)) {
       throw personalDeviceError('push-key-invalid', deviceId)
     }
@@ -1148,6 +1204,7 @@ export class PersonalPushService {
     if (input.apnsToken !== undefined) partial.apnsToken = input.apnsToken
     // `null` withdraws the call token: the phone can no longer be rung as a call (D1160).
     if (input.voipToken !== undefined) partial.voipToken = input.voipToken
+    if (input.callPush !== undefined) partial.callPush = input.callPush
     // `false` withdraws the widget token's flag; the relay holds the token itself.
     if (input.widgetPush !== undefined) partial.widgetPush = input.widgetPush
     const liveProtocol = liveProtocolIn(input.liveProtocol ?? row.liveProtocol)
@@ -1177,6 +1234,7 @@ export class PersonalPushService {
         token: input.apnsToken !== undefined,
         callToken:
           input.voipToken === undefined ? 'kept' : input.voipToken === null ? 'removed' : 'set',
+        callPush: input.callPush === undefined ? 'kept' : input.callPush,
         watch: input.watch === undefined ? 'kept' : input.watch === null ? 'removed' : 'set',
         key: input.publicKeyJwk !== undefined,
         credential: input.sendCredential !== undefined,
@@ -1295,6 +1353,28 @@ export class PersonalPushService {
       meta: { reason },
     })
     this.ports.emit({ deviceId, change: 'lost', reason })
+  }
+
+  /** A field of the other platform is refused, never stored. */
+  private assertPlatformFields(
+    deviceId: number,
+    row: PushRegistrationBody,
+    input: PersonalDeviceUpdatePushInput,
+  ): void {
+    const android = isCallsOnly(row)
+    const foreign = android
+      ? input.apnsToken !== undefined ||
+        input.voipToken !== undefined ||
+        input.watch !== undefined ||
+        input.widgetPush !== undefined
+      : input.callPush !== undefined
+    const otherPlatform = input.platform !== undefined && (input.platform === 'android') !== android
+    if (!foreign && !otherPlatform) return
+    this.ports.logger.warn('personal device push refused: a field of another platform', {
+      tags: { deviceId },
+      meta: { platform: row.platform },
+    })
+    throw personalDeviceError('push-platform-mismatch', deviceId)
   }
 
   private assertRelayDeviceId(deviceId: number, relayDeviceId: string): void {

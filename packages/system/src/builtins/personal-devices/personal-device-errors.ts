@@ -42,6 +42,12 @@ export function personalDeviceError(
         params,
         'The push relay address is not acceptable',
       )
+    case 'push-platform-mismatch':
+      return userError(
+        'personal-device.push-platform-mismatch',
+        params,
+        'That field does not belong to the platform this phone registered for push',
+      )
     case 'rate-limited':
       return userError(
         'personal-device.rate-limited',

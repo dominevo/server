@@ -36,7 +36,7 @@ import {
   retiredKindPorts,
 } from './retired/retired-bucket-purge.js'
 import { createLeftGrantsSweep, serveCallPasses } from './call/call-live-wiring.js'
-import { CallPushSender } from './call/call-push-sender.js'
+import { CallPushSender, relayCallTransports } from './call/call-push-sender.js'
 import { WidgetReloadSender } from './widgets/widget-reload-sender.js'
 import { serverCatalogLookup } from './call/server-catalog-lookup.js'
 import { createIntercomAppSource } from './app-source.js'
@@ -253,7 +253,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     const stays = this.buildStays(stayStore)
     const app: IPersonalDeviceAppProvider = {
       register: (input) => service.register(input),
-      listMine: (input) => service.listMine(input),
+      listMine: async (input) => push.withCallsOnly(await service.listMine(input)),
       adopt: (input) => service.adopt(input),
       report: (input) => service.report(input),
       unregister: (input) => service.unregister(input),
@@ -288,6 +288,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       cameraOf: (deviceId) => cameraOf(getDevice, deviceId),
       phones: () => this.phones(),
       canRing: (phoneDeviceId) => callSender.canRing(phoneDeviceId),
+      callsOnly: (phoneDeviceId) => push.callsOnly(phoneDeviceId),
       users: async () => {
         const users = await this.ctx.api.userManagement.listUsers.query()
         return users.map((user) => ({
@@ -302,7 +303,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     await this.serveCallPasses(calls)
     const appTargets = buildAppTargetInstances({
       logger: this.ctx.logger,
-      registrations: async () => (await pushStore.list()).map((row) => row.deviceId),
+      registrations: () => push.alertRegistrations(),
       device: async (deviceId) => {
         const info = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
         if (info === null) return null
@@ -680,13 +681,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     return new CallPushSender({
       logger: this.ctx.logger,
       store,
-      // The relay carries the call push of the phones it has a call token for. `android` has no
-      // entry: the app has no push transport there (D1160), and such a phone is refused by name.
-      transports: {
-        ios: {
-          send: (request) => relay.sendCall({ baseUrl: PUBLIC_RELAY_BASE_URL, ...request }),
-        },
-      },
+      // The relay carries the call push of the phones it has a call token for.
+      transports: relayCallTransports((request) =>
+        relay.sendCall({ baseUrl: PUBLIC_RELAY_BASE_URL, ...request }),
+      ),
       pushLost: (deviceId, reason) => push.pushLost(deviceId, reason),
       callTokenLost: (deviceId) => push.callTokenLost(deviceId),
     })
