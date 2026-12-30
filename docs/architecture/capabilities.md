@@ -60,6 +60,11 @@ fixed on its own evidence:
 | the sibling short-circuit, which runs BEFORE that route | `cap-routing-hints.ts` (`liftRoutingHints`) | D595 |
 | the in-process short-circuit of the hub process, or of a runner that co-hosts a collection provider (`{ addonId }` of any `mode: 'collection'` cap, `COLLECTION_CAP_NAMES`) | `trpc-links.ts` (`localProviderLink`, resolver `getByAddonId`) | D595 |
 
+A pin that finds its provider ends there, also when that provider lacks the (optional) method: the last
+row answers `CAP_METHOD_NOT_IMPLEMENTED`, which `isCapMethodAbsent` reads. The next route does not carry
+the pin, so passing the call on made another provider answer it, once per provider asked: a device
+re-point listed one refusal five times (planning#1462).
+
 The last row is the one that keeps being missed: the short-circuit is handed
 the lifted ENVELOPE, not the args, so a pin the envelope does not carry is a
 pin the decision cannot see. `addonPinOf`'s docblock states the rule and the

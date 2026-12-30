@@ -16,6 +16,7 @@ import {
   type AddonApi,
   type IScopedLogger,
 } from '@dominevo/types'
+import { isCapMethodAbsent } from '@dominevo/types/addon'
 import { createHubApi } from '../hub-addon-api.js'
 
 function logger(): IScopedLogger {
@@ -49,6 +50,10 @@ function setup(callerAddonId: string | undefined = 'device-manager'): {
   })
   registry.registerProvider('device-removal-hook', 'addon-a', hook('addon-a', 11))
   registry.registerProvider('device-removal-hook', 'addon-b', hook('addon-b', 22))
+  registry.registerProvider('device-removal-hook', 'addon-c', {
+    ...hook('addon-c', 33),
+    repointDeviceReferences: async () => ({ read: 'ok', error: null, references: [] }),
+  })
   registry.registerProvider('addons', 'addons-owner', {
     getLogs: async () => [{ from: 'by-name' }],
   })
@@ -108,6 +113,25 @@ describe('hub ctx.api — collection addonId pin', () => {
       api.deviceRemovalHook.listDeviceData.query({ addonId: 'addon-missing' }),
     ).rejects.toThrow()
     expect(nextCalls).toHaveLength(1)
+  })
+
+  // planning#1462: asked of each provider in turn, one refusal was listed once per provider.
+  it('a pinned addon without an optional method says so, and no other provider answers for it', async () => {
+    const { api, nextCalls } = setup()
+    const asked = { fromDeviceId: 11, toDeviceId: 12, dryRun: true }
+    const own = await api.deviceRemovalHook.repointDeviceReferences.mutate({
+      ...asked,
+      addonId: 'addon-c',
+    })
+    expect(own.references).toEqual([])
+    const error: unknown = await api.deviceRemovalHook.repointDeviceReferences
+      .mutate({ ...asked, addonId: 'addon-a' })
+      .then(
+        () => null,
+        (cause: unknown) => cause,
+      )
+    expect(isCapMethodAbsent(error)).toBe(true)
+    expect(nextCalls).toEqual([])
   })
 
   // planning#1630: a collection cap with no array method (`audit-source` answers a page object).

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTRPCClient, createTRPCUntypedClient, type TRPCLink } from '@trpc/client'
+import { isCapMethodAbsent } from '@dominevo/types/addon'
 import { observable } from '@trpc/server/observable'
 import { localProviderLink, type LocalProviderResolver } from '../../moleculer/trpc-links.js'
 
@@ -67,6 +68,19 @@ describe('localProviderLink — the addon pin of a collection cap', () => {
 
   it('leaves addonId as plain data on a non-collection cap', async () => {
     expect(await client().addons.getLogs.query({ addonId: OTHER_ADDON })).toEqual(['own-logs'])
+  })
+
+  // planning#1462: the next route does not carry the pin, so ANOTHER provider of the collection
+  // answered a method the pinned one never had, once per provider asked.
+  it('answers not-implemented when the pinned local addon lacks the method, never another provider', async () => {
+    const made: unknown = createTRPCClient<never>({ links: [localProviderLink(resolver), routed] })
+    const api = made as { integrationInstances: { testInstance: ListInstancesProcedure } }
+    const asked = api.integrationInstances.testInstance.query({ addonId: OWN_ADDON })
+    const error: unknown = await asked.then(
+      () => null,
+      (cause: unknown) => cause,
+    )
+    expect(isCapMethodAbsent(error)).toBe(true)
   })
 
   // planning#993: the hub half of a create, a delete and a switch (the registry row, the test gate,

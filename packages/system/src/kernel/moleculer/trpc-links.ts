@@ -25,6 +25,7 @@
 
 import {
   CALLER_STAMPED_CAPABILITIES,
+  CAP_METHOD_NOT_IMPLEMENTED,
   isCollectionCapName,
   readCommandOrigin,
   readNodePin,
@@ -208,13 +209,32 @@ const HUB_HALF_METHODS: Readonly<Record<string, ReadonlySet<string>>> = {
   'integration-instances': new Set(['createInstance', 'deleteInstance', 'setInstanceEnabled']),
 }
 
+/** Ends a call pinned to a local provider that lacks the method, in the words `isCapMethodAbsent` reads. */
+function absentMethod<TRouter extends AnyRouter>(
+  capName: string,
+  method: string,
+  addonId: string,
+): ReturnType<ReturnType<TRPCLink<TRouter>>> {
+  return observable((observer) => {
+    observer.error(
+      TRPCClientError.from(
+        new Error(
+          `${CAP_METHOD_NOT_IMPLEMENTED}: the "${capName}" provider of "${addonId}" has no method "${method}"`,
+        ),
+      ),
+    )
+    return () => {}
+  })
+}
+
 /**
  * Non-terminating tRPC link that intercepts calls when the target
  * capability has a provider registered in the local process.
  *
  * When a local provider is found and implements the requested method,
  * the call is made directly (zero serialization). When no local
- * provider exists, the call passes through to `next(op)`.
+ * provider exists, the call passes through to `next(op)`. A call pinned to an
+ * addon whose provider is here and lacks the method ends here, not implemented.
  *
  * This is the mechanism that makes `ctx.api.streamBroker.getBrokerStats.query()`
  * resolve in-process on the hub without going through Moleculer, and
@@ -278,6 +298,14 @@ export function localProviderLink<TRouter extends AnyRouter>(
       ) {
         provider = resolver.getByAddonId(parsed.capName, pinnedAddonId)
         if (!provider) return next(opWithDefaults)
+        // The provider asked for is here and lacks this optional method: that IS the answer.
+        // The next route does not carry the pin, so another provider answered in its place.
+        if (
+          typeof provider === 'object' &&
+          typeof Reflect.get(provider, parsed.method) !== 'function'
+        ) {
+          return absentMethod(parsed.capName, parsed.method, pinnedAddonId)
+        }
       } else {
         provider = resolver.getByName(parsed.capName)
       }
