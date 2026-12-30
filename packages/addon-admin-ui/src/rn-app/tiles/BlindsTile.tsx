@@ -1,0 +1,64 @@
+/** One or two blinds side by side, each opening what is behind it at a press. */
+import type { ReactElement } from 'react'
+import { Pressable, Text, View } from 'react-native'
+import type { GridSize } from '../../dashboards/model/layout'
+import { BlindPicture } from './BlindPicture'
+import { useTileLook } from './look'
+import { TitleRow } from './parts'
+import { isBlind, knownOf, labelOf } from './rules'
+import { TileBox } from './TileBox'
+import type { TileState } from './types'
+
+const PICTURE_HEIGHT = 95
+
+export interface BlindData {
+  readonly id: string
+  readonly name: string
+  readonly open: number | null
+  /** Its position in words, or why there is none. */
+  readonly line: string
+}
+
+export interface BlindsTileData extends TileState {
+  readonly size: GridSize
+  readonly title: string
+  readonly blinds: readonly BlindData[]
+}
+
+interface BlindsTileProps {
+  readonly data: BlindsTileData
+  readonly onOpen?: (id: string) => void
+}
+
+export function BlindsTile({ data, onOpen }: BlindsTileProps): ReactElement {
+  const { colors, spacing, typography } = useTileLook()
+  return (
+    <TileBox size={data.size}>
+      <View style={{ flex: 1, padding: spacing.lg, gap: spacing.md }}>
+        {/* Why there is no picture, in words: an empty window says nothing. */}
+        <TitleRow title={data.title} note={isBlind(data) ? data.blinds[0]?.line : undefined} />
+        <View
+          style={{ flexDirection: 'row', gap: spacing.md, opacity: data.stale === true ? 0.55 : 1 }}
+        >
+          {data.blinds.map((blind) => (
+            <Pressable
+              key={blind.id}
+              accessibilityRole="button"
+              accessibilityLabel={labelOf(blind.name, blind.line)}
+              onPress={onOpen && (() => onOpen(blind.id))}
+              style={{ flex: 1, minWidth: 0, gap: spacing.sm }}
+            >
+              <BlindPicture open={knownOf(data, blind.open)} height={PICTURE_HEIGHT} />
+              <Text
+                numberOfLines={1}
+                style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}
+              >
+                {blind.name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    </TileBox>
+  )
+}

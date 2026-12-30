@@ -4,31 +4,51 @@ import { createElement, type ReactElement, type ReactNode } from 'react'
 interface Props {
   readonly children?: ReactNode
   readonly testID?: string
+  readonly style?: unknown
   readonly onPress?: () => void
+  readonly onLongPress?: () => void
+  readonly disabled?: boolean
   readonly accessibilityRole?: string
-  readonly accessibilityState?: { readonly selected?: boolean }
+  readonly accessibilityLabel?: string
+  readonly accessibilityState?: { readonly selected?: boolean; readonly disabled?: boolean }
 }
+
+/** The pointer handlers a gesture binds to a box: passed to the element as they are. */
+const POINTER = ['onPointerDown', 'onPointerMove', 'onPointerUp', 'onClickCapture'] as const
 
 const element =
   (tag: string) =>
-  ({ children, testID, onPress, accessibilityRole, accessibilityState }: Props): ReactElement =>
-    createElement(
+  (props: Props): ReactElement => {
+    const { children, testID, onPress, onLongPress, style } = props
+    const handlers = Object.fromEntries(POINTER.map((name) => [name, Reflect.get(props, name)]))
+    return createElement(
       tag,
       {
         'data-testid': testID,
-        role: accessibilityRole,
-        'aria-selected': accessibilityState?.selected,
+        'data-style': testID === undefined ? undefined : JSON.stringify(style),
+        role: props.accessibilityRole,
+        'aria-label': props.accessibilityLabel,
+        'aria-selected': props.accessibilityState?.selected,
+        'aria-disabled': props.accessibilityState?.disabled,
+        disabled: props.disabled,
         onClick: onPress,
+        onContextMenu: onLongPress,
+        ...handlers,
       },
       children,
     )
+  }
 
 export const View = element('div')
 export const Text = element('span')
 export const Pressable = element('button')
 export const ScrollView = element('div')
+export const Image = ({ source }: { source: { uri: string } }): ReactElement =>
+  createElement('img', { src: source.uri, alt: '' })
+export const ActivityIndicator = (): ReactElement => createElement('div', { role: 'progressbar' })
 export const StyleSheet = { create: <T>(styles: T): T => styles }
-export const useWindowDimensions = (): { width: number; height: number } => ({
+export const useWindowDimensions = (): { width: number; height: number; fontScale: number } => ({
   width: 390,
   height: 844,
+  fontScale: 1,
 })

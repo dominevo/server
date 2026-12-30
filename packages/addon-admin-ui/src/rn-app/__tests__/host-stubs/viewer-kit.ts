@@ -11,6 +11,8 @@ import {
   useSyncExternalStore,
 } from 'react'
 
+export { useKitValueDrag } from './value-drag'
+
 export type FakeAnswer = (input: unknown) => unknown
 
 interface FakeHost {
@@ -112,7 +114,7 @@ export const useKitTheme = () => ({
   mode: 'dark',
   colors: {},
   spacing: { xs: 2, sm: 4, md: 8, lg: 12, xl: 16, '2xl': 24, '3xl': 32 },
-  radius: { sm: 4, md: 8, lg: 12, tile: 20 },
+  radius: { sm: 4, md: 6, lg: 8, xl: 12, tile: 24, pill: 999 },
   typography: {
     size: { xs: 11, sm: 12, md: 14, lg: 16, xl: 20 },
     weight: { regular: '500', medium: '600', bold: '700' },
@@ -161,5 +163,45 @@ export function EmptyState(props: {
     props.action === undefined
       ? null
       : createElement('button', { onClick: props.action.onPress }, props.action.label),
+  )
+}
+
+export const Icon = ({ name }: { name: string }): ReactElement =>
+  createElement('i', { 'data-icon': name })
+
+export const Sparkline = (): ReactElement => createElement('div', { 'data-testid': 'sparkline' })
+
+export function KitCameraPicture(props: { deviceId: number; live: string; playing?: boolean }) {
+  return createElement('div', {
+    'data-testid': 'picture',
+    'data-live': props.live,
+    'data-playing': String(props.playing === true),
+  })
+}
+
+export function SheetModal({
+  visible,
+  dialogLabel,
+  children,
+}: {
+  visible: boolean
+  dialogLabel?: string
+  children?: ReactNode
+}): ReactElement | null {
+  return visible
+    ? createElement('div', { role: 'dialog', 'aria-label': dialogLabel }, children)
+    : null
+}
+
+export function SheetHeader(props: {
+  title: string
+  onClose?: () => void
+  closeLabel?: string
+}): ReactElement {
+  return createElement(
+    'header',
+    null,
+    createElement('h2', null, props.title),
+    createElement('button', { 'aria-label': props.closeLabel, onClick: props.onClose }),
   )
 }

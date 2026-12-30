@@ -1,0 +1,120 @@
+/** A device as one tile: stacked where it is one cell, in a row where it is wider. */
+import type { ReactElement } from 'react'
+import { Pressable, Text, View } from 'react-native'
+import { IconCircle } from './IconCircle'
+import { useTileLook } from './look'
+import { Trailing } from './parts'
+import { commandOf, labelOf, toneOf } from './rules'
+import { TileBox } from './TileBox'
+import type { TileActions, TileData } from './types'
+
+const STACK_ICON = 34
+const ROW_ICON = 40
+const NAME_LINE = 14
+/** One cell is too narrow for larger words than this; the label says them all. */
+const CELL_TEXT_SCALE = 1.3
+
+export interface BaseTileData extends TileData {
+  /** The whole tile takes the colour of its tone. */
+  readonly solid?: boolean
+  readonly retryLabel?: string
+}
+
+interface BaseTileProps extends TileActions {
+  readonly data: BaseTileData
+}
+
+export function BaseTile({
+  data,
+  onPress,
+  onLongPress,
+  onAsk,
+  onRetry,
+}: BaseTileProps): ReactElement {
+  const { colors, spacing, typography } = useTileLook()
+  const stacked = data.size.w === 1
+  const solid = data.solid === true && data.status === 'ok'
+  const tone = toneOf(data, data.tone)
+  const press = commandOf(data, onAsk, { kind: 'press' }, onPress)
+  const ink = solid ? colors.warningOn : colors.foreground
+  const quiet = solid ? colors.warningOn : colors.foregroundMuted
+  const name = (
+    <Text
+      numberOfLines={stacked ? 2 : 1}
+      maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
+      style={{
+        color: ink,
+        fontSize: stacked ? typography.size.sm : typography.size.lg,
+        fontWeight: typography.weight.bold,
+        ...(stacked && { lineHeight: NAME_LINE, textAlign: 'center' }),
+      }}
+    >
+      {data.name}
+    </Text>
+  )
+  const line = (
+    <Text
+      numberOfLines={1}
+      maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
+      style={{
+        color: quiet,
+        fontSize: stacked ? typography.size.xs : typography.size.sm,
+        ...(stacked && { textAlign: 'center' }),
+      }}
+    >
+      {data.line}
+    </Text>
+  )
+  return (
+    <TileBox size={data.size} color={solid ? colors.warningFill : undefined}>
+      <View
+        style={{
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          opacity: data.stale === true ? 0.55 : 1,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={labelOf(data.name, data.line)}
+          accessibilityState={{ disabled: !press && !onLongPress }}
+          onPress={press}
+          onLongPress={onLongPress}
+          style={{
+            flex: 1,
+            height: '100%',
+            flexDirection: stacked ? 'column' : 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: stacked ? spacing.xs : spacing.lg,
+            paddingHorizontal: stacked ? spacing.sm : spacing.lg,
+          }}
+        >
+          <IconCircle
+            icon={data.icon}
+            tone={tone}
+            side={stacked ? STACK_ICON : ROW_ICON}
+            inverted={solid}
+          />
+          {stacked ? (
+            <View style={{ alignSelf: 'stretch' }}>
+              {name}
+              {line}
+            </View>
+          ) : (
+            <View style={{ flex: 1, minWidth: 0 }}>
+              {name}
+              {line}
+            </View>
+          )}
+        </Pressable>
+        {stacked ? null : (
+          <View style={{ paddingHorizontal: spacing.sm }}>
+            <Trailing state={data} retryLabel={data.retryLabel} onRetry={onRetry} />
+          </View>
+        )}
+      </View>
+    </TileBox>
+  )
+}

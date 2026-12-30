@@ -1,0 +1,4 @@
+/** Stands for the host's `expo-linear-gradient` in the specs. */
+import { createElement, type ReactElement } from 'react'
+
+export const LinearGradient = (): ReactElement => createElement('div')

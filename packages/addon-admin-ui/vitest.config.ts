@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import { configDefaults, defineConfig } from 'vitest/config'
 import { vitestWorkers } from '../../vitest.workers'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -22,6 +22,20 @@ export default defineConfig({
         replacement: path.join(
           repoRoot,
           'packages/addon-admin-ui/src/rn-app/__tests__/host-stubs/react-native.ts',
+        ),
+      },
+      {
+        find: /^react-native-svg$/,
+        replacement: path.join(
+          repoRoot,
+          'packages/addon-admin-ui/src/rn-app/__tests__/host-stubs/react-native-svg.ts',
+        ),
+      },
+      {
+        find: /^expo-linear-gradient$/,
+        replacement: path.join(
+          repoRoot,
+          'packages/addon-admin-ui/src/rn-app/__tests__/host-stubs/expo-linear-gradient.ts',
         ),
       },
       {

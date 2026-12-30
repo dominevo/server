@@ -1,0 +1,98 @@
+/** A reading as a big number, with its trend along the bottom where the tile has the height. */
+import { Sparkline, type SparklineTone } from '@dominevo/viewer-kit'
+import type { ReactElement } from 'react'
+import { Pressable, Text, View } from 'react-native'
+import type { GridSize } from '../../dashboards/model/layout'
+import { useTileLook } from './look'
+import { isBlind, knownOf, labelOf } from './rules'
+import { TileBox } from './TileBox'
+import type { TileActions, TileState } from './types'
+
+const TREND_HEIGHT = 62
+/** A number cut short says something else: it grows only as far as it still fits. */
+const VALUE_TEXT_SCALE = 1.3
+
+export interface ValueTileData extends TileState {
+  readonly size: GridSize
+  readonly title: string
+  /** Already written, with its unit; `null` = none to write. */
+  readonly value: string | null
+  /** Under the number; where there is no number it says why, in the number's place. */
+  readonly line: string
+  /** Something to look at: the whole tile takes the warning colour. */
+  readonly warns?: boolean
+  readonly samples?: readonly (number | null)[]
+  readonly trendLabel?: string
+  readonly trendTone?: SparklineTone
+}
+
+interface ValueTileProps extends Pick<TileActions, 'onPress' | 'onLongPress'> {
+  readonly data: ValueTileData
+}
+
+export function ValueTile({ data, onPress, onLongPress }: ValueTileProps): ReactElement {
+  const { colors, spacing, typography } = useTileLook()
+  const value = knownOf(data, data.value)
+  const warns = data.warns === true && !isBlind(data)
+  const tall = data.size.h > 1
+  const ink = warns ? colors.warningOn : colors.foreground
+  const quiet = warns ? colors.warningOn : colors.foregroundMuted
+  const trend = tall && !isBlind(data) ? data.samples : undefined
+  // Something to look at is said in words, smaller than a number.
+  const big = warns ? typography.size.lg : tall ? typography.size.xxl : typography.size.xl
+  return (
+    <TileBox size={data.size} color={warns ? colors.warningFill : undefined}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={labelOf(data.title, value, data.line)}
+        accessibilityState={{ disabled: !onPress && !onLongPress }}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        style={{
+          flex: 1,
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.lg,
+          opacity: data.stale === true ? 0.55 : 1,
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={{
+            color: quiet,
+            fontSize: typography.size.md,
+            fontWeight: typography.weight.medium,
+          }}
+        >
+          {data.title}
+        </Text>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={VALUE_TEXT_SCALE}
+          style={{
+            color: value === null ? quiet : ink,
+            fontSize: value === null ? typography.size.lg : big,
+            fontWeight: typography.weight.bold,
+          }}
+        >
+          {value ?? data.line}
+        </Text>
+        {value === null ? null : (
+          <Text numberOfLines={1} style={{ color: quiet, fontSize: typography.size.sm }}>
+            {data.line}
+          </Text>
+        )}
+      </Pressable>
+      {trend ? (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'none' }}>
+          <Sparkline
+            samples={trend}
+            label={data.trendLabel ?? data.title}
+            height={TREND_HEIGHT}
+            tone={data.trendTone ?? 'info'}
+            fill
+          />
+        </View>
+      ) : null}
+    </TileBox>
+  )
+}

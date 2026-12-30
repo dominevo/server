@@ -9,7 +9,9 @@ import { join, resolve } from 'node:path'
 import * as ReactQuery from '@tanstack/react-query'
 import * as React from 'react'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import * as LinearGradient from './host-stubs/expo-linear-gradient'
 import * as ReactNative from './host-stubs/react-native'
+import * as ReactNativeSvg from './host-stubs/react-native-svg'
 import * as ViewerKit from './host-stubs/viewer-kit'
 
 const root = resolve(import.meta.dirname, '..', '..', '..', '..', '..')
@@ -27,18 +29,14 @@ process.stdout.write(JSON.stringify(RN_PLUGIN_HOST_MODULES))`
   return Array.isArray(listed) ? listed.filter((id): id is string => typeof id === 'string') : []
 }
 
-beforeAll(() => {
-  execFileSync(
-    process.execPath,
-    [
-      TSX,
-      join(root, 'scripts', 'build-rn-plugin.ts'),
-      join(import.meta.dirname, '..', 'index.tsx'),
-      out,
-    ],
-    { cwd: root, stdio: 'pipe' },
-  )
-}, 120_000)
+function build(entry: string, into: string): void {
+  execFileSync(process.execPath, [TSX, join(root, 'scripts', 'build-rn-plugin.ts'), entry, into], {
+    cwd: root,
+    stdio: 'pipe',
+  })
+}
+
+beforeAll(() => build(join(import.meta.dirname, '..', 'index.tsx'), out), 120_000)
 afterAll(() => rmSync(out, { recursive: true, force: true }))
 
 const source = (target: string): string => readFileSync(join(out, `index.${target}.js`), 'utf8')
@@ -62,12 +60,22 @@ describe.each(TARGETS)('the %s bundle', (target) => {
     expect(statSync(join(out, `index.${target}.js`)).size).toBeLessThan(MAX_BYTES)
   })
 
+  it('carries none of the fixtures of the tiles', () => {
+    const code = source(target)
+    // Words only the fixtures say, and the screen that shows them.
+    for (const mark of ['Evening music', 'Musica della sera', 'fixture-', 'FixtureScreen']) {
+      expect(code, mark).not.toContain(mark)
+    }
+  })
+
   it('gives the viewer a component and the host API it needs', () => {
     const modules: Readonly<Record<string, unknown>> = {
       react: React,
       'react-native': { ...ReactNative, __esModule: true },
       '@tanstack/react-query': ReactQuery,
       '@dominevo/viewer-kit': { ...ViewerKit, __esModule: true },
+      'react-native-svg': { ...ReactNativeSvg, __esModule: true },
+      'expo-linear-gradient': { ...LinearGradient, __esModule: true },
     }
     const hostRequire = (id: string): unknown => {
       if (!(id in modules)) throw new Error(`module ${id} is not provided by this app`)
@@ -81,6 +89,23 @@ describe.each(TARGETS)('the %s bundle', (target) => {
     )
     expect(module.exports.hostApi).toBe(37)
     expect(typeof module.exports.default).toBe('function')
+  })
+})
+
+/** The tiles are not on a page yet: they are built by themselves, so the host is known to hold them. */
+describe('the tiles, built on their own', () => {
+  const tiles = mkdtempSync(join(tmpdir(), 'dash-tiles-'))
+  beforeAll(() => {
+    build(join(import.meta.dirname, '..', 'tiles', '__fixtures__', 'FixtureScreen.tsx'), tiles)
+  }, 120_000)
+  afterAll(() => rmSync(tiles, { recursive: true, force: true }))
+
+  it.each(TARGETS)('ask the %s host only for modules it has', (target) => {
+    const code = readFileSync(join(tiles, `index.${target}.js`), 'utf8')
+    const asked = new Set([...code.matchAll(/\brequire\("([^"]+)"\)/g)].map((m) => m[1]))
+    const provided = hostModules()
+    expect([...asked].filter((id) => !provided.includes(id ?? ''))).toEqual([])
+    expect(asked).toContain('react-native-svg')
   })
 })
 

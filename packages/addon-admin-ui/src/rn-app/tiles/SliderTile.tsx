@@ -1,0 +1,148 @@
+/**
+ * A level as the fill of its tile: a light, a blind, the steps of a fan, a volume, a battery. The
+ * finger is the kit's: a movement along the tile drags and one across it scrolls, and the value leaves
+ * once, at the release.
+ */
+import type { ReactElement } from 'react'
+import { Pressable, Text, View } from 'react-native'
+import { useKitValueDrag } from '../kit-parts'
+import { IconCircle } from './IconCircle'
+import { useTileLook } from './look'
+import { Trailing } from './parts'
+import { commandOf, knownOf, labelOf, mayCommand, toneOf } from './rules'
+import { TileBox } from './TileBox'
+import type { TileActions, TileData } from './types'
+
+const ICON = 40
+const BAR = 5
+
+export interface SliderTileData extends TileData {
+  /** `null` = unknown: nothing is filled. */
+  readonly value: number | null
+  readonly min: number
+  readonly max: number
+  readonly step: number
+  /** The line while the finger moves, with `{value}` where the number goes. */
+  readonly dragLine: string
+  readonly retryLabel?: string
+}
+
+interface SliderTileProps extends TileActions {
+  readonly data: SliderTileData
+  /** The value the finger left the tile at. */
+  readonly onSet?: (value: number) => void
+}
+
+export function SliderTile(props: SliderTileProps): ReactElement {
+  const { data, onSet, onPress, onLongPress, onAsk, onRetry } = props
+  const { colors, mode, spacing, typography } = useTileLook()
+  const value = knownOf(data, data.value)
+  // A command on its way may be followed by another: the slider stays.
+  const settable =
+    value !== null && data.asks !== true && mayCommand({ ...data, status: 'ok' }) && !!onSet
+  const press = commandOf(data, onAsk, { kind: 'press' }, onPress)
+  const drag = useKitValueDrag({
+    value,
+    min: data.min,
+    max: data.max,
+    step: data.step,
+    label: data.name,
+    valueText: data.line,
+    disabled: !settable,
+    onCommit: (next) => onSet?.(next),
+    onActivate: press,
+  })
+  const line =
+    drag.dragging && drag.shown !== null
+      ? data.dragLine.replace('{value}', String(drag.shown))
+      : data.line
+  const span = data.max - data.min
+  const shown = settable ? drag.shown : value
+  const part =
+    shown === null || span <= 0 ? null : Math.min(1, Math.max(0, (shown - data.min) / span))
+  const width = part === null ? null : (`${part * 100}%` as const)
+  const color = data.tone === 'info' ? colors.info : colors.primaryFill
+  const strength = data.tone === 'info' ? 0.28 : mode === 'light' ? 0.45 : 0.4
+  const hold = onLongPress
+    ? () => {
+        drag.cancel()
+        onLongPress()
+      }
+    : undefined
+  const body = (
+    <Pressable
+      // Where the box is dragged it is the one element a screen reader meets.
+      accessible={!settable}
+      accessibilityRole="button"
+      accessibilityLabel={labelOf(data.name, data.line)}
+      accessibilityState={{ disabled: !press && !hold }}
+      onPress={press}
+      onLongPress={hold}
+      style={{
+        flex: 1,
+        height: '100%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.lg,
+        paddingHorizontal: spacing.lg,
+      }}
+    >
+      <IconCircle icon={data.icon} tone={toneOf(data, data.tone)} side={ICON} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text
+          numberOfLines={1}
+          style={{
+            color: colors.foreground,
+            fontSize: typography.size.lg,
+            fontWeight: typography.weight.bold,
+          }}
+        >
+          {data.name}
+        </Text>
+        <Text numberOfLines={1} style={{ color: colors.foreground, fontSize: typography.size.sm }}>
+          {line}
+        </Text>
+      </View>
+    </Pressable>
+  )
+  const inside = (
+    <View
+      style={{
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        opacity: data.stale === true ? 0.55 : 1,
+      }}
+    >
+      {width === null ? null : (
+        <View
+          testID="tile-fill"
+          style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width, pointerEvents: 'none' }}
+        >
+          <View
+            style={{ flex: 1, backgroundColor: color, opacity: strength, pointerEvents: 'none' }}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: BAR,
+              backgroundColor: color,
+            }}
+          />
+        </View>
+      )}
+      {body}
+      <View style={{ paddingHorizontal: spacing.sm }}>
+        <Trailing state={data} retryLabel={data.retryLabel} onRetry={onRetry} />
+      </View>
+    </View>
+  )
+  return (
+    <TileBox size={data.size}>
+      {settable ? <View {...drag.bind({ flex: 1 })}>{inside}</View> : inside}
+    </TileBox>
+  )
+}
