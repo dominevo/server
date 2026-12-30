@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**323 units · 12957 source files · 312 units claimed by at least one document (12916 files).**
+**323 units · 12967 source files · 312 units claimed by at least one document (12926 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -25,10 +25,10 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/ui-library/src/composites` | 791 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +72 more, 4 ADRs | 2026-12-29 |
 | `packages/addon-post-analysis/src/pipeline-analytics` | 521 | `post-analysis`, `recognition` | `architecture/post-analysis.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +178 more, 27 ADRs | 2026-12-02 |
 | `packages/addon-post-analysis/src/notification-center` | 407 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +131 more, 27 ADRs | 2026-11-12 |
-| `packages/addon-pipeline/src/stream-broker` | 358 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +80 more, 21 ADRs | 2026-11-26 |
+| `packages/addon-pipeline/src/stream-broker` | 360 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +81 more, 21 ADRs | 2026-11-26 |
 | `packages/types/src/capabilities` | 330 | `capabilities`, `cloud-training`, `secrets` | `architecture/capabilities.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +325 more, 43 ADRs | 2026-12-29 |
 | `packages/addon-admin-ui/src/pages` | 282 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +57 more, 8 ADRs | 2026-12-29 |
-| `packages/addon-admin-ui/src/dashboards` | 270 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +5 more | 2026-12-29 |
+| `packages/addon-admin-ui/src/dashboards` | 276 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +5 more | 2026-12-29 |
 | `packages/addon-post-analysis/src/rn-app` | 255 | — | `decisions/adr-1013-one-instance-model.md`, `design/2026-12-06-shell-app-standard.md` _(covers)_ | — |
 | `packages/system/src/kernel` | 212 | `alerts-and-health`, `capabilities`, `detection-execution`, `device-model`, `kernel`, `storage`, `transport`, `update-and-release` | `architecture/overview.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +123 more, 21 ADRs | 2026-12-07 |
 | `packages/addon-media-library/src/rn-app` | 202 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `architecture/media-cast.md` _(covers)_, +1 more | 2026-12-25 |
@@ -57,9 +57,9 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-training/src/page` | 60 | `cloud-training` | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0790-a-machine-proposed-retrain-box-is-a-draft-until-the-operator-confirms-it.md`, +3 more, 1 ADR | 2026-10-14 |
 | `packages/addon-pipeline/src/session-decode` | 58 | `decode-and-data-planes` | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +16 more, 4 ADRs | 2026-08-29 |
 | `packages/addon-provider-zigbee-z2m` | 58 | `device-providers` | `addons/addon-provider-zigbee-z2m.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-11-26 |
+| `packages/addon-provider-hikvision` | 57 | `device-providers` | `addons/addon-provider-hikvision.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +15 more, 2 ADRs | 2026-11-26 |
 | `packages/addon-matter-broker` | 55 | `ecosystem-exports` | `addons/addon-matter-broker.md` _(covers)_, `decisions/adr-1012-a-broker-is-referenced-by-id-and-owns-nothing-of-its-users.md`, `decisions/adr-1013-one-instance-model.md`, +3 more | 2026-09-29 |
 | `packages/addon-provider-dreame` | 55 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0424-a-publisher-that-owns-a-feed-reports-its-death-a-dead-session-is-closed-never-re-published.md`, +5 more, 2 ADRs | 2026-11-26 |
-| `packages/addon-provider-hikvision` | 55 | `device-providers` | `addons/addon-provider-hikvision.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +14 more, 2 ADRs | 2026-11-26 |
 | `packages/ui-library/src/hooks` | 54 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +8 more | 2026-12-29 |
 | `packages/addon-export-hap/src/mappers` | 49 | `ecosystem-exports` | `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-05-homekit-export-diagnosis-and-matter-plan.md`, +8 more, 9 ADRs | 2026-09-29 |
 | `server/backend/src/agent` | 49 | `update-and-release` | `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, `architecture/transport.md`, `decisions/adr-1031-a-paired-agent-adopts-an-announced-hub-address-only-after-the-pinned-ca-answers.md`, +20 more, 3 ADRs | 2026-10-16 |

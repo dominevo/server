@@ -4,7 +4,7 @@
 
 # Decisions
 
-1287 architecture decision records. One file per decision, never
+1288 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1302,6 +1302,7 @@ that rots.
 | D1329 | [A recording in the live player is a command on the same stream, and has a playhead of its own](adr-1329-a-recording-in-the-live-player-is-a-command-on-the-same-stream-and-has-a-playhead-of-its-own.md) | ✅ accepted | 2026-12-30 |
 | D1330 | [A clip on the live protocol asks its provider for Opus, and the hub makes AAC of it only while somebody listens](adr-1330-a-clip-on-the-live-protocol-asks-its-provider-for-opus-and-the-hub-makes-aac-of-it-only-while-somebody-listens.md) | ✅ accepted | 2026-12-30 |
 | D1331 | [A clip in the live player is opened by a person, and never again by the player](adr-1331-a-clip-in-the-live-player-is-opened-by-a-person-and-never-again-by-the-player.md) | ✅ accepted | 2026-12-30 |
+| D1332 | [A clip is dialled again where a jump goes, and the stream there was ends first](adr-1332-a-clip-is-dialled-again-where-a-jump-goes-and-the-stream-there-was-ends-first.md) | ✅ accepted | 2026-12-30 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
