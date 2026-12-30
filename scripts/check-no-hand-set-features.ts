@@ -52,6 +52,8 @@ const SKIPPED: readonly string[] = [
   'packages/system/src/builtins/core-blocks/link-contributions.ts',
   // `features` here are what the media protocol's welcome message offers, not DeviceFeature.
   'packages/addon-pipeline/src/stream-broker/media-session/media-session.ts',
+  // … and what a page read from that message.
+  'packages/ui-library/src/media-player/connection/media-connection.ts',
   // `features` here are a PERSON's feature grants (D1132), not DeviceFeature.
   'packages/system/src/builtins/local-auth/feature-policy.ts',
   'packages/system/src/migrations/hub/2026-12-04-person-access-grants.ts',
