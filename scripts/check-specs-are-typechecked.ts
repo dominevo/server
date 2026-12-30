@@ -53,14 +53,15 @@ const TYPECHECK_SCRIPT =
  * PRODUCTION check runs under too (D695), so it may not loosen anything: no
  * `noCheck`, no `strict: false`, no `types`. An override exists only where the
  * package needs it, with its reason:
- *  - system, types: specs live in a package-root `__tests__/`, outside `./src`.
+ *  - types: specs live in a package-root `__tests__/`, outside `./src`.
  *  - addon-pipeline: ONE spec helper mounts the real settings engine from
  *    system's source (`src/durable/__tests__/settings-store-api.ts`); the
  *    boundary for production files is held by check-src-imports-stay-in-package.
  *  - desktop: two specs import `scripts/*.mjs`, typed by inference from the JS.
  */
 export const SPEC_CONFIG_OVERRIDES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
-  '@dominevo/server-framework': { rootDir: '.' },
+  // One device-manager spec drives the real kernel with the sibling package's real board class.
+  '@dominevo/server-framework': { rootDir: '../..' },
   '@dominevo/types': { rootDir: '.' },
   '@dominevo/addon-pipeline': { rootDir: '../..' },
   // The SMTP migration spec mounts the hub's real SQLite migration engine from the sibling package.
