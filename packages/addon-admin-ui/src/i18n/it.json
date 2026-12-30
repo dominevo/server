@@ -5643,7 +5643,11 @@
         "export": "Esportazione",
         "dashboard": "Dashboard",
         "daylight-setting": "Impostazione luce diurna",
-        "setting": "Impostazione"
+        "setting": "Impostazione",
+        "access": "Accesso di una persona",
+        "tag": "Tag",
+        "alias": "Nome nei modelli",
+        "display": "Come sono mostrati i suoi valori"
       },
       "stay": {
         "merged": "È stata unita a una che questo dispositivo aveva già",
@@ -5718,7 +5722,8 @@
       "lost": {
         "title": "Cosa si perde",
         "history": "La cronologia di “{{part}}” come dispositivo separato",
-        "settings": "Le impostazioni che {{addon}} conservava per la parte"
+        "settings": "Le impostazioni che {{addon}} conservava per la parte",
+        "things": "Questi appartengono a “{{part}}” e non passano a “{{device}}”. Se servono, impostali di nuovo:"
       },
       "identity": {
         "title": "Visto come un nuovo dispositivo da",

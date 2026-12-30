@@ -2,7 +2,7 @@
  * The form of a device on its Customize tab (`/devices/<id>?tab=customize`): one two-relay board per
  * state. Load alone (`--fixtures device-form`).
  *   970 converted, may change: pick the container for a preview with moves, stays, risks and an
- *       owner that could not be read; pick "Garden pump" for one form to another
+ *       owner that could not be read; pick "Garden pump" for one form to another, with things that are lost
  *   971 the preview is refused
  *   972 a change is under way
  *   973 a container with things left behind, and a form that was not taken still giving back
@@ -132,6 +132,13 @@ const pumpFold = (deviceId: number) => ({
   declaredType: 'switch',
   typeMatches: null,
   refusals: [],
+  lost: [
+    ref('dashboard', 'dashboards', 'd2', 'Water'),
+    ref('access', 'dashboards', 'u1', 'Gardener'),
+    ref('tag', 'device-manager', 'Summer', 'Summer'),
+    ref('alias', 'device-manager', 'alias', 'garden_pump'),
+  ],
+  unread: [],
   repoint: {
     from: 981,
     to: deviceId,

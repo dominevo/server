@@ -110,6 +110,37 @@ describe('what a change does', () => {
     expect(view.absorbs).toBe(true)
   })
 
+  it('what goes with the part is named, and an addon that named what it cannot move is no unknown', () => {
+    const dashboard = { kind: 'dashboard', owner: 'local-auth', refId: 'd1', label: 'Hall' }
+    const view = changeView({
+      ...ANSWER,
+      report: {
+        deviceId: 1,
+        status: 'dry-run',
+        childDeviceId: 2,
+        declaredType: 'switch',
+        typeMatches: null,
+        refusals: [],
+        lost: [dashboard],
+        unread: ['old-panel'],
+        repoint: {
+          from: 2,
+          to: 1,
+          dryRun: true,
+          providers: [
+            { addonId: 'local-auth', read: 'not-implemented', error: null },
+            { addonId: 'old-panel', read: 'not-implemented', error: null },
+          ],
+          references: [],
+          settingsLost: [],
+          externalIdentityChange: [],
+        },
+      },
+    })
+    expect(view.lostWithPart).toEqual([{ key: 'local-auth:dashboard:d1', ...dashboard }])
+    expect(view.unread).toEqual(['old-panel'])
+  })
+
   it('an export the outside sees as new is named once', () => {
     const one = { owner: 'voice-export', label: 'Path lights' }
     const back = { ...BACK, externalIdentityChange: [one, { ...one }] }

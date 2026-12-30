@@ -106,6 +106,14 @@ export function FormChangeDetails({
               </li>
             ))}
           </ul>
+          {view.lostWithPart.length > 0 && (
+            <div data-testid="device-form-lost-things" className="space-y-1.5">
+              <p className="text-xs text-foreground">
+                {t('device.forms.lost.things', { part: target, device: deviceName })}
+              </p>
+              <ReferenceList rows={view.lostWithPart} names={names} />
+            </div>
+          )}
         </FormSection>
       )}
       {view.newIdentity.length > 0 && (

@@ -261,6 +261,47 @@ describe('the choice', () => {
 })
 
 describe('the preview', () => {
+  it('names each thing that is lost with the part, before the operator confirms', async () => {
+    const own = { owner: 'device-manager' }
+    hub.answer = async () => ({
+      ...PREVIEW,
+      choice: 'relay-2',
+      back: null,
+      report: {
+        deviceId: 7,
+        status: 'dry-run',
+        childDeviceId: 8,
+        declaredType: DeviceType.Switch,
+        typeMatches: null,
+        refusals: [],
+        repoint: null,
+        unread: [],
+        lost: [
+          { kind: 'dashboard', owner: 'local-auth', refId: 'd1', label: 'Hall' },
+          { kind: 'access', owner: 'local-auth', refId: 'u1', label: 'alice' },
+          { ...own, kind: 'tag', refId: 'outside', label: 'outside' },
+          { ...own, kind: 'alias', refId: 'pump', label: 'pump' },
+          { ...own, kind: 'display', refId: 'display', label: 'Garden pump' },
+        ],
+      },
+    })
+    answered({ ...FORMS, current: 'container', choice: null })
+    show()
+    pick('relay-2')
+    const lost = await screen.findByTestId('device-form-lost-things')
+    expect(
+      within(lost)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringContaining('Hall · Dashboard'),
+      expect.stringContaining('alice · Access of a person'),
+      expect.stringContaining('outside · Tag'),
+      expect.stringContaining('pump · Name in templates'),
+      expect.stringContaining('Garden pump · How its values are shown'),
+    ])
+  })
+
   it('says what moves, what stays with its risk, and who could not be read; it changes nothing', async () => {
     answered(FORMS)
     show()

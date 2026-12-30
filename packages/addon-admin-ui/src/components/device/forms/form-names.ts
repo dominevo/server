@@ -1,6 +1,7 @@
 import {
   ALL_DEVICE_SETTINGS,
   CONTAINER_FORM_KEY,
+  DEVICE_FORM_OWN_KINDS,
   DEVICE_FORM_STAY_REASONS,
   DEVICE_REFERENCE_KINDS,
   type DeviceForm,
@@ -46,7 +47,7 @@ export function useFormNames(integration: string): FormNames {
       ownerName: (addonId) => names.get(addonId ?? '') ?? t('device.forms.someAddon'),
       kindName: (kind, owner) => {
         if (isSetting(kind, owner)) return t('device.forms.kind.setting')
-        const known = DEVICE_REFERENCE_KINDS.some((k) => k === kind)
+        const known = [...DEVICE_REFERENCE_KINDS, ...DEVICE_FORM_OWN_KINDS].some((k) => k === kind)
         return known ? t(`device.forms.kind.${kind}`) : kind
       },
       stayReason: (reason) =>

@@ -4,6 +4,7 @@ import {
   type DeviceFormReason,
   type DeviceFormStay,
   type DeviceForms,
+  type DeviceFormThing,
   type ExternalIdentityChange,
   type SetDeviceFormResult,
 } from '@dominevo/types'
@@ -39,7 +40,7 @@ export interface ReferenceRow {
   readonly label: string
 }
 
-type Reference = Pick<DeviceFormStay, 'kind' | 'owner' | 'refId' | 'label'>
+type Reference = DeviceFormThing
 
 export const referenceKey = (ref: Reference): string => `${ref.owner}:${ref.kind}:${ref.refId}`
 
@@ -70,6 +71,8 @@ export interface FormChangeView {
   readonly stays: readonly DeviceFormStay[]
   /** Addons whose settings of a part are gone. A hub that cannot name them refuses the change. */
   readonly settingsLost: readonly string[]
+  /** What names the part, or is its own, and goes with it: nothing moves it to the device. */
+  readonly lostWithPart: readonly ReferenceRow[]
   /** Exports the outside sees as a new device. */
   readonly newIdentity: readonly ExternalIdentityChange[]
   /** Addons that could not say what names the device: what they hold is unknown. */
@@ -103,13 +106,16 @@ export function changeView(result: SetDeviceFormResult): FormChangeView {
     joined: references.filter((ref) => ref.outcome === 'merged').map(rowOf),
     stays: staysByRisk(back?.stays ?? []),
     settingsLost: unique([...(back?.lost ?? []), ...(taken?.settingsLost ?? [])]),
+    lostWithPart: (report?.lost ?? []).map(rowOf),
     newIdentity: uniqueExports([
       ...(back?.externalIdentityChange ?? []),
       ...(taken?.externalIdentityChange ?? []),
     ]),
     unread: unique([
       ...(back?.unread ?? []),
-      ...(taken?.providers ?? []).filter((p) => p.read !== 'ok').map((p) => p.addonId),
+      // A hub that says which owners it does not know the things of; an older one says who cannot move.
+      ...(report?.unread ??
+        (taken?.providers ?? []).filter((p) => p.read !== 'ok').map((p) => p.addonId)),
     ]),
     noRecord: back !== null && !back.recorded,
   }

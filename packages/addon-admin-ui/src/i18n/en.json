@@ -5564,7 +5564,11 @@
         "export": "Export",
         "dashboard": "Dashboard",
         "daylight-setting": "Daylight setting",
-        "setting": "Setting"
+        "setting": "Setting",
+        "access": "Access of a person",
+        "tag": "Tag",
+        "alias": "Name in templates",
+        "display": "How its values are shown"
       },
       "stay": {
         "merged": "It was joined with one this device already had",
@@ -5639,7 +5643,8 @@
       "lost": {
         "title": "What is lost",
         "history": "The history of “{{part}}” as a separate device",
-        "settings": "The settings {{addon}} kept for the part"
+        "settings": "The settings {{addon}} kept for the part",
+        "things": "These belong to “{{part}}” and do not move to “{{device}}”. Set them again if you need them:"
       },
       "identity": {
         "title": "Seen as a new device by",
