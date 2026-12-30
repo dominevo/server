@@ -801,8 +801,13 @@ export class LocalChildRegistry {
    *   2. a singleton owner (deviceId-less descriptor) is the fallback.
    * A cap is globally singleton XOR device-scoped, so the two tiers never
    * compete for the same capName.
+   *
+   * `addonId` names the provider the caller already chose (a collection has one
+   * per addon, each in its own child). It comes after the operator's preference
+   * and before "the first registered"; an addon whose child does not provide the
+   * cap changes nothing.
    */
-  resolveChildId(capName: string, deviceId?: number): string | null {
+  resolveChildId(capName: string, deviceId?: number, addonId?: string): string | null {
     const index = this.capIndex()
     if (deviceId !== undefined) {
       const deviceOwner = index.deviceOwner(capName, deviceId)
@@ -828,6 +833,10 @@ export class LocalChildRegistry {
       // addon), so this is a no-op for the common case.
       const preferredChildId = this.resolveChildIdForAddon?.(preferredAddonId) ?? preferredAddonId
       if (candidates.includes(preferredChildId)) return preferredChildId
+    }
+    if (addonId !== undefined) {
+      const namedChildId = this.resolveChildIdForAddon?.(addonId) ?? addonId
+      if (candidates.includes(namedChildId)) return namedChildId
     }
     return candidates[0]!
   }

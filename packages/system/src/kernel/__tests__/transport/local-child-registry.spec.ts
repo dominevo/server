@@ -197,6 +197,41 @@ describe('LocalChildRegistry', () => {
     expect(registry.resolveChildId('webrtc-session')).toBe('webrtc-b')
   })
 
+  it('a named addon is answered by its own child, solo or grouped, and an unknown one changes nothing', async () => {
+    const nodeId = nid()
+    registry = new LocalChildRegistry({
+      server: createLocalTransport().createServer(nodeId),
+      resolveChildIdForAddon: (addonId) => (addonId === 'analytics' ? 'post-group' : addonId),
+    })
+    await registry.start()
+    const caps = [{ capName: 'addon-widgets-source', mode: 'collection' }] as const
+    const first = await makeFakeChild(nodeId, 'broker', [...caps], async () => 'broker')
+    const second = await makeFakeChild(nodeId, 'post-group', [...caps], async () => 'analytics')
+    clients.push(first.client, second.client)
+
+    const childOf = (addonId?: string): string | null =>
+      registry!.resolveChildId('addon-widgets-source', undefined, addonId)
+    expect(childOf('analytics')).toBe('post-group')
+    expect(childOf('broker')).toBe('broker')
+    expect(childOf('not-here')).toBe('broker')
+    expect(childOf()).toBe('broker')
+  })
+
+  it('the operator preference for a singleton wins over the addon the call names', async () => {
+    const nodeId = nid()
+    registry = new LocalChildRegistry({
+      server: createLocalTransport().createServer(nodeId),
+      getActiveSingletonAddonId: () => 'webrtc-b',
+    })
+    await registry.start()
+    const caps = [{ capName: 'webrtc-session', mode: 'singleton' }] as const
+    const a = await makeFakeChild(nodeId, 'webrtc-a', [...caps], async () => 'a')
+    const b = await makeFakeChild(nodeId, 'webrtc-b', [...caps], async () => 'b')
+    clients.push(a.client, b.client)
+
+    expect(registry.resolveChildId('webrtc-session', undefined, 'webrtc-a')).toBe('webrtc-b')
+  })
+
   it('routes a collection cap to the SPECIFIC child by id, not the first registered (regression: addon-widgets-source aggregation)', async () => {
     const nodeId = nid()
     registry = new LocalChildRegistry(createLocalTransport().createServer(nodeId))

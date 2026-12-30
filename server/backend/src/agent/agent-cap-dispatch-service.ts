@@ -86,11 +86,13 @@ function createAgentCapDispatchService(
           const { capName, method, args, deviceId, addonId } = params
 
           // Resolve the child: prefer the explicitly-provided childId (hub may
-          // know it from its HubNodeRegistry), otherwise resolve locally.
+          // know it from its HubNodeRegistry), otherwise resolve locally — with the
+          // addon the hub chose: a collection has one provider per addon, and without
+          // the name the first child answered for all of them.
           const childId: string | null | undefined =
             params.childId !== undefined
               ? params.childId
-              : agentUdsRegistry.resolveChildId(capName, deviceId)
+              : agentUdsRegistry.resolveChildId(capName, deviceId, addonId)
 
           if (childId == null) {
             // No forked UDS child owns this cap. It may instead be hosted by a

@@ -86,7 +86,7 @@ describe('createAgentCapDispatchService', { timeout: 15_000 }, () => {
     expect(result).toEqual(expectedResult)
 
     // resolveChildId must have been called with the correct capName (no deviceId)
-    expect(registry.resolveChildId).toHaveBeenCalledWith('pipeline-executor', undefined)
+    expect(registry.resolveChildId).toHaveBeenCalledWith('pipeline-executor', undefined, undefined)
 
     // callCapOnChild must be called with the resolved childId and correct input
     expect(registry.callCapOnChild).toHaveBeenCalledWith(
@@ -242,7 +242,7 @@ describe('createAgentCapDispatchService', { timeout: 15_000 }, () => {
     const result = await b.call(AGENT_CAP_FWD_ACTION, params)
 
     expect(result).toEqual(expectedResult)
-    expect(registry.resolveChildId).toHaveBeenCalledWith('motion-zones', 42)
+    expect(registry.resolveChildId).toHaveBeenCalledWith('motion-zones', 42, undefined)
     expect(registry.callCapOnChild).toHaveBeenCalledWith(
       'motion-child-42',
       expect.objectContaining<Partial<CapCallInput>>({
@@ -280,6 +280,12 @@ describe('createAgentCapDispatchService', { timeout: 15_000 }, () => {
     const result = await b.call(AGENT_CAP_FWD_ACTION, params)
 
     expect(result).toEqual(expectedResult)
+    // The child is chosen with the same name: two solo addons sit in two children.
+    expect(registry.resolveChildId).toHaveBeenCalledWith(
+      'network-access',
+      undefined,
+      'tailscale-ingress',
+    )
     expect(registry.callCapOnChild).toHaveBeenCalledWith(
       'net-access-child',
       expect.objectContaining<Partial<CapCallInput>>({

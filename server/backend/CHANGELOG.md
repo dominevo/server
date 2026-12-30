@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Changing the form of a device is refused without a confirmed preview whenever it would join or separate a part
+### Fixed
+
+- An addon that also runs on another node lists its widgets once, and a call meant for one addon of a node is no longer answered by another
 
 ## [0.1.257] - 2026-12-30
 

@@ -75,6 +75,19 @@ const PER_SOURCE_TIMEOUT_MS = 2_500
 /** How long the catalogue of a dashboard is kept: an addon added or removed shows after this at the latest. */
 const CATALOG_KEEP_MS = 5_000
 
+/**
+ * One entry per widget: an addon that runs on several nodes declares the same widgets on each, and
+ * the page loads all of them from the one copy the hub serves. The first one listed stays.
+ */
+function onePerWidget(widgets: readonly EnrichedWidget[]): readonly EnrichedWidget[] {
+  const byKey = new Map<string, EnrichedWidget>()
+  for (const widget of widgets) {
+    const key = JSON.stringify([widget.addonId, widget.stableId])
+    if (!byKey.has(key)) byKey.set(key, widget)
+  }
+  return [...byKey.values()]
+}
+
 export class AddonWidgetsAggregatorAddon extends BaseAddon {
   readonly id = 'addon-widgets-aggregator'
 
@@ -215,7 +228,11 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
       PER_SOURCE_TIMEOUT_MS,
     )
 
-    for (const [addonId, result] of settled) {
+    // The hub's own copy first: an addon of the hub has a key without a node.
+    const hubFirst = [...settled].toSorted(
+      ([a], [b]) => Number(a.includes('@')) - Number(b.includes('@')),
+    )
+    for (const [addonId, result] of hubFirst) {
       seenIds.add(addonId)
       if (result.ok) {
         const enriched = this.enrich(addonId, result.value)
@@ -248,7 +265,7 @@ export class AddonWidgetsAggregatorAddon extends BaseAddon {
       if (!seenIds.has(cachedId)) this.lastGood.delete(cachedId)
     }
 
-    return out
+    return onePerWidget(out)
   }
 
   // ── Retry on transient Moleculer race ─────────────────────────────

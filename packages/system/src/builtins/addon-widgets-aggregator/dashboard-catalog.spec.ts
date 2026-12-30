@@ -189,6 +189,22 @@ describe('the widget catalogue of a dashboard', () => {
     expect(DashboardCatalogSchema.safeParse(answer).success).toBe(true)
   })
 
+  it('lists a widget once when its addon runs on several nodes, as the hub declares it', async () => {
+    const { provider } = await boot({
+      'demo@node-a': [{ ...FULL_WIDGET, label: 'Older clock' }],
+      demo: [FULL_WIDGET],
+      'demo@node-b': [FULL_WIDGET, { ...FULL_WIDGET, stableId: 'only-there' }],
+      other: [FULL_WIDGET],
+    })
+    const listed = await provider.listWidgets()
+    expect(listed.map((w) => `${w.addonId}/${w.stableId}: ${w.label}`).toSorted()).toEqual([
+      'demo/clock: Clock',
+      'demo/only-there: Clock',
+      'other/clock: Clock',
+    ])
+    expect((await provider.getDashboardCatalog()).widgets).toHaveLength(3)
+  })
+
   it('has only widgets a dashboard may place', async () => {
     const other = (stableId: string, over: object) => ({ ...FULL_WIDGET, stableId, ...over })
     const { provider } = await boot({

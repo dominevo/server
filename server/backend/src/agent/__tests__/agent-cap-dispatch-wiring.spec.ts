@@ -119,7 +119,7 @@ describe('registerAgentCapDispatch: bootstrap wiring contract (slice-5 task 7)',
     const result = await broker.call(AGENT_CAP_FWD_ACTION, params)
 
     expect(result).toEqual(expectedResult)
-    expect(registry.resolveChildId).toHaveBeenCalledWith('motion-zones', 7)
+    expect(registry.resolveChildId).toHaveBeenCalledWith('motion-zones', 7, undefined)
     expect(registry.callCapOnChild).toHaveBeenCalledWith(
       'motion-child-7',
       expect.objectContaining<Partial<CapCallInput>>({

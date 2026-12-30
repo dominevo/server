@@ -56,8 +56,8 @@ import { peerAnswerFromWire } from './peer-answered-wire.js'
  * The real `LocalChildRegistry` structurally satisfies this interface.
  */
 export interface HubLocalChildDispatcher {
-  /** Returns the childId that provides the cap, or null. */
-  resolveChildId(capName: string, deviceId?: number): string | null
+  /** Returns the childId that provides the cap (the child of `addonId` when it does), or null. */
+  resolveChildId(capName: string, deviceId?: number, addonId?: string): string | null
   /** Forwards a cap call to a specific child by id. */
   callCapOnChild(childId: string, input: CapCallInput): Promise<unknown>
 }
