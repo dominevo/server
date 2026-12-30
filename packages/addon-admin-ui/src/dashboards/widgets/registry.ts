@@ -3,6 +3,7 @@ import { type CoreWidgetId, CoreWidgetIdSchema, type DashboardWidget } from '@do
 import type { ComponentType } from 'react'
 import { z } from 'zod'
 import type { GridSize } from '../model/layout'
+import { CORE_WIDGET_DEVICES } from '../model/widget-name'
 import { AgendaWidget } from './AgendaWidget'
 import { AutoListWidget } from './AutoListWidget'
 import { BatteryWidget } from './BatteryWidget'
@@ -50,7 +51,7 @@ const size = (w: number, h: number): GridSize => ({ w, h })
 export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> = {
   'device-tile': {
     component: DeviceTileWidget,
-    devices: 'one',
+    devices: CORE_WIDGET_DEVICES['device-tile'],
     usualTap: 'card',
     named: true,
     icon: 'device',
@@ -62,7 +63,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   camera: {
     component: CameraWidget,
-    devices: 'one',
+    devices: CORE_WIDGET_DEVICES['camera'],
     usualTap: 'own',
     named: true,
     icon: null,
@@ -72,7 +73,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   'sensor-chart': {
     component: SensorChartWidget,
-    devices: 'one',
+    devices: CORE_WIDGET_DEVICES['sensor-chart'],
     usualTap: 'card',
     named: true,
     icon: 'device',
@@ -83,7 +84,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   battery: {
     component: BatteryWidget,
-    devices: 'one',
+    devices: CORE_WIDGET_DEVICES['battery'],
     usualTap: 'card',
     named: true,
     icon: 'widget',
@@ -93,7 +94,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   energy: {
     component: EnergyWidget,
-    devices: 'one',
+    devices: CORE_WIDGET_DEVICES['energy'],
     usualTap: 'card',
     named: true,
     icon: 'device',
@@ -103,7 +104,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   'scene-button': {
     component: SceneButtonWidget,
-    devices: 'one',
+    devices: CORE_WIDGET_DEVICES['scene-button'],
     usualTap: 'card',
     named: true,
     icon: 'device',
@@ -113,7 +114,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   'media-player': {
     component: MediaPlayerWidget,
-    devices: 'one',
+    devices: CORE_WIDGET_DEVICES['media-player'],
     usualTap: 'card',
     named: true,
     icon: 'device',
@@ -123,7 +124,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   'device-card': {
     component: DeviceCardWidget,
-    devices: 'one',
+    devices: CORE_WIDGET_DEVICES['device-card'],
     usualTap: 'card',
     named: true,
     icon: null,
@@ -133,7 +134,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   'camera-events': {
     component: CameraEventsWidget,
-    devices: 'many',
+    devices: CORE_WIDGET_DEVICES['camera-events'],
     usualTap: 'own',
     named: true,
     icon: 'widget',
@@ -143,7 +144,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   'auto-list': {
     component: AutoListWidget,
-    devices: 'none',
+    devices: CORE_WIDGET_DEVICES['auto-list'],
     usualTap: 'own',
     named: true,
     icon: 'widget',
@@ -160,7 +161,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   'computed-value': {
     component: ComputedValueWidget,
-    devices: 'none',
+    devices: CORE_WIDGET_DEVICES['computed-value'],
     usualTap: 'own',
     named: true,
     icon: 'widget',
@@ -171,7 +172,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   agenda: {
     component: AgendaWidget,
-    devices: 'none',
+    devices: CORE_WIDGET_DEVICES['agenda'],
     usualTap: 'own',
     named: true,
     icon: 'widget',
@@ -181,7 +182,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   weather: {
     component: WeatherWidget,
-    devices: 'none',
+    devices: CORE_WIDGET_DEVICES['weather'],
     usualTap: 'own',
     named: true,
     icon: 'widget',
@@ -192,7 +193,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   room: {
     component: RoomWidget,
-    devices: 'none',
+    devices: CORE_WIDGET_DEVICES['room'],
     usualTap: 'own',
     named: true,
     icon: 'widget',
@@ -202,7 +203,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   'room-lights': {
     component: RoomLightsWidget,
-    devices: 'none',
+    devices: CORE_WIDGET_DEVICES['room-lights'],
     usualTap: 'own',
     named: true,
     icon: 'widget',
@@ -213,7 +214,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   people: {
     component: PeopleWidget,
-    devices: 'none',
+    devices: CORE_WIDGET_DEVICES['people'],
     usualTap: 'own',
     // How many are at home stands where the name of the others is.
     named: false,
@@ -224,7 +225,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   clock: {
     component: ClockWidget,
-    devices: 'none',
+    devices: CORE_WIDGET_DEVICES['clock'],
     usualTap: 'own',
     named: false,
     icon: null,
@@ -234,7 +235,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
   },
   note: {
     component: NoteWidget,
-    devices: 'none',
+    devices: CORE_WIDGET_DEVICES['note'],
     usualTap: 'own',
     named: false,
     icon: null,

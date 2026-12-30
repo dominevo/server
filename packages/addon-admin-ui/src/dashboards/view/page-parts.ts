@@ -7,13 +7,8 @@ import type {
 } from '@dominevo/types/client'
 import { useMemo } from 'react'
 import type { GridSize } from '../model/layout'
-import { coreWidgetOf } from '../widgets/registry'
 
-/** The devices the hub is asked about: a core widget from a newer hub is not drawn, and asks nothing. */
-export const devicesOf = (page: DashboardPage): readonly number[] =>
-  page.sections
-    .flatMap((section) => section.widgets)
-    .flatMap((widget) => (widget.source === 'addon' || coreWidgetOf(widget) ? widget.devices : []))
+export { devicesOf } from '../model/widget-name'
 
 export interface PageParts {
   readonly widgets: ReadonlyMap<string, DashboardWidget>

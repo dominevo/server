@@ -46,7 +46,7 @@ const KEPT_CURRENT = {
 } as const
 
 /** The default waits for the browser to be online, and a hub at home answers without internet. */
-const networkMode = 'always'
+const networkMode = 'always' as const
 
 // `callerId`, here and below, is the id of the signed-in person: what one may see is not for the next.
 const listKey = (callerId: string): readonly string[] => ['dashboards', callerId, 'list']
@@ -57,26 +57,33 @@ const dashboardKey = (callerId: string, id: string): readonly string[] => [
 ]
 const saveKey = (callerId: string): readonly string[] => ['dashboards', callerId, 'save']
 
+/** How the list is read and kept, over whatever reads it: a hook of React and the phone app share it. */
+export const dashboardListQuery = (callerId: string, reads: Pick<DashboardsPort, 'list'>) => ({
+  queryKey: listKey(callerId),
+  queryFn: (): Promise<readonly DashboardSummary[]> => reads.list(),
+  networkMode,
+  ...KEPT_CURRENT,
+  ...NOT_READY_RETRY,
+})
+
+export const dashboardQuery = (
+  callerId: string,
+  id: string,
+  reads: Pick<DashboardsPort, 'get'>,
+) => ({
+  queryKey: dashboardKey(callerId, id),
+  queryFn: (): Promise<DashboardReadAnswer> => reads.get(id),
+  networkMode,
+  ...KEPT_CURRENT,
+  ...NOT_READY_RETRY,
+})
+
 export function useDashboardList(callerId: string): UseQueryResult<readonly DashboardSummary[]> {
-  const port = useDashboardsPort()
-  return useQuery({
-    queryKey: listKey(callerId),
-    queryFn: () => port.list(),
-    networkMode,
-    ...KEPT_CURRENT,
-    ...NOT_READY_RETRY,
-  })
+  return useQuery(dashboardListQuery(callerId, useDashboardsPort()))
 }
 
 export function useDashboard(callerId: string, id: string): UseQueryResult<DashboardReadAnswer> {
-  const port = useDashboardsPort()
-  return useQuery({
-    queryKey: dashboardKey(callerId, id),
-    queryFn: () => port.get(id),
-    networkMode,
-    ...KEPT_CURRENT,
-    ...NOT_READY_RETRY,
-  })
+  return useQuery(dashboardQuery(callerId, id, useDashboardsPort()))
 }
 
 /** What the hub said it holds is what is read from now on, and no older read may land over it. */

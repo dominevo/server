@@ -9,9 +9,8 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type PageTiles } from '../data/page-tiles'
 import { SAFETY_READ_MS } from '../data/safety-read'
-import { coreWidgetOf } from './registry'
+import { widgetNameOf } from '../model/widget-name'
 import { autoName } from './rule-texts'
-import { textSetting } from './widget-props'
 
 /** The version of what a dashboard gives a widget of an addon; a widget may ask for a newer one. */
 export const DASHBOARD_HOST_API = 1
@@ -76,24 +75,22 @@ export function useAddonWidgetsReread(page: DashboardPage): void {
   }, [missing])
 }
 
-/** What a widget is called: its title, else its device, else its own name when it is not of one. */
+/** What a widget is called, with the names this page knows. */
 export function useWidgetLabel(
   tiles: Pick<PageTiles, 'tileOf'>,
 ): (widget: DashboardWidget) => string {
   const { t, i18n } = useTranslation()
   const registry = useOptionalWidgetRegistry()
-  return (widget) => {
-    const title = textSetting(widget, 'title')
-    if (title !== undefined) return title
-    if (widget.source === 'addon') {
-      return registry?.metadata(widget.widgetId)?.label ?? t('dashboards.widget.unknown')
-    }
-    const auto = autoName(widget, { t, language: i18n.language })
-    if (auto !== undefined) return auto
-    const core = coreWidgetOf(widget)
-    if (core && core.devices !== 'one') return t(`dashboards.widget.${widget.widgetId}`)
-    const [device] = widget.devices
-    const read = device === undefined ? undefined : tiles.tileOf(device)
-    return read?.status === 'ok' ? read.tile.name : t('dashboards.tile.device')
-  }
+  return (widget) =>
+    widgetNameOf(widget, {
+      addonName: (widgetId) => registry?.metadata(widgetId)?.label,
+      autoName: (one) => autoName(one, { t, language: i18n.language }),
+      kindName: (widgetId) => t(`dashboards.widget.${widgetId}`),
+      deviceName: (deviceId) => {
+        const read = tiles.tileOf(deviceId)
+        return read.status === 'ok' ? read.tile.name : undefined
+      },
+      unknown: t('dashboards.widget.unknown'),
+      device: t('dashboards.tile.device'),
+    })
 }

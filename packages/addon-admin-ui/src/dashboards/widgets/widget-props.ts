@@ -12,10 +12,7 @@ export interface SizedWidgetProps extends CoreWidgetProps {
 }
 
 /** The text of a setting; anything else stored there reads as not set. */
-export function textSetting(widget: DashboardWidget, key: string): string | undefined {
-  const value = widget.config[key]
-  return typeof value === 'string' && value.trim() !== '' ? value : undefined
-}
+export { textSetting } from '../model/widget-name'
 
 /** The texts of a setting that is a list; anything else in it is passed over. */
 export function listSetting(widget: DashboardWidget, key: string): readonly string[] {
