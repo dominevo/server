@@ -25,7 +25,7 @@ the player it looks like a recording (D1329) with another start. Four things mak
 ## Decision
 
 **An `open` of a clip goes to the hub for a command of the page, and for nothing else.** The clip has a stream of its
-own (`ViewClip`). Whatever ends it, the view says `over` once, with the reason and where it stood, and stays there. Per case:
+own (`ViewClip`). Whatever ends it, the view says `over` once, with the reason and where it stood, and stays there. Only a view that the page closes says nothing. Per case:
 
 | What happens | What the player does |
 | --- | --- |
@@ -38,11 +38,23 @@ own (`ViewClip`). Whatever ends it, the view says `over` once, with the reason a
 | The page goes away and comes back | goes on if the connection lived, else over |
 | `reconnect`, "try now", a new address of the hub | the clip goes on as it is; nothing is opened |
 | The view is made anew for the same clip, or nobody asked for it (`isAsked: false`) | over, `not-asked` |
+| This system cannot show it: no secure address, or no media source | over and final, `insecure-address` or `no-media-source`; then the view is handed over |
 | The last picture | `ended`; the stream stays open, and a clip that is a file can be played again on it |
 
 Two things do open again, because they cost the camera nothing, or the contract asks for it. A connection that was
 not heard for two seconds is asked for a sign of life *before* the `open`, and replaced when it is dead: nothing was asked yet.
 And after `codec-unasked` the device is asked, and the clip opened once more for each codec, only when the device can play it.
+That is the exception: the first `open` names the usual H.264 and H.265 strings the device can play (`sink/clip-codecs.ts`), at most
+the 32 that the contract takes. The hub compares whole strings, so an unusual profile or level still costs the second `open`.
+
+**What the page asked for last holds, also when it asks in the middle of a change.** It may answer any news at once: close the view,
+open another clip, go live. After each call to the page the player looks whether it is still wanted (`attempt` of the view, the
+wishes of `ClipsOfView`), and under a clip no camera is opened, however it came to that. A clip that was overtaken before
+its turn is never told. `over` comes before the state `error` of the view, which is left out when the page has gone on.
+
+**The timeline of the camera begins anew after a clip**: an open question or drag from before it is forgotten, and a picture of
+the clip that is drawn late is not a moment of the camera. The last recorded picture of the camera keeps its moment
+during a reconnect.
 
 **A clip is given back the moment it is left**, also while it opens: a stream that is closed late counts against the two of a
 connection. Leaving it always ends its stream, also for `goLive`: a new stream of the view's own camera follows, which may be
@@ -72,5 +84,6 @@ clip. A clip of the provider `analytics` is a visit of the recorder and is refus
 
 The specs `clip-*.spec.ts` of the view, on `clip-hub.ts` and `clip-stream-model.ts`: a hub written after the real one, for both kinds of
 clip. `clip-never-again.spec.ts` counts the `open`s after each end; `clip-overtaken.spec.ts` runs every order of two and three
-commands that are sent before a picture comes. It is a copy: when `media-clips/streamed-clip.ts` or
+commands that are sent before a picture comes; `clip-left.spec.ts` what a clip leaves behind on the timeline of the camera.
+`page-calls.spec.ts` lets the page close, open or leave from inside each news. The hub is a copy: when `media-clips/streamed-clip.ts` or
 `recorded/clip-stream-feeder.ts` changes, nothing checks that the model follows. No spec plays the bytes of a real clip in a browser.

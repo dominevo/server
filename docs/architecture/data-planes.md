@@ -731,7 +731,8 @@ What a command does depends on where the clip comes from, and what it cannot do 
 A view starts in one with `start: { kind: 'clip', clipId, provider, camera, offsetMs }`, or goes there with `LiveSession.clip.open`;
 `onClip` tells its state, length, position, refusals and end. `timeline.goLive()` or a position on `timeline` leads out of it, and gives it
 back to the hub at once. The player sends the `open` of a clip only for the page: whatever ends one, it says `over` with the reason and
-the position, and opens nothing. It sends a position before a `resume` or a speed, because a streamed clip does those at once
+the position, and opens nothing; `insecure-address` and `no-media-source` are such reasons too, before the view is handed over. A page may
+answer any news at once with another command: the last one holds. It sends a position before a `resume` or a speed, because a streamed clip does those at once
 and keeps nothing before them. What a clip cannot do is told as `refused command-unsupported`, and the picture goes on.
 
 **Sound on the live protocol** (`stream-broker/camera-sound/`, `media-session/stream-sound.ts`). Always

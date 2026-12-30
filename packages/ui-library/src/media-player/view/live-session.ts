@@ -92,9 +92,12 @@ export class LiveSession {
       now: this.now,
       events: {
         shown: (feed) => this.onShown(feed),
-        drawn: (picture) => (this.clips.drawn(picture) ? undefined : this.time.drawn(picture)),
         stalled: (feed, standing) => this.still.stands(feed, standing),
         failed: (detail, codec) => this.onBroken(detail, codec),
+      },
+      isOwn: (part) => this.time.isOwn(part),
+      drawn: (picture, isOfCamera) => {
+        if (!this.clips.drawn(picture) && isOfCamera) this.time.drawn(picture)
       },
     })
     this.answers =
@@ -220,7 +223,10 @@ export class LiveSession {
 
   start(): void {
     this.input.events.state({ state: 'connecting', waitingFor: null })
-    if (this.choice === null) return this.leave('no-media-source')
+    if (this.isOver) return
+    if (this.choice === null) {
+      return this.clips.cannotStart('no-media-source') ? undefined : this.leave('no-media-source')
+    }
     this.hasStarted = true
     this.log.begins(this.choice.api)
     this.screen.make()
@@ -242,7 +248,10 @@ export class LiveSession {
       isRunning: () => this.hasStarted && !this.isOver,
       leavesCamera: () => this.leavesCamera(),
       comesBack: () => {
+        this.time.comesBack()
         this.trouble.begins()
+      },
+      waitsForCamera: () => {
         events.state({ state: 'connecting', waitingFor: null })
         this.voice.fits()
       },
@@ -433,9 +442,11 @@ export class LiveSession {
 
   private closeMain(): void {
     const { main } = this
-    this.shows(null)
-    main?.close()
+    this.main = null
+    // First: the page may go to another moment when it hears of its talk, and not on this stream.
     this.time.lost()
+    this.voice.fits()
+    main?.close()
   }
 
   private shows(stream: ViewStream | null): void {
@@ -459,40 +470,48 @@ export class LiveSession {
    */
   private failed(failure: Failure, of: 'view' | 'link' = 'view'): void {
     if (this.isOver) return
+    const { attempt } = this
     this.plan.stopAsking()
     this.closeStreams()
+    // Whatever the page hears here, it may have gone on to something else.
+    if (attempt !== this.attempt) return
     this.climb.isInterrupted()
     // A page in the background is slow and sees nothing: it tries again when it is back.
     if (this.plan.isAway('the picture')) return
     const againInMs = of === 'link' ? this.input.link.pauseMs : this.trouble.pauseAfter(failure)
     this.input.events.trouble(this.trouble.failed(failure, againInMs))
+    if (attempt !== this.attempt) return
     this.input.events.state(this.trouble.message ?? { state: 'connecting', waitingFor: null })
+    if (attempt !== this.attempt) return
     if (of === 'link') return void this.attach()
     this.tryAgainIn(againInMs)
   }
 
   /** The right is gone, or never was: the picture goes with it. */
   private denied(reason: string): void {
-    this.removesPicture()
-    this.ends(reason, true)
+    if (this.removesPicture()) this.ends(reason, true)
   }
 
-  private removesPicture(): void {
+  /** @returns `false`: the page heard it, and went on to something else. */
+  private removesPicture(): boolean {
+    const { attempt } = this
     this.plan.stopAsking()
     this.closeStreams()
     this.climb.isInterrupted()
     this.sound.silence()
     this.screen.drop()
     this.input.events.denied()
+    return attempt === this.attempt
   }
 
   /** Over until a person asks. */
   private ends(reason: string, isFinal: boolean): void {
+    const { attempt } = this
     this.hasEnded = true
     this.trouble.excused()
     this.sound.silence()
-    this.time.cannotOpen(reason)
-    this.input.events.state({ state: 'error', reason, isFinal })
+    if (attempt === this.attempt) this.time.cannotOpen(reason)
+    if (attempt === this.attempt) this.input.events.state({ state: 'error', reason, isFinal })
   }
 
   // ── The way between the live picture and a recording ──────────────────────
@@ -558,11 +577,14 @@ export class LiveSession {
 
   /** The stream of the view, new. The last picture stays until its first one is here. */
   private async attach(atOnce = false): Promise<void> {
+    // However it came to this: under a clip no camera is opened, nor for a page that is gone.
+    if (this.isOver || this.clips.isShown) return
     this.attempt += 1
     this.hasEnded = false
     const { attempt } = this
     this.plan.stopAsking()
     this.closeStreams()
+    if (attempt !== this.attempt) return
     this.unknown.leaves()
     this.attaching?.abort()
     this.attaching = new AbortController()
@@ -684,6 +706,7 @@ export class LiveSession {
     // The page heard that its talk is over, and may have closed the view or begun it anew.
     if (attempt !== this.attempt) return stream.close()
     this.shows(stream)
+    if (attempt !== this.attempt) return
     this.time.goesOnWith(stream)
     this.profile = stream.profile
     stream.nowShown()
@@ -702,26 +725,28 @@ export class LiveSession {
    * Not before: an element that fails at once would fail again and again, without the pause.
    */
   private onBroken(detail: string, codec: string | null): void {
+    const { attempt } = this
+    const clip = this.clips.current
     // A decoder that said yes and broke is not asked for the same again.
     if (codec !== null) this.answers.failed(codec)
     this.closeStreams()
     this.input.events.blanked()
     this.screen.drop()
-    if (this.clips.current !== null) return this.clips.current.broken(detail)
-    this.failed({ reason: 'buffer-error', detail, leastMs: 0 })
+    if (clip !== null) return clip.broken(detail)
+    if (attempt === this.attempt) this.failed({ reason: 'buffer-error', detail, leastMs: 0 })
   }
 
   private onFailed(stream: ViewStream, failure: StreamFailure): void {
     if (failure.kind === 'refused' && isDenied(failure.refusal.reason)) {
       const { reason } = failure.refusal
       if (reason !== 'not-found') return this.denied(reason)
-      this.removesPicture()
-      return this.unknown.said(stream.connection)
+      return this.removesPicture() ? this.unknown.said(stream.connection) : undefined
     }
     if (this.beside.now?.stream === stream) return this.beside.failed(failure)
     if (this.main !== stream) return
-    this.shows(null)
-    this.time.lost()
+    const { attempt } = this
+    this.closeMain()
+    if (attempt !== this.attempt) return
     if (failure.kind === 'lost') return this.onLost(failure.end)
     if (failure.kind === 'refused') return this.onRefused(stream, failure.refusal)
     this.failed(failureOf(failure))

@@ -37,8 +37,10 @@ export interface ClipHubOptions {
   readonly openMs?: number
   readonly jumpMs?: number
   readonly refuses?: Refused['reason']
-  /** It was never told of the codec, and asks. */
+  /** Asks when it was never told of the codec. */
   readonly asksCodec?: boolean
+  /** Of the clip, as its camera says it. */
+  readonly codec?: string
   readonly hasSound?: boolean
   /** It says that it looks, and nothing more. */
   readonly isSilent?: boolean
@@ -130,8 +132,9 @@ class ClipOfHub {
     const { hub, open, socket } = this
     const { yes, no } = open.accept
     if (hub.refusal !== null) return this.refuses(hub.refusal)
-    if (hub.asksCodec && no.includes(CODEC)) return this.refuses('codec-unsupported', CODEC)
-    if (hub.asksCodec && !yes.includes(CODEC)) return this.refuses('codec-unasked', CODEC)
+    const { codec } = hub
+    if (hub.asksCodec && no.includes(codec)) return this.refuses('codec-unsupported', codec)
+    if (hub.asksCodec && !yes.includes(codec)) return this.refuses('codec-unasked', codec)
     if (open.start.kind !== 'clip') throw new Error('this is no clip')
     const opened = (): void => this.isShown()
     const pictures = new RecordedStream(socket, open.stream)
@@ -175,6 +178,7 @@ export class ClipHub {
   readonly durationMs: number
   readonly jumpMs: number
   readonly asksCodec: boolean
+  readonly codec: string
   readonly isSilent: boolean
   readonly answersPosition: boolean
   /** To read a position in a file, which is here already. */
@@ -183,8 +187,8 @@ export class ClipHub {
   refusal: Refused['reason'] | null
   readonly opened: Partial<Extract<HubMessage, { t: 'opened' }>>
   info: Info = { durationMs: null, audio: true, audioReason: null, incomplete: null }
-  /** The camera cannot be opened, which a view tries again. */
-  refusesLive = false
+  /** The camera cannot be opened, and a view tries again. */
+  refusesCamera: Refused['reason'] | null = null
   /** The judge of rights. */
   mayWatch = true
   /** Each one went to the camera. */
@@ -196,6 +200,7 @@ export class ClipHub {
     this.way = way
     ;[this.durationMs, this.openMs, this.jumpMs] = [durationMs, openMs, jumpMs]
     this.asksCodec = options.asksCodec === true
+    this.codec = options.codec ?? CODEC
     this.isSilent = options.isSilent === true
     this.answersPosition = options.answersPosition !== false
     this.opened = { audio: options.hasSound === true }
@@ -219,12 +224,13 @@ export class ClipHub {
 
   readonly opens = (open: Open, socket: FakeSocket): void => {
     const { start, stream } = open
+    const { refusesCamera: reason } = this
+    if (start.kind !== 'clip' && reason !== null) {
+      const refused = { command: 'open', reason, fallback: false } as const
+      return socket.say({ t: 'refused', stream, ...refused })
+    }
     if (start.kind === 'live') {
-      if (this.refusesLive) {
-        const refused = { command: 'open', reason: 'source-unavailable', fallback: false } as const
-        return socket.say({ t: 'refused', stream, ...refused })
-      }
-      accepts(open, socket, { recorded: true })
+      accepts(open, socket, { recorded: true, talk: open.talk })
       return delivers(socket, stream)
     }
     if (start.kind === 'recorded') {

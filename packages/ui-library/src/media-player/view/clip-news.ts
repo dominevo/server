@@ -1,6 +1,7 @@
 /** What a view is asked of a clip that a provider keeps, and what it says of one. */
 import type { HubMessage, MediaRefusalWord } from '@dominevo/types/media-protocol'
 import type { LinkFailure } from '../connection'
+import type { SystemLimit } from './reasons'
 import type { ScrubHint } from './timeline-news'
 
 /** A clip on the camera itself, or on another home hub. One of `analytics` is a recording. */
@@ -57,6 +58,8 @@ export type ClipEnd =
   | 'not-asked'
   /** The page was away before the hub was asked. */
   | 'page-hidden'
+  /** This system cannot play it. The view is handed over next, and says nothing more. */
+  | SystemLimit
   | LinkFailure
   | 'connection-lost'
   /** Nothing came for longer than the hub itself waits. */
@@ -92,7 +95,8 @@ export type ClipNews =
    * clip, or not to this place. The hub does not say beforehand what a clip can do.
    */
   | { readonly kind: 'refused'; readonly command: string; readonly reason: string }
-  /** The last word of a clip, once. Its last picture stays, unless the right to see it is gone. */
+  /** The last word of a clip, once, unless the page closed the view. Its last picture stays, unless the
+   * right to see it is gone. The view says `error` after it, or nothing when the page has gone on by then. */
   | ({ readonly kind: 'over' } & ClipOver)
 
 export type OnClip = (news: ClipNews) => void

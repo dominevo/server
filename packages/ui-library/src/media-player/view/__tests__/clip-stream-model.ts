@@ -4,7 +4,8 @@
  * kept. What it cannot do is refused before anything changes; every position, speed and `resume` is a
  * run from a keyframe; and after its last picture it takes nothing but a pause. Only what is ahead of what
  * was sent is waited for: a speed and a `resume` go on at once from there, and of what is before the
- * keyframe there nothing is left.
+ * keyframe there nothing is left. While a position is waited for only its newest keyframe is held: what
+ * came before that is gone, and a position there is refused.
  */
 import type { HubMessage } from '@dominevo/types/media-protocol'
 import { type Command, PICTURE_MS, type RecordedStream } from './recorded-rig'
@@ -32,9 +33,17 @@ const numbered = (cmd: number | undefined): { readonly cmd?: number } =>
 
 const keyframeOf = (atMs: number): number => Math.floor(atMs / KEYFRAME_MS) * KEYFRAME_MS
 
+/** A position that is not here yet, and how far the bytes are. */
+interface Coming {
+  readonly fromMs: number
+  readonly toMs: number
+  readonly startedAt: number
+}
+
 export class ClipStreamModel {
   private headMs: number | null = null
   private keptFromMs = 0
+  private coming: Coming | null = null
   private runCmd: number | undefined
   private isLooking = true
   private waitingSteps = 0
@@ -74,7 +83,7 @@ export class ClipStreamModel {
     switch (command.t) {
       case 'seek':
       case 'scrubCommit':
-        return this.headMs !== null && command.atMs < this.keptFromMs
+        return this.reachesBackToMs !== null && command.atMs < this.reachesBackToMs
       case 'step':
         return command.dir === -1
       case 'scrubStart':
@@ -119,17 +128,37 @@ export class ClipStreamModel {
   }
 
   private looksFor(atMs: number): void {
+    const { arrivedMs } = this
     this.stops()
     this.isLooking = true
-    const isAhead = this.headMs !== null && atMs > this.headMs
-    if (!isAhead && this.headMs !== null) return this.lands(atMs)
-    if (isAhead) this.tells('loading')
-    this.keptFromMs = keyframeOf(this.headMs ?? 0)
-    this.looking = setTimeout(() => this.lands(atMs), isAhead ? this.facts.jumpMs : 0)
+    this.headMs = arrivedMs
+    if (arrivedMs !== null && atMs <= arrivedMs) return this.lands(atMs)
+    if (arrivedMs !== null) this.tells('loading')
+    // The stream begins with the clip, wherever it is entered.
+    const fromMs = arrivedMs ?? 0
+    const toMs = Math.min(atMs, this.facts.durationMs)
+    this.coming = { fromMs, toMs, startedAt: performance.now() }
+    this.looking = setTimeout(() => this.lands(atMs), atMs > fromMs ? this.facts.jumpMs : 0)
+  }
+
+  /** The newest picture that is here. */
+  private get arrivedMs(): number | null {
+    const { coming } = this
+    if (coming === null) return this.headMs
+    const { fromMs, toMs, startedAt } = coming
+    const part = Math.min(1, (performance.now() - startedAt) / Math.max(1, this.facts.jumpMs))
+    return fromMs + (toMs - fromMs) * part
+  }
+
+  private get reachesBackToMs(): number | null {
+    const { arrivedMs } = this
+    if (arrivedMs === null) return null
+    return this.coming === null ? this.keptFromMs : keyframeOf(arrivedMs)
   }
 
   private lands(askedMs: number): void {
     this.looking = null
+    this.coming = null
     const { lastMs } = this
     const atMs = Math.min(lastMs, Math.floor(askedMs / PICTURE_MS) * PICTURE_MS)
     this.opened()
@@ -215,6 +244,7 @@ export class ClipStreamModel {
     if (this.playing !== null) clearInterval(this.playing)
     this.looking = null
     this.playing = null
+    this.coming = null
   }
 
   private tells(state: State): void {

@@ -7,9 +7,9 @@ import { MediaStartSchema } from '@dominevo/types/media-protocol'
 import type { Acquired, MediaConnection } from '../connection'
 import type { PictureOrigin } from '../sink'
 import type { ClipHost } from './clip-host'
-import type { ClipAsked, ClipEnd, ClipNews, ClipState } from './clip-news'
+import type { ClipAsked, ClipEnd, ClipNews, ClipOver, ClipState } from './clip-news'
 import { ClipTimeline } from './clip-timeline'
-import { isDenied, verdictOf } from './reasons'
+import { isDenied, type SystemLimit, verdictOf } from './reasons'
 import { asksForSignOfLife } from './sign-of-life'
 import type { TimelineNews } from './timeline-news'
 import { type Refusal, type StreamFailure, ViewStream } from './view-stream'
@@ -24,6 +24,8 @@ interface End {
   readonly reason: ClipEnd
   readonly detail?: string | null
   readonly isFinal?: boolean
+  /** Given: the view goes with it. */
+  readonly limit?: SystemLimit
 }
 
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms))
@@ -34,6 +36,10 @@ export class ViewClip {
   /** The hub was asked for it. */
   isAsked = false
   isOver = false
+  /** The page went on to something else, or closed the view: what the view says is not of this one. */
+  private isLeft = false
+  /** Its last word, until it is told. */
+  private lastWord: ClipOver | null = null
   private said: ClipState | null = null
   private isDrawn = false
   /** The hub said that the person may not see it any more, and ends the stream next. */
@@ -65,7 +71,10 @@ export class ViewClip {
   async open(): Promise<void> {
     const { host } = this
     this.isIn('opening')
+    // The page may have gone on when it heard that.
+    if (this.isOver) return
     host.events.state({ state: 'connecting', waitingFor: null })
+    if (this.isOver) return
     const refused = this.refusedHere()
     if (refused !== null) return this.ends({ reason: refused, isFinal: true })
     const taken = await this.connects()
@@ -78,7 +87,7 @@ export class ViewClip {
       return this.ends({ reason: 'command-unsupported', isFinal: true })
     }
     const sink = host.makeSink()
-    if (sink === null) return this.ends({ reason: 'failed', detail: 'no media source' })
+    if (sink === null) return this.cannot('no-media-source')
     this.stream = this.streamOn(connection, sink)
     this.timeline.opensOn(this.stream)
     this.isAsked = true
@@ -90,14 +99,24 @@ export class ViewClip {
     this.ends({ reason })
   }
 
+  /** This system has no way to show it, and the view is handed over. */
+  cannot(limit: SystemLimit): void {
+    this.ends({ reason: limit, isFinal: true, limit })
+  }
+
   /** The page goes on to something else. */
   leaves(): void {
+    this.isLeft = true
     this.ends({ reason: 'left' })
+    // It was ending, and the page heard something else of it first.
+    this.tellsLastWord()
   }
 
   /** The view is closed: nothing is said any more. */
   close(): void {
     this.isOver = true
+    this.isLeft = true
+    this.lastWord = null
     this.giveUp.abort()
     this.timeline.close()
     this.stream?.close()
@@ -170,7 +189,7 @@ export class ViewClip {
   private notConnected(taken: Extract<Acquired, { ok: false }>): void {
     switch (taken.kind) {
       case 'cannot':
-        return this.host.leaves(taken.limit)
+        return this.cannot(taken.limit)
       case 'forbidden':
         return this.denied('scope')
       case 'failed':
@@ -248,11 +267,12 @@ export class ViewClip {
     this.ends({ reason, isFinal: true })
   }
 
-  private ends({ reason, detail = null, isFinal = false }: End): void {
+  private ends({ reason, detail = null, isFinal = false, limit }: End): void {
     if (this.isOver) return
     const { host, timeline } = this
     const { offsetMs } = timeline
     this.isOver = true
+    this.lastWord = { reason, detail, offsetMs, isFinal }
     this.giveUp.abort()
     // The steps that wait hear that they are not drawn.
     timeline.lost()
@@ -261,8 +281,17 @@ export class ViewClip {
     // What is still in the buffer would go on after the word that it is over.
     host.sink()?.plays(false)
     host.sound.silence()
-    host.events.clip({ kind: 'over', reason, detail, offsetMs, isFinal })
-    if (reason !== 'left') host.events.state({ state: 'error', reason, isFinal })
+    this.tellsLastWord()
+    if (this.isLeft) return
+    if (limit === undefined) host.events.state({ state: 'error', reason, isFinal })
+    else host.leaves(limit)
+  }
+
+  /** Before anything is told of what the page goes on to. */
+  private tellsLastWord(): void {
+    const { lastWord } = this
+    this.lastWord = null
+    if (lastWord !== null) this.host.events.clip({ kind: 'over', ...lastWord })
   }
 
   // ── What is told ──────────────────────────────────────────────────────────

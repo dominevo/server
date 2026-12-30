@@ -63,6 +63,8 @@ export class ViewTimeline implements TimelineCommands {
   /** The hub sends pictures of a recording that are not taken. */
   protected isMissingRun = false
   protected readonly expected: ExpectedPictures
+  /** What the recorded pictures of this timeline belong to. */
+  private readonly parts = new WeakSet<PicturePart>()
   /** The moment of the recorded picture on the screen. `null`: there is none. */
   protected shownMs: number | null = null
   /** The hub is further than the picture on the screen: what it sent since the pause is not shown. */
@@ -313,6 +315,18 @@ export class ViewTimeline implements TimelineCommands {
     if (this.wants === 'recorded') this.say()
   }
 
+  /**
+   * Something else was on the screen since: what was asked, held or shown before that does not count any
+   * more. Where it was, and whether it stood, does.
+   */
+  comesBack(): void {
+    this.stream = null
+    this.overtakes()
+    this.drag = null
+    this.questions.isOver()
+    this.shownMs = null
+  }
+
   /** No stream shows it, and none is tried: the last picture stays. */
   cannotOpen(reason: string): void {
     this.isGivenUp = true
@@ -376,6 +390,7 @@ export class ViewTimeline implements TimelineCommands {
       const isAlone = this.wants === 'recorded' && this.awaited === null && this.drag === null
       return isAlone ? this.isAtLive() : undefined
     }
+    this.parts.add(part)
     this.questions.isAnswered(cmd)
     this.servedRate = rate
     this.lateEnd.stop()
@@ -511,6 +526,11 @@ export class ViewTimeline implements TimelineCommands {
     }
     if (this.lateEnd.isWaiting && this.expected.isAllDrawn && !this.isPaused) return this.isAtEnd()
     this.say()
+  }
+
+  /** Whether a recorded picture is of this timeline: that of a clip has another axis. */
+  isOwn(part: PicturePart): boolean {
+    return this.parts.has(part)
   }
 
   /** The recording should move, and does not. */

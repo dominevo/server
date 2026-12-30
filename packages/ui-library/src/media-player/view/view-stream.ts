@@ -191,7 +191,7 @@ export class ViewStream implements TimelineStream, TalkStream {
     }
     this.wait(this.openingMaxMs, 'no answer')
     const start = wireStart(this.start, intent)
-    const { accept } = answers
+    const accept = this.start.kind === 'clip' ? answers.acceptOfClip : answers.accept
     const { view } = this
     this.isSoundAsked = this.input.sound.isAsked
     this.handle.send({

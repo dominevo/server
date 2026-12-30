@@ -41,7 +41,8 @@ export class UnknownCamera {
       return this.input.asksNow()
     }
     this.input.ends()
-    this.asksOnAnother()
+    // The page may have gone on to something else when it heard that.
+    if (this.on === connection) this.asksOnAnother()
   }
 
   /** A person asks. */

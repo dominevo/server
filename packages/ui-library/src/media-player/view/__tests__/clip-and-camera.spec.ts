@@ -101,7 +101,7 @@ it('a drag on the timeline of the camera leads out of the clip', async () => {
 
 it('what the camera waited for does not come back under a clip', async () => {
   const view = await camera()
-  view.clips.refusesLive = true
+  view.clips.refusesCamera = 'source-unavailable'
   view.hub.last().drop(1006)
   await flush()
   const before = view.opens().length

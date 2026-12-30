@@ -335,6 +335,17 @@ describe('sound that is not heard', () => {
     expect(made.last()?.state).toBe('heard')
   })
 
+  it('told to a page that closes the view then: it is not tried again', async () => {
+    const made = await begun({ isMuted: false })
+    made.view.events.sound.mockImplementation(({ state }) => {
+      if (state === 'failed') made.view.session.close()
+    })
+    made.speaker.audio.dispatchEvent(new Event('error'))
+    const sources = made.speaker.sources()
+    await made.goesOn(40_000)
+    expect(made.speaker.sources()).toBe(sources)
+  })
+
   it('while the page was in the background: tried again as soon as it is back', async () => {
     const made = await begun()
     made.speaker.startsAfterMs = Number.POSITIVE_INFINITY

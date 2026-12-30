@@ -291,6 +291,45 @@ describe('what a streamed clip cannot do is told, and it goes on as if nothing h
   })
 })
 
+describe('a position back while the hub looks for one far ahead', () => {
+  // It passes over ten seconds in a second: after half of it, what was here at first is gone.
+  const view = (): Promise<ClipRig> =>
+    clipView({ start: { kind: 'clip', ...CLIP, offsetMs: 4_000 }, hub: { jumpMs: 1_000 } })
+
+  it.each([
+    ['plays', false],
+    ['stands', true],
+  ])('is refused behind the newest keyframe, and it goes to the one ahead: it %s', async (_, stood) => {
+    const made = await view()
+    await made.plays(1_000)
+    if (stood) made.session.clip.pause()
+    await made.plays(100)
+    const before = at(made)
+    made.session.clip.seek(16_000)
+    await made.plays(600)
+    // It could have gone there from where it was.
+    made.session.clip.seek(before + 500)
+    await made.plays(1_500)
+    expect(refused(made)).toEqual(['seek command-unsupported'])
+    expect(at(made)).toBeGreaterThanOrEqual(16_000)
+    await goesOn(made)
+    expect(made.clips.dials).toBe(1)
+  })
+
+  it('and while it opens far in: it begins where it was to begin', async () => {
+    const made = await clipView({
+      start: { kind: 'clip', ...CLIP, offsetMs: 10_000 },
+      hub: { jumpMs: 2_000 },
+    })
+    made.session.clip.seek(1_000)
+    await made.plays(2_500)
+    expect(refused(made)).toEqual(['seek command-unsupported'])
+    expect(at(made)).toBeGreaterThanOrEqual(10_000)
+    await goesOn(made)
+    expect(made.clips.dials).toBe(1)
+  })
+})
+
 it('without a clip a command is refused, and nothing is sent', async () => {
   const view = await clipView({ start: { kind: 'live' } })
   view.session.clip.pause()

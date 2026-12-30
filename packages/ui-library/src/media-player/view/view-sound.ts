@@ -246,7 +246,6 @@ export class ViewSound {
     this.failure = detail
     // Nobody listens until then.
     this.input.changed()
-    this.tell()
     this.againTimer = setTimeout(() => {
       this.againTimer = null
       this.failure = null
@@ -254,6 +253,8 @@ export class ViewSound {
       this.input.changed()
       this.tell()
     }, this.pace.next(FAILED_LEAST_MS))
+    // Last: the page may close the view when it hears that.
+    this.tell()
   }
 
   private measured(): void {

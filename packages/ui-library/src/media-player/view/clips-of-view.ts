@@ -6,6 +6,7 @@ import type { PictureOrigin } from '../sink'
 import type { ClipHost } from './clip-host'
 import type { ClipAsked, ClipCommands } from './clip-news'
 import { positionOf } from './timeline-asks'
+import type { SystemLimit } from './reasons'
 import type { ScrubHint, TimelineCommands, TimelineNews } from './timeline-news'
 import { UNSUPPORTED } from './timeline-gate'
 import { ViewClip } from './view-clip'
@@ -21,8 +22,10 @@ export interface ClipsOfViewInput {
   readonly isRunning: () => boolean
   /** Nothing of the camera is shown or waited for any more. */
   readonly leavesCamera: () => void
-  /** A clip was left: the view waits for a picture of the camera. */
+  /** A clip is left, and the page has not heard it yet. */
   readonly comesBack: () => void
+  /** It heard that, and now that the view waits for a picture of the camera. */
+  readonly waitsForCamera: () => void
   /** The live picture is opened, for a person. */
   readonly opensLive: () => void
 }
@@ -32,10 +35,19 @@ const NO_CLIP = 'no-clip'
 export class ClipsOfView implements ClipCommands {
   /** Also one that is over: its last picture stands, and nothing takes its place by itself. */
   private shownClip: ViewClip | null = null
+  /** From the wish for a clip until the way back begins, also while one clip gives way to another. */
+  private isAway = false
   /** Asked for before the view was started. */
   private first: ClipAsked | null = null
   /** An `open` of a clip was sent to the hub. */
   private wasAsked = false
+  /**
+   * Counts what the page asks to be shown. It may ask in the middle of a change, from whatever it is
+   * told: then its newest wish was done already, and the change that told it goes no further. A clip that
+   * was never begun is not told as over: that would be taken for the end of the newer one.
+   */
+  private wishes = 0
+  private isClosed = false
 
   constructor(private readonly input: ClipsOfViewInput) {}
 
@@ -44,7 +56,7 @@ export class ClipsOfView implements ClipCommands {
   }
 
   get isShown(): boolean {
-    return this.shownClip !== null || this.first !== null
+    return this.isAway || this.first !== null
   }
 
   get hasAskedHub(): boolean {
@@ -62,12 +74,23 @@ export class ClipsOfView implements ClipCommands {
     if (first === null) return false
     this.first = null
     const clip = this.takesPlace(first)
-    if (isAsked) void clip.open()
-    else clip.refuses('not-asked')
+    if (isAsked) void clip?.open()
+    else clip?.refuses('not-asked')
+    return true
+  }
+
+  /** The view cannot be shown here, and was not started. @returns whether it was to begin with a clip. */
+  cannotStart(limit: SystemLimit): boolean {
+    const { first } = this
+    if (first === null) return false
+    this.first = null
+    new ViewClip(first, this.input.host).cannot(limit)
     return true
   }
 
   close(): void {
+    this.wishes += 1
+    this.isClosed = true
     this.first = null
     this.shownClip?.close()
   }
@@ -75,7 +98,7 @@ export class ClipsOfView implements ClipCommands {
   // ── What a person asks of a clip ──────────────────────────────────────────
 
   open(clip: ClipAsked): void {
-    if (this.input.isRunning()) void this.takesPlace(clip).open()
+    if (this.input.isRunning()) void this.takesPlace(clip)?.open()
     else this.first = clip
   }
 
@@ -125,18 +148,15 @@ export class ClipsOfView implements ClipCommands {
 
   readonly timeline: TimelineCommands = {
     seek: (atMs) => {
-      this.leavesFor(atMs)
-      this.input.timeline.seek(atMs)
+      if (this.leadsTo(atMs)) this.input.timeline.seek(atMs)
     },
     scrubStart: (dragId) => {
-      this.leavesFor(0)
-      this.input.timeline.scrubStart(dragId)
+      if (this.leadsTo(0)) this.input.timeline.scrubStart(dragId)
     },
     scrubTo: (atMs, hint) =>
       this.isShown ? this.refusesOfCamera('scrubTo') : this.input.timeline.scrubTo(atMs, hint),
     scrubCommit: (atMs, dragId) => {
-      this.leavesFor(atMs)
-      this.input.timeline.scrubCommit(atMs, dragId)
+      if (this.leadsTo(atMs)) this.input.timeline.scrubCommit(atMs, dragId)
     },
     setRate: (rate) =>
       this.isShown ? this.refusesOfCamera('setRate') : this.input.timeline.setRate(rate),
@@ -149,40 +169,58 @@ export class ClipsOfView implements ClipCommands {
     },
     goLive: () => {
       const { timeline, isLive, opensLive } = this.input
+      this.wishes += 1
       if (!this.isShown) return timeline.goLive()
-      const wasLive = isLive()
-      this.goesBack()
-      return wasLive ? opensLive() : timeline.goLive()
+      if (!this.goesBack()) return
+      return isLive() ? opensLive() : timeline.goLive()
     },
     warm: (atMs) => (this.isShown ? undefined : this.input.timeline.warm(atMs)),
   }
 
-  /** What the camera's timeline refuses without the hub leaves the clip where it is. */
-  private leavesFor(atMs: number): void {
+  /**
+   * What the camera's timeline refuses without the hub leaves the clip where it is.
+   * @returns whether the timeline is to hear of it.
+   */
+  private leadsTo(atMs: number): boolean {
     const isServed = this.input.host.isServed('recorded') !== false
-    if (this.isShown && isServed && positionOf(atMs) !== null) this.goesBack()
+    if (!isServed || positionOf(atMs) === null) return true
+    this.wishes += 1
+    return !this.isShown || this.goesBack()
   }
 
-  /** Of whatever is shown. */
-  private takesPlace(clip: ClipAsked): ViewClip {
-    this.leaves()
+  /** Of whatever is shown. @returns `null`: the page wants something else by now. */
+  private takesPlace(clip: ClipAsked): ViewClip | null {
+    this.wishes += 1
+    const { wishes } = this
+    this.first = null
+    this.isAway = true
+    this.takesOff()?.leaves()
+    if (wishes !== this.wishes) return null
     const shown = new ViewClip(clip, this.input.host)
     this.shownClip = shown
     this.input.leavesCamera()
+    // One that was left meanwhile opens nothing.
     return shown
   }
 
-  private goesBack(): void {
+  /** @returns `false`: the page wants something else by now. */
+  private goesBack(): boolean {
+    const { wishes } = this
     this.first = null
-    this.leaves()
+    this.isAway = false
+    const clip = this.takesOff()
     this.input.comesBack()
+    clip?.leaves()
+    if (this.isShown || this.isClosed) return false
+    this.input.waitsForCamera()
+    return wishes === this.wishes
   }
 
-  private leaves(): void {
+  private takesOff(): ViewClip | null {
     const { shownClip } = this
     this.wasAsked = this.hasAskedHub
     this.shownClip = null
-    shownClip?.leaves()
+    return shownClip
   }
 
   private refusesOfCamera(command: string): void {

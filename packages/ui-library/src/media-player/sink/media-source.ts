@@ -1,5 +1,6 @@
 /** The media source of this browser, and what its decoder says of a codec. */
 import { videoMimeOf } from '../fmp4'
+import { ACCEPT_MAX, CLIP_CODECS } from './clip-codecs'
 
 export interface MediaSourceClass {
   new (): MediaSource
@@ -76,6 +77,16 @@ export class DecoderAnswers {
     const of = (wanted: boolean): string[] =>
       [...this.answers].filter(([, answer]) => answer === wanted).map(([codec]) => codec)
     return { yes: of(true), no: of(false) }
+  }
+
+  /** The same, and every usual codec that the device can play: a clip is to be asked for once. */
+  get acceptOfClip(): { yes: string[]; no: string[] } {
+    const { yes, no } = this.accept
+    const more = CLIP_CODECS.filter((codec) => {
+      const isKnown = this.answers.has(codec) || this.broken.has(codec)
+      return !isKnown && this.canPlay(videoMimeOf(codec))
+    })
+    return { yes: [...yes, ...more].slice(0, ACCEPT_MAX), no }
   }
 
   private remember(codecString: string, answer: boolean): void {

@@ -1,5 +1,6 @@
 /** The way into a clip: what the hub is asked, what the page hears meanwhile, and how long it waits. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DecoderAnswers } from '../../sink'
 import { CLIP, clipRig, type ClipRig, clipView, CODEC } from './clip-hub'
 import { FEATURES } from './recorded-rig'
 import { flush } from './view-rig'
@@ -172,10 +173,69 @@ describe('a codec the hub was never told of', () => {
     expect(view.clipStates()).toEqual(['opening', 'playing'])
   })
 
+  it.each([
+    'avc1.640033',
+    'avc1.64001f',
+    'avc1.4d001e',
+    'avc1.4d0028',
+    'avc1.42e01f',
+    'hvc1.1.6.L120.90',
+    'hvc1.1.6.L93.B0',
+    'hvc1.1.6.L153.90',
+  ])('a camera has: %s is named with the first question, and it is dialled once', async (codec) => {
+    const view = await clipView({ hub: { asksCodec: true, codec } })
+    expect(view.clips.dials).toBe(1)
+    expect(view.clipStates()).toEqual(['opening', 'playing'])
+  })
+
+  it('names what the device can play, as many as the hub takes, and nothing it cannot', async () => {
+    const view = await clipView({ canPlay: (mime) => !mime.includes('hvc1') })
+    const [open] = view.clipOpens()
+    const yes = open?.accept.yes ?? []
+    expect(yes.length).toBeGreaterThan(10)
+    expect(yes.length).toBeLessThanOrEqual(32)
+    expect(new Set(yes).size).toBe(yes.length)
+    expect(yes.filter((codec) => codec.startsWith('hvc1'))).toEqual([])
+  })
+
+  it('does not name one that broke the decoder', async () => {
+    const answers = new DecoderAnswers(() => true)
+    answers.failed('avc1.640028')
+    const { yes, no } = answers.acceptOfClip
+    expect(yes).not.toContain('avc1.640028')
+    expect(yes).toContain('avc1.640033')
+    expect(no).toEqual(['avc1.640028'])
+  })
+
+  it('and a live picture is asked for as before', async () => {
+    const view = await clipView({ start: { kind: 'live' } })
+    expect(view.opens()[0]?.accept).toEqual({ yes: [], no: [] })
+  })
+
   it('costs the camera nothing more when the device cannot', async () => {
     const view = await clipView({ hub: { asksCodec: true }, canPlay: () => false })
     expect(view.clips.dials).toBeLessThanOrEqual(1)
     expect(over(view)).toBeDefined()
+  })
+})
+
+describe('what this system cannot do ends it with a word of its own, before it is handed over', () => {
+  it.each([
+    ['an address without a secure way', { dials: false }, 'insecure-address'],
+    ['a browser without a media source', { noMediaSource: true }, 'no-media-source'],
+  ])('%s', async (_, options, reason) => {
+    const start = { kind: 'clip', ...CLIP, offsetMs: 3_000 } as const
+    const view = clipRig({ ...options, start })
+    view.session.start()
+    await flush(1_000)
+    expect(view.of('over')).toEqual([
+      { kind: 'over', reason, detail: null, offsetMs: 3_000, isFinal: true },
+    ])
+    expect(view.events.handOver).toHaveBeenCalledTimes(1)
+    expect(view.events.handOver.mock.calls[0]?.[0]).toBe(reason)
+    const [handedAt = 0] = view.events.handOver.mock.invocationCallOrder
+    expect(view.events.clip.mock.invocationCallOrder.at(-1)).toBeLessThan(handedAt)
+    expect(view.events.state).not.toHaveBeenCalledWith(expect.objectContaining({ state: 'error' }))
   })
 })
 
