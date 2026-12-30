@@ -319,8 +319,9 @@ export interface DeviceManagerApi {
    * The framework never interprets `config` (an opaque, provider-owned blob —
    * it carries no kernel-level semantics like capabilities or device_class).
    * Rebuild is only possible for devices created through `create()` or accessory
-   * spawn (which register a reconstruction factory); for others only the
-   * `type`/`role` meta updates apply.
+   * spawn (which register a reconstruction factory); for others the config is stored
+   * and taken at the next start. A device that calls this while it is still being
+   * created (from `onActivate`) is rebuilt when its creation ends.
    */
   applyDerivedSpec(
     deviceId: number,

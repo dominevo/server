@@ -669,6 +669,45 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     number,
     (mergedConfig: Record<string, unknown>) => Promise<() => IDevice>
   >()
+  /**
+   * Devices whose creation has not ended. A device can derive its config inside its own register
+   * (`onActivate`), when the instance cannot be replaced yet: `true` says one did, and the creation
+   * rebuilds it at its end (planning#1462).
+   */
+  const underCreation = new Map<number, boolean>()
+
+  /** Register a device just built, then rebuild it when it derived another config meanwhile. */
+  const registerCreated = async <T extends IDevice>(
+    device: T,
+    rebuild: (mergedConfig: Record<string, unknown>) => Promise<() => T>,
+  ): Promise<T> => {
+    const { id, stableId } = device
+    underCreation.set(id, false)
+    let derived = false
+    try {
+      await deviceApi.register(device)
+    } finally {
+      derived = underCreation.get(id) === true
+      underCreation.delete(id)
+    }
+    deviceRebuildFactories.set(id, rebuild)
+    if (!derived || registry.getById(id) !== device) return device
+    let construct: () => T
+    try {
+      construct = await rebuild(await loadConfigFor(id, stableId, 'apply-derived-spec'))
+    } catch (err: unknown) {
+      // Nothing was torn down (D677): the live instance runs on the config it was built with.
+      opts.logger.warn('device not rebuilt from the config it derived while it was created', {
+        tags: { deviceId: id, addonId },
+        meta: { stableId, error: err instanceof Error ? err.message : String(err) },
+      })
+      return device
+    }
+    await deviceApi.decommission(id)
+    const rebuilt = construct()
+    await deviceApi.register(rebuilt)
+    return rebuilt
+  }
 
   /** `loadRuntimeState` that refuses the build instead of answering `{}` (D677). */
   const loadRuntimeStateFor = (
@@ -1341,18 +1380,16 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       deviceMeta,
     )
     const child = spec.factory(childCtx)
-    await deviceApi.register(child)
-    // Capture how to rebuild this child from a (possibly changed) config so
+    // How to rebuild this child from a (possibly changed) config, so
     // `applyDerivedSpec` can re-derive its class via the same provider factory,
     // preserving operator meta (name/location loaded from the persisted row).
-    deviceRebuildFactories.set(id, async (mergedConfig) => {
+    return registerCreated(child, async (mergedConfig) => {
       const [rt, meta] = await Promise.all([
         loadRuntimeStateFor(id, childStableId, 'rebuild'),
         loadMetaFor(id, childStableId, 'rebuild'),
       ])
       return () => spec.factory(buildContext(childStableId, id, parent.id, rt, mergedConfig, meta))
     })
-    return child
   }
 
   // Per-device retry timer for the initial probe. When `runProbe()`
@@ -1613,10 +1650,9 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         deviceMeta,
       )
       const device = new DeviceClass(childCtx)
-      await deviceApi.register(device)
-      // Capture the rebuild closure for `applyDerivedSpec` (standalone path):
+      // The rebuild closure for `applyDerivedSpec` (standalone path):
       // re-derive from the supplied config + persisted meta via the same class.
-      deviceRebuildFactories.set(id, async (mergedConfig) => {
+      return registerCreated(device, async (mergedConfig) => {
         const [rt, meta] = await Promise.all([
           loadRuntimeStateFor(id, stableId, 'rebuild'),
           loadMetaFor(id, stableId, 'rebuild'),
@@ -1624,7 +1660,6 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         return () =>
           new DeviceClass(buildContext(stableId, id, parentDeviceId, rt, mergedConfig, meta))
       })
-      return device
     },
 
     // EMPTY runtime state, synchronously. For a caller that builds no device
@@ -2215,8 +2250,17 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       // keeps the meta/config rows (name/location/id preserved); the factory
       // reconstructs from the merged config + persisted meta. Devices without a
       // registered factory (no live rebuild path) get the config persisted only.
+      if (underCreation.has(deviceId)) {
+        underCreation.set(deviceId, true)
+        return
+      }
       const rebuild = deviceRebuildFactories.get(deviceId)
-      if (!rebuild) return
+      if (!rebuild) {
+        opts.logger.info('derived config stored; the device takes it at its next start', {
+          tags: { deviceId, addonId },
+        })
+        return
+      }
       // Load BEFORE tearing down: a refused load (D677) leaves the live
       // instance standing, running on the config it had.
       const construct = await rebuild(merged)

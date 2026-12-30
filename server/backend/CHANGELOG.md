@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A device that finds out what it is made of while it is being added offers its forms at once, not after the next restart
+
 ## [0.1.260] - 2026-12-30
 
 ### Added
