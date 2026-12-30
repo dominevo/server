@@ -89,7 +89,16 @@ import type {
   NcCoverWinner,
 } from './replace-cover.js'
 import type { NcEnqueueResult, NcEnqueueRowResult } from './enqueue-result.js'
+import { joinReasons } from './member-retry.js'
 import { NcRefusedRowQueue } from './refused-row-queue.js'
+import {
+  endedEarly,
+  recordedSend,
+  settledPayload,
+  toldMeta,
+  toldPayload,
+  withLateFiles,
+} from './round-record.js'
 import { commonWinners, coverHoldMs, judgeCoverAll } from './replace-cover.js'
 import type { NcOutboxTargetSettings } from './target-settings.js'
 import {
@@ -404,6 +413,10 @@ export interface NcMemberRetry {
   readonly reached: boolean
   /** Every member outside `members` got it (or needed no send): a finished retry then covers. */
   readonly clean: boolean
+  /** The members this row has not been sent to yet: they waited for its footage (D1334). */
+  readonly waited?: readonly string[]
+  /** The members an earlier round failed for good, and why: it ends on the row's `lastError`. */
+  readonly unreached?: string
   /** The members an earlier pass left out for their person's own stop (planning#1504). */
   readonly stopped?: readonly NcStoppedMember[]
 }
@@ -655,6 +668,14 @@ export interface NcOutboxPayload {
    * a row written before this field shipped has none.
    */
   readonly attachments?: readonly NcHistoryAttachment[]
+  /**
+   * The members of a group that were told while the others still wait for the footage (D1334): the row
+   * is theirs already, so it ends `sent` and stands in their history whatever becomes of the others.
+   * Gone once the others were sent to: the row then speaks for the whole group.
+   */
+  readonly toldMembers?: readonly string[]
+  /** The id a phone and the history were told of, of a file that could not be made. */
+  readonly withdrawnArtifactId?: string
   /**
    * The title and body the successful send actually rendered. Frozen so
    * history does not re-render them later. Absent until that send, and on a
@@ -1060,6 +1081,25 @@ export interface NcHistoryQuery {
 export interface NcLateFiles {
   readonly artifactIds: readonly string[]
   readonly attachments: readonly NcHistoryAttachment[]
+  /** The id that was told and got no file: it leaves the row. */
+  readonly notMade?: string
+}
+
+/** What a send left behind it: its words and its files. */
+export interface NcSentRecord {
+  readonly liveOmitted?: NcLiveOmittedReason
+  readonly confirm?: NcOutboxConfirmVerdict
+  readonly artifactIds?: readonly string[]
+  readonly attachments?: readonly NcHistoryAttachment[]
+  /** Frozen on the row so history reads the sentence that was sent, not one re-rendered later. */
+  readonly renderedTitle?: string
+  readonly renderedBody?: string
+}
+
+/** One round of a group send that is not the last: who was told, and with what (D1334). */
+export interface NcToldRound {
+  readonly members: readonly string[]
+  readonly record: NcSentRecord
 }
 
 export type NcDeliverResult =
@@ -1074,7 +1114,7 @@ export type NcDeliverResult =
    * `artifactIds` is the same pattern for the media this attempt indexed —
    * see {@link NcOutboxPayload.artifactIds}.
    */
-  | {
+  | ({
       readonly ok: true
       /** The notifier took a real send. Absent on every benign skip (snooze, opt-out, suppress). */
       readonly delivered?: true
@@ -1089,17 +1129,11 @@ export type NcDeliverResult =
       readonly stoppedByRecipient?: true
       /** {@link NcOutboxPayload.stoppedMembers}. */
       readonly stoppedMembers?: readonly NcStoppedMember[]
-      readonly liveOmitted?: NcLiveOmittedReason
       /** Who the addon behind the row allowed: written to {@link NcOutboxPayload.audience}. */
       readonly audience?: readonly string[]
-      readonly confirm?: NcOutboxConfirmVerdict
-      readonly artifactIds?: readonly string[]
-      readonly attachments?: readonly NcHistoryAttachment[]
-      readonly renderedTitle?: string
-      readonly renderedBody?: string
       /** Files still being made: they join the sent row when they are ready. Never rejects. */
       readonly late?: Promise<NcLateFiles>
-    }
+    } & NcSentRecord)
   | {
       readonly ok: false
       readonly error: string
@@ -1115,6 +1149,9 @@ export type NcDeliverResult =
        * costs no attempt and no delay.
        */
       readonly continues?: true
+      /** Whom this round told; written to the row with {@link retry}. */
+      readonly told?: NcToldRound
+      readonly late?: Promise<NcLateFiles>
       readonly audience?: readonly string[]
       /**
        * Nothing left, because of who may see the subject (planning#1589). `barred` is final and
@@ -1811,7 +1848,7 @@ export class NcOutbox {
     for (const entry of this.pending.values()) {
       if (ruleId !== undefined && entry.ruleId !== ruleId) continue
       originals.set(entry.id, entry)
-      dead.push({ ...entry, status: 'dead', updatedAt: now, lastError: reason })
+      dead.push(endedEarly(entry, now, reason))
     }
     // Out of `pending` BEFORE the write: an attempt finishing during it sees a settled row and
     // writes nothing over the discard.
@@ -1886,7 +1923,7 @@ export class NcOutbox {
       for (const row of result.records) {
         const entry = rowToEntry(row.id, row.data)
         if (entry === null || entry.status !== 'pending' || this.pending.has(entry.id)) continue
-        dead.push({ ...entry, status: 'dead', updatedAt: now, lastError: reason })
+        dead.push(endedEarly(entry, now, reason))
       }
       if (dead.length > 0) {
         await this.rows.putMany(dead.map((entry) => outboxPut(entry)))
@@ -3134,16 +3171,7 @@ export class NcOutbox {
 
   private async attempt(entry: NcOutboxEntry): Promise<void> {
     if (await this.ruleGone(entry)) {
-      const cancelled: NcOutboxEntry = {
-        ...entry,
-        status: 'dead',
-        updatedAt: this.now(),
-        lastError: RULE_DELETED_REASON,
-      }
-      this.pending.delete(entry.id)
-      this.retryLoggedAt.delete(entry.id)
-      await this.mutate(cancelled)
-      await this.resolveFolded(entry.id, { kind: 'dead', error: RULE_DELETED_REASON })
+      await this.endEarly(entry, RULE_DELETED_REASON)
       this.logger.warn('outbox entry cancelled — its rule was deleted', {
         tags: { deviceId: entry.deviceId },
         meta: {
@@ -3152,6 +3180,7 @@ export class NcOutbox {
           targetId: entry.targetId,
           attempts: entry.attempts,
           reason: RULE_DELETED_REASON,
+          ...toldMeta(entry),
         },
       })
       return
@@ -3219,25 +3248,10 @@ export class NcOutbox {
     if (result.ok) {
       const payloadPatch = {
         ...(result.delivered === true ? { deliveredAt: now } : {}),
-        // The gate's verdict lands on the row it decided about — including
-        // when it SUPPRESSED, which is still `ok` (benign, like a snooze). A
-        // row that says `sent` with `confirmVerdict.decision: 'suppressed'` is
-        // the honest record: the delivery is finished, and it finished by not
-        // being sent.
-        ...(result.confirm !== undefined ? { confirmVerdict: result.confirm } : {}),
-        // The artefact ids THIS attempt's send actually indexed — see
-        // `NcOutboxPayload.artifactIds`. Only written when non-empty: an
-        // absent field reads as "no media indexed", never as a row that
-        // overwrote a previous attempt's ids with nothing.
-        ...(result.artifactIds !== undefined && result.artifactIds.length > 0
-          ? { artifactIds: result.artifactIds }
-          : {}),
-        ...(result.attachments !== undefined && result.attachments.length > 0
-          ? { attachments: result.attachments }
-          : {}),
-        ...(result.renderedTitle !== undefined ? { renderedTitle: result.renderedTitle } : {}),
-        ...(result.renderedBody !== undefined ? { renderedBody: result.renderedBody } : {}),
-        ...(result.liveOmitted !== undefined ? { liveOmitted: result.liveOmitted } : {}),
+        // The gate's verdict lands on the row it decided about — including when it SUPPRESSED, which
+        // is still `ok` (benign, like a snooze): the row then says it finished by not being sent.
+        // The files are the ones THIS row's sends indexed, those of an earlier round included.
+        ...recordedSend(entry.payload, result),
         ...(result.stoppedByRecipient === true ? { stoppedByRecipient: true as const } : {}),
         ...(result.stoppedMembers !== undefined ? { stoppedMembers: result.stoppedMembers } : {}),
         ...(result.audience !== undefined ? { audience: result.audience } : {}),
@@ -3245,13 +3259,14 @@ export class NcOutbox {
           ? { suppressed: result.suppressed }
           : {}),
       }
+      const unreached = joinReasons(entry.payload.memberRetry?.unreached, result.unreached)
       const sent: NcOutboxEntry = {
         ...entry,
         status: 'sent',
         updatedAt: now,
-        ...(result.unreached !== undefined ? { lastError: result.unreached } : {}),
+        ...(unreached !== undefined ? { lastError: unreached } : {}),
         ...(Object.keys(payloadPatch).length > 0
-          ? { payload: { ...entry.payload, ...payloadPatch } }
+          ? { payload: { ...settledPayload(entry.payload, result), ...payloadPatch } }
           : {}),
       }
       if (result.delivered === true) this.noteDelivered(entry.id, now)
@@ -3268,14 +3283,19 @@ export class NcOutbox {
         ...entry,
         updatedAt: now,
         payload: {
-          ...entry.payload,
+          ...toldPayload(entry.payload, result.told),
           ...(result.audience !== undefined ? { audience: result.audience } : {}),
           memberRetry: result.retry,
         },
       }
       this.pending.set(entry.id, rest)
       await this.mutate(rest)
-      await this.attempt(rest)
+      if (result.told !== undefined) await this.notifySent(rest)
+      // The row may have been deleted or cancelled while it was written.
+      if (this.pending.get(entry.id) === rest && !this.deleting.has(entry.id)) {
+        await this.attempt(rest)
+      }
+      if (result.late !== undefined) void this.fileLate(rest, result.late)
       return
     }
     const attempts = entry.attempts + 1
@@ -3297,18 +3317,10 @@ export class NcOutbox {
       // and says why (the outcome of a timed-out send is unknown).
       const error =
         sentOnce && !result.permanent ? `${NOT_RETRIED_SENT_ONCE}: ${result.error}` : result.error
-      const dead: NcOutboxEntry = {
-        ...entry,
-        status: 'dead',
-        attempts,
-        updatedAt: now,
-        lastError: error,
-        payload: { ...entry.payload, ...judged },
-      }
-      this.pending.delete(entry.id)
-      this.retryLoggedAt.delete(entry.id)
-      await this.mutate(dead)
-      await this.resolveFolded(entry.id, { kind: 'dead', error })
+      await this.endEarly(
+        { ...entry, attempts, payload: { ...entry.payload, ...judged } },
+        joinReasons(entry.payload.memberRetry?.unreached, error) ?? error,
+      )
       this.logger.warn(
         sentOnce ? 'outbox entry not retried — sent-once target' : 'outbox entry dead-lettered',
         {
@@ -3320,6 +3332,7 @@ export class NcOutbox {
             attempts,
             permanent: result.permanent,
             error,
+            ...toldMeta(entry),
           },
         },
       )
@@ -3338,7 +3351,7 @@ export class NcOutbox {
       updatedAt: now,
       lastError: result.error,
       payload: {
-        ...entry.payload,
+        ...toldPayload(entry.payload, result.told),
         ...judged,
         ...(result.retry !== undefined && memberRetry ? { memberRetry: result.retry } : {}),
       },
@@ -3349,13 +3362,28 @@ export class NcOutbox {
   }
 
   /**
+   * End a row that will not be sent (again): `dead`, or `sent` when part of its group was told
+   * already, which then keeps its entry in their history.
+   */
+  private async endEarly(entry: NcOutboxEntry, reason: string): Promise<void> {
+    const ended = endedEarly(entry, this.now(), reason)
+    this.pending.delete(entry.id)
+    this.retryLoggedAt.delete(entry.id)
+    await this.mutate(ended)
+    await this.resolveFolded(
+      entry.id,
+      ended.status === 'sent' ? sentState(ended) : { kind: 'dead', error: reason },
+    )
+  }
+
+  /**
    * The files that were not ready when the row was sent join it, and the inbox is told again. The
    * row is read anew: one deleted meanwhile stays deleted.
    */
   private async fileLate(entry: NcOutboxEntry, late: Promise<NcLateFiles>): Promise<void> {
     try {
       const files = await late
-      if (files.artifactIds.length === 0) return
+      if (files.artifactIds.length === 0 && files.notMade === undefined) return
       const row = await this.readRow(entry.id)
       if (row === null || row.status !== 'sent' || this.deleting.has(entry.id)) {
         this.logger.info('outbox: the row of a file made late is gone', {
@@ -3364,15 +3392,10 @@ export class NcOutbox {
         })
         return
       }
-      const filed: NcOutboxEntry = {
-        ...row,
-        updatedAt: this.now(),
-        payload: {
-          ...row.payload,
-          artifactIds: [...(row.payload.artifactIds ?? []), ...files.artifactIds],
-          attachments: [...(row.payload.attachments ?? []), ...files.attachments],
-        },
-      }
+      const payload = withLateFiles(row.payload, files)
+      // The row names the file since it was sent, under the id the file now has.
+      if (payload === null) return
+      const filed: NcOutboxEntry = { ...row, updatedAt: this.now(), payload }
       await this.mutate(filed)
       await this.notifySent(filed)
     } catch (err) {

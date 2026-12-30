@@ -10,6 +10,7 @@ import type { TargetLateMedia } from '@dominevo/types'
 import type { NcNotificationAttachment, NcResolvedAttachment } from './dispatcher.js'
 import { memberListOf, type NcMemberLists } from './member-attachments.js'
 import type { NcLateFiles, NcOutboxConfirmVerdict } from './outbox.js'
+import { withinMs } from './within-ms.js'
 
 /** An id the hub store holds for a body still to come, and the owner record it is held under. */
 export interface NcArtifactReservation {
@@ -35,8 +36,11 @@ export interface NcFootageJudged<Narration> {
 
 export interface NcFootageJobInput {
   readonly startedAt: number
-  /** The id a phone is told of before the file exists; null = no phone of the row asks for one. */
-  readonly promised: NcArtifactReservation | null
+  readonly now: () => number
+  /** The id the GIF is told by before it exists. Never rejects; null = nobody asked, or none was given. */
+  readonly reserving: Promise<NcArtifactReservation | null>
+  /** Past it nobody is told the id of a file that is not there: the hub store is about to end it. */
+  readonly tellUntil: number
   /** Never rejects: footage that cannot be made is an empty list. */
   readonly rendered: Promise<readonly NcResolvedAttachment[]>
   readonly giveUp: (promised: NcArtifactReservation) => void
@@ -45,15 +49,28 @@ export interface NcFootageJobInput {
 export class NcFootageJob<Narration> {
   private files: Promise<NcFootageFiles> | null = null
   private said: NcFootageJudged<Narration> | null = null
+  private held: NcArtifactReservation | null = null
+  /** `over`: the footage was filed or dropped, and no file will come under an id. */
+  private standing: 'open' | 'filled' | 'over' = 'open'
+  private readonly answered: Promise<void>
 
-  constructor(private readonly input: NcFootageJobInput) {}
+  constructor(private readonly input: NcFootageJobInput) {
+    this.answered = input.reserving.then((reserved) => {
+      if (reserved === null) return
+      if (this.standing === 'open') this.held = reserved
+      else this.input.giveUp(reserved)
+    })
+  }
 
   get startedAt(): number {
     return this.input.startedAt
   }
 
+  /** The id a phone may be told, now: one that has its file, or that will still be given one. */
   get promised(): NcArtifactReservation | null {
-    return this.input.promised
+    if (this.standing === 'filled') return this.held
+    if (this.standing === 'over' || this.input.now() >= this.input.tellUntil) return null
+    return this.held
   }
 
   get judged(): NcFootageJudged<Narration> | null {
@@ -64,16 +81,32 @@ export class NcFootageJob<Narration> {
     this.said = judged
   }
 
+  /** The id once it was given, or null when it was not given within `ms` of the start of the job. */
+  async reserved(ms: number): Promise<NcArtifactReservation | null> {
+    const left = Math.max(0, this.input.startedAt + ms - this.input.now())
+    await withinMs(this.answered, left, 'file id reservation').catch(() => undefined)
+    return this.promised
+  }
+
   /** File the footage, once: a later caller gets the first one's files. `file` never rejects. */
   publish(
-    file: (rendered: readonly NcResolvedAttachment[]) => Promise<NcFootageFiles>,
+    file: (
+      rendered: readonly NcResolvedAttachment[],
+      reserved: NcArtifactReservation | null,
+    ) => Promise<NcFootageFiles>,
   ): Promise<NcFootageFiles> {
-    this.files ??= this.input.rendered.then(file).then((files) => {
-      const { promised } = this.input
-      if (promised !== null && !files.artifactIds.includes(promised.artifactId)) {
-        this.input.giveUp(promised)
+    this.files ??= this.input.rendered.then(async (rendered) => {
+      const reserved = this.held
+      if (reserved === null) this.standing = 'over'
+      const files = await file(rendered, reserved)
+      if (reserved === null) return files
+      if (files.artifactIds.includes(reserved.artifactId)) {
+        this.standing = 'filled'
+        return files
       }
-      return files
+      this.standing = 'over'
+      this.input.giveUp(reserved)
+      return { ...files, notMade: reserved.artifactId }
     })
     return this.files
   }
@@ -82,7 +115,8 @@ export class NcFootageJob<Narration> {
   drop(): void {
     if (this.files !== null) return
     this.files = Promise.resolve(NO_FOOTAGE_FILES)
-    if (this.input.promised !== null) this.input.giveUp(this.input.promised)
+    this.standing = 'over'
+    if (this.held !== null) this.input.giveUp(this.held)
   }
 }
 
@@ -126,17 +160,18 @@ export interface NcFootageSplit {
 
 /**
  * A row is split once at most: the send after it, and every retry, goes to all it still owes. So a
- * phone that could not be reached the first time never makes a second round of it.
+ * phone that could not be reached the first time never makes a second round of it. `gifAlone`: an app
+ * that asks again can be told of a GIF only, so it waits for a rule that wants more.
  */
 export function splitByFootage(input: {
   readonly recipients: readonly string[]
   readonly phones: ReadonlyMap<string, TargetLateMedia>
-  readonly promised: boolean
+  readonly gifAlone: boolean
   readonly isRetry: boolean
 }): NcFootageSplit {
   const early = input.recipients.filter((id) => {
     const lateMedia = input.phones.get(id)
-    return lateMedia === 'left-out' || (lateMedia === 'pending' && input.promised)
+    return lateMedia === 'left-out' || (lateMedia === 'pending' && input.gifAlone)
   })
   const waiting = input.recipients.filter((id) => !early.includes(id))
   if (waiting.length === 0) return { waits: false, early, later: [] }

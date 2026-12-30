@@ -1,12 +1,14 @@
 /**
  * Who a notification reached, and the writes that put it in their inbox (planning#1426).
  *
- * Written when an outbox row is really SENT, for each person its target reaches: the owner of an
+ * Written when an outbox row is really SENT (or was sent to the part of its group that does not wait
+ * for the footage, for the owners of that part), for each person its target reaches: the owner of an
  * app target, or every owner of a member of a notifier group. Not for folded (`groupedInto`),
  * replaced (`replacedBy`), pending, dead or suppressed rows: those were never a notification of
  * their own. The live hook and the boot reconcile use the SAME predicate, so they cannot disagree.
  */
 import {
+  artifactPushRef,
   NOTIFIER_GROUP_KIND,
   type GroupPost,
   type IScopedLogger,
@@ -71,10 +73,23 @@ function isBefore(createdAt: number, readBefore: number | undefined): boolean {
   return readBefore !== undefined && createdAt <= readBefore
 }
 
-/** The people one target reaches, from the catalog the hub already holds (never a membership made up here). */
+/**
+ * A row that reached somebody: really sent, or part of its group was told while the others still wait
+ * for its footage (D1334).
+ */
+function hasReached(entry: NcOutboxEntry): boolean {
+  if (isReallySent(entry)) return true
+  return entry.status === 'pending' && (entry.payload.toldMembers?.length ?? 0) > 0
+}
+
+/**
+ * The people one target reaches, from the catalog the hub already holds (never a membership made up
+ * here); `told`: of a group, only the owners of these members.
+ */
 export function personsOfTarget(
   targetId: string,
   targets: readonly NcTargetRef[],
+  told?: readonly string[],
 ): readonly InboxPerson[] {
   const target = targets.find((t) => t.id === targetId)
   if (target === undefined) return []
@@ -83,6 +98,7 @@ export function personsOfTarget(
   }
   const owners = new Set<string>()
   for (const memberId of target.memberIds ?? []) {
+    if (told !== undefined && !told.includes(memberId)) continue
     const owner = targets.find((t) => t.id === memberId)?.ownerUserId
     if (owner !== undefined) owners.add(owner)
   }
@@ -131,11 +147,12 @@ export class NcInboxWriter {
     entry: NcOutboxEntry,
     options?: { readonly readBefore?: number; readonly catalog?: InboxCatalog },
   ): Promise<number> {
-    if (!isReallySent(entry)) return 0
+    if (!hasReached(entry)) return 0
     const catalog = options?.catalog ?? (await this.catalog())
     // A group member left out for its person's own stop got nothing (planning#1504).
     const leftOut = new Set((entry.payload.stoppedMembers ?? []).map(({ userId }) => userId))
-    const persons = personsOfTarget(entry.targetId, catalog.targets).filter(
+    const { toldMembers } = entry.payload
+    const persons = personsOfTarget(entry.targetId, catalog.targets, toldMembers).filter(
       (person) => !leftOut.has(person.userId) && mayReadRow(entry, person.userId),
     )
     if (persons.length === 0) {
@@ -163,6 +180,7 @@ export class NcInboxWriter {
       return 0
     }
     const media = this.deps.mediaOf(entry)
+    const withdrawn = entry.payload.withdrawnArtifactId
     if (media.dropped.length > 0) {
       this.deps.logger.info('inbox: attached files that were not stored are left out of the row', {
         tags: { deviceId: entry.deviceId },
@@ -179,6 +197,7 @@ export class NcInboxWriter {
         body,
         kind: history.recordKind,
         media: media.of(person.userId),
+        ...(withdrawn === undefined ? {} : { withdrawn: artifactPushRef(withdrawn) }),
         source: entry.id,
         ...(ref !== undefined ? { refs: [ref] } : {}),
         ...(person.groupId !== undefined ? { groupId: person.groupId } : {}),

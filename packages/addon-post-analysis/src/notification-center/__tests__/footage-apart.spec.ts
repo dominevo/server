@@ -5,179 +5,26 @@
  * Disarm: `planFootage` answering null -> every phone waits. `continues` ignored by the outbox -> the
  * members that waited are lost or sent to late, and the row burns an attempt.
  */
-import type { InMemoryRecords, Target } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { makeTestMediaFile } from '../../__tests__/support/media-file.js'
-import type { NcArtifactMaking, NcArtifactPublishMeta } from '../artifact-index.js'
-import type { NcEventMedia, NcEventMediaRequest } from '../dispatcher.js'
+import { NcOutbox } from '../outbox.js'
 import {
-  NcOutbox,
-  type NcOutboxEnqueueInput,
-  type NcOutboxEntry,
-  type NcOutboxPayload,
-} from '../outbox.js'
-import { makeNcRecords, ncTable } from './support/nc-test-deps.js'
-import {
-  chat,
-  group,
-  makePhoneWorld,
-  phone,
-  PHONE_NOW,
-  type PhoneWorld,
-  type PhoneWorldOptions,
-} from './support/phone-world.js'
+  ANDROID,
+  attOf,
+  GIF,
+  IPHONE,
+  OLD_IPHONE,
+  PROMISED,
+  ring,
+  type Scene,
+  scene,
+  settle,
+  silent,
+  STILL,
+} from './support/footage-scene.js'
+import { chat, group, PHONE_NOW } from './support/phone-world.js'
 
-const CAMERA = 17
-const PROMISED = `art_${'p'.repeat(22)}`
-const STILL = `art_${'s'.repeat(22)}`
-const GIF = `art_${'g'.repeat(22)}`
-const CLIP = `art_${'c'.repeat(22)}`
-
-type Late = 'left-out' | 'pending'
-
-const app = (id: number, owner: string, lateMedia?: Late): Target => {
-  const target = phone(id, owner)
-  return lateMedia === undefined ? target : { ...target, config: { ...target.config, lateMedia } }
-}
-
-function ring(targetId: string, over: Partial<NcOutboxPayload> = {}): NcOutboxEnqueueInput {
-  return {
-    ruleId: 'rule-1',
-    targetId,
-    deviceId: CAMERA,
-    recordKind: 'device-event',
-    recordId: 'ev-1',
-    trackId: 'trk-1',
-    payload: {
-      ruleName: 'Rang',
-      delivery: 'immediate',
-      priority: 4,
-      media: 'best',
-      mediaGif: true,
-      subject: {
-        deviceId: CAMERA,
-        trackId: 'trk-1',
-        className: 'doorbell',
-        zones: [],
-        timestamp: PHONE_NOW,
-      },
-      ...over,
-    },
-  }
-}
-
-interface Scene {
-  readonly world: PhoneWorld
-  readonly records: InMemoryRecords
-  readonly outbox: NcOutbox
-  readonly told: NcOutboxEntry[]
-  readonly promises: { readonly meta: NcArtifactPublishMeta; readonly window: NcArtifactMaking }[]
-  readonly givenUp: string[]
-  /** How many times the footage of the row was made. */
-  readonly renders: () => number
-  /** The footage is ready (null: it could not be made). */
-  finish(gif: boolean): void
-  row(): Record<string, unknown> | undefined
-}
-
-function scene(
-  targets: readonly Target[],
-  options: { readonly promise?: boolean } & Partial<PhoneWorldOptions> = {},
-): Scene {
-  const { promise = true, dispatcher, ...rest } = options
-  const promises: Scene['promises'] = []
-  const givenUp: string[] = []
-  let finish: (media: NcEventMedia) => void = () => undefined
-  const footage = new Promise<NcEventMedia>((resolve) => {
-    finish = resolve
-  })
-  const render = vi.fn(async (asked: NcEventMediaRequest): Promise<NcEventMedia> => {
-    const media = await footage
-    return { ...media, mp4: asked.wantMp4 ? media.mp4 : null }
-  })
-  const world = makePhoneWorld({
-    rule: null,
-    targets,
-    withMedia: true,
-    ...rest,
-    dispatcher: {
-      getMediaForOwner: async () => [
-        makeTestMediaFile({
-          kind: 'keyFrame',
-          base64: Buffer.from('still').toString('base64'),
-          sizeBytes: 5,
-          timestamp: PHONE_NOW,
-        }),
-      ],
-      renderEventMedia: render,
-      indexArtifact: async (_bytes, _mime, meta, reserved) => ({
-        artifactId:
-          reserved?.artifactId ??
-          (meta.kind === 'event-gif' ? GIF : meta.kind === 'event-clip' ? CLIP : STILL),
-      }),
-      ...(promise
-        ? {
-            reserveArtifact: async (_mime, meta, window) => {
-              promises.push({ meta, window })
-              return { artifactId: PROMISED, ownerRecordId: 'ncm_1' }
-            },
-          }
-        : {}),
-      giveUpArtifact: async ({ artifactId }) => {
-        givenUp.push(artifactId)
-      },
-      ...dispatcher,
-    },
-  })
-  const records = makeNcRecords()
-  const told: NcOutboxEntry[] = []
-  const outbox = new NcOutbox({
-    records: records.records,
-    logger: { ...silent },
-    deliver: (entry) => world.dispatcher.deliver(entry),
-    now: () => PHONE_NOW,
-    onSent: async (entry) => {
-      told.push(entry)
-    },
-  })
-  return {
-    world,
-    records,
-    outbox,
-    told,
-    promises,
-    givenUp,
-    renders: () => render.mock.calls.length,
-    finish: (gif) =>
-      finish({ gif: gif ? new Uint8Array([8]) : null, mp4: new Uint8Array([9]), audio: null }),
-    row: () => [...(ncTable(records, 'outbox')?.values() ?? [])][0],
-  }
-}
-
-const silent = {
-  debug: () => undefined,
-  info: () => undefined,
-  warn: () => undefined,
-  error: () => undefined,
-  child: () => silent,
-  withTags: () => silent,
-}
-
-/** The files each push to one phone names; its links to the live view and the controls are not files. */
-const attOf = (world: PhoneWorld, targetId: string): unknown[] =>
-  world.pushes
-    .filter((p) => p.targetId === targetId)
-    .map((p) => {
-      const att: unknown = p.plain['att']
-      return Array.isArray(att) ? att.filter((item) => !String(item).includes('_GRANT:')) : att
-    })
-
-const ANDROID = app(1, 'anna', 'left-out')
-const IPHONE = app(2, 'ivan', 'pending')
-const OLD_IPHONE = app(3, 'otto')
-
-/** Everything already under way has run; the footage is still not ready. */
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20))
+/** The files the row names, in order. */
+const mediaOf = (s: Scene): unknown => s.told.at(-1)?.payload.artifactIds
 
 describe('one phone, and a GIF still being made', () => {
   it('Android: the message leaves with the still alone, and the GIF joins the delivery when ready', async () => {
@@ -185,25 +32,23 @@ describe('one phone, and a GIF still being made', () => {
     await s.outbox.enqueue([ring(ANDROID.id)])
     await s.outbox.drainOnce()
     expect(attOf(s.world, ANDROID.id)).toEqual([[`IMAGE:artifact:${STILL}`]])
-    expect(s.row()).toMatchObject({ status: 'sent', payload: { artifactIds: [STILL] } })
-    expect(s.promises).toEqual([])
+    expect(s.row()).toMatchObject({ status: 'sent', payload: { artifactIds: [STILL, PROMISED] } })
 
     s.finish(true)
-    await vi.waitFor(() => expect(s.told).toHaveLength(2))
+    await vi.waitFor(() => expect(mediaOf(s)).toEqual([STILL, PROMISED]))
+    await settle()
     expect(s.row()).toMatchObject({
       status: 'sent',
       payload: {
-        artifactIds: [STILL, GIF],
+        artifactIds: [STILL, PROMISED],
         attachments: [
           { kind: 'still', artifactId: STILL },
-          { kind: 'gif', artifactId: GIF },
+          { kind: 'gif', artifactId: PROMISED },
         ],
       },
     })
-    const ref = s.world.index.refOf(s.told[0]?.id ?? '') ?? ''
-    const found = s.world.index.lookup(ref, 'anna')
-    expect(found.ok && found.record.media.map((m) => m.artifactId)).toEqual([STILL, GIF])
     expect(s.world.pushes).toHaveLength(1)
+    expect(s.told).toHaveLength(1)
   })
 
   it('an app that asks again: the message leaves with the id the GIF will have', async () => {
@@ -216,8 +61,19 @@ describe('one phone, and a GIF still being made', () => {
     expect(s.world.pushes[0]?.plain['media']).toEqual([{ t: 'IMAGE', bytes: 5 }])
     expect(s.promises[0]?.meta).toMatchObject({ kind: 'event-gif', readerUserIds: ['ivan'] })
 
+    // The history names the GIF while it is being made: the open entry asks for that id.
+    expect(s.row()).toMatchObject({
+      payload: {
+        artifactIds: [STILL, PROMISED],
+        attachments: [
+          { kind: 'still', artifactId: STILL },
+          { kind: 'gif', artifactId: PROMISED },
+        ],
+      },
+    })
+
     s.finish(true)
-    await vi.waitFor(() => expect(s.told).toHaveLength(2))
+    await settle()
     expect(s.row()).toMatchObject({ payload: { artifactIds: [STILL, PROMISED] } })
     expect(s.givenUp).toEqual([])
     expect(s.world.pushes).toHaveLength(1)
@@ -239,19 +95,37 @@ describe('one phone, and a GIF still being made', () => {
     s.finish(false)
     await vi.waitFor(() => expect(s.givenUp).toEqual([PROMISED]))
     expect(s.world.pushes).toHaveLength(1)
+    await vi.waitFor(() => expect(s.told).toHaveLength(2))
+    expect(s.told[1]?.payload).toMatchObject({
+      artifactIds: [STILL],
+      attachments: [{ kind: 'still', artifactId: STILL }],
+      withdrawnArtifactId: PROMISED,
+    })
+  })
+
+  it('a hub store that gives no id: the message leaves without it, and the GIF joins the history', async () => {
+    const s = scene([IPHONE], { promise: false })
+    await s.outbox.enqueue([ring(IPHONE.id)])
+    await s.outbox.drainOnce()
+    expect(attOf(s.world, IPHONE.id)).toEqual([[`IMAGE:artifact:${STILL}`]])
+    s.finish(true)
+    await vi.waitFor(() => expect(s.told).toHaveLength(2))
+    expect(s.row()).toMatchObject({ payload: { artifactIds: [STILL, GIF] } })
+    const ref = s.world.index.refOf(s.told[0]?.id ?? '') ?? ''
+    const found = s.world.index.lookup(ref, 'ivan')
+    expect(found.ok && found.record.media.map((m) => m.artifactId)).toEqual([STILL, GIF])
+    expect(s.world.pushes).toHaveLength(1)
   })
 
   it.each([
-    ['an app that said nothing', OLD_IPHONE, true, {}],
-    ['a hub store that gave no id', IPHONE, false, {}],
+    ['an app that said nothing', OLD_IPHONE, {}],
     [
       'a rule that asks for a clip too, which has no word for "still being made"',
       IPHONE,
-      true,
       { mediaClip: true },
     ],
-  ])('%s: one message, once the GIF is in it', async (_what, target, promise, over) => {
-    const s = scene([target], { promise })
+  ])('%s: one message, once the GIF is in it', async (_what, target, over) => {
+    const s = scene([target])
     await s.outbox.enqueue([ring(target.id, over)])
     const draining = s.outbox.drainOnce()
     await settle()
@@ -371,7 +245,6 @@ describe('a group of phones that do not wait and members that do', () => {
     ])
     expect(s.row()).toMatchObject({ status: 'sent' })
     s.finish(true)
-    await vi.waitFor(() => expect(s.told).toHaveLength(2))
   })
 
   it('a member kept for when the others fail keeps the group whole: everybody waits', async () => {
@@ -388,6 +261,24 @@ describe('a group of phones that do not wait and members that do', () => {
     await draining
     expect(s.world.pushes).toHaveLength(1)
     expect(s.world.chatMedia).toEqual([])
+  })
+
+  it('the member kept for when the others fail is sent to once every one of them has failed', async () => {
+    const careful = group('careful', 'anna', [
+      { targetId: ANDROID.id },
+      { targetId: IPHONE.id },
+      { targetId: 'chat-1', onlyIfUndelivered: [ANDROID.id, IPHONE.id] },
+    ])
+    const s = scene([ANDROID, IPHONE, chat('chat-1'), careful], {
+      refuseMember: (id) =>
+        id === 'chat-1' ? undefined : { success: false, error: 'unregistered' },
+    })
+    s.finish(true)
+    await s.outbox.enqueue([ring(careful.id)])
+    await s.outbox.drainOnce()
+    expect(s.world.sends).toHaveLength(1)
+    expect(s.world.chatMedia).toEqual([['image', 'gif']])
+    expect(s.row()).toMatchObject({ status: 'sent' })
   })
 })
 

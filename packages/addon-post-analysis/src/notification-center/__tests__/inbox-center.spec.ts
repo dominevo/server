@@ -141,6 +141,8 @@ async function world(options?: WorldOptions) {
   const records = makeNcRecords()
   const clock = { now: T0 }
   const outcomes = new Map<string, NcDeliverResult>()
+  /** What the send answers, when a spec decides it call by call. */
+  const answer: { current: (() => Promise<NcDeliverResult>) | null } = { current: null }
   const texts = new NcTextCatalog()
   const index = new NcDeliveryIndex(() => clock.now)
   let center: NcInboxCenter | null = null
@@ -149,6 +151,7 @@ async function world(options?: WorldOptions) {
     logger: makeSilentLogger(),
     deliver: async (entry) => {
       options?.register?.(entry, index)
+      if (answer.current !== null) return answer.current()
       return (
         outcomes.get(entry.recordId) ?? {
           ok: true,
@@ -193,7 +196,7 @@ async function world(options?: WorldOptions) {
     if (result.unchanged) throw new Error('expected entries')
     return result
   }
-  return { records, outbox, center, provider, deliver, list, clock, index, outcomes }
+  return { records, outbox, center, provider, deliver, list, clock, index, outcomes, answer }
 }
 
 describe('inbox write: who and when', () => {
@@ -229,6 +232,57 @@ describe('inbox write: who and when', () => {
     await w.deliver('ev1', GROUP, T0 + 1)
     expect((await w.list(ALICE)).entries).toEqual([])
     expect((await w.list(BOB)).entries).toHaveLength(1)
+  })
+
+  it('the members told while the others wait for the GIF are credited at once, the others when sent to', async () => {
+    const w = await world()
+    const record = {
+      renderedTitle: 'T',
+      renderedBody: 'B',
+      attachments: [
+        { kind: 'still' as const, artifactId: 'art_s' },
+        { kind: 'gif' as const, artifactId: 'art_g' },
+      ],
+      artifactIds: ['art_s', 'art_g'],
+    }
+    const phone = appTargetId(ALICE_PHONE)
+    const rest = [appTargetId(BOB_PHONE)]
+    let release: (result: NcDeliverResult) => void = () => undefined
+    const second = new Promise<NcDeliverResult>((resolve) => (release = resolve))
+    let rounds = 0
+    w.answer.current = () => {
+      rounds += 1
+      if (rounds > 1) return second
+      return Promise.resolve({
+        ok: false,
+        continues: true,
+        error: 'the others wait',
+        permanent: false,
+        retry: { members: rest, waited: rest, reached: true, clean: true },
+        told: { members: [phone], record },
+        late: second.then(() => ({ artifactIds: [], attachments: [], notMade: 'art_g' })),
+      })
+    }
+    const delivering = w.deliver('ev1', GROUP, T0 + 1)
+    await vi.waitFor(async () => expect((await w.list(ALICE)).entries).toHaveLength(1))
+    expect((await w.list(ALICE)).entries[0]).toMatchObject({
+      title: 'T',
+      media: [
+        { kind: 'still', ref: 'artifact:art_s' },
+        { kind: 'gif', ref: 'artifact:art_g' },
+      ],
+    })
+    expect((await w.list(BOB)).entries).toEqual([])
+
+    release({ ok: true, renderedTitle: 'T', renderedBody: 'B' })
+    await delivering
+    expect((await w.list(BOB)).entries).toHaveLength(1)
+    // The GIF could not be made: the entry stops naming it.
+    await vi.waitFor(async () =>
+      expect((await w.list(ALICE)).entries[0]?.media).toEqual([
+        { kind: 'still', ref: 'artifact:art_s' },
+      ]),
+    )
   })
 
   it('a dead row is never listed', async () => {

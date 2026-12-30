@@ -120,6 +120,8 @@ export interface PhoneWorldOptions {
   readonly snoozeGate?: NcDispatcherDeps['snoozeGate']
   /** What the hand-over to one member answers instead of sending; undefined = really sent. */
   readonly refuseMember?: (targetId: string) => SendResult | undefined
+  /** Runs before each hand-over to a notifier; what it throws is what the call throws. */
+  readonly beforeSend?: () => void
   /** The name of a device; every device is `Gate` when absent. */
   readonly deviceName?: NcDispatcherDeps['getDeviceName']
   readonly dispatcher?: Partial<NcDispatcherDeps>
@@ -298,6 +300,7 @@ export function makePhoneWorld(options: PhoneWorldOptions): PhoneWorld {
       (await readNcTargets(instanceSourceOverApi(api), [appKind, chatKind, groupTargetKind()]))
         .targets,
     send: async (input) => {
+      options.beforeSend?.()
       sends.push(input)
       const { attachments: _a, memberAttachments: _m, actions, ...rest } = input.notification
       const notification = {

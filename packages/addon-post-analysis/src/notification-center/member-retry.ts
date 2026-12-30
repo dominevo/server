@@ -37,7 +37,60 @@ export function memberRetryOf(
     members.every(
       (member) => unsent.has(member.targetId) || settledElsewhere(member, earlier !== undefined),
     )
-  return { members: [...unsent], reached, clean }
+  if (earlier?.waited === undefined) return { members: [...unsent], reached, clean }
+  const unreached = joinReasons(earlier.unreached, finalFailures(members, [...unsent]))
+  return {
+    members: [...unsent],
+    reached,
+    clean,
+    waited: earlier.waited,
+    ...(unreached === undefined ? {} : { unreached }),
+  }
+}
+
+/** `member: why` of the members that failed for good, `except` those that are sent to again. */
+function finalFailures(
+  members: readonly GroupMemberOutcome[],
+  except: readonly string[],
+): string | undefined {
+  const failed = members.filter(
+    (member) => member.status === 'failed' && !except.includes(member.targetId),
+  )
+  const text = describeUnreached(
+    members,
+    failed.map((member) => member.targetId),
+  )
+  return text === '' ? undefined : text
+}
+
+/** What two rounds of a send left unreached, as one text. */
+export function joinReasons(
+  first: string | undefined,
+  second: string | undefined,
+): string | undefined {
+  const both = [first, second].filter((text) => text !== undefined && text !== '')
+  return both.length === 0 ? undefined : both.join('; ')
+}
+
+/** The members of a send that got it, or may have. */
+export function toldIn(members: readonly GroupMemberOutcome[] | undefined): readonly string[] {
+  return (members ?? [])
+    .filter((member) => member.status === 'sent' || member.status === 'pending')
+    .map((member) => member.targetId)
+}
+
+/**
+ * The waiting members the group did not already leave out for a reason of its own. A member it was
+ * only told not to send to answers `already-delivered`, which says nothing of the next round.
+ */
+export function stillWaiting(
+  members: readonly GroupMemberOutcome[],
+  waiting: readonly string[],
+): readonly string[] {
+  return waiting.filter((id) => {
+    const outcome = members.find((member) => member.targetId === id)
+    return outcome?.status !== 'skipped' || outcome.reason === 'already-delivered'
+  })
 }
 
 /**
@@ -52,8 +105,12 @@ export function waitingRetryOf(
   const mine = members.filter((member) => sentTo.includes(member.targetId))
   const neverLeft = (member: GroupMemberOutcome): boolean =>
     member.status === 'failed' && member.neverLeft === true
+  const again = mine.filter(neverLeft).map((member) => member.targetId)
+  const unreached = finalFailures(mine, again)
   return {
-    members: [...waiting, ...mine.filter(neverLeft).map((member) => member.targetId)],
+    members: [...waiting, ...again],
+    waited: waiting,
+    ...(unreached === undefined ? {} : { unreached }),
     reached: mine.some((member) => member.status === 'sent' || member.status === 'pending'),
     clean: mine.every((member) => neverLeft(member) || settledElsewhere(member, false)),
   }
@@ -88,7 +145,15 @@ export function settledRetry(
   members: readonly GroupMemberOutcome[],
   earlier: NcMemberRetry,
 ): SettledRetry {
-  const text = describeUnreached(members, earlier.members)
+  // A member that waited is sent to for the first time here: the group leaving it out is its policy,
+  // as in a send of one round, not a phone that could not be reached.
+  const leftOut = (id: string): boolean =>
+    earlier.waited?.includes(id) === true &&
+    members.find((member) => member.targetId === id)?.status === 'skipped'
+  const text = describeUnreached(
+    members,
+    earlier.members.filter((id) => !leftOut(id)),
+  )
   const allSent = earlier.members.every((id) => {
     const outcome = members.find((member) => member.targetId === id)
     return (

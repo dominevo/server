@@ -171,7 +171,14 @@ import {
 import { ncGroupSubjectText } from './grouped/grouped-text.js'
 import { lockOpenedTitleKey, openedByText } from './lock-opener.js'
 import { lockPrincipalVars } from './lock-principal-vars.js'
-import { describeUnreached, memberRetryOf, settledRetry, waitingRetryOf } from './member-retry.js'
+import {
+  describeUnreached,
+  memberRetryOf,
+  settledRetry,
+  stillWaiting,
+  toldIn,
+  waitingRetryOf,
+} from './member-retry.js'
 import {
   anchorFellBack,
   mediaAnchor,
@@ -218,6 +225,7 @@ import type {
   NcOutboxEntry,
   NcOutboxOccupancySubject,
   NcOutboxPayload,
+  NcSentRecord,
 } from './outbox.js'
 import { eventMediaScopeOf, type NcEventMediaScope } from './outbox-key.js'
 import type {
@@ -389,6 +397,8 @@ export interface NcTargetRef {
   readonly memberIds?: readonly string[]
   /** A member of the group is sent to only when others were not reached: the group is never split. */
   readonly hasFallbackMembers?: true
+  /** The priority under which the group sends nothing to a member; infinite for one switched off in it. */
+  readonly memberFloors?: ReadonlyMap<string, number>
   /** What the phone does with footage still being made; absent = the message waits for it (D1334). */
   readonly lateMedia?: TargetLateMedia
   /** Set only by the audience check of one send: the members whose person may not see the subject. */
@@ -647,12 +657,27 @@ interface NcSinglePicture {
   readonly attachmentRecords: readonly NcHistoryAttachment[]
 }
 
+type NcMediaBytes = Pick<NcResolvedAttachment, 'mediaType' | 'bytes' | 'mime' | 'name'>
+
+/** The files of one message as the hub store took them; one it did not take has no id. */
+interface NcStoredAttachments {
+  readonly attachments: ReadonlyArray<NcMediaBytes & { readonly artifactId?: string }>
+  readonly artifactIds: readonly string[]
+  readonly attachmentRecords: readonly NcHistoryAttachment[]
+}
+
 /** The footage of a row that some recipient does not wait for, and who this send goes to. */
 interface NcFootagePlan {
   readonly job: NcFootageJob<NcRuleAiOutcome>
   readonly split: NcFootageSplit
   /** The recipients that said what they do meanwhile. */
   readonly phones: ReadonlyMap<string, TargetLateMedia>
+}
+
+/** When a message must have its picture, and when it must be ready to leave (D1334). */
+interface NcPushDeadline {
+  readonly pictureAt: number
+  readonly storedAt: number
 }
 
 interface NcTileStillsOptions {
@@ -936,7 +961,7 @@ export interface NcDispatcherDeps {
   ) => Promise<{ artifactId: string | null }>
   /**
    * An id for a body still being made, its readers told when to come back (D1334). Null or absent:
-   * the message waits for the body.
+   * the message leaves without naming it.
    */
   readonly reserveArtifact?: (
     mime: string,
@@ -1370,6 +1395,16 @@ const NC_GIF_GIVE_UP_AFTER_MS = NC_RECORDED_FOOTAGE_WAIT_MS + 15_000
 /** The app stops asking five minutes after its first answer: an id is never held that long. */
 const NC_GIF_PROMISE_MAX_MS = 4 * 60_000
 
+/** How long a push waits for the hub store to give its GIF an id; it is asked while the still is awaited. */
+const NC_RESERVE_WAIT_MS = 1_000
+/**
+ * The one deadline of a message that is told at once, from the start of its send (D1334): the still is
+ * read and drawn within it less {@link NC_STORE_WITHIN_MS}, then stored. A linked camera being woken
+ * moves both by as long as it is waited for (D998).
+ */
+const NC_PUSH_WITHIN_MS = 5_000
+const NC_STORE_WITHIN_MS = 1_000
+
 const NO_FOOTAGE: NcFootageResult = { attempted: false, attachments: [] }
 
 export { NC_RECORDER_BUSY_MS } from './recorded-cut-memo.js'
@@ -1710,6 +1745,7 @@ export class NcDispatcher {
       this.releaseCooldown(entry)
       return { ok: true }
     }
+    const startedAt = this.now()
     const footage = await this.planFootage(entry, target)
     // A flagged row to a notifier that is not the app also ships the debug still: in place of the
     // rule's picture for a kind that takes one, second for a kind that takes several (planning#1499).
@@ -1729,8 +1765,8 @@ export class NcDispatcher {
       debug === null || instead ? undefined : debug.row,
       pictures,
       footage ?? undefined,
+      this.pushDeadline(entry, footage, startedAt),
     )
-    const artifactIds = built.artifactIds
     // AI CONFIRM — the last gate, and the only one that runs on the finished
     // notification: it judges the image this send is about to carry.
     // A still drawn in place of the picture is for the reader: a model is always shown the clean one.
@@ -1846,7 +1882,12 @@ export class NcDispatcher {
         (footage !== null && footage.split.later.length > 0 ? footage.split.early : undefined) ??
         earlier?.members ??
         (entry.payload.audience === undefined ? undefined : target.memberIds)
-      const result = await this.deps.send({
+      // Filed whatever the notifier answers, a throw included: a phone may already hold its id.
+      const fileApart = (): Promise<NcFootageFiles> | undefined =>
+        footage === null || footage.split.waits
+          ? undefined
+          : this.fileFootage(entry, target, footage.job, built.posterArtifactId)
+      const sending = this.deps.send({
         addonId: target.addonId,
         targetId: target.id,
         notification: {
@@ -1875,13 +1916,15 @@ export class NcDispatcher {
               }),
         },
       })
-      // Filed from here on, whatever the notifier answered: a phone may already hold its id.
-      const late =
-        footage === null || footage.split.waits
-          ? undefined
-          : this.fileFootage(entry, target, footage.job, built.posterArtifactId)
-      if (footage !== null && footage.split.later.length > 0 && result.members !== undefined) {
-        const { early, later } = footage.split
+      const result = await sending.finally(() => void fileApart())
+      const late = fileApart()
+      const record = await this.sentRecord({ built, notification, verdict, footage })
+      const waiting =
+        footage === null || result.members === undefined
+          ? []
+          : stillWaiting(result.members, footage.split.later)
+      if (footage !== null && result.members !== undefined && waiting.length > 0) {
+        const { early } = footage.split
         this.deps.logger.info('notification sent to the phones that do not wait for its footage', {
           tags: { deviceId: entry.deviceId },
           meta: {
@@ -1889,7 +1932,7 @@ export class NcDispatcher {
             targetId: target.id,
             eventId: entry.recordId,
             members: early,
-            waiting: later,
+            waiting,
             eventToSentMs: this.now() - entry.payload.subject.timestamp,
           },
         })
@@ -1898,7 +1941,9 @@ export class NcDispatcher {
           continues: true,
           error: 'the other members wait for the footage',
           permanent: false,
-          retry: waitingRetryOf(result.members, early, later),
+          retry: waitingRetryOf(result.members, early, waiting),
+          told: { members: toldIn(result.members), record },
+          ...(late === undefined ? {} : { late }),
         }
       }
       // Everybody it would have reached stopped the camera: it ends like a stopped row.
@@ -1913,7 +1958,11 @@ export class NcDispatcher {
           tags: { deviceId: entry.deviceId },
           meta: { ruleId: entry.ruleId, targetId: target.id, members: retry.members, error },
         })
-        return { ok: false, error, permanent: false, retry }
+        const alsoTold =
+          entry.payload.toldMembers === undefined
+            ? {}
+            : { told: { members: toldIn(result.members), record } }
+        return { ok: false, error, permanent: false, retry, ...alsoTold }
       }
       const ended =
         earlier !== undefined && result.members !== undefined
@@ -2023,21 +2072,44 @@ export class NcDispatcher {
           ? { delivered: true }
           : {}),
         ...(ended?.unreached !== undefined ? { unreached: ended.unreached } : {}),
-        ...(verdict !== null ? { confirm: verdict } : {}),
-        // The ids THIS send actually shipped — never re-derived, so a row can
-        // only ever name an artefact its own delivery produced.
-        ...(artifactIds.length > 0 ? { artifactIds } : {}),
-        ...(built.attachmentRecords.length > 0 ? { attachments: built.attachmentRecords } : {}),
-        // Frozen on the outbox row so history reads the sentence that was
-        // sent, not one re-rendered later.
-        ...(notification.title !== undefined && notification.title.length > 0
-          ? { renderedTitle: notification.title }
-          : {}),
-        ...(notification.body.length > 0 ? { renderedBody: notification.body } : {}),
-        ...(built.liveOmitted !== undefined ? { liveOmitted: built.liveOmitted } : {}),
+        ...record,
       }
     } catch (err) {
       return { ok: false, error: String(err), permanent: false }
+    }
+  }
+
+  /**
+   * What the row keeps of a send: its words, and the ids THIS send shipped — never re-derived, so a
+   * row can only name an artefact its own delivery produced. A GIF still being made is named by the
+   * id it will have, so the history shows it as being made (D1334).
+   */
+  private async sentRecord(sent: {
+    readonly built: NcBuiltNotification
+    readonly notification: NcNotificationInput
+    readonly verdict: NcOutboxConfirmVerdict | null
+    readonly footage: NcFootagePlan | null
+  }): Promise<NcSentRecord> {
+    const { built, notification, verdict, footage } = sent
+    const promised =
+      footage === null || footage.split.waits
+        ? null
+        : await footage.job.reserved(NC_RESERVE_WAIT_MS)
+    const making: readonly string[] = promised === null ? [] : [promised.artifactId]
+    const artifactIds = [...built.artifactIds, ...making]
+    const attachments: readonly NcHistoryAttachment[] = [
+      ...built.attachmentRecords,
+      ...making.map((artifactId) => ({ kind: 'gif' as const, artifactId })),
+    ]
+    return {
+      ...(verdict !== null ? { confirm: verdict } : {}),
+      ...(artifactIds.length > 0 ? { artifactIds } : {}),
+      ...(attachments.length > 0 ? { attachments } : {}),
+      ...(notification.title !== undefined && notification.title.length > 0
+        ? { renderedTitle: notification.title }
+        : {}),
+      ...(notification.body.length > 0 ? { renderedBody: notification.body } : {}),
+      ...(built.liveOmitted !== undefined ? { liveOmitted: built.liveOmitted } : {}),
     }
   }
 
@@ -3754,6 +3826,7 @@ export class NcDispatcher {
     debugRow?: NcOutboxEntry,
     pictures?: NcRecipientPictures,
     footage?: NcFootagePlan,
+    deadline: NcPushDeadline | null = null,
   ): Promise<NcBuiltNotification> {
     // An addon's own words (planning#1504) are sent as they are: no template pass, no catalog key.
     const raise = raiseOf(authored)
@@ -3763,12 +3836,26 @@ export class NcDispatcher {
       texts
     this.warnDeprecatedVars(entry)
     this.warnCycleSummaryDropped(entry)
-    const resolved = await this.resolveAttachments(
-      entry,
-      pictures?.alarmTiles,
-      footage === undefined ? undefined : NO_FOOTAGE,
-    )
-    const pictured = await this.withArtifactUrls(entry, target, resolved.attachments)
+    const resolved = await this.byDeadline(entry, {
+      work: this.resolveAttachments(
+        entry,
+        pictures?.alarmTiles,
+        footage === undefined ? undefined : NO_FOOTAGE,
+      ),
+      until: deadline?.pictureAt,
+      what: 'its picture',
+      otherwise: () => NO_PICTURE_IN_TIME,
+    })
+    const pictured = await this.byDeadline(entry, {
+      work: this.withArtifactUrls(entry, target, resolved.attachments),
+      until: deadline?.storedAt,
+      what: 'the store of its picture',
+      otherwise: () => bytesAlone(resolved.attachments),
+    })
+    const promised =
+      footage === undefined || footage.split.waits || !asksForPending(footage)
+        ? null
+        : await footage.job.reserved(NC_RESERVE_WAIT_MS)
     const posterArtifactId = pictured.attachments.find((a) => a.mediaType === 'image')?.artifactId
     const files =
       footage?.split.waits === true
@@ -3777,7 +3864,7 @@ export class NcDispatcher {
     const resolvedMedia = {
       attachments: withFootage(pictured.attachments, [
         ...files.media,
-        ...(footage === undefined ? [] : pendingOfTarget(footage, target)),
+        ...(footage === undefined ? [] : pendingOfTarget(footage, promised, target)),
       ]),
       artifactIds: [...pictured.artifactIds, ...files.artifactIds],
       attachmentRecords: [...pictured.attachmentRecords, ...files.attachments],
@@ -3786,7 +3873,14 @@ export class NcDispatcher {
       debugRow === undefined ? null : await this.debugStillBeside(debugRow, target, resolved)
     const reviewSource = resolved.reviewSource ?? debugStill?.source
     const single =
-      pictures?.singles === undefined ? null : await this.singlePicture(pictures.singles, target)
+      pictures?.singles === undefined
+        ? null
+        : await this.byDeadline(entry, {
+            work: this.singlePicture(pictures.singles, target),
+            until: deadline?.storedAt,
+            what: 'the one picture of some members',
+            otherwise: () => null,
+          })
     const live = await this.liveGrantAttachment(entry, target)
     // The live entry follows the media: a phone's extension shows the FIRST media entry.
     const attachments: readonly NcNotificationAttachment[] = [
@@ -3804,7 +3898,7 @@ export class NcDispatcher {
         : footageMemberLists({
             split: footage.split,
             phones: footage.phones,
-            promised: footage.job.promised,
+            promised,
             files,
             lists: ownLists,
             group: attachments,
@@ -3904,9 +3998,7 @@ export class NcDispatcher {
       ...(bodyOverContent(this.texts, entry, bodyKeyFor(this.texts, entry)) === 'list'
         ? closedField(entry, title)
         : {}),
-      priority: clampPriority(
-        paramNumber(entry.payload.params, 'priority') ?? entry.payload.priority,
-      ),
+      priority: priorityOf(entry),
       ...params,
       ...frontFields(entry),
       ...(delivery !== undefined ? { delivery } : {}),
@@ -4139,25 +4231,9 @@ export class NcDispatcher {
       /** The id a phone already holds for the GIF. */
       readonly reserved?: NcArtifactReservation | null
     } = {},
-  ): Promise<{
-    readonly attachments: Array<{
-      mediaType: NcResolvedAttachment['mediaType']
-      bytes: Uint8Array<ArrayBuffer>
-      mime: string
-      name: string
-      artifactId?: string
-    }>
-    readonly artifactIds: readonly string[]
-    readonly attachmentRecords: readonly NcHistoryAttachment[]
-  }> {
+  ): Promise<NcStoredAttachments> {
     const index = this.deps.indexArtifact
-    if (index === undefined) {
-      return {
-        attachments: [...attachments],
-        artifactIds: [],
-        attachmentRecords: attachmentRecords(attachments),
-      }
-    }
+    if (index === undefined) return bytesAlone(attachments)
     const out: Array<{
       mediaType: NcResolvedAttachment['mediaType']
       bytes: Uint8Array<ArrayBuffer>
@@ -4237,45 +4313,54 @@ export class NcDispatcher {
     }
     if (target.hasFallbackMembers === true) return null
     const stopped = target.stoppedMemberIds ?? []
-    const recipients = (memberRetry?.members ?? target.memberIds ?? [target.id]).filter(
-      (id) => !stopped.includes(id),
+    const priority = priorityOf(entry)
+    const { recipients, phones } = await this.lateMediaOf(
+      (memberRetry?.members ?? target.memberIds ?? [target.id]).filter(
+        (id) =>
+          !stopped.includes(id) &&
+          priority >= (target.memberFloors?.get(id) ?? Number.NEGATIVE_INFINITY),
+      ),
+      target,
     )
-    const phones = await this.lateMediaOf(recipients, target)
     const held = this.footageJobs.get(entry.id)
     if (phones.size === 0 && held === undefined) return null
     // Only a GIF has an entry a phone can ask for again: a rule that wants more waits for all of it.
     const gifAlone = mediaGif === true && mediaClip !== true && mediaAudio !== true
-    const asksForGif = gifAlone && [...phones.values()].includes('pending')
-    if (held === undefined && !asksForGif && ![...phones.values()].includes('left-out')) return null
-    const job = held ?? (await this.startFootage(entry, target, asksForGif))
+    const doesNotWait = [...phones.values()].some(
+      (lateMedia) => lateMedia === 'left-out' || gifAlone,
+    )
+    if (held === undefined && !doesNotWait) return null
+    const job = held ?? this.startFootage(entry, target)
     const split = splitByFootage({
       recipients,
       phones,
-      promised: gifAlone && job.promised !== null,
+      gifAlone,
       isRetry: memberRetry !== undefined,
     })
     return { job, split, phones }
   }
 
-  /** What each recipient that is a phone of ours does with footage still being made. */
+  /**
+   * Who of `asked` the message can reach at all (a member that is switched off is no reason for a
+   * second round), and what each that is a phone of ours does with footage still being made.
+   */
   private async lateMediaOf(
-    recipients: readonly string[],
+    asked: readonly string[],
     target: NcTargetRef,
-  ): Promise<ReadonlyMap<string, TargetLateMedia>> {
+  ): Promise<Pick<NcFootagePlan, 'phones'> & { readonly recipients: readonly string[] }> {
     const phones = new Map<string, TargetLateMedia>()
-    for (const id of recipients) {
+    const recipients: string[] = []
+    for (const id of asked) {
       // A member that cannot be read is sent to like any other: it waits.
       const ref = id === target.id ? target : await this.resolveTarget(id).catch(() => null)
+      if (ref?.enabled === false) continue
+      recipients.push(id)
       if (ref?.lateMedia !== undefined) phones.set(id, ref.lateMedia)
     }
-    return phones
+    return { recipients, phones }
   }
 
-  private async startFootage(
-    entry: NcOutboxEntry,
-    target: NcTargetRef,
-    asksForGif: boolean,
-  ): Promise<NcFootageJob<NcRuleAiOutcome>> {
+  private startFootage(entry: NcOutboxEntry, target: NcTargetRef): NcFootageJob<NcRuleAiOutcome> {
     const rendered = this.renderFootage(entry).then(
       ({ attachments }) => attachments,
       (err: unknown) => {
@@ -4283,10 +4368,16 @@ export class NcDispatcher {
         return []
       },
     )
-    const promised = asksForGif ? await this.promiseGif(entry, target) : null
+    const startedAt = this.now()
+    const window = this.gifWindow(entry, startedAt)
     return this.footageJobs.start(entry.id, {
-      startedAt: this.now(),
-      promised,
+      startedAt,
+      now: this.now,
+      reserving:
+        entry.payload.mediaGif === true
+          ? this.promiseGif(entry, target, window)
+          : Promise.resolve(null),
+      tellUntil: window.giveUpAtMs - NC_GIF_MAKING_MS,
       rendered,
       giveUp: (reserved) => {
         this.deps.logger.info('notification GIF given up: its id answers that it is gone', {
@@ -4298,22 +4389,80 @@ export class NcDispatcher {
     })
   }
 
-  private async promiseGif(
-    entry: NcOutboxEntry,
-    target: NcTargetRef,
-  ): Promise<NcArtifactReservation | null> {
-    const reserve = this.deps.reserveArtifact
-    if (reserve === undefined) return null
-    const now = this.now()
+  /** When the GIF of the row is expected, and when nobody is making it any more. */
+  private gifWindow(entry: NcOutboxEntry, now: number): NcArtifactMaking {
     const postRollSec = entry.payload.mediaClipPostRollSec ?? NC_CLIP_POST_ROLL_DEFAULT_SEC
     const filmedAt = this.footageAnchorOf(entry).atMs + postRollSec * 1000
     const readyAtMs = Math.round(Math.max(now, filmedAt) + NC_GIF_MAKING_MS)
-    const giveUpAtMs = Math.min(readyAtMs + NC_GIF_GIVE_UP_AFTER_MS, now + NC_GIF_PROMISE_MAX_MS)
-    const meta: NcArtifactPublishMeta = {
-      ...(await this.publishMetaOf(entry, target)),
-      kind: 'event-gif',
+    return {
+      readyAtMs,
+      giveUpAtMs: Math.min(readyAtMs + NC_GIF_GIVE_UP_AFTER_MS, now + NC_GIF_PROMISE_MAX_MS),
     }
-    return reserve('image/gif', meta, { readyAtMs, giveUpAtMs }).catch(() => null)
+  }
+
+  /** Never rejects: without an id the message names no GIF, and the GIF joins the history when made. */
+  private async promiseGif(
+    entry: NcOutboxEntry,
+    target: NcTargetRef,
+    window: NcArtifactMaking,
+  ): Promise<NcArtifactReservation | null> {
+    const reserve = this.deps.reserveArtifact
+    if (reserve === undefined) return null
+    try {
+      const meta: NcArtifactPublishMeta = {
+        ...(await this.publishMetaOf(entry, target)),
+        kind: 'event-gif',
+      }
+      return await reserve('image/gif', meta, window)
+    } catch (err) {
+      this.deps.logger.info('notification GIF has no id before it is made', {
+        tags: { deviceId: entry.deviceId },
+        meta: { ruleId: entry.ruleId, eventId: entry.recordId, error: String(err) },
+      })
+      return null
+    }
+  }
+
+  /**
+   * The deadline of a message that is told at once, or null for one that waits for its footage: a
+   * device event without footage, and any message whose footage is made apart.
+   */
+  private pushDeadline(
+    entry: NcOutboxEntry,
+    footage: NcFootagePlan | null,
+    startedAt: number,
+  ): NcPushDeadline | null {
+    const { mediaGif, mediaClip, mediaAudio } = entry.payload
+    const wantsFootage = mediaGif === true || mediaClip === true || mediaAudio === true
+    const atOnce =
+      footage === null ? entry.recordKind === 'device-event' && !wantsFootage : !footage.split.waits
+    if (!atOnce) return null
+    const waking = this.stillWaitBoundMs(entry, startedAt) - NC_STILL_WAIT_MS
+    const storedAt = startedAt + NC_PUSH_WITHIN_MS + waking
+    return { pictureAt: storedAt - NC_STORE_WITHIN_MS, storedAt }
+  }
+
+  /** `work`, or `otherwise` once `until` has passed: the message does not wait for it any longer. */
+  private async byDeadline<T>(
+    entry: NcOutboxEntry,
+    ask: {
+      readonly work: Promise<T>
+      readonly until: number | undefined
+      readonly what: string
+      readonly otherwise: () => T
+    },
+  ): Promise<T> {
+    if (ask.until === undefined) return ask.work
+    try {
+      return await withinMs(ask.work, Math.max(0, ask.until - this.now()), ask.what)
+    } catch (err) {
+      if (!(err instanceof WithinMsTimeout)) throw err
+      this.deps.logger.warn('notification leaves without waiting any longer', {
+        tags: { deviceId: entry.deviceId },
+        meta: { ruleId: entry.ruleId, eventId: entry.recordId, for: ask.what },
+      })
+      return ask.otherwise()
+    }
   }
 
   /** The footage of the row, stored and named; once per row, whoever asks. Never rejects. */
@@ -4323,11 +4472,11 @@ export class NcDispatcher {
     job: NcFootageJob<NcRuleAiOutcome>,
     posterArtifactId: string | undefined,
   ): Promise<NcFootageFiles> {
-    return job.publish(async (rendered) => {
+    return job.publish(async (rendered, reserved) => {
       try {
         const filed = await this.withArtifactUrls(entry, target, rendered, {
           posterArtifactId,
-          reserved: job.promised,
+          reserved,
         })
         this.deps.deliveryIndex?.addMedia(
           entry.id,
@@ -5997,11 +6146,39 @@ function cameraPictureName(cameraId: number): string {
 
 /** The entry of the GIF still being made, for a phone that is itself the target of the row. */
 function pendingOfTarget(
-  { job, split, phones }: NcFootagePlan,
+  { split, phones }: NcFootagePlan,
+  promised: NcArtifactReservation | null,
   target: NcTargetRef,
 ): readonly NcNotificationAttachment[] {
-  if (split.waits || job.promised === null || phones.get(target.id) !== 'pending') return []
-  return split.early.includes(target.id) ? [pendingGif(job.promised)] : []
+  if (split.waits || promised === null || phones.get(target.id) !== 'pending') return []
+  return split.early.includes(target.id) ? [pendingGif(promised)] : []
+}
+
+/** Whether a phone of this send is told the id of the GIF. */
+function asksForPending({ split, phones }: NcFootagePlan): boolean {
+  return split.early.some((id) => phones.get(id) === 'pending')
+}
+
+/** The files of a message the hub store holds no copy of. */
+function bytesAlone(attachments: readonly NcMediaBytes[]): NcStoredAttachments {
+  return {
+    attachments: [...attachments],
+    artifactIds: [],
+    attachmentRecords: attachmentRecords(attachments),
+  }
+}
+
+/** What a message told at once carries when no picture came by its deadline. */
+const NO_PICTURE_IN_TIME: NcResolvedAttachments = {
+  attachments: [],
+  grouped: null,
+  cameraPictures: 0,
+  stillWaited: true,
+}
+
+/** The priority a row is sent with: the rule's own parameter wins. */
+function priorityOf(entry: NcOutboxEntry): number {
+  return clampPriority(paramNumber(entry.payload.params, 'priority') ?? entry.payload.priority)
 }
 
 /** The lists of the members that take one picture: theirs, then all the group carries but pictures. */

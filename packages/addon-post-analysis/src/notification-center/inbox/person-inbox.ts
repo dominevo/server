@@ -47,6 +47,8 @@ export interface InboxDelivery {
   readonly body: string
   readonly kind: NcHistoryRecordKind
   readonly media: readonly NcOwnHistoryMedia[]
+  /** The reference of a file this delivery named and that could not be made: it leaves the row. */
+  readonly withdrawn?: string
   /** The outbox id (or post id) this delivery came from. */
   readonly source: string
   readonly groupId?: string
@@ -182,7 +184,9 @@ export class NcPersonInbox {
         await this.putTrackPointer(fresh)
         return 'written'
       }
-      const media = unionBy(existing.media, delivery.media, (m) => m.ref)
+      const media = unionBy(existing.media, delivery.media, (m) => m.ref).filter(
+        (m) => m.ref !== delivery.withdrawn,
+      )
       const sources = unionBy(existing.sources, [delivery.source], (s) => s)
       const allRefs = unionBy(existing.refs ?? [], refs, (r) => r)
       const keepsGroup = existing.groupId !== undefined || delivery.groupId === undefined

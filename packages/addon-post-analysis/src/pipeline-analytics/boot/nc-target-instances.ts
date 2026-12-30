@@ -11,6 +11,7 @@
 import {
   DOMINEVO_APP_TARGET_KIND,
   deliverableFields,
+  type GroupMember,
   groupMembersOf,
   type InstanceSource,
   instancesOfCap,
@@ -57,6 +58,16 @@ function withGroupUnlock(targets: readonly NcTargetRef[]): readonly NcTargetRef[
   })
 }
 
+/** See {@link NcTargetRef.memberFloors}. */
+function memberFloorsOf(members: readonly GroupMember[]): Pick<NcTargetRef, 'memberFloors'> {
+  const floors = new Map<string, number>()
+  for (const { targetId, enabled, minPriority } of members) {
+    if (enabled === false) floors.set(targetId, Number.POSITIVE_INFINITY)
+    else if (minPriority !== undefined) floors.set(targetId, minPriority)
+  }
+  return floors.size === 0 ? {} : { memberFloors: floors }
+}
+
 /** Every readable target as the dispatcher sees it, with the budgets its KIND declares. */
 export async function readNcTargets(
   source: InstanceSource,
@@ -95,7 +106,9 @@ export async function readNcTargets(
       ...(kindDiscardsUnlock(declared) ? { discardsUnlock: true as const } : {}),
       ...attachmentRoomOf(declared),
       // A group's members, so a live view is minted per member (planning#1259).
-      ...(members === null ? {} : { memberIds: members.map((m) => m.targetId) }),
+      ...(members === null
+        ? {}
+        : { memberIds: members.map((m) => m.targetId), ...memberFloorsOf(members) }),
       ...(members?.some((m) => m.onlyIfUndelivered !== undefined) === true
         ? { hasFallbackMembers: true as const }
         : {}),
