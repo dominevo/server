@@ -2,12 +2,13 @@
 import type { StreamCommand } from '../connection'
 import type { LiveSink, PictureFeed, PicturePart } from '../sink'
 import type { NextFrame } from './finger-pace'
-import type { TimelineNews, ViewStart } from './timeline-news'
+import type { CameraStart, TimelineNews } from './timeline-news'
 
 /** The stream of the view, as far as its timeline needs it. */
 export interface TimelineStream {
   /** The hub answered its `open`. */
   readonly isOpened: boolean
+  /** In a recording or a clip: it takes another position before it is open. */
   readonly startsRecorded: boolean
   readonly feed: Pick<PictureFeed, 'part'>
   send(command: StreamCommand): void
@@ -23,7 +24,7 @@ export interface ArrivedPicture {
 }
 
 export interface ViewTimelineInput {
-  readonly start: ViewStart
+  readonly start: CameraStart
   readonly sink: () => Pick<LiveSink, 'plays' | 'recordingEnds' | 'bufferMs'> | null
   /** Whether the hub serves recordings. `null`: not known yet. */
   readonly isServed: () => boolean | null

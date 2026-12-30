@@ -41,6 +41,15 @@ export class HubQuestions {
     this.isFloorOpen = false
   }
 
+  /**
+   * The newest one was refused. What the hub does of the commands before it is not wanted either,
+   * but for the one it still looks for.
+   */
+  isRefused(waiting: Awaited | null): void {
+    this.isNew(waiting)
+    if (waiting !== null) this.floor = waiting.cmd ?? 0
+  }
+
   /** Another stream, or none: only what it begins with is waited for. */
   isNew(awaited: Awaited | null): void {
     this.isFloorOpen = false

@@ -1,9 +1,16 @@
 /** What a view of recordings is asked, and what it says. */
+import type { ClipAsked } from './clip-news'
 
-/** Where a view starts. One that starts in a recording never touches the live camera. */
-export type ViewStart =
+/** What the hub has of the camera itself. */
+export type CameraStart =
   | { readonly kind: 'live' }
   | { readonly kind: 'recorded'; readonly atMs: number }
+
+/**
+ * Where a view starts. One that starts in a recording or a clip never opens the live camera; the
+ * provider of a clip may have to wake the one that keeps it.
+ */
+export type ViewStart = CameraStart | ({ readonly kind: 'clip' } & ClipAsked)
 
 /** How the finger was read, and its speed in CSS px/s: for the log of the hub. */
 export interface ScrubHint {

@@ -3,8 +3,8 @@
  * one: only the last is answered, a `pause` by its `state`. The view waits for none of the others.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { LiveSession } from '../live-session'
 import { HubModel } from './hub-model'
+import { does, faultsOfPace, GAPS_MS, ORDERS, wantedAfter } from './overtaking'
 import { NOON, recordedRig, recordedView } from './recorded-rig'
 import { Person } from './timeline-pairs'
 import { flush } from './view-rig'
@@ -12,47 +12,12 @@ import { flush } from './view-rig'
 const HOUR = 3_600_000
 /** Long enough that nothing sent meanwhile finds a picture there. */
 const READ_MS = 300
-const GAPS_MS = [0, 20, 90]
-const NAMES = ['seek', 'setRate', 'resume', 'pause'] as const
-type Name = (typeof NAMES)[number]
-
-const RATES = [2, 1.5, 4]
 const placeOf = (at: number): number => NOON + (at + 1) * 60_000
-
-const DOES: Readonly<Record<Name, (session: LiveSession, at: number) => void>> = {
-  seek: ({ timeline }, at) => timeline.seek(placeOf(at)),
-  setRate: ({ timeline }, at) => timeline.setRate(RATES[at] ?? 1),
-  resume: ({ timeline }) => timeline.resume(),
-  pause: ({ timeline }) => timeline.pause(),
-}
-
-const ORDERS: readonly (readonly Name[])[] = NAMES.flatMap((first) =>
-  NAMES.flatMap((second) => [
-    [first, second],
-    ...NAMES.map((third): readonly Name[] => [first, second, third]),
-  ]),
-)
-
-interface Wanted {
-  readonly isPaused: boolean
-  readonly rate: number
-  readonly fromMs: number
-}
-
-function wantedAfter(isPausedFirst: boolean, commands: readonly Name[]): Wanted {
-  let wanted: Wanted = { isPaused: isPausedFirst, rate: 1, fromMs: NOON }
-  for (const [at, command] of commands.entries()) {
-    if (command === 'seek') wanted = { ...wanted, isPaused: false, fromMs: placeOf(at) }
-    else if (command === 'setRate') wanted = { ...wanted, rate: RATES[at] ?? 1 }
-    else wanted = { ...wanted, isPaused: command === 'pause' }
-  }
-  return wanted
-}
 
 async function faultsOf(
   answersPosition: boolean,
   isPaused: boolean,
-  commands: readonly Name[],
+  commands: (typeof ORDERS)[number],
   gapMs: number,
 ): Promise<readonly string[]> {
   const times = { readMs: READ_MS, aheadMs: 600 }
@@ -72,19 +37,15 @@ async function faultsOf(
   person.begins()
   for (const [at, command] of commands.entries()) {
     if (at > 0) await person.screen.run(gapMs)
-    DOES[command](view.session, at)
+    does(view.session.timeline, command, at, placeOf)
   }
   await person.screen.run(2_500)
   const wanted = wantedAfter(isPaused, commands)
   const faults = [...person.faults(wanted.isPaused ? 'paused' : 'playing', [])]
   const before = view.shown() ?? 0
   await person.screen.run(1_000)
-  const played = (view.shown() ?? 0) - before
-  const isAsFast = Math.abs(played - (wanted.isPaused ? 0 : wanted.rate * 1_000)) <= 200
-  if (!isAsFast) faults.push(`${String(played)} ms in a second, not at ${String(wanted.rate)}x`)
-  if (before < wanted.fromMs || before > wanted.fromMs + 20_000) {
-    faults.push(`shows ${String(before - wanted.fromMs)} ms from where it was sent`)
-  }
+  const from = wanted.placeAt === null ? NOON : placeOf(wanted.placeAt)
+  faults.push(...faultsOfPace(wanted, from, before, view.shown() ?? 0))
   view.session.close()
   vi.clearAllTimers()
   const said = `${isPaused ? 'paused' : 'playing'}, ${commands.join(' + ')}, ${String(gapMs)} ms`

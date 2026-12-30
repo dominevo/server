@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A choice drawn as cards shows the icon of each option
 - Recordings in the live player: pausing right after jumping to another moment always shows the picture of that moment, instead of possibly loading without end
+- The live player plays the clips a camera or a home hub keeps: it says while it opens, how long the clip is and where it stands, and never wakes a battery camera again by itself
 
 ## [0.1.139] - 2026-12-30
 

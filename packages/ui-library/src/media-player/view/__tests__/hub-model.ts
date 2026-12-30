@@ -97,9 +97,16 @@ class StreamModel {
     private readonly hub: HubModel,
     private readonly socket: FakeSocket,
     private readonly open: Open,
+    /** Of a clip that is one file: the same timeline over it. Else its first picture opens the stream. */
+    private readonly fileOpened: (() => void) | null = null,
   ) {
     this.pictures = new RecordedStream(socket, open.stream)
     this.profile = open.profile
+    if (fileOpened !== null) {
+      this.wantsRecorded = true
+      this.saidState = 'loading'
+      return
+    }
     if (open.start.kind === 'recorded') {
       this.wantsRecorded = true
       this.saidState = 'loading'
@@ -148,6 +155,11 @@ class StreamModel {
         return this.paces(message)
       default:
     }
+  }
+
+  /** A clip that is one file begins, once it was read. */
+  beginsAt(atMs: number, cmd: number | undefined): void {
+    this.play('open', atMs, cmd)
   }
 
   // ── Live ──────────────────────────────────────────────────────────────────
@@ -219,8 +231,14 @@ class StreamModel {
       this.reading = null
       attempt.isDone = true
       if (!this.hub.reads) return this.fails(attempt)
+      if (this.fileOpened !== null && atMs > this.hub.lastMs) {
+        this.shows(this.hub.lastMs, attempt.cmd, this.rateNow === 0)
+        return this.ends()
+      }
       if (!this.hub.hasFootage(atMs)) return this.isInGap(atMs, attempt)
-      this.lands(atMs, attempt.cmd)
+      // The picture that is shown at that moment.
+      const isFile = this.fileOpened !== null
+      this.lands(isFile ? Math.floor(atMs / PICTURE_MS) * PICTURE_MS : atMs, attempt.cmd)
     }, this.hub.readMs)
   }
 
@@ -233,7 +251,7 @@ class StreamModel {
     const { steps } = this
     this.steps = []
     for (const step of steps) this.stepsOnce(step)
-    if (this.shownProfile !== this.wanted) {
+    if (this.fileOpened === null && this.shownProfile !== this.wanted) {
       this.climbing = setTimeout(() => this.shiftsTo(this.wanted, null), CLIMB_AFTER_MS)
     }
   }
@@ -241,10 +259,13 @@ class StreamModel {
   private shows(atMs: number, cmd: number | undefined, isStill: boolean): void {
     this.stopsLive()
     this.positionMs = atMs
-    if (!this.isOpened) accepts(this.open, this.socket, { recorded: true, served: 'low' })
+    if (this.fileOpened !== null) this.fileOpened()
+    else if (!this.isOpened) accepts(this.open, this.socket, { recorded: true, served: 'low' })
     this.isOpened = true
     const rate = this.rateNow === 0 ? this.speed : this.rateNow
-    this.pictures.plays(atMs, { isStill, follow: 0, rate, ...numbered(cmd) })
+    const source = this.fileOpened === null ? 'recorded' : 'clip'
+    const burst = Math.min(3, Math.floor(atMs / PICTURE_MS))
+    this.pictures.plays(atMs, { source, isStill, burst, follow: 0, rate, ...numbered(cmd) })
   }
 
   private goesOn(fromMs: number): void {
@@ -263,7 +284,11 @@ class StreamModel {
   private ends(): void {
     this.halts()
     const { stream } = this.open
-    this.pictures.say({ t: 'ended', stream, reason: 'recording-end', fallback: false })
+    this.pictures.say({ t: 'ended', stream, reason: this.endWord, fallback: false })
+  }
+
+  private get endWord(): 'recording-end' | 'clip-end' {
+    return this.fileOpened === null ? 'recording-end' : 'clip-end'
   }
 
   private isInGap(atMs: number, { cmd }: Attempt): void {
@@ -500,6 +525,13 @@ class StreamModel {
   }
 }
 
+export interface FileModel {
+  open(atMs: number, cmd: number | undefined): void
+  cannot(command: Command): boolean
+  hears(command: Command): void
+  close(): void
+}
+
 /** The hub at the other end of the page. */
 export class HubModel {
   /** The recorder answers. */
@@ -530,6 +562,21 @@ export class HubModel {
 
   hasFootage(atMs: number): boolean {
     return atMs >= this.fromMs && atMs < this.toMs
+  }
+
+  get lastMs(): number {
+    return this.toMs - PICTURE_MS
+  }
+
+  /** A clip that its provider gives as one file: anywhere, both ways, also after the end. */
+  fileOf(open: Open, socket: FakeSocket, opened: () => void): FileModel {
+    const stream = new StreamModel(this, socket, open, opened)
+    return {
+      open: (atMs, cmd) => stream.beginsAt(atMs, cmd),
+      cannot: () => false,
+      hears: (command) => stream.hears(command),
+      close: () => stream.close(),
+    }
   }
 
   readonly opens = (open: Open, socket: FakeSocket): void => {

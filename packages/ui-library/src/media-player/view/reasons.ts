@@ -76,7 +76,7 @@ export function verdictOf(reason: MediaRefusalWord): Verdict {
  * The person may not see this camera: nothing of it may stay on the screen. The hub says `not-found` for
  * one out of their reach, as for one that is gone or that it does not know yet.
  */
-export const isDenied = (reason: MediaRefusalWord): boolean =>
+export const isDenied = (reason: string): boolean =>
   reason === 'not-found' || reason === 'scope' || reason === 'revoked'
 
 function failureOfRefusal({ reason, retryAfterS }: Refusal): Failure {

@@ -1,4 +1,14 @@
 export { type ClimbReport, measureLink } from './climb'
+export type {
+  ClipAsked,
+  ClipCommands,
+  ClipEnd,
+  ClipInfo,
+  ClipNews,
+  ClipOver,
+  ClipState,
+  OnClip,
+} from './clip-news'
 export type { FailureReason, HandOverReason, MissingFunction, SystemLimit } from './reasons'
 export { LiveSession } from './live-session'
 export type { LiveSessionEvents, LiveViewState, OpeningReport } from './session-types'

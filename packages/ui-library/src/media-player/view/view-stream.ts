@@ -9,6 +9,7 @@ import {
   type MediaHeader,
   type MediaQuality,
   type MediaRefusalWord,
+  type MediaStart,
   type MediaViewSize,
   decodeAudioConfig,
   decodeVideoConfig,
@@ -34,6 +35,8 @@ const SOUND_RATE = 1
 export const PICTURE_MAX_MS = 5_000
 /** From the moment the hub said why it takes long; the hub gives up first. */
 export const WAITING_MAX_MS = 32_000
+/** A clip: its camera may have to wake up and look for the file. The hub gives up after 45 s. */
+export const CLIP_WAITING_MAX_MS = 50_000
 /** The hub names one string at a time. */
 const CODEC_QUESTIONS_MAX = 8
 
@@ -75,6 +78,8 @@ export interface ViewStreamEvents {
   talk(word: TalkWord): void
   shown(): void
   attached(cost: AttachCost): void
+  /** Of a clip: the first time after `opened`, and each time the hub knows more. */
+  clipInfo?(info: ClipInfoSaid): void
   failed(failure: StreamFailure): void
 }
 
@@ -162,7 +167,7 @@ export class ViewStream implements TimelineStream, TalkStream {
   }
 
   get startsRecorded(): boolean {
-    return this.start.kind === 'recorded'
+    return this.start.kind !== 'live'
   }
 
   open(): void {
@@ -185,11 +190,7 @@ export class ViewStream implements TimelineStream, TalkStream {
       })
     }
     this.wait(this.openingMaxMs, 'no answer')
-    const from = this.start
-    const start =
-      from.kind === 'live'
-        ? ({ kind: 'live', intent } as const)
-        : ({ kind: 'recorded', atMs: from.atMs } as const)
+    const start = wireStart(this.start, intent)
     const { accept } = answers
     const { view } = this
     this.isSoundAsked = this.input.sound.isAsked
@@ -224,7 +225,7 @@ export class ViewStream implements TimelineStream, TalkStream {
     }
     if (this.isOpened && !this.input.timeline.isWaiting) this.stopWaiting()
     // A picture of another place comes, and may take longer than the one of the opening.
-    else if (!this.isShown && isPosition(command)) this.wait(WAITING_MAX_MS, 'no picture')
+    else if (!this.isShown && isPosition(command)) this.wait(this.waitingMaxMs, 'no picture')
     this.handle?.send(command)
   }
 
@@ -296,7 +297,7 @@ export class ViewStream implements TimelineStream, TalkStream {
         if (state === 'loading') return
         this.waitingFor = isWaiting ? state : null
         if (!isWaiting) return
-        if (!this.isShown) this.wait(WAITING_MAX_MS, state)
+        if (!this.isShown) this.wait(this.waitingMaxMs, state)
         return events.waiting(state)
       }
       case 'run':
@@ -307,6 +308,8 @@ export class ViewStream implements TimelineStream, TalkStream {
       case 'audio':
         this.hears(heardOf(this.soundWord, message))
         return this.fitsSound()
+      case 'clipInfo':
+        return events.clipInfo?.(message)
       case 'attach':
         return events.attached(message)
       case 'refused':
@@ -324,7 +327,11 @@ export class ViewStream implements TimelineStream, TalkStream {
   }
 
   private get openingMaxMs(): number {
-    return this.startsRecorded ? WAITING_MAX_MS : PICTURE_MAX_MS
+    return this.startsRecorded ? this.waitingMaxMs : PICTURE_MAX_MS
+  }
+
+  private get waitingMaxMs(): number {
+    return this.start.kind === 'clip' ? CLIP_WAITING_MAX_MS : WAITING_MAX_MS
   }
 
   private begins(message: RunMessage): void {
@@ -380,7 +387,11 @@ export class ViewStream implements TimelineStream, TalkStream {
     }
     if (reason === 'codec-unasked' && codec !== undefined && this.questions < CODEC_QUESTIONS_MAX) {
       this.questions += 1
-      this.input.answers.ask(codec)
+      const canPlay = this.input.answers.ask(codec)
+      if (this.start.kind === 'clip' && !this.mayAskForClip(codec, canPlay)) {
+        const refusal = { reason: 'codec-unsupported', codec, retryAfterS: null } as const
+        return this.fail({ kind: 'refused', refusal })
+      }
       this.handle?.close()
       // The person may have gone on to another position while the hub looked at this one.
       this.input.timeline.opensAgain(this)
@@ -390,6 +401,13 @@ export class ViewStream implements TimelineStream, TalkStream {
       kind: 'refused',
       refusal: { reason, codec: codec ?? null, retryAfterS: retryAfterS ?? null },
     })
+  }
+
+  /** Each `open` of a clip goes to its camera: only for a new answer that lets it play. */
+  private mayAskForClip(codec: string, canPlay: boolean): boolean {
+    if (!canPlay || this.answered.has(codec)) return false
+    this.answered.add(codec)
+    return true
   }
 
   private media(header: MediaHeader, payload: Uint8Array): void {
@@ -457,6 +475,21 @@ type ServedMessage = Extract<HubMessage, { t: 'opened' | 'profile' }>
 type RefusedMessage = Extract<HubMessage, { t: 'refused' }>
 type RunMessage = Extract<HubMessage, { t: 'run' }>
 type CameraFacts = Pick<OpenedPicture, 'profiles' | 'recorded'>
+
+type ClipInfoSaid = Extract<HubMessage, { t: 'clipInfo' }>
+
+function wireStart(start: ViewStart, intent: ViewStreamInput['intent']): MediaStart {
+  switch (start.kind) {
+    case 'live':
+      return { kind: 'live', intent }
+    case 'recorded':
+      return { kind: 'recorded', atMs: start.atMs }
+    case 'clip': {
+      const { clipId, provider, offsetMs = 0 } = start
+      return { kind: 'clip', clipId, provider, offsetMs }
+    }
+  }
+}
 
 const POSITIONS: ReadonlySet<StreamCommand['t']> = new Set([
   'seek',

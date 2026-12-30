@@ -1,11 +1,11 @@
 /** What the timeline of a view remembers of the hub, of a finger and of its own questions. */
 import type { PicturePart } from '../sink'
-import type { ScrubHint, TimelineState, ViewStart } from './timeline-news'
+import type { CameraStart, ScrubHint, TimelineState } from './timeline-news'
 
 /** The pictures that are taken. */
 export interface Run {
   readonly part: PicturePart
-  readonly source: ViewStart['kind']
+  readonly source: CameraStart['kind']
   readonly cmd: number | undefined
   /** It is what was asked for, and nothing the hub did by itself. */
   readonly isAnswer: boolean
@@ -51,8 +51,8 @@ export interface Finger {
 }
 
 export interface ViewFacts {
-  readonly wants: ViewStart['kind']
-  readonly hubShows: ViewStart['kind']
+  readonly wants: CameraStart['kind']
+  readonly hubShows: CameraStart['kind']
   readonly drag: Drag | null
   readonly awaited: Awaited | null
   /** A recorded picture is on the screen. */

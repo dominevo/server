@@ -1,0 +1,98 @@
+/** What a view is asked of a clip that a provider keeps, and what it says of one. */
+import type { HubMessage, MediaRefusalWord } from '@dominevo/types/media-protocol'
+import type { LinkFailure } from '../connection'
+import type { ScrubHint } from './timeline-news'
+
+/** A clip on the camera itself, or on another home hub. One of `analytics` is a recording. */
+export interface ClipAsked {
+  readonly clipId: string
+  /** The addon that keeps it. */
+  readonly provider: string
+  /** Whose clip it is. Default: the camera of the view. */
+  readonly camera?: number
+  /** Where it begins, in ms from its first picture. Default: 0. */
+  readonly offsetMs?: number
+}
+
+/**
+ * Positions are ms from the first picture of the clip, never epoch ms. All but `open` are of the clip
+ * that is shown, also before it is open; without one they are refused with `no-clip`. None throws.
+ */
+export interface ClipCommands {
+  /**
+   * From anywhere, also from the same clip. It may wake a camera that sleeps, so nothing else ever
+   * opens one: call it for a press.
+   */
+  open(clip: ClipAsked): void
+  /** It always plays, also after a pause. */
+  seek(offsetMs: number): void
+  scrubStart(dragId?: string): void
+  scrubTo(offsetMs: number, hint?: ScrubHint): void
+  scrubCommit(offsetMs: number, dragId?: string): void
+  setRate(rate: number): void
+  pause(): void
+  resume(): void
+  step(dir: 1 | -1, stepId?: string): void
+}
+
+/**
+ * `opening`: no picture of it was here yet, which may take 45 s. `loading`: another position is waited
+ * for. `ended`: its last picture stands, and the clip is still open.
+ */
+export type ClipState = 'opening' | 'loading' | 'playing' | 'paused' | 'ended'
+
+/** `durationMs` is `null` until it is known. `incomplete`: the file did not arrive whole. */
+export type ClipInfo = Pick<
+  Extract<HubMessage, { t: 'clipInfo' }>,
+  'durationMs' | 'audio' | 'audioReason' | 'incomplete'
+>
+
+/** Why a clip is over. Any other word is the refusal of the hub. */
+export type ClipEnd =
+  /** The page went on to something else. */
+  | 'left'
+  /** Of `analytics`: play it with `timeline`. */
+  | 'is-a-recording'
+  /** The view was opened without a person: `isAsked` is `false`. */
+  | 'not-asked'
+  /** The page was away before the hub was asked. */
+  | 'page-hidden'
+  | LinkFailure
+  | 'connection-lost'
+  /** Nothing came for longer than the hub itself waits. */
+  | 'no-picture'
+  | 'source-lost'
+  | 'failed'
+  /** It should have played, and stood. */
+  | 'frozen'
+  | 'buffer-error'
+  | MediaRefusalWord
+
+export interface ClipOver {
+  readonly reason: ClipEnd
+  /** For the log. */
+  readonly detail: string | null
+  /** Where it stood, or was sent to: what a page opens it again with. */
+  readonly offsetMs: number
+  /** Another `open` would end the same. */
+  readonly isFinal: boolean
+}
+
+export type ClipNews =
+  /** Once per change. */
+  | { readonly kind: 'state'; readonly state: ClipState }
+  | ({ readonly kind: 'info' } & ClipInfo)
+  /** Of the picture on the screen: four a second while it plays, else each one. */
+  | { readonly kind: 'position'; readonly offsetMs: number }
+  /** The first picture of this drag is on the screen. */
+  | { readonly kind: 'scrub-drawn'; readonly dragId: string | null }
+  | { readonly kind: 'step'; readonly stepId: string | null; readonly isDrawn: boolean }
+  /**
+   * One command was not done, and the clip goes on as before. `command-unsupported`: not with this
+   * clip, or not to this place. The hub does not say beforehand what a clip can do.
+   */
+  | { readonly kind: 'refused'; readonly command: string; readonly reason: string }
+  /** The last word of a clip, once. Its last picture stays, unless the right to see it is gone. */
+  | ({ readonly kind: 'over' } & ClipOver)
+
+export type OnClip = (news: ClipNews) => void

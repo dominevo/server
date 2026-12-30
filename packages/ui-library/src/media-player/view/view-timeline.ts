@@ -15,7 +15,13 @@ import { StepsAsked } from './steps-asked'
 import { type AskedPosition, gestureOf, isServedSpeed, positionOf, returnTo } from './timeline-asks'
 import { BAD, TimelineGate, UNSUPPORTED } from './timeline-gate'
 import type { ArrivedPicture, TimelineStream, ViewTimelineInput } from './timeline-input'
-import type { ScrubHint, TimelineCommands, TimelineState, ViewStart } from './timeline-news'
+import type {
+  CameraStart,
+  ScrubHint,
+  TimelineCommands,
+  TimelineState,
+  ViewStart,
+} from './timeline-news'
 import {
   type Drag,
   type Finger,
@@ -35,16 +41,19 @@ export const RECORDING_FROZEN_MS = 15_000
 const OF_A_RECORDING: ReadonlySet<string> = new Set(['seek', 'scrubCommit', 'resume', 'setRate'])
 
 export class ViewTimeline implements TimelineCommands {
-  private wants: ViewStart['kind']
+  private wants: CameraStart['kind']
   /** Where the view is, or was sent to. */
-  private atMs: number
-  private isPaused = false
-  private rate = 1
+  protected atMs: number
+  /** The hub does a speed and a `resume` at once, where it is: the position goes before them. */
+  protected readonly isPlaceFirst: boolean = false
+  protected readonly frozenMs: number = RECORDING_FROZEN_MS
+  protected isPaused = false
+  protected rate = 1
   /** Of the pictures that come. */
-  private servedRate = 1
-  private drag: Drag | null = null
-  private stream: TimelineStream | null = null
-  private readonly questions = new HubQuestions()
+  protected servedRate = 1
+  protected drag: Drag | null = null
+  protected stream: TimelineStream | null = null
+  protected readonly questions: HubQuestions = new HubQuestions()
   private left: LeftRecording | null = null
   private isHubLooking = false
   /** It said so since `goLive`: the recording is over there. */
@@ -52,31 +61,31 @@ export class ViewTimeline implements TimelineCommands {
   /** Else it is live again because the hub refused to leave. */
   private isGoLiveSent = false
   /** What the hub shows, also when it is not wanted here. */
-  private hubShows: ViewStart['kind']
+  protected hubShows: CameraStart['kind']
   private run: Run | null = null
   /** The hub sends pictures of a recording that are not taken. */
-  private isMissingRun = false
-  private readonly expected: ExpectedPictures
+  protected isMissingRun = false
+  protected readonly expected: ExpectedPictures
   /** The moment of the recorded picture on the screen. `null`: there is none. */
-  private shownMs: number | null = null
+  protected shownMs: number | null = null
   /** The hub is further than the picture on the screen: what it sent since the pause is not shown. */
-  private isAhead = false
+  protected isAhead = false
   /** After a gap or a refusal the hub stands, without a pause. */
-  private isStopped = false
+  protected isStopped = false
   private isStarving = false
-  private hasEnded = false
+  protected hasEnded = false
   private endTimer: ReturnType<typeof setTimeout> | null = null
   private isStrayFingerSaid = false
   /** No stream is tried any more, until a person asks. */
   private isGivenUp = false
-  private readonly voice: TimelineVoice
+  protected readonly voice: TimelineVoice
   private readonly gate: TimelineGate
-  private readonly steps: StepsAsked
+  protected readonly steps: StepsAsked
   private readonly pace: HubPace
-  private readonly finger: FingerPace<Finger>
+  protected readonly finger: FingerPace<Finger>
   private isOver = false
 
-  constructor(private readonly input: ViewTimelineInput) {
+  constructor(protected readonly input: ViewTimelineInput) {
     const { start } = input
     this.wants = start.kind
     this.hubShows = start.kind
@@ -178,9 +187,10 @@ export class ViewTimeline implements TimelineCommands {
     if (!isServedSpeed(rate)) return this.voice.refuse('setRate', rate < 0 ? UNSUPPORTED : BAD)
     if (rate === this.rate) return
     this.rate = rate
-    this.sendRate()
+    if (!this.isPlaceFirst) this.sendRate()
     const isMoving = this.state === 'playing' && this.shownMs !== null
     if (isMoving && this.stream?.isOpened === true) this.goesOnFromHere()
+    this.sendRate()
   }
 
   pause(): void {
@@ -270,7 +280,7 @@ export class ViewTimeline implements TimelineCommands {
     this.stream = stream
     this.run = null
     this.isMissingRun = false
-    this.hubShows = kind
+    this.hubShows = kind === 'live' ? 'live' : 'recorded'
     this.isHubLooking = false
     this.pace.isNew()
     this.hasEnded = false
@@ -514,13 +524,13 @@ export class ViewTimeline implements TimelineCommands {
     if (this.wants !== 'recorded' || (this.voice.state !== 'playing' && !this.isStarving)) return
     this.isStarving = true
     this.say()
-    if (forMs >= RECORDING_FROZEN_MS) this.input.isFrozen()
+    if (forMs >= this.frozenMs) this.input.isFrozen()
   }
 
   // ── The way there ─────────────────────────────────────────────────────────
 
   /** @param command as the person asked it, for what is told of it. */
-  private goesTo(t: AskedPosition, atMs: number, command: string, dragId?: string): void {
+  protected goesTo(t: AskedPosition, atMs: number, command: string, dragId?: string): void {
     this.leavesLive()
     this.overtakes()
     this.drag = null
@@ -529,7 +539,7 @@ export class ViewTimeline implements TimelineCommands {
     // What was shown of a recording stands until then; a live picture goes on.
     this.input.sink()?.plays(false)
     // A hub that shows live pictures takes that only after the position.
-    if (this.hubShows === 'recorded') this.fitsPause()
+    if (this.hubShows === 'recorded' && !this.isPlaceFirst) this.fitsPause()
     const cmd = this.questions.asks(command)
     const id = t === 'scrubCommit' && dragId !== undefined ? { dragId } : {}
     const { stream } = this
@@ -580,7 +590,7 @@ export class ViewTimeline implements TimelineCommands {
   }
 
   /** The hub stands where the view does, and goes on where it does. */
-  private fitsPause(): void {
+  protected fitsPause(): void {
     if (this.stream?.isOpened === true) this.pace.fitsPause(this.isPaused)
   }
 
@@ -650,7 +660,7 @@ export class ViewTimeline implements TimelineCommands {
     return this.run?.source === 'live' && this.run.hasBegun
   }
 
-  private get awaited(): Awaited | null {
+  protected get awaited(): Awaited | null {
     return this.questions.awaited
   }
 
@@ -728,7 +738,7 @@ export class ViewTimeline implements TimelineCommands {
     else this.input.sink()?.plays(isMoving)
   }
 
-  private isAtEnd(): void {
+  protected isAtEnd(): void {
     this.stopWaitingForEnd()
     this.questions.awaited = null
     this.hasEnded = true
@@ -764,7 +774,7 @@ export class ViewTimeline implements TimelineCommands {
   // ── What is told ──────────────────────────────────────────────────────────
 
   /** The picture on the screen, as the hub finds it again, or where the view was sent. */
-  private get position(): number {
+  protected get position(): number {
     return this.atMs === this.shownMs ? returnTo(this.atMs, this.servedRate) : this.atMs
   }
 
@@ -778,7 +788,7 @@ export class ViewTimeline implements TimelineCommands {
     })
   }
 
-  private say(): void {
+  protected say(): void {
     this.voice.isIn(this.state)
   }
 }

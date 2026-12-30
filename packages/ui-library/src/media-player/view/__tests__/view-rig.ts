@@ -141,6 +141,7 @@ export function rig(options: RigOptions = {}): Rig {
     climbed: vi.fn<LiveSessionEvents['climbed']>(),
     sound: vi.fn<LiveSessionEvents['sound']>(),
     timeline: vi.fn<LiveSessionEvents['timeline']>(),
+    clip: vi.fn<LiveSessionEvents['clip']>(),
     talk: vi.fn<LiveSessionEvents['talk']>(),
     trouble: vi.fn<LiveSessionEvents['trouble']>(),
     blanked: vi.fn<LiveSessionEvents['blanked']>(),

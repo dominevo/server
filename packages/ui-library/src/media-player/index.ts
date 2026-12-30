@@ -12,6 +12,11 @@
  * the other on the same stream. `onTimeline` tells what is shown. A hub that can has the feature
  * `recorded` in its `HubWord`, and a camera with recordings says so in `OpenedPicture.recorded`.
  *
+ * A clip that a provider keeps, on the camera or on another home hub, has an axis of its own. A view starts
+ * in one with `start`, or goes there with `LiveSession.clip.open`, always for a press: it may wake a camera,
+ * so a clip that is over is never opened again by itself. `onClip` tells of it; `LiveSession.timeline` leads
+ * back. The hub has the feature `clips`, and one of `analytics` is a recording.
+ *
  * With `talk` a person talks through the camera: `LiveSession.talk.start()` in the press, `.stop()` on the
  * release. `onTalk` tells whether a press would do something, and what became of the last one. The page asks
  * the hub for the talk session, because only it knows the login.
@@ -50,6 +55,13 @@ export {
 } from './talk'
 export {
   type ClimbReport,
+  type ClipAsked,
+  type ClipCommands,
+  type ClipEnd,
+  type ClipInfo,
+  type ClipNews,
+  type ClipOver,
+  type ClipState,
   type FailureReason,
   type HandOverReason,
   lastPictureOf,
@@ -59,6 +71,7 @@ export {
   MediaLivePlayer,
   type MediaLivePlayerProps,
   type MissingFunction,
+  type OnClip,
   type OnTimeline,
   type OpenedPicture,
   type OpeningReport,

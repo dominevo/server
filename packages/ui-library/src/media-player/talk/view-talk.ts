@@ -20,6 +20,8 @@ export interface ViewTalkInput {
   readonly stream: () => TalkStream | null
   /** The view shows the live picture, and is not on its way to or from it. */
   readonly isLive: () => boolean
+  /** Its stream is of no camera that could be talked through. */
+  readonly isClip: () => boolean
   readonly now: () => number
   readonly tell: (news: TalkNews) => void
 }
@@ -127,6 +129,7 @@ export class ViewTalk implements TalkCommands {
       return 'no-microphone-access'
     }
     if (isServed() === false) return 'hub'
+    if (this.input.isClip()) return 'recording'
     const stream = this.input.stream()
     if (stream?.isOpened !== true || stream.isOver) return 'not-open'
     if (!stream.canTalk) return 'camera'

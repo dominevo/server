@@ -10,6 +10,7 @@ import type { HubLink } from '../connection'
 import type { DecoderAnswers } from '../sink'
 import type { TalkNews, TalkOptions } from '../talk'
 import type { ClimbReport } from './climb'
+import type { ClipNews } from './clip-news'
 import { lastPictureOf } from './last-picture'
 import { LiveSession } from './live-session'
 import type { HandOverReason } from './reasons'
@@ -25,7 +26,10 @@ export interface MediaLivePlayerProps {
   /** The numeric device id. */
   readonly camera: number
   readonly quality: MediaQuality
-  /** Read once, when the view starts. Default: live. Later it is `timeline` of the session. */
+  /**
+   * Read once, when the view starts. Default: live. Later it is `timeline` of the session, or `clip`. A
+   * clip is opened for a person only, and once: a new `link` with the same one does not open it again.
+   */
   readonly start?: ViewStart
   /** Asked only on a hub that does not decide "Automatic" itself. */
   readonly measureLink: () => Promise<number | undefined>
@@ -57,6 +61,7 @@ export interface MediaLivePlayerProps {
   readonly onSound?: (news: SoundNews) => void
   readonly onTalk?: (news: TalkNews) => void
   readonly onTimeline?: (news: TimelineNews) => void
+  readonly onClip?: (news: ClipNews) => void
   readonly onTrouble?: (trouble: Trouble) => void
   readonly onHandOver: (
     reason: HandOverReason,
@@ -74,6 +79,14 @@ const sizeOf = (video: HTMLVideoElement): MediaViewSize | null => {
   const { width, height } = video.getBoundingClientRect()
   return width > 0 && height > 0 ? { width, height } : null
 }
+
+const isSameClip = (one: ViewStart | undefined, other: ViewStart | undefined): boolean =>
+  one?.kind === 'clip' &&
+  other?.kind === 'clip' &&
+  one.clipId === other.clipId &&
+  one.provider === other.provider &&
+  one.camera === other.camera &&
+  one.offsetMs === other.offsetMs
 
 /** The last is WebKit's own, for both ways. */
 const OUTSIDE_EVENTS = [
@@ -94,6 +107,8 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const sessionRef = useRef<LiveSession | null>(null)
   const signalRef = useRef(reconnectSignal)
+  /** The hub was asked for this one. */
+  const openedRef = useRef<ViewStart | undefined>(undefined)
   const [isDrawn, setDrawn] = useState(false)
   /** The last picture of a video element that was emptied. */
   const [still, setStill] = useState<string | null>(null)
@@ -120,7 +135,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
       camera,
       quality: latest.current.quality,
       isMuted: latest.current.isMuted !== false,
-      isAsked: latest.current.isAsked !== false,
+      isAsked: latest.current.isAsked !== false && !isSameClip(start, openedRef.current),
       ...(answers === undefined ? {} : { answers }),
       ...(start === undefined ? {} : { start }),
       ...(talk === undefined ? {} : { talk }),
@@ -143,6 +158,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
         sound: (news) => latest.current.onSound?.(news),
         talk: (news) => latest.current.onTalk?.(news),
         timeline: (news) => latest.current.onTimeline?.(news),
+        clip: (news) => latest.current.onClip?.(news),
         climbed: (report) => latest.current.onClimb?.(report),
         trouble: (trouble) => latest.current.onTrouble?.(trouble),
         // Emptied twice before a new picture: the first still is the last picture.
@@ -181,6 +197,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
       sizes?.disconnect()
       sessionRef.current = null
       latest.current.onSession?.(null)
+      if (session.hasAskedForClip) openedRef.current = start
       session.close()
     }
   }, [link, camera])

@@ -4,6 +4,7 @@ import type { HubLink } from '../connection'
 import type { DecoderAnswers, MediaSourceChoice } from '../sink'
 import type { TalkNews, TalkOptions } from '../talk'
 import type { ClimbReport } from './climb'
+import type { ClipNews } from './clip-news'
 import type { HandOverReason } from './reasons'
 import type { NextFrame } from './finger-pace'
 import type { SoundNews } from './sound-news'
@@ -54,6 +55,8 @@ export interface LiveSessionEvents {
   sound(news: SoundNews): void
   /** Live or a recording, where in it, and what became of a command of `LiveSession.timeline`. */
   timeline(news: TimelineNews): void
+  /** What a clip shows, what became of a command of `LiveSession.clip`, and why it is over. */
+  clip(news: ClipNews): void
   /** Whether a press would talk, and what became of the last one. Only with `talk` in the input. */
   talk(news: TalkNews): void
   /** One failure, and when the next attempt is made. */
@@ -71,7 +74,10 @@ export interface LiveSessionInput {
   readonly video: HTMLVideoElement
   readonly camera: number
   readonly quality: MediaQuality
-  /** Default: live. In a recording the live camera is not opened, nor woken. */
+  /**
+   * Default: live. In a recording the live camera is not opened, nor woken. A clip is opened only for a
+   * person (`isAsked`), and may wake the camera that keeps it.
+   */
   readonly start?: ViewStart
   /** Default: `true`. Later it is `setMuted`. */
   readonly isMuted?: boolean
