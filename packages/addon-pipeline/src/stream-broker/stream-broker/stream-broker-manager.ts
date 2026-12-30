@@ -188,6 +188,7 @@ import { FFMPEG_HW_ACCEL_SETTINGS, requireBrokerFfmpeg } from './ffmpeg-invocati
 import { audioWindowOf, produceEventAudio } from './event-audio-clip.js'
 import { GIF_SPEED, gifDeriveSpeed, gifFromMp4 } from './gif-from-mp4.js'
 import {
+  CLIP_LIVE_EDGE_MAX_AGE_MS,
   type ClipCoverage,
   type ClipProfileCandidate,
   clipCanCopy,
@@ -196,6 +197,7 @@ import {
   pickBestClipProfile,
   pickClipProfile,
   renderPreBufferClip as renderClipBytes,
+  silentForMs,
   windowAround,
   windowCoverage,
 } from './prebuffer-clip.js'
@@ -4787,6 +4789,7 @@ export class StreamBrokerManager {
       aroundMs: input.aroundMs,
       preRollSec: input.preRollSec,
       postRollSec: input.postRollSec,
+      refuseSilent: true,
       ...(input.profile !== undefined ? { profile: input.profile } : {}),
     })
     const bytes = await this.muxClipWindow(cut, {
@@ -5045,6 +5048,8 @@ export class StreamBrokerManager {
     aroundMs: number
     preRollSec: number
     postRollSec: number
+    /** The cut stands for one instant: a source that stopped sending has no footage of it. */
+    refuseSilent?: true
   }): Promise<ClipWindowCut> {
     const map = this.assignments.get(input.deviceId)?.map ?? {}
     const assigned = CLIP_PROFILE_BY_COST.filter((p) => map[p] !== undefined)
@@ -5080,11 +5085,22 @@ export class StreamBrokerManager {
     let window: readonly EncodedPacket[] = []
     let coverage = { fromTs: input.aroundMs, toTs: input.aroundMs }
     let coverageNowMs = Date.now()
+    let silentMs: number | null = null
     for (const candidate of candidates) {
       const broker = this.brokerFor(input.deviceId, map[candidate])
       if (!broker) continue
       const packets = broker.getClipBuffer()
       const nowMs = Date.now()
+      const ageMs =
+        input.refuseSilent === true ? silentForMs(broker.getClipVideoArrivalMs(), nowMs) : null
+      if (ageMs !== null) {
+        silentMs = Math.min(silentMs ?? ageMs, ageMs)
+        this.logger?.info('clip cut refused: the stream is silent', {
+          tags: { deviceId: input.deviceId },
+          meta: { profile: candidate, ageMs, maxAgeMs: CLIP_LIVE_EDGE_MAX_AGE_MS },
+        })
+        continue
+      }
       const found = windowAround({
         packets,
         aroundMs: input.aroundMs,
@@ -5102,7 +5118,8 @@ export class StreamBrokerManager {
     }
     if (profile === null) {
       throw new Error(
-        `No retained footage for device ${input.deviceId} covers ${new Date(input.aroundMs).toISOString()}`,
+        `No retained footage for device ${input.deviceId} covers ${new Date(input.aroundMs).toISOString()}` +
+          (silentMs === null ? '' : `: its stream has sent nothing for ${silentMs} ms`),
       )
     }
     if (profile !== wanted) {

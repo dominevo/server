@@ -202,6 +202,23 @@ export function windowAround(input: AroundWindowInput): readonly EncodedPacket[]
   return sliceFromKeyframe(video, startPts, endPts)
 }
 
+/**
+ * How old the newest packet of a ring may be for a cut around an instant (D1334).
+ *
+ * {@link windowAround} takes the newest packet as "now", so a source that stopped sending gives
+ * footage as old as its silence under the date of the event. The arrival of ANY packet counts, not
+ * of a key frame: a camera with one key frame in ten seconds still sends its frames in between, and
+ * two seconds leave room for a stream of one frame a second and for a stall of the network.
+ */
+export const CLIP_LIVE_EDGE_MAX_AGE_MS = 2_000
+
+/** How long a ring's source has been silent when that is too long for a cut; null = it is live. */
+export function silentForMs(newestArrivalMs: number | null, nowMs: number): number | null {
+  if (newestArrivalMs === null) return null
+  const ageMs = nowMs - newestArrivalMs
+  return ageMs > CLIP_LIVE_EDGE_MAX_AGE_MS ? ageMs : null
+}
+
 /** Wall-clock span a selected window actually covers. */
 export interface ClipCoverage {
   readonly fromTs: number
