@@ -1,8 +1,11 @@
 import {
   ARTIFACT_LINK_MAX_TTL_MS,
+  ARTIFACT_RESERVATION_KEPT_MS,
   ARTIFACT_STAGED_TTL_MS,
   type ArtifactLinkRow,
   ArtifactLinkRowSchema,
+  type ArtifactReservation,
+  ArtifactReservationSchema,
   type ArtifactRow,
   ArtifactRowSchema,
   type DefinedRecordKind,
@@ -42,11 +45,24 @@ const defined = defineRecordKinds({
     retention: { ttlMs: ARTIFACT_LINK_MAX_TTL_MS, from: 'write' },
     deviceRemoval: 'none',
   },
+  'artifact-reservations': {
+    schema: ArtifactReservationSchema,
+    database: 'settings',
+    class: 'ephemeral',
+    writeTrigger:
+      'an addon reserves the id of a body it is still making; the arrival of the body or its giving up changes the state once; removing the device deletes them',
+    device: 'none',
+    at: 'none',
+    indexes: [{ name: 'device', fields: ['deviceId'] }],
+    retention: { ttlMs: ARTIFACT_RESERVATION_KEPT_MS, from: 'write' },
+    deviceRemoval: 'none',
+  },
 })
 
 export type ArtifactRecordKindsMap = {
   readonly artifacts: DefinedRecordKind<z.ZodType<ArtifactRow>>
   readonly 'artifact-links': DefinedRecordKind<z.ZodType<ArtifactLinkRow>>
+  readonly 'artifact-reservations': DefinedRecordKind<z.ZodType<ArtifactReservation>>
 }
 
 export const artifactRecordKinds: ArtifactRecordKindsMap = defined

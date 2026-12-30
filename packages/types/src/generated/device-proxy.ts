@@ -387,7 +387,7 @@ export interface DeviceProxy {
   readonly zones?: InferDeviceProxyCap<typeof zonesCapability>
   readonly actions: Pick<InferDeviceProxyCap<typeof actionsCapability>, 'get' | 'run' | 'listForCamera' | 'getLinks'>
   readonly addonSettings: Pick<InferDeviceProxyCap<typeof addonSettingsCapability>, 'getDeviceSettings' | 'updateDeviceSettings'>
-  readonly artifacts: Pick<InferDeviceProxyCap<typeof artifactsCapability>, 'importTicket'>
+  readonly artifacts: Pick<InferDeviceProxyCap<typeof artifactsCapability>, 'importTicket' | 'reserve'>
   readonly audioAnalyzer: Pick<InferDeviceProxyCap<typeof audioAnalyzerCapability>, 'detachDevice'>
   readonly coreBlocks: Pick<InferDeviceProxyCap<typeof coreBlocksCapability>, 'getCapLinks' | 'proposeRunningThreshold'>
   readonly deviceAdoption: Pick<InferDeviceProxyCap<typeof deviceAdoptionCapability>, 'getStatus'>
@@ -1382,6 +1382,7 @@ export function createDeviceProxy(
 
   const artifactsInterface = {
     importTicket: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('artifacts', 'importTicket', 'mutation', input, undefined, options),
+    reserve: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('artifacts', 'reserve', 'mutation', input, undefined, options),
   }
 
   const audioAnalyzerInterface = {

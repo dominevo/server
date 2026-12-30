@@ -130,6 +130,33 @@ export const ArtifactLinkRowSchema = z.object({
 })
 export type ArtifactLinkRow = z.infer<typeof ArtifactLinkRowSchema>
 
+/** The longest a body may still be waited for when its id is reserved. */
+export const ARTIFACT_RESERVATION_MAX_MS = 10 * 60 * 1000
+
+/** How long the store remembers a reserved id, so one that was never filled answers "not made". */
+export const ARTIFACT_RESERVATION_KEPT_MS = 24 * 60 * 60 * 1000
+
+/**
+ * An id handed out BEFORE its body exists (D1334): whose the body will be, who may read it, and
+ * until when it is waited for. `making` past `giveUpAtMs` reads as given up, whatever the row says,
+ * so a reservation a restart left behind ends by the clock.
+ */
+export const ArtifactReservationSchema = z.object({
+  id: ArtifactIdSchema,
+  owner: ArtifactOwnerSchema,
+  read: ArtifactReadPolicySchema,
+  /** What the body is expected to be; the stored body says what it is. */
+  mime: ArtifactMimeSchema,
+  /** The device the body will belong to (0 = no camera). */
+  deviceId: z.number().int().nonnegative(),
+  createdBy: z.string().min(1),
+  createdAt: z.number(),
+  readyAtMs: z.number().int(),
+  giveUpAtMs: z.number().int(),
+  state: z.enum(['making', 'filled', 'gone']),
+})
+export type ArtifactReservation = z.infer<typeof ArtifactReservationSchema>
+
 export const ArtifactStateSchema = z.enum(['staged', 'committed'])
 export type ArtifactState = z.infer<typeof ArtifactStateSchema>
 
@@ -175,6 +202,7 @@ export const ArtifactRefusalSchema = z.enum([
   'device-required',
   'device-removed',
   'media-unavailable',
+  'reservation-closed',
 ])
 export type ArtifactRefusal = z.infer<typeof ArtifactRefusalSchema>
 

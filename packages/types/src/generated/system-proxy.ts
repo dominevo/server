@@ -135,7 +135,7 @@ export interface SystemProxy {
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly appRules: Pick<InferProvider<typeof appRulesCapability>, 'listSources' | 'list' | 'save' | 'setEnabled' | 'delete' | 'test' | 'removeUser'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'faceOf' | 'getNavBadges'>
-  readonly artifacts: Pick<InferProvider<typeof artifactsCapability>, 'openUpload' | 'importUrl' | 'openRead' | 'mintLink' | 'derive' | 'describe' | 'setOwned' | 'listOwned'>
+  readonly artifacts: Pick<InferProvider<typeof artifactsCapability>, 'openUpload' | 'importUrl' | 'giveUp' | 'openRead' | 'mintLink' | 'derive' | 'describe' | 'setOwned' | 'listOwned'>
   readonly audioAnalyzer: Pick<InferProvider<typeof audioAnalyzerCapability>, 'analyseChunk' | 'classify' | 'attachDevice' | 'isReady' | 'dispose' | 'reprobeAudioEngine'>
   readonly audioCodec: Pick<InferProvider<typeof audioCodecCapability>, 'listSupportedCodecs' | 'canHandle' | 'createDecodeSession' | 'createEncodeSession' | 'closeSession' | 'pushEncodedFrame' | 'pullPcm' | 'pushPcm' | 'pullEncoded' | 'flushEncode' | 'listActiveSessions'>
   readonly audit: Pick<InferProvider<typeof auditCapability>, 'list'>
@@ -391,6 +391,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   const artifactsInterface = {
     openUpload: (input?: unknown) => dispatch('artifacts', 'openUpload', 'mutation', input),
     importUrl: (input?: unknown) => dispatch('artifacts', 'importUrl', 'mutation', input),
+    giveUp: (input?: unknown) => dispatch('artifacts', 'giveUp', 'mutation', input),
     openRead: (input?: unknown) => dispatch('artifacts', 'openRead', 'mutation', input),
     mintLink: (input?: unknown) => dispatch('artifacts', 'mintLink', 'mutation', input),
     derive: (input?: unknown) => dispatch('artifacts', 'derive', 'mutation', input),

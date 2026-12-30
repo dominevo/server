@@ -52,6 +52,7 @@ export class ArtifactsAddon extends BaseAddon<Record<string, unknown>> {
       media,
       rows: records.kind(artifactRecordKinds.artifacts),
       links: records.kind(artifactRecordKinds['artifact-links']),
+      reservations: records.kind(artifactRecordKinds['artifact-reservations']),
       now: () => Date.now(),
       logger: logger.child('artifacts'),
     })

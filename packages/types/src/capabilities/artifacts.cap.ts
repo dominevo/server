@@ -139,10 +139,47 @@ export const artifactsCapability = {
          * those this decides which of the two the row is.
          */
         mime: ArtifactMimeSchema.optional(),
+        /**
+         * The id {@link reserve} handed out for this body (`media` only): it is stored under that
+         * id, readable by whom the reservation named. Refused `reservation-closed` when the id was
+         * never reserved for this owner, is already filled, or was given up.
+         */
+        reservedId: ArtifactIdSchema.optional(),
       }),
       ArtifactStoreResultSchema,
       { kind: 'mutation', auth: 'admin', timeoutMs: 30_000 },
     ),
+    /**
+     * Hand out the id of a `media` body that is still being made, so a message can name it now.
+     * Until the body arrives ({@link importTicket} with `reservedId`) a reader the policy admits is
+     * answered 425 with `readyAtMs` and `giveUpAtMs`; after `giveUpAtMs`, or {@link giveUp}, 410.
+     * Anybody else is answered 404 as for any id. At most ten minutes ahead.
+     */
+    reserve: method(
+      z.object({
+        owner: ArtifactOwnerSchema,
+        read: ArtifactReadPolicySchema,
+        createdBy: z.string().min(1),
+        /** The device the body will belong to (0 = no camera). */
+        deviceId: z.number().int().nonnegative(),
+        /** What the body is expected to be. */
+        mime: ArtifactMimeSchema,
+        /** When the body is expected, epoch ms. */
+        readyAtMs: z.number().int(),
+        /** When it is no longer waited for, epoch ms. */
+        giveUpAtMs: z.number().int(),
+      }),
+      z.discriminatedUnion('ok', [
+        z.object({ ok: z.literal(true), id: ArtifactIdSchema }),
+        z.object({ ok: z.literal(false), reason: z.enum(['bad-window', 'device-removed']) }),
+      ]),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /** The body of a reserved id will not come: its readers are answered 410 from now on. */
+    giveUp: method(z.object({ id: ArtifactIdSchema }), z.object({ gaveUp: z.boolean() }), {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
     /**
      * Hand an ADDON one stored body as a peer-bytes ticket: the bytes never travel on a cap method
      * and no path is revealed. A ticket is same-host and one-shot. Unknown id: `unknown`.

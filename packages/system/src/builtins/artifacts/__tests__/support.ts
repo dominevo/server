@@ -83,6 +83,7 @@ export async function makeWorld(): Promise<World> {
       media,
       rows: mem.records.kind(artifactRecordKinds.artifacts),
       links: mem.records.kind(artifactRecordKinds['artifact-links']),
+      reservations: mem.records.kind(artifactRecordKinds['artifact-reservations']),
       now: () => world.clock,
       logger: recordingLogger(lines),
     }),

@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2067 of 2082 methods.
+ * Coverage: 2069 of 2084 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -146,12 +146,14 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "apps.faceOf": "What a notification of that addon wears when it goes straight to a phone: the name and the icon of the app the addon declares, the image kept as an artifact the phone can fetch. appId picks one when the addon declares several. null = it declares none.",
   "artifacts.derive": "Cut a NEW artifact from a stored one (a square PNG of a crop). The source is untouched; the result is staged, under the source's owner and read policy unless read says otherwise.",
   "artifacts.describe": "The row of one artifact, or null for an unknown or malformed id.",
+  "artifacts.giveUp": "The body of a reserved id will not come: its readers are answered 410 from now on.",
   "artifacts.importTicket": "Take the body another addon offered over ctx.peerBytes and store it staged. The ticket is a one-shot bearer for a body on this host: a ticket minted on another node is refused by name.",
   "artifacts.importUrl": "Fetch an image from an https URL and store it staged. Only https, to a public address: loopback, private, link-local, shared (CGNAT) and metadata ranges are refused, at most three redirects are followed and each hop is judged again, 10 s, 5 MB, image/* only. The URL is never stored.",
   "artifacts.listOwned": "Every artifact of one owner record, staged ones included.",
   "artifacts.mintLink": "Mint a link a third party can fetch with no session: <publicEndpoint>/addon/artifacts/t/<ticket>. The ticket is 128 random bits shown once; only its SHA-256 is kept. It lives at most 24 h, serves at most 20 reads (a read is EVERY GET that streams body bytes, a Range too; a HEAD is free) and dies with its artifact. A player that seeks issues several GETs: mint with maxUses above 1 for one (a still or a download needs 1-2; a clip a player scrubs, 5-10). w on the link is the same ?w= width a reader may append. Only the artifact's creator or an administrator mints; the answer for a stranger and an unknown id is the same unknown.",
   "artifacts.openRead": "Hand an ADDON one stored body as a peer-bytes ticket: the bytes never travel on a cap method and no path is revealed. A ticket is same-host and one-shot. Unknown id: unknown.",
   "artifacts.openUpload": "Hand out a one-shot upload ticket (60 s) for one person: PUT /addon/artifacts/a/upload/<ticket> with the raw image as the body, by that person's session (never a device credential), stores a staged artifact for owner and answers its row.",
+  "artifacts.reserve": "Hand out the id of a media body that is still being made, so a message can name it now. Until the body arrives (importTicket with reservedId) a reader the policy admits is answered 425 with readyAtMs and giveUpAtMs; after giveUpAtMs, or giveUp, 410. Anybody else is answered 404 as for any id. At most ten minutes ahead.",
   "artifacts.setOwned": "Make ids the artifacts of owner: commit those, delete every other artifact of that owner record. Idempotent; an id owned by another record is skipped and never touched. A non-admin caller commits and deletes only the artifacts it created: the others of that record are left as they are, and a listed one of them is skipped.",
   "audioAnalysis.applyDeviceSettingsPatch": "Apply a partial settings patch to one device through this capability's provider.",
   "audioAnalysis.getDeviceLiveContribution": "The live controls and readouts this capability contributes to a device's detail page; null when none.",

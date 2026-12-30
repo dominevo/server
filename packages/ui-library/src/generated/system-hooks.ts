@@ -383,6 +383,12 @@ export const useArtifactsImportUrl: typeof trpc.artifacts.importUrl.useMutation 
 /** Generated alias around `trpc.artifacts.importTicket.useMutation`. */
 export const useArtifactsImportTicket: typeof trpc.artifacts.importTicket.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.importTicket.useMutation)
 
+/** Generated alias around `trpc.artifacts.reserve.useMutation`. */
+export const useArtifactsReserve: typeof trpc.artifacts.reserve.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.reserve.useMutation)
+
+/** Generated alias around `trpc.artifacts.giveUp.useMutation`. */
+export const useArtifactsGiveUp: typeof trpc.artifacts.giveUp.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.giveUp.useMutation)
+
 /** Generated alias around `trpc.artifacts.openRead.useMutation`. */
 export const useArtifactsOpenRead: typeof trpc.artifacts.openRead.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.openRead.useMutation)
 

@@ -9,6 +9,7 @@ import {
   type ArtifactLinkRow,
   type ArtifactOwner,
   type ArtifactReadPolicy,
+  type ArtifactReservation,
   type ArtifactRow,
   type ArtifactStoreResult,
   type ArtifactTransform,
@@ -17,6 +18,7 @@ import {
   type IScopedLogger,
   type RecordKindHandle,
 } from '@dominevo/types'
+import { ArtifactReservations } from './artifact-reservations.js'
 import { deriveSquarePng, type ImageBody } from './artifact-image.js'
 import type { ArtifactMediaFiles, ReceivedBody } from './artifact-media-files.js'
 import type { ArtifactFiles } from './artifact-store.js'
@@ -34,6 +36,7 @@ export interface ArtifactServiceDeps {
   readonly media?: ArtifactMediaFiles
   readonly rows: RecordKindHandle<ArtifactRow>
   readonly links: RecordKindHandle<ArtifactLinkRow>
+  readonly reservations: RecordKindHandle<ArtifactReservation>
   readonly now: () => number
   readonly logger: IScopedLogger
   /** Test seam: the id generator. */
@@ -99,7 +102,24 @@ export class ArtifactService {
   private readonly cache = new Map<string, ArtifactRow>()
   private chain: Promise<unknown> = Promise.resolve()
 
-  constructor(private readonly deps: ArtifactServiceDeps) {}
+  /** The ids handed out before their body: read by the plane, filled by {@link storeMedia}. */
+  readonly reservations: ArtifactReservations
+
+  constructor(private readonly deps: ArtifactServiceDeps) {
+    this.reservations = new ArtifactReservations({
+      rows: deps.reservations,
+      now: deps.now,
+      logger: deps.logger,
+      newId: deps.newId ?? newArtifactId,
+    })
+  }
+
+  /** The body of a reserved id will not come. False when it did, or when the id was never reserved. */
+  giveUpReservation(id: string): Promise<boolean> {
+    return this.exclusive(async () =>
+      (await this.describe(id)) === null ? this.reservations.giveUp(id) : false,
+    )
+  }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
     const run = this.chain.then(work, work)
@@ -131,7 +151,8 @@ export class ArtifactService {
     try {
       return await readFile(path)
     } catch (err: unknown) {
-      if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOENT') return null
+      if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOENT')
+        return null
       throw err
     }
   }
@@ -225,11 +246,13 @@ export class ArtifactService {
     readonly actor: ArtifactActor
     readonly deviceId: number
     readonly body: ReceivedBody
+    /** The id handed out for this body before it existed. */
+    readonly reservedId?: string
   }): Promise<ArtifactStoreResult> {
     return this.exclusive(async () => {
       const media = this.deps.media
       const refuse = async (
-        reason: 'media-unavailable' | 'not-yours' | 'too-many-for-owner',
+        reason: 'media-unavailable' | 'not-yours' | 'too-many-for-owner' | 'reservation-closed',
       ): Promise<ArtifactStoreResult> => {
         if (media !== undefined) await media.discard(input.body)
         return { ok: false, reason }
@@ -239,7 +262,11 @@ export class ArtifactService {
       if ((await this.countOwned(input.owner)) >= ARTIFACT_MAX_PER_OWNER) {
         return refuse('too-many-for-owner')
       }
-      const id = (this.deps.newId ?? newArtifactId)()
+      const { reservedId } = input
+      const reserved =
+        reservedId === undefined ? null : await this.reservations.open(reservedId, input.owner)
+      if (reservedId !== undefined && reserved === null) return refuse('reservation-closed')
+      const id = reserved?.id ?? (this.deps.newId ?? newArtifactId)()
       const row: ArtifactRow = {
         id,
         owner: input.owner,
@@ -250,7 +277,8 @@ export class ArtifactService {
         sha256: input.body.sha256,
         ...(input.body.width !== undefined ? { width: input.body.width } : {}),
         ...(input.body.height !== undefined ? { height: input.body.height } : {}),
-        read: input.read,
+        // Whoever was told "still being made" is whoever may read it.
+        read: reserved?.read ?? input.read,
         state: 'staged',
         createdBy: input.actor.userId,
         createdAt: this.deps.now(),
@@ -268,6 +296,7 @@ export class ArtifactService {
         throw err
       }
       this.cache.set(id, row)
+      if (reserved !== null) await this.reservations.filled(id)
       this.deps.logger.info('artifact media stored', {
         tags: { deviceId: input.deviceId },
         meta: { id, owner: input.owner, bytes: row.sizeBytes, mime: row.mime },
@@ -285,7 +314,11 @@ export class ArtifactService {
     readonly actor: ArtifactActor
     readonly ttlMs?: number
     readonly maxUses?: number
-  }): Promise<{ readonly ticket: string; readonly expiresAt: number; readonly maxUses: number } | null> {
+  }): Promise<{
+    readonly ticket: string
+    readonly expiresAt: number
+    readonly maxUses: number
+  } | null> {
     return this.exclusive(async () => {
       const row = await this.describe(input.id)
       if (row === null || !mayChange(row, input.actor)) return null
@@ -350,13 +383,18 @@ export class ArtifactService {
         limit: 1000,
       })
       if (page.records.length >= 1000) {
-        this.deps.logger.warn('device artifacts: removal page full, a later removal finishes the rest', {
-          tags: { deviceId },
-          meta: { limit: 1000 },
-        })
+        this.deps.logger.warn(
+          'device artifacts: removal page full, a later removal finishes the rest',
+          {
+            tags: { deviceId },
+            meta: { limit: 1000 },
+          },
+        )
       }
       for (const record of page.records) await this.remove(record.id)
-      const bodies = this.deps.media === undefined ? 0 : await this.deps.media.removeDevice(deviceId)
+      await this.reservations.removeDevice(deviceId)
+      const bodies =
+        this.deps.media === undefined ? 0 : await this.deps.media.removeDevice(deviceId)
       if (page.records.length > 0 || bodies > 0) {
         this.deps.logger.info('device artifacts removed', {
           tags: { deviceId },
@@ -371,9 +409,12 @@ export class ArtifactService {
   async listDeviceHoldings(): Promise<ReadonlyMap<number, number>> {
     const page = await this.deps.rows.query({ where: { placement: 'media' }, limit: 1000 })
     if (page.records.length >= 1000) {
-      this.deps.logger.warn('device artifacts: holdings listing hit its page limit, counts are partial', {
-        meta: { limit: 1000 },
-      })
+      this.deps.logger.warn(
+        'device artifacts: holdings listing hit its page limit, counts are partial',
+        {
+          meta: { limit: 1000 },
+        },
+      )
     }
     const held = new Map<number, number>()
     for (const record of page.records) {

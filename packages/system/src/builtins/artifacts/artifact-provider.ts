@@ -43,7 +43,13 @@ export interface ArtifactProviderDeps {
   readonly isDeviceDeleted?: (deviceId: number) => Promise<boolean>
 }
 
-const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]', '::1', '0.0.0.0'])
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
+  'localhost',
+  '127.0.0.1',
+  '[::1]',
+  '::1',
+  '0.0.0.0',
+])
 
 /** The origin a link may be built on: an http(s) URL whose host is not loopback. */
 export function linkOriginOf(origin: string | null): string | null {
@@ -111,6 +117,7 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
     readonly ticket: PeerBytesTicket
     readonly deviceId: number | undefined
     readonly mime: ArtifactMime | undefined
+    readonly reservedId: string | undefined
   }): Promise<ArtifactStoreResult> => {
     const { deviceId } = input
     if (deviceId === undefined) return { ok: false, reason: 'device-required' }
@@ -147,7 +154,10 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
       opened.body.cancel('artifact refused')
       deps.logger.info('artifact media import refused: body', {
         ...tags,
-        meta: { reason: received.reason, ...(received.detail !== undefined ? { detail: received.detail } : {}) },
+        meta: {
+          reason: received.reason,
+          ...(received.detail !== undefined ? { detail: received.detail } : {}),
+        },
       })
       return {
         ok: false,
@@ -161,6 +171,7 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
       actor: input.actor,
       deviceId,
       body: received.body,
+      ...(input.reservedId !== undefined ? { reservedId: input.reservedId } : {}),
     })
   }
 
@@ -195,12 +206,36 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
       }
       return keep(owner, read, actor, fetched.bytes)
     },
-    importTicket: async ({ owner, read, createdBy, ticket, placement, deviceId, mime }) => {
+    importTicket: async ({
+      owner,
+      read,
+      createdBy,
+      ticket,
+      placement,
+      deviceId,
+      mime,
+      reservedId,
+    }) => {
       const actor: ArtifactActor = { userId: createdBy, isAdmin: true }
-      if (placement === 'media') return importMedia({ owner, read, actor, ticket, deviceId, mime })
+      if (placement === 'media') {
+        return importMedia({ owner, read, actor, ticket, deviceId, mime, reservedId })
+      }
+      // Only a `media` body is reserved: a config image never fills one.
+      if (reservedId !== undefined) return { ok: false, reason: 'reservation-closed' }
       const taken = await takeTicket(ticket)
       return Buffer.isBuffer(taken) ? keep(owner, read, actor, taken) : taken
     },
+    reserve: async (input) => {
+      if (deps.isDeviceDeleted !== undefined && (await deps.isDeviceDeleted(input.deviceId))) {
+        deps.logger.info('artifact reservation refused: device was deleted', {
+          tags: { deviceId: input.deviceId },
+        })
+        return { ok: false, reason: 'device-removed' }
+      }
+      const id = await deps.service.reservations.reserve(input)
+      return id === null ? { ok: false, reason: 'bad-window' } : { ok: true, id }
+    },
+    giveUp: async ({ id }) => ({ gaveUp: await deps.service.giveUpReservation(id) }),
     openRead: async ({ id }) => {
       const row = await deps.service.describe(ARTIFACT_ID_PATTERN.test(id) ? id : '')
       if (row === null) return { ok: false, reason: 'unknown' }
@@ -211,7 +246,13 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
       const offered =
         path !== null
           ? await deps.peerBytes.offerFile({ path, contentType: row.mime, label, ...tags })
-          : await offerBody(deps.peerBytes, row.mime, await deps.service.readRowBytes(row), label, tags)
+          : await offerBody(
+              deps.peerBytes,
+              row.mime,
+              await deps.service.readRowBytes(row),
+              label,
+              tags,
+            )
       if (offered === null || offered.kind === 'refused') {
         deps.logger.warn('artifact openRead refused', {
           ...(row.deviceId !== undefined ? { tags: { deviceId: row.deviceId } } : {}),
@@ -222,7 +263,9 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
       return { ok: true, ticket: offered.ticket, mime: row.mime, sizeBytes: row.sizeBytes }
     },
     mintLink: async ({ id, ttlMs, maxUses, caller }) => {
-      const origin = linkOriginOf(deps.publicOrigin === undefined ? null : await deps.publicOrigin())
+      const origin = linkOriginOf(
+        deps.publicOrigin === undefined ? null : await deps.publicOrigin(),
+      )
       if (origin === null) return { ok: false, reason: 'no-public-endpoint' }
       const minted = await deps.service.mintLink({
         id,

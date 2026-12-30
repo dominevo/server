@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2082 method paths across 273 capabilities.
+ * Coverage: 2084 method paths across 273 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -170,12 +170,14 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'appSource.listApps': { capName: "app-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'artifacts.derive': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
   'artifacts.describe': { capName: "artifacts", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'artifacts.giveUp': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'artifacts.importTicket': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'artifacts.importUrl': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
   'artifacts.listOwned': { capName: "artifacts", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'artifacts.mintLink': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
   'artifacts.openRead': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'artifacts.openUpload': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
+  'artifacts.reserve': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'artifacts.setOwned': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
   'audioAnalysis.applyDeviceSettingsPatch': { capName: "audio-analysis", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'audioAnalysis.getDeviceLiveContribution': { capName: "audio-analysis", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,

@@ -10,6 +10,9 @@
  *   PUT /upload/<ticket>  the raw image of a ticket `openUpload` handed out, by the person it was
  *                         handed to (never a device credential); answers the staged row's summary.
  *
+ * An id handed out before its body exists (D1334) answers 425 `{ state: 'making', readyAtMs,
+ * giveUpAtMs }` while the body is waited for and 410 once it is given up, to whom could read it.
+ *
  * Every refusal to READ is the same 404 `unknown`: an id that does not exist, one that is
  * malformed and one the caller may not read look alike from outside. The real reason goes to the
  * log, with `tags: { deviceId }` when the request carried a device binding.
@@ -23,6 +26,7 @@ import {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_IS_ADMIN_HEADER,
   CALLER_USER_ID_HEADER,
+  type ArtifactReservation,
   type ArtifactRow,
   type CapCaller,
   type DataPlaneHandler,
@@ -31,6 +35,7 @@ import {
   isResizableArtifactMime,
 } from '@dominevo/types'
 import { pumpBody } from '../../kernel/moleculer/stream-file-body.js'
+import type { ReservationStanding } from './artifact-reservations.js'
 import { MediaResizer, parseWidth } from './artifact-resize.js'
 import { readCapped } from './artifact-read-capped.js'
 import {
@@ -159,23 +164,34 @@ function deviceTagsOf(req: IncomingMessage): { readonly tags?: { readonly device
 }
 
 /** Write a whole JSON answer WITHOUT ending the response: the caller ends it. */
-function writeAnswer(res: ServerResponse, status: number, body: Record<string, unknown>): void {
+function writeAnswer(
+  res: ServerResponse,
+  status: number,
+  body: Record<string, unknown>,
+  headers: Readonly<Record<string, string>> = {},
+): void {
   const text = JSON.stringify(body)
   res.writeHead(status, {
     'content-type': 'application/json',
     'content-length': String(Buffer.byteLength(text)),
     'cache-control': 'no-store',
+    ...headers,
   })
   res.write(text)
 }
 
-function answer(res: ServerResponse, status: number, body: Record<string, unknown>): void {
-  writeAnswer(res, status, body)
+function answer(
+  res: ServerResponse,
+  status: number,
+  body: Record<string, unknown>,
+  headers?: Readonly<Record<string, string>>,
+): void {
+  writeAnswer(res, status, body, headers)
   res.end()
 }
 
 /** Whether the caller may read the row: an administrator always, else the row's policy. */
-export function mayRead(row: ArtifactRow, caller: CapCaller): boolean {
+export function mayRead(row: Pick<ArtifactRow, 'read'>, caller: CapCaller): boolean {
   if (caller.isAdmin) return true
   if (row.read.kind === 'signed-in') return true
   return row.read.userIds.includes(caller.userId)
@@ -212,8 +228,17 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
     const caller = callerOfRequest(req)
     if (caller === null) return unknown(req, res, 'no-caller', id)
     if (!ARTIFACT_ID_PATTERN.test(id)) return unknown(req, res, 'malformed-id', id)
-    const row = await deps.service.describe(id)
-    if (row === null) return unknown(req, res, 'no-such-artifact', id)
+    let row = await deps.service.describe(id)
+    if (row === null) {
+      const reserved = await deps.service.reservations.find(id)
+      if (reserved === null) return unknown(req, res, 'no-such-artifact', id)
+      if (!mayRead(reserved, caller)) return unknown(req, res, 'not-allowed', id)
+      const standing = deps.service.reservations.standingOf(reserved)
+      if (standing.state !== 'filled') return answerReserved(req, res, reserved, standing)
+      // The body arrived between the two reads, or it did and is deleted since.
+      row = await deps.service.describe(id)
+      if (row === null) return unknown(req, res, 'no-such-artifact', id)
+    }
     if (!mayRead(row, caller)) return unknown(req, res, 'not-allowed', id)
     return deliver(req, res, row, {
       cacheControl: ARTIFACT_CACHE_CONTROL,
@@ -221,9 +246,38 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
     })
   }
 
+  const refuseWidth = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    row: Pick<ArtifactRow, 'id' | 'deviceId'>,
+  ): void => {
+    deps.logger.info('artifact read refused', {
+      ...logTags(req, row),
+      meta: { why: 'invalid-width', id: row.id },
+    })
+    answer(res, 400, { reason: 'invalid-width' })
+  }
+
+  /** A body that is not there yet, or that nobody waits for any more; a width changes neither. */
+  const answerReserved = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    reserved: ArtifactReservation,
+    standing: Exclude<ReservationStanding, { readonly state: 'filled' }>,
+  ): void => {
+    if (parseWidth(req.url).kind === 'invalid') return refuseWidth(req, res, reserved)
+    deps.logger.info('artifact read before its body', {
+      ...logTags(req, reserved),
+      meta: { id: reserved.id, state: standing.state },
+    })
+    if (standing.state === 'gone') return answer(res, 410, { state: 'gone', reason: 'not-made' })
+    const { readyAtMs, giveUpAtMs } = standing
+    answer(res, 425, { state: 'making', readyAtMs, giveUpAtMs }, { 'retry-after': '1' })
+  }
+
   const logTags = (
     req: IncomingMessage,
-    row: ArtifactRow,
+    row: Pick<ArtifactRow, 'deviceId'>,
   ): { readonly tags?: { readonly deviceId: number } } =>
     row.deviceId !== undefined ? { tags: { deviceId: row.deviceId } } : deviceTagsOf(req)
 
@@ -235,13 +289,7 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
   ): Promise<void> => {
     const id = row.id
     const width = parseWidth(req.url)
-    if (width.kind === 'invalid') {
-      deps.logger.info('artifact read refused', {
-        ...logTags(req, row),
-        meta: { why: 'invalid-width', id },
-      })
-      return answer(res, 400, { reason: 'invalid-width' })
-    }
+    if (width.kind === 'invalid') return refuseWidth(req, res, row)
     const resized = width.kind === 'width' && isResizableArtifactMime(row.mime) ? width.px : null
     const etag =
       delivery.etag === null

@@ -1,10 +1,11 @@
 ---
 title: The protected artifact store
-last-verified: 2026-12-16
+last-verified: 2026-12-30
 applies-to:
   - packages/system/src/builtins/artifacts/artifact-plane.ts
   - packages/system/src/builtins/artifacts/artifact-service.ts
   - packages/types/src/capabilities/artifacts.cap.ts
+  - packages/system/src/builtins/artifacts/artifact-reservations.ts
 covers:
   - packages/system/src/builtins/artifacts/artifacts.addon.ts
   - packages/system/src/builtins/artifacts/artifact-provider.ts
@@ -60,6 +61,27 @@ true`): a person's session, an administrator, or a phone's device credential (pl
   `tags: { deviceId }` when the request carried a device binding. A failed read is a `503`, never
   an "unknown".
 - A device credential reads and never writes: `PUT` with one is a `403`.
+
+## An id before its body
+
+`artifacts.reserve({ owner, read, createdBy, deviceId, mime, readyAtMs, giveUpAtMs })` hands out the id
+of a `media` body that is still being made, so a message can name it now
+([D1334](../decisions/adr-1334-an-event-is-told-at-once-and-its-picture-says-when-it-was-taken.md)).
+The reservation is a stored row (`artifact-reservations`), at most ten minutes ahead. The same route
+answers for it, with `?w=` and on `HEAD` too:
+
+| State | Answer |
+| --- | --- |
+| still being made | `425 {"state":"making","readyAtMs","giveUpAtMs"}`, `Retry-After: 1`, `no-store` |
+| the body arrived | the body, as any other; `Content-Type` says what it became |
+| given up | `410 {"state":"gone","reason":"not-made"}`, `no-store` |
+| never reserved, malformed, or not for this caller | `404 {"reason":"unknown"}` |
+
+The body arrives through `importTicket` with `reservedId`, once, for the same owner record; it is
+readable by whom the reservation named, whatever the import says. `giveUp({ id })` ends the wait, and
+past `giveUpAtMs` the clock does: a reservation a restart left behind never says "making" again, and a
+body that comes later is refused `reservation-closed`. The row is dropped a day after its last change;
+the id then answers 404. No link is minted for an id without a body.
 
 ## Who may call the cap, and who the owner is
 

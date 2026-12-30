@@ -1854,6 +1854,24 @@ export function createCapRouter_artifacts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.importTicket(methodInput as any)
       }),
+    reserve: adminProcedure
+      .input(artifactsCapability.methods.reserve.input.loose())
+      .output(artifactsCapability.methods.reserve.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('artifacts', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.reserve(methodInput as any)
+      }),
+    giveUp: adminProcedure
+      .input(artifactsCapability.methods.giveUp.input.loose())
+      .output(artifactsCapability.methods.giveUp.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('artifacts', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.giveUp(methodInput as any)
+      }),
     openRead: adminProcedure
       .input(artifactsCapability.methods.openRead.input.loose())
       .output(artifactsCapability.methods.openRead.output)

@@ -165,7 +165,7 @@ Singleton or collection providers, addressed without a device.
 | `app-rules` | 7 | — | — | — | — | `app-rules` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `ai` `core-apps` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` `calendars` |
 | `apps` | 3 | — | — | — | — | `apps-aggregator` |
-| `artifacts` | 9 | — | — | — | — | `artifacts` |
+| `artifacts` | 11 | — | — | — | — | `artifacts` |
 | `audio-analyzer` | 7 | — | — | — | — | `audio-analyzer` |
 | `audio-codec` | 11 | — | — | — | — | `decoder-nodeav` |
 | `audit` | 1 | — | — | — | — | `local-auth` |
