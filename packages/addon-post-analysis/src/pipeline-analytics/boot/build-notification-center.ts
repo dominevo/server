@@ -845,8 +845,13 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         // does not hold it" is gone. A failed read throws, which the dispatcher keeps the file on.
         raisedMediaState: async (artifactId) =>
           (await api.artifacts.describe.query({ id: artifactId })) === null ? 'gone' : 'present',
-        indexArtifact: async (bytes, mime, meta) =>
-          (await this.ncArtifactPlane?.publishIndexed(bytes, mime, meta)) ?? NO_PUBLICATION,
+        indexArtifact: async (bytes, mime, meta, reserved) =>
+          (await this.ncArtifactPlane?.publishIndexed(bytes, mime, meta, reserved)) ??
+          NO_PUBLICATION,
+        reserveArtifact: async (mime, meta, window) =>
+          (await this.ncArtifactPlane?.reserve(mime, meta, window)) ?? null,
+        giveUpArtifact: async (reserved, deviceId) =>
+          this.ncArtifactPlane?.giveUp(reserved, deviceId),
         listTargets: async (): Promise<readonly NcTargetRef[]> => {
           // The targets are the instances of `notification-output` (epic #440, step 6); a rule's
           // `targetId` is the instance id. The KIND catalog rides alongside on the same TTL (the

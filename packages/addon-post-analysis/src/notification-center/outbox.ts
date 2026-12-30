@@ -1056,6 +1056,12 @@ export interface NcHistoryQuery {
   readonly limit: number
 }
 
+/** Files finished after the message that did not wait for them had left (D1334). */
+export interface NcLateFiles {
+  readonly artifactIds: readonly string[]
+  readonly attachments: readonly NcHistoryAttachment[]
+}
+
 export type NcDeliverResult =
   /**
    * `confirm` is the AI gate's verdict, carried back so the OUTBOX writes it
@@ -1091,6 +1097,8 @@ export type NcDeliverResult =
       readonly attachments?: readonly NcHistoryAttachment[]
       readonly renderedTitle?: string
       readonly renderedBody?: string
+      /** Files still being made: they join the sent row when they are ready. Never rejects. */
+      readonly late?: Promise<NcLateFiles>
     }
   | {
       readonly ok: false
@@ -1101,6 +1109,12 @@ export type NcDeliverResult =
        * only them, even on a sent-once target. Absent = nothing may be sent again.
        */
       readonly retry?: NcMemberRetry
+      /**
+       * Not a failure: the members that do not wait for the footage were sent to, and `retry` names
+       * the others. Written to the row before they are sent to, so nobody is sent to twice; it
+       * costs no attempt and no delay.
+       */
+      readonly continues?: true
       readonly audience?: readonly string[]
       /**
        * Nothing left, because of who may see the subject (planning#1589). `barred` is final and
@@ -3246,6 +3260,22 @@ export class NcOutbox {
       await this.mutate(sent)
       await this.notifySent(sent)
       await this.resolveFolded(entry.id, sentState(sent))
+      if (result.late !== undefined) void this.fileLate(entry, result.late)
+      return
+    }
+    if (result.continues === true && result.retry !== undefined) {
+      const rest: NcOutboxEntry = {
+        ...entry,
+        updatedAt: now,
+        payload: {
+          ...entry.payload,
+          ...(result.audience !== undefined ? { audience: result.audience } : {}),
+          memberRetry: result.retry,
+        },
+      }
+      this.pending.set(entry.id, rest)
+      await this.mutate(rest)
+      await this.attempt(rest)
       return
     }
     const attempts = entry.attempts + 1
@@ -3316,6 +3346,41 @@ export class NcOutbox {
     this.pending.set(entry.id, retry)
     await this.mutate(retry)
     this.logRetry(retry)
+  }
+
+  /**
+   * The files that were not ready when the row was sent join it, and the inbox is told again. The
+   * row is read anew: one deleted meanwhile stays deleted.
+   */
+  private async fileLate(entry: NcOutboxEntry, late: Promise<NcLateFiles>): Promise<void> {
+    try {
+      const files = await late
+      if (files.artifactIds.length === 0) return
+      const row = await this.readRow(entry.id)
+      if (row === null || row.status !== 'sent' || this.deleting.has(entry.id)) {
+        this.logger.info('outbox: the row of a file made late is gone', {
+          tags: { deviceId: entry.deviceId },
+          meta: { id: entry.id, ruleId: entry.ruleId, artifactIds: files.artifactIds },
+        })
+        return
+      }
+      const filed: NcOutboxEntry = {
+        ...row,
+        updatedAt: this.now(),
+        payload: {
+          ...row.payload,
+          artifactIds: [...(row.payload.artifactIds ?? []), ...files.artifactIds],
+          attachments: [...(row.payload.attachments ?? []), ...files.attachments],
+        },
+      }
+      await this.mutate(filed)
+      await this.notifySent(filed)
+    } catch (err) {
+      this.logger.warn('outbox: a file made late could not be added to its row', {
+        tags: { deviceId: entry.deviceId },
+        meta: { id: entry.id, ruleId: entry.ruleId, error: String(err) },
+      })
+    }
   }
 
   /**

@@ -37,6 +37,8 @@ interface Harness {
   readonly calls: string[]
   readonly imports: Array<Parameters<HubArtifactsApi['importTicket']['mutate']>[0]>
   readonly owners: ArtifactOwner[]
+  readonly reserves: Array<Parameters<HubArtifactsApi['reserve']['mutate']>[0]>
+  readonly index: NcArtifactIndex
   /** What the index was asked to file. */
   readonly filed: NcArtifactIndexInput[]
   readonly logger: ReturnType<typeof spyLogger>
@@ -58,6 +60,7 @@ function spyLogger() {
 function harness(over: {
   readonly offer?: PeerBytesOfferResult
   readonly imported?: Awaited<ReturnType<HubArtifactsApi['importTicket']['mutate']>>
+  readonly reserved?: Awaited<ReturnType<HubArtifactsApi['reserve']['mutate']>>
   readonly recorded?: boolean
   readonly committed?: readonly string[]
   readonly readersOfTargets?: NcHubArtifactPlaneDeps['readersOfTargets']
@@ -65,6 +68,7 @@ function harness(over: {
   const calls: string[] = []
   const imports: Harness['imports'] = []
   const owners: ArtifactOwner[] = []
+  const reserves: Harness['reserves'] = []
   const filed: NcArtifactIndexInput[] = []
   const logger = spyLogger()
   const api: HubArtifactsApi = {
@@ -73,6 +77,19 @@ function harness(over: {
         calls.push('import')
         imports.push(input)
         return over.imported ?? { ok: true, artifact: { id: STORED, sizeBytes: 3 } }
+      },
+    },
+    reserve: {
+      mutate: async (input) => {
+        calls.push('reserve')
+        reserves.push(input)
+        return over.reserved ?? { ok: true, id: STORED }
+      },
+    },
+    giveUp: {
+      mutate: async ({ id }) => {
+        calls.push(`give up ${id}`)
+        return { gaveUp: true }
       },
     },
     setOwned: {
@@ -91,7 +108,9 @@ function harness(over: {
     retentionMs: 1000,
     ruleOf: () => null,
   })
-  const index: Pick<NcArtifactIndex, 'record'> = {
+  const index: Pick<NcArtifactIndex, 'record' | 'hold' | 'letGo'> = {
+    hold: (hold) => real.hold(hold),
+    letGo: (id) => real.letGo(id),
     record: async (input) => {
       calls.push('record')
       filed.push(input)
@@ -112,7 +131,7 @@ function harness(over: {
     listEndpoints: async () => [],
     ...(over.readersOfTargets !== undefined ? { readersOfTargets: over.readersOfTargets } : {}),
   })
-  return { plane, calls, imports, owners, filed, logger }
+  return { plane, calls, imports, owners, reserves, index: real, filed, logger }
 }
 
 describe('a producer names its rule targets, not the readers', () => {
@@ -142,6 +161,48 @@ describe('a producer names its rule targets, not the readers', () => {
     expect(
       h.logger.warnSpy.mock.calls.some((c) => String(c[0]).includes('no target catalog')),
     ).toBe(true)
+  })
+})
+
+describe('an id given out before its body exists (D1334)', () => {
+  const bob = { userId: 'bob', isAdmin: false }
+  const window = { readyAtMs: Date.now() + 5_000, giveUpAtMs: Date.now() + 50_000 }
+
+  it('is promised to the readers of the delivery, and says when until the body is filed', async () => {
+    const h = harness({})
+    const reserved = await h.plane.reserve('image/gif', META, window)
+    expect(h.reserves[0]).toMatchObject({
+      read: { kind: 'users', userIds: ['alice', 'bob'] },
+      deviceId: 12,
+      mime: 'image/gif',
+      ...window,
+    })
+    expect(h.index.making(STORED, bob)).toEqual(window)
+    expect(h.index.making(STORED, { userId: 'carol', isAdmin: false })).toBeNull()
+    if (reserved === null) throw new Error('not reserved')
+
+    const out = await h.plane.publishIndexed(new Uint8Array([1]), 'image/gif', META, reserved)
+    expect(out).toEqual({ artifactId: STORED })
+    expect(h.imports[0]).toMatchObject({ reservedId: STORED, owner: h.reserves[0]?.owner })
+    expect(h.index.making(STORED, bob)).toBeNull()
+  })
+
+  it('given up, is answered as gone by the hub and by the index', async () => {
+    const h = harness({})
+    const reserved = await h.plane.reserve('image/gif', META, window)
+    if (reserved === null) throw new Error('not reserved')
+    await h.plane.giveUp(reserved, 12)
+    expect(h.calls).toEqual(['reserve', `give up ${STORED}`])
+    expect(h.index.making(STORED, bob)).toBeNull()
+  })
+
+  it('refused by the hub, is none, and says so on the camera', async () => {
+    const h = harness({ reserved: { ok: false, reason: 'bad-window' } })
+    expect(await h.plane.reserve('image/gif', META, window)).toBeNull()
+    expect(h.logger.warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('not announced'),
+      expect.objectContaining({ tags: { deviceId: 12 } }),
+    )
   })
 })
 

@@ -12,6 +12,7 @@ import {
   makeInMemoryRecords,
   NotificationTargetStore,
   notificationTargetKinds,
+  NOTIFIER_GROUP_KIND,
   type TargetKind,
   type TargetOwnership,
 } from '@dominevo/types'
@@ -99,6 +100,33 @@ async function api(alexaDown = false, extraConfig: Record<string, unknown> = {})
   return fake
 }
 
+/** The same cluster, its one instance answering these values, as another holder would serve it. */
+async function served(
+  formValues: Record<string, unknown>,
+  kind: string = TELEGRAM.kind,
+): Promise<InstanceApi> {
+  const base = await api()
+  return {
+    ...base,
+    integrationInstances: {
+      describe: {
+        query: async (input) => {
+          const described = await base.integrationInstances.describe.query(input)
+          return { ...described, kinds: described.kinds.map((k) => ({ ...k, id: kind })) }
+        },
+      },
+      listInstances: {
+        query: async (input) =>
+          (await base.integrationInstances.listInstances.query(input)).map((i) => ({
+            ...i,
+            kind,
+            formValues: { ...i.formValues, ...formValues },
+          })),
+      },
+    },
+  }
+}
+
 function entry(targetId: string): NcOutboxEntry {
   return {
     id: `rule-1:trk-1:${targetId}`,
@@ -173,6 +201,35 @@ describe('readNcTargets', () => {
     expect(await room([withImages(['image'], 1)])).toEqual({ max: 1, mediaTypes: ['image'] })
     expect(await room([withImages(['video'], 5)])).toBeUndefined()
     expect(await room([])).toBeUndefined()
+  })
+
+  it('carries what a phone does with footage still being made, and nothing for a word it does not know', async () => {
+    const lateMedia = async (said: unknown): Promise<NcTargetRef['lateMedia']> =>
+      (await readNcTargets(instanceSourceOverApi(await served({ lateMedia: said })), [TELEGRAM]))
+        .targets[0]?.lateMedia
+    expect(await lateMedia('left-out')).toBe('left-out')
+    expect(await lateMedia('pending')).toBe('pending')
+    expect(await lateMedia('later')).toBeUndefined()
+    expect(await lateMedia(undefined)).toBeUndefined()
+  })
+
+  it('says a group holds a member that is sent to only when others were not reached', async () => {
+    const group: TargetKind = { ...TELEGRAM, kind: NOTIFIER_GROUP_KIND }
+    const read = async (second: Record<string, unknown>): Promise<NcTargetRef | undefined> =>
+      (
+        await readNcTargets(
+          instanceSourceOverApi(
+            await served({ members: [{ targetId: 'a' }, second] }, NOTIFIER_GROUP_KIND),
+          ),
+          [group],
+        )
+      ).targets[0]
+    const plain = await read({ targetId: 'b' })
+    expect(plain?.memberIds).toEqual(['a', 'b'])
+    expect(plain?.hasFallbackMembers).toBeUndefined()
+    const fallback = await read({ targetId: 'b', onlyIfUndelivered: ['a'] })
+    expect(fallback?.memberIds).toEqual(['a', 'b'])
+    expect(fallback?.hasFallbackMembers).toBe(true)
   })
 
   it('names the holder that cannot be read and still returns the readable targets', async () => {

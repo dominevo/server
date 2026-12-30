@@ -16,6 +16,7 @@ export function toWireAttachment(attachment: NcNotificationAttachment): NcNotifi
     ...(attachment.mime !== undefined ? { mime: attachment.mime } : {}),
     ...(attachment.name !== undefined ? { name: attachment.name } : {}),
     ...(attachment.undrawn === true ? { undrawn: true } : {}),
+    ...(attachment.pending === true ? { pending: true } : {}),
     ...(attachment.sizeBytes !== undefined
       ? { sizeBytes: attachment.sizeBytes }
       : attachment.bytes !== undefined

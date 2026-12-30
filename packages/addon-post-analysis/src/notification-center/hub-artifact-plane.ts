@@ -21,7 +21,8 @@ import {
   type IScopedLogger,
   type PeerBytesTicket,
 } from '@dominevo/types'
-import type { NcArtifactIndex, NcArtifactPublishMeta } from './artifact-index.js'
+import type { NcArtifactIndex, NcArtifactMaking, NcArtifactPublishMeta } from './artifact-index.js'
+import type { NcArtifactReservation } from './footage-apart.js'
 import { type ArtifactEndpoint, pickArtifactBaseUrl } from './link-endpoints.js'
 import { mediaReadPolicy } from './media-read-policy.js'
 
@@ -36,6 +37,7 @@ export interface HubArtifactsApi {
       placement: 'media'
       deviceId: number
       mime: ArtifactMime
+      reservedId?: string
     }): Promise<
       | {
           readonly ok: true
@@ -43,6 +45,22 @@ export interface HubArtifactsApi {
         }
       | { readonly ok: false; readonly reason: string; readonly detail?: string | undefined }
     >
+  }
+  readonly reserve: {
+    mutate(input: {
+      owner: ArtifactOwner
+      read: ArtifactReadPolicy
+      createdBy: string
+      deviceId: number
+      mime: ArtifactMime
+      readyAtMs: number
+      giveUpAtMs: number
+    }): Promise<
+      { readonly ok: true; readonly id: string } | { readonly ok: false; readonly reason: string }
+    >
+  }
+  readonly giveUp: {
+    mutate(input: { id: string }): Promise<{ readonly gaveUp: boolean }>
   }
   readonly setOwned: {
     mutate(input: { owner: ArtifactOwner; ids: string[] }): Promise<{
@@ -81,7 +99,7 @@ const DEFAULT_ENDPOINT_CACHE_MS = 60_000
 export interface NcHubArtifactPlaneDeps {
   readonly api: HubArtifactsApi
   readonly peerBytes: Pick<AddonPeerBytes, 'offerBuffer'>
-  readonly index: Pick<NcArtifactIndex, 'record'>
+  readonly index: Pick<NcArtifactIndex, 'record' | 'hold' | 'letGo'>
   /** The addon id the owner records are filed under. */
   readonly ownerAddonId: string
   readonly logger: IScopedLogger
@@ -137,16 +155,77 @@ export class NcHubArtifactPlane {
   }
 
   /**
+   * An id for a body that is still being made (D1334): its readers are told when to come back
+   * instead of "not found". Null when the hub gave none, which costs the head start and nothing else.
+   */
+  async reserve(
+    mime: string,
+    meta: NcArtifactPublishMeta,
+    window: NcArtifactMaking,
+  ): Promise<NcArtifactReservation | null> {
+    const tags = meta.deviceId !== null ? { tags: { deviceId: meta.deviceId } } : {}
+    const ownerRecordId = `ncm_${randomUUID()}`
+    try {
+      const readerUserIds = meta.readerUserIds ?? (await this.readersOf(meta, meta.targetIds))
+      const reserved = await this.deps.api.reserve.mutate({
+        owner: this.ownerOf(ownerRecordId),
+        read: mediaReadPolicy([...readerUserIds, meta.ownerUserId]),
+        createdBy: NC_MEDIA_CREATOR,
+        deviceId: meta.deviceId ?? 0,
+        mime: ArtifactMimeSchema.parse(mime),
+        ...window,
+      })
+      if (!reserved.ok) {
+        this.deps.logger.warn('notification media not announced: the hub store refused the id', {
+          ...tags,
+          meta: { kind: meta.kind, reason: reserved.reason },
+        })
+        return null
+      }
+      this.deps.index.hold({
+        id: reserved.id,
+        ...(meta.ruleId === undefined ? {} : { ruleId: meta.ruleId }),
+        ...(meta.ownerUserId === undefined ? {} : { ownerUserId: meta.ownerUserId }),
+        ...(meta.gateOwner === undefined ? {} : { gateOwner: meta.gateOwner }),
+        readerUserIds,
+        ...window,
+      })
+      return { artifactId: reserved.id, ownerRecordId }
+    } catch (err) {
+      this.deps.logger.warn('notification media not announced: the hub store did not answer', {
+        ...tags,
+        meta: { kind: meta.kind, error: String(err) },
+      })
+      return null
+    }
+  }
+
+  /** The body of a reserved id will not come: whoever asks for it is told so. */
+  async giveUp({ artifactId }: NcArtifactReservation, deviceId: number): Promise<void> {
+    this.deps.index.letGo(artifactId)
+    try {
+      await this.deps.api.giveUp.mutate({ id: artifactId })
+    } catch (err) {
+      this.deps.logger.warn('notification media could not be given up: its id ends by itself', {
+        tags: { deviceId },
+        meta: { artifactId, error: String(err) },
+      })
+    }
+  }
+
+  /**
    * Store the bytes in the hub, file them in the index and commit them. Never throws.
    * `artifactId` is null when any step failed (and the body is released again).
+   * With `reserved` the body is stored under the id its readers were already told.
    */
   async publishIndexed(
     bytes: Uint8Array,
     mime: string,
     meta: NcArtifactPublishMeta,
+    reserved?: NcArtifactReservation,
   ): Promise<NcArtifactPublication> {
     const tags = meta.deviceId !== null ? { tags: { deviceId: meta.deviceId } } : {}
-    const ownerRecordId = `ncm_${randomUUID()}`
+    const ownerRecordId = reserved?.ownerRecordId ?? `ncm_${randomUUID()}`
     const owner = this.ownerOf(ownerRecordId)
     const { readerUserIds: givenReaders, targetIds, ...indexMeta } = meta
     const storedMime = ArtifactMimeSchema.safeParse(mime)
@@ -180,6 +259,7 @@ export class NcHubArtifactPlane {
         placement: 'media',
         deviceId: meta.deviceId ?? 0,
         mime: storedMime.data,
+        ...(reserved === undefined ? {} : { reservedId: reserved.artifactId }),
       })
       if (!imported.ok) {
         this.deps.logger.warn('notification media refused by the hub store', {

@@ -40,6 +40,25 @@ export function memberRetryOf(
   return { members: [...unsent], reached, clean }
 }
 
+/**
+ * What a send to the members that do not wait for the footage leaves: the members that do, and those
+ * of this send that never left (D1334).
+ */
+export function waitingRetryOf(
+  members: readonly GroupMemberOutcome[],
+  sentTo: readonly string[],
+  waiting: readonly string[],
+): NcMemberRetry {
+  const mine = members.filter((member) => sentTo.includes(member.targetId))
+  const neverLeft = (member: GroupMemberOutcome): boolean =>
+    member.status === 'failed' && member.neverLeft === true
+  return {
+    members: [...waiting, ...mine.filter(neverLeft).map((member) => member.targetId)],
+    reached: mine.some((member) => member.status === 'sent' || member.status === 'pending'),
+    clean: mine.every((member) => neverLeft(member) || settledElsewhere(member, false)),
+  }
+}
+
 /** `member: why` for each of `ids` that this send did not deliver; empty when all were sent. */
 export function describeUnreached(
   members: readonly GroupMemberOutcome[],

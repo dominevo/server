@@ -36,6 +36,7 @@ import { NcDeliveryIndex } from '../../delivery-index.js'
 import { NcDispatcher, type NcDispatcherDeps, type NcSendInput } from '../../dispatcher.js'
 import { type MintButtonsHost, mintButtons, snoozeButtonLabel } from '../../mint-buttons.js'
 import { NcTextCatalog } from '../../text-catalog.js'
+import { toWireNotification } from '../../wire-attachment.js'
 
 export const PHONE_NOW = 1_800_000_000_000
 export const HUB = 'https://hub.example.com'
@@ -103,6 +104,15 @@ const CHAT_KIND = {
   },
 }
 
+/** The same chat, showing a picture and a GIF. */
+const MEDIA_CHAT_KIND = {
+  ...CHAT_KIND,
+  caps: {
+    ...CHAT_KIND.caps,
+    attachments: { mediaTypes: ['image' as const, 'gif' as const], mode: 'url' as const, max: 4 },
+  },
+}
+
 export interface PhoneWorldOptions {
   readonly rule: NcRule | null
   readonly targets: readonly Target[]
@@ -113,6 +123,8 @@ export interface PhoneWorldOptions {
   /** The name of a device; every device is `Gate` when absent. */
   readonly deviceName?: NcDispatcherDeps['getDeviceName']
   readonly dispatcher?: Partial<NcDispatcherDeps>
+  /** Hand the notifiers the attachments too, as they cross to them; the chat then takes GIFs. */
+  readonly withMedia?: boolean
 }
 
 export interface PhoneWorld {
@@ -125,6 +137,8 @@ export interface PhoneWorld {
   readonly pushes: OpenedPush[]
   /** What the chat member was handed. */
   readonly chats: { readonly targetId: string; readonly actionIds: readonly string[] }[]
+  /** The media each chat member was handed, with `withMedia`. */
+  readonly chatMedia: (readonly string[])[]
   readonly logs: LogLine[]
   readonly mintHost: MintButtonsHost
   open(sealed: string): Record<string, unknown>
@@ -169,6 +183,14 @@ function actOf(plain: Record<string, unknown>): Record<string, unknown>[] {
   )
 }
 
+function mediaOf({ notification }: NcSendInput) {
+  const { attachments, memberAttachments } = toWireNotification(notification)
+  return {
+    ...(attachments === undefined ? {} : { attachments }),
+    ...(memberAttachments === undefined ? {} : { memberAttachments }),
+  }
+}
+
 export function makePhoneWorld(options: PhoneWorldOptions): PhoneWorld {
   const logs: LogLine[] = []
   const logger = makeRecordingLogger(logs)
@@ -179,9 +201,11 @@ export function makePhoneWorld(options: PhoneWorldOptions): PhoneWorld {
   const sends: NcSendInput[] = []
   const pushes: OpenedPush[] = []
   const chats: { targetId: string; actionIds: readonly string[] }[] = []
+  const chatMedia: (readonly string[])[] = []
   const texts = new NcTextCatalog()
   const api = asProvidersDescribe(instanceApiOverTargets(() => options.targets))
   const appKind = dominevoAppTargetKind(APP_ADDON)
+  const chatKind = options.withMedia === true ? MEDIA_CHAT_KIND : CHAT_KIND
   const ownerOf = (targetId: string): string => {
     const owner = options.targets.find((t) => t.id === targetId)?.config['ownerUserId']
     return typeof owner === 'string' ? owner : ''
@@ -225,11 +249,12 @@ export function makePhoneWorld(options: PhoneWorldOptions): PhoneWorld {
       getById: async (id) => options.targets.find((t) => t.id === id) ?? null,
     },
     listTargets: () => listNotificationTargets(api),
-    listMemberKinds: async () => [appKind, CHAT_KIND],
+    listMemberKinds: async () => [appKind, chatKind],
     sendToMember: async ({ addonId, targetId, notification }) => {
       const refused = options.refuseMember?.(targetId)
       if (refused !== undefined) return refused
       if (addonId === APP_ADDON) return app.send({ targetId, notification })
+      chatMedia.push((notification.attachments ?? []).map((a) => a.mediaType))
       chats.push({ targetId, actionIds: (notification.actions ?? []).map((a) => a.id) })
       return { success: true }
     },
@@ -270,7 +295,7 @@ export function makePhoneWorld(options: PhoneWorldOptions): PhoneWorld {
   const dispatcher = new NcDispatcher({
     logger,
     listTargets: async () =>
-      (await readNcTargets(instanceSourceOverApi(api), [appKind, CHAT_KIND, groupTargetKind()]))
+      (await readNcTargets(instanceSourceOverApi(api), [appKind, chatKind, groupTargetKind()]))
         .targets,
     send: async (input) => {
       sends.push(input)
@@ -280,6 +305,7 @@ export function makePhoneWorld(options: PhoneWorldOptions): PhoneWorld {
         ...rest,
         priority: rest.priority ?? 3,
         ...(actions === undefined ? {} : { actions: [...actions] }),
+        ...(options.withMedia === true ? mediaOf(input) : {}),
       }
       const wire = { addonId: input.addonId, targetId: input.targetId, notification }
       return input.addonId === GROUP_ADDON ? groups.provider.send(wire) : app.send(wire)
@@ -302,6 +328,7 @@ export function makePhoneWorld(options: PhoneWorldOptions): PhoneWorld {
     sends,
     pushes,
     chats,
+    chatMedia,
     logs,
     mintHost,
     open: (sealed) => openEnvelope(sealed, key.privateKey),

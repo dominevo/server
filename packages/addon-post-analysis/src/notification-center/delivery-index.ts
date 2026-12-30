@@ -391,6 +391,21 @@ export class NcDeliveryIndex {
     return ref
   }
 
+  /** Files made after the delivery left join the ones it names. A delivery no longer held is left so. */
+  addMedia(deliveryId: string, media: readonly DeliveryMediaItem[]): void {
+    const held = this.entries.get(deliveryId)
+    if (held === undefined) return
+    const known = new Set(held.record.media.map((item) => item.artifactId))
+    const added = media.filter((item) => !known.has(item.artifactId))
+    if (added.length === 0) return
+    const next: Held = {
+      ...held,
+      record: { ...held.record, media: [...held.record.media, ...added] },
+    }
+    this.entries.set(deliveryId, next)
+    this.persist(next)
+  }
+
   /** The reference of a held delivery, by its internal id; undefined when the index holds none. */
   refOf(deliveryId: string): string | undefined {
     const held = this.entries.get(deliveryId)

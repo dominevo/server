@@ -16,6 +16,7 @@ import {
   instancesOfCap,
   NOTIFIER_GROUP_KIND,
   type TargetKind,
+  targetLateMediaOf,
 } from '@dominevo/types'
 import type { NcTargetRef, NcUnreadableHolder } from '../../notification-center/dispatcher.js'
 
@@ -73,6 +74,9 @@ export async function readNcTargets(
     const owner = instance.formValues['ownerUserId']
     const deliveryParams = declared?.deliveryParams
     const limit = instance.formValues['maxConcurrent']
+    const lateMedia = targetLateMediaOf(instance)
+    const members =
+      kind.id === NOTIFIER_GROUP_KIND ? groupMembersOf(instance.formValues).members : null
     return {
       id: instance.id,
       addonId,
@@ -91,9 +95,11 @@ export async function readNcTargets(
       ...(kindDiscardsUnlock(declared) ? { discardsUnlock: true as const } : {}),
       ...attachmentRoomOf(declared),
       // A group's members, so a live view is minted per member (planning#1259).
-      ...(kind.id === NOTIFIER_GROUP_KIND
-        ? { memberIds: groupMembersOf(instance.formValues).members.map((m) => m.targetId) }
+      ...(members === null ? {} : { memberIds: members.map((m) => m.targetId) }),
+      ...(members?.some((m) => m.onlyIfUndelivered !== undefined) === true
+        ? { hasFallbackMembers: true as const }
         : {}),
+      ...(lateMedia === undefined ? {} : { lateMedia }),
       // #483: what this target delivers, from its kind's ONE declaration.
       ...(declared !== undefined ? { fields: deliverableFields(declared.caps) } : {}),
       ...(deliveryParams !== undefined && deliveryParams.length > 0 ? { deliveryParams } : {}),
