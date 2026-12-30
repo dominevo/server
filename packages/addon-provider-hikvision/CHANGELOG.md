@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Clips played from the camera have their sound from the start
 - A clip can be played from any position, and a clip that is closed while it opens gives the camera's playback back at once
-- A clip whose sound stops or has gaps keeps playing, and the sound stays in step with the pictures
+- A clip whose sound stops or has gaps keeps playing, and the sound is back with the pictures within about a second of coming again
 - Stopping or updating the addon ends the clips that play, so the camera can play another one at once
 
 ## [0.1.12] - 2026-12-30

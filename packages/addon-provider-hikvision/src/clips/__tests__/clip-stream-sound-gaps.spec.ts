@@ -14,8 +14,10 @@ import type { RtspReplayEnd, RtspReplayHandlers } from '../rtsp/rtsp-replay-sess
 import { FFMPEG, pictures, tracksOut } from './real-mux.js'
 
 const quiet = (): void => {}
+const warnings: string[] = []
 const logger: IScopedLogger = {
-  ...{ info: quiet, warn: quiet, error: quiet, debug: quiet },
+  ...{ info: quiet, error: quiet, debug: quiet },
+  warn: (message: string) => void warnings.push(message),
   child: () => logger,
   withTags: () => logger,
 }
@@ -50,8 +52,12 @@ interface Watched {
   readonly soundAtHalfS: number
 }
 
-/** Plays a clip whose sound packet `n` (40 ms each) comes only where `comes(n)`. */
-async function watch(ffmpeg: string, comes: (n: number) => boolean): Promise<Watched> {
+/** Plays a clip whose sound packet `n` (40 ms each) comes only where `comes(n)`, `behind(n)` samples back. */
+async function watch(
+  ffmpeg: string,
+  comes: (n: number) => boolean,
+  behind: (n: number) => number = () => 0,
+): Promise<Watched> {
   const units = pictures(ffmpeg, FPS, MEDIA_S)
   const out: Buffer[] = []
   const to: { handlers?: RtspReplayHandlers } = {}
@@ -114,7 +120,7 @@ async function watch(ffmpeg: string, comes: (n: number) => boolean): Promise<Wat
       })
     }
     for (; sound < FRAMES && (sound * SAMPLES) / 8_000 <= mediaS; sound += 1) {
-      const timestamp = (FIRST_TIMESTAMP + sound * SAMPLES) % 2 ** 32
+      const timestamp = (FIRST_TIMESTAMP + sound * SAMPLES - behind(sound)) % 2 ** 32
       if (comes(sound)) to.handlers?.onAudio?.(frame, timestamp)
     }
     const left = leftS()
@@ -153,5 +159,16 @@ describe.skipIf(FFMPEG === null)('a clip whose sound has holes, through the real
     expect(seen.soundS).toBeGreaterThan(MEDIA_S - 0.3)
     expect(seen.soundS).toBeLessThan(MEDIA_S + 0.3)
     expect(seen.soundAtHalfS).toBeGreaterThan(MEDIA_S / 2 - LAG_S - 0.5)
+  }, 30_000)
+
+  it('a clock that goes back twice: the pictures go on, and one line says that the sound was moved', async () => {
+    warnings.length = 0
+    const behind = (n: number): number => (n < 75 ? 0 : n < 175 ? 16_000 : 32_000)
+    const seen = await watch(FFMPEG ?? '', () => true, behind)
+    expect(seen.outcome).toBe('served')
+    expect(seen.worstLagS).toBeLessThan(LAG_S)
+    expect(seen.picturesS).toBe(MEDIA_S)
+    expect(Math.abs(seen.soundS - MEDIA_S)).toBeLessThan(0.3)
+    expect(warnings).toEqual(['videoclips: the sound of a clip was re-aligned with its pictures'])
   }, 30_000)
 })

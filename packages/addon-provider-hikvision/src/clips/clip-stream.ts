@@ -515,7 +515,10 @@ class ClipStreamRun {
     child.on('close', (code) => this.onMuxClosed(code, this.stderr))
 
     if (this.muxedAudio !== null)
-      this.soundLine = createSoundLine((bytes) => this.writeAudio(bytes))
+      this.soundLine = createSoundLine(
+        (bytes) => this.writeAudio(bytes),
+        () => this.soundMoved(),
+      )
     else this.audioFramesDropped += this.heldAudio.length
     // In the order they came: the sound is placed by the pictures before it.
     const [units, frames] = [this.heldVideo, this.heldAudio]
@@ -630,6 +633,18 @@ class ClipStreamRun {
     this.request.sink.onceDrain(() => {
       this.peerGate?.drained()
       this.mux?.stdout?.resume()
+    })
+  }
+
+  /** Once per clip: how often it was is in the line of its end. */
+  private soundMoved(): void {
+    this.deps.logger.warn('videoclips: the sound of a clip was re-aligned with its pictures', {
+      tags: this.tags,
+      meta: {
+        ...this.meta,
+        branch: 'sound-realigned',
+        atMs: Math.round((this.accessUnits * 1_000) / this.fps),
+      },
     })
   }
 
