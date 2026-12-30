@@ -29,7 +29,7 @@ export const RESYNC_BUNDLERS: readonly string[] = [
 ]
 
 /** The first server whose change of form asks for the stamp of the confirmed preview. */
-export const FORMS_SERVER = '0.1.253'
+export const FORMS_SERVER = '0.1.256'
 
 export interface AddonFacts {
   readonly name: string

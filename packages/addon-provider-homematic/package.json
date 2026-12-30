@@ -86,7 +86,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.253",
+      "server": ">=0.1.256",
       "addons": {
         "@dominevo/addon-admin-ui": ">=0.1.207"
       }

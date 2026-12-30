@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- When a device goes back to a container, only the rules and mutes it had taken from its child return to the child
+
 ## [0.1.125] - 2026-12-30
 
 ### Fixed
@@ -34,7 +38,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification about a device linked to several cameras, and the alarm's own notification, now send one picture per camera to phones and notifiers with room for all of them. The others get one combined picture. A new setting brings the combined picture back for every rule that does not choose.
-- When a device goes back to a container, only the rules and mutes it had taken from its child return to the child
 
 ## [0.1.122] - 2026-12-29
 

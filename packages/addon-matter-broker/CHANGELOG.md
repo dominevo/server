@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - When a node goes back to a container, the settings taken from its child return to the child
+- Needs server 0.1.256 or later, the first one with the change of form it offers
 
 ### Fixed
 

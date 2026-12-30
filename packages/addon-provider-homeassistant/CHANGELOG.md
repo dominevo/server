@@ -7,16 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.24] - 2026-12-29
-
 ### Changed
 
-- The export list says why a weather station is not exported
 - When a device goes back to a container, only the exposures it had taken from its child return to the child
 
 ### Fixed
 
 - The change of a device's form now passes on the confirmation of its preview; a hub that asks for it refuses an older version of this addon and says to update it
+
+## [0.1.24] - 2026-12-29
+
+### Changed
+
+- The export list says why a weather station is not exported
 
 ## [0.1.23] - 2026-12-28
 
