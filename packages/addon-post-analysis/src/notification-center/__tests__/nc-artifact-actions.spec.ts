@@ -17,7 +17,11 @@ import { NcRuleAiStore } from '../rule-ai-store.js'
 import { ncRecordKinds } from '../record-kinds.js'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
-import { NcArtifactIndex, type NcArtifactIndexInput } from '../artifact-index.js'
+import {
+  type NcArtifactHold,
+  NcArtifactIndex,
+  type NcArtifactIndexInput,
+} from '../artifact-index.js'
 import { makeNcActionHandlers, type NcActionHandlers } from '../nc-actions.js'
 import { NcRuleStore } from '../rule-store.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
@@ -273,5 +277,62 @@ describe('nc.deleteArtifact', () => {
     await expect(
       ctx.handlers['nc.deleteArtifact']({ artifactId: row?.id ?? '' }, undefined),
     ).rejects.toThrow(/forbidden/i)
+  })
+})
+
+describe('nc.getArtifact of an id whose body is still being made (D1334)', () => {
+  const window = { readyAtMs: 1_700_000_008_000, giveUpAtMs: 1_700_000_060_000 }
+  const promise = (index: NcArtifactIndex, over: Partial<NcArtifactHold> = {}): string => {
+    const id = nextId()
+    index.hold({ id, readerUserIds: ['alice'], ...window, ...over })
+    return id
+  }
+
+  it('tells a reader when it is expected and when it is given up', async () => {
+    const ctx = await makeCtx()
+    const artifactId = promise(ctx.index)
+    expect(await ctx.handlers['nc.getArtifact']({ artifactId }, ALICE)).toEqual({
+      artifact: null,
+      making: window,
+    })
+  })
+
+  it('answers a stranger exactly as an unknown id', async () => {
+    const ctx = await makeCtx()
+    const artifactId = promise(ctx.index, { ownerUserId: 'alice' })
+    expect(await ctx.handlers['nc.getArtifact']({ artifactId }, BOB)).toEqual({ artifact: null })
+    expect(await ctx.handlers['nc.getArtifact']({ artifactId: 'nobody' }, BOB)).toEqual({
+      artifact: null,
+    })
+  })
+
+  it('does not tell an administrator of a personal gated delivery he is no reader of', async () => {
+    const ctx = await makeCtx()
+    const artifactId = promise(ctx.index, { gateOwner: 'alice' })
+    expect(await ctx.handlers['nc.getArtifact']({ artifactId }, ADMIN)).toEqual({ artifact: null })
+    expect(await ctx.handlers['nc.getArtifact']({ artifactId }, ALICE)).toHaveProperty('making')
+  })
+
+  it('stops saying so at the give-up instant, and when the body will not come', async () => {
+    const ctx = await makeCtx()
+    const late = promise(ctx.index)
+    const failed = promise(ctx.index)
+    ctx.index.letGo(failed)
+    expect(await ctx.handlers['nc.getArtifact']({ artifactId: failed }, ALICE)).toEqual({
+      artifact: null,
+    })
+    clock = window.giveUpAtMs
+    expect(await ctx.handlers['nc.getArtifact']({ artifactId: late }, ALICE)).toEqual({
+      artifact: null,
+    })
+  })
+
+  it('answers the artefact alone once it is filed', async () => {
+    const ctx = await makeCtx()
+    const id = promise(ctx.index)
+    await ctx.index.record(artifact({ id, kind: 'event-gif', mime: 'image/gif' }))
+    const out = await ctx.handlers['nc.getArtifact']({ artifactId: id }, ALICE)
+    expect(out.artifact?.id).toBe(id)
+    expect(out).not.toHaveProperty('making')
   })
 })

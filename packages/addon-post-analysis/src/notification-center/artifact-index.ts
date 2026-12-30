@@ -155,6 +155,18 @@ export const NcArtifactRecordSchema = z.object({
 })
 export type NcArtifactRecord = z.infer<typeof NcArtifactRecordSchema>
 
+/** When the body of a reserved id is expected, and when it is no longer waited for (epoch ms). */
+export const NcArtifactMakingSchema = z.object({
+  readyAtMs: z.number().int(),
+  giveUpAtMs: z.number().int(),
+})
+export type NcArtifactMaking = z.infer<typeof NcArtifactMakingSchema>
+
+/** A reserved id: its window, and whose the row will be once its body is filed. */
+export interface NcArtifactHold
+  extends NcArtifactMaking,
+    Pick<NcArtifactIndexInput, 'id' | 'ruleId' | 'ownerUserId' | 'gateOwner' | 'readerUserIds'> {}
+
 /** What a producer supplies. Everything else is derived or stamped here. */
 export interface NcArtifactIndexInput {
   readonly id: string
@@ -286,6 +298,11 @@ export class NcArtifactIndex {
   private readonly retentionMs: number | null
   private readonly ruleOf: RuleById
   private readonly now: () => number
+  /**
+   * The ids promised to a phone before their body exists. In memory only: whoever makes the body
+   * lives in this process, so after a restart nobody is making it and the answer is "not there".
+   */
+  private readonly holds = new Map<string, NcArtifactHold>()
 
   constructor(deps: NcArtifactIndexDeps) {
     this.rows = deps.records.kind(ncDurableRecordKinds.artifacts)
@@ -330,6 +347,7 @@ export class NcArtifactIndex {
           gateOwner: input.gateOwner ?? ownerNow(input.ruleId ?? '', this.ruleOf),
         }),
       })
+      this.letGo(record.id)
       return record
     } catch (err) {
       this.logger.warn('artifact not indexed — it will not appear in the viewer', {
@@ -391,6 +409,29 @@ export class NcArtifactIndex {
     if (row === null) return null
     if (row.record.expiresAt <= this.now()) return null
     return this.mayRead(row.data, viewer) ? row.record : null
+  }
+
+  /** Promise an id whose body is still being made; {@link record} or {@link letGo} ends it. */
+  hold(hold: NcArtifactHold): void {
+    const now = this.now()
+    for (const [id, { giveUpAtMs }] of this.holds) if (giveUpAtMs <= now) this.holds.delete(id)
+    this.holds.set(hold.id, hold)
+  }
+
+  /** The body of a promised id will not come. */
+  letGo(artifactId: string): void {
+    this.holds.delete(artifactId)
+  }
+
+  /**
+   * When the body of a promised id is expected, for a caller who could read it once filed. Null for
+   * an id nobody promised, one given up and one the caller may not read, alike ({@link get}).
+   */
+  making(artifactId: string, viewer: NcArtifactViewer): NcArtifactMaking | null {
+    const hold = this.holds.get(artifactId)
+    if (hold === undefined || hold.giveUpAtMs <= this.now()) return null
+    if (!this.mayRead({ ...hold }, viewer)) return null
+    return { readyAtMs: hold.readyAtMs, giveUpAtMs: hold.giveUpAtMs }
   }
 
   /**

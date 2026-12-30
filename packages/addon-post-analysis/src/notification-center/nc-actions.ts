@@ -96,6 +96,7 @@ import { NcGroupMemberFateSchema } from './grouped/nc-group-store.js'
 import {
   type NcArtifactIndex,
   NcArtifactQuerySchema,
+  NcArtifactMakingSchema,
   NcArtifactRecordSchema,
 } from './artifact-index.js'
 import { type NcPruneRecord, NcPruneRecordSchema } from './device-prune-ledger.js'
@@ -935,10 +936,16 @@ export const ncActions = defineCustomActions({
     { auth: 'viewer', caller: 'required' },
   ),
   /** One artefact's metadata. `null` for unknown, expired AND not-yours alike —
-   *  a surface that distinguishes them reports what other people own. */
+   *  a surface that distinguishes them reports what other people own.
+   *
+   *  `making` rides beside a `null` only for an id whose body is still being made AND that the
+   *  caller may read: when it is expected, and when it is no longer waited for (D1334). */
   'nc.getArtifact': customAction(
     z.object({ artifactId: z.string().min(1) }),
-    z.object({ artifact: NcArtifactRecordSchema.nullable() }),
+    z.object({
+      artifact: NcArtifactRecordSchema.nullable(),
+      making: NcArtifactMakingSchema.optional(),
+    }),
     { auth: 'viewer', caller: 'required' },
   ),
   /**
@@ -2452,11 +2459,12 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
 
     'nc.getArtifact': async (input, caller) => {
       const c = requireCaller(caller)
-      const artifact = await requireArtifacts().get(input.artifactId, {
-        userId: c.userId,
-        isAdmin: c.isAdmin,
-      })
-      return { artifact }
+      const viewer = { userId: c.userId, isAdmin: c.isAdmin }
+      const index = requireArtifacts()
+      // Asked first: a body filed between the two reads is then found by the second.
+      const making = index.making(input.artifactId, viewer)
+      const artifact = await index.get(input.artifactId, viewer)
+      return artifact === null && making !== null ? { artifact, making } : { artifact }
     },
 
     'nc.deleteArtifact': async (input, caller) => {

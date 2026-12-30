@@ -4259,7 +4259,9 @@ reason and the body's size, and the notification ships without that picture or c
 
 - `nc.listArtifacts({ kinds?, deviceIds?, ruleId?, fromMs?, toMs?, limit=50, offset=0 })`
   → `{ artifacts, total, hasMore }`, newest `capturedAt` first.
-- `nc.getArtifact({ artifactId })` → `{ artifact | null }`.
+- `nc.getArtifact({ artifactId })` → `{ artifact | null, making? }`. `making: { readyAtMs, giveUpAtMs }`
+  rides beside a `null` only for an id whose body is still being made and that the caller may read
+  (D1334). A given-up id, an unknown one and one of another person answer `{ artifact: null }` alone.
 
 Both `protected` with `caller: 'required'`. Visibility is per row — global
 artefacts plus the caller's own, everything for an admin — inherited from the
