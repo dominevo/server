@@ -41,6 +41,12 @@ async function registerAgain(w: FoldWorld, times: number): Promise<void> {
   await w.settled()
 }
 
+const BRIDGE_DOWN = {
+  code: 'owner-refused',
+  owner: 'core-blocks',
+  detail: 'the bridge is down',
+}
+
 /** An owner that accepted in the preview and refuses the move itself, until told otherwise. */
 function refuseMoves(w: FoldWorld): { refuses: boolean } {
   const state = { refuses: true }
@@ -84,7 +90,10 @@ describe('a reference its owner refuses', () => {
     const owner = refuseMoves(w)
     const result = await applyForm(w, 'container')
     expect(result.status).toBe('pending')
-    expect(result.refusals.join()).toContain('the bridge is down')
+    expect(result.refusals).toMatchObject([
+      { code: 'thing-stays', cause: BRIDGE_DOWN },
+      { code: 'keeps-trying' },
+    ])
     await w.settled()
     return { w, owner }
   }
@@ -144,7 +153,7 @@ describe('a reference its owner refuses', () => {
       expect.objectContaining({
         refId: 'porch',
         reason: 'cannot-move',
-        detail: 'the bridge is down',
+        cause: BRIDGE_DOWN,
         risk: 'may-stop',
       }),
     ]
@@ -156,7 +165,7 @@ describe('a reference its owner refuses', () => {
     expect((await formsOf(w))?.left).toEqual(left)
 
     const still = await applyForm(w, 'container')
-    expect(still.refusals.join()).toContain('the bridge is down')
+    expect(still.refusals).toMatchObject([{ code: 'thing-stays', cause: BRIDGE_DOWN }])
     expect((await formsOf(w))?.left).toEqual(left)
 
     owner.refuses = false
@@ -172,7 +181,7 @@ describe('a reference its owner refuses', () => {
     await w.settled()
     expect(await formsOf(w)).toMatchObject({
       changeable: true,
-      left: [{ refId: 'porch', detail: expect.stringContaining('not installed') }],
+      left: [{ refId: 'porch', cause: { code: 'owner-removed' } }],
     })
   })
 })
@@ -191,7 +200,13 @@ describe('what the confirmed preview said would stay', () => {
     const w = await relayWithLeft()
     expect(await formsOf(w)).toMatchObject({
       current: 'ep2',
-      left: [{ refId: 'porch', detail: 'edited by hand', risk: 'other-control' }],
+      left: [
+        {
+          refId: 'porch',
+          cause: { code: 'owner-refused', owner: 'core-blocks', detail: 'edited by hand' },
+          risk: 'other-control',
+        },
+      ],
     })
     expect((await applyForm(w, 'ep2')).status).toBe('refused')
     for (const automation of w.automations) automation.stuck = false
@@ -264,7 +279,10 @@ describe('the container picked after a fold that moved half of it', () => {
       dryRun: false,
     })
     expect(result.status).toBe('pending')
-    expect(result.refusals.join()).toContain('starting')
+    expect(result.refusals).toMatchObject([
+      { code: 'giving-back' },
+      { code: 'owner-failed', detail: 'starting' },
+    ])
     w.hook.answerRepoint = answer
     await w.restart()
     expect(w.holdersOf('porch')).toEqual([await w.childId('ep1')])
@@ -344,16 +362,15 @@ describe('what the answer says', () => {
       ['both', 'other-control'],
       ['night', 'other-control'],
     ])
-    expect((await previewOf(w, 'ep2')).back?.stays[0]?.warning).toContain('"Relay"')
   })
 
   it('an apply whose addon dropped the stamp says to update that addon', async () => {
     const { w } = await folded()
     const ask = { deviceId: w.parent, key: 'container', dryRun: false }
     const old = await w.h.provider.setDeviceForm(ask)
-    expect(old.refusals).toEqual([expect.stringMatching(/"matter-broker".*update it/)])
+    expect(old.refusals).toEqual([{ code: 'confirm-lost', owner: 'matter-broker' }])
     const none = await w.h.provider.setDeviceForm({ ...ask, stamp: null })
-    expect(none.refusals).toEqual(['a preview of this change has to be confirmed first'])
+    expect(none.refusals).toEqual([{ code: 'confirm-first' }])
   })
 
   it('an export that keeps its identity is not listed as a new device', async () => {
@@ -376,7 +393,7 @@ describe('what the answer says', () => {
       }
     }
     expect((await previewOf(w, 'container')).back?.externalIdentityChange).toEqual([
-      'core-blocks: New',
+      { owner: 'core-blocks', label: 'New' },
     ])
   })
 

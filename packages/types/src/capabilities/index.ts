@@ -798,6 +798,7 @@ export type {
   DeviceOwnershipRepairResult,
   DeviceOwnershipReport,
   DeviceRepointReport,
+  ExternalIdentityChange,
   DeviceTombstone,
   DeviceUse,
   DeviceUseProvider,

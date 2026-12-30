@@ -1,4 +1,5 @@
 import {
+  ALL_DEVICE_SETTINGS,
   CONTAINER_FORM_KEY,
   DEVICE_FORM_STAY_REASONS,
   DEVICE_REFERENCE_KINDS,
@@ -14,12 +15,14 @@ export interface FormNames {
   /** What a form is called; the container is said by what it does. */
   readonly formName: (form: Pick<DeviceForm, 'key' | 'label'>) => string
   readonly addonName: (addonId: string) => string
+  /** The addon a sentence is about; one whose name is not known is said as that, never by its id. */
+  readonly ownerName: (addonId: string | undefined) => string
   /** What kind of thing names the device. A setting of the device's own integration is its own kind. */
   readonly kindName: (kind: string, owner: string) => string
   /** A setting the device's own integration keeps on it, not something that names it. */
   readonly isSetting: (kind: string, owner: string) => boolean
-  /** Its name. The hub calls a setting "Setting <key>"; the kind next to it already says the first word. */
-  readonly refName: (ref: Pick<DeviceFormStay, 'kind' | 'owner' | 'label'>) => string
+  /** Its name; for a setting its key, and for settings nobody could name what they are. */
+  readonly refName: (ref: Pick<DeviceFormStay, 'kind' | 'owner' | 'refId' | 'label'>) => string
   readonly stayReason: (reason: DeviceFormStay['reason']) => string
 }
 
@@ -33,11 +36,14 @@ export function useFormNames(integration: string): FormNames {
       kind === 'device-link' && owner === integration
     return {
       isSetting,
-      refName: (ref) =>
-        isSetting(ref.kind, ref.owner) ? ref.label.replace(/^Setting /, '') : ref.label,
+      refName: (ref) => {
+        if (!isSetting(ref.kind, ref.owner)) return ref.label
+        return ref.refId === ALL_DEVICE_SETTINGS ? t('device.forms.allSettings') : ref.refId
+      },
       formName: (form) =>
         form.key === CONTAINER_FORM_KEY ? t('device.forms.container') : form.label,
       addonName: (addonId) => names.get(addonId) ?? addonId,
+      ownerName: (addonId) => names.get(addonId ?? '') ?? t('device.forms.someAddon'),
       kindName: (kind, owner) => {
         if (isSetting(kind, owner)) return t('device.forms.kind.setting')
         const known = DEVICE_REFERENCE_KINDS.some((k) => k === kind)

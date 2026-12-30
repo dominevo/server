@@ -43,7 +43,7 @@ export type DeviceFormsDeclaration = z.infer<typeof DeviceFormsDeclarationSchema
  * fold joined it with one the device already had. `shared`: the same thing already named the device
  * before the fold. `own`: it was made since the fold, or was never the child's. `unrecorded`: the
  * fold kept no record of what it moved, so nothing can be told apart. `cannot-move`: it is the
- * child's, and it did not move (`detail` says why); it is tried again when the form is picked again.
+ * child's, and it did not move (`cause` says why); it is tried again when the form is picked again.
  */
 export const DEVICE_FORM_STAY_REASONS = [
   'merged',
@@ -59,18 +59,98 @@ export const DEVICE_FORM_STAY_REASONS = [
  */
 export const DEVICE_FORM_STAY_RISKS = ['may-stop', 'other-control'] as const
 
-export const DeviceFormStaySchema = z.object({
+/**
+ * Why one thing did not move. `owner-refused` and `owner-failed` carry the owner's own words in
+ * `detail`. `noted-before`: stored by a version of the hub whose reasons this one does not read.
+ */
+export const DEVICE_FORM_CAUSE_CODES = [
+  'owner-not-ready',
+  'owner-failed',
+  'owner-outdated',
+  'owner-refused',
+  'owner-removed',
+  'part-gone',
+  'in-use',
+  'noted-before',
+] as const
+
+/**
+ * Why a change of form is refused, or what it waits for. The hub says a code and what it is about;
+ * the page has the sentence, in the language of the reader.
+ */
+export const DEVICE_FORM_REASON_CODES = [
+  'state-changed',
+  'confirm-first',
+  'confirm-lost',
+  'under-way',
+  'part-given-back',
+  'giving-back',
+  'keeps-trying',
+  'device-missing',
+  'device-offline',
+  'integration-stopped',
+  'no-forms',
+  'form-unknown',
+  'same-form',
+  'fold-unavailable',
+  'part-missing',
+  'part-not-created',
+  'part-has-parts',
+  'reload-failed',
+  'choice-changed',
+  'fold-incomplete',
+  'settings-unknown',
+  'settings-held',
+  'thing-not-taken',
+  'thing-stays',
+  'owner-not-ready',
+  'owner-failed',
+  'owner-outdated',
+  'owner-unread',
+  'noted-before',
+] as const
+
+/** Stands for the settings an integration keeps on a device, when not even their names could be read. */
+export const ALL_DEVICE_SETTINGS = '*settings'
+
+const DeviceFormThingSchema = z.object({
   kind: z.string(),
   owner: z.string(),
   refId: z.string(),
   label: z.string(),
+})
+
+/** Free words of an addon or an integration, as they came. Never a sentence of the hub. */
+const DetailSchema = z.string().optional()
+
+export const DeviceFormCauseSchema = z.object({
+  code: z.enum(DEVICE_FORM_CAUSE_CODES),
+  /** The addon it is about, by id: the page shows its name. */
+  owner: z.string().optional(),
+  detail: DetailSchema,
+})
+export type DeviceFormCause = z.infer<typeof DeviceFormCauseSchema>
+
+export const DeviceFormReasonSchema = z.object({
+  code: z.enum(DEVICE_FORM_REASON_CODES),
+  /** The addon it is about, by id: the page shows its name. */
+  owner: z.string().optional(),
+  /** The name of the part it is about. */
+  part: z.string().optional(),
+  /** The thing that does not move. */
+  thing: DeviceFormThingSchema.optional(),
+  /** Why `thing` does not move. */
+  cause: DeviceFormCauseSchema.optional(),
+  detail: DetailSchema,
+})
+export type DeviceFormReason = z.infer<typeof DeviceFormReasonSchema>
+
+export const DeviceFormStaySchema = DeviceFormThingSchema.extend({
   reason: z.enum(DEVICE_FORM_STAY_REASONS),
   /** `null` for a thing that only lists the device (a link, a dashboard). */
   risk: z.enum(DEVICE_FORM_STAY_RISKS).nullable(),
-  /** The risk in words. */
-  warning: z.string().nullable(),
   /** Why it did not move, for `cannot-move`. */
-  detail: z.string().nullable(),
+  cause: DeviceFormCauseSchema.nullable(),
 })
 export type DeviceFormStay = z.infer<typeof DeviceFormStaySchema>
 
@@ -85,13 +165,13 @@ export const DeviceFormsSchema = z.object({
   choice: z.string().nullable(),
   /** `false` while a change of form is under way. */
   changeable: z.boolean(),
-  /** Why the device cannot change form; `null` while it can. */
-  reason: z.string().nullable(),
+  /** Why the device cannot change form; empty while it can. */
+  reasons: z.array(DeviceFormReasonSchema).readonly(),
   /**
-   * What a form that was not taken still waits for, to give back what it had moved; `null` when
+   * What a form that was not taken still waits for, to give back what it had moved; empty when
    * nothing. It does not keep the form from changing: picking that form again ends the wait.
    */
-  waiting: z.string().nullable(),
+  waiting: z.array(DeviceFormReasonSchema).readonly(),
   /**
    * What earlier changes left on the device although it belongs to one of its children. Picking the
    * form the device is in tries to give it back.

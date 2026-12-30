@@ -80,10 +80,15 @@ fold it left no longer exists. It says so while it waits. A device whose integra
 its settings back takes no other form than the one they were made for, until the operator removes
 those settings from it. A device folded before the record existed keeps every reference.
 
+Why a change is refused, or waits, is answered as a code with what it is about, never as a sentence:
+the page says it in the reader's language and names an addon by its display name. The free words of
+an addon stay, as a detail after the sentence. A stored reason this version cannot read becomes
+`noted-before` and never costs the record it is in.
+
 ## Enforcement
 
 `scripts/check-resync-bundlers.ts` names the addons that bundle the helper that carries the stamp.
 
 Specs: `device-form-held` (settings of another form, a child that is gone, an unreadable owner, what a
-wait says), `device-form-freed` (what frees a device held by settings), `device-form-left` (the spaced tries, what is left, the preview), `device-form-back` (kills the hub at every effect of a fold, a way back and a change of
+wait says), `device-form-reasons` (stored reasons of another version), `device-form-freed` (what frees a device held by settings), `device-form-left` (the spaced tries, what is left, the preview), `device-form-back` (kills the hub at every effect of a fold, a way back and a change of
 form), `repoint-selection`, `device-repoint`, and one selection spec per owner.

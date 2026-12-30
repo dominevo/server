@@ -7,6 +7,7 @@
  *   972 a change is under way
  *   973 a container with things left behind, and a form that was not taken still giving back
  *   974 a pick that is not in force
+ *   977 things left behind while the choice is automatic
  *   975 the forms could not be read; 976 they are not answered yet
  * Open a preview with `--step 'click:[data-testid="device-form-choice-container"]'`.
  * Names are invented.
@@ -44,6 +45,7 @@ const DEVICES = [
   board(974, 'container'),
   board(975, 'light'),
   board(976, 'light'),
+  board(977, 'container'),
 ]
 
 const FORMS = {
@@ -56,8 +58,8 @@ const FORMS = {
   current: 'relay-1',
   choice: 'relay-1',
   changeable: true,
-  reason: null,
-  waiting: null,
+  reasons: [],
+  waiting: [],
   left: [],
 }
 
@@ -73,25 +75,13 @@ const moves = (kind: string, owner: string, refId: string, label: string) => ({
   detail: '',
 })
 
-const actsOn = (next: string | null) =>
-  next === null
-    ? {
-        risk: 'may-stop',
-        warning:
-          'it keeps naming this device, which has no control of its own: it may stop working',
-      }
-    : {
-        risk: 'other-control',
-        warning: `it keeps naming this device, which becomes "${next}": it may act on that control instead, or stop working`,
-      }
+const actsOn = (next: string | null) => ({ risk: next === null ? 'may-stop' : 'other-control' })
 
 const LEFT_SETTING = {
   ...ref('device-link', BRIDGE, 'delay', 'Setting delay'),
   reason: 'cannot-move',
   risk: 'may-stop',
-  warning:
-    'it was set for the form the device leaves: until it is given back, or removed from this device, the child works without it and the device takes no other form',
-  detail: 'the addon is not running',
+  cause: { code: 'owner-not-ready', owner: BRIDGE },
 }
 
 const back = (next: string | null) => ({
@@ -113,26 +103,25 @@ const back = (next: string | null) => ({
       ...ref('dashboard', 'dashboards', 'd1', 'Garden'),
       reason: 'shared',
       risk: null,
-      warning: null,
-      detail: null,
+      cause: null,
     },
     {
       ...ref('automation', 'automation-engine', 'a2', 'Everything off at night'),
       reason: 'own',
       ...actsOn(next),
-      detail: null,
+      cause: null,
     },
     {
       ...ref('scheduler', 'automation-engine', 's1', 'Weekend evenings'),
       reason: 'merged',
       ...actsOn(next),
-      detail: null,
+      cause: null,
     },
   ],
-  unread: ['weather-panel could not say what names this device'],
+  unread: ['weather-panel'],
   recorded: true,
   lost: ['energy-meter'],
-  externalIdentityChange: ['voice-export: Path lights'],
+  externalIdentityChange: [{ owner: 'voice-export', label: 'Path lights' }],
   childDeviceId: null,
 })
 
@@ -184,8 +173,7 @@ export default defineFixtures({
           current: 'container',
           choice: 'container',
           changeable: false,
-          reason:
-            'a change of form is already under way on this device: it waits for "relay-bridge" to create "Path lights" again',
+          reasons: [{ code: 'under-way' }, { code: 'part-not-created', part: 'Path lights' }],
         }
       }
       if (i.deviceId === 973) {
@@ -193,18 +181,26 @@ export default defineFixtures({
           ...FORMS,
           current: 'container',
           choice: 'container',
-          waiting:
-            'a form that was not taken gives back what it had moved, and waits: voice-export: Garden pump (e2) did not move: the bridge is not connected',
+          waiting: [
+            { code: 'owner-failed', owner: 'voice-export', detail: 'the bridge is not connected' },
+          ],
           left: [
             {
               ...ref('automation', 'automation-engine', 'a4', 'Lights with the gate'),
               reason: 'cannot-move',
               ...actsOn(null),
-              detail: 'it was edited by hand',
+              cause: {
+                code: 'owner-refused',
+                owner: 'automation-engine',
+                detail: 'it was edited by hand',
+              },
             },
             LEFT_SETTING,
           ],
         }
+      }
+      if (i.deviceId === 977) {
+        return { ...FORMS, current: 'container', choice: null, left: [LEFT_SETTING] }
       }
       if (i.deviceId === 974) return { ...FORMS, current: 'container', choice: 'relay-2' }
       if (i.deviceId === 975) return { __error: 'the device store did not answer' }
@@ -217,8 +213,8 @@ export default defineFixtures({
           status: 'refused',
           choice: 'relay-1',
           refusals: [
-            'the device is offline, so its integration cannot create the child',
-            'owner-failed:voice-export could not say what names this device: timed out (it keeps things that name devices)',
+            { code: 'device-offline' },
+            { code: 'owner-unread', owner: 'voice-export', detail: 'timed out' },
           ],
           report: null,
           back: null,
@@ -226,6 +222,13 @@ export default defineFixtures({
         }
       }
       const pump = i.key === 'relay-2'
+      if (i.deviceId === 973 || i.deviceId === 977) {
+        // The container again: nothing is converted, and the setting still does not move.
+        const { reason: _reason, risk: _risk, cause, ...thing } = LEFT_SETTING
+        const refusals = i.dryRun ? [] : [{ code: 'thing-stays', thing, cause }]
+        const status = i.dryRun ? 'dry-run' : 'refused'
+        return { status, choice: null, refusals, report: null, back: null, stamp: 'preview-1' }
+      }
       return {
         status: i.dryRun ? 'dry-run' : 'applied',
         choice: i.key,

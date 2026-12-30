@@ -70,7 +70,9 @@ describe('repointDeviceReferences', () => {
     expect(owner.repointCalls).toEqual([{ fromDeviceId: from, toDeviceId: to, dryRun: false }])
     expect(report.references.map((r) => r.refId)).toEqual(['block-1', 'bridge:1', 'block-2'])
     expect(report.providers).toContainEqual({ addonId: 'core-blocks', read: 'ok', error: null })
-    expect(report.externalIdentityChange).toEqual(['export-hap: HomeKit bridge Home: Lock'])
+    expect(report.externalIdentityChange).toEqual([
+      { owner: 'export-hap', label: 'HomeKit bridge Home: Lock' },
+    ])
     expect(report).toMatchObject({ from, to, dryRun: false })
   })
 

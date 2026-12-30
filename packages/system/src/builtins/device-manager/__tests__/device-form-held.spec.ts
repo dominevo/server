@@ -68,7 +68,7 @@ describe('settings of one form that are not given back', () => {
           refId,
           reason: 'cannot-move',
           risk: 'other-control',
-          warning: expect.stringContaining('"Relay"'),
+          cause: { code: 'owner-outdated', owner: ADDON },
         }),
       ),
     )
@@ -96,7 +96,11 @@ describe('settings of one form that are not given back', () => {
     // Neither a register, nor a restart, nor another look takes the form with them on the device.
     await w.restart()
     expect(await w.childId('ep2')).toBe(relay)
-    expect((await previewOf(w, 'ep2')).refusals.join()).toContain('settings-held: Setting invert')
+    expect((await previewOf(w, 'ep2')).refusals).toContainEqual({
+      code: 'settings-held',
+      thing: { kind: 'device-link', owner: ADDON, refId: 'invert', label: 'Setting invert' },
+      cause: { code: 'owner-outdated', owner: ADDON },
+    })
 
     integration.old = false
     ready(w)
@@ -139,7 +143,9 @@ describe('settings of one form that are not given back', () => {
     await w.settled()
     expect((await formsOf(w))?.left).toMatchObject([{ refId: '*settings' }])
     w.settingsReadable.current = true
-    expect((await previewOf(w, 'ep2')).refusals.join()).toContain('settings-held')
+    expect((await previewOf(w, 'ep2')).refusals).toContainEqual(
+      expect.objectContaining({ code: 'settings-held' }),
+    )
   })
 })
 
@@ -155,10 +161,11 @@ describe('what is left of a child that is gone', () => {
     await w.settled()
 
     const result = await applyForm(w, 'container')
-    expect(result.refusals).toEqual([expect.stringContaining('its child is gone')])
-    expect((await formsOf(w))?.left).toMatchObject([
-      { refId: 'porch', detail: 'its child is gone' },
+    const gone = { code: 'part-gone' }
+    expect(result.refusals).toMatchObject([
+      { code: 'thing-stays', thing: { label: 'Automation porch' }, cause: gone },
     ])
+    expect((await formsOf(w))?.left).toMatchObject([{ refId: 'porch', cause: gone }])
 
     await w.restart()
     expect(await applyForm(w, 'container')).toMatchObject({ status: 'applied', refusals: [] })
@@ -194,10 +201,17 @@ describe('giving back a fold that was withdrawn', () => {
     w.integration.restores = false
     await w.restart()
     const result = await pickContainer(w)
-    expect(result.refusals.join()).toContain('porch stays on this device: its child is gone')
+    const cause = { code: 'part-gone' }
+    expect(result.refusals).toContainEqual(
+      expect.objectContaining({
+        code: 'thing-stays',
+        thing: expect.objectContaining({ refId: 'porch' }),
+        cause,
+      }),
+    )
     expect((await rowOf(w))['formChange']).toBeNull()
     expect((await formsOf(w))?.left).toContainEqual(
-      expect.objectContaining({ refId: 'porch', detail: 'its child is gone' }),
+      expect.objectContaining({ refId: 'porch', cause }),
     )
   })
 
@@ -208,8 +222,8 @@ describe('giving back a fold that was withdrawn', () => {
     expect((await pickContainer(w)).status).toBe('pending')
     expect(await formsOf(w)).toMatchObject({
       changeable: true,
-      reason: null,
-      waiting: expect.stringMatching(/core-blocks.*starting/),
+      reasons: [],
+      waiting: [{ code: 'owner-failed', owner: 'core-blocks', detail: 'starting' }],
     })
     const asked = w.hook.repointCalls.length
     for (let i = 0; i < 10; i += 1) await registerParent(w, 'container')
@@ -219,7 +233,7 @@ describe('giving back a fold that was withdrawn', () => {
     await w.settled()
     expect(w.hook.repointCalls.length - asked).toBeLessThan(25)
     expect((await rowOf(w))['formChange']).toBeNull()
-    expect(await formsOf(w)).toMatchObject({ changeable: true, reason: null, waiting: null })
+    expect(await formsOf(w)).toMatchObject({ changeable: true, reasons: [], waiting: [] })
     expect((await formsOf(w))?.left.map((ref) => ref.refId)).toContain('porch')
     const after = w.hook.repointCalls.length
     await vi.advanceTimersByTimeAsync(48 * HOUR)
@@ -237,8 +251,8 @@ describe('a wait that a pick can end', () => {
     const answer = w.hook.answerRepoint
     w.hook.answerRepoint = () => ({ read: 'failed', error: 'starting', references: [] })
     expect((await pickContainer(w)).status).toBe('pending')
-    expect(await formsOf(w)).toMatchObject({ changeable: true, reason: null })
-    expect((await formsOf(w))?.waiting).toContain('starting')
+    expect(await formsOf(w)).toMatchObject({ changeable: true, reasons: [] })
+    expect((await formsOf(w))?.waiting).toMatchObject([{ detail: 'starting' }])
 
     w.hook.answerRepoint = answer
     w.hook.onRepoint = undefined
@@ -246,7 +260,7 @@ describe('a wait that a pick can end', () => {
     expect((await applyForm(w, 'ep1')).status).toBe('applied')
     await w.settled()
     expect(await w.childId('ep1')).not.toBe(child)
-    expect(await formsOf(w)).toMatchObject({ current: 'ep1', changeable: true, waiting: null })
+    expect(await formsOf(w)).toMatchObject({ current: 'ep1', changeable: true, waiting: [] })
   })
 })
 
@@ -255,9 +269,10 @@ describe('a change that waits', () => {
     const { w } = await folded()
     w.integration.createsChildren = false
     await applyForm(w, 'container')
-    const reason = 'it waits for "matter-broker" to create "Lock" again'
-    expect((await formsOf(w))?.reason).toContain(reason)
-    expect((await previewOf(w, 'ep2')).refusals[0]).toContain(reason)
+    // By the name of its form, never by its key.
+    const reasons = [{ code: 'under-way' }, { code: 'part-not-created', part: 'Lock' }]
+    expect((await formsOf(w))?.reasons).toEqual(reasons)
+    expect((await previewOf(w, 'ep2')).refusals).toEqual(reasons)
   })
 
   it('says which owner did not move what', async () => {
@@ -268,7 +283,14 @@ describe('a change that waits', () => {
         ? { read: 'failed', error: 'the bridge is down', references: [] }
         : ((await answer?.(input)) ?? { read: 'ok', error: null, references: [] })
     await applyForm(w, 'container')
-    expect((await formsOf(w))?.reason).toMatch(/Automation porch.*the bridge is down/)
+    expect((await formsOf(w))?.reasons).toMatchObject([
+      { code: 'under-way' },
+      {
+        code: 'thing-stays',
+        thing: { label: 'Automation porch' },
+        cause: { code: 'owner-failed', owner: 'core-blocks', detail: 'the bridge is down' },
+      },
+    ])
   })
 
   it('a pass that could not judge anybody uses up no spaced try', async () => {
@@ -314,7 +336,7 @@ describe('an owner that cannot say what names the device', () => {
     brokenUse(w, 'some-addon')
     const preview = await previewOf(w, 'container')
     expect(preview).toMatchObject({ status: 'dry-run', refusals: [] })
-    expect(preview.back?.unread).toEqual(['some-addon could not say what names this device'])
+    expect(preview.back?.unread).toEqual(['some-addon'])
     expect((await applyForm(w, 'container')).status).toBe('applied')
   })
 
@@ -323,7 +345,9 @@ describe('an owner that cannot say what names the device', () => {
     brokenUse(w, 'export-hap')
     const preview = await previewOf(w, 'container')
     expect(preview.status).toBe('refused')
-    expect(preview.refusals.join()).toMatch(/export-hap.*its store is broken.*keeps things/)
+    expect(preview.refusals).toEqual([
+      { code: 'owner-unread', owner: 'export-hap', detail: 'its store is broken' },
+    ])
   })
 
   it('refuses the change when the fold kept no record to rule it out with', async () => {
@@ -336,8 +360,8 @@ describe('an owner that cannot say what names the device', () => {
       data: { fold },
     })
     await w.restart()
-    expect((await previewOf(w, 'container')).refusals.join()).toMatch(
-      /some-addon.*cannot be ruled out/,
-    )
+    expect((await previewOf(w, 'container')).refusals).toMatchObject([
+      { code: 'owner-unread', owner: 'some-addon' },
+    ])
   })
 })

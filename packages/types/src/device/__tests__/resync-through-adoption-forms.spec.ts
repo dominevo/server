@@ -14,7 +14,7 @@ function client(): {
   const mutate = vi.fn(async () => ({
     status: 'refused' as const,
     choice: null,
-    refusals: ['blocked'],
+    refusals: [{ code: 'device-offline' as const }],
     report: null,
     back: null,
     stamp: null,
@@ -41,7 +41,7 @@ describe('resyncThroughAdoption forms', () => {
     expect(query).toHaveBeenCalledWith({ deviceId: 7 })
     // Said even when there is none: the hub tells this addon from one that drops the stamp.
     expect(mutate).toHaveBeenCalledWith({ deviceId: 7, key: 'ep1', dryRun: true, stamp: null })
-    expect(result?.refusals).toEqual(['blocked'])
+    expect(result?.refusals).toEqual([{ code: 'device-offline' }])
   })
 
   it('forwards the stamp of the preview the operator confirmed', async () => {

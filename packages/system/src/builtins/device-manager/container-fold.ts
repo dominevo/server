@@ -11,7 +11,7 @@
  *
  *  1. Read the parent and its declaration; resolve the child it absorbs.
  *  2. Dry-run the re-point of the child's references (the C1 helper).
- *     A child that has children of its own is refused first (`CHILD_HAS_CHILDREN`):
+ *     A child that has children of its own is refused first (`part-has-parts`):
  *     removing it would cascade to them and nothing re-points them.
  *  3. Refuse when a required owner could not answer, or a reference cannot be
  *     re-pointed.
@@ -34,6 +34,7 @@ import {
   type ContainerFoldRepointed,
   type ContainerFoldRepointedReference,
   type ContainerFoldReport,
+  type DeviceFormReason,
   type DeviceRepointedReference,
   type DeviceRepointReport,
   type DeviceUse,
@@ -43,12 +44,8 @@ import {
   sameReference,
 } from '@dominevo/types'
 import { type BackAttempt, nextTry } from './change-retry.js'
-import { type ChildRow, emitMetaChanged, resolveChild } from './container-child.js'
-import {
-  CHILD_HAS_CHILDREN,
-  type ContainerFoldDeps,
-  refusalsOf,
-} from './container-fold-refusals.js'
+import { type ChildRow, emitMetaChanged, partName, resolveChild } from './container-child.js'
+import { type ContainerFoldDeps, refusalsOf } from './container-fold-refusals.js'
 import { moveBack, returnable, unreadUse } from './container-move-back.js'
 import { CHANGE_UNDER_WAY } from './container-unfold.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
@@ -163,7 +160,7 @@ async function beginFold(
 
 export interface UndoneFold {
   /** Owners that could not answer: nothing is settled yet, ask again. Empty when it is. */
-  readonly waiting: readonly string[]
+  readonly waiting: readonly DeviceFormReason[]
   /** When they are asked again; `null` when nothing is waited for. */
   readonly retryAt: number | null
   /** What could not be given back: its owner refused it, or its child is gone. */
@@ -218,7 +215,7 @@ export async function undoWithdrawnFold(
       meta: {
         childDeviceId: child.id,
         movedBack: result.moves.length,
-        stayed: stayed.map((ref) => `${ref.owner}: ${ref.refId}: ${ref.detail}`),
+        stayed,
       },
     })
   } else {
@@ -228,7 +225,7 @@ export async function undoWithdrawnFold(
       kind,
       refId: refIdFor(refId, childDeviceId, parentId),
       label,
-      detail: CHILD_GONE,
+      cause: CHILD_GONE,
     }))
     logger.warn('container fold: withdrawn, but the child is gone: its references stay here', {
       tags: { deviceId: parentId },
@@ -262,7 +259,7 @@ async function noteUndoRefusal(
   parentId: number,
   key: string,
   attempt: BackAttempt,
-  waiting: readonly string[],
+  waiting: readonly DeviceFormReason[],
 ): Promise<number | null> {
   return await pctx.metaStore.withMetaWriteLock(async () => {
     const change = (await pctx.metaStore.rows.get(parentId))?.meta.formChange
@@ -370,8 +367,8 @@ async function dropDisagreeingFold(
   })
 }
 
-const CHOICE_OVERTOOK =
-  "the operator's choice of form changed while the fold was being applied: nothing was applied"
+/** The operator's choice of form changed while the fold was being applied: nothing was applied. */
+const CHOICE_OVERTOOK: DeviceFormReason = { code: 'choice-changed' }
 
 /**
  * What the operator set on the child that the parent has no answer for: the
@@ -434,7 +431,7 @@ async function reloadAndCheck(
   repoint: DeviceRepointReport | null,
 ): Promise<ContainerFoldReport> {
   const logger = pctx.host.ctx.logger
-  const refusals: string[] = []
+  const refusals: DeviceFormReason[] = []
   try {
     const provider = await pctx.host.requireDeviceProvider(parent.addonId)
     await provider.reloadDevice({ stableId: parent.stableId })
@@ -443,7 +440,7 @@ async function reloadAndCheck(
       tags: { deviceId: parent.id },
       meta: { addonId: parent.addonId, error: errMsg(err) },
     })
-    refusals.push(`the parent could not be reloaded: ${errMsg(err)}`)
+    refusals.push({ code: 'reload-failed', detail: errMsg(err) })
   }
   const after = await pctx.metaStore.rows.get(parent.id)
   const typeMatches = after?.meta.type === fold.type
@@ -477,7 +474,7 @@ export async function runContainerFold(
   if (fold === undefined) {
     return report(parent, undefined, {
       status: 'refused',
-      refusals: ['the provider declared no fold for this device'],
+      refusals: [{ code: 'no-forms' }],
     })
   }
   const writes = !input.dryRun && input.foldOverride === undefined
@@ -502,7 +499,7 @@ export async function runContainerFold(
     if (fold.appliedAt === undefined) {
       return report(parent, fold, {
         status: 'child-missing',
-        refusals: [`the child "${fold.primaryChildKey}" does not exist under this device`],
+        refusals: [{ code: 'part-missing', part: partName(parent, fold) }],
       })
     }
     if (parent.type === fold.type) {
@@ -522,11 +519,10 @@ export async function runContainerFold(
 
   const grandChildren = await pctx.metaStore.directChildIds(child.id)
   if (grandChildren.length > 0) {
-    const why = `${CHILD_HAS_CHILDREN}: "${fold.primaryChildKey}" has ${grandChildren.length} child device(s) of its own, and removing it would remove them`
     return report(parent, fold, {
       status: input.dryRun ? 'dry-run' : 'refused',
       childDeviceId: child.id,
-      refusals: [why],
+      refusals: [{ code: 'part-has-parts', part: partName(parent, fold) }],
     })
   }
 
@@ -627,7 +623,7 @@ export async function runContainerFold(
     return report(parent, fold, {
       status: 'refused',
       childDeviceId: child.id,
-      refusals: doneRefusals.map((r) => `the re-point did not complete, the child is kept: ${r}`),
+      refusals: [{ code: 'fold-incomplete' }, ...doneRefusals],
       repoint: done,
     })
   }

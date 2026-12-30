@@ -20,6 +20,7 @@ import { z } from 'zod'
 import { DEVICE_CHILDREN_BATCH_MAX } from '../device/children-batch-max.js'
 import { DeviceAliasSchema } from '../device/device-alias.js'
 import {
+  DeviceFormReasonSchema,
   DeviceFormStaySchema,
   DeviceFormsDeclarationSchema,
   DeviceFormsSchema,
@@ -761,6 +762,10 @@ export const DeviceUseSchema = z.object({
 
 export type DeviceUse = z.infer<typeof DeviceUseSchema>
 
+/** An export the outside sees as a new device: the addon that has it, and its name. */
+export const ExternalIdentityChangeSchema = z.object({ owner: z.string(), label: z.string() })
+export type ExternalIdentityChange = z.infer<typeof ExternalIdentityChangeSchema>
+
 export const DeviceRepointReportSchema = z.object({
   from: z.number().int().positive(),
   to: z.number().int().positive(),
@@ -771,7 +776,7 @@ export const DeviceRepointReportSchema = z.object({
   /** Per-device settings scopes of the source device: cleared with it, never copied by a re-point. */
   settingsLost: z.array(z.string()),
   /** Exports keyed on the device id: the outside app sees a new identity, its own routines break. */
-  externalIdentityChange: z.array(z.string()),
+  externalIdentityChange: z.array(ExternalIdentityChangeSchema),
 })
 
 export type DeviceRepointReport = z.infer<typeof DeviceRepointReportSchema>
@@ -801,7 +806,7 @@ export const ContainerFoldReportSchema = z.object({
   declaredType: z.string().nullable(),
   /** After the reload: does the parent carry the declared type? `null` before an apply. */
   typeMatches: z.boolean().nullable(),
-  refusals: z.array(z.string()).readonly(),
+  refusals: z.array(DeviceFormReasonSchema).readonly(),
   /** The dry-run or real re-point of the child's references; `null` when no child was resolved. */
   repoint: DeviceRepointReportSchema.nullable(),
 })
@@ -825,14 +830,14 @@ export const DeviceFormBackSchema = z.object({
   }),
   moves: z.array(DeviceRepointedReferenceSchema).readonly(),
   stays: z.array(DeviceFormStaySchema).readonly(),
-  /** The owners that could not say what names the device and hold nothing up: what they keep is not in `stays`, and does not move. */
+  /** The ids of the addons that could not say what names the device and hold nothing up: what they keep is not in `stays`, and does not move. */
   unread: z.array(z.string()).readonly(),
   /** `false`: the fold kept no full record of what it moved, so a reference may stay although it was the child's. */
   recorded: z.boolean(),
   /** The addons whose settings of the child were dropped when it was folded: they do not come back. The settings its own integration keeps are in `moves`. */
   lost: z.array(z.string()).readonly(),
   /** Exports that see a new device, because the exported id is derived from the device id. One that keeps its identity is not listed. */
-  externalIdentityChange: z.array(z.string()).readonly(),
+  externalIdentityChange: z.array(ExternalIdentityChangeSchema).readonly(),
   /** The created child, once it exists; `null` in a preview. */
   childDeviceId: z.number().int().positive().nullable(),
 })
@@ -850,7 +855,7 @@ export const SetDeviceFormResultSchema = z.object({
   status: z.enum(['dry-run', 'refused', 'applied', 'pending']),
   /** The choice now stored: the key asked for once applied, what was there before otherwise. */
   choice: z.string().nullable(),
-  refusals: z.array(z.string()).readonly(),
+  refusals: z.array(DeviceFormReasonSchema).readonly(),
   /** The fold's report: what moves, what is lost, what refuses. `null` when no fold was judged. */
   report: ContainerFoldReportSchema.nullable(),
   /** The way back, for a device that is folded now; it happens before `report`. `null` otherwise. */

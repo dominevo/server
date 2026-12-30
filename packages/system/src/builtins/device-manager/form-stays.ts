@@ -3,21 +3,19 @@
  * way to give back later what could not be moved.
  */
 import {
+  ALL_DEVICE_SETTINGS,
   CONTAINER_FORM_KEY,
   type DeviceForm,
+  type DeviceFormCause,
+  type DeviceFormReason,
   type DeviceFormStay,
   type DeviceRepointedReference,
   type RepointReferenceKey,
   sameReference,
 } from '@dominevo/types'
 import { resolveChild } from './container-child.js'
-import { type ContainerFoldDeps, SETTINGS_HELD } from './container-fold-refusals.js'
-import {
-  ALL_SETTINGS,
-  isFormSetting,
-  moveBack,
-  withoutGoneSettings,
-} from './container-move-back.js'
+import type { ContainerFoldDeps } from './container-fold-refusals.js'
+import { isFormSetting, moveBack, withoutGoneSettings } from './container-move-back.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { type FormLeft, type LeftReference, sameKey } from './form-change.js'
@@ -43,31 +41,9 @@ export function stayRisk(
   ref: RepointReferenceKey,
   next: NextForm,
   integration: string,
-): Pick<DeviceFormStay, 'risk' | 'warning'> {
-  if (isFormSetting(ref, integration)) {
-    if (next === null) {
-      return {
-        risk: 'may-stop',
-        warning:
-          'it was set for the form the device leaves: until it is given back, or removed from this device, the child works without it and the device takes no other form',
-      }
-    }
-    return {
-      risk: 'other-control',
-      warning: `it was set for the form the device leaves and would apply to "${next.label}": that form is not taken until it is given back or removed from this device`,
-    }
-  }
-  if (!ACTING_KINDS.has(ref.kind)) return { risk: null, warning: null }
-  if (next === null) {
-    return {
-      risk: 'may-stop',
-      warning: 'it keeps naming this device, which has no control of its own: it may stop working',
-    }
-  }
-  return {
-    risk: 'other-control',
-    warning: `it keeps naming this device, which becomes "${next.label}": it may act on that control instead, or stop working`,
-  }
+): DeviceFormStay['risk'] {
+  if (!isFormSetting(ref, integration) && !ACTING_KINDS.has(ref.kind)) return null
+  return next === null ? 'may-stop' : 'other-control'
 }
 
 /** What earlier changes left on the device, as the answer about its forms shows it. */
@@ -76,16 +52,23 @@ export function leftStays(meta: PersistedDeviceMeta, next: NextForm): readonly D
     entry.references.map((ref) => ({
       ...ref,
       reason: 'cannot-move' as const,
-      ...stayRisk(ref, next, meta.addonId),
+      risk: stayRisk(ref, next, meta.addonId),
     })),
   )
 }
 
-const IN_USE = 'the form the device has now took the same thing: change the form first'
+/** The form the device has now took the same thing. */
+const IN_USE: DeviceFormCause = { code: 'in-use' }
 /** Why a reference cannot go to a child that does not exist (any more). */
-export const CHILD_GONE = 'its child is gone'
+export const CHILD_GONE: DeviceFormCause = { code: 'part-gone' }
 
-const REMOVING_FREES = 'removing the setting from this device frees it as well'
+/** A reference that did not move, as a reason. */
+export function reasonOf(
+  code: 'thing-stays' | 'settings-held',
+  { kind, owner, refId, label, cause }: LeftReference,
+): DeviceFormReason {
+  return { code, thing: { kind, owner, refId, label }, cause }
+}
 
 export interface LeftProgress {
   readonly moves: readonly DeviceRepointedReference[]
@@ -128,7 +111,7 @@ async function giveBack(
         meta: { childKey: entry.key, left: references.length },
       },
     )
-    return { moves: [], stayed: references.map((ref) => ({ ...ref, detail: CHILD_GONE })) }
+    return { moves: [], stayed: references.map((ref) => ({ ...ref, cause: CHILD_GONE })) }
   }
   const inUse = references.filter((ref) => usedByFold(meta, ref))
   const result = await moveBack(deps, {
@@ -145,7 +128,7 @@ async function giveBack(
       ...result.immovable,
       ...result.ownerless,
       ...result.unanswered,
-      ...inUse.map((ref) => ({ ...ref, detail: IN_USE })),
+      ...inUse.map((ref) => ({ ...ref, cause: IN_USE })),
     ],
   }
 }
@@ -192,7 +175,7 @@ export async function returnLeft(
 
 export interface OtherFormSettings {
   /** Why the fold must not start; empty when nothing of another form is in its way. */
-  readonly refusals: readonly string[]
+  readonly refusals: readonly DeviceFormReason[]
   /** What leaves the device before the fold (a dry run). */
   readonly leaving: readonly RepointReferenceKey[]
 }
@@ -216,10 +199,7 @@ export async function returnOtherSettings(
   if (!held) return { refusals: [], leaving: [] }
   const { moves, stayed } = await returnLeft(pctx, deps, meta.id, { dryRun, selects })
   return {
-    refusals: stayed.map(
-      (ref) =>
-        `${SETTINGS_HELD}: ${ref.label} was made for another form of this device and is not given back yet: ${ref.detail}; ${REMOVING_FREES}`,
-    ),
+    refusals: stayed.map((ref) => reasonOf('settings-held', ref)),
     leaving: moves,
   }
 }
@@ -229,7 +209,7 @@ function usedByFold(meta: PersistedDeviceMeta, ref: LeftReference): boolean {
   const { fold, id: deviceId } = meta
   if (fold?.appliedAt === undefined || fold.primaryChildKey === CONTAINER_FORM_KEY) return false
   // Settings nobody could name cannot be told from the ones of the form in force.
-  if (ref.refId === ALL_SETTINGS) return true
+  if (ref.refId === ALL_DEVICE_SETTINGS) return true
   return (fold.repointed?.references ?? []).some(
     (taken) =>
       sameKey(taken, ref) ||

@@ -248,7 +248,10 @@ describe('container fold, automatic', () => {
     const [, extras] = warnsOf(h, parent)[0] ?? []
     expect(extras).toMatchObject({
       tags: { deviceId: parent },
-      meta: { childDeviceId: child, blockedBy: [expect.stringContaining('block-9')] },
+      meta: {
+        childDeviceId: child,
+        blockedBy: [{ code: 'thing-not-taken', thing: { refId: 'block-9' } }],
+      },
     })
     expect(await metaOf(h, child)).not.toBeNull()
     expect((await metaOf(h, parent))?.fold?.appliedAt).toBeUndefined()
@@ -368,7 +371,7 @@ describe('container fold, automatic', () => {
 
     await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
 
-    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('child-has-children')
+    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('part-has-parts')
     expect(await metaOf(h, childDevice.id)).not.toBeNull()
     expect(await metaOf(h, grand.id)).not.toBeNull()
     expect((await metaOf(h, parent))?.foldedChildKeys).toBeUndefined()
@@ -491,7 +494,9 @@ describe('container fold, automatic', () => {
     const { parent, child } = await pair(h)
 
     await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
-    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('owner-not-ready:export-hap')
+    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain(
+      '"code":"owner-not-ready","owner":"export-hap"',
+    )
     expect(await metaOf(h, child)).not.toBeNull()
     expect(core.repointCalls.every((c) => c.dryRun)).toBe(true)
     expect(h.reloadCalls).toEqual([])
@@ -515,7 +520,9 @@ describe('container fold, automatic', () => {
     const { parent, child } = await pair(h)
 
     await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
-    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('owner-failed:core-blocks')
+    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain(
+      '"code":"owner-failed","owner":"core-blocks"',
+    )
     expect(await metaOf(h, child)).not.toBeNull()
 
     core.repointThrows = undefined
@@ -611,7 +618,7 @@ describe('container fold, automatic', () => {
           tags: { deviceId: parent },
           meta: expect.objectContaining({
             settingsLost: ['lock-guest-access'],
-            externalIdentityChange: ['core-blocks: Front door lock'],
+            externalIdentityChange: [{ owner: 'core-blocks', label: 'Front door lock' }],
           }),
         }),
       ),

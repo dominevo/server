@@ -115,10 +115,9 @@ export function FormChangeDetails({
           testId="device-form-identity"
         >
           <ul className="list-disc space-y-1 pl-4 text-xs text-foreground">
-            {view.newIdentity.map(({ owner, rest }) => (
-              <li key={`${owner}:${rest}`}>
-                {names.addonName(owner)}
-                {rest !== '' && `: ${rest}`}
+            {view.newIdentity.map(({ owner, label }) => (
+              <li key={`${owner}:${label}`}>
+                {names.addonName(owner)}: {label}
               </li>
             ))}
           </ul>

@@ -100,8 +100,8 @@ const FORMS: DeviceForms = {
   current: 'relay-1',
   choice: 'relay-1',
   changeable: true,
-  reason: null,
-  waiting: null,
+  reasons: [],
+  waiting: [],
   left: [],
 }
 const AUTOMATION = { kind: 'automation' as const, owner: 'automation-engine' }
@@ -122,11 +122,10 @@ const PREVIEW: SetDeviceFormResult = {
         label: 'Night',
         reason: 'own',
         risk: 'may-stop',
-        warning: 'it may stop working',
-        detail: null,
+        cause: null,
       },
     ],
-    unread: ['weather-panel could not say what names this device'],
+    unread: ['weather-panel'],
     recorded: true,
     lost: [],
     externalIdentityChange: [],
@@ -135,6 +134,18 @@ const PREVIEW: SetDeviceFormResult = {
   stamp: 's1',
 }
 const APPLIED: SetDeviceFormResult = { ...PREVIEW, status: 'applied', back: null, stamp: null }
+
+const UNDER_WAY = { code: 'under-way' } as const
+const WAITS = {
+  code: 'owner-failed',
+  owner: 'automation-engine',
+  detail: 'the bridge is not connected',
+} as const
+const STAYS = {
+  code: 'thing-stays',
+  thing: { kind: 'device-link', owner: 'relay-bridge', refId: 'delay', label: 'Setting delay' },
+  cause: { code: 'part-gone' },
+} as const
 
 /** What a check answers when nothing would be converted. */
 const NOTHING: SetDeviceFormResult = { ...PREVIEW, back: null }
@@ -229,11 +240,15 @@ describe('the choice', () => {
   })
 
   it('is closed with the reason while a change is under way', () => {
-    answered({ ...FORMS, changeable: false, reason: 'it waits for "relay-bridge"' })
+    answered({
+      ...FORMS,
+      changeable: false,
+      reasons: [UNDER_WAY, { code: 'part-not-created', part: 'Path lights' }],
+    })
     show()
     pick('container')
     expect(hub.calls).toEqual([])
-    expect(screen.getByText('It waits for "relay-bridge"')).toBeTruthy()
+    expect(screen.getByText(/has not created “Path lights” again yet/)).toBeTruthy()
   })
 
   it('is closed while the page has other changes that are not saved', () => {
@@ -280,13 +295,13 @@ describe('the preview', () => {
       ...PREVIEW,
       status: 'refused',
       back: null,
-      refusals: ['the device is offline', 'owner-failed:weather-panel could not answer'],
+      refusals: [{ code: 'device-offline' }, { code: 'owner-failed', owner: 'weather-panel' }],
     })
     show()
     pick('container')
     const reasons = await screen.findByTestId('device-form-refusals')
-    expect(within(reasons).getByText('The device is offline')).toBeTruthy()
-    expect(within(reasons).getByText('Weather panel did not answer')).toBeTruthy()
+    expect(within(reasons).getByText(/^The device is offline/)).toBeTruthy()
+    expect(within(reasons).getByText(/^Weather panel did not answer/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Change form' })).toBeNull()
   })
 
@@ -322,7 +337,7 @@ describe('the confirm', () => {
       return {
         ...PREVIEW,
         status: 'refused',
-        refusals: ['state-changed: the device changed since the preview, look at it again'],
+        refusals: [{ code: 'state-changed' }],
         stamp: 's2',
       }
     }
@@ -376,12 +391,16 @@ describe('the confirm', () => {
     hub.answer = async (input) =>
       input.dryRun
         ? PREVIEW
-        : { ...APPLIED, status: 'pending', refusals: ['its integration has not created it yet'] }
+        : {
+            ...APPLIED,
+            status: 'pending',
+            refusals: [{ code: 'part-not-created', part: 'Path lights' }],
+          }
     show()
     pick('container')
     await screen.findByTestId('device-form-details')
     fireEvent.click(confirmButton())
-    expect(await screen.findByText('Its integration has not created it yet')).toBeTruthy()
+    expect(await screen.findByText(/has not created “Path lights” again yet/)).toBeTruthy()
   })
 })
 
@@ -411,8 +430,8 @@ describe('reading the forms again', () => {
     answered(FORMS)
     hub.answer = async (input) => {
       if (input.dryRun) return PREVIEW
-      answered({ ...FORMS, waiting: 'the bridge is not connected' })
-      return { ...APPLIED, status: 'refused', refusals: ['the device is offline'] }
+      answered({ ...FORMS, waiting: [WAITS] })
+      return { ...APPLIED, status: 'refused', refusals: [{ code: 'device-offline' }] }
     }
     await confirmed()
     expect(await screen.findByTestId('device-form-waiting')).toBeTruthy()
@@ -450,7 +469,7 @@ describe('reading the forms again', () => {
 
   it('every 10 seconds while the hub is at work, and not after', async () => {
     vi.useFakeTimers()
-    answered({ ...FORMS, waiting: 'the bridge is not connected' })
+    answered({ ...FORMS, waiting: [WAITS] })
     show()
     await act(() => vi.advanceTimersByTimeAsync(9_000))
     expect(hub.reads).toBe(1)
@@ -469,7 +488,7 @@ describe('reading the forms again', () => {
     hub.answer = async (input) => {
       if (input.dryRun) return PREVIEW
       answered({ ...FORMS, current: 'container', choice: 'container', changeable: false })
-      return { ...APPLIED, status: 'pending', refusals: ['it waits'] }
+      return { ...APPLIED, status: 'pending', refusals: [{ code: 'part-given-back' }] }
     }
     show()
     pick('container')
@@ -496,8 +515,7 @@ describe('after a change', () => {
         label: 'Setting delay',
         reason: 'cannot-move',
         risk: 'may-stop',
-        warning: 'words of the hub',
-        detail: 'its child is gone',
+        cause: { code: 'part-gone' },
       },
     ],
   }
@@ -505,13 +523,13 @@ describe('after a change', () => {
   it('lists what was left behind with its reason, and asks again without a new pick', async () => {
     answered(LEFT)
     hub.answer = async (input) =>
-      input.dryRun ? NOTHING : { ...APPLIED, status: 'refused', refusals: ['delay stays here'] }
+      input.dryRun ? NOTHING : { ...APPLIED, status: 'refused', refusals: [STAYS] }
     show()
     const left = screen.getByTestId('device-form-left')
     expect(within(left).getByText('delay')).toBeTruthy()
-    expect(within(left).getByText(/its child is gone/)).toBeTruthy()
+    expect(within(left).getByText(/Its part does not exist any more/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try to give them back' }))
-    expect(await screen.findByText('Delay stays here')).toBeTruthy()
+    expect(await screen.findByText(/“delay” was not given back to its part/)).toBeTruthy()
     expect(hub.calls).toEqual([
       { deviceId: 7, key: 'container', dryRun: true },
       { deviceId: 7, key: 'container', dryRun: false, stamp: 's1' },
@@ -519,10 +537,10 @@ describe('after a change', () => {
   })
 
   it('says what a form that was not taken still waits for, with the choice open', () => {
-    answered({ ...FORMS, waiting: 'the bridge is not connected' })
+    answered({ ...FORMS, waiting: [WAITS] })
     show()
     expect(screen.getByTestId('device-form-waiting').textContent).toBe(
-      'The bridge is not connected',
+      'Automations did not answer. (the bridge is not connected)',
     )
     expect(screen.getByTestId('device-form-choice-container').hasAttribute('disabled')).toBe(false)
   })
@@ -556,7 +574,8 @@ describe('after a change', () => {
   it('a device that changed between the check and the try shows the preview of now', async () => {
     answered(LEFT)
     hub.answer = async (input) => {
-      if (!input.dryRun) return { ...PREVIEW, status: 'refused', refusals: ['state-changed: x'] }
+      if (!input.dryRun)
+        return { ...PREVIEW, status: 'refused', refusals: [{ code: 'state-changed' }] }
       return hub.calls.length === 1 ? NOTHING : PREVIEW
     }
     show()

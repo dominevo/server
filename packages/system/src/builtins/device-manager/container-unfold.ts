@@ -25,6 +25,7 @@ import {
   type ContainerFoldRepointed,
   type DeviceForm,
   type DeviceFormBack,
+  type DeviceFormReason,
   type DeviceFormStay,
   type DeviceFormsDeclaration,
   DeviceType,
@@ -33,12 +34,8 @@ import {
   sameReference,
 } from '@dominevo/types'
 import { type BackAttempt, nextTry } from './change-retry.js'
-import { childStableIdOf, emitMetaChanged, resolveChild } from './container-child.js'
-import {
-  type ContainerFoldDeps,
-  OWNER_FAILED,
-  REPOINT_REQUIRED,
-} from './container-fold-refusals.js'
+import { childStableIdOf, emitMetaChanged, partName, resolveChild } from './container-child.js'
+import { type ContainerFoldDeps, REPOINT_REQUIRED, wordsFrom } from './container-fold-refusals.js'
 import {
   isFormSetting,
   type MoveBackInput,
@@ -50,14 +47,14 @@ import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { identityChanges } from './device-repoint.js'
 import { type BackChange, type LeftReference, sameKey, withLeft } from './form-change.js'
-import { type NextForm, stayRisk } from './form-stays.js'
+import { type NextForm, reasonOf, stayRisk } from './form-stays.js'
 
 /** The refusal of a second operation while one is under way. */
-export const CHANGE_UNDER_WAY = 'a change of form is already under way on this device'
+export const CHANGE_UNDER_WAY: DeviceFormReason = { code: 'under-way' }
 
 export interface BackPlan {
   readonly back: DeviceFormBack
-  readonly refusals: readonly string[]
+  readonly refusals: readonly DeviceFormReason[]
 }
 
 /** Why each reference the parent keeps is not going back. */
@@ -75,7 +72,7 @@ function staysOf(
   const stays: DeviceFormStay[] = immovable.map((ref) => ({
     ...ref,
     reason: 'cannot-move',
-    ...stayRisk(ref, next, parent.addonId),
+    risk: stayRisk(ref, next, parent.addonId),
   }))
   for (const ref of used) {
     if (moves.some((m) => same(m, ref)) || stays.some((s) => same(s, ref))) continue
@@ -88,8 +85,8 @@ function staysOf(
       refId: ref.refId,
       label: ref.label,
       reason: stayReason(recorded !== undefined && recorded.partial !== true, record),
-      ...stayRisk(ref, next, parent.addonId),
-      detail: null,
+      risk: stayRisk(ref, next, parent.addonId),
+      cause: null,
     })
   }
   // An owner that cannot describe what it holds is only in the record. Not the settings of the
@@ -110,8 +107,8 @@ function staysOf(
       refId: ref.refId,
       label: ref.label,
       reason: 'merged',
-      ...stayRisk(ref, next, parent.addonId),
-      detail: null,
+      risk: stayRisk(ref, next, parent.addonId),
+      cause: null,
     })
   }
   return stays
@@ -139,17 +136,13 @@ function takenBy(
 }
 
 /**
- * Why an owner that could not be read holds the change up; `null` when it does not: it is not one
- * whose references a change of form moves or strands, and the fold's full record names none of its.
+ * An owner that could not be read holds the change up, unless it is not one whose references a
+ * change of form moves or strands and the fold's full record names none of its.
  */
-function cannotRuleOut(owner: string, record: ContainerFoldRepointed | undefined): string | null {
-  if (REPOINT_REQUIRED.has(owner)) return 'it keeps things that name devices'
-  if (record === undefined || record.partial === true) {
-    return 'the fold kept no full record, so a reference of its to this device cannot be ruled out'
-  }
+function holdsUp(owner: string, record: ContainerFoldRepointed | undefined): boolean {
+  if (REPOINT_REQUIRED.has(owner)) return true
+  if (record === undefined || record.partial === true) return true
   return record.references.some((ref) => ref.owner === owner)
-    ? 'the fold moved something of its to this device'
-    : null
 }
 
 /** What going back would do to an applied fold. Reads only. */
@@ -161,15 +154,15 @@ export async function planBack(
   form: DeviceForm,
   next: NextForm,
 ): Promise<BackPlan> {
-  const refusals: string[] = []
+  const refusals: DeviceFormReason[] = []
   if (parent.formChange !== undefined) refusals.push(CHANGE_UNDER_WAY)
   try {
     await pctx.host.requireDeviceProvider(parent.addonId)
   } catch (err: unknown) {
-    refusals.push(`its integration is not running, so the child cannot be created: ${errMsg(err)}`)
+    refusals.push({ code: 'integration-stopped', detail: errMsg(err) })
   }
   if (!pctx.host.resolveDeviceOnline(parent.id, true)) {
-    refusals.push('the device is offline, so its integration cannot create the child')
+    refusals.push({ code: 'device-offline' })
   }
   const stableId = childStableIdOf(parent, fold.primaryChildKey)
   const record = fold.repointed
@@ -186,18 +179,16 @@ export async function planBack(
   const unread: string[] = []
   for (const provider of use.providers) {
     if (provider.read !== 'failed') continue
-    const said = `${provider.addonId} could not say what names this device`
-    const error = provider.error ?? 'it failed'
-    const why = cannotRuleOut(provider.addonId, record)
-    if (why !== null) {
-      refusals.push(`${OWNER_FAILED}:${said}: ${error} (${why})`)
+    const { addonId: owner, error } = provider
+    if (holdsUp(owner, record)) {
+      refusals.push({ code: 'owner-unread', owner, ...wordsFrom(error) })
       continue
     }
     // Without the error: its words may be others each time, and a confirm names what was shown.
-    unread.push(said)
+    unread.push(owner)
     pctx.host.ctx.logger.warn('container fold: an owner could not say what names the device', {
       tags: { deviceId: parent.id },
-      meta: { owner: provider.addonId, error },
+      meta: { owner, error },
     })
   }
   const moves = moved.moves
@@ -294,7 +285,7 @@ export type BackProgress =
   | {
       readonly kind: 'pending'
       readonly childDeviceId: number | null
-      readonly reasons: readonly string[]
+      readonly reasons: readonly DeviceFormReason[]
       /** When what refused is asked again; `null` while the child itself is missing. */
       readonly retryAt: number | null
     }
@@ -312,7 +303,7 @@ async function reloadParent(
   pctx: ProviderContext,
   parent: PersistedDeviceMeta,
   key: string,
-): Promise<string | null> {
+): Promise<DeviceFormReason | null> {
   try {
     const provider = await pctx.host.requireDeviceProvider(parent.addonId)
     // The fold removed this identity minutes ago at most: creating it again is what is wanted here.
@@ -324,7 +315,7 @@ async function reloadParent(
       tags: { deviceId: parent.id },
       meta: { addonId: parent.addonId, error: errMsg(err) },
     })
-    return `the device could not be reloaded: ${errMsg(err)}`
+    return { code: 'reload-failed', detail: errMsg(err) }
   }
 }
 
@@ -363,7 +354,7 @@ async function noteRefusal(
   pctx: ProviderContext,
   deviceId: number,
   attempt: BackAttempt,
-  reasons: readonly string[],
+  reasons: readonly DeviceFormReason[],
 ): Promise<number | null> {
   return await pctx.metaStore.withMetaWriteLock(async () => {
     const change = (await pctx.metaStore.rows.get(deviceId))?.meta.formChange
@@ -376,34 +367,27 @@ async function noteRefusal(
 }
 
 /**
- * What a form that was not taken still waits for, to give back what it had moved; `null` when nothing.
+ * What a form that was not taken still waits for, to give back what it had moved; empty when nothing.
  * It keeps no form from being picked: picking that form again ends the wait.
  */
-export function undoWait(meta: PersistedDeviceMeta): string | null {
+export function undoWait(meta: PersistedDeviceMeta): readonly DeviceFormReason[] {
   const change = meta.formChange
-  if (change?.step !== 'fold' || change.undo === undefined) return null
-  return `a form that was not taken gives back what it had moved, and waits: ${wordsList(change.undo.waitingFor)}`
+  if (change?.step !== 'fold' || change.undo === undefined) return []
+  return change.undo.waitingFor ?? [{ code: 'giving-back' }]
 }
 
-/** Why the device cannot change form now, with what the change under way waits for; `null` when it can. */
+/** Why the device cannot change form now, with what the change under way waits for; empty when it can. */
 export async function underWay(
   pctx: ProviderContext,
   meta: PersistedDeviceMeta,
-): Promise<string | null> {
+): Promise<readonly DeviceFormReason[]> {
   const change = meta.formChange
-  if (change?.step !== 'back') return null
-  const key = change.left.primaryChildKey
-  if ((await resolveChild(pctx, meta, key)) === null) {
-    const label = meta.formOptions?.forms.find((form) => form.key === key)?.label ?? key
-    return `${CHANGE_UNDER_WAY}: it waits for "${meta.addonId}" to create "${label}" again`
+  if (change?.step !== 'back') return []
+  if ((await resolveChild(pctx, meta, change.left.primaryChildKey)) === null) {
+    return [CHANGE_UNDER_WAY, { code: 'part-not-created', part: partName(meta, change.left) }]
   }
-  if (change.waitingFor === undefined) {
-    return `${CHANGE_UNDER_WAY}: what belongs to its child is being given back`
-  }
-  return `${CHANGE_UNDER_WAY}: it waits: ${wordsList(change.waitingFor)}`
+  return [CHANGE_UNDER_WAY, ...(change.waitingFor ?? [{ code: 'part-given-back' as const }])]
 }
-
-const wordsList = (reasons: readonly string[] | undefined): string => (reasons ?? []).join('; ')
 
 export interface DriveBackOptions {
   /** The integration may be asked to build the device again, which creates the child. */
@@ -411,11 +395,8 @@ export interface DriveBackOptions {
   readonly attempt: BackAttempt
 }
 
-const KEEPS_TRYING =
-  'it is asked again by itself for about a day; what still refuses then stays on this device'
-
-const wordsOf = (ref: LeftReference): string =>
-  `${ref.owner}: ${ref.label} (${ref.refId}) did not move: ${ref.detail}`
+/** Asked again by itself for about a day; what still refuses then stays on the device. */
+const KEEPS_TRYING: DeviceFormReason = { code: 'keeps-trying' }
 
 /** Finish, or advance, the way back under way on a device. */
 export async function driveBack(
@@ -430,7 +411,7 @@ export async function driveBack(
   if (row === null || row === undefined || change?.step !== 'back') return { kind: 'none' }
   const key = change.left.primaryChildKey
   let child = await resolveChild(pctx, row.meta, key)
-  let reloadError: string | null = null
+  let reloadError: DeviceFormReason | null = null
   if (child === null && options.mayReload) {
     reloadError = await reloadParent(pctx, row.meta, key)
     child = await resolveChild(pctx, row.meta, key)
@@ -440,8 +421,8 @@ export async function driveBack(
       kind: 'pending',
       childDeviceId: null,
       reasons: [
-        reloadError ?? `its integration has not created the child "${key}" again yet`,
-        'the change finishes by itself when it does',
+        ...(reloadError === null ? [] : [reloadError]),
+        { code: 'part-not-created', part: partName(row.meta, change.left) },
       ],
       retryAt: null,
     }
@@ -458,7 +439,7 @@ export async function driveBack(
   })
   const refused = refusedOf(moved, change.accepted)
   if (refused.length > 0) {
-    const reasons = refused.map(wordsOf)
+    const reasons = refused.map((ref) => reasonOf('thing-stays', ref))
     const next = await noteRefusal(pctx, deviceId, options.attempt, reasons)
     if (next !== null) {
       return {
@@ -481,7 +462,7 @@ export async function driveBack(
       childDeviceId: child.id,
       childKey: key,
       moved: moved.moves.length,
-      stayed: stayed.map(wordsOf),
+      stayed,
     },
   })
   return { kind: 'done', childDeviceId: child.id, stayed }

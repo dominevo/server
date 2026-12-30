@@ -1,57 +1,20 @@
-/**
- * What the page says about the form of a device, read off the hub's answers. The hub sends some
- * things as words that start with a fixed name (`owner-failed:<addon> …`); the name picks a
- * translated headline and the words are shown as they came. Words this file does not know are shown
- * whole, never dropped.
- */
+/** What the page says about the form of a device, read off the hub's answers. */
 import {
   CONTAINER_FORM_KEY,
+  type DeviceFormReason,
   type DeviceFormStay,
   type DeviceForms,
+  type ExternalIdentityChange,
   type SetDeviceFormResult,
 } from '@dominevo/types'
 
-/** The refusals the hub names with a fixed prefix. */
-const REFUSAL_CODES = [
-  'state-changed',
-  'owner-not-ready',
-  'owner-failed',
-  'settings-held',
-  'settings-unknown',
-  'child-has-children',
-] as const
-export type RefusalCode = (typeof REFUSAL_CODES)[number]
-
-export interface FormRefusal {
-  /** `null`: words without a fixed name, shown on their own. */
-  readonly code: RefusalCode | null
-  /** The addon the refusal is about, when it names one. */
-  readonly owner: string | null
-  /** The hub's words. */
-  readonly detail: string
-}
-
-export function readRefusal(text: string): FormRefusal {
-  const code = REFUSAL_CODES.find((known) => text.startsWith(`${known}:`))
-  if (code === undefined) return { code: null, owner: null, detail: text }
-  const rest = text.slice(code.length + 1)
-  if (code !== 'owner-not-ready' && code !== 'owner-failed') {
-    return { code, owner: null, detail: rest.trim() }
-  }
-  const owner = /^[^\s:]+/.exec(rest)?.[0] ?? null
-  return { code, owner, detail: rest.slice(owner?.length ?? 0).replace(/^:?\s*/, '') }
-}
-
-/** The hub's words as a sentence of their own: they come without a capital. */
-export const asSentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
-
-const isStateChanged = (text: string): boolean => readRefusal(text).code === 'state-changed'
+const isStateChanged = (reason: DeviceFormReason): boolean => reason.code === 'state-changed'
 
 export interface FormPreview {
   /** The hub's answer this preview is drawn from. */
   readonly result: SetDeviceFormResult
   /** Why the change is not possible; empty when it can be confirmed. */
-  readonly refusals: readonly FormRefusal[]
+  readonly refusals: readonly DeviceFormReason[]
   /** This preview replaced one that was no longer true when it was confirmed. */
   readonly replaced: boolean
 }
@@ -63,8 +26,8 @@ export interface FormPreview {
 export function previewOf(result: SetDeviceFormResult): FormPreview {
   const changed = result.refusals.some(isStateChanged)
   const replaced = changed && result.stamp !== null
-  const refusals = result.refusals.filter((text) => !(replaced && isStateChanged(text)))
-  return { result, refusals: refusals.map(readRefusal), replaced }
+  const refusals = result.refusals.filter((reason) => !(replaced && isStateChanged(reason)))
+  return { result, refusals, replaced }
 }
 
 /** One thing that names the device: a rule, an automation, an export, a setting. */
@@ -72,6 +35,7 @@ export interface ReferenceRow {
   readonly key: string
   readonly kind: string
   readonly owner: string
+  readonly refId: string
   readonly label: string
 }
 
@@ -83,23 +47,13 @@ const rowOf = (ref: Reference): ReferenceRow => ({
   key: referenceKey(ref),
   kind: ref.kind,
   owner: ref.owner,
+  refId: ref.refId,
   label: ref.label,
 })
 
 /** Things that may stop working or act on another control come first. */
 export function staysByRisk(stays: readonly DeviceFormStay[]): readonly DeviceFormStay[] {
   return [...stays.filter((s) => s.risk !== null), ...stays.filter((s) => s.risk === null)]
-}
-
-/** An owner's name at the start of a sentence of the hub, and what follows it. */
-export interface NamedOwner {
-  readonly owner: string
-  readonly rest: string
-}
-
-export function readOwner(text: string): NamedOwner {
-  const owner = /^[^\s:]+/.exec(text)?.[0] ?? text
-  return { owner, rest: text.slice(owner.length).replace(/^:?\s*/, '') }
 }
 
 export interface FormChangeView {
@@ -117,7 +71,7 @@ export interface FormChangeView {
   /** Addons whose settings of a part are gone. A hub that cannot name them refuses the change. */
   readonly settingsLost: readonly string[]
   /** Exports the outside sees as a new device. */
-  readonly newIdentity: readonly NamedOwner[]
+  readonly newIdentity: readonly ExternalIdentityChange[]
   /** Addons that could not say what names the device: what they hold is unknown. */
   readonly unread: readonly string[]
   /** The hub has no full record of what the device took over. */
@@ -131,6 +85,12 @@ export function converts(result: SetDeviceFormResult): boolean {
 
 const unique = (values: readonly string[]): readonly string[] => [...new Set(values)]
 
+const uniqueExports = (
+  exports: readonly ExternalIdentityChange[],
+): readonly ExternalIdentityChange[] => [
+  ...new Map(exports.map((one) => [`${one.owner}:${one.label}`, one])).values(),
+]
+
 export function changeView(result: SetDeviceFormResult): FormChangeView {
   const { back, report } = result
   const taken = report?.repoint ?? null
@@ -143,12 +103,12 @@ export function changeView(result: SetDeviceFormResult): FormChangeView {
     joined: references.filter((ref) => ref.outcome === 'merged').map(rowOf),
     stays: staysByRisk(back?.stays ?? []),
     settingsLost: unique([...(back?.lost ?? []), ...(taken?.settingsLost ?? [])]),
-    newIdentity: unique([
+    newIdentity: uniqueExports([
       ...(back?.externalIdentityChange ?? []),
       ...(taken?.externalIdentityChange ?? []),
-    ]).map(readOwner),
+    ]),
     unread: unique([
-      ...(back?.unread ?? []).map((text) => readOwner(text).owner),
+      ...(back?.unread ?? []),
       ...(taken?.providers ?? []).filter((p) => p.read !== 'ok').map((p) => p.addonId),
     ]),
     noRecord: back !== null && !back.recorded,
@@ -163,7 +123,7 @@ export function pickNotInForce(forms: DeviceForms): string | null {
 /** The hub is still at work on the form of the device, so the answer will change by itself. */
 export function isUnsettled(forms: DeviceForms | null | undefined): boolean {
   if (forms === null || forms === undefined) return false
-  return !forms.changeable || forms.waiting !== null || pickNotInForce(forms) !== null
+  return !forms.changeable || forms.waiting.length > 0 || pickNotInForce(forms) !== null
 }
 
 /**
@@ -171,7 +131,7 @@ export function isUnsettled(forms: DeviceForms | null | undefined): boolean {
  * "container" as the operator's pick, so it is not offered while another form is the pick.
  */
 export function canGiveBack(forms: DeviceForms): boolean {
-  if (!forms.changeable || (forms.left.length === 0 && forms.waiting === null)) return false
+  if (!forms.changeable || (forms.left.length === 0 && forms.waiting.length === 0)) return false
   return forms.current !== CONTAINER_FORM_KEY || pickNotInForce(forms) === null
 }
 

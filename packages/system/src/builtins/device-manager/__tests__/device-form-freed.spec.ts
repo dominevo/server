@@ -90,21 +90,20 @@ describe('a setting whose child is gone', () => {
     return w
   }
 
-  it('holds the other forms up while the device has it, and the refusal says what frees it', async () => {
+  it('holds the other forms up while the device has it, and the refusal says why it is still there', async () => {
     const w = await childGone()
     const { refusals } = await previewOf(w, 'ep2')
     expect(refusals).toHaveLength(2)
     for (const refusal of refusals) {
-      expect(refusal).toMatch(/^settings-held: Setting .*its child is gone/)
-      expect(refusal).toContain('removing the setting from this device frees it as well')
+      expect(refusal).toMatchObject({ code: 'settings-held', cause: { code: 'part-gone' } })
     }
   })
 
   it('frees the device when it is removed from it', async () => {
     const w = await childGone()
     w.deviceSettings.set(w.parent, { delay: 3 })
-    expect((await previewOf(w, 'ep2')).refusals).toEqual([
-      expect.stringContaining('settings-held: Setting delay'),
+    expect((await previewOf(w, 'ep2')).refusals).toMatchObject([
+      { code: 'settings-held', thing: { refId: 'delay' } },
     ])
     w.deviceSettings.set(w.parent, {})
     expect((await applyForm(w, 'ep2')).status).toBe('applied')
@@ -167,7 +166,9 @@ describe('a device held by settings of another form', () => {
   it('asks nobody again when it or its child registers, and does when an owner is ready', async () => {
     const w = await keptSettings('ep2')
     await registerParent(w, 'ep2')
-    expect((await previewOf(w, 'ep2')).refusals.join()).toContain('settings-held')
+    expect((await previewOf(w, 'ep2')).refusals).toContainEqual(
+      expect.objectContaining({ code: 'settings-held' }),
+    )
     const asked = callsOf(w)
     for (let i = 0; i < 5; i += 1) {
       await registerParent(w, 'ep2')
@@ -227,8 +228,8 @@ describe('the preview of the way back', () => {
     const result = await w.h.provider.setDeviceForm({ ...confirm, stamp })
     expect(result).toMatchObject({
       status: 'refused',
-      refusals: [expect.stringContaining('state-changed')],
-      back: { unread: [expect.stringContaining('some-addon')] },
+      refusals: [{ code: 'state-changed' }],
+      back: { unread: ['some-addon'] },
     })
     expect(await formsOf(w)).toMatchObject({ current: 'ep1' })
     // It fails with other words each time: the person has seen all there is to see.

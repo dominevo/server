@@ -134,7 +134,7 @@ describe('getDeviceForms', () => {
       current: 'container',
       choice: null,
       changeable: true,
-      reason: null,
+      reasons: [],
     })
     expect(forms?.forms.map((f) => f.key)).toEqual(['ep1', 'container'])
   })
@@ -190,7 +190,13 @@ describe('setDeviceForm', () => {
     const result = await confirmed(h, parent, 'ep1')
 
     expect(result.status).toBe('refused')
-    expect(result.refusals).toEqual([expect.stringContaining('block-9')])
+    expect(result.refusals).toMatchObject([
+      {
+        code: 'thing-not-taken',
+        thing: { refId: 'block-9' },
+        cause: { code: 'owner-refused', owner: 'core-blocks', detail: 'hand-edited code' },
+      },
+    ])
     const meta = await metaOf(h, parent)
     expect(meta?.formChoice).toBeUndefined()
     expect(meta?.fold).toBeUndefined()
@@ -211,11 +217,11 @@ describe('setDeviceForm', () => {
     expect(hook.repointCalls.every((c) => c.dryRun)).toBe(true)
   })
 
-  it('refuses a key that is not a form of the device, by name', async () => {
+  it('refuses a key that is not a form of the device', async () => {
     const { h, parent } = await fixture({ repoint: MOVED })
     const result = await h.provider.setDeviceForm({ deviceId: parent, key: 'nope', dryRun: false })
     expect(result.status).toBe('refused')
-    expect(result.refusals[0]).toContain('"nope"')
+    expect(result.refusals).toEqual([{ code: 'form-unknown' }])
     expect((await metaOf(h, parent))?.formChoice).toBeUndefined()
   })
 
@@ -230,7 +236,7 @@ describe('setDeviceForm', () => {
     const { h, parent } = await fixture({ repoint: MOVED, withChild: false })
     const result = await confirmed(h, parent, 'ep1')
     expect(result.status).toBe('refused')
-    expect(result.refusals[0]).toContain('ep1')
+    expect(result.refusals).toEqual([{ code: 'part-missing', part: 'Lock' }])
     expect((await metaOf(h, parent))?.formChoice).toBeUndefined()
     expect((await metaOf(h, parent))?.fold).toBeUndefined()
   })
@@ -412,7 +418,7 @@ describe('setDeviceForm', () => {
       expect(result.status).toBe('refused')
       // Refused at the write, on the row as it is under the lock: not by a later apply that found no child.
       expect(result.report).toBeNull()
-      expect(result.refusals.join(' ')).toContain('state-changed')
+      expect(result.refusals).toContainEqual({ code: 'state-changed' })
       const meta = await metaOf(h, parent)
       expect(meta?.fold?.appliedAt).toBe(appliedAt)
       expect(meta?.formChoice).toBeUndefined()

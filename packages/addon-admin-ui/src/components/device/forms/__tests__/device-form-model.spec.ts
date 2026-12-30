@@ -7,7 +7,6 @@ import {
   isUnsettled,
   pickNotInForce,
   previewOf,
-  readRefusal,
   staysByRisk,
 } from '../device-form-model'
 
@@ -20,8 +19,8 @@ const FORMS: DeviceForms = {
   current: 'relay-1',
   choice: 'relay-1',
   changeable: true,
-  reason: null,
-  waiting: null,
+  reasons: [],
+  waiting: [],
   left: [],
 }
 
@@ -53,39 +52,11 @@ const stay = (refId: string, risk: 'may-stop' | null): DeviceForms['left'][numbe
   label: refId,
   reason: 'own',
   risk,
-  warning: null,
-  detail: null,
-})
-
-describe('the words of a refusal', () => {
-  it('a known name is taken off, with the addon it is about', () => {
-    expect(
-      readRefusal('owner-failed:voice-export could not say what names this device: timed out'),
-    ).toEqual({
-      code: 'owner-failed',
-      owner: 'voice-export',
-      detail: 'could not say what names this device: timed out',
-    })
-    expect(readRefusal('owner-not-ready:voice-export: it is installed')).toEqual({
-      code: 'owner-not-ready',
-      owner: 'voice-export',
-      detail: 'it is installed',
-    })
-    expect(readRefusal('settings-held: Setting delay was made')).toMatchObject({
-      code: 'settings-held',
-      owner: null,
-      detail: 'Setting delay was made',
-    })
-  })
-
-  it('unknown words are kept whole', () => {
-    const text = 'its integration is not running, so the child cannot be created: stopped'
-    expect(readRefusal(text)).toEqual({ code: null, owner: null, detail: text })
-  })
+  cause: null,
 })
 
 describe('an answer read as a preview', () => {
-  const CHANGED = 'state-changed: the device changed since the preview, look at it again'
+  const CHANGED = { code: 'state-changed' } as const
 
   it('a refused old stamp with the plan of now is a new preview that can be confirmed', () => {
     const preview = previewOf({ ...ANSWER, status: 'refused', refusals: [CHANGED], stamp: 's2' })
@@ -102,10 +73,10 @@ describe('an answer read as a preview', () => {
     const preview = previewOf({
       ...ANSWER,
       status: 'refused',
-      refusals: [CHANGED, 'the device is offline'],
+      refusals: [CHANGED, { code: 'device-offline' }],
       stamp: 's2',
     })
-    expect(preview.refusals.map((r) => r.detail)).toEqual(['the device is offline'])
+    expect(preview.refusals).toEqual([{ code: 'device-offline' }])
   })
 })
 
@@ -113,7 +84,7 @@ describe('what a change does', () => {
   it('an owner that could not be read is named, from the way back and from the next fold', () => {
     const view = changeView({
       ...ANSWER,
-      back: { ...BACK, unread: ['weather-panel could not say what names this device'] },
+      back: { ...BACK, unread: ['weather-panel'] },
       report: {
         deviceId: 1,
         status: 'dry-run',
@@ -139,6 +110,12 @@ describe('what a change does', () => {
     expect(view.absorbs).toBe(true)
   })
 
+  it('an export the outside sees as new is named once', () => {
+    const one = { owner: 'voice-export', label: 'Path lights' }
+    const back = { ...BACK, externalIdentityChange: [one, { ...one }] }
+    expect(changeView({ ...ANSWER, back }).newIdentity).toEqual([one])
+  })
+
   it('a fold without a full record is said', () => {
     expect(changeView({ ...ANSWER, back: { ...BACK, recorded: false } }).noRecord).toBe(true)
     expect(changeView({ ...ANSWER, back: BACK }).noRecord).toBe(false)
@@ -159,7 +136,7 @@ describe('the state of the forms', () => {
 
   it('is unsettled while a change is under way, gives back, or a pick is not in force', () => {
     expect(isUnsettled({ ...FORMS, changeable: false })).toBe(true)
-    expect(isUnsettled({ ...FORMS, waiting: 'x' })).toBe(true)
+    expect(isUnsettled({ ...FORMS, waiting: [{ code: 'giving-back' }] })).toBe(true)
     expect(isUnsettled({ ...FORMS, choice: 'container' })).toBe(true)
   })
 

@@ -3,6 +3,7 @@
  * answer, is asked again. How many were spent and when the next is due is on the device row, so a
  * restart neither forgets them nor starts them over.
  */
+import type { DeviceFormReason } from '@dominevo/types'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -38,8 +39,8 @@ export interface SpacedTries {
   readonly tries: number
   /** Epoch ms of the next one; absent until something refused. */
   readonly retryAt?: number | undefined
-  /** What the last try was refused for, in words. */
-  readonly waitingFor?: readonly string[] | undefined
+  /** What the last try was refused for. */
+  readonly waitingFor?: readonly DeviceFormReason[] | undefined
 }
 
 /** The tries after `attempt` was refused for `waitingFor`; `null` when they are spent. */
@@ -47,7 +48,7 @@ export function nextTry(
   now: number,
   before: SpacedTries,
   attempt: BackAttempt,
-  waitingFor: readonly string[],
+  waitingFor: readonly DeviceFormReason[],
 ): (SpacedTries & { readonly retryAt: number }) | null {
   // A try out of turn leaves the next one where it was: many of them must not put it off for ever.
   if (attempt !== 'due' && before.retryAt !== undefined && before.retryAt > now) {

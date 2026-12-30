@@ -7,18 +7,14 @@ import {
   type ContainerFoldRecord,
   type ContainerFoldReport,
   type DeviceForm,
+  type DeviceFormReason,
   errMsg,
   type RepointReferenceKey,
 } from '@dominevo/types'
 import type { BackAttempt } from './change-retry.js'
 import { resolveChild } from './container-child.js'
 import { runContainerFold, type UndoneFold, undoWithdrawnFold } from './container-fold.js'
-import {
-  type ContainerFoldDeps,
-  OWNER_FAILED,
-  OWNER_NOT_READY,
-  SETTINGS_HELD,
-} from './container-fold-refusals.js'
+import { type ContainerFoldDeps, WAITS_FOR_OWNER } from './container-fold-refusals.js'
 import { type BackPlan, type BackProgress, driveBack, planBack } from './container-unfold.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
@@ -29,8 +25,6 @@ export type FoldPassReason = 'register' | 'boot' | 'owner' | 'retry' | 'again'
 
 /** How long after a pass that could not judge anybody the next comes. */
 const BROKEN_RETRY_MS = 5 * 60_000
-/** The refusals an owner that becomes ready may end. */
-const WAITS_FOR_OWNER = [OWNER_NOT_READY, OWNER_FAILED, SETTINGS_HELD]
 /** The longest wait a timer can hold. */
 const MAX_TIMER_MS = 2 ** 31 - 1
 
@@ -146,13 +140,15 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
   const blocked = (
     deviceId: number,
     line: string,
-    reasons: readonly string[],
+    reasons: readonly DeviceFormReason[],
     meta: Record<string, unknown>,
   ): void => {
-    if (reasons.some((r) => WAITS_FOR_OWNER.some((prefix) => r.startsWith(prefix))))
-      waitingForOwner.add(deviceId)
+    if (reasons.some((r) => WAITS_FOR_OWNER.has(r.code))) waitingForOwner.add(deviceId)
     else waitingForOwner.delete(deviceId)
-    const signature = [...reasons].sort().join('\n')
+    const signature = reasons
+      .map((r) => JSON.stringify(r))
+      .toSorted()
+      .join('\n')
     if (warned.get(deviceId) === signature) return
     warned.set(deviceId, signature)
     logger.warn(line, { tags: { deviceId }, meta: { ...meta, blockedBy: reasons } })
@@ -160,7 +156,7 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
 
   /** Remember a fold that settings of another form refused, and forget one that was judged otherwise. */
   const noteHeld = (deviceId: number, key: string, result: ContainerFoldReport): void => {
-    if (result.refusals.some((reason) => reason.startsWith(SETTINGS_HELD)))
+    if (result.refusals.some((reason) => reason.code === 'settings-held'))
       heldBySettings.set(deviceId, key)
     else heldBySettings.delete(deviceId)
   }

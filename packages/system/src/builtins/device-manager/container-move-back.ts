@@ -4,8 +4,11 @@
  * that was withdrawn after its re-point.
  */
 import {
+  ALL_DEVICE_SETTINGS,
   type ContainerFoldRepointed,
   type ContainerFoldRepointedReference,
+  type DeviceFormCause,
+  type DeviceFormReason,
   type DeviceRepointedReference,
   type DeviceRepointInput,
   type DeviceUse,
@@ -13,12 +16,7 @@ import {
   type RepointReferenceKey,
   refIdFor,
 } from '@dominevo/types'
-import {
-  type ContainerFoldDeps,
-  OWNER_FAILED,
-  OWNER_NOT_READY,
-  REPOINT_REQUIRED,
-} from './container-fold-refusals.js'
+import { type ContainerFoldDeps, REPOINT_REQUIRED, wordsFrom } from './container-fold-refusals.js'
 import { DEVICE_MANAGER_REPOINT_OWNER } from './device-repoint.js'
 import { type LeftReference, sameKey } from './form-change.js'
 
@@ -45,7 +43,7 @@ export interface MoveBackResult {
   /** The references of the owners that could not answer. */
   readonly unanswered: readonly LeftReference[]
   /** The same owners, as refusals: what they hold is unknown, ask again. */
-  readonly waiting: readonly string[]
+  readonly waiting: readonly DeviceFormReason[]
 }
 
 /** What goes back: the child's own. A merged or shared reference is as much the parent's, so it stays. */
@@ -62,12 +60,6 @@ const NOTHING: MoveBackResult = {
   unanswered: [],
   waiting: [],
 }
-
-const TOO_OLD = 'its owner cannot move back a single reference: update that addon'
-const UNINSTALLED = 'the addon that holds it is not installed any more'
-
-/** Stands for the settings an integration keeps on the device, when not even their names could be read. */
-export const ALL_SETTINGS = '*settings'
 
 type AskedReference = RepointReferenceKey & { readonly label: string }
 
@@ -94,8 +86,8 @@ export async function withoutGoneSettings<R extends RepointReferenceKey>(
 
 function stillHeld(ref: RepointReferenceKey, held: readonly AskedReference[]): boolean {
   // Settings nobody could name, then or now, are there as long as the device may hold any.
-  if (ref.refId === ALL_SETTINGS) return held.length > 0
-  return held.some((setting) => setting.refId === ALL_SETTINGS || sameKey(setting, ref))
+  if (ref.refId === ALL_DEVICE_SETTINGS) return held.length > 0
+  return held.some((setting) => setting.refId === ALL_DEVICE_SETTINGS || sameKey(setting, ref))
 }
 
 /** The settings the parent holds, by name. When the names cannot be read they are one unnamed thing, not nothing. */
@@ -110,7 +102,7 @@ async function heldSettings(
     return keys.map((key) => ({ ...base, refId: key, label: `Setting ${key}` }))
   } catch (err: unknown) {
     const label = `The settings made for this form (their names could not be read: ${errMsg(err)})`
-    return [{ ...base, refId: ALL_SETTINGS, label }]
+    return [{ ...base, refId: ALL_DEVICE_SETTINGS, label }]
   }
 }
 
@@ -120,7 +112,7 @@ async function askedOf(
   input: MoveBackInput,
 ): Promise<readonly AskedReference[]> {
   const refs = input.refs
-    .filter((ref) => ref.refId !== ALL_SETTINGS)
+    .filter((ref) => ref.refId !== ALL_DEVICE_SETTINGS)
     .map(({ owner, kind, refId, label }) => ({
       owner,
       kind,
@@ -145,7 +137,7 @@ export async function moveBack(
   input: MoveBackInput,
 ): Promise<MoveBackResult> {
   const settingsOf =
-    input.settingsOf ?? input.refs.find((ref) => ref.refId === ALL_SETTINGS)?.owner ?? null
+    input.settingsOf ?? input.refs.find((ref) => ref.refId === ALL_DEVICE_SETTINGS)?.owner ?? null
   const asked = await askedOf(deps, { ...input, settingsOf })
   if (asked.length === 0 && settingsOf === null) return NOTHING
   const installed = await deps.installedAddons()
@@ -155,38 +147,45 @@ export async function moveBack(
     dryRun: input.dryRun,
     only: {
       refs: input.refs
-        .filter((ref) => ref.refId !== ALL_SETTINGS)
+        .filter((ref) => ref.refId !== ALL_DEVICE_SETTINGS)
         .map(({ owner, kind, refId }) => ({ owner, kind, refId })),
       recordedFor: input.recordedFor,
       ...(settingsOf === null ? {} : { settingsOf }),
     },
     ...(input.targetIdentity === undefined ? {} : { targetIdentity: input.targetIdentity }),
   })
-  const waiting: string[] = []
+  const waiting: DeviceFormReason[] = []
   const unanswered: LeftReference[] = []
   const ownerless: LeftReference[] = []
   const immovable: LeftReference[] = report.references
     .filter((ref) => ref.outcome === 'cannot-repoint')
-    .map(({ owner, kind, refId, label, detail }) => ({ owner, kind, refId, label, detail }))
+    .map(({ owner, kind, refId, label, detail }) => ({
+      owner,
+      kind,
+      refId,
+      label,
+      cause: { code: 'owner-refused', owner, ...wordsFrom(detail) },
+    }))
   for (const owner of new Set(asked.map((ref) => ref.owner))) {
     const its = asked.filter((ref) => ref.owner === owner)
-    const because = (detail: string): readonly LeftReference[] =>
-      its.map((ref) => ({ ...ref, detail }))
+    const because = (cause: DeviceFormCause): readonly LeftReference[] =>
+      its.map((ref) => ({ ...ref, cause }))
     const answer = report.providers.find((p) => p.addonId === owner)
     if (answer === undefined) {
       if (installed.has(owner) || owner === DEVICE_MANAGER_REPOINT_OWNER) {
-        const why = 'it is installed but has not registered its device-removal-hook yet'
-        waiting.push(`${OWNER_NOT_READY}:${owner}: ${why}`)
-        unanswered.push(...because(`${owner} did not answer: ${why}`))
-      } else ownerless.push(...because(UNINSTALLED))
+        waiting.push({ code: 'owner-not-ready', owner })
+        unanswered.push(...because({ code: 'owner-not-ready', owner }))
+      } else ownerless.push(...because({ code: 'owner-removed' }))
       continue
     }
     if (answer.read === 'failed') {
-      const why = answer.error ?? 'it failed'
-      waiting.push(`${OWNER_FAILED}:${owner} could not answer: ${why}`)
-      unanswered.push(...because(`${owner} could not answer: ${why}`))
+      const failed = { code: 'owner-failed', owner, ...wordsFrom(answer.error) } as const
+      waiting.push(failed)
+      unanswered.push(...because(failed))
     }
-    if (answer.read === 'not-implemented') immovable.push(...because(TOO_OLD))
+    if (answer.read === 'not-implemented') {
+      immovable.push(...because({ code: 'owner-outdated', owner }))
+    }
   }
   return {
     moves: report.references.filter((ref) => ref.outcome !== 'cannot-repoint'),
@@ -198,8 +197,11 @@ export async function moveBack(
 }
 
 /** The owners among `owners` whose use of a device could not be read, as refusals. */
-export function unreadUse(use: DeviceUse, owners: ReadonlySet<string>): readonly string[] {
+export function unreadUse(
+  use: DeviceUse,
+  owners: ReadonlySet<string>,
+): readonly DeviceFormReason[] {
   return use.providers
     .filter((p) => p.read === 'failed' && owners.has(p.addonId))
-    .map((p) => `${OWNER_FAILED}:${p.addonId} could not answer: ${p.error ?? 'it failed'}`)
+    .map((p) => ({ code: 'owner-failed', owner: p.addonId, ...wordsFrom(p.error) }))
 }

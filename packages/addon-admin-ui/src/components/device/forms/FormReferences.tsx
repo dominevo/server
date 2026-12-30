@@ -1,11 +1,12 @@
 /** The lists of a change of form: what moves, what stays and what it may do from then on. */
-import type { DeviceFormStay } from '@dominevo/types'
+import type { DeviceFormReason, DeviceFormStay } from '@dominevo/types'
 import { Badge, ErrorBox } from '@dominevo/ui-library'
 import { TriangleAlert } from 'lucide-react'
 import type { ReactElement, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { asSentence, type FormRefusal, type ReferenceRow, referenceKey } from './device-form-model'
+import { type ReferenceRow, referenceKey } from './device-form-model'
 import type { FormNames } from './form-names'
+import { ReasonList, ReasonText } from './ReasonList'
 
 export interface FormSectionProps {
   readonly title: string
@@ -27,7 +28,7 @@ export function FormSection({ title, hint, testId, children }: FormSectionProps)
 const LIST = 'divide-y divide-border rounded-md border border-border'
 
 interface RowHeadProps {
-  readonly row: Pick<ReferenceRow, 'kind' | 'owner' | 'label'>
+  readonly row: Pick<ReferenceRow, 'kind' | 'owner' | 'refId' | 'label'>
   readonly names: FormNames
 }
 
@@ -87,7 +88,12 @@ export function StayList({ stays, names }: StayListProps): ReactElement {
           </div>
           <p className="break-words text-caption text-foreground-subtle">
             {names.stayReason(stay.reason)}
-            {stay.detail !== null && ` (${stay.detail})`}
+            {stay.cause !== null && (
+              <>
+                {'. '}
+                <ReasonText reason={stay.cause} names={names} />
+              </>
+            )}
           </p>
           <StayWarning stay={stay} names={names} />
         </li>
@@ -101,44 +107,30 @@ interface StayWarningProps {
   readonly names: FormNames
 }
 
-/** What the thing may do from then on, in the page's language; the hub's words where it named no risk. */
+/** What the thing may do from then on. */
 function StayWarning({ stay, names }: StayWarningProps): ReactElement | null {
   const { t } = useTranslation()
+  if (stay.risk === null) return null
   const what = names.isSetting(stay.kind, stay.owner) ? 'setting' : 'thing'
-  const words =
-    stay.risk === null ? stay.warning : t(`device.forms.riskDetail.${what}.${stay.risk}`)
-  if (words === null) return null
-  return <p className="break-words text-caption text-foreground-muted">{words}</p>
+  return (
+    <p className="break-words text-caption text-foreground-muted">
+      {t(`device.forms.riskDetail.${what}.${stay.risk}`)}
+    </p>
+  )
 }
 
 export interface RefusalBoxProps {
   readonly title: string
-  readonly refusals: readonly FormRefusal[]
+  readonly refusals: readonly DeviceFormReason[]
   readonly names: FormNames
 }
 
-/** Why the hub does not make a change: each reason with its headline and the hub's own words. */
+/** Why the hub does not make a change. */
 export function RefusalBox({ title, refusals, names }: RefusalBoxProps): ReactElement {
-  const { t } = useTranslation()
   return (
     <ErrorBox
       title={title}
-      message={
-        <ul data-testid="device-form-refusals" className="space-y-1.5">
-          {refusals.map((refusal) => (
-            <li key={`${refusal.code}:${refusal.owner}:${refusal.detail}`}>
-              {refusal.code !== null && (
-                <p className="font-medium">
-                  {t(`device.forms.refusal.${refusal.code}`, {
-                    addon: names.addonName(refusal.owner ?? ''),
-                  })}
-                </p>
-              )}
-              <p>{asSentence(refusal.detail)}</p>
-            </li>
-          ))}
-        </ul>
-      }
+      message={<ReasonList reasons={refusals} names={names} testId="device-form-refusals" />}
     />
   )
 }

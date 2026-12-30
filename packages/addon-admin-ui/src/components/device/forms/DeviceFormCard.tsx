@@ -35,16 +35,15 @@ import { useAuth } from '../../../contexts/auth-context'
 import { usePagePendingCount } from '../../settings/page-save'
 import { DeviceFormDialog } from './DeviceFormDialog'
 import {
-  asSentence,
   canGiveBack,
   givingBackFixesChoice,
   isUnsettled,
   pickNotInForce,
-  readRefusal,
   staysByRisk,
 } from './device-form-model'
 import { FormSection, RefusalBox, StayList } from './FormReferences'
 import { type FormNames, useFormNames } from './form-names'
+import { ReasonList } from './ReasonList'
 import { type AskCurrentInput, type AskFailure, useAskCurrent } from './use-ask-current'
 
 /** How often a change the hub finishes by itself is read again. */
@@ -178,7 +177,9 @@ function FormCardBody({ device, deviceName, forms, readAt }: FormCardBodyProps):
         <ErrorBox
           variant="warning"
           title={t('device.forms.underWay')}
-          message={forms.reason === null ? t('device.forms.noReason') : asSentence(forms.reason)}
+          message={
+            <ReasonList reasons={forms.reasons} names={names} testId="device-form-under-way" />
+          }
         />
       )}
       {forms.changeable && unsaved && (
@@ -269,7 +270,7 @@ interface FormAnswerProps {
 function FormAnswer({ answer, forms, names }: FormAnswerProps): ReactElement | null {
   const { t } = useTranslation()
   if (answer === null) return null
-  const reasons = answer.refusals.map(readRefusal)
+  const reasons = answer.refusals
   if (answer.status === 'refused') {
     return <RefusalBox title={t('device.forms.answer.refused')} refusals={reasons} names={names} />
   }
@@ -278,13 +279,7 @@ function FormAnswer({ answer, forms, names }: FormAnswerProps): ReactElement | n
       <ErrorBox
         variant="warning"
         title={t('device.forms.answer.pending')}
-        message={
-          <ul className="space-y-1">
-            {reasons.map((reason) => (
-              <li key={reason.detail}>{asSentence(reason.detail)}</li>
-            ))}
-          </ul>
-        }
+        message={<ReasonList reasons={reasons} names={names} testId="device-form-answer-waits" />}
       />
     )
   }
@@ -361,14 +356,16 @@ function LeftBehind(props: LeftBehindProps): ReactElement | null {
   const { t } = useTranslation()
   const { forms, names } = props
   const again = useAskCurrent(props.ask)
-  if (forms.waiting === null && forms.left.length === 0) return null
+  if (forms.waiting.length === 0 && forms.left.length === 0) return null
   return (
     <div className="space-y-3">
-      {forms.waiting !== null && (
+      {forms.waiting.length > 0 && (
         <ErrorBox
           variant="warning"
           title={t('device.forms.waiting')}
-          message={<span data-testid="device-form-waiting">{asSentence(forms.waiting)}</span>}
+          message={
+            <ReasonList reasons={forms.waiting} names={names} testId="device-form-waiting" />
+          }
         />
       )}
       {forms.left.length > 0 && (

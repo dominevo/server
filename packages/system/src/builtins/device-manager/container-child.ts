@@ -1,6 +1,6 @@
 /** The child a container absorbs or gets back, and the device-meta event of a change made to its parent. */
 import { randomUUID } from 'node:crypto'
-import { EventCategory } from '@dominevo/types'
+import { type ContainerFoldRecord, EventCategory } from '@dominevo/types'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 
@@ -15,6 +15,21 @@ export function childStableIdOf(
   key: string,
 ): string {
   return `${parent.stableId}-${key}`
+}
+
+/** A type in words, for a form nobody named. */
+export function typeWords(type: string): string {
+  const words = type.replaceAll('-', ' ')
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
+}
+
+/** What the operator calls the part a fold is about: the label of its form. */
+export function partName(
+  parent: Pick<PersistedDeviceMeta, 'formOptions'>,
+  fold: Pick<ContainerFoldRecord, 'primaryChildKey' | 'type'>,
+): string {
+  const form = parent.formOptions?.forms.find((f) => f.key === fold.primaryChildKey)
+  return form?.label ?? typeWords(fold.type)
 }
 
 /** The child of that key, soft-linked to the parent; `null` when there is none. */

@@ -38,7 +38,7 @@ describe('resync forms', () => {
       childDeviceId: 9,
       declaredType: 'cover',
       typeMatches: null,
-      refusals: ['owner-not-ready'],
+      refusals: [{ code: 'owner-not-ready', owner: 'voice-export' }],
       repoint: null,
     }
     expect(ContainerFoldReportSchema.safeParse(report).success).toBe(true)
@@ -46,7 +46,7 @@ describe('resync forms', () => {
       SetDeviceFormResultSchema.safeParse({
         status: 'refused',
         choice: null,
-        refusals: ['owner-not-ready'],
+        refusals: [{ code: 'owner-not-ready', owner: 'voice-export' }],
         report,
         back: null,
         stamp: null,

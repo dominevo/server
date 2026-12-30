@@ -68,13 +68,14 @@ describe('schemas', () => {
       current: 'cover-1',
       choice: null,
       changeable: false,
-      reason: 'applied',
-      waiting: null,
+      reasons: [{ code: 'under-way' }],
+      waiting: [],
       left: [],
     }
     expect(DeviceFormsSchema.safeParse(answer).success).toBe(true)
     // A wait that holds nothing up is said apart from what does.
-    const waits = { ...answer, changeable: true, reason: null, waiting: 'the bridge is down' }
-    expect(DeviceFormsSchema.parse(waits)).toMatchObject({ waiting: 'the bridge is down' })
+    const waiting = [{ code: 'owner-failed', owner: 'relay-bridge', detail: 'starting' }]
+    const waits = { ...answer, changeable: true, reasons: [], waiting }
+    expect(DeviceFormsSchema.parse(waits)).toMatchObject({ waiting })
   })
 })

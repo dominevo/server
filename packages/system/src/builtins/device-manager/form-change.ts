@@ -17,6 +17,9 @@ import {
   ContainerFoldRecordSchema,
   type ContainerFoldRepointed,
   ContainerFoldRepointedSchema,
+  type DeviceFormCause,
+  DeviceFormCauseSchema,
+  DeviceFormReasonSchema,
   type RepointReferenceKey,
 } from '@dominevo/types'
 import { z } from 'zod'
@@ -46,7 +49,7 @@ export interface BackChange extends SpacedTries {
 export interface LeftReference extends RepointReferenceKey {
   readonly label: string
   /** Why it did not move. */
-  readonly detail: string
+  readonly cause: DeviceFormCause
 }
 
 /** What one finished change of form left on the device. */
@@ -61,17 +64,24 @@ export type FormChange = FoldChange | BackChange
 
 const ReferenceKeySchema = z.object({ owner: z.string(), kind: z.string(), refId: z.string() })
 
+/**
+ * What another version of the hub stored may be a sentence, or a code this one does not know. It
+ * only says why: the record it is in must never be dropped for it, so it reads as `noted-before`.
+ */
+const StoredReasonSchema = DeviceFormReasonSchema.catch({ code: 'noted-before' })
+const StoredCauseSchema = DeviceFormCauseSchema.catch({ code: 'noted-before' })
+
 const SpacedTriesSchema = z.object({
   tries: z.number().int().nonnegative(),
   retryAt: z.number().optional(),
-  waitingFor: z.array(z.string()).readonly().optional(),
+  waitingFor: z.array(StoredReasonSchema).readonly().optional(),
 })
 
 export const FormLeftSchema: z.ZodType<FormLeft> = z.object({
   key: z.string(),
   at: z.number(),
   references: z
-    .array(ReferenceKeySchema.extend({ label: z.string(), detail: z.string() }))
+    .array(ReferenceKeySchema.extend({ label: z.string(), cause: StoredCauseSchema }))
     .readonly(),
 })
 

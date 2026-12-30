@@ -70,7 +70,7 @@ describe('back to a container', () => {
     expect(await w.h.provider.getDeviceForms({ deviceId: w.parent })).toMatchObject({
       current: 'container',
       changeable: true,
-      reason: null,
+      reasons: [],
     })
   })
 
@@ -80,7 +80,7 @@ describe('back to a container', () => {
     const preview = await w.h.provider.setDeviceForm({ ...ask, dryRun: true })
     const blind = await w.h.provider.setDeviceForm({ ...ask, dryRun: false, stamp: null })
     expect(blind.status).toBe('refused')
-    expect(blind.refusals[0]).toContain('preview')
+    expect(blind.refusals).toEqual([{ code: 'confirm-first' }])
 
     w.automations.push({ id: 'new', devices: [w.parent] })
     const stale = await w.h.provider.setDeviceForm({
@@ -90,7 +90,7 @@ describe('back to a container', () => {
     })
 
     expect(stale.status).toBe('refused')
-    expect(stale.refusals[0]).toMatch(/^state-changed/)
+    expect(stale.refusals[0]).toEqual({ code: 'state-changed' })
     // The refusal carries the preview to confirm now.
     expect(stale.back?.stays.map((r) => r.refId)).toContain('new')
     expect(stale.stamp).not.toBe(preview.stamp)
@@ -116,7 +116,7 @@ describe('back to a container', () => {
       dryRun: false,
       stamp: stamp ?? undefined,
     })
-    expect(result.refusals[0]).toMatch(/^state-changed/)
+    expect(result.refusals[0]).toEqual({ code: 'state-changed' })
     expect(await w.childId('ep1')).toBeNull()
   })
 
@@ -130,7 +130,7 @@ describe('back to a container', () => {
       dryRun: false,
       stamp: stamp ?? undefined,
     })
-    expect(result.refusals[0]).toMatch(/^state-changed/)
+    expect(result.refusals[0]).toEqual({ code: 'state-changed' })
     expect(await w.childId('ep1')).not.toBeNull()
   })
 
@@ -168,7 +168,11 @@ describe('back to a container', () => {
     })
     expect(preview.back?.moves).toEqual([])
     expect(preview.back?.stays).toContainEqual(
-      expect.objectContaining({ refId: 'porch', reason: 'cannot-move', detail: 'edited by hand' }),
+      expect.objectContaining({
+        refId: 'porch',
+        reason: 'cannot-move',
+        cause: { code: 'owner-refused', owner: 'core-blocks', detail: 'edited by hand' },
+      }),
     )
   })
 
@@ -212,7 +216,7 @@ describe('back to a container', () => {
       dryRun: true,
     })
     expect(again.status).toBe('refused')
-    expect(again.refusals[0]).toContain('under way')
+    expect(again.refusals[0]).toEqual({ code: 'under-way' })
 
     w.integration.createsChildren = true
     await w.restart()

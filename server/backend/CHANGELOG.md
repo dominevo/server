@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- The hub answers why a change of form is refused or waits as codes the page translates; reasons noted by an earlier version stay readable
+
 ### Fixed
 
 - Changing the form of a device is refused without a confirmed preview whenever it would join or separate a part

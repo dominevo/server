@@ -23,6 +23,7 @@ import {
   type DeviceType,
   type DeviceRepointReport,
   type DeviceUseProvider,
+  type ExternalIdentityChange,
   errMsg,
   type IScopedLogger,
   repointSelector,
@@ -196,6 +197,11 @@ const LINK_LIST_KEYS: readonly { readonly key: string; readonly label: string }[
   { key: LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY, label: 'hidden in notifications' },
 ]
 
+/** The device whose list or pick it is, by the name the operator knows. */
+async function ownerName(pctx: ProviderContext, deviceId: number): Promise<string> {
+  return (await pctx.metaStore.rows.get(deviceId))?.meta.name ?? 'Linked devices'
+}
+
 function ownKey(refId: string): RepointReferenceKey {
   return { kind: 'device-link', owner: DEVICE_MANAGER_REPOINT_OWNER, refId }
 }
@@ -237,7 +243,7 @@ async function repointLinkedLists(
     const blob = await pctx.settings.readDeviceStore(cameraId)
     const hits = LINK_LIST_KEYS.filter(({ key }) => idList(blob, key).includes(from))
     if (hits.length === 0) continue
-    const label = `Linked devices of device ${cameraId}`
+    const label = await ownerName(pctx, cameraId)
     if (dryRun) {
       out.push(
         ownReference(String(cameraId), label, 'would-repoint', hits.map((h) => h.label).join(', ')),
@@ -292,7 +298,7 @@ async function repointPrimaryChild(
   if (child === undefined || parent === undefined) return []
   const pick = parent.meta.primaryChildEntityId
   if (pick === undefined || pick === null || pick !== child.meta.stableId) return []
-  const label = `Primary child of device ${to}`
+  const label = parent.meta.name
   if (dryRun)
     return [
       ownReference(String(to), label, 'would-repoint', 'cleared: the parent becomes the device'),
@@ -315,11 +321,11 @@ async function returnPrimaryChild(
   const { fromDeviceId: parentId, toDeviceId: childId, dryRun } = input
   const refId = String(parentId)
   if (!selects(ownKey(refId))) return []
-  const label = `Primary child of device ${parentId}`
   const detail = 'set again: the container stands for its child'
   return await pctx.metaStore.withMetaWriteLock(async () => {
     const parent = await pctx.metaStore.rows.get(parentId)
     if (parent === null || (parent.meta.primaryChildEntityId ?? null) !== null) return []
+    const label = parent.meta.name
     if (dryRun) return [ownReference(refId, label, 'would-repoint', detail)]
     const child = await pctx.metaStore.rows.get(childId)
     if (child === null) throw new Error(`device ${childId} does not exist yet`)
@@ -341,7 +347,7 @@ export async function describeOwnLinks(
     out.push({
       ...ownKey(String(cameraId)),
       kind: 'device-link',
-      label: `Linked devices of device ${cameraId}`,
+      label: await ownerName(pctx, cameraId),
       effect: 'rewritten',
     })
   }
@@ -392,12 +398,12 @@ export async function lostSettings(
 /** The exports the outside world sees as a new device after the move. */
 export function identityChanges(
   references: readonly DeviceRepointedReference[],
-): readonly string[] {
+): readonly ExternalIdentityChange[] {
   return references
     .filter(
       (r) => r.kind === 'export' && r.outcome !== 'cannot-repoint' && r.keepsIdentity !== true,
     )
-    .map((r) => `${r.owner}: ${r.label}`)
+    .map(({ owner, label }) => ({ owner, label }))
 }
 
 export async function repointDeviceReferences(

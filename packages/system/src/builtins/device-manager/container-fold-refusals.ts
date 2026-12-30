@@ -1,8 +1,13 @@
 /**
- * What a container fold needs from outside, whom it must hear from, and the words of a refusal
+ * What a container fold needs from outside, whom it must hear from, and what it refuses for
  * (planning#1204). Shared by the fold, its way back and the phone merge.
  */
-import type { DeviceRepointInput, DeviceRepointReport, DeviceUse } from '@dominevo/types'
+import type {
+  DeviceFormReason,
+  DeviceRepointInput,
+  DeviceRepointReport,
+  DeviceUse,
+} from '@dominevo/types'
 import { DEVICE_MANAGER_REPOINT_OWNER } from './device-repoint.js'
 
 /**
@@ -53,60 +58,60 @@ export interface ContainerFoldDeps {
   readonly settingKeys: (deviceId: number, addonId: string) => Promise<readonly string[]>
 }
 
-/** The refusal prefix for a child that owns children: removal would cascade to them. */
-export const CHILD_HAS_CHILDREN = 'child-has-children'
-
-/** The refusal prefix for a required owner that is installed but has not registered its hook yet. */
-export const OWNER_NOT_READY = 'owner-not-ready'
-
 /**
- * The refusal prefix for a required owner that answered `failed` or `cannot`: it is there but could
- * not judge (its template store is not ready, say). Its readiness is the retry, as for `owner-not-ready`.
+ * The refusals an owner that becomes ready may end: it is installed but has not registered its hook
+ * yet, it answered but could not judge (its template store is not ready, say) or cannot re-point,
+ * or it is the integration whose settings of another form are still on the device.
  */
-export const OWNER_FAILED = 'owner-failed'
+export const WAITS_FOR_OWNER: ReadonlySet<DeviceFormReason['code']> = new Set([
+  'owner-not-ready',
+  'owner-failed',
+  'owner-outdated',
+  'settings-held',
+])
 
-/** The refusal prefix for per-device settings that could not be listed: unknown is not nothing (D315). */
-export const SETTINGS_UNKNOWN = 'settings-unknown'
+/** `detail` for a reason: absent when the other side said nothing. */
+export function wordsFrom(text: string | null | undefined): { readonly detail?: string } {
+  return text === undefined || text === null || text === '' ? {} : { detail: text }
+}
 
-/**
- * The refusal prefix for a fold on a device that still holds settings made for another form: they
- * would silently apply to this one. The readiness of the integration that returns them is the retry.
- */
-export const SETTINGS_HELD = 'settings-held'
+/** How `settingsLost` says that the settings could not be listed. */
+const UNKNOWN = 'unknown:'
 
 /** Why an apply must not go ahead, from one re-point report. Empty means it may. */
 export function refusalsOf(
   report: DeviceRepointReport,
   installed: ReadonlySet<string>,
   required: ReadonlySet<string> = REPOINT_REQUIRED,
-): readonly string[] {
-  const out: string[] = []
+): readonly DeviceFormReason[] {
+  const out: DeviceFormReason[] = []
   for (const owner of required) {
     if (owner === DEVICE_MANAGER_REPOINT_OWNER || !installed.has(owner)) continue
     if (!report.providers.some((p) => p.addonId === owner)) {
-      out.push(
-        `${OWNER_NOT_READY}:${owner}: it is installed but has not registered its device-removal-hook yet`,
-      )
+      out.push({ code: 'owner-not-ready', owner })
     }
   }
   for (const entry of report.settingsLost) {
-    if (entry.startsWith('unknown:')) {
-      out.push(
-        `${SETTINGS_UNKNOWN}: the child's per-device settings could not be listed (${entry})`,
-      )
+    // Unknown is not nothing (D315).
+    if (entry.startsWith(UNKNOWN)) {
+      out.push({ code: 'settings-unknown', ...wordsFrom(entry.slice(UNKNOWN.length).trim()) })
     }
   }
-  for (const provider of report.providers) {
-    if (provider.read !== 'ok' && required.has(provider.addonId)) {
-      const why =
-        provider.read === 'failed' ? (provider.error ?? 'it failed') : 'it cannot re-point'
-      out.push(`${OWNER_FAILED}:${provider.addonId} could not answer (${provider.read}): ${why}`)
-    }
+  for (const { addonId, read, error } of report.providers) {
+    if (read === 'ok' || !required.has(addonId)) continue
+    out.push(
+      read === 'failed'
+        ? { code: 'owner-failed', owner: addonId, ...wordsFrom(error) }
+        : { code: 'owner-outdated', owner: addonId },
+    )
   }
-  for (const ref of report.references) {
-    if (ref.outcome === 'cannot-repoint') {
-      out.push(`${ref.owner}: ${ref.label} (${ref.refId}) cannot be re-pointed: ${ref.detail}`)
-    }
+  for (const { kind, owner, refId, label, outcome, detail } of report.references) {
+    if (outcome !== 'cannot-repoint') continue
+    out.push({
+      code: 'thing-not-taken',
+      thing: { kind, owner, refId, label },
+      cause: { code: 'owner-refused', owner, ...wordsFrom(detail) },
+    })
   }
   return out
 }
