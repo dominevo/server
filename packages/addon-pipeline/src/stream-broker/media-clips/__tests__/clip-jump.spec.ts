@@ -1,12 +1,12 @@
 /**
  * A clip whose provider begins a stream at any position, and plays no faster than it was recorded
- * (planning#1751): where a jump waits and where it is dialled, and what a speed that is not served
- * is answered with.
+ * (planning#1751): where a jump waits and where it is dialled, what a speed that is not served is
+ * answered with, and a clip that is opened again after the device was asked about its codec.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeAllTime } from '../../media-recorded/__tests__/fixtures/recorded-rig.js'
-import { CLIP_JUMP_WAIT_MS } from '../limits.js'
-import { ClipRig } from './fixtures/clip-rig.js'
+import { CLIP_JUMP_WAIT_MS, CLIP_UNASKED_KEPT_MS } from '../limits.js'
+import { ClipRig, HEVC } from './fixtures/clip-rig.js'
 
 const STREAM = { stream: 1 } as const
 const AS_FAST_AS_IT_PLAYS = [0.25, 0.5, 1]
@@ -193,5 +193,60 @@ describe('what a clip allows', () => {
     await rig.run(1_300)
     expect(rig.runs()).toHaveLength(1)
     expect(rig.said('clipInfo').at(-1)?.rates?.at(-1)).toBe(8)
+  })
+})
+
+describe('a clip that is refused because the device was not asked', () => {
+  const YES = { yes: ['hvc1.1.6.L30.90'], no: [] }
+  const refused = async (): Promise<ClipRig> => {
+    const rig = new ClipRig()
+    rig.provider.bytes = HEVC
+    rig.openClip({ accept: { yes: [], no: [] } })
+    await rig.run(100)
+    expect(rig.said('refused')).toMatchObject([{ reason: 'codec-unasked' }])
+    return rig
+  }
+
+  it('is there for the open that follows: one dial, one stream, one place', async () => {
+    const rig = await refused()
+    const codec = rig.said('refused')[0]?.codec ?? ''
+    rig.openClip({ accept: { yes: [codec], no: [] } }, 2)
+    await rig.run(200)
+    expect(rig.said('opened')).toHaveLength(1)
+    expect(rig.shown(2).length).toBeGreaterThan(1)
+    expect(rig.provider.access.dial).toHaveBeenCalledTimes(1)
+    expect(rig.provider.opened).toHaveLength(1)
+    expect(rig.places.size).toBe(1)
+    rig.ask({ t: 'close', stream: 2 })
+    await rig.run(20)
+    expect(rig.places.size).toBe(0)
+    expect(rig.provider.socket.destroy).toHaveBeenCalled()
+  })
+
+  it('is let go when nobody comes', async () => {
+    const rig = await refused()
+    expect(rig.provider.socket.destroy).not.toHaveBeenCalled()
+    await rig.run(CLIP_UNASKED_KEPT_MS)
+    expect(rig.provider.socket.destroy).toHaveBeenCalledTimes(1)
+    expect(rig.places.size).toBe(0)
+  })
+
+  it('is let go before another clip of the camera is dialled', async () => {
+    const rig = await refused()
+    const start = { kind: 'clip', clipId: 'clip-8', provider: 'provider-x', offsetMs: 0 } as const
+    rig.openClip({ start, accept: YES }, 2)
+    await rig.run(100)
+    expect(rig.provider.access.dial).toHaveBeenCalledTimes(2)
+    expect(rig.provider.overlaps).toBe(0)
+    expect(rig.places.size).toBeLessThanOrEqual(1)
+  })
+
+  it('is let go with the connection', async () => {
+    const rig = await refused()
+    rig.session.carrierLost('gone')
+    await rig.run(20)
+    expect(rig.provider.socket.destroy).toHaveBeenCalledTimes(1)
+    expect(rig.places.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

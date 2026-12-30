@@ -13,7 +13,7 @@ import {
 } from '../../media-session/__tests__/fixtures/session-rig.js'
 import { fakeAllTime } from '../../media-recorded/__tests__/fixtures/recorded-rig.js'
 import type { StreamGate } from '../../media-session/index.js'
-import { CLIPS_PER_CONNECTION, CLIPS_PER_PERSON } from '../limits.js'
+import { CLIP_UNASKED_KEPT_MS, CLIPS_PER_CONNECTION, CLIPS_PER_PERSON } from '../limits.js'
 import { ClipPlaces } from '../index.js'
 import { CAMERA, ClipRig, HEVC, PICTURES, PROVIDER, URL_OF_CLIP } from './fixtures/clip-rig.js'
 
@@ -317,6 +317,8 @@ describe('a clip that does not open', () => {
     expect(refusal).toMatchObject({ command: 'open', reason, fallback: false })
     expect(refusal?.codec).toMatch(/^hvc1\./)
     expect(rig.page.units(1)).toEqual([])
+    // One that asks its device may come back for it.
+    if (reason === 'codec-unasked') await rig.run(CLIP_UNASKED_KEPT_MS)
     expect(rig.provider.socket.destroy).toHaveBeenCalled()
     expect(rig.places.size).toBe(0)
   })

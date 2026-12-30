@@ -457,6 +457,8 @@ export class StreamedClip implements ClipWay {
     this.hearSpeed()
     queueMicrotask(() => {
       if (this.closed) return
+      // The page asks its device, and comes back for the same clip.
+      if (refusal.reason === 'codec-unasked' && !this.isShown) this.deps.opened.keep()
       this.feeder.dispose()
       if (!this.isShown) return this.deps.onRefused(refusal, detail)
       this.lost('failed', detail)
