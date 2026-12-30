@@ -6832,7 +6832,7 @@
 
 ### `videoclips` → `videoclips.*`
 
-- **Source:** `packages/types/src/capabilities/videoclips.cap.ts:769`
+- **Source:** `packages/types/src/capabilities/videoclips.cap.ts:779`
 - **Meta:** scope: `device` · mode: `collection` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** deviceConfig(widget) · wrapper(defaultActive)
 - **Provider interface:** `IVideoclipsProvider`
@@ -6844,7 +6844,7 @@
 | getClipPlayback | `videoclips.getClipPlayback` | query | protected | `{ deviceId: number; clipId: string; profile?: CamProfileSchema }` | `ClipPlaybackSchema` |
 | readClipBytes | `videoclips.readClipBytes` | query | protected | `{ deviceId: number; clipId: string; provider: string; profile?: CamProfileSchema; maxBytes?: number; wake?: ClipWakeSchema }` | `ClipBytesSchema` |
 | offerClipBytes | `videoclips.offerClipBytes` | query | protected | `{ deviceId: number; clipId: string; provider: string; profile?: CamProfileSchema; maxBytes?: number; wake?: ClipWakeSchema }` | `ClipBytesOfferSchema` |
-| dialClipStream | `videoclips.dialClipStream` | query | protected | `{ deviceId: number; clipId: string; provider: string; profile?: CamProfileSchema; audio?: ClipStreamAudioSchema; wake?: ClipWakeSchema }` | `ClipStreamDialSchema` |
+| dialClipStream | `videoclips.dialClipStream` | query | protected | `{ deviceId: number; clipId: string; provider: string; profile?: CamProfileSchema; audio?: ClipStreamAudioSchema; startMs?: number; wake?: ClipWakeSchema }` | `ClipStreamDialSchema` |
 | getPlaybackOptions | `videoclips.getPlaybackOptions` | query | protected | `{ deviceId: number; provider: string }` | `ClipPlaybackOptionsSchema` |
 
 ### `viewer-ui` → `viewerUi.*`

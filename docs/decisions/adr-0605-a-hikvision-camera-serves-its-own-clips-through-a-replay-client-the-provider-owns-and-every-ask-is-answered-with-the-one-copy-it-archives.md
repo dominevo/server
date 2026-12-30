@@ -78,9 +78,9 @@ archives.**
 
 1. **The provider owns the RTSP client.** Four pure modules — the interleaved
    wire, the SDP, the RTP depacketizer, the rate estimator — and one that
-   drives a socket. It sends no `Range: clock=`, no `Scale` and no
-   `Rate-Control`: the contract says `forward-only`, so nothing here can
-   produce a stream that is not. The credential never leaves the process.
+   drives a socket. It sends no `Scale` and no `Rate-Control`, and since D1332
+   a `Range: clock=` only to begin a session at a position: the contract says
+   `forward-only`, so nothing here can produce a stream that is not. The credential never leaves the process.
 
 2. **The end of a segment is a QUIET SOCKET, not a closed one.** Quiet AFTER
    media (`RTSP_SEGMENT_QUIET_MS`, 3 s) is the segment's end and the pass is
@@ -175,7 +175,8 @@ was measured on a camera that had a stuck session at the time, and it buys
 nothing for the path that matters most — the broker paces playback at 1x
 whatever arrives. It is the first thing to add, behind its own measurement.
 
-**Seeking (`Range: clock=`), and the `transport` enum it needs.** Real, and
+**Seeking (`Range: clock=`), and the `transport` enum it needs.** *Taken since,
+another way: D1332 dials a new stream at the position, and the enum stays.* Real, and
 measured at 114–157 ms to first frame. It is a capability, not parity: Reolink
 is forward-only, the viewer's own rule refuses a backward seek, and widening a
 shared `z.literal` to an enum to serve one provider would have to carry

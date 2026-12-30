@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Clips played from the camera have their sound from the start
+- A clip can be played from any position, and a clip that is closed while it opens gives the camera's playback back at once
+
 ## [0.1.12] - 2026-12-30
 
 ### Changed

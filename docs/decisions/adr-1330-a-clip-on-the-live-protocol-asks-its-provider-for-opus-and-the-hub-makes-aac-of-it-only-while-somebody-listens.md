@@ -35,5 +35,5 @@ it while the clip plays at normal speed for somebody who listens. Nobody listens
   as it is.
 - Without an ffmpeg on the hub such a clip has no sound, and `clipInfo` says so (`failed`).
 - Should `aac` join the dial for another reason, the reader takes AAC as it is, and only the word changes.
-- The same feeder serves both views. For this one it keeps about the last 3 s it handed over
-  (`clip-kept-media.ts`), because every position and speed begins at a keyframe here; the WebRTC view keeps nothing.
+- The same feeder serves both views. For this one it keeps what it handed over in the last 3 s
+  of viewing, 16 MB at most (`clip-kept-media.ts`), because every position and speed begins at a keyframe here; the WebRTC view keeps nothing.

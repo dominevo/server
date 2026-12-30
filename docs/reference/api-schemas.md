@@ -2432,6 +2432,7 @@ Enum: `"opus" \| "pcmu" \| "none"`
 - `served`: `CamProfileSchema`
 - `servedAudio`: `ClipStreamAudioSchema`
 - `audioReason?`: `ClipStreamAudioReasonSchema`
+- `startsAnywhere?`: `boolean`
 
 ### `ClipWakeSchema`
 

@@ -31,6 +31,13 @@ Measured the hard way (D605): an abandoned ffmpeg held 1436 for three hours.
 - `RtspReplaySession.close()` resolves when the SOCKET IS GONE. "The run
   returned" is a different fact from "the slot is free"; a lease released on
   the first is the bug back again.
+- **A replay that is given up while it opens is ended too** (D1332). `openRtspReplay` takes a `signal`: with a
+  `SETUP` on its way it waits for the answer, because only that names the session to `TEARDOWN`. It
+  rejects when the socket is gone. A peer that leaves while it waits in the lane is taken out of it.
+- **A stream can begin at a position** (`startMs` on the dial, `clip-stream-start.ts`): the `PLAY` says
+  `Range: clock=<whole second>`. Never outside the recording, which ends the whole session with a 500. The camera
+  goes back to the keyframe before and does not say which: `deliveredMs` over `rowMs` in the line
+  `a clip stream was served` shows by how much. Another position is another session, never a second `PLAY`.
 - If you probe by hand, kill your process by **pid** and verify with `ps`.
 
 ## A played-out replay goes QUIET — it does not close

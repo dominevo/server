@@ -686,32 +686,37 @@ The contract for a page:
 4. While it opens: `state loading`. Then `opened`, `clipInfo`, a `run` with `source: 'clip'` and the pictures. It can take 45 s
    (the camera wakes, looks for the file, sends the first bytes); after that `refused source-unavailable`.
 5. **Every position is in ms from the first picture**, in `run.atMs` too: `atMs + (time - ptsBase) * rate`.
-6. `clipInfo { durationMs, audio, audioReason, incomplete }` comes again each time more is known. `durationMs` is `null` until the
-   last byte is here: draw no length before it, and no zero. `incomplete` says that the provider sent less than the clip has.
+6. `clipInfo { durationMs, audio, audioReason, incomplete, seekBack, drag, rates }` comes again each time more is known. `durationMs` is `null` until the
+   last byte is here, and stays so when the stream did not begin with the clip: draw no length before it, and no zero. `seekBack` says whether a position behind the picture can
+   be asked for, `drag` whether `scrubStart` and `scrubTo` are answered, `rates` which speeds the clip has. A hub that does not send them is older: offer everything, and take a refusal. `incomplete` says that the provider sent less than the clip has.
 7. After the last picture `ended clip-end`; the stream stays until `close`. `ended source-lost` is not the end of the clip: the
    provider stopped in the middle, and the stream is over. `ended failed`: a picture came that the device cannot play.
 
 What a command does depends on where the clip comes from, and what it cannot do is refused with `command-unsupported` and its
-`cmd`, and changes nothing. A page offers everything, and takes a refusal as "not with this clip".
+`cmd`, and changes nothing. `clipInfo` says it before.
 
 | Command | A clip that is streamed (cameras) | A clip that is one file (home hub) |
 | --- | --- | --- |
 | `pause`, `resume`, `setRate` | yes; a `resume` and a new speed are a new `run` | yes |
-| `seek`, `scrubCommit` | forward anywhere; back as far as is kept: about 3 s behind the newest picture sent, and after a jump, a new speed or a `resume` to the keyframe before it | anywhere |
+| `seek`, `scrubCommit` | with `seekBack` anywhere; without it forward anywhere, and back as far as is kept: about 3 s of viewing behind the newest picture sent (12 s of the clip at 4x), and after a jump, a new speed or a `resume` to the keyframe before it | anywhere |
 | `step` | forward | both ways |
 | `scrubStart`, `scrubTo` | refused | yes, as in a recording |
 | `setAudio` | yes | yes |
 | `setProfile`, `warm` | refused | refused |
 | `goLive` | yes; the clip is let go with the first live picture | the same |
-| after `ended clip-end` | `goLive` and `close` only; to play it again, `open` it again | all of the above |
+| after `ended clip-end` | `goLive` and `close`, and with `seekBack` a `seek` or a `scrubCommit`; else `open` it again to play it again | all of the above |
 
 - A `seek` forward may wait for the camera (`state loading`), one behind the end shows the last picture and ends. A new `run` begins at the keyframe
-  before the position, with `burst` up to it. A speed over what the camera delivers stands still now and then.
+  before the position, with `burst` up to it.
+- **With `seekBack` a jump is dialled where the stream is not** ([D1332](../decisions/adr-1332-a-clip-is-dialled-again-where-a-jump-goes-and-the-stream-there-was-ends-first.md)):
+  further than 3 s before what has arrived, behind what is kept, or after the end. The old stream ends at once, of jumps within 200 ms only the last is dialled, and the
+  picture is there after about 1.5 s (`state loading`). `run.atMs` is where the camera was asked to begin; its first picture may be a few seconds older. Refused: `ended source-lost`.
+- **A speed over the fastest of `rates`** is answered with the fastest one: a `run` with the `cmd` and the `rate` it really has, also when that is the speed there is already.
 - After `goLive` the clip is gone: a `seek` is then one in the recordings, and refused on a hub without them.
 - While the clip is not open yet, `seek`, `pause`, `resume`, `setRate` and `setAudio` are kept and done then; the others are refused.
 - **Refused at the `open`**, always with `fallback: false`: `not-found` (no such clip, a clip of another camera, a provider this camera does not have, or a camera this person may not
   see the clips of: the same answer), `battery-asleep` and `battery-unavailable` (it did not wake), `codec-unsupported` and
-  `codec-unasked` with the `codec` (before a byte of picture is sent; ask the device, and open again), `busy`, `source-unavailable`. A provider knows the
+  `codec-unasked` with the `codec` (before a byte of picture is sent; ask the device, and open again: within 2 s, on the same connection and in the same quality, the camera is not dialled again), `busy`, `source-unavailable`. A provider knows the
   clips it has listed: list the day before a clip of it is opened from a link.
 - **Sound** is AAC, as everywhere here, at normal speed only. `clipInfo.audio` says whether there is any, before somebody asks. It is
   one encoder of this stream, which runs only while the clip plays and somebody listens; the AAC of a file leaves as it is.
