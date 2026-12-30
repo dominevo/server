@@ -15,6 +15,8 @@ export interface SoundStreamContext {
   readonly lane: { close(): void }
   readonly clock: SessionClock
   readonly say: (message: HubMessage) => void
+  /** The source is gone: a view ends there, and so does this. */
+  readonly lost: (detail: string) => void
   /** The sound could not be listened to. */
   readonly fail: (detail: string) => void
 }
@@ -85,6 +87,9 @@ export class SoundStream implements MediaStream {
         // Whoever plays it has a decoder of AAC-LC.
         plainAac: true,
         onFrame: (frame) => this.take(frame),
+        onLost: (detail) => {
+          if (!this.closed) this.context.lost(detail)
+        },
         onSilence: (reason) => {
           if (!this.closed) line.silent(reason)
         },

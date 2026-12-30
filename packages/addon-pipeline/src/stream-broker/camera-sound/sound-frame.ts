@@ -15,6 +15,8 @@ export interface SoundFrame {
 }
 
 export interface SoundListener {
+  /** The broker of the stream this listener asked for stopped: a view ends there. */
+  readonly onLost?: (detail: string) => void
   /**
    * It takes AAC-LC only: what a camera sends as AAC beyond that (HE-AAC, SBR, PS) comes to it
    * through the encoder, as another codec does.

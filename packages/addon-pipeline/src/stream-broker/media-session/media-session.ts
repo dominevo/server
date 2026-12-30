@@ -479,6 +479,8 @@ export class MediaSession {
       ...{ stream, sound, lane, clock, say },
       run: new StreamLine(stream).nextRun(),
       line: new SoundLine({ stream, deviceId, lane, meter, logger, say }, audio),
+      lost: (detail) =>
+        this.streamFailed(stream, { reason: 'source-lost', fallback: false, detail }),
       fail: (detail) => this.streamFailed(stream, { reason: 'failed', fallback: false, detail }),
     })
     this.streams.set(stream, { ...open, media, cancelDeadline: () => {} })

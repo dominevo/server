@@ -796,7 +796,8 @@ says `sound-only`; `open` with `pictures: false` on a live start. Without the fi
   these streams, beside what a view gets as it is (`camera-sound/plain-sound.ts`). SBR that only the frames announce
   is not seen. Where the broker cannot decode that source: `unsupported-codec`.
 - **The source** is dialled and held as for a view, with the same rules for a camera on battery, and released with the
-  last stream. `opened.audio` waits at most 5 s to learn whether there is sound, and says `true` when it is not known.
+  last stream. When the broker it listens to stops, the stream ends with `source-lost`, as a view does; with its
+  sound off it holds no source and stays. `opened.audio` waits at most 5 s to learn whether there is sound, and says `true` when it is not known.
 - **The rest is a view's.** The same rights, the same refusals; `talk` and `setAudio` work. A recording, a clip and the
   commands of pictures are refused with `command-unsupported`.
 

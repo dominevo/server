@@ -73,6 +73,8 @@ export class CameraSound {
   private readonly encoder: SharedEncoder
   /** For the listeners that take plain AAC, while the camera's own is more than that. */
   private plain: PlainSound | null = null
+  /** Why those hear nothing: said to whoever joins them. */
+  private plainSilence: SilenceReason | null = null
   /** The newest AAC of the camera was beyond LC. */
   private isBeyondLc = false
   private held: readonly SoundFrame[] = []
@@ -115,7 +117,10 @@ export class CameraSound {
     if (isFirst) {
       this.ask(camStreamId)
       this.look()
-    } else if (this.silence !== null) told.onSilence(this.silence)
+    } else {
+      const silence = this.silence ?? (told.plainAac === true ? this.plainSilence : null)
+      if (silence !== null) told.onSilence(silence)
+    }
     return {
       ready: this.ready,
       held: () => (told.plainAac === true && this.isBeyondLc ? [] : this.held),
@@ -150,6 +155,8 @@ export class CameraSound {
     const before = this.asked
     const asked: Asked = { camStreamId, afterMs: this.newestAt, tap: null, broker: null }
     this.asked = asked
+    // It hangs on the broker that was asked before: the first packet of this one makes it anew.
+    this.stopPlain()
     this.heardAt = this.deps.clock.now()
     void this.tap(asked).then(() => {
       before?.tap?.close()
@@ -180,6 +187,11 @@ export class CameraSound {
           if (isAsked() && reason === null) this.heardAt = clock.now()
         },
         onEnded: () => {
+          if (!isAsked()) return
+          // Who asked for this stream may leave at this, and the sound move on.
+          for (const { camStreamId: theirs, told } of this.listeners) {
+            if (theirs === camStreamId) told.onLost?.('the source ended')
+          }
           if (isAsked()) this.sourceGone('the source ended')
         },
       })
@@ -250,9 +262,12 @@ export class CameraSound {
   private stopPlain(): void {
     this.plain?.stop()
     this.plain = null
+    this.plainSilence = null
   }
 
   private tellPlain(reason: SilenceReason): void {
+    if (this.plainSilence === reason) return
+    this.plainSilence = reason
     for (const { told } of this.listeners) if (told.plainAac === true) told.onSilence(reason)
   }
 
@@ -261,7 +276,8 @@ export class CameraSound {
     this.heardAt = this.deps.clock.now()
     this.wasHeard = true
     this.silence = null
-    if (to !== 'plain') this.hold(frame)
+    if (to === 'plain') this.plainSilence = null
+    else this.hold(frame)
     for (const { told } of this.listeners) {
       if (to === 'all' || (told.plainAac === true) === (to === 'plain')) told.onFrame(frame)
     }

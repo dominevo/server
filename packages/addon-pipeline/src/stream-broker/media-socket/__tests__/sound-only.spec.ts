@@ -139,6 +139,18 @@ describe.each([
     expect(asked.map(({ plainAac }) => plainAac)).not.toContain(true)
   })
 
+  it('ends as a view does when its source is gone', async () => {
+    const client = await listening()
+    await hears(client, 1)
+    for (const listener of [...rig.sounds.listeners.keys()]) listener.onLost?.('the source ended')
+    await vi.waitFor(() =>
+      expect(client.page.said('ended')).toMatchObject([
+        { stream: 1, reason: 'source-lost', fallback: false },
+      ]),
+    )
+    expect(rig.sounds.listeners.size).toBe(0)
+  })
+
   it('takes no steps of quality when the quality is left to the hub', async () => {
     const client = await listening(soundOnly(1, { profile: 'auto' }))
     expect(client.page.said('opened')[0]?.auto).toBeUndefined()

@@ -289,3 +289,78 @@ it('says why a listener of plain AAC hears nothing when the source cannot be dec
   expect(call.ear.frames).toEqual([])
   expect(call.ear.silences).toEqual(['unsupported-codec'])
 })
+
+const HE_BYTES = [0x2c, 0x0a, 0x88, 0x00]
+/** The brokers stop, and others are made in their place. */
+function restarts(kind: SoundTrack): void {
+  const before = Object.values(brokers)
+  brokers = { high: new SoundTaps(demand), low: new SoundTaps(demand) }
+  track(kind)
+  for (const taps of before) taps.end()
+}
+
+it('converts again after the brokers were restarted', async () => {
+  const beyond = declared(...HE_BYTES)
+  track(beyond)
+  const call = await listenPlain()
+  decoded(4)
+  encoders.made[0]?.puts(4)
+  const heard = call.ear.frames.length
+  restarts(beyond)
+  clock.advance(6_000)
+  await settle()
+  decoded(4)
+  expect(brokers.low?.wantsDecoded).toBe(true)
+  encoders.made.at(-1)?.puts(4)
+  expect(call.ear.frames.length).toBeGreaterThan(heard)
+})
+
+it('leaves no listener behind on the stream the sound moved from', async () => {
+  track(declared(...HE_BYTES))
+  const view = await listen('high')
+  await listenPlain('low')
+  speak(2)
+  expect(brokers.high?.listening).toBe(2)
+  view.on.close()
+  await settle()
+  speak(2)
+  expect(brokers.high?.listening).toBe(0)
+  expect(brokers.low?.listening).toBe(2)
+})
+
+it.each([
+  ['the source cannot be decoded', false, 'unsupported-codec'],
+  ['the encoder failed', true, 'failed'],
+] as const)('tells a second listener of plain AAC too when %s', async (_name, decodes, reason) => {
+  track(
+    soundTrackOf({
+      ...{ codec: 'aac', sampleRate: 16_000, channels: 1, decodes },
+      extraData: Uint8Array.from(HE_BYTES),
+    }),
+  )
+  const first = await listenPlain()
+  decoded(2)
+  for (let n = 0; n < 10 && first.ear.silences.length === 0; n += 1) {
+    encoders.made.at(-1)?.dies()
+    await settle()
+    clock.advance(1_000)
+    decoded(2)
+  }
+  expect(first.ear.silences).toEqual([reason])
+  const second = await listenPlain()
+  expect(second.ear.silences).toEqual([reason])
+})
+
+it('tells whoever listens on a stream that its source is gone', async () => {
+  track(AAC)
+  const lost: string[] = []
+  const listener = { onFrame: () => {}, onSilence: () => {} }
+  sounds.listen(DEVICE, 'low', {
+    ...listener,
+    onLost: (detail) => void lost.push(`low: ${detail}`),
+  })
+  sounds.listen(DEVICE, 'high', { ...listener, onLost: () => void lost.push('high') })
+  await settle()
+  brokers.low?.end()
+  expect(lost).toEqual(['low: the source ended'])
+})
