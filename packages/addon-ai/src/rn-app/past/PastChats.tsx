@@ -282,6 +282,7 @@ export function PastChats(props: PastChatsProps): React.JSX.Element {
           style={styles.scroll}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
           {chosen === null ? notices() : null}
           {chosen === null && chats.length > 0 ? (

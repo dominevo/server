@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Chat: a swipe on the conversation, on the past chats or on the settings closes the keyboard.
+
 ## [0.1.22] - 2026-12-29
 
 ### Changed

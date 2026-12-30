@@ -187,6 +187,7 @@ export function ChatScreen(): React.JSX.Element {
                 style={styles.scroll}
                 contentContainerStyle={styles.content}
                 keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
                 scrollEventThrottle={16}
                 maintainVisibleContentPosition={KEEP_PLACE}
                 onScroll={follow.onScroll}

@@ -413,6 +413,11 @@ describe('the keyboard of a phone', () => {
     act(() => host.keyboard.get('keyboardWillHide')?.({ endCoordinates: { screenY: 844 } }))
     expect(bottom()).toBe(rest)
   })
+
+  it('a swipe on the conversation closes it', () => {
+    mount()
+    expect(host.scroll.keyboardDismissMode).toBe('on-drag')
+  })
 })
 
 describe('trying again', () => {

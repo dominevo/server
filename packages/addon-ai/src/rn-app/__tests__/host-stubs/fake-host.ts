@@ -108,6 +108,7 @@ interface KeyboardFrame {
   readonly endCoordinates: { readonly screenY: number }
 }
 interface ScrollCalls {
+  readonly keyboardDismissMode?: string
   readonly maintainVisibleContentPosition?: { readonly minIndexForVisible: number }
   readonly onScroll?: (event: unknown) => void
   readonly onContentSizeChange?: () => void

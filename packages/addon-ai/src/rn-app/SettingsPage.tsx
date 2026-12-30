@@ -37,6 +37,7 @@ export function SettingsPage(props: SettingsPageProps): React.JSX.Element {
         style={styles.scroll}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {children}
       </KitScreenScroll>
