@@ -3,6 +3,7 @@
  * the dispatcher, the wire, the app's own output (direct, or behind a group) and the push service,
  * with nothing faked between them but the relay. Every step copies the attachments, and one that
  * forgets `undrawn` sends the picture to a phone that draws the same figures.
+ * An Android phone is registered for calls only (D1337), so nothing of this reaches it.
  *
  * Disarm: drop `undrawn` from any of the copies -> the iPhone case is red.
  */
@@ -45,6 +46,9 @@ const ADDON = 'provider-personal-devices'
 const DEVICE = 31
 const T0 = 1_800_000_000_000
 const PICTURE = `art_${'P'.repeat(22)}`
+/** The first app version that draws a whole content, and one before it. */
+const DRAWS_ALL = '0.1.222'
+const DRAWS_LESS = '0.1.200'
 const key = phoneKey()
 
 /** What the centre hands to the notifier for the row of a report, to a phone or to its group. */
@@ -88,14 +92,18 @@ interface Phone {
 }
 
 /** The push as the phone opens it. */
-async function pushed(platform: 'ios' | 'android', toGroup: boolean): Promise<string> {
-  const { relay } = await phoneThatGot(platform, toGroup)
+async function pushed(toGroup: boolean, appVersion = DRAWS_ALL): Promise<string> {
+  const { relay } = await phoneThatGot('ios', toGroup, appVersion)
   const call = relay.send.mock.calls[0]
   if (call === undefined) throw new Error('nothing was pushed')
   return JSON.stringify(openEnvelope(call[0].payload.e, key.privateKey))
 }
 
-async function phoneThatGot(platform: 'ios' | 'android', toGroup: boolean): Promise<Phone> {
+async function phoneThatGot(
+  platform: 'ios' | 'android',
+  toGroup: boolean,
+  appVersion = DRAWS_ALL,
+): Promise<Phone> {
   const memory = makeInMemoryRecords(ADDON, { now: () => T0 })
   await memory.records.declare(personalDevicePushRecordKinds)
   await memory.records.declare(groupRecordKinds)
@@ -109,7 +117,7 @@ async function phoneThatGot(platform: 'ios' | 'android', toGroup: boolean): Prom
     relay,
     relayBaseUrl: 'https://relay.example.com',
     hubId: async () => '5b0c2f0e-9a1c-4f55-8e0a-3d1f6a7b9c10',
-    device: (id) => ({ deviceId: id, installationId: 'install-1', appVersion: '0.1.222' }),
+    device: (id) => ({ deviceId: id, installationId: 'install-1', appVersion }),
     ownerOf: async () => 'ann',
     emit: () => undefined,
     now: () => T0,
@@ -187,7 +195,7 @@ describe('the picture of what the content draws, from the row to the push', () =
     ['direct', false],
     ['in a group', true],
   ])('an iPhone that draws the content does not get it (%s)', async (_name, toGroup) => {
-    const push = await pushed('ios', toGroup)
+    const push = await pushed(toGroup)
     expect(push).toContain('content/dlv_')
     expect(push).not.toContain(PICTURE)
   })
@@ -195,10 +203,18 @@ describe('the picture of what the content draws, from the row to the push', () =
   it.each([
     ['direct', false],
     ['in a group', true],
-  ])('a phone that draws nothing gets it, with the whole text (%s)', async (_name, toGroup) => {
-    const push = await pushed('android', toGroup)
+  ])('an app that does not draw all of it gets it, with the whole text (%s)', async (_name, toGroup) => {
+    const push = await pushed(toGroup, DRAWS_LESS)
     expect(push).toContain(PICTURE)
     expect(push).toContain('Battery: charged 5 kWh')
+  })
+
+  it.each([
+    ['direct', false],
+    ['in a group', true],
+  ])('a phone registered for calls only gets no notification at all (%s)', async (_name, toGroup) => {
+    const { relay } = await phoneThatGot('android', toGroup)
+    expect(relay.send).not.toHaveBeenCalled()
   })
 })
 
