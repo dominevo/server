@@ -134,9 +134,9 @@ export const intercomCapability = {
      * non-WebRTC consumers (HomeKit export, Alexa raw audio, test
      * harnesses) that already have decoded PCM frames and just need a
      * direct path onto the camera's talk channel. Mutually exclusive
-     * with `startSession` (an active WebRTC session must be stopped
-     * before a raw-PCM session can be opened on the same device, and
-     * vice versa).
+     * with `startSession`: a camera's speaker has one talker. While
+     * somebody talks, by either way, a start is refused with an error that
+     * `isSpeakerBusy` recognises, and the one who talks goes on.
      */
     startTalkSession: method(
       z.object({ deviceId: z.number() }),
@@ -166,6 +166,8 @@ export const intercomCapability = {
     pushTalkAudio: method(
       z.object({
         deviceId: z.number(),
+        /** What `startTalkSession` answered: a frame of any other session is not accepted. */
+        sessionId: z.string(),
         /** Audio bytes for ONE frame, base64-encoded so the payload
          *  survives tRPC JSON serialization. */
         audioBase64: z.string(),
@@ -188,8 +190,8 @@ export const intercomCapability = {
         notOperatorFacing: 'live-stream session plumbing driven by a viewer, never a discrete step',
       },
     ),
-    /** Close the raw-PCM talk session. Idempotent. */
-    endTalkSession: method(z.object({ deviceId: z.number() }), z.void(), {
+    /** Close the raw-PCM talk session `sessionId`. Idempotent; the session of another talker stays. */
+    endTalkSession: method(z.object({ deviceId: z.number(), sessionId: z.string() }), z.void(), {
       kind: 'mutation',
       auth: 'protected',
       notOperatorFacing: 'live-stream session plumbing driven by a viewer, never a discrete step',

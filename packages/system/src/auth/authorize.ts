@@ -49,7 +49,7 @@ import {
   referencedDeviceIds,
 } from './scope-access.js'
 import { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from './share-gate-headers.js'
-import { checkShareViewAccess } from './share-view-access.js'
+import { checkShareViewAccess, LIVE_VIEW_TOKEN_METHODS } from './share-view-access.js'
 
 /** What `authorize` reads of a verified credential (a structural slice of the backend's `Principal`). */
 export interface AuthPrincipal {
@@ -59,6 +59,8 @@ export interface AuthPrincipal {
   readonly isAdmin: boolean
   /** A person signed in through a login session (not a token, agent or internal caller). */
   readonly interactive: boolean
+  /** Only on a live-view token (planning#1439): it reaches the media plane, which no share link does. */
+  readonly liveViewTokenId?: string
 }
 
 /**
@@ -123,6 +125,8 @@ export type AuthTarget =
       readonly feature?: string
       /** The route / plane declares it serves a native extension's device credential (planning#1285). */
       readonly deviceExtension?: boolean
+      /** The plane serves a live-view token too: every request on it is judged by camera (planning#1368). */
+      readonly liveView?: boolean
     }
   | {
       readonly kind: 'custom-action'
@@ -281,7 +285,10 @@ function authorizeProcedure(
   // an owner who mints a link on an owned device shares it with whoever holds
   // the link (planning#946).
   if (grant !== null) {
-    const result = checkShareViewAccess(grant, path, rawInput)
+    const result =
+      subject.liveViewTokenId !== undefined && LIVE_VIEW_TOKEN_METHODS.has(path)
+        ? ({ ok: true } as const)
+        : checkShareViewAccess(grant, path, rawInput)
     return result.ok
       ? { ok: true, projection: 'share', grant, shareHeaders: null }
       : refuse(result.reason)
@@ -366,7 +373,8 @@ function authorizeAddonRoute(principal: AuthPrincipal, target: AddonRouteTarget)
   const personSession = principal.interactive && !principal.isAdmin
   const grant = shareViewGrantOf(scopes)
   if (grant !== null) {
-    if (!(target.share ?? []).includes(grant.kind)) {
+    const liveView = target.liveView === true && principal.liveViewTokenId !== undefined
+    if (!liveView && !(target.share ?? []).includes(grant.kind)) {
       return refuse(
         `share-view ${grant.kind} not accepted by ${target.addonId}`,
         'Share token not accepted here',

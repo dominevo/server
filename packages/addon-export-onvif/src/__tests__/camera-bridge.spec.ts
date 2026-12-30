@@ -27,7 +27,7 @@ function gatewayOf(caps: readonly string[], profiles: readonly BrokerProfile[]):
     ptzMove: async () => undefined,
     ptzStop: async () => undefined,
     ...idlePtz,
-    talkStart: async () => undefined,
+    talkStart: async () => 'talk-1',
     talkPush: async () => true,
     talkEnd: async () => undefined,
     hubHost: async () => '192.0.2.9',

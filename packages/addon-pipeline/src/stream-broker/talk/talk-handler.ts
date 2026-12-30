@@ -4,16 +4,14 @@
  *
  * The plane is `viewer`-tier with `deviceGate: 'talk'`: by the time a request arrives the hub has
  * verified the credential, asked `intercom` create for the camera in the path and stamped the
- * caller headers. This handler authenticates nobody; a sid is bound to the principal the hub
- * named and to its camera, and another presenting it is told the session is gone.
+ * caller headers. This handler authenticates nobody; a sid is bound to its camera and to the login
+ * the hub named, and another presenting it is told the session is gone.
  *
  * Every exit is one debug line tagged with the device; a refusal is info/warn with its reason.
- * No token or credential is ever logged: a sid and a device id name a request.
+ * No token, credential key or session id is ever logged: the device names a request.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
-  CALLER_DEVICE_BINDING_HEADER,
-  CALLER_USER_ID_HEADER,
   type DataPlaneHandler,
   type IScopedLogger,
   WATCH_LIVE_HEADERS,
@@ -26,6 +24,7 @@ import {
   type WatchTalkRefusalReason,
   type WatchTalkSession,
   WatchTalkAudioQuerySchema,
+  callerCredentialKeyOf,
   errMsg,
   parseWatchTalkPath,
 } from '@dominevo/types'
@@ -64,12 +63,6 @@ function statusOf(reason: WatchTalkRefusalReason): number {
 function header(req: IncomingMessage, name: string): string | undefined {
   const value = req.headers[name]
   return Array.isArray(value) ? value[0] : value
-}
-
-function ownerOf(req: IncomingMessage): string | null {
-  const userId = header(req, CALLER_USER_ID_HEADER)
-  if (userId === undefined || userId === '') return null
-  return `${userId}|${header(req, CALLER_DEVICE_BINDING_HEADER) ?? ''}`
 }
 
 /** The audio body, or `null` when it is over `limit` (the rest is discarded, not buffered). */
@@ -165,7 +158,7 @@ export function createTalkHandler(deps: TalkHandlerDeps): DataPlaneHandler {
         'Cache-Control': 'no-store',
       })
       res.end(payload)
-      logExit(deviceId, 'session-open', { sid: session.sid })
+      logExit(deviceId, 'session-open')
     } catch (err) {
       if (err instanceof TalkOpenRefusedError) {
         refuse(res, deviceId, err.reason, err.retryAfterS, err.message)
@@ -199,7 +192,7 @@ export function createTalkHandler(deps: TalkHandlerDeps): DataPlaneHandler {
     const session = sessions.find(deviceId, query.data.sid, owner)
     if (session === null) {
       req.resume()
-      refuse(res, deviceId, 'session-gone', undefined, `sid ${query.data.sid}`)
+      refuse(res, deviceId, 'session-gone')
       return
     }
     const body = await readBody(req, WATCH_TALK_CHUNK_MAX_BYTES)
@@ -215,13 +208,12 @@ export function createTalkHandler(deps: TalkHandlerDeps): DataPlaneHandler {
     }
     // The session may have ended while the body was read.
     if (sessions.find(deviceId, query.data.sid, owner) === null) {
-      refuse(res, deviceId, 'session-gone', undefined, `sid ${query.data.sid}`)
+      refuse(res, deviceId, 'session-gone')
       return
     }
     const outcome = sessions.audio(session, query.data.seq, body)
     noContent(res)
     logExit(deviceId, 'audio', {
-      sid: session.sid,
       seq: query.data.seq,
       bytes: body.length,
       outcome,
@@ -237,17 +229,18 @@ export function createTalkHandler(deps: TalkHandlerDeps): DataPlaneHandler {
     const session = sessions.find(deviceId, sid, owner)
     if (session !== null) await sessions.close(session, 'deleted')
     noContent(res)
-    logExit(deviceId, 'session-close', { sid, found: session !== null })
+    logExit(deviceId, 'session-close', { found: session !== null })
   }
 
   return async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://plane.invalid')
     const path = parseWatchTalkPath(url.pathname)
-    const owner = ownerOf(req)
+    // The login the session belongs to: another one of the same person is another talker.
+    const owner = callerCredentialKeyOf(req)
     if (owner === null) {
       logExit(path?.deviceId ?? null, 'refusal', {
         reason: 'invalid',
-        why: 'no caller headers',
+        why: 'no credential key',
       })
       res.writeHead(401, {
         'Cache-Control': 'no-store',

@@ -15,6 +15,7 @@ import type { PathShape } from '../../../media-session/__tests__/fixtures/carrie
 import type { ReceivedMedia } from '../../../media-session/__tests__/fixtures/page-model.js'
 import type { AudioChildSpawn } from '../../../aac/aac-encoder-child.js'
 import type { LiveOpener, StreamGate } from '../../../media-session/index.js'
+import type { TalkDesk } from '../../../media-session/stream-talks.js'
 import { ConnectionRecordings, MemoryWindows } from '../../index.js'
 import { RecordingsModel, demuxFrom, type Footage, T0 } from './recordings-model.js'
 
@@ -27,6 +28,7 @@ export interface RecordedRigOptions {
   readonly carrier?: CarrierName
   readonly path?: PathShape
   readonly gate?: StreamGate
+  readonly talk?: TalkDesk
   readonly windows?: MemoryWindows
   /** Who watches. Absent: somebody else for each rig. */
   readonly person?: string
@@ -72,6 +74,7 @@ export class RecordedRig extends SessionRig {
     super(options.carrier ?? 'web-socket', options.path ?? HOME, {
       ...(options.gate === undefined ? {} : { gate: options.gate }),
       ...(options.opener === undefined ? {} : { opener: options.opener }),
+      ...(options.talk === undefined ? {} : { talk: options.talk }),
       recorded: (logger) =>
         new ConnectionRecordings({
           ...{ access: recorder.access, sources, windows, logger },

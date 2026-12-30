@@ -8,7 +8,12 @@
 import { describe, it, expect } from 'vitest'
 import { TRPCError } from '@trpc/server'
 import { CapRouteError } from '@dominevo/server/system'
-import { PLACE_DUPLICATE_NAME_CODE, PLACE_INVALID_CODE, userError } from '@dominevo/types'
+import {
+  PLACE_DUPLICATE_NAME_CODE,
+  PLACE_INVALID_CODE,
+  SpeakerBusyError,
+  userError,
+} from '@dominevo/types'
 import { formatTrpcError } from '../../api/trpc/cap-route-error-formatter.js'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -176,6 +181,18 @@ describe('formatTrpcError', () => {
     expect(result.data.code).toBe('CONFLICT')
     expect(result.data.httpStatus).toBe(409)
     expect(result.data.i18n?.code).toBe(code)
+  })
+
+  it('answers a speaker that is taken as CONFLICT, in the language of the request (planning#1368)', () => {
+    const cause = new SpeakerBusyError()
+    const error = new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: cause.message, cause })
+    const said = (lang: 'en' | 'it') =>
+      formatTrpcError({ error, shape: makeShape({ message: error.message }), ctx: { lang } })
+    expect(said('en')).toMatchObject({
+      message: 'Someone is already talking through this camera',
+      data: { code: 'CONFLICT', httpStatus: 409, i18n: { code: 'intercom.speaker-busy' } },
+    })
+    expect(said('it').message).toBe('Qualcuno sta già parlando attraverso questa telecamera')
   })
 
   it('leaves an ordinary internal error a 500', () => {

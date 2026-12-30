@@ -3,14 +3,14 @@
  *
  * Such a plane has no camera in its address, so the hub cannot judge one at the upgrade. It writes the
  * cameras this person may watch on the request instead, and the plane judges every request for a
- * camera against them. Live, recordings and clips are three questions of the API and one person can
- * hold different answers, so there are three lists.
+ * camera against them. Live, recordings, clips and talking are four questions of the API and one
+ * person can hold different answers, so there are four lists.
  *
  * Both headers belong to the hub: a client's copy is dropped (`isHubOwnedRequestHeader`).
  */
 import type { IncomingMessage } from 'node:http'
 
-/** The cameras a caller may watch, one list per question. */
+/** The cameras a caller may watch or talk to, one list per question. */
 export const MEDIA_REACH_HEADER = 'x-dominevo-media-reach'
 
 /** The hub's name for this connection: what it ends it by. */
@@ -36,7 +36,28 @@ export function isHubConnectionEnd(value: unknown): value is HubConnectionEnd {
   return HUB_CONNECTION_ENDS.some((reason) => reason === value)
 }
 
-export const MEDIA_REACH_KINDS = ['live', 'recordings', 'clips'] as const
+/** Who a connection is for: a person's app, or the live view a notification of theirs opened. */
+export const CONNECTION_PLACE_HEADER = 'x-dominevo-connection-place'
+export type ConnectionPlace = 'app' | 'live-view'
+
+/** Live views from notifications that one person has at once: a few devices show the same one. */
+export const LIVE_VIEW_PLACES = 4
+
+/**
+ * Is there a place for one more of this person? Everything of theirs counts against `max`, which the
+ * app keeps to. A live view from a notification keeps to its own few places instead: the app never
+ * takes the last one from it, and it takes no more than those from the app.
+ */
+export function hasPlace(
+  own: readonly ConnectionPlace[],
+  wanted: ConnectionPlace,
+  max: number,
+): boolean {
+  if (wanted === 'app') return own.length < max
+  return own.filter((place) => place === 'live-view').length < LIVE_VIEW_PLACES
+}
+
+export const MEDIA_REACH_KINDS = ['live', 'recordings', 'clips', 'talk'] as const
 export type MediaReachKind = (typeof MEDIA_REACH_KINDS)[number]
 
 export type MediaReach = Readonly<Record<MediaReachKind, ReadonlySet<number>>>
@@ -83,18 +104,19 @@ export function encodeMediaReach(reach: MediaReach): string | null {
 export function parseMediaReach(text: string): MediaReach | null {
   const parts = text.split(';')
   if (parts.length !== MEDIA_REACH_KINDS.length) return null
-  const [live, recordings, clips] = MEDIA_REACH_KINDS.map((kind, index) => {
+  const [live, recordings, clips, talk] = MEDIA_REACH_KINDS.map((kind, index) => {
     const part = parts[index] ?? ''
     return part.startsWith(`${kind}=`) ? idsOf(part.slice(kind.length + 1)) : null
   })
-  if (!live || !recordings || !clips) return null
-  return { live, recordings, clips }
+  if (!live || !recordings || !clips || !talk) return null
+  return { live, recordings, clips, talk }
 }
 
 /** What the hub wrote on the upgrade of a plane that serves many cameras. */
 export interface MediaConnectionStamp {
   readonly connectionId: string
   readonly reach: MediaReach
+  readonly place: ConnectionPlace
 }
 
 /** `null` when the hub's stamp is absent or not whole. */
@@ -107,5 +129,7 @@ export function mediaConnectionStampOf(
     return null
   }
   const reach = parseMediaReach(text)
-  return reach === null ? null : { connectionId, reach }
+  const place = req.headers[CONNECTION_PLACE_HEADER]
+  if (reach === null || (place !== 'app' && place !== 'live-view')) return null
+  return { connectionId, reach, place }
 }

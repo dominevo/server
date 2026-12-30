@@ -2,7 +2,8 @@
  * D771 — talk-back from a client-offer peer (an Echo) to the camera speaker,
  * through the intercom cap's push-talk triple.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { SpeakerBusyError, TALK_REFUSED_IN_A_ROW_MAX, TALK_RETRY_FIRST_MS } from '@dominevo/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RTCPeerConnection } from 'werift'
 import { createNullLogger } from '../types.js'
 import { TalkLeases } from '../../talk/talk-lease.js'
@@ -25,6 +26,7 @@ function port(opts: { failStart?: number } = {}) {
       starts += 1
       calls.push('start')
       if (opts.failStart !== undefined && starts <= opts.failStart) throw new Error('busy')
+      return `talk-${String(starts)}`
     }),
     pushTalkAudio: vi.fn(async (f: TalkbackFrame) => {
       frames.push(f)
@@ -65,15 +67,39 @@ describe('TalkbackBridge', () => {
     expect(calls).toEqual([])
   })
 
-  it('retries the open on the next frame after a failure', async () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('retries the open after a failure, but not for every frame', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
     const { p, calls, frames } = port({ failStart: 1 })
     const b = new TalkbackBridge(101, p, createNullLogger())
     b.onAudio(speech(1), 'Opus')
     await flush()
+    for (let i = 0; i < 10; i++) b.onAudio(speech(9), 'Opus')
+    await flush()
+    expect(calls).toEqual(['start'])
+    vi.setSystemTime(Date.now() + TALK_RETRY_FIRST_MS)
     b.onAudio(speech(2), 'Opus')
     await flush()
     expect(calls.filter((c) => c === 'start')).toHaveLength(2)
     expect(frames.map((f) => f.sequenceNumber)).toEqual([2])
+  })
+
+  it('ends the session a push broke on before it opens the next one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const { p, calls } = port()
+    vi.mocked(p.pushTalkAudio).mockRejectedValueOnce(new Error('the camera hung up'))
+    const b = new TalkbackBridge(101, p, createNullLogger())
+    b.onAudio(speech(1), 'Opus')
+    await flush()
+    vi.setSystemTime(Date.now() + TALK_RETRY_FIRST_MS)
+    b.onAudio(speech(2), 'Opus')
+    await b.close()
+    expect(calls).toEqual(['start', 'end', 'start', 'end'])
+    expect(vi.mocked(p.endTalkSession).mock.calls).toEqual([
+      [101, 'talk-1'],
+      [101, 'talk-2'],
+    ])
   })
 
   it('ends the talk session exactly once on close, and nothing after', async () => {
@@ -216,6 +242,81 @@ describe('TalkbackBridge and the per-device talk lease (planning#1282 P3e-1)', (
     b.onAudio(speech(2), 'Opus')
     await flush()
     expect(calls).toEqual(['start'])
+  })
+
+  it('starts over when the camera takes nothing any more, and gives the lease back meanwhile', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const leases = new TalkLeases()
+    const { p, calls } = port()
+    vi.mocked(p.pushTalkAudio).mockImplementation(async ({ sessionId }) => ({
+      accepted: sessionId !== 'talk-1',
+    }))
+    const b = new TalkbackBridge(101, p, createNullLogger(), leases)
+    for (let i = 1; i < TALK_REFUSED_IN_A_ROW_MAX; i += 1) b.onAudio(speech(1), 'Opus')
+    await flush()
+    expect(calls).toEqual(['start'])
+    b.onAudio(speech(1), 'Opus')
+    await flush()
+    expect(vi.mocked(p.endTalkSession).mock.calls).toEqual([[101, 'talk-1']])
+    expect(leases.holderOf(101)).toBeNull()
+    b.onAudio(speech(1), 'Opus')
+    await flush()
+    expect(calls).toEqual(['start', 'end'])
+    vi.setSystemTime(Date.now() + TALK_RETRY_FIRST_MS)
+    b.onAudio(speech(2), 'Opus')
+    await flush()
+    expect(calls).toEqual(['start', 'end', 'start'])
+    expect(leases.holderOf(101)).toBe('webrtc')
+    await b.close()
+    vi.useRealTimers()
+  })
+
+  it.each([
+    ['never takes the sound', false, 6],
+    ['is talked to by somebody else', true, 60],
+  ])('a camera that %s for a minute is said once, and the lease is free meanwhile', async (_name, busy, starts) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const leases = new TalkLeases()
+    const logger = createNullLogger()
+    const said = vi.spyOn(logger, 'info')
+    const warned = vi.spyOn(logger, 'warn')
+    const { p } = port()
+    vi.mocked(p.pushTalkAudio).mockResolvedValue({ accepted: false })
+    if (busy) vi.mocked(p.startTalkSession).mockRejectedValue(new SpeakerBusyError())
+    const b = new TalkbackBridge(101, p, logger, leases)
+    for (let ms = 0; ms < 60_000; ms += 20) {
+      b.onAudio(speech(1), 'Opus')
+      await flush()
+      vi.setSystemTime(Date.now() + 20)
+    }
+    expect(p.startTalkSession).toHaveBeenCalledTimes(starts)
+    expect(leases.holderOf(101)).toBeNull()
+    expect(said.mock.calls).toHaveLength(busy ? 1 : 2)
+    expect(warned).not.toHaveBeenCalled()
+    await b.close()
+    vi.useRealTimers()
+  })
+
+  it('goes on when the camera takes a frame in between', async () => {
+    const { p, calls } = port()
+    let sent = 0
+    vi.mocked(p.pushTalkAudio).mockImplementation(async () => ({
+      accepted: (sent += 1) % TALK_REFUSED_IN_A_ROW_MAX === 0,
+    }))
+    const b = new TalkbackBridge(101, p, createNullLogger(), new TalkLeases())
+    for (let i = 0; i < 3 * TALK_REFUSED_IN_A_ROW_MAX; i += 1) b.onAudio(speech(1), 'Opus')
+    await flush()
+    expect(calls).toEqual(['start'])
+  })
+
+  it('gives the lease back when a push breaks', async () => {
+    const leases = new TalkLeases()
+    const { p } = port()
+    vi.mocked(p.pushTalkAudio).mockRejectedValueOnce(new Error('the camera hung up'))
+    const b = new TalkbackBridge(101, p, createNullLogger(), leases)
+    b.onAudio(speech(1), 'Opus')
+    await flush()
+    expect(leases.holderOf(101)).toBeNull()
   })
 
   it('gives the lease back when the camera refuses to open, so a watch can talk', async () => {

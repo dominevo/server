@@ -16,25 +16,31 @@
  *  - Opus DTX / comfort-noise frames (≤ 3 bytes) are not sound and never open
  *    a session, so a muted Echo does not hold the camera's talk channel;
  *  - pushes are chained so the camera receives frames in order;
- *  - a failed open or push drops back to idle so the next frame retries;
+ *  - a failed open or push, and as many frames in a row that the camera did not take as `TalkRetry`
+ *    allows, end what was open, give the talk lease back and drop back to idle; a frame tries again
+ *    when `TalkRetry` says so;
  *  - `close()` ends the talk session exactly once;
  *  - the camera's speaker has ONE talker (planning#1282 P3e-1, D1191): the bridge takes the
- *    broker's per-device talk lease when sound first arrives and gives it back in `close()`. A
+ *    broker's per-device talk lease when sound first arrives and gives it back when its talk
+ *    session is over. A
  *    watch already talking on that camera holds the lease, so the bridge OPENS NOTHING: each
  *    sound frame is dropped and counted, one warn names the holder, and the WebRTC session
  *    itself stays up (its video and downstream audio are unaffected). The talk-back starts when
  *    the next sound frame finds the lease free, because the bridge is still `idle`.
  */
 import type { IScopedLogger } from '@dominevo/types'
-import { errMsg } from '@dominevo/types'
+import { errMsg, isSpeakerBusy, TalkRetry } from '@dominevo/types'
 import type { AudioCodec } from './types.js'
 import type { TalkLeasePort } from '../talk/talk-lease.js'
 
 /** The slice of `ctx.api.intercom` the bridge drives. */
 export interface TalkbackIntercomPort {
-  readonly startTalkSession: (deviceId: number) => Promise<void>
-  readonly pushTalkAudio: (input: TalkbackFrame) => Promise<{ accepted: boolean }>
-  readonly endTalkSession: (deviceId: number) => Promise<void>
+  /** Answers the camera's talk session. */
+  readonly startTalkSession: (deviceId: number) => Promise<string>
+  readonly pushTalkAudio: (
+    input: TalkbackFrame & { readonly sessionId: string },
+  ) => Promise<{ accepted: boolean }>
+  readonly endTalkSession: (deviceId: number, sessionId: string) => Promise<void>
 }
 
 export interface TalkbackFrame {
@@ -72,13 +78,15 @@ export class TalkbackBridge {
   private state: BridgeState = 'idle'
   /** Set by `close()`; no frame is accepted after it. */
   private closing = false
-  /** A talk session was opened at the camera and must be ended. */
-  private started = false
+  /** The talk session that is open at the camera and must be ended. */
+  private session: string | null = null
+  private everOpened = false
+  private readonly retry = new TalkRetry()
   private sequence = 0
   private chain: Promise<void> = Promise.resolve()
   private dropped = 0
   private refusedCodecLogged = false
-  /** The talk lease is held from the first sound frame to `close()`. */
+  /** The talk lease is held from the first sound frame to the end of the camera's talk session. */
   private leaseHeld = false
   private busyLogged = false
 
@@ -102,6 +110,11 @@ export class TalkbackBridge {
           meta: { format },
         })
       }
+      return
+    }
+    this.retry.sound()
+    if (this.state === 'idle' && !this.retry.due()) {
+      this.dropped += 1
       return
     }
     if (this.state === 'idle' && !this.leaseHeld) {
@@ -147,7 +160,7 @@ export class TalkbackBridge {
     // Let an open already in flight land, so a session the camera granted is
     // the one this ends.
     await this.chain.catch(() => {})
-    if (!this.started) {
+    if (!this.everOpened) {
       this.releaseLease()
       if (this.dropped > 0) {
         this.logger.info('talk-back: closed without a camera talk session', {
@@ -157,16 +170,23 @@ export class TalkbackBridge {
       }
       return
     }
-    await this.port.endTalkSession(this.deviceId).catch((err: unknown) => {
-      this.logger.warn('talk-back: endTalkSession failed', {
-        tags: { deviceId: this.deviceId },
-        meta: { error: errMsg(err) },
-      })
-    })
+    await this.endAtCamera()
     this.releaseLease()
     this.logger.info('talk-back: ended', {
       tags: { deviceId: this.deviceId },
       meta: { frames: this.sequence, dropped: this.dropped },
+    })
+  }
+
+  private async endAtCamera(): Promise<void> {
+    const { session } = this
+    if (session === null) return
+    this.session = null
+    await this.port.endTalkSession(this.deviceId, session).catch((err: unknown) => {
+      this.logger.warn('talk-back: endTalkSession failed', {
+        tags: { deviceId: this.deviceId },
+        meta: { error: errMsg(err) },
+      })
     })
   }
 
@@ -179,17 +199,29 @@ export class TalkbackBridge {
   private async open(): Promise<void> {
     if (this.state !== 'opening') return
     try {
-      await this.port.startTalkSession(this.deviceId)
-      this.started = true
+      this.session = await this.port.startTalkSession(this.deviceId)
+      this.everOpened = true
+      this.retry.opened()
       if (this.state === 'opening') this.state = 'open'
-      this.logger.info('talk-back: the peer is talking — camera talk session opened', {
-        tags: { deviceId: this.deviceId },
-      })
+      this.logger[this.retry.repeats ? 'debug' : 'info'](
+        'talk-back: the peer is talking — camera talk session opened',
+        {
+          tags: { deviceId: this.deviceId },
+        },
+      )
     } catch (err) {
       if (this.state === 'opening') this.state = 'idle'
+      this.retry.notOpened()
       // Nothing is open at the camera: do not keep the speaker reserved for a talk that never began.
       this.releaseLease()
-      this.logger.warn('talk-back: startTalkSession failed — will retry on the next frame', {
+      if (isSpeakerBusy(err)) {
+        if (!this.retry.busy()) return
+        this.logger.info('talk-back: somebody else talks through the camera — waiting for it', {
+          tags: { deviceId: this.deviceId },
+        })
+        return
+      }
+      this.logger.warn('talk-back: startTalkSession failed — will try again', {
         tags: { deviceId: this.deviceId },
         meta: { error: errMsg(err) },
       })
@@ -197,21 +229,43 @@ export class TalkbackBridge {
   }
 
   private async push(frame: TalkbackFrame): Promise<void> {
-    if (this.state !== 'open') {
+    const { session } = this
+    if (this.state !== 'open' || session === null) {
       this.dropped += 1
       return
     }
     try {
-      const r = await this.port.pushTalkAudio(frame)
-      if (!r.accepted) this.dropped += 1
+      const r = await this.port.pushTalkAudio({ ...frame, sessionId: session })
+      if (r.accepted) {
+        this.retry.accepted()
+        return
+      }
+      this.dropped += 1
+      if (!this.retry.refused()) return
+      this.logger[this.retry.repeats ? 'debug' : 'info'](
+        'talk-back: the camera does not take the sound — the talk starts over',
+        { tags: { deviceId: this.deviceId }, meta: { codec: frame.codec } },
+      )
+      await this.startOver()
     } catch (err) {
       this.dropped += 1
-      if (this.state === 'open') this.state = 'idle'
-      this.logger.warn('talk-back: pushTalkAudio failed — reopening on the next frame', {
-        tags: { deviceId: this.deviceId },
-        meta: { error: errMsg(err), sequence: frame.sequenceNumber },
-      })
+      this.logger[this.retry.repeats ? 'debug' : 'warn'](
+        'talk-back: pushTalkAudio failed — the talk session starts over',
+        {
+          tags: { deviceId: this.deviceId },
+          meta: { error: errMsg(err), sequence: frame.sequenceNumber },
+        },
+      )
+      await this.startOver()
     }
+  }
+
+  /** Idle only once the camera's end is done: until then the lease is still that of this talk. */
+  private async startOver(): Promise<void> {
+    await this.endAtCamera()
+    this.retry.ended()
+    if (this.state === 'open') this.state = 'idle'
+    this.releaseLease()
   }
 }
 

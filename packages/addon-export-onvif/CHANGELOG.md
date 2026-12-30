@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Talking from an ONVIF client no longer ends when somebody else tries to talk through the same camera
+
+### Fixed
+
+- Talking over ONVIF starts over by itself when the camera no longer takes the voice
+- A camera that cannot play the sound of a talker is asked again ever more rarely, up to once a minute, and the log says it once
+
 ## [0.1.6] - 2026-12-22
 
 ### Changed

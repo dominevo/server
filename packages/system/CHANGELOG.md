@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A storage location tells whether it is nearly full by the same rule as its notification, and which disk it is on (planning#1667)
 - An addon data plane can declare that it serves many cameras on one socket.
 - A command that a person made through the assistant keeps the person's name and says it came through the assistant.
+- The live view inside a notification can use the live video connection, for its one camera
+- The answer that somebody already talks through a camera has a text in English and Italian
 
 ### Changed
 

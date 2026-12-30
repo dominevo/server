@@ -6,6 +6,7 @@
  *   - both `sessions.find` checks of the audio handler removed → the session-gone and
  *     other-principal rows, and audio after DELETE (either one alone is not enough: the second
  *     covers a session that ended while the body was read);
+ *   - `owner` read from the user id header → "another login of the same person";
  *   - the body limit removed → the oversize row.
  */
 import { createServer, type Server } from 'node:http'
@@ -23,8 +24,10 @@ let intercom: FakeIntercom
 let leases: TalkLeases
 let sessions: TalkSessions
 
-const as = (user: string): Record<string, string> => ({
-  'x-dominevo-user-id': user,
+/** What the hub writes for one login. */
+const as = (login: string): Record<string, string> => ({
+  'x-dominevo-user-id': 'ann',
+  'x-dominevo-user-credential': login,
 })
 
 beforeEach(async () => {
@@ -101,6 +104,27 @@ describe('talk plane: session', () => {
     expect(await res.json()).toEqual({ reason: 'busy', retryAfterS: retry })
   })
 
+  it('another login of the same person is another talker, and cannot reach the session', async () => {
+    const { sid } = (await (await open('phone')).json()) as { sid: string }
+    expect((await open('tablet')).status).toBe(409)
+    expect((await open('tablet', `?sid=${sid}`)).status).toBe(410)
+    expect((await audio(sid, 0, undefined, 'tablet')).status).toBe(410)
+    const lost = await open('phone')
+    expect(((await lost.json()) as { sid: string }).sid).toBe(sid)
+    expect(intercom.starts).toEqual([7])
+  })
+
+  it('answers 410 session-gone when the session to go on with is over, and opens none', async () => {
+    const { sid } = (await (await open()).json()) as { sid: string }
+    await fetch(`${base}/7/session?sid=${sid}`, { method: 'DELETE', headers: as('u1') })
+    for (const query of [`?sid=${sid}`, '?sid=made-up', '?sid=']) {
+      const res = await open('u1', query)
+      expect(res.status, query).toBe(410)
+      expect(await res.json()).toEqual({ reason: 'session-gone' })
+    }
+    expect(intercom.starts).toEqual([7])
+  })
+
   it('refuses a camera without an intercom 404 talk-unsupported', async () => {
     intercom.bound = false
     const res = await open()
@@ -118,8 +142,10 @@ describe('talk plane: session', () => {
   })
 
   it('refuses a request that did not come through the hub', async () => {
-    const res = await fetch(`${base}/7/session`, { method: 'POST' })
-    expect(res.status).toBe(401)
+    for (const headers of [undefined, { 'x-dominevo-user-id': 'ann' }]) {
+      const res = await fetch(`${base}/7/session`, { method: 'POST', headers })
+      expect(res.status).toBe(401)
+    }
   })
 })
 

@@ -37,4 +37,5 @@ export type {
   RecordedUnit,
   RecordedViewer,
 } from './recorded-source.js'
+export type { TalkDesk, TalkEndWord, TalkVoice } from './stream-talks.js'
 export { reachKindOfStart, type StreamEntry, type StreamGate } from './stream-gate.js'

@@ -13,13 +13,18 @@
 import { randomUUID } from 'node:crypto'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import {
+  CONNECTION_ID_HEADER,
+  CONNECTION_PLACE_HEADER,
+  type ConnectionPlace,
   encodeMediaReach,
+  hasPlace,
   type HubConnectionEnd,
+  MEDIA_REACH_HEADER,
   MEDIA_REACH_KINDS,
   type MediaReach,
   type MediaReachKind,
 } from '@dominevo/types'
-import { LIVE_MEDIA_PROBE, mediaAccessOf } from '../api/trpc/device-access.js'
+import { LIVE_MEDIA_PROBE, mediaAccessOf, TALK_PROBE } from '../api/trpc/device-access.js'
 import type { Principal } from './credential-verifier.js'
 import { isAccountLink, type PrincipalJudge } from './principal-now.js'
 import type { SessionConnections } from './session-connections.js'
@@ -37,6 +42,7 @@ const REACH_PROBE = {
   live: LIVE_MEDIA_PROBE,
   recordings: 'recording.getPlayback',
   clips: 'videoclips.getClipPlayback',
+  talk: TALK_PROBE,
 } as const satisfies Record<MediaReachKind, string>
 
 export interface ConnectionLogger {
@@ -63,6 +69,20 @@ export type Admission =
       readonly stamp: string
     }
   | { readonly ok: false; readonly status: 401 | 403 | 429 | 503; readonly reason: string }
+
+const placeOf = (principal: Principal): ConnectionPlace =>
+  principal.liveViewTokenId === undefined ? 'app' : 'live-view'
+
+/** What the hub writes on the request of an admitted connection, beside who is calling. */
+export const connectionHeadersOf = ({
+  connectionId,
+  stamp,
+  principal,
+}: Extract<Admission, { ok: true }>): Readonly<Record<string, string>> => ({
+  [CONNECTION_ID_HEADER]: connectionId,
+  [MEDIA_REACH_HEADER]: stamp,
+  [CONNECTION_PLACE_HEADER]: placeOf(principal),
+})
 
 const FULL: Admission = { ok: false, status: 429, reason: 'too many media connections' }
 
@@ -107,14 +127,19 @@ export class OpenMediaConnections {
           mediaAccessOf(principal, { deviceId }, lookup, REACH_PROBE[kind]),
         ),
       )
-    return { live: list('live'), recordings: list('recordings'), clips: list('clips') }
+    return {
+      live: list('live'),
+      recordings: list('recordings'),
+      clips: list('clips'),
+      talk: list('talk'),
+    }
   }
 
   /** What a verified principal may watch as things are now, under the id of the connection to come. */
   async admit(verified: Principal): Promise<Admission> {
     // No review judges it, so it is not admitted.
     if (isAccountLink(verified)) return { ok: false, status: 403, reason: 'an account link' }
-    if (this.isFull(verified.subjectId)) return FULL
+    if (this.isFull(verified)) return FULL
     const judge = await this.deps.principalsNow()
     const now = judge === null ? null : await judge(verified)
     if (now === null || now.kind === 'unreadable' || this.deps.fleet().length === 0) {
@@ -127,10 +152,13 @@ export class OpenMediaConnections {
     return { ok: true, connectionId: randomUUID(), principal: now.principal, reach, stamp }
   }
 
-  private isFull(subjectId: string): boolean {
+  private isFull(principal: Principal): boolean {
     if (this.open.size >= FOLLOWED_MAX.total) return true
-    const own = [...this.open].filter((other) => other.admission.principal.subjectId === subjectId)
-    return own.length >= FOLLOWED_MAX.perPerson
+    const own = [...this.open]
+      .map((other) => other.admission.principal)
+      .filter((other) => other.subjectId === principal.subjectId)
+      .map(placeOf)
+    return !hasPlace(own, placeOf(principal), FOLLOWED_MAX.perPerson)
   }
 
   /**
@@ -139,19 +167,31 @@ export class OpenMediaConnections {
    */
   follow(connection: FollowedConnection): (() => void) | null {
     const { principal } = connection.admission
-    if (this.isFull(principal.subjectId)) return null
+    if (this.isFull(principal)) return null
     const followed: Followed = { ...connection, ending: false, unjudged: 0, widerReach: null }
     this.open.add(followed)
     const untrack = this.deps.sessions.trackSocket(
       { close: () => void this.end(followed, 'signed-out') },
       { userId: principal.subjectId, sessionId: principal.sessionId },
     )
+    const cancelExpiry = this.endAtExpiry(followed)
     const drop = (): void => {
+      cancelExpiry()
       this.open.delete(followed)
       untrack()
     }
     connection.socket.once('close', drop)
     return drop
+  }
+
+  /** A live view lasts as long as its token, to the second: the next review would be too late. */
+  private endAtExpiry(followed: Followed): () => void {
+    const at = followed.admission.principal.liveViewExpiresAt
+    if (at === undefined) return () => {}
+    const left = Math.max(0, at * 1000 - Date.now())
+    const timer = setTimeout(() => void this.end(followed, 'credential-expired'), left)
+    timer.unref()
+    return () => clearTimeout(timer)
   }
 
   /** Judge every open connection once; answers how many were ended. */

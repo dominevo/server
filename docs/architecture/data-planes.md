@@ -310,7 +310,9 @@ the device credential's 120 does not apply). A refusal and an unknown camera are
 
 Wire (`@dominevo/types`, `watch-talk-protocol`): `POST /<deviceId>/session[?sid=]` answers `201
 {sid, codec: 'g711ulaw', sampleRate: 8000, channels: 1, maxMs: 600000, idleMs: 5000,
-chunkMaxBytes: 4000}` (an existing sid of the same caller answers the same session);
+chunkMaxBytes: 4000}`. A session belongs to one login and one camera: the same login gets the session it
+already has, with its `sid` or without, and another login of the same person is `busy`. A `sid` that is over or that
+is not of this login answers `410 session-gone` and opens nothing; without `sid` the next request opens a new session.
 `POST /<deviceId>/audio?sid=&seq=` takes a raw `application/octet-stream` µ-law body of at most
 `chunkMaxBytes` and answers `204`; `DELETE /<deviceId>/session?sid=` answers `204`, idempotent.
 `seq` is the client's chunk counter: a chunk ahead of the next expected one waits at most 150 ms
@@ -322,9 +324,13 @@ and audio afterwards is `410 session-gone`. Every refusal is JSON `{reason, retr
 with a retry).
 
 One talker per camera: a per-device talk lease in the broker is taken by a watch session and by the
-WebRTC `TalkbackBridge`, and a camera whose intercom status says `talking` counts as held. The
-second talker is refused, never superseded; the bridge drops its frames and logs once, and talks
-again when the lease is free. The camera gets g711 µ-law when its intercom ability lists
+WebRTC `TalkbackBridge`. The second talker is refused, never superseded; the bridge drops its frames
+and logs once, and talks again when the lease is free. The `intercom` provider holds the speaker for every other way
+in as well (D1326): the broker asks it to start, and `busy` is its answer. The `talking` of the intercom status is for
+display and decides nothing. A camera that takes none of 25 frames in a row (`TALK_REFUSED_IN_A_ROW_MAX`) has let the
+talker go, and every session ends: the next chunk of a watch gets `410 session-gone`, a stream on the live protocol ends with
+`failed`, and WebRTC, HomeKit and ONVIF ask for a new one by one rule (`TalkRetry`): after 1 s when the last one was heard; after
+1, 2, 4 … up to 60 s when the camera took nothing of it, until a frame is taken or the talker was quiet for 5 s. The camera gets g711 µ-law when its intercom ability lists
 `g711ulaw`, else the broker decodes to s16le 8 kHz mono.
 
 ## Streaming
@@ -560,7 +566,7 @@ the same limits and the same review.
   then 500 a second, 1 MB waiting for one client whatever it confirmed, 16 MB of pictures
   waiting per stream and 64 MB per connection, and a client that does not
   even answer a ping for a whole period of 30 s is cut.
-- **What it serves.** The camera's stream, or a conversion of it (below), with its sound. Recordings as well (below). No talk and
+- **What it serves.** The camera's stream, or a conversion of it (below), with its sound. Recordings and talk as well (below). There are
   no clips yet: a start in a clip is refused with `command-unsupported` and `fallback`. A sleeping camera is woken only by
   `play`; a `glance` of one that is awake is a consumer like any other, as on the JPEG and LL-HLS
   planes. A camera that is switched off or removed, on this node or another, ends its streams with
@@ -682,6 +688,52 @@ AAC, the same on both transports; `welcome.features` has the word `sound`.
 - **Automatic quality** changes the pictures only: the sound stays on the stream it began with.
 - Log: `media stream sound started`, `… stopped`, `… cannot be given` with the reason, and `sound: { sent, shed }` on
   `media stream ended`.
+
+**Talk on the live protocol** (`stream-broker/media-session/stream-talks.ts`, `voice-intake.ts`, `talk/talk-desk.ts`,
+[D1326](../decisions/adr-1326-a-camera-has-one-talker-and-the-intercom-provider-is-where-that-is-decided.md)).
+
+The contract for a page:
+
+1. `welcome.features` says `talk` when the hub has it. `open` with `talk: true` on a live stream; `opened.talk` says
+   whether this person may talk through this camera and the camera has a speaker.
+2. On the press: `POST /addon/stream-broker/talk/<deviceId>/session`, the gated request of the talk plane (above).
+   It gives `sid`, or 409 `busy`, also when the one who talks is the same person on another login.
+3. `talk.start { talkSid: sid }` on the stream. The answer is `talk.started` or `talk.refused`. The session has to be of
+   the same login and the same camera; whatever else it is, the answer is one and the same.
+4. Voice frames (binary kind 6): G.711 mu-law, 8 kHz, 40 ms each. `time` is the milliseconds on the wall clock since the page sent
+   `talk.start`. `talk.ack` names the newest frame the hub has read. A frame that comes too late is left out, never played late.
+5. While it talks, repeat the request of step 2 with `?sid=<sid>` every 15 s. The hub asks the right to talk again each time;
+   a session that is not renewed ends. `410 session-gone` says that it is over: talk again with a new press (step 2 without `?sid=`).
+6. `talk.stop` on release. `talk.ended` says every other end: `silence`, `time-limit`, `session-gone`, `access-changed`,
+   `stopped`, `failed`.
+
+**How the hub knows the page on both.** The request and the connection each carry `x-dominevo-user-credential`, a key the
+hub writes for the login behind them and that a client cannot send (`auth/credential-key.ts`). It is made from the row
+of the login, not from its token, so a renewed session keeps it, and it names neither.
+
+- A socket opened with a ticket, and a data channel, have the key of the login that asked for them. A page
+  asks for its ticket and for its talk session with one login, and has nothing else to do.
+- A live-view token is a login of its own. The page of a notification uses that one token for both.
+- A device credential gets a new row when it is renewed; the device it is bound to stands for it.
+- Two tabs of one browser session are one login. They get the same session, and one stream at a time has it: `busy` for the other.
+- A token without a row of its own has no key: it opens a connection, and `opened.talk` is false; the talk request is refused.
+- The key changes when the hub restarts, which ends every connection and every talk.
+
+The camera's picture and sound go on meanwhile. Talk is for a live stream: on a recording the answer is
+`command-unsupported`. The speaker is given back with every end, also when the connection is lost, once the camera has let go.
+The log says `media stream talk started` and `media stream talk refused`, and the talk plane's own line says the end with its reason.
+
+**A notification's live view on the live protocol.** The page of a notification holds the signed token of one camera
+(D1165). With it as `Authorization: Bearer` it calls `auth.mintSocketTicket(MEDIA_SOCKET_ROUTE)` and opens the socket, or the
+data channel, with that ticket like any page.
+
+- It reaches the live picture of that camera, and talk when the token allows it, with the same bearer on the talk
+  request. Every other camera is `not-found`; recordings, clips and position commands are refused.
+- The connection ends when the token does, with `bye credential-expired`. A new ticket needs a valid token.
+  What its person loses meanwhile ends like on any connection.
+- It counts among the connections of its person, and has a few places of its own, so that an app that uses all of
+  them does not shut the notification out. Tickets and data-channel offers that wait are counted the same way: for the
+  person, once for the app and once for all live views together. The totals of the hub apply to both.
 
 **Automatic quality on the live protocol** (`profile: 'auto'`,
 [D1316](../decisions/adr-1316-automatic-quality-on-the-live-protocol-is-the-ladder-of-the-webrtc-view-and-climbs-only-on-a-link-that-proved-it.md)).

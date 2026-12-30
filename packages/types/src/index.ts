@@ -190,6 +190,7 @@ export {
 } from './interfaces/addon.js'
 export type * from './interfaces/addon-data-plane.js'
 export {
+  CALLER_CREDENTIAL_HEADER,
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_FEATURE_HEADER,
   CALLER_OWN_SESSION_HEADER,
@@ -210,11 +211,19 @@ export {
   SHARE_KIND_HEADER,
   SHARE_VIEW_KINDS,
 } from './interfaces/addon-data-plane.js'
-export { type DataPlaneCaller, dataPlaneCallerOf } from './interfaces/data-plane-caller.js'
+export {
+  callerCredentialKeyOf,
+  type DataPlaneCaller,
+  dataPlaneCallerOf,
+} from './interfaces/data-plane-caller.js'
 export {
   CONNECTION_ANSWER_TYPE,
   CONNECTION_END_HEADER,
   CONNECTION_OFFER_HEADER,
+  CONNECTION_PLACE_HEADER,
+  type ConnectionPlace,
+  hasPlace,
+  LIVE_VIEW_PLACES,
   CONNECTION_ID_HEADER,
   encodeMediaReach,
   HUB_CONNECTION_ENDS,
@@ -1478,6 +1487,18 @@ export * from './capabilities/index.js'
 export * from './live-hls/live-hls-protocol.js'
 export * from './watch-live/watch-live-protocol.js'
 export * from './watch-live/watch-talk-protocol.js'
+export {
+  isSpeakerBusy,
+  SPEAKER_BUSY_CODE,
+  SPEAKER_FIRST_SOUND_MS,
+  SPEAKER_QUIET_MS,
+  SPEAKER_START_MS,
+  SpeakerBusyError,
+  SpeakerHold,
+  type SpeakerTurn,
+  TALK_REFUSED_IN_A_ROW_MAX,
+} from './talk/speaker-hold.js'
+export { TALK_RETRY_FIRST_MS, TALK_RETRY_MAX_MS, TalkRetry } from './talk/talk-retry.js'
 export * from './walkie/walkie-protocol.js'
 export * from './running-state/defaults.js'
 export * from './remote/remote-role-vocabulary.js'

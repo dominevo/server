@@ -88,13 +88,14 @@ export function createChannelDoor(deps: ChannelDoorDeps): ChannelDoor {
     let channel: AnsweredChannel | null = null
     /** Ended before there was a channel to close. */
     let ended: string | null = null
-    const end = (detail: string): void => {
-      ended ??= detail
-      channel?.close(detail)
-    }
     const release = (): void => {
       setups.delete(connectionId)
       connections.free(connectionId)
+    }
+    const end = (detail: string): void => {
+      ended ??= detail
+      if (channel === null) release()
+      else channel.close(detail)
     }
     setups.set(connectionId, { userId, end })
     // The hub's side of the line: gone, the connection is over.
@@ -142,6 +143,10 @@ export function createChannelDoor(deps: ChannelDoorDeps): ChannelDoor {
       const read = body === null ? null : readChannelOffer(body)
       if (read === null || !read.ok) {
         return refuse(res, [400, 'offer'], read === null ? 'too long' : read.detail)
+      }
+      // The line went while the offer was read: there is no close left to wait for.
+      if (res.destroyed) {
+        return void logger.info('media channel refused', { meta: { reason: 'the line is gone' } })
       }
       if (!settings().enabled) return refuse(res, [404, 'switched-off'])
       const full = isBusy(caller.userId) ? 'setups' : connections.reserve(caller)

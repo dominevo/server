@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   BaseDevice,
   DeviceFeature,
@@ -7,6 +8,9 @@ import {
   motionCapability,
   hubMotionNativeProvider,
   providerMotionEvent,
+  SpeakerBusyError,
+  SpeakerHold,
+  type SpeakerTurn,
   snapshotCapability,
   streamCatalogCapability,
 } from '@dominevo/types'
@@ -384,8 +388,9 @@ export class WyzeCamera extends BaseDevice<typeof wyzeCameraSchema> implements I
   // Gated on `hasTwoWayStreaming` at session-open time. The backchannel
   // DTLS server in the lib is hand-rolled / unvalidated — best-effort.
 
-  private intercomActive = false
-  private intercomSeq = -1
+  private talk: { readonly id: string; readonly turn: SpeakerTurn; seq: number } | null = null
+  /** One talker at a time (D1326). */
+  private readonly speaker = new SpeakerHold()
 
   private registerIntercomProvider(): void {
     const provider: InferNativeProvider<typeof intercomCapability> = {
@@ -395,20 +400,26 @@ export class WyzeCamera extends BaseDevice<typeof wyzeCameraSchema> implements I
       handleAnswer: async () => {
         throw new Error('Wyze intercom: WebRTC talk session not supported')
       },
-      stopSession: async () => {
-        await this.endTalk()
-      },
+      // There is no WebRTC session to stop.
+      stopSession: async () => {},
       startTalkSession: async ({ deviceId }) => {
         if (deviceId !== this.id) throw new Error('Wyze intercom: device mismatch')
         return this.startTalk()
       },
-      pushTalkAudio: async ({ deviceId, audioBase64, sampleRate, channels, sequenceNumber }) => {
+      pushTalkAudio: async ({
+        deviceId,
+        sessionId,
+        audioBase64,
+        sampleRate,
+        channels,
+        sequenceNumber,
+      }) => {
         if (deviceId !== this.id) return { accepted: false }
-        return this.pushTalk(audioBase64, sampleRate, channels, sequenceNumber)
+        if (this.talk?.id !== sessionId) return { accepted: false }
+        return this.pushTalk(this.talk, audioBase64, sampleRate, channels, sequenceNumber)
       },
-      endTalkSession: async ({ deviceId }) => {
-        if (deviceId !== this.id) return
-        await this.endTalk()
+      endTalkSession: async ({ deviceId, sessionId }) => {
+        if (deviceId === this.id) this.endTalk(sessionId)
       },
     }
     this.ctx.registerNativeCap(intercomCapability, provider)
@@ -422,23 +433,32 @@ export class WyzeCamera extends BaseDevice<typeof wyzeCameraSchema> implements I
     if (!server.connection.hasTwoWayStreaming) {
       throw new Error('Wyze intercom: camera does not advertise two-way audio')
     }
-    await server.connection.startIntercom()
-    this.intercomActive = true
-    this.intercomSeq = -1
-    return { sessionId: `wyze-talk-${this.id}` }
+    const id = `wyze-talk-${randomUUID()}`
+    const turn = await this.speaker.take(async () => this.endTalk(id))
+    try {
+      await server.connection.startIntercom()
+      if (!turn.held()) throw new SpeakerBusyError()
+    } catch (err) {
+      turn.release()
+      throw err
+    }
+    turn.opened()
+    this.talk = { id, turn, seq: -1 }
+    return { sessionId: id }
   }
 
   private async pushTalk(
+    talk: { readonly turn: SpeakerTurn; seq: number },
     audioBase64: string,
     sampleRate: number | undefined,
     channels: number | undefined,
     sequenceNumber: number,
   ): Promise<{ accepted: boolean }> {
     const server = this.streamManager.current
-    if (!this.intercomActive || !server) return { accepted: false }
+    if (!server) return { accepted: false }
     // Drop out-of-order frames so the camera-side codec state stays clean.
-    if (sequenceNumber <= this.intercomSeq) return { accepted: false }
-    this.intercomSeq = sequenceNumber
+    if (sequenceNumber <= talk.seq) return { accepted: false }
+    talk.seq = sequenceNumber
     const payload = Buffer.from(audioBase64, 'base64')
     const backchannel = server.connection.getBackchannelCodec()
     try {
@@ -449,6 +469,7 @@ export class WyzeCamera extends BaseDevice<typeof wyzeCameraSchema> implements I
         sampleRate ?? backchannel.sampleRate,
         channels ?? backchannel.channels,
       )
+      talk.turn.heard()
       return { accepted: true }
     } catch (err) {
       this.ctx.logger.debug('intercom: writeAudio failed', {
@@ -459,17 +480,20 @@ export class WyzeCamera extends BaseDevice<typeof wyzeCameraSchema> implements I
     }
   }
 
-  private async endTalk(): Promise<void> {
-    const server = this.streamManager.current
-    if (server && this.intercomActive) {
-      try {
-        server.connection.stopIntercom()
-      } catch {
-        /* best-effort */
-      }
+  private endTalk(sessionId: string): void {
+    const talk = this.talk
+    if (talk?.id !== sessionId) return
+    this.talk = null
+    try {
+      this.streamManager.current?.connection.stopIntercom()
+    } catch (err) {
+      this.ctx.logger.debug('intercom: stop failed (continuing)', {
+        tags: { deviceId: this.id },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+    } finally {
+      talk.turn.release()
     }
-    this.intercomActive = false
-    this.intercomSeq = -1
   }
 
   // ── Cloud descriptor resolution ────────────────────────────────────────
@@ -543,7 +567,7 @@ export class WyzeCamera extends BaseDevice<typeof wyzeCameraSchema> implements I
 
   override async removeDevice(): Promise<void> {
     this.ctx.logger.info('Removing Wyze camera', { meta: { stableId: this.stableId } })
-    await this.endTalk()
+    if (this.talk !== null) this.endTalk(this.talk.id)
     // Close-first: tear down the P2P session BEFORE retracting streams.
     await this.streamManager.close('removeDevice')
     const ids = [...this.publishedStreamIds]

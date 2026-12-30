@@ -29,7 +29,7 @@ function gateway(profiles: readonly BrokerProfile[]): CameraGateway {
     ptzMove: async () => undefined,
     ptzStop: async () => undefined,
     ...idlePtz,
-    talkStart: async () => undefined,
+    talkStart: async () => 'talk-1',
     talkPush: async () => true,
     talkEnd: async () => undefined,
     hubHost: async () => '127.0.0.1',

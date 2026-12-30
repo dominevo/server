@@ -4158,8 +4158,8 @@
 | handleAnswer | `intercom.handleAnswer` | mutation | protected | `{ deviceId: number; sessionId: string; sdpAnswer: string }` | `void` |
 | stopSession | `intercom.stopSession` | mutation | protected | `{ deviceId: number; sessionId: string }` | `void` |
 | startTalkSession | `intercom.startTalkSession` | mutation | protected | `{ deviceId: number }` | `{ sessionId: string }` |
-| pushTalkAudio | `intercom.pushTalkAudio` | mutation | protected | `{ deviceId: number; audioBase64: string; codec?: "opus" \| "s16le" \| "g711ulaw" \| "g711alaw"; sampleRate?: number; channels?: number; sequenceNumber: number }` | `{ accepted: boolean }` |
-| endTalkSession | `intercom.endTalkSession` | mutation | protected | `{ deviceId: number }` | `void` |
+| pushTalkAudio | `intercom.pushTalkAudio` | mutation | protected | `{ deviceId: number; sessionId: string; audioBase64: string; codec?: "opus" \| "s16le" \| "g711ulaw" \| "g711alaw"; sampleRate?: number; channels?: number; sequenceNumber: number }` | `{ accepted: boolean }` |
+| endTalkSession | `intercom.endTalkSession` | mutation | protected | `{ deviceId: number; sessionId: string }` | `void` |
 
 ### `ir-library` → `irLibrary.*`
 

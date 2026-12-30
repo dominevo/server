@@ -113,14 +113,14 @@ describe('the stamp of a media connection', () => {
     const { ann, world, connections } = rig()
     world.users = [{ ...ann, scopes: grants(A) }]
     const admission = await connections.admit(session())
-    expect(admission).toMatchObject({ ok: true, stamp: 'live=31;recordings=31;clips=31' })
+    expect(admission).toMatchObject({ ok: true, stamp: 'live=31;recordings=31;clips=31;talk=31' })
   })
 
   it('gives an administrator every camera, and no other device', async () => {
     const { ann, world, connections } = rig()
     world.users = [{ ...ann, isAdmin: true, scopes: [] }]
     expect(await connections.admit(session())).toMatchObject({
-      stamp: 'live=31-32;recordings=31-32;clips=31-32',
+      stamp: 'live=31-32;recordings=31-32;clips=31-32;talk=31-32',
     })
   })
 
@@ -135,7 +135,7 @@ describe('the stamp of a media connection', () => {
     }
     const token = session({ auditTag: 'token', interactive: false, credentialId: 't-1' })
     expect(await connections.admit(token)).toMatchObject({
-      stamp: 'live=;recordings=32;clips=32',
+      stamp: 'live=;recordings=32;clips=32;talk=',
     })
   })
 
@@ -254,7 +254,7 @@ describe('an open media connection is judged again', () => {
     await connections.review()
     expect(end.mock.calls).toEqual([['access-changed']])
     const again = await open(session())
-    expect(again.admission.stamp).toBe('live=31-34;recordings=31-34;clips=31-34')
+    expect(again.admission.stamp).toBe('live=31-34;recordings=31-34;clips=31-34;talk=31-34')
     await connections.review()
     await connections.review()
     expect(again.end).not.toHaveBeenCalled()

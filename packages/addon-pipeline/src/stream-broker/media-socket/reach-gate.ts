@@ -1,23 +1,35 @@
-import type { MediaReach, MediaReachKind } from '@dominevo/types'
+import {
+  type ConnectionPlace,
+  hasPlace,
+  type MediaReach,
+  type MediaReachKind,
+} from '@dominevo/types'
 import { reachKindOfStart, type StreamGate } from '../media-session/index.js'
 import { CAMERA_STREAMS_PER_PERSON } from './limits.js'
 
+/** Whose stream it is: a person, in their app or in the live view of a notification. */
+export interface StreamViewer {
+  readonly userId: string
+  readonly place: ConnectionPlace
+}
+
 /** How many streams of each camera are open over all connections, and how many of them are whose. */
 export class CameraPlaces {
-  /** camera -> the person of each open stream. */
-  private readonly taken = new Map<number, readonly string[]>()
+  /** camera -> who has each open stream. */
+  private readonly taken = new Map<number, readonly StreamViewer[]>()
 
   constructor(private readonly max: () => number) {}
 
   /** What gives the place back, or for whom there is none left: anybody, or this person. */
-  take(camera: number, person: string): (() => void) | 'camera' | 'person' {
+  take(camera: number, viewer: StreamViewer): (() => void) | 'camera' | 'person' {
     const open = this.taken.get(camera) ?? []
     if (open.length >= this.max()) return 'camera'
-    if (open.filter((who) => who === person).length >= CAMERA_STREAMS_PER_PERSON) return 'person'
-    this.taken.set(camera, [...open, person])
+    const own = open.filter((who) => who.userId === viewer.userId).map((who) => who.place)
+    if (!hasPlace(own, viewer.place, CAMERA_STREAMS_PER_PERSON)) return 'person'
+    this.taken.set(camera, [...open, viewer])
     return () => {
       const now = this.taken.get(camera) ?? []
-      const at = now.indexOf(person)
+      const at = now.indexOf(viewer)
       const left = now.filter((_who, index) => index !== at)
       if (left.length > 0) this.taken.set(camera, left)
       else this.taken.delete(camera)
@@ -41,7 +53,7 @@ const NO_PLACE = {
 export function createReachGate(
   reach: MediaReach,
   places: CameraPlaces,
-  person: string,
+  viewer: StreamViewer,
 ): StreamGate {
   const mayPlay = (camera: number, kind: MediaReachKind): boolean => reach[kind].has(camera)
   return {
@@ -51,7 +63,7 @@ export function createReachGate(
         const refusal = { reason: 'not-found', fallback: false } as const
         return { ok: false, refusal, detail: `not in the ${reachKindOfStart(start)} reach` }
       }
-      const place = places.take(camera, person)
+      const place = places.take(camera, viewer)
       if (typeof place === 'string') {
         const refusal = { reason: 'busy', fallback: false } as const
         return { ok: false, refusal, detail: NO_PLACE[place] }

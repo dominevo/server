@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- One person talks through a camera at a time: a second one is told that it is busy, and whoever is talking is not cut off
+
+### Fixed
+
+- The camera shows that nobody talks when a new talk could not start
+
 ## [0.1.15] - 2026-12-26
 
 ### Changed

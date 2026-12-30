@@ -4,13 +4,16 @@
  * Disarm checks (each was run, the named rows went RED):
  *   - `leases.tryAcquire` always `{ok:true}` → the "second talker" rows (watch/watch,
  *     watch/webrtc, webrtc/watch) pass a second talker;
- *   - drop the `status.talking` test in `open` → the camera-reports-talking row opens a session;
+ *   - the `session-gone` refusal in `open` removed → the rows of "a session that is over" open one;
+ *   - only a session with a stream counted in `refusedByCamera` → "of a watch too";
+ *   - `open` refuses on a status that says `talking` → "asks the camera" is refused;
  *   - `end` no longer guards on `live.ended` → "ends once" calls endTalkSession twice;
  *   - the hard timer removed → the 60 s row never ends;
  *   - `seq <= live.highest` removed → the stale row pushes a lower seq;
  *   - flushPending pushes in arrival order → the out-of-order rows push 2 before 1;
  *   - the codec test always `g711ulaw` → the decode row pushes µ-law at a camera that wants s16le.
  */
+import { TALK_REFUSED_IN_A_ROW_MAX } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TalkLeases } from '../talk-lease.js'
@@ -34,7 +37,7 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-const open = (owner = 'u1|', sid: string | null = null) =>
+const open = (owner = 'login-1', sid: string | null = null) =>
   sessions.open({ deviceId: DEVICE, owner, sid })
 const chunk = (n: number) => Buffer.alloc(800, n)
 const settle = () => vi.advanceTimersByTimeAsync(0)
@@ -42,12 +45,12 @@ const seqs = () => intercom.frames.map((f) => f.sequenceNumber)
 
 describe('talk lease: one talker per camera, refused not superseded', () => {
   it('refuses a second watch with busy and the seconds to the holder hard stop', async () => {
-    const first = await open('u1|')
+    const first = await open('login-1')
     for (let seq = 0; seq < 10; seq += 1) {
       sessions.audio(first, seq, chunk(1))
       await vi.advanceTimersByTimeAsync(1_000)
     }
-    const err = await open('u2|').catch((e: unknown) => e)
+    const err = await open('login-2').catch((e: unknown) => e)
     expect(err).toBeInstanceOf(TalkOpenRefusedError)
     expect(err).toMatchObject({ reason: 'busy', retryAfterS: 590 })
     expect(intercom.starts).toEqual([DEVICE])
@@ -65,27 +68,18 @@ describe('talk lease: one talker per camera, refused not superseded', () => {
     expect(verdict).toMatchObject({ ok: false, holder: 'watch' })
   })
 
-  it('refuses when the camera already reports talking, and releases the lease it took', async () => {
-    intercom.status = { talking: true, ability: null }
-    await expect(open()).rejects.toMatchObject({ reason: 'busy' })
-    expect(leases.holderOf(DEVICE)).toBeNull()
-    intercom.status = { talking: false, ability: null }
-    await expect(open()).resolves.toBeDefined()
-  })
-
   it('answers the same session for the same sid, not busy', async () => {
-    const first = await open('u1|')
-    const again = await open('u1|', first.sid)
+    const first = await open('login-1')
+    const again = await open('login-1', first.sid)
     expect(again.sid).toBe(first.sid)
     expect(intercom.starts).toEqual([DEVICE])
   })
 
   it('does not hand a session to another principal who presents its sid', async () => {
-    const first = await open('u1|')
-    await expect(open('u2|', first.sid)).rejects.toMatchObject({
-      reason: 'busy',
-    })
-    expect(sessions.find(DEVICE, first.sid, 'u2|')).toBeNull()
+    const first = await open('login-1')
+    await expect(open('login-2', first.sid)).rejects.toMatchObject({ reason: 'session-gone' })
+    await expect(open('login-2')).rejects.toMatchObject({ reason: 'busy' })
+    expect(sessions.find(DEVICE, first.sid, 'login-2')).toBeNull()
   })
 
   it('frees the lease when the camera refuses the talk session', async () => {
@@ -97,6 +91,24 @@ describe('talk lease: one talker per camera, refused not superseded', () => {
   })
 })
 
+describe('a talker the broker does not know of', () => {
+  it('is not cut off: busy, and nothing of the camera is ended', async () => {
+    intercom.taken = true
+    await expect(open()).rejects.toMatchObject({ reason: 'busy' })
+    expect(intercom.ended).toEqual([])
+    expect(leases.holderOf(DEVICE)).toBeNull()
+  })
+
+  it('names its own camera session with every chunk and at its end', async () => {
+    const s = await open()
+    sessions.audio(s, 0, chunk(1))
+    await settle()
+    await sessions.close(s, 'deleted')
+    expect(intercom.frames.map((f) => f.sessionId)).toEqual(['camera-1'])
+    expect(intercom.ended).toEqual(['camera-1'])
+  })
+})
+
 describe('talk lifetime', () => {
   it('ends at 10 min even while audio keeps coming, ending the camera session once', async () => {
     const s = await open()
@@ -105,7 +117,7 @@ describe('talk lifetime', () => {
       await vi.advanceTimersByTimeAsync(900)
     }
     expect(intercom.ends).toEqual([DEVICE])
-    expect(sessions.find(DEVICE, s.sid, 'u1|')).toBeNull()
+    expect(sessions.find(DEVICE, s.sid, 'login-1')).toBeNull()
     expect(leases.holderOf(DEVICE)).toBeNull()
   })
 
@@ -135,7 +147,7 @@ describe('talk lifetime', () => {
   it('lets a new talker in once the session ended', async () => {
     const s = await open()
     await sessions.close(s, 'deleted')
-    await expect(open('u2|')).resolves.toBeDefined()
+    await expect(open('login-2')).resolves.toBeDefined()
   })
 })
 
@@ -224,7 +236,7 @@ describe('talk codec', () => {
   })
 
   it('decodes to s16le 8 kHz mono for a camera that does not list g711ulaw', async () => {
-    intercom.status = { talking: false, ability: { codecs: ['adpcm'] } }
+    intercom.status = { ability: { codecs: ['adpcm'] } }
     const s = await open()
     sessions.audio(s, 0, Buffer.from([0xff, 0x00]))
     await vi.advanceTimersByTimeAsync(200)
@@ -262,13 +274,17 @@ describe('a hung provider cannot hold the lease', () => {
   })
 
   it('refuses source-unavailable and frees the lease when startTalkSession hangs', async () => {
-    intercom.startTalkSession = never
+    let land = (_session: string): void => {}
+    intercom.startTalkSession = () => new Promise<string>((resolve) => (land = resolve))
     const opened = open().catch((e: unknown) => e)
     await vi.advanceTimersByTimeAsync(5_100)
     expect(await opened).toMatchObject({ reason: 'source-unavailable', retryAfterS: 5 })
     expect(leases.holderOf(DEVICE)).toBeNull()
-    // The start may have landed at the camera: it is ended.
-    expect(intercom.ends).toEqual([DEVICE])
+    // Nothing to end yet: an end now could only reach another talker. It lands late, and is ended.
+    expect(intercom.ended).toEqual([])
+    land('late')
+    await settle()
+    expect(intercom.ended).toEqual(['late'])
   })
 
   it('refuses source-unavailable and frees the lease when getStatus hangs', async () => {
@@ -306,10 +322,10 @@ describe('a hung provider cannot hold the lease', () => {
   it('ends the camera session of an open still in flight when the broker shuts down', async () => {
     let release: () => void = () => undefined
     intercom.startTalkSession = (deviceId) =>
-      new Promise<void>((resolve) => {
+      new Promise<string>((resolve) => {
         release = () => {
           intercom.starts.push(deviceId)
-          resolve()
+          resolve('camera-1')
         }
       })
     const opened = open().catch((e: unknown) => e)
@@ -342,49 +358,69 @@ describe('the intercom binding and the camera status', () => {
   })
 })
 
-describe('a latched talking flag', () => {
-  it('refuses at first, then allows the talk once the flag stayed up past the hard stop plus 30 s', async () => {
-    intercom.status = { talking: true, ability: null }
-    await expect(open()).rejects.toMatchObject({ reason: 'busy' })
-    await vi.advanceTimersByTimeAsync(600_000)
-    await expect(open()).rejects.toMatchObject({ reason: 'busy' })
-    await vi.advanceTimersByTimeAsync(31_000)
-    await expect(open()).resolves.toBeDefined()
+describe('a session that is over', () => {
+  it('is not replaced by a new one when its request is repeated', async () => {
+    const { sid } = await open()
+    await vi.advanceTimersByTimeAsync(5_100)
+    expect(intercom.ends).toEqual([DEVICE])
+    await expect(open('login-1', sid)).rejects.toMatchObject({ reason: 'session-gone' })
+    await expect(open('login-1', 'made-up')).rejects.toMatchObject({ reason: 'session-gone' })
+    expect(intercom.starts).toEqual([DEVICE])
+    expect(leases.holderOf(DEVICE)).toBeNull()
   })
 
-  it('restarts the clock when the flag dropped in between', async () => {
-    intercom.status = { talking: true, ability: null }
-    await expect(open()).rejects.toMatchObject({ reason: 'busy' })
-    await vi.advanceTimersByTimeAsync(600_000)
-    intercom.status = { talking: false, ability: null }
-    const s = await open()
-    await sessions.close(s, 'deleted')
-    await vi.advanceTimersByTimeAsync(10_000)
-    intercom.status = { talking: true, ability: null }
-    await expect(open()).rejects.toMatchObject({ reason: 'busy' })
-    await vi.advanceTimersByTimeAsync(40_000)
-    await expect(open()).rejects.toMatchObject({ reason: 'busy' })
+  it('leaves the session that came after it alone', async () => {
+    const first = await open()
+    await sessions.close(first, 'deleted')
+    const second = await open()
+    await expect(open('login-1', first.sid)).rejects.toMatchObject({ reason: 'session-gone' })
+    expect(sessions.find(DEVICE, second.sid, 'login-1')).toBe(second)
+  })
+})
+
+describe('a camera that takes nothing any more', () => {
+  it('ends the session of a watch too, by its id, and its next chunk finds none', async () => {
+    const session = await open()
+    vi.spyOn(intercom, 'pushTalkAudio').mockResolvedValue({ accepted: false })
+    for (let seq = 0; seq < TALK_REFUSED_IN_A_ROW_MAX - 1; seq += 1) {
+      sessions.audio(session, seq, Buffer.alloc(800))
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(intercom.ended).toEqual([])
+    sessions.audio(session, TALK_REFUSED_IN_A_ROW_MAX - 1, Buffer.alloc(800))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(intercom.ended).toEqual(['camera-1'])
+    expect(sessions.find(DEVICE, session.sid, 'login-1')).toBeNull()
+    await expect(open()).resolves.toBeDefined()
+  })
+})
+
+describe('who decides that the speaker is taken', () => {
+  const reports = (talking: boolean) => ({ talking, ability: null })
+
+  it('asks the camera, whatever its status reports', async () => {
+    intercom.status = reports(true)
+    await expect(open()).resolves.toBeDefined()
+    expect(intercom.starts).toEqual([DEVICE])
   })
 
-  it('ignores a talking flag that is our own session just ended', async () => {
-    const s = await open()
-    await sessions.close(s, 'deleted')
-    intercom.status = { talking: true, ability: null }
-    await vi.advanceTimersByTimeAsync(1_000)
-    await expect(open()).resolves.toBeDefined()
+  it('is busy when the provider says so, whatever the status reports', async () => {
+    intercom.status = reports(false)
+    intercom.taken = true
+    await expect(open()).rejects.toMatchObject({ reason: 'busy' })
   })
 })
 
 describe('a lost 201', () => {
   it('hands the same owner its open session again when it asks without a sid', async () => {
-    const first = await open('u1|')
-    const again = await open('u1|')
+    const first = await open('login-1')
+    const again = await open('login-1')
     expect(again.sid).toBe(first.sid)
     expect(intercom.starts).toEqual([DEVICE])
   })
 
   it('still refuses another owner busy', async () => {
-    await open('u1|')
-    await expect(open('u2|')).rejects.toMatchObject({ reason: 'busy' })
+    await open('login-1')
+    await expect(open('login-2')).rejects.toMatchObject({ reason: 'busy' })
   })
 })

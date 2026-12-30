@@ -75,6 +75,8 @@ export interface AuthenticatedAgent extends AuthenticatedUser {
   deviceBinding?: number
   /** The stateless live-view token behind this call (planning#1439); absent for every other principal. */
   liveViewTokenId?: string
+  /** When that token expires, in epoch seconds: what it opened ends then. */
+  liveViewExpiresAt?: number
   /** What a device credential's OWNER holds now: its device reach is the owner's (planning#1334). */
   liveViewOwner?: LiveViewOwner
 }
@@ -96,6 +98,9 @@ export function agentFromPrincipal(principal: Principal): AuthenticatedAgent {
     ...(principal.liveViewOwner !== undefined ? { liveViewOwner: principal.liveViewOwner } : {}),
     ...(principal.liveViewTokenId !== undefined
       ? { liveViewTokenId: principal.liveViewTokenId }
+      : {}),
+    ...(principal.liveViewExpiresAt !== undefined
+      ? { liveViewExpiresAt: principal.liveViewExpiresAt }
       : {}),
     ...(principal.sessionId !== undefined ? { sessionId: principal.sessionId } : {}),
     ...(principal.oauthSessionId !== undefined ? { oauthSessionId: principal.oauthSessionId } : {}),

@@ -21,6 +21,7 @@ import { MEDIA_REACH_HEADER, type UserScope } from '@dominevo/types'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import WebSocket, { WebSocketServer } from 'ws'
 import { installPolicy, removePolicy } from '../../../__tests__/feature-policy-fixture.js'
+import { credentialKeyOf } from '../../../auth/credential-key.js'
 import type { Principal } from '../../../auth/credential-verifier.js'
 import { OpenMediaConnections } from '../../../auth/open-media-connections.js'
 import { createPrincipalNow } from '../../../auth/principal-now.js'
@@ -291,14 +292,24 @@ describe('the way in to a socket that serves many cameras', () => {
     const r = await rig()
     await r.connect({
       ...HEADER,
-      [MEDIA_REACH_HEADER]: 'live=31-32;recordings=31-32;clips=31-32',
+      [MEDIA_REACH_HEADER]: 'live=31-32;recordings=31-32;clips=31-32;talk=31-32',
       'X-Dominevo-Connection-Id': 'mine',
       'X-Dominevo-Connection-End': 'signed-out',
+      'X-Dominevo-Connection-Place': 'live-view',
+      'X-Dominevo-User-Credential': 'mine',
     })
-    expect(r.seen[0]?.[MEDIA_REACH_HEADER]).toBe('live=31;recordings=31;clips=31')
+    expect(r.seen[0]?.[MEDIA_REACH_HEADER]).toBe('live=31;recordings=31;clips=31;talk=31')
     expect(r.seen[0]?.['x-dominevo-connection-id']).not.toBe('mine')
     expect(r.seen[0]?.['x-dominevo-connection-end']).toBeUndefined()
+    expect(r.seen[0]?.['x-dominevo-connection-place']).toBe('app')
     expect(r.seen[0]?.['x-dominevo-user-id']).toBe('ann')
+    expect(r.seen[0]?.['x-dominevo-user-credential']).toBe(credentialKeyOf(ANN))
+  })
+
+  it('a socket opened with a ticket has the key of the login that asked for the ticket', async () => {
+    const r = await rig()
+    await r.connect({ origin: 'null' }, { query: `?ticket=${r.ticket()}` })
+    expect(r.seen[0]?.['x-dominevo-user-credential']).toBe(credentialKeyOf(ANN))
   })
 
   it('is refused when the hub computes no reach', async () => {
@@ -320,8 +331,8 @@ describe('the way in to a socket that serves many cameras', () => {
     expect(await closed).toEqual([4001, 'access-changed'])
     await r.connect(HEADER)
     expect(r.seen.map((h) => h[MEDIA_REACH_HEADER])).toEqual([
-      'live=31-32;recordings=31-32;clips=31-32',
-      'live=31;recordings=31;clips=31',
+      'live=31-32;recordings=31-32;clips=31-32;talk=31-32',
+      'live=31;recordings=31;clips=31;talk=31',
     ])
   })
 })

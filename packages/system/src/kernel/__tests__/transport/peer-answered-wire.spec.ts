@@ -1,3 +1,4 @@
+import { isSpeakerBusy, readErrorI18n, SpeakerBusyError } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { PeerAnsweredError } from '../../transport/peer-answered-error.js'
 import {
@@ -22,6 +23,14 @@ describe('peer answer on the Moleculer wire', () => {
     expect(back).toBeInstanceOf(PeerAnsweredError)
     expect(back?.message).toBe('cannot start')
     expect(back?.i18nCode).toBe('terminal.cannot-start')
+  })
+
+  it('a speaker that is taken on another node is still told by its code', () => {
+    const busy = new SpeakerBusyError()
+    const wire = peerAnswerToWire(new PeerAnsweredError('x', readErrorI18n(busy) ?? undefined))
+    const { type, data } = wire
+    const back = peerAnswerFromWire(Object.assign(new Error(wire.message), { type, data }))
+    expect(isSpeakerBusy(back)).toBe(true)
   })
 
   it('does not mistake a transport failure for an answer', () => {

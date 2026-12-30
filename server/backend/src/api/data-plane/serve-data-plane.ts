@@ -16,6 +16,7 @@ import {
   authorizeAddonBearer,
   deviceLimiterFor,
   gateLiveMediaPlane,
+  planeTarget,
   guardPublicPlane,
   liveMediaRefusalReply,
   mediaLimiterFor,
@@ -127,14 +128,7 @@ export function createDataPlaneServer(deps: DataPlaneServerDeps): DataPlaneServe
       const auth = await authorizeAddonBearer({
         bearer: token,
         verifier: deps.verifier,
-        target: {
-          addonId,
-          method: request.method,
-          access,
-          share: match.endpoint.share ?? [],
-          ...(match.endpoint.feature !== undefined ? { feature: match.endpoint.feature } : {}),
-          ...(match.endpoint.deviceExtension === true ? { deviceExtension: true } : {}),
-        },
+        target: planeTarget(addonId, request.method, { ...match.endpoint, access }),
         facts: requestFacts(request),
         logger,
         // A live-media plane has its own bucket below; the 120/min of a device credential

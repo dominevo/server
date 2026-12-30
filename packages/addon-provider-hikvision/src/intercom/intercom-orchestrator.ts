@@ -25,7 +25,7 @@
  * their own copy because cross-addon imports are forbidden.
  */
 
-import type { IntercomAbility, IScopedLogger } from '@dominevo/types'
+import { type IntercomAbility, type IScopedLogger, SpeakerBusyError } from '@dominevo/types'
 
 /**
  * Why an intercom session ended. Threaded through `stop()` and surfaced
@@ -160,7 +160,18 @@ export interface IntercomOrchestratorOptions {
   readonly opusChannels?: number
 }
 
+/** Who holds the camera's speaker for a session: told what the hold has to know. */
+export interface IntercomTalker {
+  /** A frame of this talker arrived. */
+  heard(): void
+  /** `false` once somebody else has the speaker: a start that took too long must not go on. */
+  held(): boolean
+  /** The session is over, whatever ended it, and the camera is done with it. Called once. */
+  closed(): void
+}
+
 interface ActiveSession {
+  readonly talker: IntercomTalker
   readonly sessionId: string
   readonly peer: IntercomWebrtcPeer
   readonly talkSession: IIntercomTalkSession
@@ -212,13 +223,13 @@ export class IntercomOrchestrator {
     this.closeListeners.push(listener)
   }
 
-  async start(): Promise<{ sessionId: string; sdpOffer: string }> {
-    if (this.session && !this.session.closed) {
-      await this.stop(this.session.sessionId, { reason: 'user-stop' }).catch(() => {
-        /* swallow */
-      })
-    }
+  /** Ends the session there is, if any: its talker was not heard for too long. */
+  async stopNow(): Promise<void> {
+    if (this.session !== null) await this.stop(this.session.sessionId, { reason: 'user-stop' })
+  }
 
+  /** The caller holds the camera's speaker: there is no other session when this is called. */
+  async start(talker: IntercomTalker): Promise<{ sessionId: string; sdpOffer: string }> {
     const sessionId = generateSessionId()
     const opusRate = this.opts.opusSampleRate ?? DEFAULT_OPUS_SAMPLE_RATE
     const opusChannels = this.opts.opusChannels ?? DEFAULT_OPUS_CHANNELS
@@ -234,6 +245,10 @@ export class IntercomOrchestrator {
         meta: { error: errMsg(err) },
       })
       throw err
+    }
+    if (!talker.held()) {
+      await talkSession.stop('user-stop')
+      throw new SpeakerBusyError()
     }
     const targetRate = talkSession.sampleRate
 
@@ -277,6 +292,7 @@ export class IntercomOrchestrator {
     //    matches the open ordering in reverse.
     const peer = this.opts.peerFactory({ logger: sessionLogger })
     const active: ActiveSession = {
+      talker,
       sessionId,
       peer,
       talkSession,
@@ -431,6 +447,7 @@ export class IntercomOrchestrator {
       durationMs: Date.now() - active.startedAtMs,
     }
     this.opts.logger.info('intercom session closed', { meta: { ...info } })
+    active.talker.closed()
     for (const listener of this.closeListeners) {
       try {
         listener(info)
@@ -445,6 +462,7 @@ export class IntercomOrchestrator {
   private async handleOpusFrame(active: ActiveSession, frame: Buffer, pts: number): Promise<void> {
     if (active.closed) return
     active.framesPushed += 1
+    active.talker.heard()
     try {
       await this.opts.audioCodec.pushEncodedFrame({
         sessionId: active.codec.sessionId,

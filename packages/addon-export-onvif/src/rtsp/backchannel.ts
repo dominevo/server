@@ -2,7 +2,7 @@
  * The ONVIF audio backchannel: the SDP track a client may send audio on, the RTP it sends, and
  * the relay that hands that audio to the camera's `intercom` provider.
  */
-import type { IScopedLogger } from '@dominevo/types'
+import { type IScopedLogger, isSpeakerBusy, TalkRetry } from '@dominevo/types'
 import type { CameraGateway, TalkCodec } from '../camera-bridge.js'
 
 export const BACKCHANNEL_REQUIRE = 'www.onvif.org/ver20/backchannel'
@@ -74,24 +74,26 @@ export interface TalkRelayOptions {
 
 /**
  * Client audio to the camera: opens a talk session on the first packet, pushes every packet in
- * arrival order, and closes the session on `end()` or after `silenceMs` without audio.
+ * arrival order, and closes the session on `end()` or after `silenceMs` without audio. A session the
+ * camera takes nothing of any more is ended too; `TalkRetry` says when a packet opens another.
  */
 export class TalkRelay {
-  private talking = false
+  private sessionId: string | null = null
+  private readonly retry = new TalkRetry()
   private chain: Promise<unknown> = Promise.resolve()
   private timer: NodeJS.Timeout | null = null
 
   constructor(private readonly options: TalkRelayOptions) {}
 
   get active(): boolean {
-    return this.talking
+    return this.sessionId !== null
   }
 
   onRtp(packet: Buffer): void {
     const rtp = parseRtp(packet)
     if (rtp === null) return
     const codec = codecOf(rtp.payloadType)
-    const { deviceId, gateway, logger } = this.options
+    const { deviceId, logger } = this.options
     if (codec === null) {
       logger.warn('backchannel audio dropped: unsupported payload type', {
         tags: { deviceId },
@@ -100,25 +102,69 @@ export class TalkRelay {
       return
     }
     this.arm()
+    this.retry.sound()
     this.enqueue(async () => {
-      if (!this.talking) {
-        this.talking = true
-        await gateway.talkStart(deviceId)
-      }
-      const accepted = await gateway.talkPush(deviceId, rtp.payload, codec, rtp.sequenceNumber)
-      if (!accepted) logger.debug('talk audio not accepted', { tags: { deviceId } })
+      const sessionId = this.sessionId ?? (await this.open())
+      if (sessionId !== null) await this.push(sessionId, codec, rtp)
     })
+  }
+
+  /** `null`: not asked for yet, or the camera did not open one. */
+  private async open(): Promise<string | null> {
+    if (!this.retry.due()) return null
+    const { deviceId, gateway, logger } = this.options
+    try {
+      this.sessionId = await gateway.talkStart(deviceId)
+      this.retry.opened()
+    } catch (err) {
+      this.retry.notOpened()
+      if (!isSpeakerBusy(err)) throw err
+      if (this.retry.busy()) {
+        logger.info('somebody else talks through the camera, waiting for the speaker', {
+          tags: { deviceId },
+        })
+      }
+    }
+    return this.sessionId
+  }
+
+  private async push(sessionId: string, codec: TalkCodec, rtp: RtpPacket): Promise<void> {
+    const { deviceId, gateway, logger } = this.options
+    const { payload, sequenceNumber } = rtp
+    try {
+      if (await gateway.talkPush(deviceId, sessionId, payload, codec, sequenceNumber)) {
+        this.retry.accepted()
+        return
+      }
+      logger.debug('talk audio not accepted', { tags: { deviceId } })
+      // Its turn may be over, and then only a new session is heard.
+      if (!this.retry.refused()) return
+    } catch (err) {
+      const meta = { error: err instanceof Error ? err.message : String(err) }
+      logger[this.retry.repeats ? 'debug' : 'warn']('talk audio could not be sent', {
+        ...{ tags: { deviceId }, meta },
+      })
+    }
+    logger[this.retry.repeats ? 'debug' : 'info'](
+      'the camera does not take the talk audio, the talk starts over',
+      { tags: { deviceId }, meta: { codec } },
+    )
+    this.retry.ended()
+    await this.closeSession()
+  }
+
+  private async closeSession(): Promise<void> {
+    const { sessionId } = this
+    if (sessionId === null) return
+    this.sessionId = null
+    await this.options.gateway.talkEnd(this.options.deviceId, sessionId)
   }
 
   /** End the session (TEARDOWN, socket close, silence). Idempotent. */
   end(): Promise<void> {
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
-    return this.enqueue(async () => {
-      if (!this.talking) return
-      this.talking = false
-      await this.options.gateway.talkEnd(this.options.deviceId)
-    })
+    return this.enqueue(() => this.closeSession())
   }
 
   private arm(): void {

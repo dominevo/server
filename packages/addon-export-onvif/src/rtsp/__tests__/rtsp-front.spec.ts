@@ -1,7 +1,12 @@
 /** The RTSP front relays a broker restream and carries the ONVIF audio backchannel. */
 import { connect, createServer, type Server, type Socket } from 'node:net'
-import { parseConsumerUserAgent } from '@dominevo/types'
-import { afterEach, describe, expect, it } from 'vitest'
+import {
+  parseConsumerUserAgent,
+  SpeakerBusyError,
+  TALK_REFUSED_IN_A_ROW_MAX,
+  TALK_RETRY_FIRST_MS,
+} from '@dominevo/types'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CameraGateway, TalkCodec } from '../../camera-bridge.js'
 import { idlePtz, RecordingLogger } from '../../__tests__/fakes.js'
 import { TalkRelay, withBackchannelTrack } from '../backchannel.js'
@@ -34,8 +39,10 @@ function gatewayRecording(calls: TalkCall[]): CameraGateway {
     ...idlePtz,
     talkStart: async () => {
       calls.push({ kind: 'start' })
+      return 'talk-1'
     },
-    talkPush: async (_id, _audio, codec, seq) => {
+    talkPush: async (_id, sessionId, _audio, codec, seq) => {
+      expect(sessionId).toBe('talk-1')
       calls.push({ kind: 'push', seq, codec })
       return true
     },
@@ -386,6 +393,103 @@ describe('rtsp front', () => {
     await new Promise((resolve) => setTimeout(resolve, 80))
     expect(calls.at(-1)).toEqual({ kind: 'end' })
     expect(relay.active).toBe(false)
+  })
+
+  it('asks a camera that is busy once a second, not once a packet, and ends nothing', async () => {
+    const calls: TalkCall[] = []
+    const talkStart = vi.fn(async (): Promise<string> => {
+      throw new SpeakerBusyError()
+    })
+    const relay = new TalkRelay({
+      deviceId: 11,
+      gateway: { ...gatewayRecording(calls), talkStart },
+      logger: new RecordingLogger(),
+    })
+    for (let seq = 1; seq <= 5; seq += 1) relay.onRtp(rtp(seq))
+    await relay.end()
+    expect(talkStart).toHaveBeenCalledTimes(1)
+    expect(calls).toEqual([])
+  })
+
+  it('starts over when the camera takes nothing any more', async () => {
+    const ended: string[] = []
+    const talkStart = vi.fn(async () => `talk-${String(talkStart.mock.calls.length)}`)
+    const relay = new TalkRelay({
+      deviceId: 11,
+      gateway: {
+        ...gatewayRecording([]),
+        talkStart,
+        talkPush: async (_id, sessionId) => sessionId !== 'talk-1',
+        talkEnd: async (_id, sessionId) => void ended.push(sessionId),
+      },
+      logger: new RecordingLogger(),
+    })
+    let seq = 0
+    const say = async (packets: number): Promise<void> => {
+      for (let i = 0; i < packets; i += 1) relay.onRtp(rtp((seq += 1)))
+      await settle()
+    }
+    await say(TALK_REFUSED_IN_A_ROW_MAX - 1)
+    expect(ended).toEqual([])
+    await say(2)
+    expect(ended).toEqual(['talk-1'])
+    expect(relay.active).toBe(false)
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + TALK_RETRY_FIRST_MS)
+    await say(TALK_REFUSED_IN_A_ROW_MAX + 1)
+    later.mockRestore()
+    expect(relay.active).toBe(true)
+    expect(talkStart).toHaveBeenCalledTimes(2)
+    await relay.end()
+    expect(ended).toEqual(['talk-1', 'talk-2'])
+  })
+
+  it.each([
+    ['never takes the sound', 6, async () => false],
+    [
+      'breaks at every packet',
+      6,
+      async () => {
+        throw new Error('gone')
+      },
+    ],
+  ])('a camera that %s for a minute is asked ever more rarely, and it is said once', async (_name, starts, talkPush) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const logger = new RecordingLogger()
+    const talkStart = vi.fn(async () => 'talk')
+    const gateway = { ...gatewayRecording([]), talkStart, talkPush }
+    const relay = new TalkRelay({ deviceId: 11, gateway, logger })
+    for (let ms = 0; ms < 60_000; ms += 20) {
+      relay.onRtp(rtp((ms / 20) % 65_536))
+      await new Promise((resolve) => setImmediate(resolve))
+      vi.setSystemTime(Date.now() + 20)
+    }
+    await relay.end()
+    vi.useRealTimers()
+    expect(talkStart).toHaveBeenCalledTimes(starts)
+    const said = logger.lines.filter(({ message }) => message.includes('starts over'))
+    expect(said.filter(({ level }) => level === 'info')).toHaveLength(1)
+  })
+
+  it('says once that somebody else talks', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const logger = new RecordingLogger()
+    const talkStart = vi.fn(async () => {
+      throw new SpeakerBusyError()
+    })
+    const relay = new TalkRelay({
+      deviceId: 11,
+      gateway: { ...gatewayRecording([]), talkStart },
+      logger,
+    })
+    for (let i = 0; i < 200; i += 1) {
+      relay.onRtp(rtp(i))
+      await new Promise((resolve) => setImmediate(resolve))
+      vi.setSystemTime(Date.now() + 20)
+    }
+    await relay.end()
+    vi.useRealTimers()
+    expect(talkStart).toHaveBeenCalledTimes(4)
+    expect(logger.lines.filter(({ message }) => message.includes('somebody else'))).toHaveLength(1)
   })
 
   it('leaves the SDP untouched when the backchannel is not offered', () => {

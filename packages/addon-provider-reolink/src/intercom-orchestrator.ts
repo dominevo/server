@@ -40,7 +40,7 @@
  */
 
 import type { ReolinkBaichuanApi } from '@apocaliss92/nodelink-js'
-import type { IntercomAbility, IScopedLogger } from '@dominevo/types'
+import { type IntercomAbility, type IScopedLogger, SpeakerBusyError } from '@dominevo/types'
 import { ReolinkIntercomSession } from './intercom-session.js'
 
 /**
@@ -162,14 +162,24 @@ export interface IntercomOrchestratorOptions {
 export type IntercomCloseReason =
   /** The cap router / client called `stopSession` explicitly. */
   | 'client-stop'
-  /** A second `start()` arrived while this session was still open; the stale
-   *  session is torn down first. */
+  /** Its talker was not heard for too long and somebody else wants the speaker. */
   | 'superseded-by-new-start'
   /** `start()` failed partway through and is unwinding what it had opened
    *  (createOffer threw, codec session failed after talk opened, …). */
   | 'start-failed-cleanup'
 
+/** Who holds the camera's speaker for a session: told what the hold has to know. */
+export interface IntercomTalker {
+  /** A frame of this talker arrived. */
+  heard(): void
+  /** `false` once somebody else has the speaker: a start that took too long must not go on. */
+  held(): boolean
+  /** The session is over, whatever ended it, and the camera is done with it. Called once. */
+  closed(): void
+}
+
 interface ActiveSession {
+  readonly talker: IntercomTalker
   readonly sessionId: string
   readonly peer: IntercomWebrtcPeer
   readonly talkSession: ReolinkIntercomSession
@@ -212,28 +222,22 @@ export class IntercomOrchestrator {
     return this.session === null || this.session.closed ? null : this.session.talkSession.ability
   }
 
+  /** Ends the session there is, if any: its talker was not heard for too long. */
+  async stopNow(): Promise<void> {
+    if (this.session !== null) await this.stop(this.session.sessionId, 'superseded-by-new-start')
+  }
+
   /**
    * Open a fresh WebRTC peer + audio-codec decode session + Reolink
    * talk session, wire them, return the SDP offer. Throws (and tears
    * down everything it had spun up) on any failure — the cap router
    * surfaces the error to the client unchanged.
    *
-   * Single-active-session semantics: a second `start()` while the
-   * first is still open closes the old session before opening the
-   * new one. The cap router enforces this on the caller side via
-   * `intercomSessions.size === 1` invariants.
+   * The caller holds the camera's speaker (`talker`), so there is no other
+   * session when this is called. When the hold is gone by the time the camera
+   * answered, it ends what it opened and throws `SpeakerBusyError`.
    */
-  async start(): Promise<{ sessionId: string; sdpOffer: string }> {
-    if (this.session && !this.session.closed) {
-      // Reuse callers may double-call `start` on flaky clients; close
-      // the stale session before standing up a new one. Idempotent
-      // teardown means the previous peer + codec + talk session all
-      // unwind cleanly.
-      await this.stop(this.session.sessionId, 'superseded-by-new-start').catch(() => {
-        /* swallow */
-      })
-    }
-
+  async start(talker: IntercomTalker): Promise<{ sessionId: string; sdpOffer: string }> {
     const sessionId = generateSessionId()
     const cameraRate = this.opts.cameraSampleRate ?? DEFAULT_CAMERA_SAMPLE_RATE
     const opusRate = this.opts.opusSampleRate ?? DEFAULT_OPUS_SAMPLE_RATE
@@ -286,6 +290,10 @@ export class IntercomOrchestrator {
       })
       throw err
     }
+    if (!talker.held()) {
+      await talkSession.stop()
+      throw new SpeakerBusyError()
+    }
     // The lib reports the negotiated rate post-start — use it
     // (overrides the configured default) so the audio-codec resamples
     // to the right target.
@@ -324,6 +332,7 @@ export class IntercomOrchestrator {
     //    matches the open ordering in reverse.
     const peer = this.opts.peerFactory({ logger: this.opts.logger })
     const active: ActiveSession = {
+      talker,
       sessionId,
       peer,
       talkSession,
@@ -452,6 +461,7 @@ export class IntercomOrchestrator {
         durationMs: Date.now() - active.startedAtMs,
       },
     })
+    active.talker.closed()
   }
 
   /**
@@ -476,6 +486,7 @@ export class IntercomOrchestrator {
       })
     }
     active.framesPushed += 1
+    active.talker.heard()
     await this.opts.audioCodec.pushEncodedFrame({
       sessionId: active.codec.sessionId,
       nodeId: active.codec.nodeId,

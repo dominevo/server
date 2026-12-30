@@ -43,14 +43,16 @@ export interface CameraGateway extends PtzGateway {
   snapshot(deviceId: number): Promise<Buffer | null>
   ptzMove(deviceId: number, move: PtzMove): Promise<void>
   ptzStop(deviceId: number): Promise<void>
-  talkStart(deviceId: number): Promise<void>
+  /** Answers the talk session; refused while somebody else talks through the camera. */
+  talkStart(deviceId: number): Promise<string>
   talkPush(
     deviceId: number,
+    sessionId: string,
     audio: Buffer,
     codec: TalkCodec,
     sequenceNumber: number,
   ): Promise<boolean>
-  talkEnd(deviceId: number): Promise<void>
+  talkEnd(deviceId: number, sessionId: string): Promise<void>
   /** The hub's internal address, host only; null when none qualifies. */
   hubHost(): Promise<string | null>
   /** Motion and object events of one device as ONVIF events; returns the unsubscribe. */
@@ -162,19 +164,20 @@ export function createApiCameraGateway(deps: ApiCameraGatewayDeps): CameraGatewa
       await api.ptz.deletePreset.mutate({ deviceId, presetId })
     },
     talkStart: async (deviceId) => {
-      await api.intercom.startTalkSession.mutate({ deviceId })
+      return (await api.intercom.startTalkSession.mutate({ deviceId })).sessionId
     },
-    talkPush: async (deviceId, audio, codec, sequenceNumber) => {
+    talkPush: async (deviceId, sessionId, audio, codec, sequenceNumber) => {
       const result = await api.intercom.pushTalkAudio.mutate({
         deviceId,
+        sessionId,
         audioBase64: audio.toString('base64'),
         codec,
         sequenceNumber,
       })
       return result.accepted
     },
-    talkEnd: async (deviceId) => {
-      await api.intercom.endTalkSession.mutate({ deviceId })
+    talkEnd: async (deviceId, sessionId) => {
+      await api.intercom.endTalkSession.mutate({ deviceId, sessionId })
     },
     hubHost: async () => {
       const book = await api.localNetwork.getAddresses.query()

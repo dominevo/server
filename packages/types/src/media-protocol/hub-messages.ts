@@ -32,6 +32,8 @@ export const MEDIA_FEATURES = [
   'sound',
   /** A start in a recording, and every command of the timeline. Without it no camera has recordings here. */
   'recorded',
+  /** `talk.start` on a live stream. Whether a camera can be talked to is in its `opened`. */
+  'talk',
 ] as const
 export type MediaFeature = (typeof MEDIA_FEATURES)[number]
 

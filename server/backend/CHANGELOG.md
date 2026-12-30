@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The live view inside a notification can use the live video connection, for its one camera, and ends with its link
+
+### Changed
+
+- Setting up a live video connection stops as soon as the app that asked for it leaves
+- The hub names the login behind a request and a connection to an addon, and counts waiting media tickets once per person for the app and once for live views
+- Starting to talk through a camera whose speaker is taken answers 409, in the language of the request
+
+### Fixed
+
+- A socket ticket of a phone's own credential keeps the phone it is of
+
 ## [0.1.254] - 2026-12-30
 
 ### Changed

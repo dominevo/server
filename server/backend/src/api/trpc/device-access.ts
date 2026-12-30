@@ -15,6 +15,7 @@ import {
   ADMIN_SCOPE,
   type CallerReach,
   type CredentialScope,
+  shareViewGrantOf,
   type UserScope,
 } from '@dominevo/types'
 import { personSessionScopes } from '../../auth/person-session-scopes.js'
@@ -77,6 +78,7 @@ export function authPrincipalOf(
     scopes,
     isAdmin: user.isAdmin,
     interactive: user.interactive === true,
+    ...(user.liveViewTokenId !== undefined ? { liveViewTokenId: user.liveViewTokenId } : {}),
   }
 }
 
@@ -151,6 +153,9 @@ assertProbe(LIVE_MEDIA_PROBE, 'create')
  */
 export const TALK_PROBE = 'intercom.startTalkSession'
 assertProbe(TALK_PROBE, 'create')
+/** The same question for a grant of cameras, whose talk-back is named by this method. */
+const GRANT_TALK_PROBE = 'intercom.startSession'
+assertProbe(GRANT_TALK_PROBE, 'create')
 
 /**
  * The methods a recorded-media plane stands for (planning#1644): the plane asks the question the
@@ -205,10 +210,11 @@ export function mediaAccessOf(
   lookup: DeviceScopeLookup | undefined,
   probe: typeof LIVE_MEDIA_PROBE | typeof TALK_PROBE | RecordedMediaProbe,
 ): boolean {
+  const ofGrant = probe === TALK_PROBE && shareViewGrantOf(caller.scopes) !== null
   const asked = (principal: AuthPrincipal): boolean =>
     authorize(principal, {
       kind: 'procedure',
-      path: probe,
+      path: ofGrant ? GRANT_TALK_PROBE : probe,
       input,
       lookup,
     }).ok

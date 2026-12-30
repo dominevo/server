@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- One person talks through a camera at a time: a second one is told that it is busy, and whoever is talking is not cut off
+
 ## [0.1.4] - 2026-12-24
 
 ### Changed

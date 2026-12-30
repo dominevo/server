@@ -15,7 +15,7 @@
 import type { DataPlaneRegistry } from '@dominevo/server/system'
 import { type IScopedLogger, MEDIA_CHANNEL_OFFER_MAX_CHARS } from '@dominevo/types'
 import { z } from 'zod'
-import { authorizeAddonBearer } from '../../auth/addon-route-auth.js'
+import { authorizeAddonBearer, planeTarget } from '../../auth/addon-route-auth.js'
 import type { Principal } from '../../auth/credential-verifier.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
 import type { MediaChannelDoor, MediaChannelRefusal } from '../data-plane/media-channel-door.js'
@@ -121,6 +121,9 @@ function principalOfAgent(user: AuthenticatedAgent): Principal | null {
     interactive: user.interactive === true,
     userDelegated: user.userDelegated === true,
     ...(user.sessionId !== undefined ? { sessionId: user.sessionId } : {}),
+    ...(user.deviceBinding !== undefined ? { deviceBinding: user.deviceBinding } : {}),
+    ...(user.liveViewTokenId !== undefined ? { liveViewTokenId: user.liveViewTokenId } : {}),
+    ...(user.liveViewExpiresAt !== undefined ? { liveViewExpiresAt: user.liveViewExpiresAt } : {}),
   }
 }
 
@@ -158,26 +161,25 @@ export function createSocketTicketProcedures(deps: SocketTicketProcedureDeps) {
             'This credential cannot mint a socket ticket',
           )
         }
+        // A live view of one camera has a ticket for the media plane, and for no other socket.
+        if (principal.liveViewTokenId !== undefined && endpoint.mediaReach !== true) {
+          throw trpcUserError(
+            'FORBIDDEN',
+            'auth.socket-ticket-refused',
+            undefined,
+            'This live view does not open that socket',
+          )
+        }
         if (endpoint.access !== 'public') {
           const auth = await authorizeAddonBearer({
             bearer: 'socket-ticket-mint',
             verifier: { verify: async () => principal, refusalOf: async () => null },
-            target: {
-              addonId: input.addonId,
-              method: 'GET',
-              access: endpoint.access,
-              share: endpoint.share ?? [],
-              ...(endpoint.feature !== undefined ? { feature: endpoint.feature } : {}),
-            },
+            target: planeTarget(input.addonId, 'GET', { ...endpoint, access: endpoint.access }),
             logger: deps.logger ?? { warn: () => {} },
           })
           if (!auth.ok) {
-            throw trpcUserError(
-              auth.status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN',
-              'auth.socket-ticket-refused',
-              undefined,
-              auth.error,
-            )
+            // Never `UNAUTHORIZED`: the caller is signed in, and a client may sign out on it.
+            throw trpcUserError('FORBIDDEN', 'auth.socket-ticket-refused', undefined, auth.error)
           }
         }
         return deps.tickets.mint(principal, { addonId: input.addonId, prefix: endpoint.prefix })
@@ -187,11 +189,16 @@ export function createSocketTicketProcedures(deps: SocketTicketProcedureDeps) {
     openMediaChannel: protectedProcedure
       .input(OpenMediaChannelInput)
       .output(OpenMediaChannelOutput)
-      .mutation(async ({ ctx, input }) => {
+      .mutation(async ({ ctx, input, signal }) => {
         if (!deps.mediaChannel) throw channelRefusal('not-offered')
         const principal = principalOfAgent(ctx.user)
         if (principal === null) throw channelRefusal('refused')
-        const opened = await deps.mediaChannel({ ...input, principal, request: ctx.req })
+        const opened = await deps.mediaChannel({
+          ...input,
+          principal,
+          request: ctx.req,
+          ...(signal !== undefined ? { signal } : {}),
+        })
         if (!opened.ok) throw channelRefusal(opened.reason)
         return { answer: opened.answer }
       }),

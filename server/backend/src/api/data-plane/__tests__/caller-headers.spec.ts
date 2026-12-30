@@ -1,4 +1,5 @@
-import { dataPlaneCallerOf } from '@dominevo/types'
+import { createHash } from 'node:crypto'
+import { callerCredentialKeyOf, dataPlaneCallerOf } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installPolicy, removePolicy } from '../../../__tests__/feature-policy-fixture.js'
 import { callerHeadersOf, NO_CALLER_HEADERS, type VerifiedCaller } from '../caller-headers.js'
@@ -6,6 +7,7 @@ import { callerHeadersOf, NO_CALLER_HEADERS, type VerifiedCaller } from '../call
 const ALICE: VerifiedCaller = {
   username: 'al ice',
   subjectId: 'u/alice',
+  credentialId: 'session-1',
   isAdmin: false,
   interactive: true,
   scopes: [
@@ -39,6 +41,7 @@ describe('callerHeadersOf', () => {
       'x-dominevo-user': 'al%20ice',
       'x-dominevo-user-id': 'u%2Falice',
       'x-dominevo-user-admin': '0',
+      'x-dominevo-user-credential': expect.any(String),
       'x-dominevo-user-session': '1',
     })
     expect(dataPlaneCallerOf({ headers })).toEqual({
@@ -63,6 +66,38 @@ describe('callerHeadersOf', () => {
     expect(own({ deviceBinding: 31 })).toBeUndefined()
     expect(own({ subjectId: '' })).toBeUndefined()
     expect(own({}, { 'x-dominevo-share-kind': 'grid-view' })).toBeUndefined()
+  })
+
+  it('tells one login of a person from another, and says nothing about either', () => {
+    const keyOf = (caller: Partial<VerifiedCaller> = {}) =>
+      callerCredentialKeyOf({ headers: callerHeadersOf(null, { ...ALICE, ...caller }, undefined) })
+    const key = keyOf()
+    expect(key).toMatch(/^[\w-]{43}$/)
+    // A renewed session keeps its row; its name and its rights may be other ones by then.
+    expect(keyOf({ username: 'alice b', isAdmin: true, scopes: [] })).toBe(key)
+    expect(keyOf({ credentialId: 'session-2' })).not.toBe(key)
+    expect(keyOf({ subjectId: 'bob' })).not.toBe(key)
+    const plain = createHash('sha256').update('session-1').digest('base64url')
+    expect(key).not.toBe(plain)
+    expect(key).not.toContain('session-1')
+  })
+
+  it.each([
+    'session:u/alice',
+    'oauth:u/alice',
+  ])('gives no key to a token without a row: %s', (id) => {
+    const headers = callerHeadersOf(null, { ...ALICE, credentialId: id }, undefined)
+    expect(callerCredentialKeyOf({ headers })).toBeNull()
+    expect(dataPlaneCallerOf({ headers })).toMatchObject({ kind: 'person', userId: 'u/alice' })
+  })
+
+  it('a device credential keeps its key when it is renewed under a new row', () => {
+    const keyOf = (caller: Partial<VerifiedCaller>) =>
+      callerCredentialKeyOf({ headers: callerHeadersOf(null, { ...ALICE, ...caller }, undefined) })
+    const key = keyOf({ deviceBinding: 31, credentialId: 'row-1' })
+    expect(keyOf({ deviceBinding: 31, credentialId: 'row-2' })).toBe(key)
+    expect(keyOf({ deviceBinding: 32, credentialId: 'row-1' })).not.toBe(key)
+    expect(keyOf({ credentialId: '31' })).not.toBe(key)
   })
 
   it('writes the device binding of a device credential (planning#1285)', () => {

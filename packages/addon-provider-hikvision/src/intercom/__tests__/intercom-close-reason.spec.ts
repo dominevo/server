@@ -1,5 +1,5 @@
 import type { IScopedLogger, LogExtras } from '@dominevo/types'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type IIntercomTalkSession,
   type IntercomAudioCodecApi,
@@ -78,6 +78,8 @@ function makeTalkSession(): IIntercomTalkSession {
   }
 }
 
+const talker = (held = true) => ({ heard: vi.fn(), held: () => held, closed: vi.fn() })
+
 describe('IntercomOrchestrator — close reason plumbing', () => {
   let logs: LogCall[]
   let orchestrator: IntercomOrchestrator
@@ -94,7 +96,7 @@ describe('IntercomOrchestrator — close reason plumbing', () => {
   })
 
   it('defaults to user-stop when stop() is called with no reason', async () => {
-    const { sessionId } = await orchestrator.start()
+    const { sessionId } = await orchestrator.start(talker())
     await orchestrator.stop(sessionId)
     const closed = logs.find((l) => l.message === 'intercom session closed')
     expect(closed).toBeDefined()
@@ -102,14 +104,14 @@ describe('IntercomOrchestrator — close reason plumbing', () => {
   })
 
   it('threads an explicit reason into the closed log', async () => {
-    const { sessionId } = await orchestrator.start()
+    const { sessionId } = await orchestrator.start(talker())
     await orchestrator.stop(sessionId, { reason: 'ice-disconnected' })
     const closed = logs.find((l) => l.message === 'intercom session closed')
     expect(closed?.extras?.meta?.reason).toBe<IntercomCloseReason>('ice-disconnected')
   })
 
   it('includes the triggering error message when a reason carries one', async () => {
-    const { sessionId } = await orchestrator.start()
+    const { sessionId } = await orchestrator.start(talker())
     await orchestrator.stop(sessionId, {
       reason: 'put-error',
       error: new Error('camera dropped the audioData PUT'),
@@ -124,7 +126,7 @@ describe('IntercomOrchestrator — close reason plumbing', () => {
     orchestrator.onClosed((info) => {
       seen.push(info)
     })
-    const { sessionId } = await orchestrator.start()
+    const { sessionId } = await orchestrator.start(talker())
     await orchestrator.stop(sessionId, { reason: 'remote-closed-put' })
     // Double-stop must NOT re-emit.
     await orchestrator.stop(sessionId, { reason: 'user-stop' })

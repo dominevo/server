@@ -6665,7 +6665,8 @@ independent of the other, both answered with the phone's device credential again
   share-view live perimeter for ONE camera, `talk` only where the camera has two-way audio and the
   recipient may talk, and the adaptive ladder (`webrtcSession.applyDownlinkProbe`, scoped to the
   sessions that token opened, and `networkQuality.reportClientStats`). The debug and counter methods are
-  not in it.
+  not in it. The token also gets a ticket for the live protocol, for that one camera (`data-planes.md`, "A notification's live view
+  on the live protocol").
 - `GET live/<dlv>/<n>` (`2` to `9`) — the live view of the n-th camera, for a device linked to several
   ([D1321](../decisions/adr-1321-a-notification-about-several-cameras-shows-one-picture-per-camera-where-the-recipient-takes-several.md)). The push carries one `LIVE_GRANT` entry per camera, primary first, up to `liveCamerasMax`; the
   first is `live/<dlv>`, the form every app reads. The plaintext's `live` list names their cameras in the

@@ -48,6 +48,7 @@ import { type SessionClock, systemClock } from './session-clock.js'
 import { SoundLine } from './sound-line.js'
 import { reachKindOfStart, reachOfCommand, type StreamGate } from './stream-gate.js'
 import { StreamLine } from './stream-line.js'
+import { isTalkCommand, StreamTalks, type TalkDesk, type TalkEndCause } from './stream-talks.js'
 import {
   type LivePart,
   type LivePlace,
@@ -64,6 +65,8 @@ export interface MediaSessionDeps {
   readonly live: LiveOpener
   /** The recordings, for this connection. Absent: there are none to be had here. */
   readonly recorded?: RecordedViewer
+  /** The talk sessions of this person. Absent: nobody talks here. */
+  readonly talk?: TalkDesk
   readonly logger: IScopedLogger
   /** One for all sessions: a camera is named once, however many watch it. */
   readonly notRewritten: NotRewrittenLog
@@ -91,6 +94,11 @@ interface OpenStream {
 
 const isLive = (request: OpenRequest): request is LiveOpenRequest => request.start.kind === 'live'
 
+/** `reason`: as `endStream` writes it. */
+const CLOSED_BY_PAGE = 'closed by the page'
+const talkEndOf = (reason: string): TalkEndCause =>
+  reason === CLOSED_BY_PAGE ? 'stopped' : reason === 'access-changed' ? reason : 'failed'
+
 /**
  * One connection of one page: its streams, the order in which they send, and how it ends
  * (planning#1368). It knows no network and no right to a camera: the carrier is a {@link MediaCarrier},
@@ -109,6 +117,7 @@ export class MediaSession {
   private abandoned = 0
   /** A stream id is used once on a connection: what is still on the way belongs to nobody else. */
   private readonly usedIds = new Set<number>()
+  private readonly talks: StreamTalks
   private readonly startedAt: number
   private readonly log: LineBudget
   /** The page introduced itself. */
@@ -128,6 +137,10 @@ export class MediaSession {
       now: () => this.clock.now(),
     })
     this.probe = new LinkProbe(this.meter, this.scheduler, this.clock)
+    this.talks = new StreamTalks({
+      ...{ desk: deps.talk, gate: deps.gate, clock: this.clock, logger: this.log },
+      say: (message) => this.say(message),
+    })
     this.cancelHelloCheck = this.clock.after(HELLO_MAX_MS, () => {
       if (!this.greeted) this.close('protocol-error', 'no hello in time')
     })
@@ -156,6 +169,7 @@ export class MediaSession {
   receiveBinary(bytes: Uint8Array): void {
     if (this.ended) return
     const outcome = this.reassembler.take(bytes)
+    if (outcome.status === 'complete') this.talks.heard(outcome.message)
     if (outcome.status !== 'refused') return
     if (outcome.reason === 'overrun' || outcome.reason === 'unreadable') {
       this.close('protocol-error', outcome.reason)
@@ -189,7 +203,7 @@ export class MediaSession {
       case 'open':
         return this.open(message)
       case 'close':
-        return this.endStream(message.stream, 'closed by the page', null)
+        return this.endStream(message.stream, CLOSED_BY_PAGE, null)
       case 'ack':
         return this.streams.get(message.stream)?.media?.ack(message)
       default:
@@ -208,6 +222,10 @@ export class MediaSession {
     if (open === undefined) return refuse('bad-request')
     const showing = open.media?.showing ?? open.showing
     const { asks, shows } = reachOfCommand(command, showing)
+    if (isTalkCommand(message)) {
+      const live = open.media !== null && showing === 'live'
+      return this.talks.command(message, { camera: open.deviceId, live })
+    }
     // Silence is always given.
     const isSilence = message.t === 'setAudio' && !message.on
     if (asks !== null && !isSilence && !this.deps.gate.mayPlay(open.deviceId, asks)) {
@@ -224,6 +242,7 @@ export class MediaSession {
       return this.say({ t: 'ended', stream, reason: 'closed', fallback: false })
     }
     if (open.media?.command(message) !== true) return refuse('command-unsupported')
+    if (shows !== 'live') this.talks.end(stream, 'stopped')
     if (this.streams.get(stream) === open) this.streams.set(stream, { ...open, showing: shows })
   }
 
@@ -334,7 +353,7 @@ export class MediaSession {
     // The carrier may break at any message, and then everything is closed by now.
     if (!this.streams.has(stream)) return
     media.awaitRecorded()
-    const qualities = await recorded.profiles(deviceId)
+    const [qualities] = await Promise.all([recorded.profiles(deviceId), this.talks.look(request)])
     if (this.streams.has(stream)) media.startRecorded(atMs, qualities)
   }
 
@@ -375,7 +394,8 @@ export class MediaSession {
     }
     let opening: LiveOpening
     try {
-      opening = await this.deps.live.open(request, onWait, signal)
+      const opens = this.deps.live.open(request, onWait, signal)
+      opening = (await Promise.all([opens, this.talks.look(request)]))[0]
     } catch (err) {
       const refusal = { reason: 'source-unavailable', fallback: true } as const
       opening = { ok: false, refusal }
@@ -538,6 +558,7 @@ export class MediaSession {
     const open = this.forget(stream)
     if (open === undefined) return
     this.reassembler.forget(stream)
+    this.talks.forget(stream, talkEndOf(reason))
     const did = open.media?.close() ?? { openMs: null }
     // The last lines of a connection are as few as its streams, and are always written.
     const log = this.ended ? this.deps.logger : this.log
@@ -547,13 +568,18 @@ export class MediaSession {
     })
   }
 
-  /** What this connection serves: recordings only where this host can read them. */
+  /** What this connection serves: recordings and talk only where this host has them. */
   private get features(): MediaFeature[] {
-    return MEDIA_FEATURES.filter((word) => word !== 'recorded' || this.deps.recorded !== undefined)
+    const { recorded, talk } = this.deps
+    return MEDIA_FEATURES.filter((word) => {
+      if (word === 'recorded') return recorded !== undefined
+      return word === 'talk' ? talk !== undefined : true
+    })
   }
 
-  private say(message: HubMessage): void {
+  private say(said: HubMessage): void {
     if (this.ended) return
+    const message = said.t === 'opened' ? { ...said, talk: this.talks.offers(said.stream) } : said
     this.scheduler.text(encodeMediaText(message))
     if (this.scheduler.waitingControl > CONTROL_WAITING_MAX) {
       this.close('peer-stalled', 'too many answers wait')
@@ -602,6 +628,7 @@ export class MediaSession {
     const { carrier, logger } = this.deps
     const streams = this.streams.size
     const { unconfirmedBytes, waitingBytes } = this.meter
+    const talksEnded = this.talks.close(end)
     for (const stream of this.streams.keys()) this.endStream(stream, end, detail ?? null)
     this.deps.recorded?.close()
     this.cancelStallCheck?.()
@@ -621,7 +648,9 @@ export class MediaSession {
     if (end === 'carrier-lost') return
     try {
       // Past the queue: whatever waits there is for streams that are over.
-      carrier.send(encodeMediaText({ t: 'bye', reason: end }))
+      for (const said of [...talksEnded, { t: 'bye', reason: end } as const]) {
+        carrier.send(encodeMediaText(said))
+      }
     } catch (err) {
       logger.debug('media session: the goodbye was not sent', { meta: { error: errMsg(err) } })
     }

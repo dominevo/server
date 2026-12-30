@@ -19,6 +19,7 @@ const SESSION = 'packages/addon-pipeline/src/stream-broker/media-session/media-s
 const SOCKET = 'packages/addon-pipeline/src/stream-broker/media-socket'
 const UPGRADE = 'server/backend/src/api/data-plane/addon-ws-upgrade.ts'
 const CHANNEL = 'server/backend/src/api/data-plane/media-channel-door.ts'
+const ADMISSION = 'server/backend/src/auth/open-media-connections.ts'
 const CHANNEL_PLANE = 'packages/addon-pipeline/src/stream-broker/media-channel/channel-door.ts'
 const MAIN = 'server/backend/src/main.ts'
 
@@ -79,8 +80,14 @@ export const MANY_CAMERA_CHAIN: readonly ChainLink[] = [
   {
     file: CHANNEL,
     wants:
-      /connections\.admit\(principal\)\s+if \(!admission\.ok\) return refuse\([\s\S]*?\[MEDIA_REACH_HEADER\]: admission\.stamp[\s\S]*?connections\.follow\(\{[\s\S]*?if \(drop === null\) \{[\s\S]*?return refuse\([\s\S]*?upstream\.send\(/,
+      /connections\.admit\(principal\)\s+if \(!admission\.ok\) return refuse\([\s\S]*?\.\.\.connectionHeadersOf\(admission\)[\s\S]*?connections\.follow\(\{[\s\S]*?if \(drop === null\) \{[\s\S]*?return refuse\([\s\S]*?upstream\.send\(/,
     lost: 'a data channel is opened that is not admitted, stamped or followed',
+  },
+  {
+    file: ADMISSION,
+    wants:
+      /export (?:const|function) connectionHeadersOf\b[\s\S]{0,400}?\[MEDIA_REACH_HEADER\]: [\w.]*stamp\b[\s\S]{0,200}?\[CONNECTION_PLACE_HEADER\]: /,
+    lost: 'a connection does not carry the reach the hub computed, or whose place it takes',
   },
   {
     file: CHANNEL_PLANE,

@@ -3,8 +3,9 @@ import type { Duplex } from 'node:stream'
 import type { RouteAccess } from './addon-routes.js'
 import {
   CONNECTION_END_HEADER,
-  CONNECTION_OFFER_HEADER,
   CONNECTION_ID_HEADER,
+  CONNECTION_OFFER_HEADER,
+  CONNECTION_PLACE_HEADER,
   type HubConnectionEnd,
   MEDIA_REACH_HEADER,
 } from './media-reach.js'
@@ -40,6 +41,16 @@ export const CALLER_IS_ADMIN_HEADER = 'x-dominevo-user-admin'
  * credential. A plane that declares `deviceExtension` decides ownership on it.
  */
 export const CALLER_DEVICE_BINDING_HEADER = 'x-dominevo-device-binding'
+
+/**
+ * Which credential of theirs the caller came with, written by the hub gate under the same rules as
+ * {@link CALLER_USER_ID_HEADER}. An opaque text without meaning outside the running hub: the same for
+ * one login however often it is renewed, and for whatever that login opened with a ticket; another one
+ * for every other login of the same person. Absent when nothing tells the credential from another of the
+ * same person: a token without a row of its own. What belongs to one page and not to the person is kept
+ * under it. Never logged, never sent to a client.
+ */
+export const CALLER_CREDENTIAL_HEADER = 'x-dominevo-user-credential'
 
 /**
  * '1' when the caller signed in themselves, a person or an administrator; written by the hub gate
@@ -101,6 +112,7 @@ const HUB_OWNED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   CALLER_USER_ID_HEADER,
   CALLER_IS_ADMIN_HEADER,
   CALLER_DEVICE_BINDING_HEADER,
+  CALLER_CREDENTIAL_HEADER,
   CALLER_OWN_SESSION_HEADER,
   CALLER_FEATURE_HEADER,
   CALLER_TICKET_HEADER,
@@ -111,6 +123,7 @@ const HUB_OWNED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
   CONNECTION_ID_HEADER,
   CONNECTION_END_HEADER,
   CONNECTION_OFFER_HEADER,
+  CONNECTION_PLACE_HEADER,
 ])
 
 /**

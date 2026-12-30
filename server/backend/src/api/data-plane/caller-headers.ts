@@ -7,6 +7,7 @@
  */
 import { effectiveFeaturesOfItems } from '@dominevo/server/system'
 import {
+  CALLER_CREDENTIAL_HEADER,
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_FEATURE_HEADER,
   CALLER_IS_ADMIN_HEADER,
@@ -17,11 +18,14 @@ import {
   capabilityScopesOf,
   grantItemsOf,
 } from '@dominevo/types'
+import { credentialKeyOf } from '../../auth/credential-key.js'
 
 /** What the headers need of a verified principal. */
 export interface VerifiedCaller {
   readonly username: string
   readonly subjectId: string
+  /** The row behind the credential. The addon gets a key of it, never the id. */
+  readonly credentialId: string
   readonly isAdmin: boolean
   /** A person's own session. A token is not one, whoever made it. */
   readonly interactive: boolean
@@ -54,6 +58,7 @@ export function callerHeadersOf(
   caller: VerifiedCaller,
   declaredFeature: string | undefined,
 ): Readonly<Record<string, string>> {
+  const credentialKey = credentialKeyOf(caller)
   return {
     ...shareHeaders,
     ...(caller.username !== ''
@@ -63,6 +68,7 @@ export function callerHeadersOf(
       ? {
           [CALLER_USER_ID_HEADER]: encodeURIComponent(caller.subjectId),
           [CALLER_IS_ADMIN_HEADER]: caller.isAdmin ? '1' : '0',
+          ...(credentialKey !== null ? { [CALLER_CREDENTIAL_HEADER]: credentialKey } : {}),
           ...(isOwnSession(shareHeaders, caller) ? { [CALLER_OWN_SESSION_HEADER]: '1' } : {}),
           ...(declaredFeature !== undefined && holdsFeature(caller, declaredFeature)
             ? { [CALLER_FEATURE_HEADER]: encodeURIComponent(declaredFeature) }

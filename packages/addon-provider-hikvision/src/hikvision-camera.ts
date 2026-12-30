@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type {
   CamStreamDescriptor,
   ConfigUISchema,
@@ -41,6 +42,9 @@ import {
   type ImageSettingsOptions,
   type ImageSettingsStatus,
   type IntercomAbility,
+  SpeakerBusyError,
+  SpeakerHold,
+  type SpeakerTurn,
   imageSettingsCapability,
   intercomCapability,
   type MaskPoint,
@@ -332,7 +336,10 @@ export class HikvisionCamera
      * forgotten; it opens nothing until a frame actually needs converting.
      */
     readonly pcmTranscode: TalkPcmTranscoder
+    readonly turn: SpeakerTurn
   } | null = null
+  /** One talker, whichever of the two sessions above it uses (D1326). */
+  private readonly speaker = new SpeakerHold()
   /** Single-flight guard for the autotrack camera refresh. */
   private autotrackRefreshInFlight: Promise<void> | null = null
   /** Single-flight guard for the stream-params camera refresh. */
@@ -744,6 +751,47 @@ export class HikvisionCamera
     })
   }
 
+  /** Ends the talk session `sessionId`. One that is over, or of another talker, is left alone. */
+  private async closeRawTalk(sessionId: string): Promise<void> {
+    const active = this.intercomRawSession
+    if (active?.id !== sessionId) return
+    this.intercomRawSession = null
+    try {
+      // The PCM resample session dies with the talk session that owns it —
+      // same teardown point as `opusDecode`, and idempotent, so a session
+      // that never converted a frame costs nothing here.
+      await active.pcmTranscode.close()
+      if (active.opusDecode) {
+        const codecApi = this.resolveAudioCodecApi()
+        await codecApi
+          .closeSession({
+            sessionId: active.opusDecode.sessionId,
+            nodeId: active.opusDecode.nodeId,
+          })
+          .catch((err: unknown) => {
+            this.ctx.logger.debug('intercom: opus decode closeSession error (continuing)', {
+              tags: { deviceId: this.id },
+              meta: {
+                error: err instanceof Error ? err.message : String(err),
+              },
+            })
+          })
+      }
+      await active.session.stop().catch((err: unknown) => {
+        this.ctx.logger.debug('intercom talk session stop error (continuing)', {
+          tags: { deviceId: this.id },
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        })
+      })
+    } finally {
+      if (active.turn.release()) this.publishIntercomState(false)
+    }
+    this.ctx.logger.info('intercom talk session closed', {
+      tags: { deviceId: this.id },
+      meta: { lastSequenceNumber: active.lastSequenceNumber },
+    })
+  }
+
   private registerIntercomIfSupported(): void {
     if (this.intercomRegistered) return
     if (!this.intercomEnabled()) return
@@ -780,12 +828,21 @@ export class HikvisionCamera
         // The slice flips only once the handshake actually opened: a failed
         // start unwinds everything it opened, and reporting `talking` over
         // that would leave Home Assistant showing a talk session nobody has.
+        const orchestrator = this.intercomOrchestrator
+        const turn = await this.speaker.take(() => orchestrator.stopNow())
         try {
-          const opened = await this.intercomOrchestrator.start()
-          this.publishIntercomState(true, this.intercomOrchestrator.ability ?? undefined)
+          const opened = await orchestrator.start({
+            heard: () => turn.heard(),
+            held: () => turn.held(),
+            closed: () => {
+              if (turn.release()) this.publishIntercomState(false)
+            },
+          })
+          turn.opened()
+          this.publishIntercomState(true, orchestrator.ability ?? undefined)
           return opened
         } catch (err) {
-          this.publishIntercomState(false)
+          if (turn.release()) this.publishIntercomState(false)
           throw err
         }
       },
@@ -802,7 +859,6 @@ export class HikvisionCamera
         if (deviceId !== this.id) return
         if (!this.intercomOrchestrator) return
         await this.intercomOrchestrator.stop(sessionId)
-        this.publishIntercomState(false)
       },
       startTalkSession: async ({ deviceId }) => {
         if (deviceId !== this.id) {
@@ -815,51 +871,53 @@ export class HikvisionCamera
             'Hikvision intercom: device is disabled — re-enable it before opening a talk session',
           )
         }
-        // Single-active-session — close any prior raw session first, codec
-        // sessions included. Stopping only the camera leg here leaked an
-        // `audio-codec` session per superseded talk session until the idle
-        // reaper noticed.
-        if (this.intercomRawSession) {
-          const previous = this.intercomRawSession
-          this.intercomRawSession = null
-          await previous.pcmTranscode.close()
-          await previous.session.stop().catch(() => {
-            /* swallow */
+        const id = `intercom-raw-${randomUUID()}`
+        const turn = await this.speaker.take(() => this.closeRawTalk(id))
+        try {
+          const isapi = this.ensureClient()
+          const session = new HikvisionIntercomSession({
+            client: isapi,
+            logger: this.ctx.logger.withTags({ deviceId: this.id, scope: 'intercom-raw' }),
+            deviceTag: `camera-${this.id}`,
           })
+          await session.start()
+          if (!turn.held()) {
+            await session.stop()
+            throw new SpeakerBusyError()
+          }
+          this.intercomRawSession = {
+            id,
+            session,
+            turn,
+            lastSequenceNumber: -1,
+            opusDecode: null,
+            // Built with the session so it dies with it. It opens no codec
+            // session until a frame actually arrives at the wrong rate.
+            pcmTranscode: new TalkPcmTranscoder({
+              deviceId: this.id,
+              logger: this.ctx.logger,
+              resolveAudioCodec: () => this.resolveAudioCodecApi(),
+              targetSampleRate: session.sampleRate,
+              tag: `hikvision-intercom-pcm:${this.id}`,
+              feed: (pcm) => session.feedPcm(pcm),
+            }),
+          }
+          turn.opened()
+          this.publishIntercomState(true, session.ability)
+          this.ctx.logger.info('intercom talk session opened', {
+            tags: { deviceId: this.id },
+            meta: { sampleRate: session.sampleRate, codec: session.audioCodec },
+          })
+          return { sessionId: id }
+        } catch (err) {
+          // The one it replaced may not have said that it is over: nobody talks now.
+          if (turn.release()) this.publishIntercomState(false)
+          throw err
         }
-        const isapi = this.ensureClient()
-        const session = new HikvisionIntercomSession({
-          client: isapi,
-          logger: this.ctx.logger.withTags({ deviceId: this.id, scope: 'intercom-raw' }),
-          deviceTag: `camera-${this.id}`,
-        })
-        await session.start()
-        const id = `intercom-raw-${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffff).toString(36)}`
-        this.intercomRawSession = {
-          id,
-          session,
-          lastSequenceNumber: -1,
-          opusDecode: null,
-          // Built with the session so it dies with it. It opens no codec
-          // session until a frame actually arrives at the wrong rate.
-          pcmTranscode: new TalkPcmTranscoder({
-            deviceId: this.id,
-            logger: this.ctx.logger,
-            resolveAudioCodec: () => this.resolveAudioCodecApi(),
-            targetSampleRate: session.sampleRate,
-            tag: `hikvision-intercom-pcm:${this.id}:${id}`,
-            feed: (pcm) => session.feedPcm(pcm),
-          }),
-        }
-        this.publishIntercomState(true, session.ability)
-        this.ctx.logger.info('intercom talk session opened', {
-          tags: { deviceId: this.id },
-          meta: { sessionId: id, sampleRate: session.sampleRate, codec: session.audioCodec },
-        })
-        return { sessionId: id }
       },
       pushTalkAudio: async ({
         deviceId,
+        sessionId,
         audioBase64,
         codec,
         sampleRate,
@@ -880,7 +938,7 @@ export class HikvisionCamera
         // No open session is not this camera losing a frame — it is a caller
         // pushing at a session it never opened. Counting it would move the
         // denominator without describing the camera.
-        if (!active || !active.session.isOpen) return { accepted: false }
+        if (active?.id !== sessionId || !active.session.isOpen) return { accepted: false }
         // Drop out-of-order frames — downstream encoders (G.711 is
         // stateless but the PUT body is order-sensitive on the wire)
         // can't recover from a stale frame after a newer one.
@@ -921,6 +979,7 @@ export class HikvisionCamera
           }
           active.lastSequenceNumber = sequenceNumber
           active.session.feedEncoded(buf)
+          active.turn.heard()
           note()
           return { accepted: true }
         }
@@ -953,11 +1012,13 @@ export class HikvisionCamera
               return { accepted: false }
             }
             active.lastSequenceNumber = sequenceNumber
+            active.turn.heard()
             note()
             return { accepted: true }
           }
           active.lastSequenceNumber = sequenceNumber
           active.session.feedPcm(buf)
+          active.turn.heard()
           note()
           return { accepted: true }
         }
@@ -982,14 +1043,12 @@ export class HikvisionCamera
                 targetSampleRate: active.session.sampleRate,
                 targetChannels: 1,
                 targetFormat: 's16le',
-                tag: `hikvision-intercom:${this.id}:${active.id}`,
+                tag: `hikvision-intercom:${this.id}`,
               })
               active.opusDecode = { sessionId: created.sessionId, nodeId: created.nodeId }
               this.ctx.logger.info('intercom: opus decode session opened', {
                 tags: { deviceId: this.id },
                 meta: {
-                  sessionId: active.id,
-                  codecSessionId: created.sessionId,
                   codecNodeId: created.nodeId,
                   encoderRate: sampleRate ?? null,
                   decoderRate: 48_000,
@@ -1017,6 +1076,7 @@ export class HikvisionCamera
               )
               if (pcmBuf.length > 0) active.session.feedPcm(pcmBuf)
             }
+            active.turn.heard()
             note()
             return { accepted: true }
           } catch (err) {
@@ -1035,43 +1095,8 @@ export class HikvisionCamera
         })
         return { accepted: false }
       },
-      endTalkSession: async ({ deviceId }) => {
-        if (deviceId !== this.id) return
-        const active = this.intercomRawSession
-        if (!active) return
-        this.intercomRawSession = null
-        // The PCM resample session dies with the talk session that owns it —
-        // same teardown point as `opusDecode`, and idempotent, so a session
-        // that never converted a frame costs nothing here.
-        await active.pcmTranscode.close()
-        if (active.opusDecode) {
-          const codecApi = this.resolveAudioCodecApi()
-          await codecApi
-            .closeSession({
-              sessionId: active.opusDecode.sessionId,
-              nodeId: active.opusDecode.nodeId,
-            })
-            .catch((err: unknown) => {
-              this.ctx.logger.debug('intercom: opus decode closeSession error (continuing)', {
-                tags: { deviceId: this.id },
-                meta: {
-                  sessionId: active.id,
-                  error: err instanceof Error ? err.message : String(err),
-                },
-              })
-            })
-        }
-        await active.session.stop().catch((err: unknown) => {
-          this.ctx.logger.debug('intercom talk session stop error (continuing)', {
-            tags: { deviceId: this.id },
-            meta: { sessionId: active.id, error: err instanceof Error ? err.message : String(err) },
-          })
-        })
-        this.publishIntercomState(false)
-        this.ctx.logger.info('intercom talk session closed', {
-          tags: { deviceId: this.id },
-          meta: { sessionId: active.id, lastSequenceNumber: active.lastSequenceNumber },
-        })
+      endTalkSession: async ({ deviceId, sessionId }) => {
+        if (deviceId === this.id) await this.closeRawTalk(sessionId)
       },
     }
     this.ctx.registerNativeCap(intercomCapability, provider)

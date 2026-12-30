@@ -13,17 +13,16 @@ import {
   offerUpstreamConnection,
   type UpstreamAnswer,
 } from '@dominevo/server/system'
-import {
-  type AddonDataPlaneEndpoint,
-  CONNECTION_ID_HEADER,
-  type IScopedLogger,
-  MEDIA_REACH_HEADER,
-} from '@dominevo/types'
-import { authorizeAddonBearer } from '../../auth/addon-route-auth.js'
+import { type AddonDataPlaneEndpoint, type IScopedLogger } from '@dominevo/types'
+import { authorizeAddonBearer, planeTarget } from '../../auth/addon-route-auth.js'
 import type { AuthNetworkPolicy } from '../../auth/auth-network-policy.js'
 import { createRateLimiter, type RateLimiter } from '../../auth/auth-rate-limit.js'
-import type { Principal } from '../../auth/credential-verifier.js'
-import type { Admission, OpenMediaConnections } from '../../auth/open-media-connections.js'
+import { personKeyOf, type Principal } from '../../auth/credential-verifier.js'
+import {
+  type Admission,
+  connectionHeadersOf,
+  type OpenMediaConnections,
+} from '../../auth/open-media-connections.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
 import { type ClientRequest, describeClientNetwork } from '../trpc/client-ip.js'
 import { requestFacts } from '../trpc/trpc.context.js'
@@ -56,6 +55,8 @@ export interface MediaChannelRequest {
   readonly prefix: string
   readonly ticket: string
   readonly offer: string
+  /** The call itself: aborted before it has its answer, nothing it began stays. */
+  readonly signal?: AbortSignal
 }
 
 export interface MediaChannelDoorDeps {
@@ -95,6 +96,11 @@ function refusalOf(answer: Extract<UpstreamAnswer, { ok: false }>): MediaChannel
   return answer.status === 429 ? 'busy' : 'unavailable'
 }
 
+const CALLER_LEFT = 'the caller left'
+
+/** Read through a call: it changes while something is awaited. */
+const hasLeft = (signal: AbortSignal | undefined): boolean => signal?.aborted === true
+
 const isSamePerson = (a: Principal, b: Principal): boolean =>
   a.subjectId === b.subjectId && a.credentialId === b.credentialId
 
@@ -112,13 +118,7 @@ export function createMediaChannelDoor(deps: MediaChannelDoorDeps): MediaChannel
     const auth = await authorizeAddonBearer({
       bearer: 'media-channel',
       verifier: { verify: async () => request.principal, refusalOf: async () => null },
-      target: {
-        addonId: request.addonId,
-        method: 'GET',
-        access,
-        share: endpoint.share ?? [],
-        ...(endpoint.feature !== undefined ? { feature: endpoint.feature } : {}),
-      },
+      target: planeTarget(request.addonId, 'GET', { ...endpoint, access }),
       facts: requestFacts(request.request),
       logger,
     })
@@ -126,7 +126,7 @@ export function createMediaChannelDoor(deps: MediaChannelDoorDeps): MediaChannel
   }
 
   return async (request) => {
-    const { principal, addonId } = request
+    const { principal, addonId, signal } = request
     const refuse = (reason: MediaChannelRefusal, detail: string): MediaChannelAnswer => {
       logger.info('media channel refused', {
         tags: { addonId },
@@ -138,7 +138,7 @@ export function createMediaChannelDoor(deps: MediaChannelDoorDeps): MediaChannel
     if (!isHomeOrMeshCaller(request.request, deps.network)) {
       return refuse('address', 'not known to be at home or on the mesh')
     }
-    if (!limiter.check(principal.subjectId).allowed) return refuse('busy', 'too many offers')
+    if (!limiter.check(personKeyOf(principal)).allowed) return refuse('busy', 'too many offers')
     const match = registry.match(addonId, request.prefix)
     if (match === null || match.endpoint.mediaReach !== true || match.rest !== '/') {
       return refuse('not-offered', 'no plane of many cameras at this path')
@@ -152,11 +152,11 @@ export function createMediaChannelDoor(deps: MediaChannelDoorDeps): MediaChannel
     if (connections === null) return refuse('unavailable', 'no reach is computed here yet')
     const admission = await connections.admit(principal)
     if (!admission.ok) return refuse(ADMISSION_REFUSALS[admission.status], admission.reason)
+    if (hasLeft(signal)) return refuse('unavailable', CALLER_LEFT)
 
     const upstream = offerUpstreamConnection(endpoint, {
       ...callerHeadersOf(null, admission.principal, endpoint.feature),
-      [CONNECTION_ID_HEADER]: admission.connectionId,
-      [MEDIA_REACH_HEADER]: admission.stamp,
+      ...connectionHeadersOf(admission),
     })
     // Followed from before the addon knows it, so a sign-out in between ends it too.
     const drop = connections.follow({
@@ -169,9 +169,17 @@ export function createMediaChannelDoor(deps: MediaChannelDoorDeps): MediaChannel
       upstream.line.destroy()
       return refuse('busy', 'too many media connections')
     }
+    // The plane ends what it sets up when the line goes.
+    const leave = (): void => void upstream.line.destroy()
+    signal?.addEventListener('abort', leave, { once: true })
     const answered = await upstream.send(request.offer)
-    if (answered.ok) return answered
+    // The signal fires after the answer too, when the response is done.
+    signal?.removeEventListener('abort', leave)
+    const left = hasLeft(signal)
+    if (answered.ok && !left) return answered
+    if (left) leave()
     drop()
+    if (left || answered.ok) return refuse('unavailable', CALLER_LEFT)
     return refuse(refusalOf(answered), answered.reason)
   }
 }

@@ -767,20 +767,20 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       // Talk-back (D771): a trusted caller's peer audio → the device speaker,
       // through the intercom cap's push-talk triple (the HomeKit path).
       talkbackIntercom: {
-        startTalkSession: async (deviceId) => {
-          await intercomApi.startTalkSession.mutate({ deviceId })
-        },
+        startTalkSession: async (deviceId) =>
+          (await intercomApi.startTalkSession.mutate({ deviceId })).sessionId,
         pushTalkAudio: (frame) =>
           intercomApi.pushTalkAudio.mutate({
             deviceId: frame.deviceId,
+            sessionId: frame.sessionId,
             audioBase64: frame.audioBase64,
             codec: frame.codec,
             sampleRate: frame.sampleRate,
             channels: frame.channels,
             sequenceNumber: frame.sequenceNumber,
           }),
-        endTalkSession: async (deviceId) => {
-          await intercomApi.endTalkSession.mutate({ deviceId })
+        endTalkSession: async (deviceId, sessionId) => {
+          await intercomApi.endTalkSession.mutate({ deviceId, sessionId })
         },
       },
       talkLease: this.talkLeases,
@@ -1066,6 +1066,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       manager: this.brokerManager,
       settings: () => mediaSocketSettingsOf(this.config),
       recordings,
+      talk: { sessions: () => this.watchTalk, hasIntercom },
     })
 
     // The watch talk plane: half-duplex push-to-talk onto a camera's speaker through the
@@ -1082,7 +1083,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
           const parsed = IntercomStatusSchema.nullable().safeParse(raw)
           if (!parsed.success) {
             this.ctx.logger.warn(
-              'watch talk: the intercom status did not parse — talking unknown',
+              'watch talk: the intercom status did not parse — its codecs are unknown',
               {
                 tags: { deviceId },
                 meta: { issues: parsed.error.issues.length },
@@ -1092,12 +1093,11 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
           }
           return parsed.data
         },
-        startTalkSession: async (deviceId) => {
-          await intercomApi.startTalkSession.mutate({ deviceId })
-        },
+        startTalkSession: async (deviceId) =>
+          (await intercomApi.startTalkSession.mutate({ deviceId })).sessionId,
         pushTalkAudio: (frame) => intercomApi.pushTalkAudio.mutate({ ...frame }),
-        endTalkSession: async (deviceId) => {
-          await intercomApi.endTalkSession.mutate({ deviceId })
+        endTalkSession: async (deviceId, sessionId) => {
+          await intercomApi.endTalkSession.mutate({ deviceId, sessionId })
         },
       },
     })

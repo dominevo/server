@@ -5,7 +5,9 @@
  *
  * Disarm: no `isHomeOrMeshCaller` -> "is refused to"; the ticket read before it -> "is still good"; no
  * `isSamePerson` -> "of somebody else"; no `follow` -> "a camera is taken away", "signs out"; no `drop`
- * -> "is not followed"; the offer header kept from a client -> "only the hub".
+ * -> "is not followed"; the offer header kept from a client -> "only the hub"; the signal not heard ->
+ * "at once"; not read after the admission -> "has left already"; still heard after the answer -> "takes
+ * nothing with it".
  */
 import { IncomingMessage, request, type ServerResponse } from 'node:http'
 import { Socket } from 'node:net'
@@ -169,7 +171,7 @@ async function rig(options: RigOptions = {}) {
       : {}),
   })
   const router = trpcRouter(createSocketTicketProcedures({ tickets, registry, mediaChannel: door }))
-  const as = (id: string, req: IncomingMessage | null = callFrom(HOME)) => {
+  const as = (id: string, req: IncomingMessage | null = callFrom(HOME), signal?: AbortSignal) => {
     const ctx = makeCtx('user', {
       id,
       username: id,
@@ -180,7 +182,7 @@ async function rig(options: RigOptions = {}) {
       interactive: true,
       userDelegated: true,
     })
-    return router.createCaller({ ...ctx, req: req ?? undefined })
+    return router.createCaller({ ...ctx, req: req ?? undefined }, { signal })
   }
   /** A ticket of theirs that was given before the route was what it is now. */
   const earlierTicket = (id: string) =>
@@ -413,6 +415,62 @@ describe('an open channel', () => {
     await r.open('ann')
     r.seen[0]?.res.end()
     await vi.waitFor(() => expect(r.connections.size).toBe(0))
+  })
+})
+
+describe('a caller that leaves while the connection is set up', () => {
+  /** A plane that takes the offer and does not answer yet. */
+  const silent = () => {
+    const lines: { gone: boolean }[] = []
+    const offer: DataPlaneHandler = async (req, res) => {
+      const line = { gone: false }
+      res.once('close', () => {
+        line.gone = true
+      })
+      lines.push(line)
+      for await (const _chunk of req) void _chunk
+    }
+    return { lines, offer }
+  }
+  const call = async (r: Awaited<ReturnType<typeof rig>>, signal: AbortSignal) => {
+    const ticket = await r.ticketOf('ann')
+    return r.as('ann', undefined, signal).openMediaChannel({ ...ROUTE, ticket, offer: OFFER })
+  }
+
+  it('ends the set-up at the plane at once, and gives its place back', async () => {
+    const { lines, offer } = silent()
+    const r = await rig({ offer })
+    const caller = new AbortController()
+    const opening = call(r, caller.signal)
+    const refused = expect(opening).rejects.toMatchObject(
+      refusal('SERVICE_UNAVAILABLE', 'unavailable'),
+    )
+    await vi.waitFor(() => expect(lines).toEqual([{ gone: false }]))
+    expect(r.connections.size).toBe(1)
+    caller.abort()
+    await vi.waitFor(() => expect(lines).toEqual([{ gone: true }]))
+    await refused
+    expect(r.connections.size).toBe(0)
+  })
+
+  it('asks the plane nothing when it has left already', async () => {
+    const { lines, offer } = silent()
+    const r = await rig({ offer })
+    await expect(call(r, AbortSignal.abort())).rejects.toMatchObject(
+      refusal('SERVICE_UNAVAILABLE', 'unavailable'),
+    )
+    expect(lines).toEqual([])
+    expect(r.connections.size).toBe(0)
+  })
+
+  it('a call that is over once it has its answer takes nothing with it', async () => {
+    const r = await rig()
+    const caller = new AbortController()
+    expect(await call(r, caller.signal)).toEqual({ answer: ANSWER })
+    caller.abort()
+    await new Promise((done) => setTimeout(done, 50))
+    expect(r.seen).toMatchObject([{ gone: false }])
+    expect(r.connections.size).toBe(1)
   })
 })
 

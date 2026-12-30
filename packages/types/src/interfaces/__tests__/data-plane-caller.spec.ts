@@ -73,6 +73,7 @@ describe('isHubOwnedRequestHeader', () => {
       'X-Dominevo-User-Id',
       'x-dominevo-user-admin',
       'x-dominevo-user-session',
+      'X-Dominevo-User-Credential',
       'x-dominevo-device-binding',
       'x-dominevo-share-kind',
       'x-dominevo-share-devices',

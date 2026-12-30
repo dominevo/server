@@ -7,7 +7,10 @@
 import type { DeviceConsumer } from '@dominevo/types'
 import type { TalkLeases } from './talk-lease.js'
 
-export function talkLeaseConsumers(leases: TalkLeases, deviceId: number): readonly DeviceConsumer[] {
+export function talkLeaseConsumers(
+  leases: TalkLeases,
+  deviceId: number,
+): readonly DeviceConsumer[] {
   const held = leases.describe(deviceId)
   if (held === null) return []
   return [

@@ -12,6 +12,7 @@
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { type AuthTarget, authorize } from '@dominevo/server/system'
 import type {
+  AddonDataPlaneEndpoint,
   CredentialRefusalReason,
   CredentialScope,
   DataPlaneDeviceGate,
@@ -91,6 +92,25 @@ export function guardPublicPlane(input: {
 
 /** What an addon's route or data plane declares: the `addon-route` target without its kind. */
 export type AddonRouteTarget = Omit<Extract<AuthTarget, { kind: 'addon-route' }>, 'kind'>
+
+/** What a data plane declares, as the matcher reads it. Every door of a plane asks with this. */
+export function planeTarget(
+  addonId: string,
+  method: string,
+  endpoint: AddonDataPlaneEndpoint & { readonly access: AddonRouteTarget['access'] },
+): AddonRouteTarget {
+  const { access, share, feature, deviceExtension, mediaReach, deviceGate } = endpoint
+  return {
+    addonId,
+    method,
+    access,
+    share: share ?? [],
+    ...(feature !== undefined ? { feature } : {}),
+    ...(deviceExtension === true ? { deviceExtension: true } : {}),
+    // The two planes of a live view in the media protocol: its connection, and its talk session.
+    ...(mediaReach === true || deviceGate === 'talk' ? { liveView: true } : {}),
+  }
+}
 
 export type AddonRouteAuthLogger = Pick<IScopedLogger, 'warn'>
 

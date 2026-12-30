@@ -124,6 +124,16 @@ const GRID_VIEW_DEVICE_METHODS: ReadonlySet<string> = new Set([
   'webrtcSession.closeSession',
 ])
 
+/**
+ * What a live-view token may call beyond its grant, and no share link may: the way to a connection of
+ * the media plane (planning#1368). The hub refuses every other route to it there, and the plane judges
+ * what is asked on the connection by camera.
+ */
+export const LIVE_VIEW_TOKEN_METHODS: ReadonlySet<string> = new Set([
+  'auth.mintSocketTicket',
+  'auth.openMediaChannel',
+])
+
 /** Pull `deviceId` off a raw tRPC input without casting. */
 function extractDeviceId(input: unknown): number | null {
   if (input === null || typeof input !== 'object') return null

@@ -7,7 +7,7 @@
  * or the lib's Baichuan socket. The audio-codec cap is stubbed to
  * return synthetic PCM chunks on every push.
  */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type IntercomAudioCodecApi,
   IntercomOrchestrator,
@@ -134,6 +134,8 @@ const fakeLogger = {
   withTags: () => fakeLogger,
 }
 
+const talker = (held = true) => ({ heard: vi.fn(), held: () => held, closed: vi.fn() })
+
 describe('IntercomOrchestrator', () => {
   let peerHandle: FakePeerHandle
   let codec: FakeAudioCodec
@@ -155,7 +157,7 @@ describe('IntercomOrchestrator', () => {
   })
 
   it('start() opens talk session, audio-codec, peer in order; returns SDP', async () => {
-    const result = await orchestrator.start()
+    const result = await orchestrator.start(talker())
     expect(result.sessionId).toMatch(/^intercom-/)
     expect(result.sdpOffer).toContain('v=0')
     expect(peerHandle.offered).toBe(true)
@@ -163,7 +165,7 @@ describe('IntercomOrchestrator', () => {
   })
 
   it('pushes Opus frames into audio-codec and feeds PCM to talk session', async () => {
-    await orchestrator.start()
+    await orchestrator.start(talker())
     // Seed the codec's PCM queue so each `pullPcm` returns a chunk.
     codec.pcmQueue.push(new Uint8Array([1, 2, 3, 4]))
 
@@ -183,14 +185,14 @@ describe('IntercomOrchestrator', () => {
   })
 
   it('handleAnswer routes SDP to the active peer; mismatched id throws', async () => {
-    const { sessionId } = await orchestrator.start()
+    const { sessionId } = await orchestrator.start(talker())
     await orchestrator.handleAnswer(sessionId, 'v=0\nm=audio 1 SAVPF 111\n')
     expect(peerHandle.answers).toEqual(['v=0\nm=audio 1 SAVPF 111\n'])
     await expect(orchestrator.handleAnswer('bogus-id', '...')).rejects.toThrow(/unknown or closed/)
   })
 
   it('stop() tears down peer + codec + talk session in reverse order', async () => {
-    const { sessionId } = await orchestrator.start()
+    const { sessionId } = await orchestrator.start(talker())
     await orchestrator.stop(sessionId)
     expect(peerHandle.closed).toBe(true)
     expect(codec.closes).toEqual([{ sessionId: 'codec-1' }])
@@ -200,53 +202,27 @@ describe('IntercomOrchestrator', () => {
 
   it('stop() is idempotent for unknown / already-closed sessions', async () => {
     await orchestrator.stop('never-opened')
-    const { sessionId } = await orchestrator.start()
+    const { sessionId } = await orchestrator.start(talker())
     await orchestrator.stop(sessionId)
     await orchestrator.stop(sessionId) // second stop — no throw
     expect(peerHandle.closed).toBe(true)
   })
 
-  it('starting twice closes the previous session before opening a new one', async () => {
-    const first = await orchestrator.start()
-    const peer1 = peerHandle
-    // New peer for the new session — orchestrator's factory is called
-    // again so we swap the fake.
-    peerHandle = makeFakePeer()
-    orchestrator = new IntercomOrchestrator({
-      deviceTag: 'camera-42',
-      channel: 0,
-      api: baichuan.api as never,
-      logger: fakeLogger as never,
-      audioCodec: codec,
-      peerFactory: () => peerHandle.peer,
-    })
-    const second = await orchestrator.start()
-    expect(second.sessionId).not.toBe(first.sessionId)
-    // First peer was closed by the orchestrator's prior `stop`
-    // (it actually wasn't — first session was on a different
-    // orchestrator instance; the per-instance close-on-restart
-    // behaviour is exercised in the next test).
-    void peer1
+  it('tells the talker each frame, and its end once, whatever ended it', async () => {
+    const who = talker()
+    const { sessionId } = await orchestrator.start(who)
+    peerHandle.emitOpus(Buffer.from([1, 2, 3, 4]), 0)
+    expect(who.heard).toHaveBeenCalledTimes(1)
+    await orchestrator.stopNow()
+    await orchestrator.stop(sessionId)
+    expect(who.closed).toHaveBeenCalledTimes(1)
+    expect(orchestrator.isOpen).toBe(false)
   })
 
-  it('start() while a previous session is active stops the previous one first', async () => {
-    const first = await orchestrator.start()
-    expect(orchestrator.isOpen).toBe(true)
-    const peer1 = peerHandle
-    // Inject a fresh fake peer for the second session.
-    const peer2Handle = makeFakePeer()
-    // Re-bind the factory to return a different peer this time.
-    const optsAny = (
-      orchestrator as unknown as {
-        opts: { peerFactory: () => IntercomWebrtcPeer }
-      }
-    ).opts
-    optsAny.peerFactory = () => peer2Handle.peer
-    const second = await orchestrator.start()
-    expect(second.sessionId).not.toBe(first.sessionId)
-    expect(peer1.closed).toBe(true)
-    expect(peer2Handle.offered).toBe(true)
-    expect(orchestrator.isOpen).toBe(true)
+  it('a start that took too long does not go on at the camera', async () => {
+    await expect(orchestrator.start(talker(false))).rejects.toThrow('already talking')
+    expect(baichuan.fakeSession.stopped).toBe(true)
+    expect(orchestrator.isOpen).toBe(false)
   })
 })
 
@@ -313,7 +289,7 @@ describe('IntercomOrchestrator close-reason diagnostics', () => {
   it('defaults to reason=client-stop when the cap router calls stop()', async () => {
     const { logger, entries } = makeRecordingLogger()
     const { orchestrator } = build(logger)
-    const { sessionId } = await orchestrator.start()
+    const { sessionId } = await orchestrator.start(talker())
     await orchestrator.stop(sessionId)
     const closed = entries.find((e) => e.message === 'intercom session closed')
     expect(closed?.meta.reason).toBe('client-stop')
@@ -322,17 +298,11 @@ describe('IntercomOrchestrator close-reason diagnostics', () => {
     expect(closed?.meta.framesPushed).toBe(0)
   })
 
-  it('records reason=superseded-by-new-start when start() supersedes a live session', async () => {
+  it('records reason=superseded-by-new-start when a talker nobody hears is replaced', async () => {
     const { logger, entries } = makeRecordingLogger()
-    const { orchestrator, peerHandle } = build(logger)
-    await orchestrator.start()
-    // Re-bind the factory so the second start gets a fresh peer.
-    const peer2 = makeFakePeer()
-    void peerHandle
-    ;(
-      orchestrator as unknown as { opts: { peerFactory: () => IntercomWebrtcPeer } }
-    ).opts.peerFactory = () => peer2.peer
-    await orchestrator.start()
+    const { orchestrator } = build(logger)
+    await orchestrator.start(talker())
+    await orchestrator.stopNow()
     const closed = entries.find((e) => e.message === 'intercom session closed')
     expect(closed?.meta.reason).toBe('superseded-by-new-start')
   })
@@ -340,7 +310,7 @@ describe('IntercomOrchestrator close-reason diagnostics', () => {
   it('records answerApplied=true once the SDP answer is accepted', async () => {
     const { logger, entries } = makeRecordingLogger()
     const { orchestrator } = build(logger)
-    const { sessionId } = await orchestrator.start()
+    const { sessionId } = await orchestrator.start(talker())
     await orchestrator.handleAnswer(sessionId, 'v=0\nm=audio 1 SAVPF 111\n')
     await orchestrator.stop(sessionId)
     const closed = entries.find((e) => e.message === 'intercom session closed')

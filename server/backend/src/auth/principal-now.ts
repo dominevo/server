@@ -37,6 +37,7 @@ export interface PrincipalNowDeps {
   /** Why a login session is refused now (`createSessionTokenCheck`), `null` when it is live. */
   readonly sessionRefusal: (principal: Principal, sessionId: string) => string | null
   readonly lookup: DeviceScopeLookup
+  readonly now?: () => number
 }
 
 const SIGNED_OUT: PrincipalNow = { kind: 'gone', reason: 'signed-out' }
@@ -55,6 +56,7 @@ function sessionNow(refusal: string | null): PrincipalNow | null {
 
 /** One reading of the user directory, asked about any number of principals; `null` = unreadable. */
 export function createPrincipalNow(deps: PrincipalNowDeps): () => Promise<PrincipalJudge | null> {
+  const now = deps.now ?? Date.now
   const tokenNow = async (principal: Principal, user: DirectoryPerson): Promise<PrincipalNow> => {
     const rows = deps.tokenRows()
     if (rows === null) return UNREADABLE
@@ -80,12 +82,24 @@ export function createPrincipalNow(deps: PrincipalNowDeps): () => Promise<Princi
     }
   }
 
+  /** No row stands behind a live-view token: its clock and its person decide, as when it is verified. */
+  const liveViewNow = (principal: Principal, user: DirectoryPerson): PrincipalNow => {
+    const { liveViewExpiresAt, scopes } = principal
+    if (liveViewExpiresAt === undefined || liveViewExpiresAt * 1000 <= now()) return EXPIRED
+    if (user.isAdmin) return { kind: 'holds', principal }
+    return {
+      kind: 'holds',
+      principal: { ...principal, scopes: intersectScopes(scopes, user.scopes, deps.lookup) },
+    }
+  }
+
   const judge = async (
     principal: Principal,
     users: readonly DirectoryPerson[],
   ): Promise<PrincipalNow> => {
     const user = users.find((u) => u.id === principal.subjectId)
     if (user === undefined || user.disabled === true) return SIGNED_OUT
+    if (principal.liveViewTokenId !== undefined) return liveViewNow(principal, user)
     if (principal.auditTag === 'token') return tokenNow(principal, user)
     // An account link is not judged here, so it never holds.
     if (isAccountLink(principal)) return SIGNED_OUT

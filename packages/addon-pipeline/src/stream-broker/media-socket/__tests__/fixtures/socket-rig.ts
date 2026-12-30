@@ -5,6 +5,8 @@ import {
   CALLER_USER_ID_HEADER,
   CALLER_USERNAME_HEADER,
   CONNECTION_ID_HEADER,
+  CALLER_CREDENTIAL_HEADER,
+  CONNECTION_PLACE_HEADER,
   encodeMediaReach,
   MEDIA_REACH_HEADER,
   MEDIA_SUBPROTOCOL,
@@ -34,6 +36,7 @@ import {
   SyntheticCamera,
 } from '../../../media-session/__tests__/fixtures/synthetic-camera.js'
 import type { MediaCarrierKind } from '../../../media-session/index.js'
+import type { TalkForStreams } from '../../../talk/talk-desk.js'
 import { WEBRTC_FALLBACK_PROFILE } from '../../../webrtc/webrtc-fallback-profile.js'
 import { MEDIA_SOCKET_DEFAULTS, type MediaSocketSettings } from '../../limits.js'
 import type { MediaLiveSources } from '../../live-sources.js'
@@ -48,10 +51,13 @@ export const reachOf = (...ids: readonly number[]): MediaReach => ({
   live: new Set(ids),
   recordings: new Set(ids),
   clips: new Set(ids),
+  talk: new Set(ids),
 })
 
 export interface DialOptions {
   readonly user?: string
+  /** Which login of theirs, as the hub writes it. */
+  readonly login?: string
   readonly reach?: MediaReach
   /** Overrides, or with `undefined` leaves out, what the hub writes. */
   readonly headers?: Readonly<Record<string, string | undefined>>
@@ -60,6 +66,8 @@ export interface DialOptions {
   /** Of a data channel: how the client makes it, and what it sends in place of its offer. */
   readonly channel?: ChannelOptions
   readonly offer?: string
+  /** The hub hangs up while the offer has no answer yet. */
+  readonly signal?: AbortSignal
 }
 
 export interface Refused {
@@ -195,6 +203,7 @@ export class SocketRig {
   settings: MediaSocketSettings = { ...MEDIA_SOCKET_DEFAULTS, enabled: true }
   counts: (() => ViewerCounts) | null = null
   addresses: () => readonly string[] = ownAddresses
+  werift = realWerift
   shape: CameraShape = LOW
   /** What every stream of the camera was measured to take. */
   rungKbps: number | null = null
@@ -209,6 +218,7 @@ export class SocketRig {
   constructor(
     readonly carrier: MediaCarrierKind = 'web-socket',
     readonly recordings?: MediaRecordings,
+    readonly talk?: TalkForStreams,
   ) {
     this.sources = {
       slots: vi.fn<MediaLiveSources['slots']>(async (deviceId) => [
@@ -258,7 +268,8 @@ export class SocketRig {
       },
       settings: () => this.settings,
       ...(this.recordings === undefined ? {} : { recordings: this.recordings }),
-      channel: { werift: realWerift, addresses: () => this.addresses() },
+      ...(this.talk === undefined ? {} : { talk: this.talk }),
+      channel: { werift: () => this.werift(), addresses: () => this.addresses() },
     })
     this.server.on('request', (req, res) => {
       if (req.method === 'POST') void this.plane?.mediaReach?.offer?.(req, res)
@@ -284,8 +295,10 @@ export class SocketRig {
     const written: Readonly<Record<string, string | undefined>> = {
       [CALLER_USER_ID_HEADER]: user,
       [CALLER_USERNAME_HEADER]: user,
+      [CALLER_CREDENTIAL_HEADER]: options.login ?? `login-of-${user}`,
       [CALLER_IS_ADMIN_HEADER]: '0',
       [CONNECTION_ID_HEADER]: connectionId,
+      [CONNECTION_PLACE_HEADER]: 'app',
       [MEDIA_REACH_HEADER]: encodeMediaReach(options.reach ?? reachOf(101, 102)) ?? '',
       ...options.headers,
     }
@@ -349,7 +362,9 @@ export class SocketRig {
     const headers = this.stamp(options, connectionId)
     return new Promise((done, failed) => {
       const line = { ended: false, hangUp: () => void req.destroy() }
-      const req = request({ port: this.port, method: 'POST', headers }, (res) => {
+      const { signal } = options
+      const asked = { port: this.port, method: 'POST', headers, signal }
+      const req = request(asked, (res) => {
         const status = res.statusCode ?? 0
         let body = ''
         const settle = (): void => {

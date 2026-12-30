@@ -1,5 +1,6 @@
 import type { IncomingMessage } from 'node:http'
 import {
+  CALLER_CREDENTIAL_HEADER,
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_FEATURE_HEADER,
   CALLER_IS_ADMIN_HEADER,
@@ -104,4 +105,13 @@ export function dataPlaneCallerOf(req: Pick<IncomingMessage, 'headers'>): DataPl
     feature: decoded(headers[CALLER_FEATURE_HEADER]) ?? null,
     ticket: decoded(headers[CALLER_TICKET_HEADER]) ?? null,
   }
+}
+
+/**
+ * The hub's key of the credential behind this request ({@link CALLER_CREDENTIAL_HEADER}); `null` when
+ * the hub named nobody, or cannot tell this credential from another of the same person. Compare it, never log it.
+ */
+export function callerCredentialKeyOf(req: Pick<IncomingMessage, 'headers'>): string | null {
+  const key = req.headers[CALLER_CREDENTIAL_HEADER]
+  return typeof key === 'string' && key !== '' ? key : null
 }

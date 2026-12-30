@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Live video over one connection (off by default) can talk through a camera, also from the live view inside a notification; one person talks at a time
+
+### Changed
+
+- Two-way audio over WebRTC and from a watch waits while somebody else talks through the same camera
+- Talking to a camera: a second login of the same person gets busy, and a talk that is over answers session-gone instead of opening a new one
+
+### Fixed
+
+- Whether a camera's speaker is free is answered by the camera's integration when a talk starts
+- Talking over WebRTC starts over by itself when the camera no longer takes the voice
+- A watch that talks to a camera which no longer takes the voice is told that the talk is over
+- A camera that cannot play the sound of a talker is asked again ever more rarely, up to once a minute, and the log says it once
+
 ## [0.1.48] - 2026-12-30
 
 ### Changed

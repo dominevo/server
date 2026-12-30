@@ -44,6 +44,7 @@ import {
   userDirectoryEpoch,
 } from '@dominevo/server/system'
 import { readCredentialIdentity } from '../api/trpc/trpc-error-principal.js'
+import { rowlessCredentialId } from './credential-key.js'
 import { personSessionScopes } from './person-session-scopes.js'
 import { intersectScopes } from './scope-escalation.js'
 
@@ -102,7 +103,16 @@ export interface Principal {
    * ladder's session calls to the media sessions this view opened; no row backs it.
    */
   readonly liveViewTokenId?: string
+  /** When that token expires, in epoch seconds: a connection it opened ends then. */
+  readonly liveViewExpiresAt?: number
 }
+
+/**
+ * Whom a count of tries or tickets is kept for: a person over all their credentials, and once more over
+ * all their live views from notifications, so neither of the two uses up what the other needs.
+ */
+export const personKeyOf = (principal: Principal): string =>
+  `${principal.liveViewTokenId === undefined ? 'app' : 'live-view'}|${principal.subjectId}`
 
 /** What a device credential's owner holds right now: an admin, or the scopes the user row has. */
 export interface LiveViewOwner {
@@ -507,6 +517,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       interactive: false,
       userDelegated: false,
       liveViewTokenId: claims.jti,
+      liveViewExpiresAt: claims.exp,
     }
   }
 
@@ -594,7 +605,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
         username,
         scopes: readableScopes(payload.scopes ?? [], userId),
         isAdmin: false,
-        credentialId: identity.sessionId ?? `oauth:${userId}`,
+        credentialId: identity.sessionId ?? rowlessCredentialId('oauth', userId),
         auditTag: 'integration',
         interactive: false,
         userDelegated: true,
@@ -610,7 +621,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       // The session is keyed by the user id; the claim's name is only a snapshot from sign-in.
       username:
         subject?.exists === true && subject.username !== undefined ? subject.username : username,
-      credentialId: sessionId ?? `session:${userId}`,
+      credentialId: sessionId ?? rowlessCredentialId('session', userId),
       auditTag: 'session' as const,
       interactive: true,
       userDelegated: true,

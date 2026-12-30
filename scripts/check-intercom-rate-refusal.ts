@@ -71,13 +71,21 @@ function read(rel: string): string {
 }
 
 /** Brace-matched body of a named property of the `intercom` cap provider. */
-function capMethodBody(source: string, method: string, rel: string): string {
-  const start = source.indexOf(`${method}: async (`)
+function capMethodBody(
+  source: string,
+  method: string,
+  rel: string,
+  opening = `${method}: async (`,
+): string {
+  const start = source.indexOf(opening)
   if (start === -1) {
     errors.push(`${rel}: no \`${method}\` on the intercom provider`)
     return ''
   }
-  const open = source.indexOf('{', source.indexOf('=>', start))
+  const open = source.indexOf(
+    '{',
+    source.indexOf(opening.startsWith('private') ? ')' : '=>', start),
+  )
   let depth = 0
   for (let i = open; i < source.length; i += 1) {
     if (source[i] === '{') depth += 1
@@ -112,9 +120,16 @@ for (const provider of PROVIDERS) {
     )
   }
 
-  // 3 — and it dies with the talk session.
+  // 3 — and it dies with the talk session: `closeRawTalk` is its one end, also for a replaced talker.
   const end = capMethodBody(camera, 'endTalkSession', provider.camera)
-  if (end !== '' && !end.includes('pcmTranscode.close()')) {
+  const close = capMethodBody(
+    camera,
+    'closeRawTalk',
+    provider.camera,
+    'private async closeRawTalk(',
+  )
+  const ends = end.includes('this.closeRawTalk(sessionId)')
+  if (end !== '' && close !== '' && !(ends && close.includes('pcmTranscode.close()'))) {
     errors.push(
       `${provider.camera}: \`endTalkSession\` does not close the PCM transcoder — ` +
         'its `audio-codec` session outlives the talk session that owns it.',

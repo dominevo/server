@@ -6,7 +6,8 @@
  * Disarm: the client's text given to the stack -> "names none" with `end-of-candidates`; `stunServer`
  * left alone, or all addresses of the host -> "only its own addresses"; no `isBusy` -> "set-ups"; no
  * `guardPeer` -> "another certificate"; no open timer -> "not open in time"; no `isOurs` -> "is
- * not taken"; no `holdsTooMuch` -> "leaves parts"; no `res.once('close')` -> "the hub hangs up".
+ * not taken"; no `holdsTooMuch` -> "leaves parts"; no `res.once('close')` -> "the hub hangs up";
+ * the place kept until the stack answers -> "before there is an answer".
  */
 import { MEDIA_CHANNEL_OPEN_MAX_MS } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -197,6 +198,21 @@ describe('the end', () => {
     posted.line.hangUp()
     await vi.waitFor(() => expect(notOpened()).toBe('closed by the hub'))
     await rig.dial()
+  })
+
+  it('the hub hangs up before there is an answer: the place is free at once', async () => {
+    rig.settings = { ...rig.settings, connectionsPerHub: 1 }
+    const stack = rig.werift
+    const loading = vi.fn(() => new Promise<never>(() => {}))
+    rig.werift = loading
+    const hub = new AbortController()
+    const offer = await new ChannelCaller().offer()
+    const lost = expect(rig.post({ signal: hub.signal }, offer)).rejects.toThrow('aborted')
+    await vi.waitFor(() => expect(loading).toHaveBeenCalled())
+    hub.abort()
+    await lost
+    rig.werift = stack
+    await vi.waitFor(() => rig.dial())
   })
 
   it('the client is over: the hub is told', async () => {

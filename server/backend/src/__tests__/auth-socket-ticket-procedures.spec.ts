@@ -21,11 +21,16 @@ const TERMINAL: AddonDataPlaneEndpoint = {
   baseUrl: 'http://127.0.0.1:1',
   secret: 's',
 }
+/** A plane for a phone's own credential, which it decides on by the device. */
+const WALKIE: AddonDataPlaneEndpoint = {
+  ...{ prefix: 'walkie', access: 'viewer', deviceExtension: true, websocket: true },
+  ...{ baseUrl: 'http://127.0.0.1:1', secret: 's' },
+}
 const PLAIN: AddonDataPlaneEndpoint = { ...TERMINAL, prefix: 'files', websocket: undefined }
 
 function rig() {
   const tickets = createSocketTicketStore(() => 1000)
-  const endpoints = [TERMINAL, PLAIN]
+  const endpoints = [TERMINAL, WALKIE, PLAIN]
   const registry = {
     match: (addonId: string, subPath: string) => {
       if (addonId !== 'net-tools') return null
@@ -36,7 +41,14 @@ function rig() {
   const router = trpcRouter(createSocketTicketProcedures({ tickets, registry }))
   const as = (role: 'admin' | 'user') =>
     router.createCaller(makeCtx(role, { credentialId: 'c-1', auditTag: 'session' }))
-  return { tickets, as }
+  const phone = () =>
+    router.createCaller(
+      makeCtx('user', {
+        ...{ credentialId: 'row-1', auditTag: 'token', interactive: false, deviceBinding: 31 },
+        scopes: [{ type: 'device-extension' }],
+      }),
+    )
+  return { tickets, as, phone }
 }
 
 describe('auth.mintSocketTicket', () => {
@@ -56,6 +68,21 @@ describe('auth.mintSocketTicket', () => {
     const { as } = rig()
     await expect(
       as('user').mintSocketTicket({ addonId: 'net-tools', prefix: 'terminal' }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  it('the ticket of a device credential says which device it is of', async () => {
+    const { tickets, phone } = rig()
+    const route = { addonId: 'net-tools', prefix: 'walkie' }
+    const { ticket } = await phone().mintSocketTicket(route)
+    const redeemed = tickets.redeem(ticket, route)
+    expect(redeemed.ok && redeemed.principal.deviceBinding).toBe(31)
+  })
+
+  it('refuses a device credential at the mint where the plane does not serve one', async () => {
+    const { phone } = rig()
+    await expect(
+      phone().mintSocketTicket({ addonId: 'net-tools', prefix: 'terminal' }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' })
   })
 

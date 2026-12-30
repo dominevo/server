@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A camera's speaker has one talker at a time, whichever way the voice comes in
+- TALK_REFUSED_IN_A_ROW_MAX: how many voice frames in a row a camera refuses before a talker starts over
+- TalkRetry: one rule for when a talker asks a camera for its speaker again
+
+### Changed
+
+- A talk session belongs to the login that opened it: the hub names the login on every request and connection, and callerCredentialKeyOf reads it
+- A speaker that is taken is an error with the code intercom.speaker-busy, which isSpeakerBusy also recognises across processes and nodes
+
 ## [0.1.184] - 2026-12-30
 
 ### Changed

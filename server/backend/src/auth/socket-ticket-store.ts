@@ -12,7 +12,7 @@
  * first if it is still full. No timers. The value is a credential: never log it.
  */
 import { randomBytes } from 'node:crypto'
-import type { Principal } from './credential-verifier.js'
+import { personKeyOf, type Principal } from './credential-verifier.js'
 
 export const SOCKET_TICKET_TTL_MS = 30_000
 export const SOCKET_TICKET_MAX_ENTRIES = 1_000
@@ -62,16 +62,20 @@ export function createSocketTicketStore(now: () => number = Date.now): SocketTic
     }
   }
 
-  const makeRoomFor = (subjectId: string): void => {
-    const own = [...entries].filter(([, entry]) => entry.principal.subjectId === subjectId)
-    for (const [key] of own.slice(0, Math.max(0, own.length - SOCKET_TICKET_MAX_PER_PRINCIPAL + 1)))
-      entries.delete(key)
+  const makeRoomFor = (principal: Principal): void => {
+    const key = personKeyOf(principal)
+    const own = [...entries].filter(([, entry]) => personKeyOf(entry.principal) === key)
+    for (const [ticket] of own.slice(
+      0,
+      Math.max(0, own.length - SOCKET_TICKET_MAX_PER_PRINCIPAL + 1),
+    ))
+      entries.delete(ticket)
   }
 
   return {
     mint(principal, route) {
       evict()
-      makeRoomFor(principal.subjectId)
+      makeRoomFor(principal)
       const ticket = randomBytes(32).toString('base64url')
       const expiresAt = now() + SOCKET_TICKET_TTL_MS
       entries.set(ticket, {

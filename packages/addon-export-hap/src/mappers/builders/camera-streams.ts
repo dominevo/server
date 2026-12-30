@@ -105,6 +105,7 @@ import {
   software,
 } from './stream-hwaccel.js'
 import { withDeadline } from './deadline.js'
+import { UpstreamTalk } from './upstream-talk.js'
 import { decoderInfoSourceFromContext, probeDecoderHwaccel } from './stream-hwaccel-probe.js'
 import {
   applyReceiveBuffer,
@@ -406,13 +407,8 @@ interface SessionState {
    * since iOS Home shares one master key per direction.
    */
   upstreamAudioSrtp: SrtpSession | null
-  /** Set once `intercom.startTalkSession` resolves. Null when the
-   *  device doesn't expose the `intercom` cap (downstream-only audio). */
-  intercomTalkSessionId: string | null
-  /** Monotonic counter shipped with every `pushTalkAudio` so the
-   *  provider can reject out-of-order frames. Bumped per Opus frame
-   *  forwarded. */
-  intercomPcmSequence: number
+  /** The camera-side talk session the microphone frames go to; `null` until the first of them. */
+  upstreamTalk: UpstreamTalk | null
   upstreamRtpPacketsReceived: number
   upstreamRtpPacketsDecrypted: number
   upstreamRtpDecryptFailures: number
@@ -639,7 +635,7 @@ export function buildCameraStreamingDelegate(
         // Last look before the sockets close — see the controller-stop path.
         sampleLoopbackDrops(session)
         if (!hadFfmpeg) logSessionSummary(session, log, 'accessory-dispose-no-ffmpeg')
-        await closeIntercomTalkSession(session, bctx).catch(() => undefined)
+        await session.upstreamTalk?.close()
         closeSocket(session.videoUdp)
         closeSocket(session.audioUdp)
         closeSocket(session.videoLoopUdp)
@@ -869,8 +865,7 @@ async function prepareStream(
     ffmpeg: null,
     lastStartParams: null,
     upstreamAudioSrtp,
-    intercomTalkSessionId: null,
-    intercomPcmSequence: 0,
+    upstreamTalk: null,
     upstreamRtpPacketsReceived: 0,
     upstreamRtpPacketsDecrypted: 0,
     upstreamRtpDecryptFailures: 0,
@@ -1738,7 +1733,7 @@ async function handleStreamRequest(
     // `start`, or `start` threw) would otherwise produce NO closing line at
     // all, which is the exact "silence reads as never happened" shape.
     if (!hadFfmpeg) logSessionSummary(session, log, 'controller-stop-no-ffmpeg')
-    await closeIntercomTalkSession(session, bctx).catch(() => undefined)
+    await session.upstreamTalk?.close()
     closeSocket(session.videoUdp)
     closeSocket(session.audioUdp)
     closeSocket(session.videoLoopUdp)
@@ -2493,12 +2488,8 @@ function toKnownProfile(profileId: string): 'high' | 'mid' | 'low' | null {
  *     HAP-negotiated audio PT (iOS multiplexes RTCP + keepalives on the
  *     same UDP socket, and pre-`start` traffic would prematurely open
  *     the camera-side talk channel).
- *  3. Lazy-init the `intercom.startTalkSession` on first packet, with
- *     a sync sentinel BEFORE the first await — the listener fires
- *     ~50×/s and concurrent invocations would otherwise each spawn a
- *     parallel camera-side PUT.
- *  4. Forward the raw Opus payload to the camera via
- *     `intercom.pushTalkAudio({ codec: 'opus', sampleRate, ... })`. We
+ *  3. Hand the raw Opus payload to `UpstreamTalk`, which opens the
+ *     camera-side talk session with the first frame and keeps it. We
  *     do NOT decode here — the provider owns decode + resample +
  *     camera-side encode and knows its native rate; the entrypoint
  *     stays codec-agnostic.
@@ -2597,82 +2588,17 @@ async function handleIncomingAudioRtp(
     return
   }
 
-  // Lazy-init intercom talk session. We open it BEFORE the first frame
-  // is forwarded so the camera-side handshake (Reolink: dedicated
-  // Baichuan talk channel; Hikvision: ISAPI sticky PUT) is complete by
-  // the time we start feeding audio. Failure here is non-fatal — we
-  // log + drop until `endTalkSession` clears the state so the operator
-  // can retry by stopping/starting in iOS Home.
-  //
-  // CRITICAL: the UDP listener feeding this function fires ~50×/s
-  // (one Opus frame per 20 ms). We MUST set a sentinel BEFORE the
-  // first await yields the event loop, otherwise every concurrently
-  // arriving packet enters this branch with `intercomTalkSessionId
-  // === null` and spawns its own parallel talk session — each opens
-  // its own camera-side PUT, all of which the camera tears down
-  // simultaneously when the first one goes idle, producing a cascade
-  // of "audioData PUT closed by camera" log entries.
-  if (session.intercomTalkSessionId === null) {
-    session.intercomTalkSessionId = ''
-    const opened = await openIntercomTalkSession(bctx).catch((err: unknown) => {
-      log.warn('export-hap: intercom.startTalkSession failed', {
-        meta: { error: errMsg(err) },
-      })
-      return null
-    })
-    if (opened) {
-      session.intercomTalkSessionId = opened.sessionId
-      log.info('export-hap: intercom talk session opened', {
-        meta: { sessionId: opened.sessionId },
-      })
-    }
-    // On failure leave the `''` sentinel in place; the next frame
-    // will see it as falsy and skip pushTalkAudio. A pushTalkAudio
-    // failure later clears it back to `null` to retry, and
-    // `handleStreamRequest('stop')` resets via closeIntercomTalkSession.
-  }
-
-  // Ship the Opus frame straight to the provider — it owns the decode
-  // + resample + camera-encode chain. We do NOT decode here; doing
-  // so would require us to know the camera-native rate (Hikvision
-  // 8 kHz, Reolink 16 kHz, …) which is a provider concern by
-  // design. The HAP audio leg is Opus on the wire; `sampleRate` is
-  // the encoder clock iOS negotiated (8/16/24 kHz; transmitted via
+  // The HAP audio leg is Opus on the wire; `sampleRate` is the encoder
+  // clock iOS negotiated (8/16/24 kHz; transmitted via
   // `request.audio.sample_rate * 1000`).
-  if (!session.intercomTalkSessionId) {
-    // The `''` sentinel: the talk session failed to open. Every mic frame the
-    // operator speaks is discarded here, and the only prior evidence was a
-    // single warn at open time.
-    drop(session, 'upstream-no-talk-session')
-    return
-  }
   const opusSampleRateHz = (session.lastStartParams?.audioSampleRateEnum ?? 16) * 1000
-  session.intercomPcmSequence += 1
+  session.upstreamTalk ??= new UpstreamTalk({
+    intercom: () => bctx.proxy.intercom,
+    logger: log,
+    dropped: (reason) => drop(session, reason),
+  })
+  if (!(await session.upstreamTalk.push(payload, opusSampleRateHz))) return
   session.upstreamPcmFramesDecoded += 1
-  try {
-    await bctx.proxy.intercom?.pushTalkAudio({
-      audioBase64: payload.toString('base64'),
-      codec: 'opus',
-      sampleRate: opusSampleRateHz,
-      channels: 1,
-      sequenceNumber: session.intercomPcmSequence,
-    })
-  } catch (err) {
-    // The camera-side talk channel can close mid-stream (Hikvision's
-    // ISAPI PUT times out after a few seconds of zero traffic and
-    // returns `socket hang up` on the next write). Clear the cached
-    // session id so the next chunk re-opens — without this, every
-    // subsequent push hits a dead handle and the operator never sees
-    // talkback recover until the iOS stream is restarted.
-    drop(session, 'upstream-push-failed')
-    log.debug('export-hap: intercom.pushTalkAudio failed (will re-open on next frame)', {
-      meta: {
-        sequenceNumber: session.intercomPcmSequence,
-        error: errMsg(err),
-      },
-    })
-    session.intercomTalkSessionId = null
-  }
   // Heartbeat log every ~5 s of forwarded audio so the operator can
   // confirm packets are flowing without spamming on every frame.
   if (session.upstreamPcmFramesDecoded % 250 === 0) {
@@ -2682,42 +2608,8 @@ async function handleIncomingAudioRtp(
         rtpDecrypted: session.upstreamRtpPacketsDecrypted,
         rtpDecryptFailures: session.upstreamRtpDecryptFailures,
         pcmFrames: session.upstreamPcmFramesDecoded,
-        pcmSequence: session.intercomPcmSequence,
-        talkSessionId: session.intercomTalkSessionId || null,
+        pcmSequence: session.upstreamTalk.lastSequence,
       },
-    })
-  }
-}
-
-async function openIntercomTalkSession(
-  bctx: BuilderContext,
-): Promise<{ sessionId: string } | null> {
-  const intercom = bctx.proxy.intercom
-  if (!intercom) {
-    bctx.ctx.logger
-      .withTags({ deviceId: bctx.numericDeviceId })
-      .debug('export-hap: intercom cap not exposed by device — skipping talk-back')
-    return null
-  }
-  return intercom.startTalkSession({})
-}
-
-async function closeIntercomTalkSession(
-  session: SessionState,
-  bctx: BuilderContext,
-): Promise<void> {
-  const sessionId = session.intercomTalkSessionId
-  session.intercomTalkSessionId = null
-  if (!sessionId) return
-  const log = bctx.ctx.logger.withTags({ deviceId: bctx.numericDeviceId })
-  try {
-    await bctx.proxy.intercom?.endTalkSession({})
-    log.info('export-hap: intercom talk session closed', {
-      meta: { sessionId },
-    })
-  } catch (err) {
-    log.debug('export-hap: intercom.endTalkSession failed (continuing)', {
-      meta: { sessionId, error: errMsg(err) },
     })
   }
 }

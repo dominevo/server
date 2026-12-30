@@ -11,9 +11,11 @@
  * The credential is the `Authorization: Bearer` header, never the query. The hub runs the talk
  * check per request (`deviceGate: 'talk'`: `intercom` create on that camera).
  *
- * - One talker per camera. A second watch, the WebRTC talk-back, or a camera that already
- *   reports `talking` is REFUSED `409 busy` (`Retry-After` = seconds until the holder's hard
- *   stop), never superseded. The same session id asking again is the same session, not busy.
+ * - One talker per camera. A second watch, another login of the same person, the WebRTC talk-back,
+ *   or whoever else talks through the camera is REFUSED `409 busy` (`Retry-After` = seconds until
+ *   the holder's hard stop), never superseded. A session belongs to the login that opened it: that
+ *   login asking again gets the same session, with its `?sid=` or without one (a lost answer).
+ *   A `?sid=` that is over, or not of this login, is `410 session-gone` and opens nothing.
  * - The server ends a session at `maxMs` from its start and `idleMs` after the last audio; the
  *   camera's talk session is ended exactly once per end. Afterwards audio is `410 session-gone`.
  * - `seq` is the client's chunk counter. Two chunks may be in flight, so seq N+1 can arrive

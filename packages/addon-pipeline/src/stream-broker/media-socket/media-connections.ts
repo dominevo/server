@@ -1,4 +1,11 @@
-import type { HubConnectionEnd, IScopedLogger, MediaByeReason, MediaReach } from '@dominevo/types'
+import {
+  type ConnectionPlace,
+  hasPlace,
+  type HubConnectionEnd,
+  type IScopedLogger,
+  type MediaByeReason,
+  type MediaReach,
+} from '@dominevo/types'
 import {
   type LiveOpener,
   type MediaCarrier,
@@ -6,6 +13,7 @@ import {
   MediaSession,
   NotRewrittenLog,
   type RecordedViewer,
+  type TalkDesk,
 } from '../media-session/index.js'
 import {
   type MediaSocketSettings,
@@ -18,8 +26,12 @@ import { CameraPlaces, createReachGate } from './reach-gate.js'
 export interface MediaConnectionCaller {
   readonly connectionId: string
   readonly userId: string
+  /** The hub's key of the login it was opened with; `null` when the hub gave none. Never logged. */
+  readonly credentialKey: string | null
   readonly username: string | null
   readonly reach: MediaReach
+  /** Their app, or the live view of a notification. */
+  readonly place: ConnectionPlace
 }
 
 export interface MediaConnectionsDeps {
@@ -29,6 +41,8 @@ export interface MediaConnectionsDeps {
   readonly openerFor: (caller: MediaConnectionCaller) => LiveOpener
   /** The recordings, for one connection. Absent: this host reads none. */
   readonly recordedFor?: (caller: MediaConnectionCaller) => RecordedViewer
+  /** The talk sessions of who is asking. Absent: nobody talks here. */
+  readonly talkFor?: (caller: MediaConnectionCaller) => TalkDesk | undefined
 }
 
 export type NoPlace = 'person' | 'hub'
@@ -83,8 +97,10 @@ export class MediaConnections {
    */
   reserve(caller: MediaConnectionCaller): NoPlace | null {
     const none = this.missing(caller)
-    // Nobody makes room for somebody else.
-    const isFree = none === null || this.ownOf(caller).some((own) => this.giveUp(own))
+    // Nobody makes room for somebody else, and not every place that is given up is one for this caller.
+    const isFree =
+      none === null ||
+      this.ownOf(caller).some((own) => this.giveUp(own) && this.missing(caller) === null)
     if (!isFree) return none
     this.open.set(caller.connectionId, { caller, session: null, carrier: null })
     return null
@@ -93,7 +109,8 @@ export class MediaConnections {
   private missing(caller: MediaConnectionCaller): NoPlace | null {
     const { connectionsPerHub, connectionsPerPerson } = this.deps.settings()
     if (this.open.size >= connectionsPerHub) return 'hub'
-    return this.ownOf(caller).length >= connectionsPerPerson ? 'person' : null
+    const taken = this.ownOf(caller).map((own) => own.caller.place)
+    return hasPlace(taken, caller.place, connectionsPerPerson) ? null : 'person'
   }
 
   private ownOf({ userId }: MediaConnectionCaller): readonly Connection[] {
@@ -122,7 +139,7 @@ export class MediaConnections {
       connection.session?.close('protocol-error', 'too many messages')
       return true
     }
-    const { logger, settings, openerFor, recordedFor } = this.deps
+    const { logger, settings, openerFor, recordedFor, talkFor } = this.deps
     const carrier = carrierOf({
       confirmed: (total) => connection.session?.confirmed(total),
       lost: (detail) => connection.session?.carrierLost(detail),
@@ -134,12 +151,14 @@ export class MediaConnections {
         if (!tooMany()) connection.session?.receiveBinary(message)
       },
     })
+    const talk = talkFor?.(caller)
     const session = new MediaSession({
       carrier,
       limits: { streams: settings().streamsPerConnection },
-      gate: createReachGate(caller.reach, this.places, caller.userId),
+      gate: createReachGate(caller.reach, this.places, caller),
       live: openerFor(caller),
       ...(recordedFor === undefined ? {} : { recorded: recordedFor(caller) }),
+      ...(talk === undefined ? {} : { talk }),
       logger,
       notRewritten: this.notRewritten,
     })

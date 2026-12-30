@@ -1,27 +1,36 @@
 /**
  * The watch talk sessions of the stream-broker (planning#1282 P3e-1; wire in `@dominevo/types`
- * `watch-talk-protocol`).
+ * `watch-talk-protocol`), and of the live protocol (planning#1368).
  *
  * One session is one watch talking through one camera's speaker. It holds the camera's talk lease
  * (`talk-lease.ts`) from open to end, opens the camera's talk session through the intercom cap
- * and pushes each audio chunk in seq order. It ends exactly once, by DELETE, by the 60 s hard
- * stop, by 5 s without audio or by shutdown, and every end calls `endTalkSession` once.
+ * and pushes each audio chunk in seq order. It ends exactly once, and every end calls
+ * `endTalkSession` once (`TalkEndReason`): by DELETE, by the 10 min hard stop, by 5 s without audio, by
+ * shutdown, by `camera-lost` (25 chunks in a row that the camera did not take), and with a stream as the
+ * voice also by `not-renewed` and by the ends of that stream (`VoiceEnd`).
  *
  * Audio chunks may arrive out of order (two POSTs in flight): a chunk AHEAD of the next expected
  * seq waits `reorderHoldMs` for the gap, then everything held is pushed in seq order. A seq not
  * above the highest already pushed is dropped (and does not reset the idle timer).
  * The first chunk of a session goes straight out, whatever its seq. Every provider await
  * is bounded (`providerTimeoutMs`) and the lease is released in a `finally`, so a hung camera
- * cannot hold it forever.
+ * cannot hold it forever. The lease is given back after the camera's own end, so that the end of one
+ * talker never reaches the next.
+ *
+ * A stream of the live protocol of the same login can take the place of the POSTs (`attach`): then
+ * its frames are the voice. Such a session goes on only while its gated request is repeated, because
+ * nothing else of it passes the hub's check of the right to talk.
  */
 import { randomBytes } from 'node:crypto'
 import type { IScopedLogger } from '@dominevo/types'
 import {
+  TALK_REFUSED_IN_A_ROW_MAX,
   WATCH_TALK_IDLE_MS,
   WATCH_TALK_MAX_MS,
   WATCH_TALK_REORDER_HOLD_MS,
   WATCH_TALK_SAMPLE_RATE,
   errMsg,
+  isSpeakerBusy,
 } from '@dominevo/types'
 
 import { decodeUlawToS16le } from './g711-ulaw.js'
@@ -29,11 +38,11 @@ import { TALK_BUSY_DEFAULT_RETRY_S, type TalkLeases } from './talk-lease.js'
 
 /** The slice of `ctx.api.intercom` the plane drives. */
 export interface TalkIntercomStatus {
-  readonly talking: boolean
   readonly ability: { readonly codecs: readonly string[] } | null
 }
 
 export interface TalkPushFrame {
+  readonly sessionId: string
   readonly deviceId: number
   readonly audioBase64: string
   readonly codec: 'g711ulaw' | 's16le'
@@ -47,12 +56,13 @@ export interface TalkIntercomPort {
   hasIntercom(deviceId: number): Promise<boolean>
   /** `null` when the camera has no readable intercom status; throws when the provider is down. */
   getStatus(deviceId: number): Promise<TalkIntercomStatus | null>
-  startTalkSession(deviceId: number): Promise<void>
+  /** Answers the camera's talk session. Refused while somebody else talks (`isSpeakerBusy`). */
+  startTalkSession(deviceId: number): Promise<string>
   pushTalkAudio(frame: TalkPushFrame): Promise<{ accepted: boolean }>
-  endTalkSession(deviceId: number): Promise<void>
+  endTalkSession(deviceId: number, sessionId: string): Promise<void>
 }
 
-export type TalkRefusalReason = 'busy' | 'talk-unsupported' | 'source-unavailable'
+export type TalkRefusalReason = 'busy' | 'session-gone' | 'talk-unsupported' | 'source-unavailable'
 
 export class TalkOpenRefusedError extends Error {
   constructor(
@@ -65,13 +75,45 @@ export class TalkOpenRefusedError extends Error {
   }
 }
 
-export type TalkEndReason = 'deleted' | 'hard-stop' | 'idle' | 'shutdown'
+export type TalkEndReason =
+  | 'deleted'
+  | 'hard-stop'
+  | 'idle'
+  | 'shutdown'
+  /** The gated request of a session that a stream feeds was not repeated in time. */
+  | 'not-renewed'
+  /** The camera took none of `TALK_REFUSED_IN_A_ROW_MAX` chunks in a row. */
+  | 'camera-lost'
+  | VoiceEnd
+
+/** Why the stream that feeds a session ends it. */
+export type VoiceEnd = 'stopped' | 'access-changed' | 'connection-lost' | 'failed'
+
+/** The voice of a session, from a stream of the live protocol. */
+export interface VoiceFeed {
+  /** @param tooLate asked when it is this chunk's turn, which on a slow camera is not at once. */
+  push(chunk: Buffer, tooLate: () => boolean): void
+  end(reason: VoiceEnd): void
+}
+
+export interface VoiceSource {
+  readonly deviceId: number
+  readonly sid: string
+  /** The login of the connection, as {@link TalkSession.owner}. */
+  readonly owner: string
+  /** Called once, whatever ends the session; not when the feed itself ended it. */
+  readonly ended: (reason: TalkEndReason) => void
+}
+
+/** A session a stream feeds ends this long after its last gated request. */
+export const TALK_RENEW_WITHIN_MS = 30_000
 
 export type TalkAudioOutcome = 'queued' | 'held' | 'stale'
 
 export interface TalkSession {
   readonly sid: string
   readonly deviceId: number
+  /** The hub's key of the login that opened it. */
   readonly owner: string
   readonly startedAt: number
   /** `g711ulaw` when the camera accepts it, else the broker decodes to `s16le`. */
@@ -88,17 +130,18 @@ export interface TalkSessionsDeps {
   readonly reorderHoldMs?: number
   /** The bound on every provider await (default 5 s). */
   readonly providerTimeoutMs?: number
-  /** How long a camera may report `talking` before the report is called latched (default: the hard stop plus 30 s). */
-  readonly latchedTalkingMs?: number
 }
 
-/** A camera's own `talking` flag lags the end we just sent; a report this soon after is ours. */
-const TALKING_SETTLE_MS = 5_000
 const DEFAULT_PROVIDER_TIMEOUT_MS = 5_000
-/** Longer than the 60 s hard stop: a flag still up after that is not a talk of ours. */
-const DEFAULT_LATCHED_TALKING_MS = WATCH_TALK_MAX_MS + 30_000
 
 interface Live extends TalkSession {
+  /** The talk session at the camera. */
+  readonly cameraSession: string
+  /** The stream that is the voice now; without one the POSTs are. */
+  source: VoiceSource | null
+  renewTimer: NodeJS.Timeout | null
+  gatedAt: number
+  refusedInARow: number
   readonly hardTimer: NodeJS.Timeout
   idleTimer: NodeJS.Timeout | null
   holdTimer: NodeJS.Timeout | null
@@ -113,11 +156,20 @@ interface Live extends TalkSession {
 }
 
 export interface TalkSessions {
+  /**
+   * A new session, or the one `owner` has on this camera already (a lost answer). With a `sid` it only
+   * goes on with that session: over, unknown or of another owner, it is refused `session-gone`.
+   */
   open(input: {
     readonly deviceId: number
     readonly owner: string
     readonly sid: string | null
   }): Promise<TalkSession>
+  /**
+   * Makes a stream the voice of a session. `session-gone` for every session that is not this
+   * login's on this camera, whether there is one or not; `busy` when another stream is its voice.
+   */
+  attach(source: VoiceSource): VoiceFeed | 'session-gone' | 'busy'
   /** The live session `sid` of `owner` on `deviceId`, or `null` (unknown, ended, someone else's). */
   find(deviceId: number, sid: string, owner: string): TalkSession | null
   audio(session: TalkSession, seq: number, body: Buffer): TalkAudioOutcome
@@ -131,13 +183,8 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
   const idleMs = deps.idleMs ?? WATCH_TALK_IDLE_MS
   const holdMs = deps.reorderHoldMs ?? WATCH_TALK_REORDER_HOLD_MS
   const providerTimeoutMs = deps.providerTimeoutMs ?? DEFAULT_PROVIDER_TIMEOUT_MS
-  const latchedMs = deps.latchedTalkingMs ?? DEFAULT_LATCHED_TALKING_MS
   const { logger, intercom, leases } = deps
   const sessions = new Map<number, Live>()
-  /** When a camera was first seen `talking` in an unbroken run of reports. */
-  const talkingSince = new Map<number, number>()
-  /** When our own session on a camera last ended. */
-  const endedAt = new Map<number, number>()
   const opening = new Set<Promise<unknown>>()
   let disposed = false
 
@@ -161,9 +208,22 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
       )
     })
 
-  const pushOne = (live: Live, seq: number, chunk: Buffer): Promise<void> => {
+  const refusedByCamera = (live: Live): void => {
+    live.dropped += 1
+    live.refusedInARow += 1
+    if (live.refusedInARow >= TALK_REFUSED_IN_A_ROW_MAX) {
+      void end(live, 'camera-lost')
+    }
+  }
+
+  const pushOne = (
+    live: Live,
+    seq: number,
+    chunk: Buffer,
+    tooLate: () => boolean = () => false,
+  ): Promise<void> => {
     live.chain = live.chain.then(async () => {
-      if (live.ended) {
+      if (live.ended || tooLate()) {
         live.dropped += 1
         return
       }
@@ -172,6 +232,7 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
         const result = await bounded(
           intercom.pushTalkAudio({
             deviceId: live.deviceId,
+            sessionId: live.cameraSession,
             audioBase64: wire.toString('base64'),
             codec: live.wireCodec,
             sampleRate: WATCH_TALK_SAMPLE_RATE,
@@ -182,18 +243,19 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
         )
         if (result.accepted) {
           live.pushed += 1
+          live.refusedInARow = 0
         } else {
-          live.dropped += 1
+          refusedByCamera(live)
           logger.debug('watch talk: the camera did not accept a chunk', {
             tags: { deviceId: live.deviceId },
-            meta: { sid: live.sid, seq },
+            meta: { seq },
           })
         }
       } catch (err) {
-        live.dropped += 1
+        refusedByCamera(live)
         logger.warn('watch talk: pushTalkAudio failed — chunk dropped', {
           tags: { deviceId: live.deviceId },
-          meta: { sid: live.sid, seq, error: errMsg(err) },
+          meta: { seq, error: errMsg(err) },
         })
       }
     })
@@ -223,7 +285,7 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
       if (live.ended) return
       logger.debug('watch talk: a gap in the chunk sequence did not fill — pushing what is held', {
         tags: { deviceId: live.deviceId },
-        meta: { sid: live.sid, held: live.pending.size },
+        meta: { held: live.pending.size },
       })
       flushPending(live)
     }, holdMs)
@@ -253,28 +315,29 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
     clearTimeout(live.hardTimer)
     if (live.idleTimer !== null) clearTimeout(live.idleTimer)
     if (live.holdTimer !== null) clearTimeout(live.holdTimer)
+    if (live.renewTimer !== null) clearTimeout(live.renewTimer)
     if (sessions.get(live.deviceId) === live) sessions.delete(live.deviceId)
     const heldDropped = live.pending.size
     live.pending.clear()
     live.dropped += heldDropped
+    live.source?.ended(reason)
+    live.source = null
     try {
       await bounded(live.chain, 'pending pushes').catch(() => undefined)
       try {
-        await bounded(intercom.endTalkSession(live.deviceId), 'endTalkSession')
+        await bounded(intercom.endTalkSession(live.deviceId, live.cameraSession), 'endTalkSession')
       } catch (err) {
         logger.warn('watch talk: endTalkSession failed', {
           tags: { deviceId: live.deviceId },
-          meta: { sid: live.sid, error: errMsg(err) },
+          meta: { error: errMsg(err) },
         })
       }
     } finally {
-      endedAt.set(live.deviceId, now())
       leases.release(live.deviceId, 'watch')
     }
     logger.info('watch talk: session ended', {
       tags: { deviceId: live.deviceId },
       meta: {
-        sid: live.sid,
         reason,
         durationMs: now() - live.startedAt,
         pushed: live.pushed,
@@ -290,7 +353,18 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
     return timer
   }
 
-  /** Reads the camera's talk state; throws a refusal when it must not be opened. */
+  /** A session a stream feeds lives on its gated requests. */
+  const armRenewal = (live: Live): void => {
+    if (live.renewTimer !== null) clearTimeout(live.renewTimer)
+    const left = live.gatedAt + TALK_RENEW_WITHIN_MS - now()
+    live.renewTimer = setTimeout(() => void end(live, 'not-renewed'), Math.max(0, left))
+    live.renewTimer.unref?.()
+  }
+
+  /**
+   * Can the camera be talked to, and in which codec? Whether somebody talks through it is not asked
+   * here: the provider decides that when it is asked to start (D1326), its status only reports it.
+   */
   const checkCamera = async (
     deviceId: number,
   ): Promise<{ readonly wireCodec: 'g711ulaw' | 's16le' }> => {
@@ -318,38 +392,14 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
       })
       throw new TalkOpenRefusedError('source-unavailable', 5, 'intercom status unavailable')
     }
-    if (status?.talking === true) {
-      const at = now()
-      const since = talkingSince.get(deviceId) ?? at
-      talkingSince.set(deviceId, since)
-      const ours = at - (endedAt.get(deviceId) ?? Number.NEGATIVE_INFINITY) < TALKING_SETTLE_MS
-      if (ours) {
-        logger.debug('watch talk: talking still reported right after our own end — ignored', {
-          tags: { deviceId },
-        })
-      } else if (at - since > latchedMs) {
-        logger.warn(
-          'watch talk: the camera has reported talking for too long — taking it as latched',
-          {
-            tags: { deviceId },
-            meta: { reportedForMs: at - since },
-          },
-        )
-      } else {
-        logger.info('watch talk: refused, the camera reports talking', { tags: { deviceId } })
-        throw new TalkOpenRefusedError('busy', TALK_BUSY_DEFAULT_RETRY_S, 'camera is talking')
-      }
-    } else if (status !== null) {
-      talkingSince.delete(deviceId)
-    }
     return {
       wireCodec: status?.ability?.codecs.includes('g711ulaw') === true ? 'g711ulaw' : 's16le',
     }
   }
 
-  const endCameraBestEffort = async (deviceId: number): Promise<void> => {
+  const endCameraBestEffort = async (deviceId: number, session: string): Promise<void> => {
     try {
-      await bounded(intercom.endTalkSession(deviceId), 'endTalkSession')
+      await bounded(intercom.endTalkSession(deviceId, session), 'endTalkSession')
     } catch (err) {
       logger.warn('watch talk: endTalkSession failed after an open that did not finish', {
         tags: { deviceId },
@@ -358,21 +408,35 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
     }
   }
 
-  const openSession = async (deviceId: number, owner: string, startedAt: number): Promise<Live> => {
+  const openSession = async (
+    { deviceId, owner }: Pick<TalkSession, 'deviceId' | 'owner'>,
+    startedAt: number,
+  ): Promise<Live> => {
     const { wireCodec } = await checkCamera(deviceId)
+    const starting = intercom.startTalkSession(deviceId)
+    let cameraSession: string
     try {
-      await bounded(intercom.startTalkSession(deviceId), 'startTalkSession')
+      cameraSession = await bounded(starting, 'startTalkSession')
     } catch (err) {
+      if (isSpeakerBusy(err)) {
+        logger.info('watch talk: refused, somebody talks through the camera by another way', {
+          tags: { deviceId },
+        })
+        throw new TalkOpenRefusedError('busy', TALK_BUSY_DEFAULT_RETRY_S, 'speaker is taken')
+      }
       logger.warn('watch talk: startTalkSession failed', {
         tags: { deviceId },
         meta: { error: errMsg(err) },
       })
-      // A timed-out start may still land at the camera: end it so the speaker is not left open.
-      await endCameraBestEffort(deviceId)
+      // A start that took too long may still land at the camera: then it is ended, by its own name.
+      void starting.then(
+        (late) => endCameraBestEffort(deviceId, late),
+        () => {},
+      )
       throw new TalkOpenRefusedError('source-unavailable', 5, 'startTalkSession failed')
     }
     if (disposed) {
-      await endCameraBestEffort(deviceId)
+      await endCameraBestEffort(deviceId, cameraSession)
       throw new TalkOpenRefusedError('source-unavailable', 5, 'the broker is shutting down')
     }
     const newSid = randomBytes(12).toString('base64url')
@@ -380,6 +444,11 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
       sid: newSid,
       deviceId,
       owner,
+      cameraSession,
+      source: null,
+      renewTimer: null,
+      gatedAt: startedAt,
+      refusedInARow: 0,
       startedAt,
       wireCodec,
       hardTimer: setTimeout(() => void end(live, 'hard-stop'), maxMs),
@@ -397,7 +466,7 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
     sessions.set(deviceId, live)
     logger.info('watch talk: session opened', {
       tags: { deviceId },
-      meta: { sid: newSid, wireCodec, maxMs, idleMs },
+      meta: { wireCodec, maxMs, idleMs },
     })
     return live
   }
@@ -405,13 +474,16 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
   return {
     async open({ deviceId, owner, sid }) {
       const existing = sessions.get(deviceId)
-      // The same owner asking again (a lost 201) gets its session back; another owner is refused below.
-      if (
-        existing !== undefined &&
-        existing.owner === owner &&
-        (sid === null || existing.sid === sid)
-      ) {
+      if (existing?.owner === owner && (sid === null || existing.sid === sid)) {
+        existing.gatedAt = now()
+        if (existing.source !== null) armRenewal(existing)
         return existing
+      }
+      if (sid !== null) {
+        logger.info('watch talk: refused, the session to go on with is over', {
+          tags: { deviceId },
+        })
+        throw new TalkOpenRefusedError('session-gone', undefined, 'no such session')
       }
       if (disposed) {
         throw new TalkOpenRefusedError('source-unavailable', 5, 'the broker is shutting down')
@@ -425,7 +497,7 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
         })
         throw new TalkOpenRefusedError('busy', verdict.retryAfterS, `held by ${verdict.holder}`)
       }
-      const run = openSession(deviceId, owner, startedAt)
+      const run = openSession({ deviceId, owner }, startedAt)
       opening.add(run)
       try {
         return await run
@@ -434,6 +506,38 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
         throw err
       } finally {
         opening.delete(run)
+      }
+    },
+
+    attach(source) {
+      const live = sessions.get(source.deviceId)
+      if (
+        live === undefined ||
+        live.ended ||
+        live.sid !== source.sid ||
+        live.owner !== source.owner
+      ) {
+        return 'session-gone'
+      }
+      if (live.source !== null) return 'busy'
+      live.source = source
+      // What was posted and waits for a gap is not part of what the stream says.
+      flushPending(live)
+      armRenewal(live)
+      const isOn = (): boolean => live.source === source && !live.ended
+      return {
+        push: (chunk, tooLate) => {
+          if (!isOn()) return
+          if (live.idleTimer !== null) clearTimeout(live.idleTimer)
+          live.idleTimer = armIdle(live)
+          live.highest += 1
+          void pushOne(live, live.highest, chunk, tooLate)
+        },
+        end: (reason) => {
+          if (!isOn()) return
+          live.source = null
+          void end(live, reason)
+        },
       }
     },
 
@@ -446,11 +550,12 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
     audio(session, seq, body) {
       const live = sessions.get(session.deviceId)
       if (live === undefined || live !== session || live.ended) return 'stale'
-      if (seq <= live.highest || live.pending.has(seq)) {
+      // A stream is the voice of this session: one voice at a time.
+      if (live.source !== null || seq <= live.highest || live.pending.has(seq)) {
         live.dropped += 1
         logger.debug('watch talk: a stale or duplicate chunk was dropped', {
           tags: { deviceId: live.deviceId },
-          meta: { sid: live.sid, seq, highest: live.highest },
+          meta: { seq, highest: live.highest },
         })
         return 'stale'
       }

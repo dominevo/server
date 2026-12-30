@@ -7,6 +7,7 @@ import type { LiveOpener, LiveOpening } from '../../live-source.js'
 import { MediaSession } from '../../media-session.js'
 import { NotRewrittenLog } from '../../not-rewritten-log.js'
 import type { RecordedViewer } from '../../recorded-source.js'
+import type { TalkDesk } from '../../stream-talks.js'
 import type { StreamGate } from '../../stream-gate.js'
 import {
   DataChannelModel,
@@ -79,6 +80,7 @@ export class SessionRig {
       readonly opener?: LiveOpener
       readonly gate?: StreamGate
       readonly recorded?: (logger: IScopedLogger) => RecordedViewer
+      readonly talk?: TalkDesk
       readonly runs?: boolean
       /** `false`: the page did not introduce itself. */
       readonly hello?: boolean
@@ -106,6 +108,7 @@ export class SessionRig {
       gate: options.gate ?? OPEN_GATE,
       live: opener,
       ...(options.recorded === undefined ? {} : { recorded: options.recorded(this.logger) }),
+      ...(options.talk === undefined ? {} : { talk: options.talk }),
       logger: this.logger,
       notRewritten: new NotRewrittenLog(this.logger),
       clock: this.clock,

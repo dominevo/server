@@ -36,6 +36,9 @@ import {
   ImageSettingsOptionsSchema,
   type ImageSettingsStatus,
   type IntercomAbility,
+  SpeakerBusyError,
+  SpeakerHold,
+  type SpeakerTurn,
   imageSettingsCapability,
   intercomCapability,
   lowPowerSleepCapability,
@@ -183,7 +186,7 @@ import { repointWebhookOnce } from './webhook-generation.js'
 const REOLINK_AUDIO_STREAM_KEYS = ['mainStream', 'subStream', 'thirdStream'] as const
 type ReolinkAudioStreamKey = (typeof REOLINK_AUDIO_STREAM_KEYS)[number]
 
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import {
   type AiConfig,
   type AiDetectCfgZone,
@@ -4649,7 +4652,10 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
      * be forgotten; it opens nothing until a frame needs converting.
      */
     readonly pcmTranscode: TalkPcmTranscoder
+    readonly turn: SpeakerTurn
   } | null = null
+  /** One talker, whichever of the two sessions above it uses (D1326). */
+  private readonly speaker = new SpeakerHold()
 
   /**
    * Register the `intercom` cap when the camera advertises two-way
@@ -4698,6 +4704,51 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     })
   }
 
+  /** Ends the talk session `sessionId`. One that is over, or of another talker, is left alone. */
+  private async closeRawTalk(sessionId: string): Promise<void> {
+    const active = this.intercomRawSession
+    if (active?.id !== sessionId) return
+    this.intercomRawSession = null
+    try {
+      // The PCM resample session dies with the talk session that owns it —
+      // same teardown point as `opusDecode`, and idempotent, so a session
+      // that never converted a frame costs nothing here.
+      await active.pcmTranscode.close()
+      if (active.opusDecode) {
+        const codecApi = this.resolveAudioCodecApi()
+        await codecApi
+          .closeSession({
+            sessionId: active.opusDecode.sessionId,
+            nodeId: active.opusDecode.nodeId,
+          })
+          .catch((err: unknown) => {
+            this.ctx.logger.debug('intercom: opus decode closeSession error (continuing)', {
+              tags: { deviceId: this.id },
+              meta: {
+                error: err instanceof Error ? err.message : String(err),
+              },
+            })
+          })
+      }
+      await active.session.stop().catch((err: unknown) => {
+        this.ctx.logger.debug('intercom talk session stop error (continuing)', {
+          tags: { deviceId: this.id },
+          meta: {
+            error: err instanceof Error ? err.message : String(err),
+          },
+        })
+      })
+    } finally {
+      if (active.turn.release()) this.publishIntercomState(false)
+    }
+    this.ctx.logger.info('intercom talk session closed', {
+      tags: { deviceId: this.id },
+      meta: {
+        lastSequenceNumber: active.lastSequenceNumber,
+      },
+    })
+  }
+
   private registerIntercomIfSupported(): void {
     if (this.intercomRegistered || !this.lensOwns('intercom')) return
     // `getProbeFlags<ReolinkProbeFlags>()` reads the `feature-probe` slice,
@@ -4739,9 +4790,8 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         const audioCodec = this.resolveAudioCodecApi()
         const api = await this.ensureApi()
         // Lazy-create the orchestrator on first session and keep it
-        // around for the device's lifetime. The orchestrator's own
-        // single-active-session guard handles repeated
-        // `startSession` calls (closes the stale one first).
+        // around for the device's lifetime. `speaker` decides who talks:
+        // a second `startSession` is refused while the first is heard.
         //
         // Per-session settings are read fresh at start time so the
         // operator can tweak them between sessions without restarting
@@ -4784,12 +4834,21 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         // The slice flips only once the handshake actually opened: a failed
         // start unwinds everything it opened, and reporting `talking` over
         // that would leave Home Assistant showing a talk session nobody has.
+        const orchestrator = this.intercomOrchestrator
+        const turn = await this.speaker.take(() => orchestrator.stopNow())
         try {
-          const opened = await this.intercomOrchestrator.start()
-          this.publishIntercomState(true, this.intercomOrchestrator.ability ?? undefined)
+          const opened = await orchestrator.start({
+            heard: () => turn.heard(),
+            held: () => turn.held(),
+            closed: () => {
+              if (turn.release()) this.publishIntercomState(false)
+            },
+          })
+          turn.opened()
+          this.publishIntercomState(true, orchestrator.ability ?? undefined)
           return opened
         } catch (err) {
-          this.publishIntercomState(false)
+          if (turn.release()) this.publishIntercomState(false)
           throw err
         }
       },
@@ -4806,7 +4865,6 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         if (deviceId !== this.id) return
         if (!this.intercomOrchestrator) return
         await this.intercomOrchestrator.stop(sessionId)
-        this.publishIntercomState(false)
       },
       startTalkSession: async ({ deviceId }) => {
         if (deviceId !== this.id) {
@@ -4819,69 +4877,70 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
             'Reolink intercom: device is disabled — re-enable it before opening a talk session',
           )
         }
-        // Tear down any prior raw session before opening a fresh one —
-        // single-active-session semantics mirror `IntercomOrchestrator.start`.
-        // Codec sessions included: stopping only the camera leg here leaked an
-        // `audio-codec` session per superseded talk session until the idle
-        // reaper noticed.
-        if (this.intercomRawSession) {
-          const previous = this.intercomRawSession
-          this.intercomRawSession = null
-          await previous.pcmTranscode.close()
-          await previous.session.stop().catch(() => {
-            /* swallow */
+        const id = `intercom-raw-${randomUUID()}`
+        const turn = await this.speaker.take(() => this.closeRawTalk(id))
+        try {
+          const api = await this.ensureApi()
+          // Battery-cam pre-wake. Wired cams skip this.
+          if (this.isBattery) {
+            await this.wakeForIntercom(api)
+          }
+          const session = new ReolinkIntercomSession({
+            channel: this.getChannel(),
+            api,
+            logger: this.ctx.logger.withTags({
+              deviceId: this.id,
+              scope: 'intercom-raw',
+            }),
+            deviceTag: `camera-${this.id}`,
+            ...(this.config.get('intercomBlocksPerPayload') !== undefined
+              ? { blocksPerPayload: this.config.get('intercomBlocksPerPayload') }
+              : {}),
+            ...(this.config.get('intercomMaxBacklogMs') !== undefined
+              ? { maxBacklogMs: this.config.get('intercomMaxBacklogMs') }
+              : {}),
+            ...(this.config.get('intercomGain') !== undefined
+              ? { outputGain: this.config.get('intercomGain') }
+              : {}),
           })
+          await session.start()
+          if (!turn.held()) {
+            await session.stop()
+            throw new SpeakerBusyError()
+          }
+          this.intercomRawSession = {
+            id,
+            session,
+            turn,
+            lastSequenceNumber: -1,
+            opusDecode: null,
+            // Built with the session so it dies with it. It opens no codec
+            // session until a frame actually arrives at the wrong rate.
+            pcmTranscode: new TalkPcmTranscoder({
+              deviceId: this.id,
+              logger: this.ctx.logger,
+              resolveAudioCodec: () => this.resolveAudioCodecApi(),
+              targetSampleRate: session.sampleRate,
+              tag: `reolink-intercom-pcm:${this.id}`,
+              feed: (pcm) => session.feedPcm(pcm),
+            }),
+          }
+          turn.opened()
+          this.publishIntercomState(true, session.ability)
+          this.ctx.logger.info('intercom talk session opened', {
+            tags: { deviceId: this.id },
+            meta: { sampleRate: session.sampleRate },
+          })
+          return { sessionId: id }
+        } catch (err) {
+          // The one it replaced may not have said that it is over: nobody talks now.
+          if (turn.release()) this.publishIntercomState(false)
+          throw err
         }
-        const api = await this.ensureApi()
-        // Battery-cam pre-wake. Wired cams skip this.
-        if (this.isBattery) {
-          await this.wakeForIntercom(api)
-        }
-        const session = new ReolinkIntercomSession({
-          channel: this.getChannel(),
-          api,
-          logger: this.ctx.logger.withTags({
-            deviceId: this.id,
-            scope: 'intercom-raw',
-          }),
-          deviceTag: `camera-${this.id}`,
-          ...(this.config.get('intercomBlocksPerPayload') !== undefined
-            ? { blocksPerPayload: this.config.get('intercomBlocksPerPayload') }
-            : {}),
-          ...(this.config.get('intercomMaxBacklogMs') !== undefined
-            ? { maxBacklogMs: this.config.get('intercomMaxBacklogMs') }
-            : {}),
-          ...(this.config.get('intercomGain') !== undefined
-            ? { outputGain: this.config.get('intercomGain') }
-            : {}),
-        })
-        await session.start()
-        const id = `intercom-raw-${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffff).toString(36)}`
-        this.intercomRawSession = {
-          id,
-          session,
-          lastSequenceNumber: -1,
-          opusDecode: null,
-          // Built with the session so it dies with it. It opens no codec
-          // session until a frame actually arrives at the wrong rate.
-          pcmTranscode: new TalkPcmTranscoder({
-            deviceId: this.id,
-            logger: this.ctx.logger,
-            resolveAudioCodec: () => this.resolveAudioCodecApi(),
-            targetSampleRate: session.sampleRate,
-            tag: `reolink-intercom-pcm:${this.id}:${id}`,
-            feed: (pcm) => session.feedPcm(pcm),
-          }),
-        }
-        this.publishIntercomState(true, session.ability)
-        this.ctx.logger.info('intercom talk session opened', {
-          tags: { deviceId: this.id },
-          meta: { sessionId: id, sampleRate: session.sampleRate },
-        })
-        return { sessionId: id }
       },
       pushTalkAudio: async ({
         deviceId,
+        sessionId,
         audioBase64,
         codec,
         sampleRate,
@@ -4902,7 +4961,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         // No open session is not this camera losing a frame — it is a caller
         // pushing at a session it never opened. Counting it would move the
         // denominator without describing the camera.
-        if (!active || !active.session.isOpen) return { accepted: false }
+        if (active?.id !== sessionId || !active.session.isOpen) return { accepted: false }
         // Drop out-of-order frames — the IMA ADPCM block predictor
         // would smear if a stale frame arrived after a newer one.
         if (sequenceNumber <= active.lastSequenceNumber) {
@@ -4965,11 +5024,13 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
               return { accepted: false }
             }
             active.lastSequenceNumber = sequenceNumber
+            active.turn.heard()
             note()
             return { accepted: true }
           }
           active.lastSequenceNumber = sequenceNumber
           active.session.feedPcm(buf)
+          active.turn.heard()
           note()
           return { accepted: true }
         }
@@ -4989,7 +5050,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
                 targetSampleRate: active.session.sampleRate,
                 targetChannels: 1,
                 targetFormat: 's16le',
-                tag: `reolink-intercom:${this.id}:${active.id}`,
+                tag: `reolink-intercom:${this.id}`,
               })
               active.opusDecode = {
                 sessionId: created.sessionId,
@@ -4998,8 +5059,6 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
               this.ctx.logger.info('intercom: opus decode session opened', {
                 tags: { deviceId: this.id },
                 meta: {
-                  sessionId: active.id,
-                  codecSessionId: created.sessionId,
                   codecNodeId: created.nodeId,
                   encoderRate: sampleRate ?? null,
                   decoderRate: 48_000,
@@ -5027,6 +5086,7 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
               )
               if (pcmBuf.length > 0) active.session.feedPcm(pcmBuf)
             }
+            active.turn.heard()
             note()
             return { accepted: true }
           } catch (err) {
@@ -5045,49 +5105,8 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
         })
         return { accepted: false }
       },
-      endTalkSession: async ({ deviceId }) => {
-        if (deviceId !== this.id) return
-        const active = this.intercomRawSession
-        if (!active) return
-        this.intercomRawSession = null
-        // The PCM resample session dies with the talk session that owns it —
-        // same teardown point as `opusDecode`, and idempotent, so a session
-        // that never converted a frame costs nothing here.
-        await active.pcmTranscode.close()
-        if (active.opusDecode) {
-          const codecApi = this.resolveAudioCodecApi()
-          await codecApi
-            .closeSession({
-              sessionId: active.opusDecode.sessionId,
-              nodeId: active.opusDecode.nodeId,
-            })
-            .catch((err: unknown) => {
-              this.ctx.logger.debug('intercom: opus decode closeSession error (continuing)', {
-                tags: { deviceId: this.id },
-                meta: {
-                  sessionId: active.id,
-                  error: err instanceof Error ? err.message : String(err),
-                },
-              })
-            })
-        }
-        await active.session.stop().catch((err: unknown) => {
-          this.ctx.logger.debug('intercom talk session stop error (continuing)', {
-            tags: { deviceId: this.id },
-            meta: {
-              sessionId: active.id,
-              error: err instanceof Error ? err.message : String(err),
-            },
-          })
-        })
-        this.publishIntercomState(false)
-        this.ctx.logger.info('intercom talk session closed', {
-          tags: { deviceId: this.id },
-          meta: {
-            sessionId: active.id,
-            lastSequenceNumber: active.lastSequenceNumber,
-          },
-        })
+      endTalkSession: async ({ deviceId, sessionId }) => {
+        if (deviceId === this.id) await this.closeRawTalk(sessionId)
       },
     }
     this.ctx.registerNativeCap(intercomCapability, provider)

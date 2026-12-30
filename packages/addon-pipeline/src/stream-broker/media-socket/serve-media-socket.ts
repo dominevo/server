@@ -12,6 +12,7 @@ import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import {
   type AddonDataPlane,
+  callerCredentialKeyOf,
   dataPlaneCallerOf,
   type IScopedLogger,
   MEDIA_SOCKET_ROUTE,
@@ -24,6 +25,7 @@ import { type ChannelDoorDeps, createChannelDoor } from '../media-channel/channe
 import { ownAddresses } from '../media-channel/own-addresses.js'
 import { ConnectionRecordings, MemoryWindows } from '../media-recorded/index.js'
 import type { RecordedAccess } from '../recorded/recorded-reading.js'
+import { createTalkDesk, type TalkForStreams } from '../talk/talk-desk.js'
 import { loadWerift } from '../webrtc/session.js'
 import { type MediaSocketSettings, SOCKET_MESSAGE_MAX_BYTES } from './limits.js'
 import { createLiveOpener } from './live-opener.js'
@@ -50,6 +52,8 @@ export interface ServeMediaSocketInput {
   readonly settings: () => MediaSocketSettings
   /** Absent: a stream shows live pictures only. */
   readonly recordings?: MediaRecordings
+  /** The talk plane beside this one. Absent: nobody talks here. */
+  readonly talk?: TalkForStreams
   /** What a data channel is made with. Absent: the WebRTC stack and the addresses of this host. */
   readonly channel?: Pick<ChannelDoorDeps, 'werift' | 'addresses'>
 }
@@ -72,8 +76,9 @@ const offersProtocol = (req: IncomingMessage): boolean =>
 function callerOf(req: IncomingMessage): MediaConnectionCaller | null {
   const caller = dataPlaneCallerOf(req)
   const stamp = mediaConnectionStampOf(req)
+  const credentialKey = callerCredentialKeyOf(req)
   if (caller.kind !== 'person' || stamp === null) return null
-  return { ...stamp, userId: caller.userId, username: caller.username }
+  return { ...stamp, userId: caller.userId, credentialKey, username: caller.username }
 }
 
 function refuse(logger: IScopedLogger, socket: Duplex, [status, reason]: Refusal): void {
@@ -88,7 +93,7 @@ function refuse(logger: IScopedLogger, socket: Duplex, [status, reason]: Refusal
 export async function serveMediaSocket(
   input: ServeMediaSocketInput,
 ): Promise<MediaSocketServed | null> {
-  const { dataPlane, manager, settings, recordings } = input
+  const { dataPlane, manager, settings, recordings, talk } = input
   const logger = input.logger.child('media-socket')
   if (dataPlane === undefined) {
     logger.warn('media socket: this host has no data plane, the plane is not served')
@@ -106,6 +111,17 @@ export async function serveMediaSocket(
               ...{ ...recordings, windows, logger, connectionId, person: userId },
               sources: manager.mediaLiveSources(),
             }),
+        }),
+    ...(talk === undefined
+      ? {}
+      : {
+          talkFor: ({ credentialKey, connectionId }) => {
+            if (credentialKey !== null) return createTalkDesk(talk, credentialKey, logger)
+            logger.info('media connection without talk', {
+              meta: { connectionId, reason: 'no credential key' },
+            })
+            return undefined
+          },
         }),
     openerFor: ({ username, connectionId }) =>
       createLiveOpener({

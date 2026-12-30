@@ -20,17 +20,23 @@ import {
 } from '@dominevo/server/system'
 import {
   type AddonDataPlaneEndpoint,
-  CONNECTION_ID_HEADER,
   type IScopedLogger,
   isAnswerJudgedGate,
-  MEDIA_REACH_HEADER,
 } from '@dominevo/types'
-import { authorizeAddonBearer, gateLiveMediaPlane } from '../../auth/addon-route-auth.js'
+import {
+  authorizeAddonBearer,
+  gateLiveMediaPlane,
+  planeTarget,
+} from '../../auth/addon-route-auth.js'
 import type { RateLimiter } from '../../auth/auth-rate-limit.js'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import type { CredentialVerifier } from '../../auth/credential-verifier.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
-import type { Admission, OpenMediaConnections } from '../../auth/open-media-connections.js'
+import {
+  type Admission,
+  connectionHeadersOf,
+  type OpenMediaConnections,
+} from '../../auth/open-media-connections.js'
 import { requestFacts } from '../trpc/trpc.context.js'
 import { refuseForeignWsUpgrade, type CorsPolicy } from '../cors/register-cors-policy.js'
 import { callerHeadersOf, NO_CALLER_HEADERS } from './caller-headers.js'
@@ -236,14 +242,7 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
       const auth = await authorizeAddonBearer({
         bearer,
         verifier: effectiveVerifier,
-        target: {
-          addonId,
-          method: 'GET',
-          access: endpoint.access,
-          share: endpoint.share ?? [],
-          ...(endpoint.feature !== undefined ? { feature: endpoint.feature } : {}),
-          ...(endpoint.deviceExtension === true ? { deviceExtension: true } : {}),
-        },
+        target: planeTarget(addonId, 'GET', { ...endpoint, access: endpoint.access }),
         facts: requestFacts(request),
         logger,
       })
@@ -304,8 +303,7 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
         onRefused = drop
         principalHeaders = {
           ...callerHeadersOf(null, admission.principal, endpoint.feature),
-          [CONNECTION_ID_HEADER]: admission.connectionId,
-          [MEDIA_REACH_HEADER]: admission.stamp,
+          ...connectionHeadersOf(admission),
         }
       }
     }

@@ -71,3 +71,4 @@ the lease: review only.
 - **A WebRTC client gets no signal while a watch holds the camera.** The bridge drops its sound frames, counts them, and logs one warning; the peer's call carries on and its talk-back starts on the first sound frame after the watch lets go.
 - **A lost 201.** The same owner asking again, with or without its sid, gets its open session back; another owner is refused `busy`.
 - **Chunks.** The first chunk of a session goes straight out whatever its seq (a later, lower seq is stale). A duplicate or stale chunk does not reset the idle timer.
+- **The provider has the last word (D1326).** A talker that comes without the broker is refused by the `intercom` provider, by the same rule: the second one is busy, and whoever talks goes on.
