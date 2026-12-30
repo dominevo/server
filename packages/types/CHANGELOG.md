@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.187] - 2026-12-30
+
 ### Changed
 
 - Live protocol: the feature word clips, the state that answers goLive on live pictures, and bounds on the clip a page names

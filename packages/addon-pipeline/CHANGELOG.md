@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-30
+
 ### Changed
 
 - Live video over one connection (off by default) plays the clips that a camera or a home hub keeps, with pause, speed, forward jumps and sound

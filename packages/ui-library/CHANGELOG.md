@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.140] - 2026-12-30
+
 ### Changed
 
 - A recording in the live player goes on after a pause also when the hub sends it in two parts (planning#1368)
