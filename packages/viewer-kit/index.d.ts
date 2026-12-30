@@ -3019,7 +3019,8 @@ export interface KitCameraPictureProps {
   readonly playing?: boolean
   /**
    * `false` when the ask ends without the person: off screen, app in the background, page left, failure, another
-   * `deviceId`, or a later tap took its place. `playing` counts again after it has been `false`.
+   * `deviceId`, the tile removed, or a later tap took its place. `playing` counts again after it has been `false`.
+   * `playing` turned on in the same update as `deviceId` is the new camera's and plays.
    */
   readonly onPlayingChange?: (playing: boolean) => void
   /** `cover` when absent. */
@@ -3042,7 +3043,7 @@ export declare const KIT_MAX_LIVE_PICTURES: number | undefined
 
 /**
  * `loading`: the hub has not answered. `ready`: the keys are drawn. `no-remote`: it answered, the device is no remote.
- * `no-layout`: a remote with nothing to draw. `unavailable`: not for this person. `failed`: the read failed.
+ * `no-layout`: a remote with nothing to draw. `unavailable`: not for this person, also one who may see but not act. `failed`: the read failed.
  */
 export type KitRemotePadStatus = 'loading' | 'ready' | 'no-remote' | 'no-layout' | 'unavailable' | 'failed'
 
