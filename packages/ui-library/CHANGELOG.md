@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.142] - 2026-12-30
+
 ### Changed
 
 - The live player can give its sound to a recording of the picture, also while it is muted, and says beforehand whether the camera has any

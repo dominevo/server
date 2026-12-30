@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.191] - 2026-12-30
+
 ### Changed
 
 - A device that finds out what it is made of while it is being added is rebuilt as soon as its creation ends

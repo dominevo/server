@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.260",
+  "version": "0.1.261",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,9 +68,10 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.218",
-        "@dominevo/addon-provider-esphome": ">=0.1.13",
-        "@dominevo/addon-provider-homematic": ">=0.1.34"
+        "@dominevo/addon-admin-ui": ">=0.1.219",
+        "@dominevo/addon-agent-ui": ">=0.1.138",
+        "@dominevo/addon-ai": ">=0.1.23",
+        "@dominevo/addon-provider-esphome": ">=0.1.14"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
