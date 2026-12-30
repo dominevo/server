@@ -1,4 +1,12 @@
-import { type ContainerFoldDeclaration, type DeviceForm, DeviceRole } from '@dominevo/types'
+import {
+  automaticControlFold,
+  type ContainerControlRules,
+  type ContainerFoldDeclaration,
+  controlForms,
+  type DeviceForm,
+  DeviceRole,
+  sameControls,
+} from '@dominevo/types'
 import { z } from 'zod'
 import {
   deviceTypeOfActuatorKind,
@@ -44,24 +52,22 @@ export function hmActuatorFactsOf(specs: readonly HmEntitySpec[]): readonly HmAc
   return out
 }
 
+const HM_CONTROLS: ContainerControlRules<HmActuatorFact> = {
+  typeOf: (fact) => deviceTypeOfActuatorKind(fact.kind),
+  same: (a, b) =>
+    a.channel === b.channel &&
+    a.kind === b.kind &&
+    a.role === b.role &&
+    a.capabilities.length === b.capabilities.length &&
+    a.capabilities.every((cap, index) => cap === b.capabilities[index]),
+}
+
 /** Two fact lists describe the same actuator set (order-insensitive). */
 export function sameActuatorFacts(
   a: readonly HmActuatorFact[],
   b: readonly HmActuatorFact[],
 ): boolean {
-  if (a.length !== b.length) return false
-  const byKey = new Map(b.map((fact) => [fact.key, fact]))
-  return a.every((fact) => {
-    const other = byKey.get(fact.key)
-    return (
-      other !== undefined &&
-      other.channel === fact.channel &&
-      other.kind === fact.kind &&
-      other.role === fact.role &&
-      other.capabilities.length === fact.capabilities.length &&
-      other.capabilities.every((cap, index) => cap === fact.capabilities[index])
-    )
-  })
+  return sameControls(a, b, HM_CONTROLS.same)
 }
 
 /**
@@ -75,9 +81,7 @@ export function certainFold(
 ): ContainerFoldDeclaration | null {
   if (persisted === undefined || live === null) return null
   if (!sameActuatorFacts(persisted, live)) return null
-  const only = persisted.length === 1 ? persisted[0] : undefined
-  if (only === undefined) return null
-  return { type: deviceTypeOfActuatorKind(only.kind), primaryChildKey: only.key }
+  return automaticControlFold(persisted, HM_CONTROLS)
 }
 
 /**
@@ -85,18 +89,11 @@ export function certainFold(
  * channel. Built from stored facts only, so a gateway that is away does not withdraw them.
  */
 export function formsOfActuators(facts: readonly HmActuatorFact[]): readonly DeviceForm[] {
-  return facts.map((fact) => {
-    const type = deviceTypeOfActuatorKind(fact.kind)
-    const label = `${type.charAt(0).toUpperCase()}${type.slice(1)}`
-    return {
-      key: fact.key,
-      type,
-      label:
-        facts.length === 1
-          ? label
-          : `${label}, channel ${channelIndexFromAddress(fact.channel) ?? fact.channel}`,
-    }
-  })
+  return controlForms(
+    facts,
+    HM_CONTROLS.typeOf,
+    (fact) => `channel ${channelIndexFromAddress(fact.channel) ?? fact.channel}`,
+  )
 }
 
 /** The facts the behaviour mounts, for the actuator the stored fold absorbed (null when it is gone). */

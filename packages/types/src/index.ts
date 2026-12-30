@@ -1771,6 +1771,13 @@ export {
 } from './device/container-primary-child.js'
 export { CONTAINER_FORM_KEY } from './device/container-primary-child.js'
 export {
+  automaticControlFold,
+  type ContainerControl,
+  type ContainerControlRules,
+  controlForms,
+  sameControls,
+} from './device/container-controls.js'
+export {
   leavesTarget,
   refIdFor,
   repointSelector,

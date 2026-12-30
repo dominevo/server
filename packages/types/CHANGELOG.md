@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clip streams can be asked for from a position, and a provider says whether it can do that
 
 ## [0.1.188] - 2026-12-30
+### Added
+
+- The rule for a container made of controls (which forms it lists, and the one it takes by itself) is one shared helper for every provider
 
 ### Changed
 
