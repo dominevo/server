@@ -1,12 +1,16 @@
 /**
- * The player of the hub's media protocol (`@dominevo/types/media-protocol`): a live picture without
- * WebRTC. A page holds one `HubLink`; each view is a `MediaLivePlayer` on it.
+ * The player of the hub's media protocol (`@dominevo/types/media-protocol`): live pictures and
+ * recordings without WebRTC. A page holds one `HubLink`; each view is a `MediaLivePlayer` on it.
  *
  * "Automatic" is the hub's where its `HubWord` names the feature `auto`: then `onServed` tells with
  * `auto` where it stands, and `reduced: 'link-slow'` that the link carries no more.
  *
  * Sound has an element of its own beside the picture's, which always stays muted. `isMuted` of the
  * player, or `setMuted` of its session, is the only switch; `onSound` tells what became of it.
+ *
+ * A view starts live, or with `start` in a recording, and `LiveSession.timeline` takes it from one to
+ * the other on the same stream. `onTimeline` tells what is shown. A hub that can has the feature
+ * `recorded` in its `HubWord`, and a camera with recordings says so in `OpenedPicture.recorded`.
  */
 export {
   type Acquired,
@@ -33,13 +37,19 @@ export {
   MediaLivePlayer,
   type MediaLivePlayerProps,
   type MissingFunction,
+  type OnTimeline,
   type OpenedPicture,
   type OpeningReport,
+  type ScrubHint,
   type SoundNews,
   type SoundReport,
   type SoundState,
   type SystemLimit,
+  type TimelineCommands,
+  type TimelineNews,
+  type TimelineState,
   type Trouble,
   type TryingAgain,
+  type ViewStart,
   WAKE_MAX_MS,
 } from './view'

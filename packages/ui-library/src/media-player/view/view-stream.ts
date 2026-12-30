@@ -1,6 +1,7 @@
 /**
  * One stream of a view, from the `open` to its last picture. It asks the decoder when the hub does
- * not know its answer, and tells its owner once how the opening ended.
+ * not know its answer, and tells its owner once how the opening ended. A recording is a command away on
+ * the same stream: what the hub says to those goes to the timeline of the view, and fails nothing.
  */
 import {
   type HubMessage,
@@ -16,11 +17,15 @@ import type {
   ConnectionEnd,
   MediaConnection,
   MediaStreamHandle,
+  StreamCommand,
   StreamMessage,
 } from '../connection'
 import type { DecoderAnswers, LiveSink, PictureFeed } from '../sink'
-import type { SoundWord } from './sound-news'
+import { heardOf, type SoundWord } from './sound-news'
+import type { ViewStart } from './timeline-news'
 import type { ViewSound } from './view-sound'
+import type { TimelineStream } from './timeline-input'
+import type { ViewTimeline } from './view-timeline'
 
 /** Sound plays at normal speed only. */
 const SOUND_RATE = 1
@@ -38,7 +43,9 @@ export type ServedPicture = Pick<
   /** Where "Automatic" of the hub stands, and why. `null`: a fixed quality, or an older hub. */
   readonly auto: MediaAutoState | null
 }
-export type OpenedPicture = ServedPicture & Pick<Extract<HubMessage, { t: 'opened' }>, 'profiles'>
+/** `recorded`: the camera has recordings that this person may see. */
+export type OpenedPicture = ServedPicture &
+  Pick<Extract<HubMessage, { t: 'opened' }>, 'profiles' | 'recorded'>
 export type AttachCost = Omit<Extract<HubMessage, { t: 'attach' }>, 't' | 'stream'>
 export type WaitingFor = 'waking' | 'converting'
 
@@ -80,21 +87,25 @@ export interface ViewStreamInput {
   readonly view: MediaViewSize | null
   /** `play`: a person asked for it, a sleeping camera may be woken. */
   readonly intent: 'play' | 'glance'
+  /** Of the view. The stream begins where it is. */
+  readonly timeline: ViewTimeline
   readonly events: ViewStreamEvents
   readonly now: () => number
 }
 
 interface Run {
   readonly number: number
+  readonly source: RunMessage['source']
   readonly atMs: number
   readonly rate: number
   readonly ptsBase: number
 }
 
-export class ViewStream {
-  readonly profile: MediaQuality
+export class ViewStream implements TimelineStream {
+  profile: MediaQuality
   readonly view: MediaViewSize | null
   readonly intent: ViewStreamInput['intent']
+  readonly start: ViewStart
   readonly feed: PictureFeed
   readonly connection: MediaConnection
   /** The first whole picture, by the clock of the view. */
@@ -108,8 +119,12 @@ export class ViewStream {
   soundWord: SoundWord = { isThere: null, isSent: null, reason: null }
   /** What the hub was asked for last. */
   private isSoundAsked = false
+  private profileBefore: MediaQuality
   private handle: MediaStreamHandle | null = null
+  /** The one whose pictures are taken. */
   private run: Run | null = null
+  /** `false`: the hub names none before its first pictures. */
+  private hasRuns = false
   private questions = 0
   /** The hub takes one answer for each. */
   private readonly answered = new Set<string>()
@@ -118,10 +133,20 @@ export class ViewStream {
 
   constructor(private readonly input: ViewStreamInput) {
     this.profile = input.profile
+    this.profileBefore = input.profile
     this.view = input.view
     this.intent = input.intent
     this.connection = input.connection
+    this.start = input.timeline.start
     this.feed = input.sink.feed()
+  }
+
+  get isOpened(): boolean {
+    return this.openedAt !== null
+  }
+
+  get startsRecorded(): boolean {
+    return this.start.kind === 'recorded'
   }
 
   open(): void {
@@ -142,8 +167,12 @@ export class ViewStream {
         refusal: { reason: 'busy', codec: null, retryAfterS: null },
       })
     }
-    this.wait(PICTURE_MAX_MS, 'no answer')
-    const start = { kind: 'live', intent } as const
+    this.wait(this.openingMaxMs, 'no answer')
+    const from = this.start
+    const start =
+      from.kind === 'live'
+        ? ({ kind: 'live', intent } as const)
+        : ({ kind: 'recorded', atMs: from.atMs } as const)
     const { accept } = answers
     const { view } = this
     this.isSoundAsked = this.input.sound.isAsked
@@ -157,6 +186,34 @@ export class ViewStream {
       audio: this.isSoundAsked,
       talk: false,
     })
+  }
+
+  send(command: StreamCommand): void {
+    if (this.isOver) return
+    // A picture of another place comes, and may take longer than the one of the opening.
+    if (!this.isShown && isPosition(command)) this.wait(WAITING_MAX_MS, 'no picture')
+    this.handle?.send(command)
+  }
+
+  /** In a recording: the same stream goes on in it, as soon as the hub can. */
+  setProfile(profile: MediaQuality): void {
+    this.profileBefore = this.profile
+    this.profile = profile
+    this.send({ t: 'setProfile', profile })
+  }
+
+  /** What was served goes on. */
+  profileRefused(): void {
+    this.profile = this.profileBefore
+  }
+
+  /** `known`: the hub heard it before, and asks no more. */
+  answers(codec: string): 'yes' | 'no' | 'known' {
+    if (this.answered.has(codec)) return 'known'
+    this.answered.add(codec)
+    const canPlay = this.input.answers.ask(codec)
+    this.handle?.send({ t: 'accept', yes: canPlay ? [codec] : [], no: canPlay ? [] : [codec] })
+    return canPlay ? 'yes' : 'no'
   }
 
   /** Asks for the sound, or not any more: before the answer to the `open` there is nobody to ask. */
@@ -183,49 +240,76 @@ export class ViewStream {
   }
 
   private told(message: StreamMessage): void {
-    const { events, now } = this.input
+    const { events, now, timeline } = this.input
     switch (message.t) {
       case 'opened': {
         this.openedAt = now()
-        this.wait(PICTURE_MAX_MS, 'no picture')
+        this.wait(this.openingMaxMs, 'no picture')
         this.input.events.opened()
-        this.serves(message, message.profiles)
+        this.serves(message, message)
         this.hears({ ...this.soundWord, isThere: message.audio })
         this.fitsSound()
-        return
+        return timeline.opened()
       }
       case 'profile':
-        return this.serves(message, this.picture?.profiles ?? [])
+        return this.serves(message, this.picture ?? { profiles: [], recorded: false })
       case 'state': {
         if (message.state !== 'waking' && message.state !== 'converting') {
-          if (message.state === 'live') this.waitingFor = null
-          return
+          if (message.state !== 'live') return
+          this.waitingFor = null
+          return timeline.saysLive()
         }
         this.waitingFor = message.state
         if (!this.isShown) this.wait(WAITING_MAX_MS, message.state)
         return events.waiting(message.state)
       }
-      case 'run': {
-        if (this.run !== null) this.feed.restarts()
-        const { run: number, atMs, rate, ptsBase } = message
-        this.run = { number, atMs, rate, ptsBase }
-        return
-      }
+      case 'run':
+        return this.begins(message)
+      case 'gap':
+        // There is an answer, and no picture to wait for.
+        this.stopWaiting()
+        return timeline.gap(message)
       case 'audio':
-        return this.hears({ ...this.soundWord, isSent: message.on, reason: message.reason })
+        this.hears(heardOf(this.soundWord, message))
+        return this.fitsSound()
       case 'attach':
         return events.attached(message)
       case 'refused':
         return this.refused(message)
       case 'ended':
+        if (timeline.ends(message)) return this.stopWaiting()
         return this.fail({ kind: 'ended', reason: message.reason })
       default:
     }
   }
 
-  private serves(message: ServedMessage, profiles: OpenedPicture['profiles']): void {
+  private get openingMaxMs(): number {
+    return this.startsRecorded ? WAITING_MAX_MS : PICTURE_MAX_MS
+  }
+
+  private begins(message: RunMessage): void {
+    const { timeline } = this.input
+    const { run: number, atMs, rate, ptsBase, source } = message
+    this.hasRuns = true
+    const joins = timeline.joins(message)
+    if (source !== 'live') this.waitingFor = null
+    // An answer to an older command: the pictures of this number are not taken.
+    if (joins === null) return
+    if (source !== 'live') this.feed.records(joins)
+    else if (this.run !== null) this.feed.restarts()
+    const isOther = (this.run?.source ?? this.start.kind) !== source
+    this.run = { number, source, atMs, rate, ptsBase }
+    timeline.begins(message, this.feed.part)
+    // The camera may have no sound where its recording has, and the other way round.
+    if (!isOther || this.soundWord.isThere !== false) return
+    this.hears({ ...this.soundWord, isThere: true })
+    this.fitsSound()
+  }
+
+  private serves(message: ServedMessage, camera: CameraFacts): void {
     const { served, codecPath, reduced, auto = null } = message
-    this.picture = { profiles, served, codecPath, reduced, auto }
+    const { profiles, recorded } = camera
+    this.picture = { profiles, recorded, served, codecPath, reduced, auto }
     this.answersFor(auto)
     this.input.events.served(this.picture)
   }
@@ -233,11 +317,7 @@ export class ViewStream {
   /** "Automatic" would go up, and the hub does not know whether the device can show that. */
   private answersFor(auto: MediaAutoState | null): void {
     if (auto?.why !== 'codec-unasked' || auto.codec === undefined) return
-    const { codec } = auto
-    if (this.answered.has(codec)) return
-    this.answered.add(codec)
-    const canPlay = this.input.answers.ask(codec)
-    this.handle?.send({ t: 'accept', yes: canPlay ? [codec] : [], no: canPlay ? [] : [codec] })
+    this.answers(auto.codec)
   }
 
   private hears(word: SoundWord): void {
@@ -245,10 +325,14 @@ export class ViewStream {
     this.input.events.sound()
   }
 
-  private refused({ command, reason, codec, retryAfterS }: RefusedMessage): void {
+  private refused(message: RefusedMessage): void {
+    const { command, reason, codec, retryAfterS } = message
     if (command === 'setAudio') return this.hears({ ...this.soundWord, isSent: false, reason })
-    // Only the opening is asked for here.
-    if (command !== 'open') return
+    if (command !== 'open') {
+      // It is told there, and the last picture stays.
+      this.input.timeline.refused(message)
+      return
+    }
     if (reason === 'codec-unasked' && codec !== undefined && this.questions < CODEC_QUESTIONS_MAX) {
       this.questions += 1
       this.input.answers.ask(codec)
@@ -262,7 +346,7 @@ export class ViewStream {
   }
 
   private media(header: MediaHeader, payload: Uint8Array): void {
-    if (this.isOver || (this.run !== null && header.run !== this.run.number)) return
+    if (this.isOver || (this.hasRuns && header.run !== this.run?.number)) return
     if (header.kind === 'video-config') {
       const config = decodeVideoConfig(payload)
       if (!config.ok) return
@@ -278,8 +362,11 @@ export class ViewStream {
     if (header.kind !== 'video-unit') return
     this.firstPictureAt ??= this.input.now()
     const { timeMs, flags } = header
-    const { keyframe, burst } = flags
-    this.feed.picture({ timeMs, keyframe, burst, capturedAtMs: this.momentOf(timeMs), payload })
+    const { keyframe, burst, still } = flags
+    const { part } = this.feed
+    const isTarget = this.input.timeline.arrives({ part, timeMs, burst, still })
+    const capturedAtMs = this.momentOf(timeMs)
+    this.feed.picture({ timeMs, keyframe, burst, capturedAtMs, payload, still, isTarget })
   }
 
   private heard({ kind, timeMs }: MediaHeader, payload: Uint8Array): void {
@@ -316,3 +403,14 @@ export class ViewStream {
 
 type ServedMessage = Extract<HubMessage, { t: 'opened' | 'profile' }>
 type RefusedMessage = Extract<HubMessage, { t: 'refused' }>
+type RunMessage = Extract<HubMessage, { t: 'run' }>
+type CameraFacts = Pick<OpenedPicture, 'profiles' | 'recorded'>
+
+const POSITIONS: ReadonlySet<StreamCommand['t']> = new Set([
+  'seek',
+  'scrubTo',
+  'scrubCommit',
+  'goLive',
+  'resume',
+])
+const isPosition = ({ t }: StreamCommand): boolean => POSITIONS.has(t)

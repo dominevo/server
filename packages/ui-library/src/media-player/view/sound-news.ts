@@ -30,6 +30,8 @@ export interface SoundNews {
   readonly reason: string | null
   /** The camera has sound that can be asked for. `null`: the hub has not said yet. */
   readonly isThere: boolean | null
+  /** The hub sends sound at all. `false`: it is an older one, and `isThere` says nothing of the camera. */
+  readonly isServed: boolean | null
   readonly report: SoundReport
 }
 
@@ -41,6 +43,12 @@ export interface SoundWord {
   readonly isSent: boolean | null
   readonly reason: string | null
 }
+
+/** Only `no-track` says that there is none: at another speed, or unasked, there may be some. */
+export const heardOf = (
+  { isThere }: SoundWord,
+  { on, reason }: { readonly on: boolean; readonly reason: string | null },
+): SoundWord => ({ isThere: on || (reason === 'no-track' ? false : isThere), isSent: on, reason })
 
 export const NO_SOUND_YET: SoundReport = {
   askedMs: null,

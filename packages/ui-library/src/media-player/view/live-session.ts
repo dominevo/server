@@ -1,9 +1,10 @@
 /**
- * One live view: which stream it shows, and how it gets its picture back when that stream, the
- * connection or the decoder lets it down. It hands over to the other transport for what is missing
+ * One view, live or in a recording: which stream it shows, and how it gets its picture back when that
+ * stream, the connection or the decoder lets it down. The rules for a second stream, for "Automatic"
+ * and for a picture that stands are of a live one; a recording has `timeline`. It hands over to the other transport for what is missing
  * here, never for a failure. It draws nothing and knows no framework.
  */
-import type { MediaQuality } from '@dominevo/types/media-protocol'
+import type { MediaFeature, MediaQuality } from '@dominevo/types/media-protocol'
 import type { Acquired, ConnectionEnd, MediaConnection } from '../connection'
 import {
   DecoderAnswers,
@@ -12,7 +13,9 @@ import {
   type MediaSourceChoice,
   type StandingPicture,
 } from '../sink'
-import { type ClimbReport, climbTarget, START_PROFILE } from './climb'
+import { Appointments } from './appointments'
+import { type ClimbReport, climbReport, climbTarget, START_PROFILE } from './climb'
+import { nextFrame } from './finger-pace'
 import { decidesItself, QualityChoice } from './quality-choice'
 import {
   type Failure,
@@ -21,22 +24,18 @@ import {
   type HandOverReason,
   isDenied,
   isQuietEnd,
-  isStaleAnswer,
   type MissingFunction,
-  UNKNOWN_LEAST_MS,
   verdictOf,
 } from './reasons'
-import { openedWith } from './opened-with'
-import {
-  type ChangeCause,
-  type LiveSessionInput,
-  NOTHING_YET,
-  type OpeningReport,
-} from './session-types'
-import { asksForSignOfLife, isTaken } from './sign-of-life'
+import { OpeningLog } from './opening-log'
+import type { ChangeCause, LiveSessionInput, OpeningReport } from './session-types'
+import { asksForSignOfLife } from './sign-of-life'
+import type { TimelineCommands } from './timeline-news'
 import { TroubleLog, type TryingAgain } from './trouble-log'
 import { type OpenedPicture, type StreamFailure, ViewStream, type WaitingFor } from './view-stream'
+import { UnknownCamera } from './unknown-camera'
 import { ViewSound } from './view-sound'
+import { ViewTimeline } from './view-timeline'
 import { WAKING_ASK_MS, WakePass } from './wake-pass'
 
 export class LiveSession {
@@ -46,14 +45,16 @@ export class LiveSession {
   private readonly answers: DecoderAnswers
   private readonly choice: MediaSourceChoice | null
   private readonly stopMoving: () => void
-  private readonly timers = new Set<ReturnType<typeof setTimeout>>()
+  private readonly plan = new Appointments()
+  private readonly unknown: UnknownCamera
   private sink: LiveSink | null = null
   private readonly wanted: QualityChoice
   /** Asked of the hub for the stream that is shown, or being opened to be. */
   private profile: MediaQuality
   private main: ViewStream | null = null
   private next: { readonly stream: ViewStream; readonly cause: ChangeCause } | null = null
-  private report = NOTHING_YET
+  private readonly log: OpeningLog
+  private readonly time: ViewTimeline
   /** `none`: not tried. `over`: held, failed or stepped back, and not tried again. */
   private climb: 'none' | 'trying' | 'up' | 'over' = 'none'
   private climbAskedAt = 0
@@ -61,25 +62,17 @@ export class LiveSession {
   private attempt = 0
   /** Ends the wait for the connection of an attempt that is over. */
   private attaching: AbortController | null = null
-  /** Until the next attempt. */
-  private againTimer: ReturnType<typeof setTimeout> | null = null
-  private wasDrawn = false
   private readonly wake: WakePass
   private readonly sound: ViewSound
+  private hasStarted = false
   /** Nothing is tried until a person asks. */
   private hasEnded = false
-  private askedAgain = false
-  /** Its hub does not know the camera, and never will on this connection. */
-  private unknownOn: MediaConnection | null = null
-  private stopWaitingForEnd: (() => void) | null = null
-  private isHidden = false
-  /** What the page was about to open when it was found away. */
-  private whenVisible: 'the picture' | (() => void) | null = null
   private isOver = false
 
   constructor(private readonly input: LiveSessionInput) {
     this.now = input.now ?? ((): number => performance.now())
     this.startedAt = this.now()
+    this.log = new OpeningLog(this.since)
     const { quality, viewSize, random } = input
     this.wanted = new QualityChoice({ quality, viewSize: () => viewSize(), random })
     this.profile = input.quality
@@ -89,6 +82,32 @@ export class LiveSession {
       input.answers ?? new DecoderAnswers((mime) => this.choice?.canPlay(mime) === true)
     this.trouble = new TroubleLog(this.now, (state) => this.tell(state), input.random)
     this.wake = new WakePass(this.now)
+    this.unknown = new UnknownCamera({
+      link: input.link,
+      now: this.now,
+      asksNow: () => {
+        // The picture is gone already, and the answer may take long.
+        input.events.state({ state: 'connecting', waitingFor: null })
+        this.attachUnlessAway()
+      },
+      attaches: () => this.attachUnlessAway(),
+      ends: () => this.ends('not-found', false),
+      later: (failure, run) => this.plan.askAgainIn(this.trouble.pauseAfter(failure), run),
+    })
+    this.time = new ViewTimeline({
+      start: input.start ?? { kind: 'live' },
+      sink: () => this.sink,
+      isServed: () => this.hubServes('recorded'),
+      reopens: () => this.reopens(),
+      leavesLive: () => this.leavesLive(),
+      isLiveAgain: () => this.isLiveAgain(),
+      asksForLive: () => this.wake.asked(),
+      profileRefused: () => this.profileRefused(),
+      isFrozen: () => this.failed({ reason: 'frozen', detail: null, leastMs: 0 }),
+      tell: (news) => input.events.timeline(news),
+      nextFrame: input.nextFrame ?? nextFrame,
+      now: this.now,
+    })
     this.sound = new ViewSound({
       choice: this.choice,
       isMuted: input.isMuted !== false,
@@ -101,6 +120,7 @@ export class LiveSession {
       },
       tell: (news) => input.events.sound(news),
       sinceStart: () => this.since(),
+      isServed: () => this.hubServes('sound'),
       now: this.now,
       ...(input.random === undefined ? {} : { random: input.random }),
     })
@@ -110,7 +130,8 @@ export class LiveSession {
   start(): void {
     this.input.events.state({ state: 'connecting', waitingFor: null })
     if (this.choice === null) return this.leave('no-media-source')
-    this.report = { ...this.report, mediaSource: this.choice.api }
+    this.hasStarted = true
+    this.log.begins(this.choice.api)
     this.sink = this.sinkOf(this.choice)
     this.trouble.begins()
     if (this.input.isAsked !== false) this.wake.asked()
@@ -124,11 +145,22 @@ export class LiveSession {
       choice,
       {
         shown: (feed) => this.onShown(feed),
+        drawn: (picture) => this.time.drawn(picture),
         stalled: (feed, standing) => this.onStanding(feed, standing),
         failed: (detail, codec) => this.onBroken(detail, codec),
       },
       this.now,
     )
+  }
+
+  /** The same for the life of the session. Any of it may be asked at any time. */
+  get timeline(): TimelineCommands {
+    return this.time
+  }
+
+  private hubServes(feature: MediaFeature): boolean | null {
+    const { hubWord } = this.input.link
+    return hubWord?.features.includes(feature) ?? null
   }
 
   /** When the camera took the picture that is on the screen, epoch ms. */
@@ -143,8 +175,7 @@ export class LiveSession {
 
   /** What is known of the opening so far; whole from `drawn` on. */
   get opening(): OpeningReport {
-    if (this.wasDrawn || this.main === null) return this.report
-    return { ...this.report, ...openedWith(this.main, this.since) }
+    return this.log.with(this.main)
   }
 
   /** A person chose a quality: another one, or again the one that was refused. */
@@ -153,7 +184,12 @@ export class LiveSession {
     this.wanted.chosen(quality)
     this.climb = 'none'
     // It was for the quality before.
-    if (this.main !== null) this.stopAsking()
+    if (this.main !== null) this.plan.stopAsking()
+    if (!this.time.isLive && this.main?.isOpened === true) {
+      // On the same stream: a second one beside it would read the recording twice.
+      this.profile = quality
+      return this.main.setProfile(this.wanted.askedOn(this.main.connection, quality))
+    }
     if (this.main?.isShown !== true) {
       this.profile = quality
       this.wake.asked()
@@ -190,13 +226,13 @@ export class LiveSession {
     // Whatever is on its way is looked at when it is shown.
     if (this.isOver || this.main?.isShown !== true || this.next !== null) return
     const { wanted } = this
-    if (this.againTimer !== null || !wanted.isOfOldSize(this.main)) return
+    if (this.plan.isAsking || !wanted.isOfOldSize(this.main)) return
     wanted.leastMs = 0
     this.askForChoice()
   }
 
   private askForChoice(): void {
-    if (this.isAway(() => this.askForChoice())) return
+    if (!this.time.isLive || this.plan.isAway(() => this.askForChoice())) return
     // Without a picture that one comes first, and the choice after it.
     const { quality } = this.wanted
     if (this.main?.isShown !== true || (quality === 'auto' && !this.isChoiceMissing)) return
@@ -207,7 +243,7 @@ export class LiveSession {
   reconnect(isAsked = true): void {
     if (this.isOver) return
     if (isAsked) this.wake.asked()
-    this.askedAgain = false
+    this.unknown.startOver()
     this.sink?.excuseStall()
     this.trouble.begins()
     this.trouble.startOver()
@@ -221,23 +257,22 @@ export class LiveSession {
     if (this.isOver) return
     this.trouble.startOver()
     this.input.link.tryNow()
-    if (this.againTimer !== null && this.main === null) void this.attach()
+    if (this.plan.isAsking && this.main === null) void this.attach()
   }
 
   hidden(): void {
-    this.isHidden = true
+    this.plan.isHidden = true
     this.wake.lapse()
     this.trouble.excused()
   }
 
   visible(): void {
-    const wasHidden = this.isHidden
-    this.isHidden = false
+    const wasHidden = this.plan.isHidden
+    this.plan.isHidden = false
     if (this.isOver) return
     this.sink?.resume()
     this.sound.tryNow()
-    const { whenVisible } = this
-    this.whenVisible = null
+    const whenVisible = this.plan.takeLater()
     if (whenVisible === 'the picture') {
       this.trouble.startOver()
       this.input.link.tryNow()
@@ -260,48 +295,42 @@ export class LiveSession {
   private stop(): void {
     this.isOver = true
     this.attempt += 1
+    this.time.close()
     this.sound.close()
     this.stopMoving()
-    this.stopAsking()
+    this.plan.close()
     this.attaching?.abort()
     this.wanted.close()
-    this.stopWaitingForEnd?.()
+    this.unknown.close()
     this.trouble.close()
-    for (const timer of this.timers) clearTimeout(timer)
-    this.timers.clear()
     this.closeStreams()
   }
 
-  /**
-   * Asked after every wait: a page that is away opens nothing.
-   * @param later what it does when it is back; the picture itself comes before anything beside it.
-   */
-  private isAway(later: 'the picture' | (() => void)): boolean {
-    if (!this.isHidden) return false
-    if (this.whenVisible !== 'the picture') this.whenVisible = later
-    return true
+  private closeStreams(): void {
+    this.closeNext()
+    this.closeMain()
   }
 
-  private closeStreams(): void {
+  private closeNext(): void {
     this.next?.stream.close()
     this.next = null
-    this.closeMain()
   }
 
   private closeMain(): void {
     const { main } = this
     this.main = null
     main?.close()
+    this.time.lost()
   }
 
   private leave(reason: HandOverReason, detail: string | null = null): void {
     if (this.isOver) return
     this.stop()
-    this.input.events.handOver(reason, detail, this.report)
+    this.input.events.handOver(reason, detail, this.log.report)
   }
 
   private tell(state: TryingAgain): void {
-    if (!this.isHidden && !this.isOver) this.input.events.state(state)
+    if (!this.plan.isHidden && !this.isOver) this.input.events.state(state)
   }
 
   /**
@@ -310,11 +339,11 @@ export class LiveSession {
    */
   private failed(failure: Failure, of: 'view' | 'link' = 'view'): void {
     if (this.isOver) return
-    this.stopAsking()
+    this.plan.stopAsking()
     this.closeStreams()
     if (this.climb === 'trying') this.climb = 'none'
     // A page in the background is slow and sees nothing: it tries again when it is back.
-    if (this.isAway('the picture')) return
+    if (this.plan.isAway('the picture')) return
     const againInMs = of === 'link' ? this.input.link.pauseMs : this.trouble.pauseAfter(failure)
     this.input.events.trouble(this.trouble.failed(failure, againInMs))
     this.input.events.state(this.trouble.message ?? { state: 'connecting', waitingFor: null })
@@ -329,7 +358,7 @@ export class LiveSession {
   }
 
   private removesPicture(): void {
-    this.stopAsking()
+    this.plan.stopAsking()
     this.closeStreams()
     if (this.climb === 'trying') this.climb = 'none'
     this.sound.silence()
@@ -338,77 +367,56 @@ export class LiveSession {
     this.input.events.denied()
   }
 
-  /** No right, no such camera, or a hub that does not know it yet: a new connection may tell. */
-  private unknown(connection: MediaConnection): void {
-    this.removesPicture()
-    this.unknownOn = connection
-    this.stopWaitingForEnd = connection.onEnd(() => this.attachUnlessAway())
-    const isStale = isStaleAnswer('not-found', this.now() - connection.since)
-    if (!this.askedAgain && isStale && !isTaken(connection)) {
-      this.askedAgain = true
-      // The picture is gone already, and the answer may take long.
-      this.input.events.state({ state: 'connecting', waitingFor: null })
-      return this.attachUnlessAway()
-    }
-    this.ends('not-found', false)
-    this.asksOnAnother()
-  }
-
-  private asksOnAnother(): void {
-    const failure = { reason: 'refused', detail: 'not-found', leastMs: UNKNOWN_LEAST_MS } as const
-    this.askAgainIn(this.trouble.pauseAfter(failure), () => {
-      // Other views play on it, and are not cut for this one.
-      if (isTaken(this.unknownOn)) return this.asksOnAnother()
-      this.attachUnlessAway()
-    })
-  }
-
-  private leavesUnknown(): void {
-    const { unknownOn } = this
-    this.stopWaitingForEnd?.()
-    this.stopWaitingForEnd = null
-    this.unknownOn = null
-    if (unknownOn?.isOpen === true && !isTaken(unknownOn)) this.input.link.giveUp(unknownOn)
-  }
-
   /** Over until a person asks. */
   private ends(reason: string, isFinal: boolean): void {
     this.hasEnded = true
     this.trouble.excused()
     this.sound.silence()
+    this.time.cannotOpen(reason)
     this.input.events.state({ state: 'error', reason, isFinal })
+  }
+
+  // ── The way between the live picture and a recording ──────────────────────
+
+  /** Another stream, from where the timeline is. */
+  private reopens(): void {
+    if (this.isOver || !this.hasStarted) return
+    if (this.hasEnded) this.input.events.state({ state: 'connecting', waitingFor: null })
+    this.attachUnlessAway()
+  }
+
+  private leavesLive(): void {
+    const { main, sink } = this
+    if (main === null) return
+    this.plan.stopAsking()
+    this.closeNext()
+    if (this.climb === 'trying') this.climb = 'none'
+    // The stream that is given up had taken the screen: the one before it cannot have it back.
+    if ((sink?.activeFeed ?? 0) > main.feed.id) this.time.lost()
+  }
+
+  private isLiveAgain(): void {
+    const { main } = this
+    if (main?.isShown !== true) return
+    this.wake.satisfied()
+    this.climbFrom(main)
+    this.asksForChoiceLater()
+    this.fitsView()
+  }
+
+  private profileRefused(): void {
+    this.main?.profileRefused()
+    this.profile = this.main?.profile ?? this.profile
   }
 
   private readonly since = (at: number = this.now()): number => Math.round(at - this.startedAt)
 
-  private after(ms: number, run: () => void): void {
-    const timer = setTimeout(() => {
-      this.timers.delete(timer)
-      run()
-    }, ms)
-    this.timers.add(timer)
-  }
-
-  private askAgainIn(ms: number, run: () => void): void {
-    this.stopAsking()
-    this.againTimer = setTimeout(() => {
-      this.againTimer = null
-      run()
-    }, ms)
-  }
-
   private tryAgainIn(ms: number): void {
-    this.askAgainIn(ms, () => this.attachUnlessAway())
+    this.plan.askAgainIn(ms, () => this.attachUnlessAway())
   }
 
   private attachUnlessAway(): void {
-    if (!this.isAway('the picture')) void this.attach()
-  }
-
-  private stopAsking(): void {
-    if (this.againTimer !== null) clearTimeout(this.againTimer)
-    this.againTimer = null
-    if (this.whenVisible !== 'the picture') this.whenVisible = null
+    if (!this.plan.isAway('the picture')) void this.attach()
   }
 
   /** The stream of the view, new. The last picture stays until its first one is here. */
@@ -416,32 +424,32 @@ export class LiveSession {
     this.attempt += 1
     this.hasEnded = false
     const { attempt } = this
-    this.stopAsking()
+    this.plan.stopAsking()
     this.closeStreams()
-    this.leavesUnknown()
+    this.unknown.leaves()
     this.attaching?.abort()
     this.attaching = new AbortController()
     const { signal } = this.attaching
     const taken = await this.input.link.acquire({ signal, atOnce })
     if (attempt !== this.attempt || this.isOver) return
     if (!taken.ok) return this.notConnected(taken)
-    if (this.isAway('the picture')) return
+    if (this.plan.isAway('the picture')) return
     const { connection, warm } = taken
-    if (this.report.connectedMs === null) {
-      this.report = {
-        ...this.report,
-        connectedMs: this.since(),
-        warmConnection: warm,
-        carrier: connection.carrierKind,
-      }
+    this.log.connected(connection, warm)
+    // It is said, and nothing live is opened in its place.
+    const isRecorded = this.time.start.kind === 'recorded'
+    if (isRecorded && !connection.features.includes('recorded')) {
+      return this.ends('command-unsupported', true)
     }
     if (warm) {
       const within = asksForSignOfLife(connection, this.now)
-      this.after(within.ms, () => within.isMissing() && this.input.link.giveUp(connection))
+      this.plan.after(within.ms, () => within.isMissing() && this.input.link.giveUp(connection))
     }
     const stream = this.streamOf(connection, this.profile)
+    if (stream === null) return
     this.main = stream
-    stream?.open()
+    this.time.opensOn(stream)
+    stream.open()
   }
 
   private notConnected(taken: Extract<Acquired, { ok: false }>): void {
@@ -465,6 +473,7 @@ export class LiveSession {
       profile,
       view: profile === 'auto' ? input.viewSize() : null,
       intent: this.wake.intentOn(connection),
+      timeline: this.time,
       now,
       events: {
         opened: () => {
@@ -478,8 +487,7 @@ export class LiveSession {
         },
         shown: () => undefined,
         attached: ({ source }) => {
-          if (stream !== this.main || this.report.attach !== null) return
-          this.report = { ...this.report, attach: source }
+          if (stream === this.main) this.log.attached(source)
         },
         failed: (failure) => this.onFailed(stream, failure),
       },
@@ -492,9 +500,7 @@ export class LiveSession {
     if (stream !== this.main || stream.isShown) return
     // A camera that sleeps is no failure, however long it takes.
     if (waitedFor === 'waking') this.trouble.excused()
-    if (!this.wasDrawn) {
-      this.report = { ...this.report, waitedFor: this.report.waitedFor ?? waitedFor }
-    }
+    this.log.waited(waitedFor)
     this.input.events.state({ state: 'connecting', waitingFor: waitedFor })
   }
 
@@ -515,18 +521,18 @@ export class LiveSession {
     main.nowShown()
     this.isShowing()
     this.input.events.state({ state: 'playing' })
-    if (!this.wasDrawn) this.firstDrawn(main)
-    this.climbFrom(main)
-    this.asksForChoiceLater()
-    this.fitsView()
+    const report = this.log.drawn(main)
+    if (report !== null) this.input.events.drawn(report)
+    this.isLiveAgain()
   }
 
   /** The picture came back in another quality than the chosen one. */
   private asksForChoiceLater(): void {
     const { leastMs } = this.wanted
+    if (!this.time.isLive) return
     if (leastMs === null || !this.isChoiceMissing) return
-    if (this.next !== null || this.againTimer !== null) return
-    this.askAgainIn(this.wanted.nextPause(leastMs), () => this.askForChoice())
+    if (this.next !== null || this.plan.isAsking) return
+    this.plan.askAgainIn(this.wanted.nextPause(leastMs), () => this.askForChoice())
   }
 
   private isShowing(): void {
@@ -535,19 +541,10 @@ export class LiveSession {
   }
 
   private climbFrom(shown: ViewStream): void {
+    if (!this.time.isLive) return
     if (this.wanted.quality !== 'auto' || this.climb !== 'none' || decidesItself(shown.connection))
       return
     void this.tryToClimb(shown)
-  }
-
-  private firstDrawn(stream: ViewStream): void {
-    this.report = {
-      ...this.report,
-      ...openedWith(stream, this.since),
-      drawnMs: this.since(),
-    }
-    this.wasDrawn = true
-    this.input.events.drawn(this.report)
   }
 
   /** The other stream is on the screen: the one before it goes at once. */
@@ -555,6 +552,7 @@ export class LiveSession {
     this.next = null
     this.closeMain()
     this.main = stream
+    this.time.goesOnWith(stream)
     this.profile = stream.profile
     stream.nowShown()
     this.isShowing()
@@ -571,8 +569,7 @@ export class LiveSession {
     if (this.isOver) return
     // Another address in the middle of a climb: it is tried from there.
     if (cause === 'new-address' && this.next?.cause === 'climb') this.climb = 'none'
-    this.next?.stream.close()
-    this.next = null
+    this.closeNext()
     if (cause === 'new-address') return void this.moveOver(profile)
     if (cause !== 'climb') this.profile = profile
     const connection = this.main?.connection
@@ -593,8 +590,9 @@ export class LiveSession {
     const { attempt } = this
     const taken = await this.input.link.acquire()
     if (attempt !== this.attempt || this.isOver || !taken.ok || this.main === null) return
-    if (taken.connection === this.main.connection || this.isAway('the picture')) return
-    if (this.main.isShown) return this.openBeside(taken.connection, profile, 'new-address')
+    if (taken.connection === this.main.connection || this.plan.isAway('the picture')) return
+    if (this.main.isShown && this.time.isLive)
+      return this.openBeside(taken.connection, profile, 'new-address')
     void this.attach()
   }
 
@@ -613,7 +611,7 @@ export class LiveSession {
     const measuresAgain = (): void => {
       if (this.main?.isShown === true) this.climbFrom(this.main)
     }
-    if (this.isAway(measuresAgain)) {
+    if (!this.time.isLive || this.plan.isAway(measuresAgain)) {
       this.climb = 'none'
       return
     }
@@ -639,19 +637,9 @@ export class LiveSession {
     stream: ViewStream | null = this.next?.stream ?? null,
   ): void {
     this.climb = outcome === 'up' ? 'up' : 'over'
-    const to = stream?.profile ?? null
-    this.input.events.climbed({
-      atMs: this.since(outcome === 'stalled' ? this.now() : this.climbAskedAt),
-      to: to === 'auto' ? null : to,
-      outcome,
-      detail,
-      mbps: this.climbMbps,
-      tookMs:
-        stream !== null && (outcome === 'up' || outcome === 'down')
-          ? Math.round(this.now() - this.climbAskedAt)
-          : null,
-      codecPath: stream?.picture?.codecPath ?? null,
-    })
+    const { climbMbps: mbps, climbAskedAt: askedAt } = this
+    const end = { outcome, detail, mbps, stream, askedAt, now: this.now() }
+    this.input.events.climbed(climbReport(end, this.since))
     if (this.next?.cause === 'climb') {
       this.next.stream.close()
       this.next = null
@@ -669,9 +657,10 @@ export class LiveSession {
 
   /** Told all the time while the picture stands still. */
   private onStanding(feed: number, { forMs, isNew }: StandingPicture): void {
-    if (this.isHidden || this.isOver) return
+    if (this.plan.isHidden || this.isOver) return
     // The hub said what the picture waits for.
     if ((this.main?.waitingFor ?? null) !== null) return this.sink?.excuseStall()
+    if (this.time.isRecorded) return this.time.standing(forMs)
     if (isNew) return this.onStalled(feed)
     if (forMs >= FROZEN_MS) this.onFrozen(feed)
   }
@@ -713,11 +702,14 @@ export class LiveSession {
   private onFailed(stream: ViewStream, failure: StreamFailure): void {
     if (failure.kind === 'refused' && isDenied(failure.refusal.reason)) {
       const { reason } = failure.refusal
-      return reason === 'not-found' ? this.unknown(stream.connection) : this.denied(reason)
+      if (reason !== 'not-found') return this.denied(reason)
+      this.removesPicture()
+      return this.unknown.said(stream.connection)
     }
     if (this.next?.stream === stream) return this.changeFailed(this.next.cause, failure)
     if (this.main !== stream) return
     this.main = null
+    this.time.lost()
     if (failure.kind === 'lost') return this.onLost(failure.end)
     if (failure.kind === 'refused') return this.onRefused(stream, failure)
     this.failed(failureOf(failure))
@@ -734,7 +726,8 @@ export class LiveSession {
     }
     switch (verdictOf(reason)) {
       case 'missing':
-        return this.leave('command', reason)
+        // The other transport is no answer to a recording that this hub cannot send here.
+        return stream.startsRecorded ? this.ends(reason, true) : this.leave('command', reason)
       case 'final':
         return this.ends(reason, true)
       case 'asleep':
@@ -758,7 +751,7 @@ export class LiveSession {
   }
 
   private onLost(end: ConnectionEnd): void {
-    if (!isQuietEnd(end) || this.isHidden) {
+    if (!isQuietEnd(end) || this.plan.isHidden) {
       return this.failed(failureOf({ kind: 'lost', end }), 'link')
     }
     this.closeStreams()
@@ -796,6 +789,6 @@ export class LiveSession {
     if (!mayAsk) return
     const againInMs = this.wanted.nextPause(failure.leastMs)
     this.input.events.trouble({ reason, detail, failures: 1, againInMs })
-    this.askAgainIn(againInMs, () => this.askForChoice())
+    this.plan.askAgainIn(againInMs, () => this.askForChoice())
   }
 }

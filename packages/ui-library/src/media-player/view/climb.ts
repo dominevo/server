@@ -12,7 +12,7 @@ import {
   resolveProbeOrigin,
   suggestedAdaptiveTier,
 } from '../../composites/adaptive-downlink'
-import type { OpenedPicture } from './view-stream'
+import type { OpenedPicture, ViewStream } from './view-stream'
 
 /** The smallest quality the hub has: it goes up by itself when there is no `low`. */
 export const START_PROFILE = 'low' as const
@@ -86,4 +86,30 @@ export interface ClimbReport {
   readonly tookMs: number | null
   /** `converted`: for a moment the hub converted the camera twice, if it did before. */
   readonly codecPath: string | null
+}
+
+interface ClimbEnd {
+  readonly outcome: ClimbReport['outcome']
+  readonly detail: string | null
+  readonly mbps: number | null
+  /** The stream that was, or was to be, the larger one. */
+  readonly stream: Pick<ViewStream, 'profile' | 'picture'> | null
+  readonly askedAt: number
+  readonly now: number
+}
+
+/** @param since from the start of the view to that moment. */
+export function climbReport(end: ClimbEnd, since: (at: number) => number): ClimbReport {
+  const { outcome, detail, mbps, stream, askedAt, now } = end
+  const to = stream?.profile ?? null
+  const isDone = stream !== null && (outcome === 'up' || outcome === 'down')
+  return {
+    atMs: since(outcome === 'stalled' ? now : askedAt),
+    to: to === 'auto' ? null : to,
+    outcome,
+    detail,
+    mbps,
+    tookMs: isDone ? Math.round(now - askedAt) : null,
+    codecPath: stream?.picture?.codecPath ?? null,
+  }
 }

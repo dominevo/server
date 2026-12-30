@@ -14,6 +14,7 @@ import { LiveSession } from './live-session'
 import type { HandOverReason } from './reasons'
 import type { LiveViewState, OpeningReport } from './session-types'
 import type { SoundNews } from './sound-news'
+import type { TimelineNews, ViewStart } from './timeline-news'
 import type { Trouble } from './trouble-log'
 import type { OpenedPicture } from './view-stream'
 
@@ -23,6 +24,8 @@ export interface MediaLivePlayerProps {
   /** The numeric device id. */
   readonly camera: number
   readonly quality: MediaQuality
+  /** Read once, when the view starts. Default: live. Later it is `timeline` of the session. */
+  readonly start?: ViewStart
   /** Asked only on a hub that does not decide "Automatic" itself. */
   readonly measureLink: () => Promise<number | undefined>
   /**
@@ -49,6 +52,7 @@ export interface MediaLivePlayerProps {
   readonly onDrawn?: (report: OpeningReport) => void
   readonly onClimb?: (report: ClimbReport) => void
   readonly onSound?: (news: SoundNews) => void
+  readonly onTimeline?: (news: TimelineNews) => void
   readonly onTrouble?: (trouble: Trouble) => void
   readonly onHandOver: (
     reason: HandOverReason,
@@ -105,7 +109,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
     setDrawn(false)
     setStill(null)
     setDenied(false)
-    const { answers } = latest.current
+    const { answers, start } = latest.current
     const session = new LiveSession({
       link,
       video,
@@ -114,6 +118,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
       isMuted: latest.current.isMuted !== false,
       isAsked: latest.current.isAsked !== false,
       ...(answers === undefined ? {} : { answers }),
+      ...(start === undefined ? {} : { start }),
       measureLink: () => latest.current.measureLink(),
       surfacePx: () => surfaceOf(video),
       viewSize: () => sizeOf(video),
@@ -131,6 +136,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
           latest.current.onDrawn?.(report)
         },
         sound: (news) => latest.current.onSound?.(news),
+        timeline: (news) => latest.current.onTimeline?.(news),
         climbed: (report) => latest.current.onClimb?.(report),
         trouble: (trouble) => latest.current.onTrouble?.(trouble),
         // Emptied twice before a new picture: the first still is the last picture.

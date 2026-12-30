@@ -4,7 +4,9 @@ import type { HubLink } from '../connection'
 import type { DecoderAnswers, MediaSourceChoice } from '../sink'
 import type { ClimbReport } from './climb'
 import type { HandOverReason } from './reasons'
+import type { NextFrame } from './finger-pace'
 import type { SoundNews } from './sound-news'
+import type { TimelineNews, ViewStart } from './timeline-news'
 import type { Trouble, TryingAgain } from './trouble-log'
 import type { AttachCost, OpenedPicture, WaitingFor } from './view-stream'
 
@@ -49,6 +51,8 @@ export interface LiveSessionEvents {
   climbed(report: ClimbReport): void
   /** Each time the sound of the view changes: whether it is heard, and why not. */
   sound(news: SoundNews): void
+  /** Live or a recording, where in it, and what became of a command of `LiveSession.timeline`. */
+  timeline(news: TimelineNews): void
   /** One failure, and when the next attempt is made. */
   trouble(trouble: Trouble): void
   /** The video element is about to lose its picture: the owner draws it until the next one. */
@@ -64,6 +68,8 @@ export interface LiveSessionInput {
   readonly video: HTMLVideoElement
   readonly camera: number
   readonly quality: MediaQuality
+  /** Default: live. In a recording the live camera is not opened, nor woken. */
+  readonly start?: ViewStart
   /** Default: `true`. Later it is `setMuted`. */
   readonly isMuted?: boolean
   /** What the sound comes out of. Default: an element of its own, in no page. */
@@ -82,6 +88,8 @@ export interface LiveSessionInput {
   readonly viewSize: () => MediaViewSize | null
   readonly events: LiveSessionEvents
   readonly now?: () => number
+  /** Default: the browser's own. */
+  readonly nextFrame?: NextFrame
   /** Of the pauses between attempts, 0 to 1. */
   readonly random?: () => number
 }

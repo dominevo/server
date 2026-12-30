@@ -13,6 +13,8 @@ import { type FakeScreen, fakeScreen } from '../../sink/__tests__/fake-media'
 import { type FakeSpeaker, fakeSpeaker } from '../../sink/__tests__/fake-speaker'
 import { LiveSession } from '../live-session'
 import type { LiveSessionEvents } from '../session-types'
+import type { NextFrame } from '../finger-pace'
+import type { ViewStart } from '../timeline-news'
 
 export const HUB = 'https://hub.example'
 export type Open = Extract<PageMessage, { t: 'open' }>
@@ -43,6 +45,10 @@ export interface RigOptions {
   readonly isMuted?: boolean
   readonly speaker?: FakeSpeaker
   readonly viewSize?: () => MediaViewSize | null
+  readonly start?: ViewStart
+  readonly nextFrame?: NextFrame
+  /** What the hub does with anything else on a stream. By default nothing. */
+  readonly onCommand?: (message: PageMessage, socket: FakeSocket) => void
 }
 
 export const served = (stream: number, more: Partial<Opened> = {}): Opened => ({
@@ -105,7 +111,7 @@ export function rig(options: RigOptions = {}): Rig {
       socket.say(features === undefined ? welcome : { ...welcome, features: [...features] })
     }
     if (message.t === 'ping') socket.say({ t: 'pong', id: message.id })
-    if (message.t !== 'open') return
+    if (message.t !== 'open') return options.onCommand?.(message, socket)
     if (message.profile === 'auto' && options.features?.().includes('auto') !== true) {
       throw new Error('this hub does not climb')
     }
@@ -132,6 +138,7 @@ export function rig(options: RigOptions = {}): Rig {
     drawn: vi.fn<LiveSessionEvents['drawn']>(),
     climbed: vi.fn<LiveSessionEvents['climbed']>(),
     sound: vi.fn<LiveSessionEvents['sound']>(),
+    timeline: vi.fn<LiveSessionEvents['timeline']>(),
     trouble: vi.fn<LiveSessionEvents['trouble']>(),
     blanked: vi.fn<LiveSessionEvents['blanked']>(),
     denied: vi.fn<LiveSessionEvents['denied']>(),
@@ -152,6 +159,8 @@ export function rig(options: RigOptions = {}): Rig {
       random: () => 0,
       ...(options.isMuted === undefined ? {} : { isMuted: options.isMuted }),
       makeAudioElement: () => (options.speaker ?? fakeSpeaker()).audio,
+      ...(options.start === undefined ? {} : { start: options.start }),
+      ...(options.nextFrame === undefined ? {} : { nextFrame: options.nextFrame }),
       ...(options.isAsked === undefined ? {} : { isAsked: options.isAsked }),
     })
   const session = make()

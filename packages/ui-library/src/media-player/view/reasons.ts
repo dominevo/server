@@ -15,7 +15,7 @@ export type MissingFunction =
   | 'sound'
   | 'talk'
   | 'picture-in-picture'
-  /** Recordings, clips, or another command. */
+  /** Clips, the recording of the live picture, or another command. */
   | 'command'
   /** One that also steps down on a weak link. */
   | 'automatic-quality'

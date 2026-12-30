@@ -34,6 +34,8 @@ export interface ViewSoundInput {
   /** From the start of the view. */
   readonly sinceStart: () => number
   readonly now: () => number
+  /** `null`: no hub said a word yet. */
+  readonly isServed: () => boolean | null
   readonly random?: () => number
 }
 
@@ -289,7 +291,7 @@ export class ViewSound {
 
   private say(now: Said): void {
     this.measured()
-    this.said = { ...now, isThere: this.word.isThere }
+    this.said = { ...now, isThere: this.word.isThere, isServed: this.input.isServed() }
     this.input.tell({ ...this.said, report: this.report })
   }
 }

@@ -3,6 +3,14 @@ export type { FailureReason, HandOverReason, MissingFunction, SystemLimit } from
 export { LiveSession } from './live-session'
 export type { LiveSessionEvents, LiveViewState, OpeningReport } from './session-types'
 export type { SoundNews, SoundReport, SoundState } from './sound-news'
+export type {
+  OnTimeline,
+  ScrubHint,
+  TimelineCommands,
+  TimelineNews,
+  TimelineState,
+  ViewStart,
+} from './timeline-news'
 export { lastPictureOf } from './last-picture'
 export { type MediaLivePlayerProps, MediaLivePlayer } from './media-live-player'
 export type { Trouble, TryingAgain } from './trouble-log'
