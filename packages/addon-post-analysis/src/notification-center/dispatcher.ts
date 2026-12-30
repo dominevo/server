@@ -2849,8 +2849,7 @@ export class NcDispatcher {
     for (const memberId of group.memberIds ?? []) {
       const skip = (reason: NcLiveOmittedReason, error?: string): void => {
         // A devices-only group asked for no live view, so it omitted none.
-        if (entry.payload.mediaLive !== true) return
-        // A devices-only group asked for no live view, so it omitted none.
+        if (!this.wantsLive(entry, group)) return
         this.deps.logger.info('notification goes without its live view', {
           tags: { deviceId: entry.deviceId },
           meta: {

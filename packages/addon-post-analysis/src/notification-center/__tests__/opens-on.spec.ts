@@ -219,7 +219,7 @@ async function sent(
   const outcome = await dispatcher.deliver(row)
   expect(outcome.ok).toBe(true)
   const line = logs.find((l) => l.message === 'notification delivered')
-  return { notification: sends[0]?.notification, line: line?.extras }
+  return { notification: sends[0]?.notification, line: line?.extras, outcome }
 }
 
 describe('what is sent', () => {
@@ -302,5 +302,16 @@ describe('what is sent', () => {
     expect((await sent(clip, { targets })).notification?.opensOn).toBe('clip')
     const none = await sent(entry({ targetSettings: { opensOn: 'clip' } }), { targets })
     expect(none.notification).not.toHaveProperty('opensOn')
+  })
+
+  it('to a group that opens on the live view: a phone that cannot get it is named', async () => {
+    const targets = [
+      { ...group, liveGrant: true },
+      { ...app, id: 'phone-a', enabled: false },
+    ]
+    const live = await sent(entry({ targetSettings: { opensOn: 'live' } }), { targets })
+    expect(live.outcome).toHaveProperty('liveOmitted', 'member-disabled')
+    const plain = await sent(entry({}), { targets })
+    expect(plain.outcome).not.toHaveProperty('liveOmitted')
   })
 })
