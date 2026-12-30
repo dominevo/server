@@ -630,6 +630,9 @@ runs the same actions on both hosts.
 
 - **A hub that has it** says `recorded` in `welcome.features`. A page that does not find it there asks for no recording: the hub is
   older, which is not a camera without recordings (`opened.recorded: false`).
+- **The web player** (`packages/ui-library/src/media-player`) sends these commands through `LiveSession.timeline` and tells what is
+  shown in `onTimeline`. After a pause and at a change of speed it sends the hub back to the picture on the screen, because the
+  hub is up to 2 s further ([D1329](../decisions/adr-1329-a-recording-in-the-live-player-is-a-command-on-the-same-stream-and-has-a-playhead-of-its-own.md)).
 - **One stream id, live or recorded.** `open` with `start: recorded` reads the list of qualities and nothing else of the
   camera: it neither dials nor wakes it. `seek`, `scrubStart` and `scrubCommit` take a live stream to the recordings,
   `goLive` takes it back. Live pictures go on until the first recorded one is there. On the way back the recording stops at

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The live player of the hub's own protocol plays the camera's sound, kept at the picture; it starts muted (planning#1368)
 - The live player gives a data channel its own, longer time to connect (planning#1368)
 - The live player's sound starts with a touch where the browser asks for one, says why when it cannot be played, and stays with the picture also when the hub has to convert it (planning#1368)
+- The live player plays recordings on the connection of the live picture: jump, drag, step, pause, speed, and back to live (planning#1368)
 
 ## [0.1.137] - 2026-12-29
 
