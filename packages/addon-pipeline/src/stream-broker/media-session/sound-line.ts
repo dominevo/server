@@ -7,6 +7,7 @@ import {
 } from '@dominevo/types'
 import type { SilenceReason } from '../camera-sound/sound-frame.js'
 import { SOUND_UNCONFIRMED_MAX_MS } from './limits.js'
+import { LeftOutCount } from './left-out.js'
 import type { SessionLog } from './line-budget.js'
 import type { LinkMeter } from './link-meter.js'
 import type { NextNumber, OutgoingSound } from './scheduler.js'
@@ -76,6 +77,8 @@ export class SoundLine {
   private sent = 0
   private shed = 0
   private unusable = 0
+  /** What did not even come to the line. */
+  readonly leftOut = new LeftOutCount()
 
   constructor(
     private readonly context: SoundLineContext,
@@ -156,7 +159,8 @@ export class SoundLine {
   facts(): Readonly<Record<string, unknown>> {
     if (!this.everWanted) return {}
     const silence = this.said?.on === false ? this.said.reason : null
-    return { sound: { sent: this.sent, shed: this.shed, unusable: this.unusable, silence } }
+    const { sent, shed, unusable, leftOut } = this
+    return { sound: { sent, shed, unusable, silence, leftOut: leftOut.facts } }
   }
 
   private isLineStuck(): boolean {

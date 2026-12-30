@@ -71,6 +71,8 @@ export class StreamedClip implements ClipWay {
   private isBlocked = false
   private closed = false
   private pictures = 0
+  /** Packets of sound that the stream brought. */
+  private soundCame = 0
 
   constructor(private readonly deps: StreamedClipDeps) {
     const { input, dialed, open, profile, sound, readerLog, connectionId } = deps
@@ -191,10 +193,22 @@ export class StreamedClip implements ClipWay {
   }
 
   close(): Readonly<Record<string, unknown>> {
+    if (!this.closed) this.countSound()
     this.closed = true
     this.sound.close()
     this.feeder.dispose()
-    return { clip: { way: 'stream', pictures: this.pictures, durationMs: this.info.durationMs } }
+    const { pictures, soundCame: came, sound } = this
+    const { durationMs } = this.info
+    return {
+      clip: { way: 'stream', pictures, durationMs, sound: { came, leftOut: sound.leftOut.facts } },
+    }
+  }
+
+  /** Before the feeder is let go: what it had of the sound, and what did not go on to the encoder. */
+  private countSound(): void {
+    const { arrived, leftOut } = this.feeder.soundTally()
+    this.soundCame += arrived
+    this.sound.leftOut.addAll(leftOut)
   }
 
   // ── Position and speed ────────────────────────────────────────────────────

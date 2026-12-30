@@ -401,11 +401,21 @@ interface DurationWaiter {
   (value: number | null): void
 }
 
+/** Packets of sound. One that is played again after a jump back counts again. */
+export interface ClipSoundTally {
+  readonly arrived: number
+  readonly handedOver: number
+  /** Each under its reason. */
+  readonly leftOut: Readonly<Record<string, number>>
+}
+
 /** The feeder, with what a host asks before it lets a command through. */
 export interface ClipStreamPlayback extends TimelineSessionClipFeeder {
   durationMs(): Promise<number | null>
   audio(): Promise<ClipAudioReport>
   incomplete(): Promise<ClipIncompleteReport | null>
+  /** The sound that came, and what of it was not handed over. Asked before `dispose`. */
+  soundTally(): ClipSoundTally
   /** The first moment a seek can still go to; `null` while any will do. */
   reachesBackToMs(): number | null
 }
@@ -435,6 +445,7 @@ class ClipStreamFeeder implements ClipStreamPlayback {
   private audioFramer: ClipAudioFramer | null = null
   private audioQueue: ClipAudioFrame[] = []
   private audioQueuedBytes = 0
+  private audioArrived = 0
   private audioPushed = 0
   private audioDroppedLate = 0
   private audioDroppedRate = 0
@@ -1002,6 +1013,7 @@ class ClipStreamFeeder implements ClipStreamPlayback {
     const framer = this.audioFramer
     if (framer === null) return
     for (const frame of framer.push(unit)) {
+      this.audioArrived += 1
       this.audioQueue.push(frame)
       this.audioQueuedBytes += frame.data.byteLength
     }
@@ -1460,6 +1472,19 @@ class ClipStreamFeeder implements ClipStreamPlayback {
       audioDroppedRate: this.audioDroppedRate,
       audioDroppedSeek: this.audioDroppedSeek,
       audioQueued: this.audioQueue.length,
+    }
+  }
+
+  soundTally(): ClipSoundTally {
+    return {
+      arrived: this.audioArrived,
+      handedOver: this.audioPushed,
+      leftOut: {
+        late: this.audioDroppedLate,
+        rate: this.audioDroppedRate,
+        'position-left': this.audioDroppedSeek,
+        waiting: this.audioQueue.length,
+      },
     }
   }
 

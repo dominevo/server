@@ -14,6 +14,7 @@ export type {
   ClipViewer,
 } from './clip-source.js'
 export { heard } from './device-answers.js'
+export { type LeftOut, LeftOutCount } from './left-out.js'
 export { PIECE_BYTES } from './limits.js'
 export type {
   FullPictureLater,

@@ -195,7 +195,10 @@ export class CameraSound {
   private take(packet: SoundPacket): void {
     this.newestAt = Math.max(this.newestAt, packet.arrivedAtMs)
     const heardAtMs = this.clock.place(packet.durationMs, packet.arrivedAtMs)
-    if (packet.kind === 'pcm') return this.encoder.feed(packet, heardAtMs)
+    if (packet.kind === 'pcm') {
+      this.encoder.feed(packet, heardAtMs)
+      return
+    }
     this.encoder.stop()
     const { data, config, durationMs } = packet
     this.hand({ data, config, heardAtMs, durationMs })

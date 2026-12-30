@@ -3,7 +3,7 @@ import type { AudioChildSpawn } from '../aac/aac-encoder-child.js'
 import { SharedEncoder } from '../camera-sound/shared-encoder.js'
 import { SOUND_OFF_BY_MAX_MS } from '../camera-sound/sound-clock.js'
 import type { SilenceReason } from '../camera-sound/sound-frame.js'
-import type { RecordedSoundFrame } from '../media-session/index.js'
+import { LeftOutCount, type RecordedSoundFrame } from '../media-session/index.js'
 import type { PlacedSound } from '../recorded/recorded-feeder.js'
 import type { SoundShape } from '../recorded/segment-sound.js'
 
@@ -41,6 +41,8 @@ export class SoundReader {
    * up to the newest picture.
    */
   private jumpedToMs: number | null = null
+  /** Packets that came in and gave no frame, and frames that belong to no picture any more. */
+  readonly leftOut = new LeftOutCount()
 
   constructor(
     private readonly deps: SoundReaderDeps,
@@ -53,7 +55,7 @@ export class SoundReader {
       onFrame: ({ heardAtMs, ...frame }) => {
         if (this.jumpedToMs === null || heardAtMs <= this.jumpedToMs) {
           this.hand({ ...frame, epochMs: heardAtMs })
-        }
+        } else this.leftOut.add('position-left')
       },
       onFailed: () => this.finds('failed'),
     })
@@ -78,7 +80,7 @@ export class SoundReader {
   }
 
   take({ data, sound, epochMs }: PlacedSound): void {
-    if (!this.isPlaying) return
+    if (!this.isPlaying) return this.leftOut.add('not-playing')
     this.jumpedToMs = null
     if (sound.kind !== 'opus') this.stop()
     if (sound.kind === 'none') return this.finds(sound.reason)
@@ -98,8 +100,11 @@ export class SoundReader {
   }
 
   private encode(data: Uint8Array, { channels, durationMs }: Opus, epochMs: number): void {
-    if (!this.wanted) return
-    if (this.deps.ffmpegPath() === null) return this.finds('failed')
+    if (!this.wanted) return this.leftOut.add('not-listened')
+    if (this.deps.ffmpegPath() === null) {
+      this.leftOut.add('no-encoder')
+      return this.finds('failed')
+    }
     const { nextMs } = this
     const off = nextMs === null ? 0 : epochMs - nextMs
     if (off < -SOUND_OFF_BY_MAX_MS || off > GOES_ON_WITHIN_MS) this.encoder.stop()
@@ -108,13 +113,15 @@ export class SoundReader {
     this.nextMs = at + durationMs
     const input = { encoding: 'ogg', sampleRate: OPUS_RATE, channels } as const
     const { buffer, byteOffset, byteLength } = data
-    this.encoder.feed({ data: Buffer.from(buffer, byteOffset, byteLength), input, durationMs }, at)
+    const packet = { data: Buffer.from(buffer, byteOffset, byteLength), input, durationMs }
+    if (!this.encoder.feed(packet, at)) this.leftOut.add('encoder-behind')
   }
 
   private hand(frame: RecordedSoundFrame): void {
-    if (!this.isPlaying) return
+    if (!this.isPlaying) return this.leftOut.add('not-playing')
     this.finds(null)
-    if (this.wanted) this.deps.onFrame(frame)
+    if (!this.wanted) return this.leftOut.add('not-listened')
+    this.deps.onFrame(frame)
   }
 
   private stop(): void {

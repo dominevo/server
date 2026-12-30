@@ -21,9 +21,12 @@ export class RecordedSound {
   ) {}
 
   take(frame: RecordedSoundFrame): void {
-    if (!this.line.wanted || !this.line.takes(frame)) return
+    if (!this.line.wanted) return this.line.leftOut.add('not-listened')
+    if (!this.line.takes(frame)) return
     const from = frame.epochMs - WAITING_MAX_MS
-    this.waiting = [...this.waiting.filter(({ epochMs }) => epochMs >= from), frame]
+    const waiting = this.waiting.filter(({ epochMs }) => epochMs >= from)
+    this.line.leftOut.add('waited-too-long', this.waiting.length - waiting.length)
+    this.waiting = [...waiting, frame]
     this.goOn()
   }
 
@@ -35,7 +38,8 @@ export class RecordedSound {
       const place = this.placeOf(frame.epochMs)
       if (place === 'later') return
       this.waiting = rest
-      if (place !== 'never') this.send(frame)
+      if (place === 'never') this.line.leftOut.add('no-picture')
+      else this.send(frame)
     }
   }
 
@@ -45,6 +49,7 @@ export class RecordedSound {
   }
 
   drop(): void {
+    this.line.leftOut.add('position-left', this.waiting.length)
     this.waiting = []
     this.isLeaving = false
   }

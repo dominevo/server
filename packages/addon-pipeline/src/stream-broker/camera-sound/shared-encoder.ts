@@ -60,14 +60,18 @@ export class SharedEncoder {
 
   constructor(private readonly deps: SharedEncoderDeps) {}
 
-  /** @param heardAtMs when the first sample of the packet was heard. */
-  feed({ data, input, durationMs }: EncoderFeed, heardAtMs: number): void {
+  /**
+   * @param heardAtMs when the first sample of the packet was heard.
+   * @returns `false`: the encoder does not run or does not keep up, and the packet is left out.
+   */
+  feed({ data, input, durationMs }: EncoderFeed, heardAtMs: number): boolean {
     if (this.running !== null && !isSameInput(this.running.input, input)) this.stop()
     const running = this.running ?? this.start(input)
-    if (running === null) return
-    if (running.child.write(running.ogg?.take(data) ?? data))
-      running.timeline.fed(durationMs, heardAtMs)
+    if (running === null) return false
+    const isTaken = running.child.write(running.ogg?.take(data) ?? data)
+    if (isTaken) running.timeline.fed(durationMs, heardAtMs)
     else this.leftOut()
+    return isTaken
   }
 
   stop(): void {
