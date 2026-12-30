@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- A board can become one of its switches, lights or covers: pick it in Customize > Form, with a preview of what moves and what is lost. Its sensors, buttons and settings stay its parts
-
 ### Changed
 
 - A board that cannot be reached is warned once when it fails and reported once when it connects, instead of a warning on every retry.
@@ -22,8 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An ESPHome board added by hand with a .local hostname now connects: the name is resolved with an mDNS query before each connection attempt.
 - A board is now dialled on its IP first with its .local name as the fallback, the working address is learned and saved on connect, the device details show the board IP, and its web UI link keeps working while it is offline
 - Boards found on the network carry their MAC address, name and address, so the hub recognises one that another integration already added.
-- Needs server 0.1.261 or later, the first one where a changed form stays
+- Needs server 0.1.260 or later, the first one with the change of form it offers
 - A garage, a gate or a motorised door asks for confirmation before it moves
+- Needs server 0.1.261 or later, the first one where a changed form stays
 - A board with a single control (a plug, a light, a cover) becomes that device by itself. A board you already have changes the first time it connects after the update. Boards that are more than that, and gates, doors and garages by the name of the control or of the board, stay as they are; you can still pick or undo the form.
 
 ### Removed
@@ -35,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ESPHome devices now receive their live state (switches, sensors, covers, buttons); every state update used to be dropped
 - After the addon restarts, every ESPHome device of a connected board comes back online; before, the devices of a board that connected before they were restored were marked offline two minutes later.
 - The change of a device's form now passes on the confirmation of its preview; a hub that asks for it refuses an older version of this addon and says to update it
+
+### Added
+
+- A board can become one of its switches, lights or covers: pick it in Customize > Form, with a preview of what moves and what is lost. Its sensors, buttons and settings stay its parts, and nothing changes by itself
+- A board can become one of its switches, lights or covers: pick it in Customize > Form, with a preview of what moves and what is lost. Its sensors, buttons and settings stay its parts
 
 ## [0.1.1] - 2026-11-28
 
