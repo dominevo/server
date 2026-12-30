@@ -3,11 +3,11 @@
  * register) is rebuilt from it as soon as the creation ends, not at the next restart (planning#1462).
  */
 import {
-  DeviceType,
   type AccessoryChildSpec,
   type AddonApi,
   type DeviceConstructor,
   type DeviceContext,
+  DeviceType,
   type IDevice,
   type IEventBus,
   type IScopedLogger,
@@ -247,7 +247,7 @@ describe('a creation that rebuilds', () => {
     const device = await w.devices.create('board-1', classOf(w), {})
     expect(w.registry.getById(device.id)).toBeNull()
     expect(w.logger.info).toHaveBeenCalledWith(
-      'device not rebuilt from its new config: it was removed meanwhile',
+      'device not rebuilt from its new config here: this instance was taken down meanwhile (removed, or being built again)',
       { tags: { deviceId: device.id, addonId: 'provider-generic' } },
     )
   })

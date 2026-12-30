@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A device that finds out what it is made of while it is being added offers its forms at once, not after the next restart
 - A device removed while its new settings were loading no longer comes back
+- A device that is built again because it found out what it is made of keeps its new form; half a second later the old one could turn it back or cancel the change
+- A device that could not be built again after its parts changed is tried again the next time it connects, not only after a restart
 
 ## [0.1.260] - 2026-12-30
 

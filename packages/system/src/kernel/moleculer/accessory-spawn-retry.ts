@@ -194,13 +194,16 @@ export class AccessorySpawnRetry {
       if (entry.cancelled) return
       if (!request.isParentRegistered()) {
         this.#pending.delete(key)
-        this.#logger.info('Accessory child spawn retry skipped — parent no longer registered', {
-          tags: {
-            ...(deviceId === null ? {} : { deviceId }),
-            parentDeviceId: request.parentDeviceId,
+        this.#logger.info(
+          'Accessory child spawn retry skipped — its parent was removed or built again',
+          {
+            tags: {
+              ...(deviceId === null ? {} : { deviceId }),
+              parentDeviceId: request.parentDeviceId,
+            },
+            meta: { stableId: request.stableId, retry: round },
           },
-          meta: { stableId: request.stableId, retry: round },
-        })
+        )
         return
       }
       try {

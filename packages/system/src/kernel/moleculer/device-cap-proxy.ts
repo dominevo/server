@@ -686,6 +686,30 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
   const underCreation = new Map<number, Creation>()
   /** Devices between the teardown of one instance and the register of the next: absent, not removed. */
   const beingReplaced = new Set<number>()
+  /**
+   * How to end the registration of each live device. A replaced or removed instance must not speak for
+   * its id again: what it registers late overwrites what its successor said (planning#1462).
+   */
+  const endRegistration = new Map<number, () => void>()
+  /**
+   * Devices whose stored config the live instance did not take, because the rebuild could not be loaded.
+   * The next derivation of the same config rebuilds them, although it changes nothing in the store.
+   */
+  const owesRebuild = new Set<number>()
+
+  /** Load what a rebuild needs. A load that fails leaves `live` standing, and the rebuild owed. */
+  const loadRebuild = async <T extends IDevice>(
+    id: number,
+    load: () => Promise<() => T>,
+  ): Promise<() => T> => {
+    const live = registry.getById(id)
+    try {
+      return await load()
+    } catch (err: unknown) {
+      if (live !== null && registry.getById(id) === live) owesRebuild.add(id)
+      throw err
+    }
+  }
 
   /**
    * Put a rebuilt instance in the place of the live one. The two cannot overlap (one instance per id,
@@ -725,11 +749,12 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     if (registry.getById(id) === null) underCreation.set(id, creation)
     try {
       await deviceApi.register(created)
-      deviceRebuildFactories.set(id, rebuild)
+      // An instance taken down while it registered must not replace the factory of its successor.
+      if (registry.getById(id) === created) deviceRebuildFactories.set(id, rebuild)
       let live = created
       for (let rebuilds = 0; creation.derived; rebuilds += 1) {
         if (registry.getById(id) !== live) {
-          sayRemovedMeanwhile(id)
+          sayTakenDown(id)
           return live
         }
         if (rebuilds === MAX_CREATION_REBUILDS) {
@@ -742,7 +767,9 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         creation.derived = false
         let construct: () => T
         try {
-          construct = await rebuild(await loadConfigFor(id, stableId, 'apply-derived-spec'))
+          construct = await loadRebuild(id, async () =>
+            rebuild(await loadConfigFor(id, stableId, 'apply-derived-spec')),
+          )
         } catch (err: unknown) {
           // Nothing was torn down (D677): the live instance runs on the config it was built with.
           opts.logger.warn('device not rebuilt from the config it derived while it was created', {
@@ -752,7 +779,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           return live
         }
         if (registry.getById(id) !== live) {
-          sayRemovedMeanwhile(id)
+          sayTakenDown(id)
           return live
         }
         live = await replaceLive(id, construct)
@@ -763,10 +790,11 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     }
   }
 
-  const sayRemovedMeanwhile = (deviceId: number): void =>
-    opts.logger.info('device not rebuilt from its new config: it was removed meanwhile', {
-      tags: { deviceId, addonId },
-    })
+  const sayTakenDown = (deviceId: number): void =>
+    opts.logger.info(
+      'device not rebuilt from its new config here: this instance was taken down meanwhile (removed, or being built again)',
+      { tags: { deviceId, addonId } },
+    )
 
   /** `loadRuntimeState` that refuses the build instead of answering `{}` (D677). */
   const loadRuntimeStateFor = (
@@ -1259,6 +1287,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
   const spawnAccessoryChild = async (
     parent: IDevice,
     spec: import('@dominevo/types').AccessoryChildSpec,
+    isParentCurrent: () => boolean,
     spawnOptions: AccessorySpawnAttemptOptions = { final: false },
   ): Promise<IDevice> => {
     const childStableId = `${parent.stableId}-${spec.stableIdSuffix}`
@@ -1271,6 +1300,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         (id) => {
           allocatedId = id
         },
+        isParentCurrent,
         spawnOptions,
       )
       return child
@@ -1285,8 +1315,13 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     spec: import('@dominevo/types').AccessoryChildSpec,
     childStableId: string,
     onAllocated: (id: number) => void,
+    isParentCurrent: () => boolean,
     spawnOptions: AccessorySpawnAttemptOptions,
   ): Promise<IDevice> => {
+    /** Asked again after the reads: a parent taken down meanwhile neither writes nor builds a child. */
+    const requireParent = (): void => {
+      if (!isParentCurrent()) throw new Error('its parent was removed or built again meanwhile')
+    }
     const id = await deviceApi
       .allocateDeviceId(childStableId)
       .catch((err: unknown) =>
@@ -1369,6 +1404,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       ...(spec.meta.type !== undefined ? { type: spec.meta.type } : {}),
       ...(integrationId !== undefined ? { integrationId } : {}),
     }
+    requireParent()
     // A failed pre-seed fails the spawn, and the bounded retry re-runs the whole
     // idempotent spawn. On the LAST attempt the old behaviour applies: register
     // the child without its meta (ERROR naming the step) rather than leave a
@@ -1438,6 +1474,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       persistedConfig,
       deviceMeta,
     )
+    requireParent()
     const child = spec.factory(childCtx)
     // How to rebuild this child from a (possibly changed) config, so
     // `applyDerivedSpec` can re-derive its class via the same provider factory,
@@ -1496,6 +1533,9 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       // bulk shutdown loop where some entries already exited.
       return
     }
+    // Before anything is awaited: nothing this instance still has pending may reach the hub.
+    endRegistration.get(deviceId)?.()
+    owesRebuild.delete(deviceId)
     const children = registry.getChildren(deviceId)
     for (const child of children) {
       await teardownLocal(child.id, runLifecycle)
@@ -1784,6 +1824,28 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
 
     register: async (device: IDevice): Promise<void> => {
       registry.register(addonId, device)
+      let ended = false
+      let reconcileTimer: ReturnType<typeof setTimeout> | null = null
+      let unsubscribeProbe: (() => void) | null = null
+      const end = (): void => {
+        ended = true
+        if (reconcileTimer) clearTimeout(reconcileTimer)
+        reconcileTimer = null
+        unsubscribeProbe?.()
+        unsubscribeProbe = null
+        if (endRegistration.get(device.id) === end) endRegistration.delete(device.id)
+      }
+      endRegistration.set(device.id, end)
+      /** Whether this very instance still is the device; every late step asks before it acts. */
+      const isCurrent = (): boolean => !ended && registry.getById(device.id) === device
+      const sayDropped = (step: string): void =>
+        opts.logger.debug(
+          'late step of a device instance that was removed or built again: dropped',
+          {
+            tags: { deviceId: device.id, addonId },
+            meta: { step },
+          },
+        )
       const ctxForDevice = buildContext(device.stableId, device.id, device.parentDeviceId)
       ctxForDevice.registerNativeCap(
         deviceOpsCapability,
@@ -1820,10 +1882,14 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           ...foldDeclarationOf(device),
         })
       } catch (err) {
-        registry.remove(device.id)
-        opts.capabilityRegistry?.unregisterNativeProvider('device-ops', device.id)
-        if (!opts.capabilityRegistry) {
-          workerNativeCaps.get('device-ops')?.delete(device.id)
+        // The successor of an instance taken down meanwhile keeps its entry and its cap.
+        if (isCurrent()) {
+          end()
+          registry.remove(device.id)
+          opts.capabilityRegistry?.unregisterNativeProvider('device-ops', device.id)
+          if (!opts.capabilityRegistry) {
+            workerNativeCaps.get('device-ops')?.delete(device.id)
+          }
         }
         throw err
       }
@@ -1851,6 +1917,10 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       // second agreeing SUCCESSFUL read on a later probe (accessory-prune-gate.ts).
       const shrinkGate = new AccessoryShrinkGate()
       const runReconcileNow = async (): Promise<void> => {
+        if (!isCurrent()) {
+          sayDropped('reconcile')
+          return
+        }
         // Phase 4a — refresh the meta `features` array on the
         // device-manager. The probe may have changed `device.features`;
         // the initial `registerDevice` call wrote a snapshot before
@@ -1877,6 +1947,11 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
             tags: { deviceId: device.id, addonId },
             meta: { error: err instanceof Error ? err.message : String(err) },
           })
+        }
+
+        if (!isCurrent()) {
+          sayDropped('accessory reconcile')
+          return
         }
 
         // Phase 4b — accessory reconciliation. Drivers' `getAccessoryChildren()`
@@ -1910,9 +1985,14 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         // whole batch so EVERY spawn completes before the orphan-prune step
         // below runs.
         await runBounded(specs, ACCESSORY_SPAWN_CONCURRENCY, async (spec) => {
+          if (!isCurrent()) return
           try {
-            await spawnAccessoryChild(device, spec)
+            await spawnAccessoryChild(device, spec, isCurrent)
           } catch (err) {
+            if (!isCurrent()) {
+              sayDropped('accessory spawn')
+              return
+            }
             // D347 shape: a bounded retry, then a visible terminal state. The
             // retry re-runs this same idempotent spawn; the ERROR log with
             // `tags.deviceId` is written by the scheduler for every failure.
@@ -1921,9 +2001,9 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
               stableId: `${device.stableId}-${spec.stableIdSuffix}`,
               parentDeviceId: device.id,
               error: err,
-              isParentRegistered: () => registry.getById(device.id) !== null,
+              isParentRegistered: isCurrent,
               attempt: async (attemptOptions) => {
-                await spawnAccessoryChild(device, spec, attemptOptions)
+                await spawnAccessoryChild(device, spec, isCurrent, attemptOptions)
               },
             })
           }
@@ -1979,6 +2059,11 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           const confirmed = new Set(decision.prune)
           for (const child of missing) {
             if (!confirmed.has(child.id)) continue
+            // Each removal is awaited: the parent can be taken down between two of them.
+            if (!isCurrent()) {
+              sayDropped('accessory prune')
+              return
+            }
             const live = registry.getById(child.id)
             try {
               if (live) {
@@ -2065,6 +2150,10 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       }
 
       const runProbeAndReconcile = async (): Promise<void> => {
+        if (!isCurrent()) {
+          sayDropped('probe')
+          return
+        }
         await runProbe()
         await runReconcile()
       }
@@ -2115,6 +2204,11 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
 
       // Run phases 3 + 4 inline.
       await runProbeAndReconcile()
+      // Taken down while it probed or spawned: no retry, no subscription, no `onActivate`.
+      if (!isCurrent()) {
+        sayDropped('activation')
+        return
+      }
 
       if (probedAtBeforeInline === 0 && readProbedAt() > 0) emitDeviceReadyOnce()
 
@@ -2127,6 +2221,8 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       // while we wait.
       let retryAttempt = 0
       const scheduleProbeRetry = (): void => {
+        // The retry timers are kept by device id: this one would take the successor's place.
+        if (!isCurrent()) return
         if (retryAttempt >= PROBE_RETRY_BACKOFF_MS.length) {
           opts.logger.info('Probe retry chain exhausted', {
             tags: { deviceId: device.id, addonId },
@@ -2190,13 +2286,12 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       // children, so safe to call repeatedly. Skips probe re-execution
       // to avoid a write→subscribe→write loop.
       const RECONCILE_DEBOUNCE_MS = 500
-      let reconcileTimer: ReturnType<typeof setTimeout> | null = null
       let lastReconciledLastProbedAt = 0
       const runtimeState = probeRtState
       if (runtimeState) {
         const initial = runtimeState.getCapState<{ lastProbedAt?: number }>('feature-probe')
         lastReconciledLastProbedAt = initial?.lastProbedAt ?? 0
-        runtimeState.subscribeCap('feature-probe', (slice) => {
+        unsubscribeProbe = runtimeState.subscribeCap('feature-probe', (slice) => {
           const ts = (slice as { lastProbedAt?: number } | undefined)?.lastProbedAt ?? 0
           // Skip if the timestamp didn't advance — duplicate fires from
           // identical writes, or the inline reconcile we just ran.
@@ -2300,9 +2395,10 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       // Merge the patch over the persisted blob; only rebuild on a real change.
       const current = await loadConfigFor(deviceId, undefined, 'apply-derived-spec')
       const merged: Record<string, unknown> = { ...current, ...derived.config }
-      if (JSON.stringify(current) === JSON.stringify(merged)) return
+      const changed = JSON.stringify(current) !== JSON.stringify(merged)
+      if (!changed && !owesRebuild.has(deviceId)) return
 
-      await callDeviceManager(api, 'persistConfig', { deviceId, data: merged })
+      if (changed) await callDeviceManager(api, 'persistConfig', { deviceId, data: merged })
 
       // Rebuild the live instance via its captured reconstruction factory so a
       // config that maps to a different class yields the new class. decommission
@@ -2323,11 +2419,11 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       }
       // Load BEFORE tearing down: a refused load (D677) leaves the live
       // instance standing, running on the config it had.
-      const construct = await rebuild(merged)
+      const construct = await loadRebuild(deviceId, () => rebuild(merged))
       // A removal drops the factory, a teardown only the instance.
       const gone = registry.getById(deviceId) === null && !beingReplaced.has(deviceId)
       if (gone || deviceRebuildFactories.get(deviceId) !== rebuild) {
-        sayRemovedMeanwhile(deviceId)
+        sayTakenDown(deviceId)
         return
       }
       await replaceLive(deviceId, construct)
