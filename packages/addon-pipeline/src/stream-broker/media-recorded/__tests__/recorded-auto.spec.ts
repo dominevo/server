@@ -5,7 +5,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { H265_SET } from '../../media-socket/__tests__/fixtures/fake-sources.js'
-import { fakeAllTime, RecordedRig, type RecordedRigOptions } from './fixtures/recorded-rig.js'
+import {
+  CAMERA,
+  fakeAllTime,
+  RecordedRig,
+  type RecordedRigOptions,
+} from './fixtures/recorded-rig.js'
 import { type Footage, T0 } from './fixtures/recordings-model.js'
 
 vi.mock('../../recorded/demux-off-thread.js', async (original) => {
@@ -246,4 +251,66 @@ it('a view the size of a tile stays on the smallest quality', async () => {
   rig.openAt(AT, { profile: 'auto', view: { width: 200, height: 112 } })
   await rig.run(20_000)
   expect(told(rig)).toEqual([['low', 'low', 'start']])
+})
+
+it.each([
+  ['low', 1_000_000, 20_000_000, 'high'],
+  ['high', 20_000_000, 1_000_000, 'low'],
+] as const)('chosen while %s plays, it follows a link that goes from %d to %d bit/s', async (profile, before, after, expected) => {
+  const path = { bitsPerSecond: before, roundTripMs: 40 }
+  const rig = new RecordedRig(FOOTAGE, { path })
+  rig.openAt(AT, { profile })
+  await rig.run(8_000)
+  expect(rig.said('profile').at(-1)?.served ?? 'low').toBe(profile)
+  rig.ask({ t: 'setProfile', ...STREAM, profile: 'auto' })
+  await rig.run(3_000)
+  expect(servedNow(rig)).toBe(profile)
+  path.bitsPerSecond = after
+  await rig.run(60_000)
+  expect(servedNow(rig)).toBe(expected)
+})
+
+describe('a quality that is left out', () => {
+  const leftOut = (rig: RecordedRig): readonly unknown[] =>
+    rig
+      .lines('media stream: automatic quality of a recording leaves a quality out')
+      .map(({ deviceId, meta }) => [deviceId, meta.quality, meta.reason])
+
+  it('says why, once for as long as nothing changes', async () => {
+    const rig = open()
+    rig.recorder.failsAt = (profile) => profile === 'high'
+    await rig.run(1_000)
+    const said = [
+      [CAMERA, 'high', 'unreadable'],
+      [CAMERA, 'mid', 'not-recorded'],
+    ]
+    expect(leftOut(rig)).toEqual(said)
+    rig.ask({ t: 'seek', ...STREAM, atMs: AT + 20 * MINUTE })
+    await rig.run(1_000)
+    expect(leftOut(rig)).toEqual(said)
+  })
+
+  it('names a codec, and a link without room', async () => {
+    const codec = open({}, [footage('high', 8_000, H265), footage('low', 1_000)])
+    await codec.run(1_000)
+    expect(leftOut(codec)[0]).toEqual([CAMERA, 'high', 'codec-unasked'])
+    const short = open({ path: SHORT })
+    await short.run(60_000)
+    expect(leftOut(short).filter((line) => String(line).includes('high'))).toEqual([
+      [CAMERA, 'high', 'no-room'],
+    ])
+  })
+
+  it('names a disk that is slow', async () => {
+    const rig = new RecordedRig(FOOTAGE, { path: FAST })
+    rig.recorder.readMs = 700
+    rig.openAt(AT, { profile: 'low' })
+    await rig.run(12_000)
+    rig.ask({ t: 'setProfile', ...STREAM, profile: 'auto' })
+    await rig.run(100)
+    expect(leftOut(rig)).toEqual([
+      [CAMERA, 'high', 'slow-disk'],
+      [CAMERA, 'mid', 'slow-disk'],
+    ])
+  })
 })

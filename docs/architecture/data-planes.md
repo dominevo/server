@@ -644,7 +644,6 @@ runs the same actions on both hosts.
   is asked for before its picture is there: one run, that of the position, plays at the new speed. A command may carry a number of the page, `cmd`: the `run`,
   `gap`, `ended` or `refused` that answers it repeats it. A `run` that nobody asked for (a better quality, a restart of the camera)
   has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A `pause` of what
-  has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A `pause` of what
   stands still and a `resume` of what runs change nothing. A command that is refused and not
   overtaken gets its `refused`, and the stream goes on; `command-unsupported` and `bad-request` change nothing at all (no `state`, and an `open` or a position on its way is still answered); a `scrubTo` that cannot be read gets one per drag, and none once a picture was shown.
   A `state` is told only when it changes, but a `goLive` with a `cmd` while live pictures are shown is answered
@@ -846,15 +845,20 @@ says which steps a camera has and opens them. It starts on the lowest quality.
   (`auto-rule.ts`, `link-proof.ts`). It is fed with other facts: a quality needs what its footage weighs around the
   position (one group of pictures is read), and the link is behind for the time the reader had to wait for it, because nothing of a
   recording is left out. A position begins with `low`, or with the quality it stands at when that is in memory, and goes to the best
-  quality the link proved at once; a seek or the end of a drag measures nothing again. Once the link fell behind, only the waits of the
+  quality the link proved at once. What was measured in the last 10 s holds for a seek or the end of a drag, less what the other
+  streams need by then; after that the link is measured again. A stream needs the most of what it shows and of the quality it
+  stands at or goes to, so streams that open together do not all count on the same room. Once the link fell behind, only the waits of the
   ladder lead up again, however often the page seeks. A quality that was not recorded there, cannot be read or cannot be played
-  is passed over. The page is told as with live pictures: `auto { step, why }` on `opened` and `profile`, `codec-unasked` included.
+  is passed over. A change of quality of the player itself waits while a `resume`, a `setRate` or a step is not answered yet, and none
+  follows the end of the footage. The page is told as with live pictures: `auto { step, why }` on `opened` and `profile`, `codec-unasked` included.
   There is no 360-line step, and a filed clip has one quality.
 - **What the page does:** it sends `view` with the `open` (under 240 pixels the lowest quality is kept), draws `auto.step`, and
   answers `auto.why: codec-unasked` with `accept { stream, yes, no }`, once for each codec named. It ignores filler. It asks
   for `auto` only when `welcome.features` has that word.
 - Log: `media stream: automatic quality wants another step` with the numbers, `… stays, the step cannot be had`,
-  `… does not climb` with the reason, and `auto: { step, ups, downs }` on `media stream ended`. Those of a recording say `automatic quality of a recording`.
+  `… does not climb` with the reason, and `auto: { step, ups, downs }` on `media stream ended`. Those of a recording say `automatic quality of a recording`,
+  and `… leaves a quality out` names the `quality` and the `reason` (`not-recorded`, `unreadable`, `slow-disk`, `no-room`, `not-shown`,
+  `codec-unasked`, `codec-unsupported`), once until the reason changes or the quality was shown.
 
 **A live picture the device cannot take is converted, the same way on both transports**
 ([D1293](../decisions/adr-1293-a-live-picture-a-device-cannot-take-is-converted-the-same-way-on-every-transport-and-starts-reduced-while-detection-is-slow.md)).

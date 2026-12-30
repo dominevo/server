@@ -384,6 +384,28 @@ describe('the wait after a probe that was too slow', () => {
   })
 })
 
+it('what a quality needs is judged when the probe is over, not when it began', async () => {
+  const judged = vi.spyOn(LinkProbe.prototype, 'judged')
+  const { ask } = LinkProbe.prototype
+  let highKbps = CAMERA_KBPS.high
+  vi.spyOn(LinkProbe.prototype, 'ask').mockImplementation(function (this: LinkProbe, request) {
+    const cancel = ask.call(this, request)
+    highKbps = 4_000
+    return cancel
+  })
+  try {
+    // Too slow for 1.5 times 6 Mbit/s, and enough for 1.5 times 4.
+    const { rig, served } = autoRig('web-socket', link(8_000), (fake) => {
+      fake.kbpsOf = (step) => (step === 'high' ? highKbps : CAMERA_KBPS[step])
+    })
+    await rig.run(5_000)
+    expect(judged.mock.calls[0]).toEqual([true])
+    expect(names(served())).toEqual(['low', 'high'])
+  } finally {
+    vi.restoreAllMocks()
+  }
+})
+
 describe('a climb that is on its way', () => {
   it('is given up when the link does not keep up any more', async () => {
     const trace = new LinkTrace(

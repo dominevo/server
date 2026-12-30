@@ -245,9 +245,10 @@ export class AutoStream implements MediaStream {
 
   private probe(tier: Tier, then: (roomKbps: number) => void): void {
     const above = this.shown === 'smallest' ? this.aboveLowest : null
+    const wantedKbps = this.barOf(above ?? tier) + this.context.othersKbps()
     this.proof.ask({
-      wantedKbps: this.barOf(above ?? tier),
-      enoughKbps: this.barOf(tier),
+      wantedKbps: () => wantedKbps,
+      enoughKbps: () => this.barOf(tier),
       then,
     })
   }

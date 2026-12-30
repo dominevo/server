@@ -121,6 +121,8 @@ export interface RecordedPlayer {
   settled(seq: number): void
   /** Stands still and reads nothing, until the next command. */
   stop(): void
+  /** What the quality it stands at or goes to needs of the link, also before it is shown; 0: not known. */
+  needsKbps(): number
   /** @returns what it did, for the line of its stream. */
   close(): Readonly<Record<string, unknown>>
 }

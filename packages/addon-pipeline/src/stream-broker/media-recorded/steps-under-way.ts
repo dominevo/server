@@ -22,6 +22,10 @@ export class StepsUnderWay {
     this.cmds = this.cmds.slice(1)
   }
 
+  get isIdle(): boolean {
+    return this.cmds.length === 0
+  }
+
   forget(): void {
     this.cmds = []
   }

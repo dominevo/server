@@ -9,7 +9,7 @@ import type { SessionClock } from './session-clock.js'
 export interface ProbeRequest {
   /** In whose name the filler travels. */
   readonly stream: number
-  /** The speed that would be enough. Nobody needs to know how much faster the link is. */
+  /** The speed that would be enough, read as long as it is measured. Nobody needs to know how much faster the link is. */
   readonly wantedKbps: number
   /** What the connection confirmed, everything on it together. */
   readonly done: (kbps: number) => void
@@ -96,7 +96,12 @@ export class LinkProbe {
 
   /** Whether a stream may ask once more: none is at work, and the wait after a slow one is over. */
   get mayRepeat(): boolean {
-    return this.running === null && this.clock.now() >= this.notBefore
+    return this.running === null && this.isRested
+  }
+
+  /** The wait after a slow one is over. One that is asked for now may have to wait its turn. */
+  get isRested(): boolean {
+    return this.clock.now() >= this.notBefore
   }
 
   /** Whoever asked says whether that was enough. The wait is one for the whole connection. */

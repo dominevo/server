@@ -3,6 +3,7 @@ import { codecStringOf } from '../media-session/codec-string.js'
 import { heard, type OpenRefusal } from '../media-session/index.js'
 import { nalsOfPicture } from '../media-session/video-units.js'
 import { chooseCodec } from '../media-socket/codec-table.js'
+import type { PlacedUnit } from '../recorded/recorded-feeder.js'
 import { type GopVideoCodec, nalTypeOf } from '../stream-broker/gop-attach/picture-head.js'
 import { CODEC_HOLDS_FOR_MS } from './limits.js'
 
@@ -16,6 +17,12 @@ interface Seen {
   readonly refusal: CodecRefusal
   readonly atMs: number
 }
+
+export const asBuffer = ({ buffer, byteOffset, byteLength }: Uint8Array): Buffer =>
+  Buffer.from(buffer, byteOffset, byteLength)
+
+export const codecOf = (codec: PlacedUnit['codec']): GopVideoCodec =>
+  codec === 'H264' ? 'h264' : 'h265'
 
 const SEQUENCE_SET = { h264: 7, h265: 33 } as const
 

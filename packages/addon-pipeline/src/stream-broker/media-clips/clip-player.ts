@@ -93,6 +93,11 @@ export class OneClip implements ClipPlayer {
 
   setProfile(): void {}
 
+  /** It has one quality, and what that needs shows when it plays. */
+  needsKbps(): number {
+    return 0
+  }
+
   answered(accept: MediaAccept): void {
     this.accept = accept
     this.way?.answered(accept)

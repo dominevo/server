@@ -328,7 +328,9 @@ export class TimelineStream implements MediaStream {
 
   needsKbps(): number {
     if (this.live !== null) return this.live.media.needsKbps()
-    return this.saidState === 'paused' ? 0 : this.pictures.needsKbps()
+    if (this.saidState === 'paused') return 0
+    const next = this.wantsRecorded ? (this.player?.needsKbps() ?? 0) : 0
+    return Math.max(this.pictures.needsKbps(), next)
   }
 
   /** Resolves when no opener of this stream is at work any more; `null` when there is none. */

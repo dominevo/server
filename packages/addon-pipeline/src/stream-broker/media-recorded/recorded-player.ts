@@ -17,15 +17,16 @@ import {
   type ScrubTierMiss,
 } from '../recorded/recorded-feeder.js'
 import type { RecordedAccess, RecordedReading } from '../recorded/recorded-reading.js'
-import type { CachedFragment, ScrubFragmentCache } from '../recorded/scrub-fragment-cache.js'
+import type { ScrubFragmentCache } from '../recorded/scrub-fragment-cache.js'
 import { readFragmentSound } from '../recorded/segment-sound.js'
 import { TimelineSession } from '../recorded/timeline-session.js'
 import { isTile } from '../media-session/auto-rule.js'
-import { AutoQuality, type QualityThere } from './auto-quality.js'
+import { AutoQuality } from './auto-quality.js'
 import { Climb, type Warmed } from './climb.js'
 import { PositionPace } from './position-pace.js'
+import { QualityLook } from './quality-look.js'
 import type { ReadLane } from './read-turns.js'
-import { type CodecRefusal, RecordedCodecs } from './recorded-codecs.js'
+import { asBuffer, type CodecRefusal, codecOf, RecordedCodecs } from './recorded-codecs.js'
 import { SoundReader, type SoundReaderDeps } from './sound-reader.js'
 import { StepsUnderWay } from './steps-under-way.js'
 
@@ -145,9 +146,6 @@ const NO_DRAG: OpenRefusal = { reason: 'bad-request', fallback: false }
 const isProfile = (word: string): word is CamProfile =>
   word === 'high' || word === 'mid' || word === 'low'
 
-const bufferOf = ({ buffer, byteOffset, byteLength }: Uint8Array): Buffer =>
-  Buffer.from(buffer, byteOffset, byteLength)
-
 /**
  * The timeline of one stream of the media protocol: the second host of {@link TimelineSession}, next
  * to the WebRTC view (planning#1368). Seeking, dragging, stepping, speeds, gaps and the memory are
@@ -159,6 +157,11 @@ export class TimelinePlayer implements RecordedPlayer {
   private readonly codecs: RecordedCodecs
   private readonly pace: PositionPace<FingerAt>
   private readonly climb: Climb
+  private readonly quality: QualityLook
+  /** The player's own change, while a command waits for its picture. */
+  private waits: CamProfile | null = null
+  /** What the named quality needs that is not shown yet, 0 while nobody read it. */
+  private climbKbps = 0
   /** The quality the page named last; while there is {@link auto}, that chooses. */
   private named: CamProfile = LOWEST
   private auto: AutoQuality | null = null
@@ -168,6 +171,8 @@ export class TimelinePlayer implements RecordedPlayer {
   /** Nothing moves by itself: `resume` has to go to the position again. */
   private isStopped = true
   private isPaused = false
+  /** The pictures move by themselves now. */
+  private isMoving = false
   private speed = 1
   /** The speed the timeline has, 0 while it is paused. */
   private rateNow = 1
@@ -203,16 +208,24 @@ export class TimelinePlayer implements RecordedPlayer {
       },
       input.sound,
     )
+    this.quality = new QualityLook({
+      ...{ deviceId, codecs: this.codecs, locate: from.locate, reading: from.reading },
+      ...{ cache: from.cache, isFast: from.isFast },
+      positionMs: () => (this.closed ? null : this.positionMs),
+      speed: () => this.speed,
+    })
     this.pace = new PositionPace((at) => this.fingerAt(at))
     this.climb = new Climb({
       warm: (to) => this.warmQuality(to),
       go: (to) => this.change(to),
-      missed: (to, tries, againInMs) =>
+      missed: (to, tries, againInMs) => {
+        this.climbKbps = 0
         this.log(
           'media stream: a better quality cannot be read, the smaller one stays',
           'setProfile',
           { to, tries, againInMs },
-        ),
+        )
+      },
     })
     this.timeline = new TimelineSession({
       deviceId,
@@ -288,12 +301,13 @@ export class TimelinePlayer implements RecordedPlayer {
     const back = this.backTo(this.auto === null ? this.named : 'auto')
     const { reader } = this
     this.choose(profile)
-    this.climb.cancel()
+    this.givesUpClimb()
     if (this.isStopped || this.drag !== null) return
     if (this.attempt?.isDone === false) return
     // "Automatic" goes on from what is shown.
     if (reader !== null && (this.auto !== null || reader.profile === this.wanted)) {
       this.sayServed(reader)
+      this.auto?.plays(this.isMoving)
       return this.goOnFrom(reader)
     }
     this.play('setProfile', this.positionMs, { first: this.wanted, back })
@@ -309,9 +323,14 @@ export class TimelinePlayer implements RecordedPlayer {
     this.send({ t: 'scrubAck', seq })
   }
 
+  needsKbps(): number {
+    if (this.isStopped) return 0
+    return this.auto?.needsKbps() ?? this.climbKbps
+  }
+
   stop(): void {
     this.halt()
-    this.climb.cancel()
+    this.givesUpClimb()
     this.auto?.stop()
     this.drag = null
     this.attempt = null
@@ -350,10 +369,7 @@ export class TimelinePlayer implements RecordedPlayer {
     const wasDrag = this.drag !== null
     this.pace.forget()
     if (isOwn) this.climb.stop()
-    else {
-      this.climb.cancel()
-      this.auto?.moved()
-    }
+    else this.moves()
     this.drag = null
     this.steps = []
     this.begin(command, atMs, cmd, { dragId, back })
@@ -372,10 +388,16 @@ export class TimelinePlayer implements RecordedPlayer {
     this.send({ t: 'playRecorded', deviceId, epoch: atMs, profile })
   }
 
+  /** The page asks for another position. */
+  private moves(): void {
+    this.isMoving = false
+    this.givesUpClimb()
+    this.auto?.moved()
+  }
+
   private startDrag(dragId: string | undefined): void {
     if (this.drag !== null) return
-    this.climb.cancel()
-    this.auto?.moved()
+    this.moves()
     this.steps = []
     this.begin('scrubStart', null, undefined, { dragId })
     this.drag = {
@@ -534,7 +556,7 @@ export class TimelinePlayer implements RecordedPlayer {
     const { stream, deviceId, link, logger, view } = this.input
     return new AutoQuality({
       ...{ stream, deviceId, link, logger, start, isTile: isTile({ view }) },
-      look: (at) => this.look(at),
+      look: (at) => this.quality.at(at),
       go: (to) => this.change(to),
       told: () => {
         if (this.reader?.isAnnounced === true) this.sayServed(this.reader)
@@ -546,20 +568,46 @@ export class TimelinePlayer implements RecordedPlayer {
     return this.auto?.wanted ?? this.named
   }
 
-  /** The player goes to another quality by itself. */
+  /**
+   * The player goes to another quality by itself. That begins a run of its own, so a command that
+   * waits for its picture comes first: it would never be answered. Only a position overtakes one.
+   */
   private change(to: CamProfile): void {
+    if (this.attempt?.isDone === false || !this.stepping.isIdle) {
+      this.waits = to
+      return
+    }
     this.play('setProfile', this.positionMs, { first: to, back: this.backTo(null), isOwn: true })
   }
 
   /** A picture is there, in this quality: a better one may follow. */
   private goOnFrom({ profile }: Reader): void {
-    if (this.auto === null) {
-      if (profile !== this.wanted) this.climb.after(this.wanted)
-    } else if (isProfile(profile)) this.auto.landed(profile)
+    const { waits } = this
+    this.waits = null
+    if (this.auto !== null) {
+      if (isProfile(profile)) this.auto.landed(profile, waits !== null)
+    } else if (waits !== null) this.change(waits)
+    else if (profile !== this.wanted) this.climb.after(this.wanted)
+    else this.climbKbps = 0
+  }
+
+  private stepDone(reader: Reader): void {
+    this.stepping.done()
+    if (this.waits !== null && this.stepping.isIdle && this.attempt?.isDone !== false) {
+      this.goOnFrom(reader)
+    }
+  }
+
+  /** What the player wanted by itself was about what was shown until now. */
+  private givesUpClimb(): void {
+    this.climb.cancel()
+    this.waits = null
+    this.climbKbps = 0
   }
 
   private async warmQuality(to: CamProfile): Promise<Warmed> {
-    const there = await this.look(to)
+    const there = await this.quality.at(to)
+    if (there.is === 'there') this.climbKbps = there.kbps
     if (there.is !== 'unplayable') return there.is
     // The picture there is goes on. The page is asked once, and its answer starts this again.
     if (there.askAbout !== null) {
@@ -568,29 +616,6 @@ export class TimelinePlayer implements RecordedPlayer {
       this.input.events.refused('setProfile', { ...refusal, fallback: false })
     }
     return 'unplayable'
-  }
-
-  /** Whether the pictures of this quality are there, and this device can play them. */
-  private async look(to: CamProfile): Promise<QualityThere> {
-    const { deviceId } = this.input
-    const { reading, isFast } = this.from
-    const atMs = this.positionMs
-    const notNow = { is: 'not-now' } as const
-    if (this.closed || atMs === null || reading.warm === undefined || !isFast()) return notNow
-    const cache = this.from.cache()
-    if (cache.covering(to, atMs) === null) {
-      const place = await this.from.locate({ deviceId, profile: to, epochMs: atMs })
-      if (this.closed || place.kind !== 'segment') return notNow
-      await reading.warm(cache, to, atMs)
-    }
-    const group = cache.covering(to, atMs)
-    const first = group?.aus[0]
-    if (this.closed || group === null || first === undefined) return notNow
-    const refusal = this.codecs.judge(bufferOf(first.data), codecOf(first.codec))
-    if (refusal === null) return { is: 'there', kbps: weightOf(group) * this.speed }
-    this.codecs.refuse(to, atMs, refusal)
-    const askAbout = refusal.reason === 'codec-unasked' ? refusal.codec : null
-    return { is: 'unplayable', askAbout }
   }
 
   private async warmNewest(): Promise<void> {
@@ -651,7 +676,7 @@ export class TimelinePlayer implements RecordedPlayer {
       // Read also while nobody listens: whoever asks for it then hears it at once.
       demuxAudio: async (bytes) => (this.rateNow === 1 ? readFragmentSound(bytes) : []),
       onStepDone: () => {
-        if (isCurrent()) this.stepping.done()
+        if (isCurrent()) this.stepDone(reader)
       },
       fragmentCache: cache(),
       // One picture per position: what lies between two of them is not shown.
@@ -698,7 +723,7 @@ export class TimelinePlayer implements RecordedPlayer {
     // What lies between two positions of the finger is not shown.
     if (unit.role === 'travel' || (reader.isBlocked && !unit.keyframe)) return
     const { epochMs, keyframe, role } = unit
-    const data = bufferOf(unit.data)
+    const data = asBuffer(unit.data)
     const codec = codecOf(unit.codec)
     const isReordered = unit.cut === null && !keyframe && epochMs < reader.lastEpochMs
     const refusal = isReordered
@@ -769,7 +794,8 @@ export class TimelinePlayer implements RecordedPlayer {
     if (to === 'loading') reader.overtaken = null
     // The old place is reached, or ends, or fails: only a pause is still about what is shown.
     if (reader.isBlocked || (reader.overtaken !== null && reason !== 'rate-zero')) return
-    this.auto?.plays(to === 'playing')
+    this.isMoving = to === 'playing'
+    this.auto?.plays(this.isMoving)
     switch (to) {
       case 'loading':
         return events.state('loading')
@@ -790,10 +816,16 @@ export class TimelinePlayer implements RecordedPlayer {
 
   private ended(): void {
     const { attempt } = this
-    this.isStopped = true
-    this.climb.cancel()
-    this.hearSpeed()
+    this.standsStill()
     this.input.events.ended(attempt?.isDone === false ? attempt.cmd : undefined)
+  }
+
+  /** Nothing is left to play here: no quality is looked for any more. */
+  private standsStill(): void {
+    this.isStopped = true
+    this.givesUpClimb()
+    this.auto?.rests()
+    this.hearSpeed()
   }
 
   private position(reader: Reader, epochMs: number, seq: number | undefined): void {
@@ -823,9 +855,8 @@ export class TimelinePlayer implements RecordedPlayer {
     if (refused !== null) return this.refuseAttempt(refused, 'no quality can be played')
     const atMs = attempt?.askedMs ?? this.positionMs ?? 0
     const nextMs = this.edge?.atMs === atMs ? this.edge.nextMs : null
-    this.isStopped = true
+    this.standsStill()
     this.positionMs = atMs
-    this.hearSpeed()
     this.sayGap(atMs, nextMs, attempt?.command ?? null, attempt?.isDone ? undefined : attempt?.cmd)
     this.input.events.state('paused')
     if (attempt !== null) attempt.isDone = true
@@ -952,7 +983,9 @@ export class TimelinePlayer implements RecordedPlayer {
   private halt(): void {
     this.isStopped = true
     this.climb.stop()
-    this.auto?.plays(false)
+    this.waits = null
+    this.isMoving = false
+    this.auto?.rests()
     this.pace.forget()
     this.steps = []
     this.reader = null
@@ -1041,10 +1074,3 @@ export class TimelinePlayer implements RecordedPlayer {
     })
   }
 }
-
-/** Kbit/s of a group of pictures at normal speed. */
-const weightOf = ({ aus, durMs }: CachedFragment): number =>
-  durMs <= 0 ? 0 : (aus.reduce((sum, { data }) => sum + data.byteLength, 0) * 8) / durMs
-
-const codecOf = (codec: PlacedUnit['codec']): 'h264' | 'h265' =>
-  codec === 'H264' ? 'h264' : 'h265'

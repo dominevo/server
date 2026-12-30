@@ -13,18 +13,10 @@ import { AdaptiveController, type LadderDecision } from '../webrtc/adaptive-cont
 import { capacityBarKbps } from '../webrtc/climb-capacity.js'
 import { describeClimbHold, HoldLogGate } from '../webrtc/climb-hold.js'
 import { buildStallSample } from '../webrtc/stall-tracker.js'
+import type { NotNow, QualityThere } from './quality-look.js'
 
-/** What is known of a quality at the position, once it was read. */
-export type QualityThere =
-  | {
-      readonly is: 'there'
-      /** What its footage weighs per second as it is played now. */
-      readonly kbps: number
-    }
-  /** None there, or it could not be read, or the disk is too slow to try. */
-  | { readonly is: 'not-now' }
-  /** `askAbout`: the codec that the device was never asked about. */
-  | { readonly is: 'unplayable'; readonly askAbout: string | null }
+/** Why a quality is left out. `not-shown`: it was read, and another one is on the screen. */
+type LeftOut = NotNow | 'codec-unasked' | 'codec-unsupported' | 'no-room' | 'not-shown'
 
 export interface AutoQualityContext {
   readonly stream: number
@@ -37,7 +29,7 @@ export interface AutoQualityContext {
   readonly isTile: boolean
   /** Reads a quality at the position. */
   readonly look: (at: CamProfile) => Promise<QualityThere>
-  /** Shows a quality from the position on; {@link AutoQuality.landed} or `failed` follows. */
+  /** Shows a quality from the position on, perhaps later; {@link AutoQuality.landed} or `failed` follows. */
   readonly go: (to: CamProfile) => void
   /** What the page is told of it has changed. */
   readonly told: () => void
@@ -54,8 +46,8 @@ const isAbove = (one: CamProfile, other: CamProfile): boolean =>
  * left out, so a link that falls behind shows as time in which the reader had to wait for it; and what
  * a quality needs is what its footage weighs at the position.
  *
- * Each position begins with what is there soonest. The first time the link is measured then; after that
- * its proof is enough. Once the link fell behind only the waits of the ladder lead up again, however
+ * Each position begins with what is there soonest. The link is measured then, unless it was a moment
+ * ago; what the other streams need by now is subtracted anew. Once the link fell behind only the waits of the ladder lead up again, however
  * often the page seeks.
  */
 export class AutoQuality {
@@ -64,7 +56,9 @@ export class AutoQuality {
   private readonly holdLog = new HoldLogGate(HOLD_LOG_QUIET_MS)
   /** Qualities that are left out here, and until when. */
   private readonly withheld = new Map<CamProfile, number>()
-  /** Kbit/s, as read around this position. */
+  /** Why a quality was left out, as it was written last. */
+  private readonly said = new Map<CamProfile, LeftOut>()
+  /** Kbit/s, as read last: around this position, or around the one before it until it is read here. */
   private readonly weights = new Map<CamProfile, number>()
   private shown: CamProfile
   /** The quality the link was judged for last, and how. */
@@ -77,6 +71,8 @@ export class AutoQuality {
   /** What is looked for now; another position makes it void. */
   private search: symbol | null = null
   private measuring: Promise<void> | null = null
+  /** The pictures of a position are there, and more may follow. */
+  private isShown = false
   private playingSince: number | null = null
   private heldBefore = 0
   private playedMs = 0
@@ -112,6 +108,11 @@ export class AutoQuality {
     return this.controller.currentTier
   }
 
+  /** What that quality needs of the link, or the one that is on its way; 0 when nobody read it. */
+  needsKbps(): number {
+    return this.weights.get(this.moving ?? this.wanted) ?? 0
+  }
+
   /** What the page is told while this quality is shown. */
   stateOf(step: CamProfile): MediaAutoState {
     if (this.askAbout !== null) return { step, why: 'codec-unasked', codec: this.askAbout }
@@ -120,19 +121,32 @@ export class AutoQuality {
 
   /** The page moves the pointer: what was found out about the qualities was about another place. */
   moved(): void {
-    this.search = null
-    this.moving = null
+    this.rests()
     this.askAbout = null
     this.withheld.clear()
-    this.weights.clear()
+  }
+
+  /** Nothing plays any more: what is looked for, or on its way, is not shown now. */
+  rests(): void {
+    this.search = null
+    this.moving = null
+    this.isShown = false
     this.plays(false)
   }
 
-  /** The pictures of a position are there, in this quality. */
-  landed(shown: CamProfile): void {
+  /**
+   * The pictures of a position are there, in this quality.
+   *
+   * @param hadToWait it was to go to another one, and a command of the page came first.
+   */
+  landed(shown: CamProfile, hadToWait = false): void {
     const { moving } = this
+    this.isShown = true
+    if (hadToWait && moving !== null && isAbove(shown, moving)) return this.context.go(moving)
     this.moving = null
-    if (moving !== null && moving !== shown) this.withhold(moving)
+    if (moving === shown) this.count(shown)
+    // One that had to wait is looked for again: the command may have changed what it needs.
+    else if (moving !== null && !hadToWait) this.withhold(moving, 'not-shown')
     this.shown = shown
     this.cancelTick ??= this.nextTick()
     void this.climbHere()
@@ -147,7 +161,7 @@ export class AutoQuality {
 
   /** A quality it went to could not be shown; this one takes its place again. */
   failed(to: CamProfile, stays: CamProfile): void {
-    this.withhold(to)
+    this.withhold(to, 'not-shown')
     this.moving = null
     this.placed = null
     this.settle(stays)
@@ -163,7 +177,7 @@ export class AutoQuality {
     this.withheld.clear()
     this.context.link.probe.repeatNow()
     this.context.told()
-    if (this.moving === null) void this.climbHere()
+    if (this.isShown && this.moving === null) void this.climbHere()
   }
 
   /** No recording is shown for now. What the link proved stays. */
@@ -194,6 +208,7 @@ export class AutoQuality {
       const carries = this.ceiling !== null || (await this.isCarried(to))
       if (this.search !== search) return
       if (carries) return this.change(to, 'link-proven')
+      this.writeLeftOut(to, 'no-room')
     }
     this.settle(this.shown)
   }
@@ -206,18 +221,22 @@ export class AutoQuality {
     // Asked for the position before this one: the answer is about the same link.
     await this.measuring
     const { proof } = this
-    const { probe } = this.context.link
-    if (this.isProven(tier)) return true
-    const mayAsk = proof.kbps === null || (!proof.isFresh && probe.mayRepeat)
-    if (!mayAsk) return false
-    if (!proof.takeMeasured()) await this.measure(tier)
+    if (proof.isFresh && this.isProven(tier)) return true
+    if (proof.takeMeasured() && this.isProven(tier)) return true
+    // A measurement ends when it is enough, so a newer one may show more; after one that fell short
+    // the whole connection waits.
+    if (proof.kbps !== null && !this.context.link.probe.isRested) return false
+    await this.measure(tier)
     return this.isProven(tier)
   }
 
   private measure(tier: CamProfile): Promise<void> {
+    const enoughKbps = this.barOf(tier)
     this.measuring = new Promise((resolve) => {
       this.proof.ask({
-        enoughKbps: this.barOf(tier),
+        enoughKbps: () => enoughKbps,
+        // Another stream may go up while this one waits for its turn.
+        wantedKbps: () => enoughKbps + this.context.link.othersKbps(),
         then: () => {
           this.measuring = null
           resolve()
@@ -231,21 +250,27 @@ export class AutoQuality {
     return capacityBarKbps(tier, this.weights.get(tier) ?? null, AUTO_CONFIG.climbCapacityMargin)
   }
 
+  /** Beside what the other streams need now. */
   private isProven(tier: CamProfile): boolean {
+    this.proof.recount()
     return (this.proof.kbps ?? 0) >= this.barOf(tier)
   }
 
   /** `null`: it cannot be had here, and is left out for a while. */
   private async weigh(tier: CamProfile, search: symbol): Promise<number | null> {
     if (this.isWithheld(tier)) return null
-    const there = await this.context.look(tier).catch((): QualityThere => ({ is: 'not-now' }))
+    const there = await this.context
+      .look(tier)
+      .catch((): QualityThere => ({ is: 'not-now', why: 'unreadable' }))
     if (this.search !== search) return null
     if (there.is === 'there') {
       this.weights.set(tier, there.kbps)
       return there.kbps
     }
-    this.withhold(tier)
-    if (there.is === 'unplayable' && there.askAbout !== null) {
+    if (there.is === 'not-now') this.withhold(tier, there.why)
+    else if (there.askAbout === null) this.withhold(tier, 'codec-unsupported')
+    else {
+      this.withhold(tier, 'codec-unasked')
       // Its answer opens the step again; without one nothing changes here.
       this.withheld.set(tier, Infinity)
       this.ask(there.askAbout)
@@ -259,8 +284,29 @@ export class AutoQuality {
     this.context.told()
   }
 
-  private withhold(tier: CamProfile): void {
+  private withhold(tier: CamProfile, reason: LeftOut): void {
     this.withheld.set(tier, this.now + STEP_AGAIN_MS)
+    this.writeLeftOut(tier, reason)
+  }
+
+  /** Once, until the reason is another one or the quality was had. */
+  private writeLeftOut(quality: CamProfile, reason: LeftOut): void {
+    if (this.said.get(quality) === reason) return
+    this.said.set(quality, reason)
+    const { stream, deviceId, logger } = this.context
+    logger.info('media stream: automatic quality of a recording leaves a quality out', {
+      tags: { deviceId },
+      meta: {
+        ...{ stream, quality, reason, stays: this.shown },
+        ...(reason === 'no-room' ? { needsKbps: Math.round(this.barOf(quality)) } : {}),
+        provenKbps: this.provenKbps,
+      },
+    })
+  }
+
+  private get provenKbps(): number | null {
+    const { kbps } = this.proof
+    return kbps === null ? null : Math.round(kbps)
   }
 
   private isWithheld(tier: CamProfile): boolean {
@@ -283,10 +329,14 @@ export class AutoQuality {
     this.search = null
     this.moving = to
     this.placed = { step: to, why }
-    if (isAbove(to, this.shown)) this.ups += 1
-    else this.downs += 1
+    this.said.delete(to)
     this.controller.settleOn(to, this.now)
     this.context.go(to)
+  }
+
+  private count(to: CamProfile): void {
+    if (isAbove(to, this.shown)) this.ups += 1
+    else this.downs += 1
   }
 
   // ── What the link does while it plays ─────────────────────────────────────
@@ -350,6 +400,7 @@ export class AutoQuality {
       { packetsLost: Math.round(this.heldMs), highestSequence: Math.round(this.playedMs) },
       this.now,
     )
+    this.proof.recount()
     this.proof.tell()
   }
 
@@ -381,7 +432,7 @@ export class AutoQuality {
         reason: decision.cause,
         waitedRatio: Number(decision.lossRatio.toFixed(4)),
         stalledForMs: decision.stall.stalledForMs,
-        provenKbps: this.proof.kbps === null ? null : Math.round(this.proof.kbps),
+        provenKbps: this.provenKbps,
       },
     })
     void (why === 'link-proven' ? this.climb(to) : this.descend(to))
@@ -392,7 +443,11 @@ export class AutoQuality {
     const search = this.begin()
     const needs = await this.weigh(to, search)
     if (this.search !== search) return
-    if (needs === null || !this.isProven(to)) return this.settle(this.shown)
+    if (needs === null) return this.settle(this.shown)
+    if (!this.isProven(to)) {
+      this.writeLeftOut(to, 'no-room')
+      return this.settle(this.shown)
+    }
     if (this.ceiling !== null) this.ceiling = to
     this.change(to, 'link-proven')
   }
