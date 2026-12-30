@@ -41,5 +41,7 @@
   "dashboardsApp.device": "Device",
   "dashboardsApp.homeWord": "Home",
   "dashboardsApp.owner": "The owner",
-  "dashboardsApp.nameless": "A person without a name"
+  "dashboardsApp.nameless": "A person without a name",
+  "dashboardsApp.yourDashboards": "Your dashboards",
+  "dashboardsApp.close": "Close"
 }

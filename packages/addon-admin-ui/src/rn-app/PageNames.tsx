@@ -1,23 +1,32 @@
-/** The dashboards as names on top, on one line that scrolls. */
+/**
+ * The pages of the open dashboard as names on top, on one line that scrolls. The current name opens
+ * the person's dashboards.
+ */
 import { useKitTheme } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
-import type { DashboardSummary } from '../dashboards/data/port'
 
 /** A very long name is cut, so the next one can be seen. */
 const NAME_MAX_WIDTH = 240
 
-interface DashboardNamesProps {
-  readonly dashboards: readonly DashboardSummary[]
-  readonly chosenId: string
-  readonly onChoose: (id: string) => void
+export interface PageName {
+  readonly id: string
+  readonly title: string
 }
 
-export function DashboardNames({
-  dashboards,
+interface PageNamesProps {
+  readonly pages: readonly PageName[]
+  readonly chosenId: string
+  readonly onChoose: (id: string) => void
+  readonly onOpenDashboards: () => void
+}
+
+export function PageNames({
+  pages,
   chosenId,
   onChoose,
-}: DashboardNamesProps): ReactElement {
+  onOpenDashboards,
+}: PageNamesProps): ReactElement {
   const { colors, spacing, typography } = useKitTheme()
   return (
     <View>
@@ -25,15 +34,16 @@ export function DashboardNames({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.lg }}
+        contentContainerStyle={{ paddingHorizontal: spacing.xl, gap: spacing.xl }}
       >
-        {dashboards.map(({ id, title }) => (
+        {pages.map(({ id, title }) => (
           <Pressable
             key={id}
             accessibilityRole="tab"
+            accessibilityLabel={title}
             accessibilityState={{ selected: id === chosenId }}
-            onPress={() => onChoose(id)}
-            style={{ paddingVertical: spacing.md, maxWidth: NAME_MAX_WIDTH }}
+            onPress={() => (id === chosenId ? onOpenDashboards() : onChoose(id))}
+            style={{ paddingVertical: spacing.lg, maxWidth: NAME_MAX_WIDTH }}
           >
             <Text
               numberOfLines={1}

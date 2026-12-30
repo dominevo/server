@@ -1,11 +1,11 @@
 /**
- * The pages of one dashboard: each with its title and its tiles by name. The tiles are not drawn yet,
- * and the screen says so.
+ * One page of a dashboard: its tiles by name. The tiles are not drawn on a page yet, and the screen
+ * says so.
  */
 import type { DashboardPage } from '@dominevo/types/client'
-import { Section, useKitTheme } from '@dominevo/viewer-kit'
+import { useKitTheme } from '@dominevo/viewer-kit'
 import { type ReactElement, useMemo } from 'react'
-import { Text, useWindowDimensions } from 'react-native'
+import { Text, useWindowDimensions, View } from 'react-native'
 import { useWidgetTiles } from '../dashboards/data/widget-tiles'
 import { breakpointOf } from '../dashboards/model/breakpoints'
 import { devicesOf, orderedWidgets, widgetNameOf } from '../dashboards/model/widget-name'
@@ -25,7 +25,7 @@ export function DashboardPageList({ page }: { readonly page: DashboardPage }): R
   const line = { color: colors.foreground, fontSize: typography.size.md, padding: spacing.sm }
   const quiet = { ...line, color: colors.foregroundMuted }
   return (
-    <Section title={page.title}>
+    <View>
       {widgets.length === 0 ? <Text style={quiet}>{text('dashboardsApp.emptyPage')}</Text> : null}
       {widgets.map((widget) => (
         <Text key={widget.id} numberOfLines={1} style={line}>
@@ -44,6 +44,6 @@ export function DashboardPageList({ page }: { readonly page: DashboardPage }): R
         </Text>
       ))}
       {unread ? <Text style={quiet}>{text('dashboardsApp.namesFailed')}</Text> : null}
-    </Section>
+    </View>
   )
 }

@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import en from '../../../i18n/en.json'
+import { HOME, HOME_PAGE } from '../../dashboards/__fixtures__/documents'
 import { DASHBOARDS_NATIVE_HOST_API } from '../../server/dashboards-app'
 import App, { hostApi } from '../index'
 import { change, host, resetHost } from './host-stubs/viewer-kit'
@@ -29,6 +30,24 @@ const HELD: readonly Held[] = [
 
 const tab = (name: string): HTMLElement => screen.getByRole('tab', { name })
 
+/** A page with nothing on it: ids are one of a kind in a dashboard, so it copies no section. */
+const emptyPage = (id: string, title: string) => ({
+  id,
+  title,
+  sections: [],
+  layouts: { phone: { sections: [] } },
+})
+const GARDEN = emptyPage('pagegarden', 'Garden')
+const TWO_PAGES: readonly Held[] = [
+  { id: 'home', title: 'Our home', content: { ...HOME, pages: [HOME_PAGE, GARDEN] } },
+]
+
+async function openFromSheet(name: string): Promise<void> {
+  const current = await screen.findByRole('tab', { selected: true })
+  fireEvent.click(current)
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
+}
+
 describe('the host the app is built for', () => {
   it('is the one the hub declares it asks for', () => {
     expect(hostApi).toBe(DASHBOARDS_NATIVE_HOST_API)
@@ -36,32 +55,71 @@ describe('the host the app is built for', () => {
 })
 
 describe('the dashboards app', () => {
-  it('shows the names on top and, of the first one, the pages with their tiles by name', async () => {
+  it('names a dashboard of one page by its own name, and shows its tiles by name', async () => {
     serveDashboards(() => HELD)
     open()
     await screen.findByText('Hall lamp')
-    expect(screen.getAllByRole('tab').map((one) => one.textContent)).toEqual(['Home', 'Night'])
+    expect(screen.getAllByRole('tab').map((one) => one.textContent)).toEqual(['Home'])
     expect(tab('Home').getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('heading', { name: 'Home' })).toBeTruthy()
     expect(screen.getByText('Oven')).toBeTruthy()
     expect(screen.getByText('Kitchen camera')).toBeTruthy()
     expect(screen.getByText(TEXT['dashboardsApp.notDrawn'])).toBeTruthy()
   })
 
+  it('opens the sheet of the dashboards from the current name, and another from it', async () => {
+    serveDashboards(() => HELD)
+    open()
+    await screen.findByText('Hall lamp')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(tab('Home'))
+    const sheet = screen.getByRole('dialog', { name: TEXT['dashboardsApp.yourDashboards'] })
+    expect(within(sheet).getByRole('button', { name: 'Home' })).toBeTruthy()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Night' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(tab('Night').getAttribute('aria-selected')).toBe('true'))
+    expect(screen.queryByRole('tab', { name: 'Home' })).toBeNull()
+  })
+
   it('remembers the dashboard of the person', async () => {
     serveDashboards(() => HELD)
     const first = open()
-    fireEvent.click(await screen.findByRole('tab', { name: 'Night' }))
+    await openFromSheet('Night')
     first.unmount()
     open()
     await waitFor(() => expect(tab('Night').getAttribute('aria-selected')).toBe('true'))
+  })
+
+  it('holds the pages of the open dashboard on top, and remembers the page', async () => {
+    serveDashboards(() => TWO_PAGES)
+    const first = open()
+    await screen.findByText('Hall lamp')
+    expect(screen.getAllByRole('tab').map((one) => one.textContent)).toEqual(['Home', 'Garden'])
+    fireEvent.click(tab('Garden'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText(TEXT['dashboardsApp.emptyPage'])).toBeTruthy()
+    first.unmount()
+    open()
+    await waitFor(() => expect(tab('Garden').getAttribute('aria-selected')).toBe('true'))
+  })
+
+  it('falls back to the first page when the open one is removed', async () => {
+    let held = TWO_PAGES
+    serveDashboards(() => held)
+    open()
+    await screen.findByText('Hall lamp')
+    fireEvent.click(tab('Garden'))
+    held = HELD
+    act(() => change({ frameActive: false }))
+    act(() => change({ frameActive: true }))
+    await screen.findByText('Hall lamp')
+    expect(screen.queryByRole('tab', { name: 'Garden' })).toBeNull()
   })
 
   it('opens the first one when the remembered one was deleted meanwhile', async () => {
     let held = HELD
     serveDashboards(() => held)
     const first = open()
-    fireEvent.click(await screen.findByRole('tab', { name: 'Night' }))
+    await openFromSheet('Night')
     first.unmount()
     held = HELD.slice(0, 1)
     open()
@@ -76,7 +134,7 @@ describe('the dashboards app', () => {
     open()
     await screen.findByText('Hall lamp')
     held = HELD.slice(0, 1)
-    fireEvent.click(tab('Night'))
+    await openFromSheet('Night')
     await waitFor(() => expect(screen.queryByRole('tab', { name: 'Night' })).toBeNull())
     expect(tab('Home').getAttribute('aria-selected')).toBe('true')
   })
@@ -84,7 +142,7 @@ describe('the dashboards app', () => {
   it('shows person B nothing of person A', async () => {
     serveDashboards(() => [{ id: 'a1', title: 'Of A' }])
     const first = open()
-    fireEvent.click(await screen.findByRole('tab', { name: 'Of A' }))
+    await screen.findByRole('tab', { name: 'Of A' })
     await screen.findByText('Hall lamp')
     first.unmount()
     host.person = 'b'
@@ -176,14 +234,13 @@ describe('the dashboards app', () => {
     await screen.findByText(TEXT['dashboardsApp.noAccess.title'])
   })
 
-  it('keeps long names and many dashboards on one line that scrolls', async () => {
-    const many = Array.from({ length: 50 }, (_, i) => ({
-      id: `d${i}`,
-      title: `A dashboard with a rather long name number ${i} ${'x'.repeat(60)}`,
-    }))
-    serveDashboards(() => many)
+  it('keeps long page names and several pages on one line that scrolls', async () => {
+    const long = (i: number) => `A page with a rather long name number ${i}`
+    const empties = Array.from({ length: 9 }, (_, i) => emptyPage(`pageempty${i + 1}`, long(i + 1)))
+    const pages = [{ ...HOME_PAGE, title: long(0) }, ...empties]
+    serveDashboards(() => [{ id: 'big', title: 'Big', content: { title: 'Big', pages } }])
     open()
     await screen.findByText('Hall lamp')
-    expect(screen.getAllByRole('tab')).toHaveLength(50)
+    expect(screen.getAllByRole('tab')).toHaveLength(10)
   })
 })
