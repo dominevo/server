@@ -81,8 +81,9 @@ The `425` and the `410` carry a `Date` header, so a phone whose clock is wrong r
 times against the hub's.
 
 The body arrives through `importTicket` with `reservedId`, once, for the same owner record; it is
-readable by whom the reservation named, whatever the import says. `giveUp({ id })` ends the wait, and
-past `giveUpAtMs` the clock does: a reservation a restart left behind never says "making" again, and a
+readable by whom the reservation named, whatever the import says. Only the owner it was reserved for
+fills it or gives it up, and the body must be of the device it was reserved for; anything else is
+refused `reservation-closed`. `giveUp({ id, owner })` ends the wait, and past `giveUpAtMs` the clock does: a reservation a restart left behind never says "making" again, and a
 body that comes later is refused `reservation-closed`. The row is dropped a day after its last change;
 the id then answers 404. No link is minted for an id without a body.
 

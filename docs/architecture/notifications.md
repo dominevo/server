@@ -320,7 +320,20 @@ same marker. From a press to the message leaving:
 | Delivery | at once: a `device-event` that queued a row runs the drain itself (`evaluation-cycle.ts`), it does not wait for the 2 s tick |
 | Picture | the live window (doorbell only): 0.5 s of post-roll, one cut, one decode, at most 1.5 s (`NC_PRESS_STILL_WINDOW`, `DEFAULT_PRESS_STILL_TIMEOUT_MS`); on a miss the snapshot, 2.5 s a try; then the D60 retries |
 | Still wait | ends when the capture ends (`stillLanding`), at most `NC_STILL_WAIT_MS` (3 s) |
+| Storing the still | with the picture, inside the one deadline below |
 | Footage | a GIF or a clip needs its post-roll and the cut; who waits for it is below |
+
+**One deadline before the push.** A message told at once (a `device-event` without footage, or any
+message whose footage is made apart) has its still read, drawn and stored within `NC_PUSH_WITHIN_MS`
+(5 s) from the start of its send: the picture by the fourth second, its copy in the hub store by the
+fifth. Past it the message leaves without what is missing, with the warning `notification leaves
+without waiting any longer` naming it. A still the store did not take in time goes as bytes to a
+notifier that takes bytes; the app reads its pictures by id, so it shows none. The id of the GIF is
+asked for at the same moment and is waited for at most 1 s (`NC_RESERVE_WAIT_MS`). Outside the
+deadline, because the rule or a person asked for them: a linked camera being woken moves it by as long
+as it is waited for (D998), the AI confirmation and the AI text have their own bounds, and the debug
+still and the frozen review set of a target with the debug tools on have none. So do the reads that
+decide who may be told.
 
 **Who waits for the footage.** A phone's target says what its app does with a GIF, clip or sound that
 is still being made (`lateMedia` in the instance, written from the platform and the app version by
@@ -336,24 +349,45 @@ Nobody is told twice (D686, D692). A group is sent in two rounds, first to the m
 wait, then to the others; the outbox row names the members still owed, so a restart between the two
 rounds repeats nobody. A group with a member that is only sent to when others were not reached is
 never split, and waits whole. A rule that asks for a clip or a sound beside the GIF has no entry a
-phone can ask for again, so a `pending` phone waits for it.
+phone can ask for again, so a `pending` phone waits for it. No round is made for nobody: a member
+whose target is off, who is off in the group, whose lowest priority is above this one, or whom the
+group already left out in the first round is not waited for. A member with hours or an alarm condition
+is judged when its round is sent; left out then, it leaves no error on the row.
+
+**The first round is on the row as soon as it is over** (`round-record.ts`): its words, its files and
+the members it told (`toldMembers`), so those people have their entry in the app's history while the
+others wait. Whatever happens in between (a snooze, a deleted rule, a cancelled backlog, a target that
+fails until the retries run out), the row then ends `sent` for the members told, never `dead`, with the
+reason in `lastError`. A member of the first round that failed for good is named there too. Once the
+others were sent to, `toldMembers` goes and the row speaks for the whole group.
 
 The footage is made once per row (`footage-apart.ts`), filed on the delivery when it is ready
 (`outbox.fileLate`, `delivery-index.addMedia`), and logged as
-`notification footage made apart from its message`. The app's history has it in every case.
+`notification footage made apart from its message`. It is filed whatever the notifier answers, also
+when the send throws and is retried.
+
+The history names the GIF from the start, by the id it will have, on Android too: the open entry shows
+it as being made, asks again every two seconds for at most five minutes and only while it is on screen
+(`use-artifact-checks.ts`), and shows the file when it is there. A GIF that could not be made leaves
+the entry (`withdrawnArtifactId`). Without an id (the store gave none within a second) the GIF joins
+the entry when it is ready.
 
 **The entry of a GIF still being made.** The id is reserved in the artifact store before the message
 leaves ([an id before its body](artifacts.md#an-id-before-its-body)). In the push it is
 `GIF_PENDING:artifact:<id>` in `att`, at the place the GIF will have; only `GIF` and `IMAGE` have the
 suffix. It is not in the sealed `media` list, which holds finished files alone. A destination that
-takes a URL is never given such an id. The id says "making" for 45 s past the expected time and never
+takes a URL is never given such an id. A push names an id only while its file can still come or is
+there: without one in time, or for a retry after the GIF was given up, the message goes without the
+entry. The id says "making" for 45 s past the expected time and never
 longer than 4 minutes from the reservation (`NC_GIF_PROMISE_MAX_MS`); the app stops asking after 5. A
 GIF that cannot be made ends its id at once (`410`). After a restart the GIF of a message already
 sent is not made again, and its id ends at that time.
 
 The live window is the broker's clip ring. It exists only while the camera has one: asking for it
 starts nothing and wakes nothing, and a camera without one answers at once and is pictured by the
-snapshot.
+snapshot. So is one whose stream has sent nothing for more than 2 s (`CLIP_LIVE_EDGE_MAX_AGE_MS`,
+`clip cut refused: the stream is silent`): the newest packet is taken as "now", so an old one would be
+dated as the press. A live camera sends packets all the time, however far apart its keyframes are.
 
 **A frame is stored with the time it was taken.** `snapshot.getSnapshot` answers `capturedAt`; a
 frame from more than 2 s before a sensor change (`SENSOR_MARKER_FRAME_MAX_AGE_MS`), of unknown time,
@@ -994,8 +1028,8 @@ a 300 s cap, 8 attempts), and a dead-letter row for a genuine misconfig.
 A retry is never silent: the first retry of a row, then at most once per five minutes per
 row, logs `outbox delivery failed — will retry` at warn with `tags: { deviceId }`, rule,
 target, attempts and error. A retry re-registers the same delivery id; the delivery index merges its owners and codes.
-Deleting a rule cancels its pending rows (`dead`, `lastError: rule-deleted`, one log line per
-rule). A rule-backed row whose rule is CONFIRMED gone by a durable re-read (not merely absent
+Deleting a rule cancels its pending rows (`dead`, or `sent` when part of its group was told already;
+`lastError: rule-deleted`, one log line per rule). A rule-backed row whose rule is CONFIRMED gone by a durable re-read (not merely absent
 from the mirror: a malformed rule row is skipped by the load) is cancelled at its next attempt
 instead of retried ([D1173](../decisions/adr-1173-a-deleted-rule-cancels-its-pending-deliveries.md)).
 

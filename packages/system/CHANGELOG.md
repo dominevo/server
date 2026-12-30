@@ -391,6 +391,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Counting the stored device history no longer holds the database for seconds after a restart
 - A file that is still being made can be named by its id before it exists: whoever may read it is told when to expect it, and is told when it will not come
 - A phone's notification no longer waits for a GIF still being made when its app can do without it; every other destination still gets one message with the GIF.
+- The id of a file still being made is filled or given up only by the owner it was reserved for, and only for the same device
 
 ### Removed
 

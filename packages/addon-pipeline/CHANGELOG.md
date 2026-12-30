@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A picture or clip cut for an event is refused when the camera has sent nothing for more than two seconds, instead of showing old footage as the moment of the event
+- A picture cut from the live stream for an event is refused when the camera has sent nothing for more than two seconds, instead of showing an old image as the moment of the event
 
 ## [0.1.51] - 2026-12-30
 
