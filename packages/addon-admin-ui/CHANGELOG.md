@@ -12,13 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- Dashboards look and behave as before; preparation for showing them natively in the phone app.
 
 ## [0.1.220] - 2026-12-30
 
 ### Changed
 
 - An image field says why an image was not saved when the time to send it had passed.
-- Dashboards look and behave as before; preparation for showing them natively in the phone app.
 
 ## [0.1.219] - 2026-12-30
 
