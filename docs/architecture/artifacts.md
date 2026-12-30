@@ -77,6 +77,9 @@ answers for it, with `?w=` and on `HEAD` too:
 | given up | `410 {"state":"gone","reason":"not-made"}`, `no-store` |
 | never reserved, malformed, or not for this caller | `404 {"reason":"unknown"}` |
 
+The `425` and the `410` carry a `Date` header, so a phone whose clock is wrong reads the
+times against the hub's.
+
 The body arrives through `importTicket` with `reservedId`, once, for the same owner record; it is
 readable by whom the reservation named, whatever the import says. `giveUp({ id })` ends the wait, and
 past `giveUpAtMs` the clock does: a reservation a restart left behind never says "making" again, and a

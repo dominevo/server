@@ -151,6 +151,7 @@ covers:
   - packages/types/src/schemas/notification-blocks.ts
   - packages/types/src/schemas/notification-blocks-text.ts
   - packages/system/src/builtins/personal-devices/push/closed-notification.ts
+  - packages/system/src/builtins/personal-devices/push/late-media.ts
   - server/backend/src/api/notify-route.ts
   - packages/addon-post-analysis/src/notification-center/alarm/alarm-zone-gate.ts
   - packages/addon-media-library/src/notifications/**
@@ -319,7 +320,36 @@ same marker. From a press to the message leaving:
 | Delivery | at once: a `device-event` that queued a row runs the drain itself (`evaluation-cycle.ts`), it does not wait for the 2 s tick |
 | Picture | the live window (doorbell only): 0.5 s of post-roll, one cut, one decode, at most 1.5 s (`NC_PRESS_STILL_WINDOW`, `DEFAULT_PRESS_STILL_TIMEOUT_MS`); on a miss the snapshot, 2.5 s a try; then the D60 retries |
 | Still wait | ends when the capture ends (`stillLanding`), at most `NC_STILL_WAIT_MS` (3 s) |
-| Footage | a rule with a GIF or a clip still waits for its post-roll and the cut |
+| Footage | a GIF or a clip needs its post-roll and the cut; who waits for it is below |
+
+**Who waits for the footage.** A phone's target says what its app does with a GIF, clip or sound that
+is still being made (`lateMedia` in the instance, written from the platform and the app version by
+`personal-devices/push/late-media.ts`):
+
+| Destination | What it gets |
+| --- | --- |
+| Android, any version (`LEAVES_WITHOUT_LATE_MEDIA`) | the message at once with the still, without the footage |
+| A platform and version in `ASKS_FOR_PENDING_MEDIA_SINCE` (empty today: no released app asks) | the message at once, with the id the GIF will have |
+| Everything else: other notifiers, an iPhone, a phone whose version is not known | one message, when the footage is ready, with the footage in it |
+
+Nobody is told twice (D686, D692). A group is sent in two rounds, first to the members that do not
+wait, then to the others; the outbox row names the members still owed, so a restart between the two
+rounds repeats nobody. A group with a member that is only sent to when others were not reached is
+never split, and waits whole. A rule that asks for a clip or a sound beside the GIF has no entry a
+phone can ask for again, so a `pending` phone waits for it.
+
+The footage is made once per row (`footage-apart.ts`), filed on the delivery when it is ready
+(`outbox.fileLate`, `delivery-index.addMedia`), and logged as
+`notification footage made apart from its message`. The app's history has it in every case.
+
+**The entry of a GIF still being made.** The id is reserved in the artifact store before the message
+leaves ([an id before its body](artifacts.md#an-id-before-its-body)). In the push it is
+`GIF_PENDING:artifact:<id>` in `att`, at the place the GIF will have; only `GIF` and `IMAGE` have the
+suffix. It is not in the sealed `media` list, which holds finished files alone. A destination that
+takes a URL is never given such an id. The id says "making" for 45 s past the expected time and never
+longer than 4 minutes from the reservation (`NC_GIF_PROMISE_MAX_MS`); the app stops asking after 5. A
+GIF that cannot be made ends its id at once (`410`). After a restart the GIF of a message already
+sent is not made again, and its id ends at that time.
 
 The live window is the broker's clip ring. It exists only while the camera has one: asking for it
 starts nothing and wakes nothing, and a camera without one answers at once and is pictured by the

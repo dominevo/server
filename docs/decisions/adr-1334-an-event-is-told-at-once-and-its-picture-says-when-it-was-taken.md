@@ -10,6 +10,9 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/evaluation-cycle.ts
   - packages/addon-post-analysis/src/notification-center/ring-still.ts
   - packages/types/src/capabilities/snapshot.cap.ts
+  - packages/addon-post-analysis/src/notification-center/footage-apart.ts
+  - packages/system/src/builtins/personal-devices/push/late-media.ts
+  - packages/system/src/builtins/artifacts/artifact-reservations.ts
 ---
 
 ## Context
@@ -39,6 +42,13 @@ taken: `snapshot.getSnapshot` says it in `capturedAt`, and a frame too old for i
 time is not known, is refused by name. A press is pictured from the camera's live window at its
 instant; then by a snapshot with its true time; then not at all, with the reason logged.
 
+Footage does not hold back a phone that can do without it. A phone's target says what its app does
+with a file still being made: leave without it (Android), or be told the id the file will have (an
+app from a version that asks for it again; none yet). The id is a stored reservation in the artifact
+store, and it always ends: with the body, given up, or by its own time. Every other destination keeps
+one message with its GIF. What a platform does is data beside the push service, never a condition in
+the dispatcher.
+
 ## Consequences
 
 - An event of a sleeping camera has no picture unless its last frame is seconds old. An honest gap
@@ -49,12 +59,18 @@ instant; then by a snapshot with its true time; then not at all, with the reason
 - D60 still holds: the retries go on after the message left, for the timeline.
 - `eventToSentMs` and `pictureAgeMs` are on every delivery line, so a slow or old one is seen without
   a reconstruction.
+- A group is sent in two rounds when its members differ; the outbox row holds who is still owed.
+- A phone that leaves without the footage shows the still; the GIF is in the app's history.
+- After a restart the late GIF of a message already sent is not made, and its id ends at its time.
 
-Rejected: sending the message first and replacing it when the picture is ready. A person is told
-once (D686, D692).
+Rejected: sending the message first and replacing it when the picture or the GIF is ready. A person
+is told once (D686, D692). Rejected too: an id kept in memory only, which a restart would turn from
+"being made" into "unknown".
 
 ## Enforcement
 
 `synthetic-track-press.spec.ts`, `sensor-transition-wiring.spec.ts` (the hand-off with a camera that
 never answers), `evaluation-cycle.spec.ts`, `dispatcher-still-landing.spec.ts` and
-`snapshot-capture-instant.spec.ts`.
+`snapshot-capture-instant.spec.ts`. For the footage: `footage-apart.spec.ts`,
+`late-media.spec.ts`, the reservation specs of the artifact store and
+`artifact-making-date.spec.ts` (the waiting answers on the hub's own route).
