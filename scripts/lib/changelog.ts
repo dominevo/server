@@ -161,14 +161,19 @@ export function releaseUnreleased(text: string, version: string, date: string): 
 
 /**
  * Copy the block of a version another copy of the changelog already released to its place here, under
- * `[Unreleased]`, whose entries keep waiting. A version that is there already is left alone.
+ * `[Unreleased]`, whose entries keep waiting. The newest block of that number in `from` is the one
+ * copied; `to` is left alone only when it already holds that very release, the same version AND date,
+ * wherever it stands, because package numbering restarted once.
  */
 export function copyRelease(from: string, to: string, version: string): string {
   const heading = `## [${version}]`
   const isHeading = (line: string): boolean => line.startsWith(heading)
   const lines = from.split('\n')
   const start = lines.findIndex(isHeading)
-  if (start === -1 || to.split('\n').some(isHeading)) return to
+  if (start === -1) return to
+  // Only the identical heading (version and date) counts as already released.
+  const headingLine = (lines[start] ?? '').trim()
+  if (to.split('\n').some((line) => line.trim() === headingLine)) return to
   const next = lines.findIndex((line, index) => index > start && /^##\s/.test(line))
   const block = lines
     .slice(start, next === -1 ? lines.length : next)

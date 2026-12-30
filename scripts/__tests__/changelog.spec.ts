@@ -2,11 +2,32 @@ import { describe, expect, it } from 'vitest'
 import {
   REBUILT_LINE,
   addEntry,
+  copyRelease,
   firstRelease,
   isStub,
   releaseUnreleased,
   unreleasedEntryCount,
 } from '../lib/changelog'
+
+/** Two blocks for one number: the newest first, an older one below it. */
+const FROM_WITH_RESTART = `# Changelog
+
+All notable changes to this package are documented in this file.
+
+## [Unreleased]
+
+## [0.1.13] - 2026-12-30
+
+### Added
+
+- New.
+
+## [0.1.13] - 2026-11-05
+
+### Added
+
+- Old.
+`
 
 const STUB = `# Changelog
 
@@ -83,6 +104,59 @@ describe('changelog text operations', () => {
     expect(text).toMatch(
       /## \[Unreleased\]\n\n## \[0\.1\.13\] - 2026-12-30\n\n### Added\n\n- New\./,
     )
+  })
+
+  it('copies the newest block when the target holds the same number with another date', () => {
+    const to = `# Changelog
+
+All notable changes to this package are documented in this file.
+
+## [Unreleased]
+
+## [0.1.13] - 2026-11-05
+
+### Added
+
+- Old.
+`
+    const out = copyRelease(FROM_WITH_RESTART, to, '0.1.13')
+    expect(out).toContain('## [0.1.13] - 2026-12-30\n\n### Added\n\n- New.')
+    expect(out.indexOf('## [0.1.13] - 2026-12-30')).toBeLessThan(
+      out.indexOf('## [0.1.13] - 2026-11-05'),
+    )
+    expect(out).toContain('- Old.')
+  })
+
+  it('does not copy a release the target already holds, wherever it stands', () => {
+    const to = `# Changelog
+
+All notable changes to this package are documented in this file.
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-31
+
+### Added
+
+- Newest.
+
+## [0.1.13] - 2026-12-30
+
+### Added
+
+- New.
+`
+    const out = copyRelease(FROM_WITH_RESTART, to, '0.1.13')
+    expect(out).toBe(to)
+    expect(out.match(/## \[0\.1\.13\]/g)?.length).toBe(1)
+  })
+
+  it('keeps the unreleased entries waiting when a release is copied in', () => {
+    const to = addEntry(FROM_WITH_RESTART.split('## [0.1.13]')[0] ?? '', 'Waiting.', 'changed')
+    const out = copyRelease(FROM_WITH_RESTART, to, '0.1.13')
+    expect(out).toContain('## [Unreleased]\n\n### Changed\n\n- Waiting.')
+    expect(unreleasedEntryCount(out)).toBe(1)
+    expect(out).toContain('## [0.1.13] - 2026-12-30')
   })
 
   it('writes a first release for a package that had no changelog', () => {
