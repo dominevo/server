@@ -103,8 +103,8 @@ jobs:
       matrix:
         shard:
           - light-b
-          - post-analysis-1
-          - post-analysis-2
+          - light-d
+          - post-analysis
           - light-c
           - light-a
           - admin-ui-1

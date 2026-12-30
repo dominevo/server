@@ -45,7 +45,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --list-shards)
-      echo "system-1 system-2 system-3 pipeline-1 pipeline-2 post-analysis-1 post-analysis-2 admin-ui-1 admin-ui-2 admin-ui-3 admin-ui-4 ui-library server-1 server-2 core light-a light-b light-c"
+      echo "system-1 system-2 system-3 pipeline-1 pipeline-2 post-analysis admin-ui-1 admin-ui-2 admin-ui-3 admin-ui-4 ui-library server-1 server-2 core light-a light-b light-c light-d"
       exit 0
       ;;
     --projects-only)
@@ -97,7 +97,7 @@ const { execFileSync } = require('node:child_process')
 // therefore SPLIT with vitest's own `--shard=i/n` (files, deterministic) into n
 // jobs, which is what brings a framework-wide push (everything affected) under
 // the budget: wall clock = job setup + the slowest slice. Every other
-// project is light and lands in one of three groups (LIGHT_WEIGHTS) —
+// project is light and lands in one of four groups (LIGHT_WEIGHTS) —
 // stable whatever the affected set is, so a project can never fall between
 // shards. `vitest` is the shard `v` ("i/n") handed to the package's own test
 // script after `--`; an unsplit shard has none.
@@ -107,8 +107,8 @@ const SHARDS = {
   'system-3': { p: ['@dominevo/server-framework'], v: '3/3' },
   'pipeline-1': { p: ['@dominevo/addon-pipeline'], v: '1/2' },
   'pipeline-2': { p: ['@dominevo/addon-pipeline'], v: '2/2' },
-  'post-analysis-1': { p: ['@dominevo/addon-post-analysis'], v: '1/2' },
-  'post-analysis-2': { p: ['@dominevo/addon-post-analysis'], v: '2/2' },
+  // One job: both halves were ~130 s of tests; the slot went to a fourth light group.
+  'post-analysis': { p: ['@dominevo/addon-post-analysis'] },
   'admin-ui-1': { p: ['@dominevo/addon-admin-ui'], v: '1/4' },
   'admin-ui-2': { p: ['@dominevo/addon-admin-ui'], v: '2/4' },
   'admin-ui-3': { p: ['@dominevo/addon-admin-ui'], v: '3/4' },
@@ -121,76 +121,81 @@ const SHARDS = {
   core: { p: ['@dominevo/types', '@dominevo/addon-pipeline-orchestrator'] },
 }
 const HEAVY_SHARDS = Object.keys(SHARDS)
-const LIGHT_SHARDS = ['light-a', 'light-b', 'light-c']
+const LIGHT_SHARDS = ['light-a', 'light-b', 'light-c', 'light-d']
 // A run is capped at 20 jobs (hosted concurrency), so the slice counts above are
 // the ones that balance the measured work over 19 test jobs: wall time of each
 // heavy package / slices, from the vitest `Duration` of two full-scope runs on
 // 2026-12-17 (50054039243, 50059211346): admin-ui 1624 s (4 slices), server-framework 1082
-// (3), post-analysis 954 (2), server 722 (2), pipeline 706 (2), ui-library 495
-// (2), types + orchestrator 320 (1), the light addons 2343 s of project time
-// over three groups. The light addons are placed by that weight table, longest
+// (3), server 722 (2), pipeline 706 (2), types + orchestrator 320 (1). The light
+// weights and the one job of post-analysis were measured again on 2026-12-30
+// (52745765483), and the light addons now fill four groups. The light addons are placed by that weight table, longest
 // first onto the least loaded group (LPT) — the same answer in every shard job,
 // because it is computed from the whole table, never from the affected set. A
 // project the table does not know still lands by hash of its NAME, so it can
 // never fall between shards. Refresh the weights when a run shows a group more
 // than ~15% over the others (seconds of vitest Duration, parallel=2 lane).
 const LIGHT_WEIGHTS = {
-  '@dominevo/addon-provider-homeassistant': 147,
-  '@dominevo/addon-provider-bosch': 125,
-  '@dominevo/addon-media-library': 125,
-  '@dominevo/addon-provider-reolink': 117,
-  '@dominevo/addon-matter-broker': 112,
-  '@dominevo/addon-provider-velux': 100,
-  '@dominevo/addon-training': 100,
-  '@dominevo/addon-model-studio': 82,
-  '@dominevo/addon-import-alexa': 77,
-  '@dominevo/addon-net-tools': 76,
-  'dominevo': 71,
-  '@dominevo/addon-export-alexa': 69,
-  '@dominevo/addon-provider-homematic': 65,
-  '@dominevo/addon-export-hap': 55,
-  '@dominevo/addon-provider-dreame': 52,
-  '@dominevo/addon-provider-unifi': 50,
+  '@dominevo/addon-media-library': 361,
+  '@dominevo/addon-provider-homeassistant': 177,
+  '@dominevo/addon-provider-reolink': 172,
+  '@dominevo/addon-ai': 119,
+  '@dominevo/addon-provider-homematic': 115,
+  'dominevo': 115,
+  '@dominevo/addon-provider-bosch': 114,
+  '@dominevo/addon-matter-broker': 106,
+  '@dominevo/addon-model-studio': 106,
+  '@dominevo/addon-export-alexa': 88,
+  '@dominevo/addon-provider-velux': 82,
+  '@dominevo/addon-import-alexa': 80,
+  '@dominevo/addon-core-apps': 79,
+  '@dominevo/addon-training': 79,
+  '@dominevo/addon-net-tools': 78,
+  '@dominevo/addon-export-hap': 73,
+  '@dominevo/addon-provider-hikvision': 66,
+  '@dominevo/addon-provider-esphome': 54,
+  '@dominevo/addon-media-transcode': 53,
+  '@dominevo/addon-provider-unraid': 52,
+  '@dominevo/addon-provider-dreame': 49,
   '@dominevo/addon-provider-enpal': 49,
-  '@dominevo/addon-provider-unraid': 38,
-  '@dominevo/addon-provider-hikvision': 37,
-  '@dominevo/addon-ai': 35,
-  '@dominevo/addon-provider-ecowitt': 35,
-  '@dominevo/addon-provider-esphome': 34,
-  '@dominevo/addon-notifiers': 33,
-  '@dominevo/addon-provider-amcrest': 33,
-  '@dominevo/addon-provider-rademacher': 32,
-  '@dominevo/addon-provider-vesync': 30,
-  '@dominevo/addon-provider-gree': 29,
-  '@dominevo/addon-osd-manager': 29,
-  '@dominevo/addon-provider-kia': 26,
-  '@dominevo/addon-provider-zigbee-z2m': 25,
-  '@dominevo/addon-provider-wyze': 24,
-  '@dominevo/addon-provider-dreo': 24,
-  '@dominevo/addon-cloudflare': 21,
-  '@dominevo/addon-benchmark': 20,
-  '@dominevo/addon-provider-petkit': 20,
-  '@dominevo/addon-export-google': 19,
-  '@dominevo/addon-auth': 19,
-  '@dominevo/addon-waste-collections': 18,
-  '@dominevo/addon-agent-ui': 18,
-  '@dominevo/mcp-develop': 16,
-  '@dominevo/addon-provider-mqtt-ha': 16,
-  '@dominevo/addon-provider-rtsp': 15,
-  '@dominevo/develop': 15,
+  '@dominevo/addon-provider-unifi': 45,
+  '@dominevo/addon-notifiers': 44,
+  '@dominevo/addon-provider-vesync': 43,
+  '@dominevo/addon-provider-gree': 38,
+  '@dominevo/addon-provider-ecowitt': 37,
+  '@dominevo/addon-benchmark': 31,
+  '@dominevo/addon-provider-zigbee-z2m': 31,
+  '@dominevo/addon-export-google': 30,
+  '@dominevo/addon-provider-petkit': 29,
+  '@dominevo/addon-provider-rademacher': 29,
+  '@dominevo/addon-provider-amcrest': 28,
+  '@dominevo/addon-provider-kia': 28,
+  '@dominevo/addon-osd-manager': 27,
+  '@dominevo/addon-provider-dreo': 27,
+  '@dominevo/addon-provider-wyze': 27,
+  '@dominevo/addon-provider-mqtt-ha': 26,
+  '@dominevo/develop': 25,
+  '@dominevo/addon-google-services': 24,
+  'sdk': 19,
+  '@dominevo/addon-cloudflare': 18,
+  '@dominevo/addon-provider-tuya': 18,
+  '@dominevo/addon-agent-ui': 17,
+  '@dominevo/addon-provider-chromecast': 17,
+  '@dominevo/addon-provider-rtsp': 17,
+  '@dominevo/addon-waste-collections': 17,
+  '@dominevo/addon-provider-onvif': 16,
+  '@dominevo/addon-auth': 14,
+  '@dominevo/addon-provider-dlna': 14,
+  '@dominevo/addon-export-onvif': 13,
   '@dominevo/addon-smtp-nodemailer': 13,
-  '@dominevo/addon-provider-tuya': 13,
-  '@dominevo/addon-mqtt-broker': 12,
-  'sdk': 12,
-  '@dominevo/addon-provider-onvif': 12,
-  '@dominevo/addon-google-services': 12,
-  '@dominevo/desktop': 11,
-  '@dominevo/addon-export-onvif': 11,
-  '@dominevo/node-root': 10,
-  '@dominevo/addon-decoder-nodeav': 7,
-  '@dominevo/addon-tailscale': 7,
-  '@dominevo/addon-static-turn': 6,
-  '@dominevo/addon-remote-storage': 2,
+  '@dominevo/addon-tailscale': 12,
+  '@dominevo/mcp-develop': 12,
+  '@dominevo/addon-mqtt-broker': 10,
+  '@dominevo/addon-decoder-nodeav': 9,
+  '@dominevo/desktop': 9,
+  '@dominevo/node-root': 9,
+  '@dominevo/addon-pirate-weather': 8,
+  '@dominevo/addon-static-turn': 8,
+  '@dominevo/addon-remote-storage': 1,
 }
 const LIGHT_PINS = {}
 {

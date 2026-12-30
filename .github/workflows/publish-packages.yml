@@ -91,6 +91,43 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Every test job restores node_modules under this key, and a cache saved on a
+      # `staging/*` ref is invisible to the next one: main has to hold it. A publish runs
+      # on main and has just installed, so it saves the copy when there is none.
+      - name: Hash what the install depends on
+        id: lock
+        run: echo "hash=$(node scripts/ci/lock-hash.mjs)" >> "$GITHUB_OUTPUT"
+
+      - name: Look for the node_modules of the test jobs
+        id: node-modules
+        uses: actions/cache/restore@v4
+        with:
+          lookup-only: true
+          path: |
+            node_modules
+            e2e/node_modules
+            packages/*/node_modules
+            server/*/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('patches/**') }}
+
+      - name: Save node_modules for the test jobs
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            node_modules
+            e2e/node_modules
+            packages/*/node_modules
+            server/*/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('patches/**') }}
+
+      - name: Drop the older Nx and npm caches
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/ci/prune-actions-caches.sh refs/heads/main
+
       # Pre-build @dominevo/nx-plugin. `nx.json` registers it as a plugin,
       # so the very first `nx` call below loads `./dist/index.js` — which
       # does not exist on a fresh checkout. (The same step is in the
