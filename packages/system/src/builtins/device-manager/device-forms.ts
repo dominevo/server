@@ -6,9 +6,10 @@
  * its own.
  *
  * A device that is folded changes form as ONE operation (planning#1462): back to a
- * container (`container-unfold.ts`), then the next fold if one was asked for. The plan is
+ * container (`container-unfold.ts`), then the next fold if one was asked for. That plan is
  * made again behind every other pass on the device, and a different one is refused with the
- * new preview. An apply that folds, or goes back, needs the stamp of the preview it confirms.
+ * new preview. An apply that folds, or goes back, needs the stamp of the preview it confirms;
+ * a plain fold compares it once, when it is asked, and not again after waiting for a pass.
  */
 import { createHash } from 'node:crypto'
 import {
