@@ -292,6 +292,7 @@ export class ViewStream implements TimelineStream, TalkStream {
         const { state } = message
         const isWaiting = state === 'waking' || state === 'converting'
         timeline.looks(isWaiting || state === 'loading')
+        if (state === 'paused') timeline.hubStands()
         if (state === 'loading') return
         this.waitingFor = isWaiting ? state : null
         if (!isWaiting) return

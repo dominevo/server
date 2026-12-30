@@ -21,6 +21,7 @@ type Refused = Extract<HubMessage, { t: 'refused' }>
 type Asked = Refused['command']
 type Position = Extract<Command, { t: 'scrubTo' }>
 type Step = Extract<Command, { t: 'step' }>
+type Pace = Extract<Command, { t: 'setRate' | 'pause' | 'resume' | 'step' }>
 type Timer = ReturnType<typeof setTimeout>
 
 export interface HubModelOptions {
@@ -33,11 +34,16 @@ export interface HubModelOptions {
   readonly openMs?: number
   /** Less than the real one is less to send. */
   readonly aheadMs?: number
+  /**
+   * A position that a speed, a `resume` or a `pause` follows before its picture is there is answered,
+   * and they after it. `false`: it is overtaken as well, and only the last one is answered.
+   */
+  readonly answersPosition?: boolean
 }
 
 interface Attempt {
   readonly asked: Asked
-  readonly cmd: number | undefined
+  cmd: number | undefined
   isDone: boolean
 }
 
@@ -341,7 +347,7 @@ class StreamModel {
 
   // ── The speed, and one picture at a time ──────────────────────────────────
 
-  private paces(message: Extract<Command, { t: 'setRate' | 'pause' | 'resume' | 'step' }>): void {
+  private paces(message: Pace): void {
     if (message.t === 'step') return this.step(message)
     if (message.t === 'setRate') this.speed = message.rate
     else this.isPaused = message.t === 'pause'
@@ -349,7 +355,23 @@ class StreamModel {
     if (message.t === 'resume' && this.isStopped) {
       return this.play('resume', this.positionMs, message.cmd)
     }
+    if (this.targetRate !== this.rateNow) this.overtakes(message)
     this.appliesRate()
+  }
+
+  /** The command whose picture is not there yet gets no answer any more: only the last one does. */
+  private overtakes({ t, cmd }: Exclude<Pace, Step>): void {
+    const { attempt } = this
+    if (this.isStopped || this.drag !== null || attempt === null || attempt.isDone) return
+    if (attempt.asked === 'setRate' || attempt.asked === 'resume') {
+      // It would only have gone on from where it is.
+      this.stopsTimers()
+      attempt.isDone = true
+    } else if (!this.hub.answersPosition) {
+      attempt.cmd = t === 'pause' ? undefined : cmd
+      // The run of the position is at the new speed already.
+      if (t !== 'pause') this.rateNow = this.targetRate
+    }
   }
 
   private get targetRate(): number {
@@ -489,11 +511,14 @@ export class HubModel {
   readonly openMs: number
   readonly readMs: number
   readonly aheadMs: number
+  readonly answersPosition: boolean
   readonly fromMs: number
   private readonly toMs: number
   private readonly streams = new Map<number, StreamModel>()
 
-  constructor({ from, to, openMs = 200, readMs = 30, aheadMs = AHEAD_MS }: HubModelOptions) {
+  constructor({ from, to, answersPosition = true, ...times }: HubModelOptions) {
+    const { openMs = 200, readMs = 30, aheadMs = AHEAD_MS } = times
+    this.answersPosition = answersPosition
     ;[this.fromMs, this.toMs] = [from, to]
     ;[this.openMs, this.readMs, this.aheadMs] = [openMs, readMs, aheadMs]
   }

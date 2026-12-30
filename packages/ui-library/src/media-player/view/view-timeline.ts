@@ -355,14 +355,13 @@ export class ViewTimeline implements TimelineCommands {
       this.leftLive()
       return null
     }
-    const isByItself = cmd === undefined && this.awaited?.cmd !== null
-    return isByItself ? 'after' : 'now'
+    return this.questions.isAskedFor(cmd) ? 'now' : 'after'
   }
 
   /** @param part what its pictures belong to from here on. */
   begins(stream: TimelineStream, { source, cmd, rate }: Said<'run'>, part: PicturePart): void {
     if (stream !== this.stream) return
-    const isAnswer = cmd !== undefined || this.awaited?.cmd === null
+    const isAnswer = this.questions.isAskedFor(cmd)
     this.run = { part, cmd, isAnswer, hasBegun: false, source: this.hubShows }
     this.isMissingRun = false
     if (source === 'live') {
@@ -404,6 +403,11 @@ export class ViewTimeline implements TimelineCommands {
   looks(isLooking: boolean): void {
     this.isHubLooking = isLooking
     if (this.wants === 'live' && isLooking) this.isLookingForLive = true
+  }
+
+  /** It says so once, and after a `pause` that is all it says. */
+  hubStands(): void {
+    this.questions.hubStands()
   }
 
   gap({ atMs, nextAtMs, cmd }: Said<'gap'>): void {
@@ -618,7 +622,10 @@ export class ViewTimeline implements TimelineCommands {
 
   private send(command: StreamCommand): void {
     if (this.stream?.isOpened !== true) return
-    if (command.t === 'pause' || command.t === 'resume') this.pace.told(command.t)
+    if (command.t === 'pause' || command.t === 'resume') {
+      this.pace.told(command.t)
+      this.questions.tells(command.t)
+    }
     this.stream.send(command)
   }
 

@@ -8,6 +8,8 @@ export class HubQuestions {
   private floor = 0
   /** That command has no answer yet: what comes without a number is of before. */
   private isFloorOpen = false
+  /** Whether a `pause` came after that command, and was done. */
+  private overtaker: 'none' | 'pause-sent' | 'pause-done' = 'none'
 
   next(): number {
     this.lastCmd += 1
@@ -18,6 +20,7 @@ export class HubQuestions {
   overtakes(): number {
     this.floor = this.next()
     this.isFloorOpen = true
+    this.overtaker = 'none'
     return this.floor
   }
 
@@ -42,6 +45,21 @@ export class HubQuestions {
   isNew(awaited: Awaited | null): void {
     this.isFloorOpen = false
     this.awaited = awaited
+    this.overtaker = 'none'
+  }
+
+  /** A `pause` before the picture overtakes the question: the hub may answer it by its `state` alone. */
+  tells(t: 'pause' | 'resume'): void {
+    this.overtaker = t === 'pause' ? 'pause-sent' : 'none'
+  }
+
+  hubStands(): void {
+    if (this.overtaker === 'pause-sent') this.overtaker = 'pause-done'
+  }
+
+  /** What comes without a number is of the question that a `pause` overtook. */
+  private get isOvertaken(): boolean {
+    return this.isFloorOpen && this.overtaker === 'pause-done'
   }
 
   /** The newest one waits for its answer, and nothing the hub sends is of it yet. */
@@ -50,7 +68,12 @@ export class HubQuestions {
   }
 
   isOld(cmd: number | undefined): boolean {
-    return cmd === undefined ? this.isFloorOpen : cmd < this.floor
+    return cmd === undefined ? this.isFloorOpen && !this.isOvertaken : cmd < this.floor
+  }
+
+  /** Whether a run with this number was asked for, and not begun by the hub alone. */
+  isAskedFor(cmd: number | undefined): boolean {
+    return cmd !== undefined || this.awaited?.cmd === null || this.isOvertaken
   }
 
   /**
@@ -58,11 +81,15 @@ export class HubQuestions {
    * `resume` or a `setRate` that it heard before a position only after the picture there.
    */
   isAnswered(cmd: number | undefined): void {
-    if (cmd === undefined) return
+    if (cmd === undefined && !this.isOvertaken) return
     this.isFloorOpen = false
     this.floor = 0
     const { awaited } = this
-    if (awaited !== null && awaited.isAnswered !== true && cmd >= (awaited.cmd ?? 0)) {
+    if (
+      awaited !== null &&
+      awaited.isAnswered !== true &&
+      (cmd ?? Infinity) >= (awaited.cmd ?? 0)
+    ) {
       this.awaited = { ...awaited, isAnswered: true }
     }
   }
