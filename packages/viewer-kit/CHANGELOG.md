@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Apps can draw their own controls: a value dragged on a tile or a tall slider (useKitValueDrag), the climate dial, a filled trend line, vector drawing with react-native-svg (host API 37).
+- Apps can follow their devices and their commands: told when a device changed (useKitDeviceChanges), whether the hub is there and since when (useKitHubConnection), and a command that is cancelled or times out says whether it was sent, refused or unknown (host API 37).
 
 ## [0.1.24] - 2026-12-29
 
