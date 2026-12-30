@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.193] - 2026-12-30
+
 ### Added
 
 - A doorbell call can give a rung phone a live-view pass, and a phone can choose the live protocol its notification views use.
