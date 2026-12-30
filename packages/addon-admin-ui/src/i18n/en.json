@@ -13119,7 +13119,8 @@
         "noImage": "The group has no image.",
         "notThisGroups": "That image belongs to another group.",
         "derivedNotOriginal": "That is already a cropped image. Add the original again.",
-        "failed": "The image could not be saved."
+        "failed": "The image could not be saved.",
+        "reservationClosed": "The file arrived too late and was not kept."
       },
       "unsupported": "This image field is not supported here."
     },

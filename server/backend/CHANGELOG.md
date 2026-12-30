@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A change of form that stops half way, because an addon could not write, is finished by itself
 - The role you gave a part goes with it when the device becomes that part, and leaves again when you change the form
 - A refused change of form lists each reason once
+### Changed
+
+- A notification file can be announced before it is ready, and the hub answers when it is expected.
 
 ## [0.1.259] - 2026-12-30
 

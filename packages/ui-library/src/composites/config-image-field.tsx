@@ -149,6 +149,10 @@ const REFUSAL_TEXT: Readonly<Record<ImageRefusal, { readonly key: string; readon
       key: 'uiLibrary.imageField.refusal.mediaUnavailable',
       en: 'The media is no longer available.',
     },
+    'reservation-closed': {
+      key: 'uiLibrary.imageField.refusal.reservationClosed',
+      en: 'The file arrived too late and was not kept.',
+    },
     'user-required': {
       key: 'uiLibrary.imageField.refusal.userRequired',
       en: 'Sign in with a user account to add an image.',

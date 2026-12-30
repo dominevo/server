@@ -21,6 +21,7 @@ import { makeWorld, recordingLogger, type World } from './support.js'
 
 const owner: ArtifactOwner = { addonId: 'nc', kind: 'nc-media', recordId: 'ncm_1' }
 const CAMERA = 12
+const caller = { userId: 'root', isAdmin: true }
 const servers: Server[] = []
 afterEach(async () => {
   await Promise.all(
@@ -206,7 +207,7 @@ describe('a reserved id on the byte route', () => {
     const fx = await start()
     const id = await reserve(fx)
     await fill(fx, id)
-    await fx.provider.setOwned({ owner, ids: [] })
+    await fx.provider.setOwned({ owner, ids: [], caller })
     expect((await fetch(`${fx.base}/${id}`, { headers: who('alice') })).status).toBe(404)
   })
 })
@@ -262,7 +263,7 @@ describe('reserving', () => {
   it('never mints a link for an id that has no body', async () => {
     const fx = await start()
     const id = await reserve(fx)
-    expect(await fx.provider.mintLink({ id })).toEqual({ ok: false, reason: 'unknown' })
+    expect(await fx.provider.mintLink({ id, caller })).toEqual({ ok: false, reason: 'unknown' })
     expect(await fx.provider.openRead({ id })).toEqual({ ok: false, reason: 'unknown' })
   })
 

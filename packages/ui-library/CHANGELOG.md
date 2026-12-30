@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The live player can give its sound to a recording of the picture, also while it is muted, and says beforehand whether the camera has any
 - Clips in the live player: what a clip cannot do is known before it is tried, the speed shown is the real one, and a clip whose camera is busy stands still and goes on with the next press instead of getting stuck
 - Live player: a clip can be sent back as far as the hub still has it, and a recording with sound says when the browser wants a touch to go on
+### Changed
+
+- A picture that arrives after the time kept for it is refused with a clear message.
 
 ## [0.1.141] - 2026-12-30
 

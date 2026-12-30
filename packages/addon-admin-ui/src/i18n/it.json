@@ -13141,7 +13141,8 @@
         "noImage": "Il gruppo non ha un'immagine.",
         "notThisGroups": "Quell'immagine appartiene a un altro gruppo.",
         "derivedNotOriginal": "È già un'immagine ritagliata. Aggiungi di nuovo l'originale.",
-        "failed": "Impossibile salvare l'immagine."
+        "failed": "Impossibile salvare l'immagine.",
+        "reservationClosed": "Il file è arrivato troppo tardi e non è stato conservato."
       },
       "unsupported": "Questo campo immagine non è supportato qui."
     },
