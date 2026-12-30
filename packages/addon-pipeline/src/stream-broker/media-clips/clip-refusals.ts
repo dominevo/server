@@ -6,10 +6,28 @@ const REASONS: ReadonlyMap<string, OpenRefusal['reason']> = new Map([
   // A clip that is not there, and one of another camera, are the same answer.
   ['catalog-miss', 'not-found'],
   ['no-file-for-window', 'not-found'],
+  ['provider-not-bound', 'not-found'],
   ['sleeping', 'battery-asleep'],
   ['wake-timeout', 'battery-unavailable'],
   ['wake-expired', 'battery-unavailable'],
 ])
+
+/**
+ * What the ways to a provider say when the named one does not serve this camera: they have no code for
+ * it. Pinned to their sources by `clip-refusals.spec.ts`.
+ */
+export const NOT_BOUND_WORDS = [
+  'is not bound to provider "',
+  'no service answers provider "',
+  "native-provider: no provider for '",
+  '" not registered for device ',
+] as const
+
+/** The word for a refusal, where the call itself gave none. */
+export const wordOf = ({ code, detail }: { readonly code: string; readonly detail: string }) =>
+  code === 'fetch-failed' && NOT_BOUND_WORDS.some((words) => detail.includes(words))
+    ? 'provider-not-bound'
+    : code
 
 /** What the page is told for the provider's own word. Nothing else plays it, so there is no fallback. */
 export const refusalOf = (code: string): OpenRefusal => ({

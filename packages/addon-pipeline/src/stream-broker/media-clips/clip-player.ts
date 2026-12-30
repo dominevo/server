@@ -11,20 +11,23 @@ import { ClipSourceError, createClipFileSource } from '../recorded/clip-file-sou
 import { dialAnswerFromError } from '../recorded/clip-stream-dial-answer.js'
 import type { ClipStreamOpener } from '../recorded/clip-stream-feeder.js'
 import { clampPlaybackRate } from '../recorded/control-protocol.js'
-import { refusalOf } from './clip-refusals.js'
+import type { ClipPlace } from './clip-places.js'
+import { refusalOf, wordOf } from './clip-refusals.js'
 import type { ClipWay, ClipWayDeps } from './clip-way.js'
 import { FiledClip } from './filed-clip.js'
-import { CLIP_ID_LOGGED } from './limits.js'
+import { loggedId, withLoggedId } from './logged-id.js'
 import { StreamedClip } from './streamed-clip.js'
 
 export interface OneClipDeps extends Omit<ClipWayDeps, 'input' | 'profile'> {
   readonly access: ClipAccess
   readonly open: ClipStreamOpener
+  readonly place: Pick<ClipPlace, 'holdsFile' | 'fileIsHere'>
   /** Nothing of the clip is held any more, and nobody works for it. */
   readonly onFree: () => void
 }
 
 const AWAKE = 'authorised'
+const BUSY: OpenRefusal = { reason: 'busy', fallback: false }
 
 /** What can wait until it is known how the clip is played. */
 const canWait = (command: RecordedCommand): boolean => {
@@ -159,7 +162,7 @@ export class OneClip implements ClipPlayer {
     const dialed = await access.dial({ ...handle, audio: 'opus' })
     if (this.closed) return null
     if (dialed.kind === 'refused') {
-      this.refuse(refusalOf(dialed.code), dialed.detail === '' ? dialed.code : dialed.detail)
+      this.refuse(refusalOf(wordOf(dialed)), dialed.detail === '' ? dialed.code : dialed.detail)
       return null
     }
     if (dialed.kind === 'dialed') {
@@ -177,6 +180,11 @@ export class OneClip implements ClipPlayer {
     shared: ClipWayDeps,
   ): Promise<ClipWay | null> {
     const { deviceId, stream } = this.input
+    const { place } = this.deps
+    if (!place.holdsFile()) {
+      this.refuse(BUSY, 'the clips that are open hold too much')
+      return null
+    }
     /** The provider's own word, which the file source does not hand on. */
     let code = 'fetch-failed'
     const source = createClipFileSource({
@@ -186,20 +194,20 @@ export class OneClip implements ClipPlayer {
           return await this.deps.access.readBytes(args)
         } catch (err) {
           const answer = dialAnswerFromError(err)
-          if (answer.kind === 'refused') code = answer.code
+          if (answer.kind === 'refused') code = wordOf(answer)
           throw err
         }
       },
       onLog: (message, data) =>
         this.deps.readerLog.warn(message, {
           tags: { deviceId },
-          meta: { stream, ...data, clipId: this.loggedId },
+          meta: { stream, ...withLoggedId(this.input.clip.clipId, data) },
         }),
     })
     try {
       const durationMs = await source.durationMs()
-      const place = { deviceId, profile: 'low', startMs: 0 }
-      const bytes = await source.readBytes(place)
+      const bytes = await source.readBytes({ deviceId, profile: 'low', startMs: 0 })
+      place.fileIsHere(bytes.byteLength)
       if (this.closed) return null
       return new FiledClip({ ...shared, source, bytes, durationMs })
     } catch (err) {
@@ -216,7 +224,7 @@ export class OneClip implements ClipPlayer {
     const { deviceId, events } = this.input
     this.input.logger.info('media stream: a clip is refused', {
       tags: { deviceId },
-      meta: { ...this.facts(), ...refusal, detail },
+      meta: withLoggedId(this.input.clip.clipId, { ...this.facts(), ...refusal, detail }),
     })
     // On the way to live pictures it is their answer that counts.
     if (!this.isStopped) events.refused('open', refusal)
@@ -229,15 +237,11 @@ export class OneClip implements ClipPlayer {
     })
   }
 
-  private get loggedId(): string {
-    return this.input.clip.clipId.slice(0, CLIP_ID_LOGGED)
-  }
-
   /** Never the address of the clip. */
   private facts(): Readonly<Record<string, unknown>> {
     const { stream, clip } = this.input
     return {
-      ...{ stream, clipId: this.loggedId, provider: clip.provider, profile: this.profile },
+      ...{ stream, clipId: loggedId(clip.clipId), provider: clip.provider, profile: this.profile },
       waitedMs: Math.round(performance.now() - this.askedAt),
     }
   }

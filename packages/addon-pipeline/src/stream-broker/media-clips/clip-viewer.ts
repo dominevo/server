@@ -43,12 +43,13 @@ export class ConnectionClips implements ClipViewer {
     const { places, person, connectionId, access, logger, ffmpegPath } = this.deps
     const { spawn = spawnEncoderChild } = this.deps
     const { open, readerLog } = this
-    const free = places.take({ person, connection: connectionId })
-    if (free === null) return null
+    const place = places.take({ person, connection: connectionId })
+    if (place === null) return null
     const clip = new OneClip(input, {
       ...{ access, open, readerLog, connectionId, sound: { logger, spawn, ffmpegPath } },
+      place,
       onFree: () => {
-        free()
+        place.free()
         this.playing.delete(clip)
       },
     })

@@ -400,6 +400,39 @@ describe('createClipStreamFeeder', () => {
     h.feeder.dispose()
   })
 
+  it('a socket that it paused itself is not silent: the wait starts when it goes on', async () => {
+    const h = harness({ maxBufferedBytes: 1_000, stallTimeoutMs: 2_000 })
+    h.feeder.setRate(0)
+    const seek = h.feeder.seek(0)
+    await settle()
+    h.deliver(0, FIXTURE.length - 500)
+    await seek
+    expect(h.connection.pause).toHaveBeenCalledTimes(1)
+    // What was on its way still arrives.
+    h.deliver(FIXTURE.length - 500, FIXTURE.length)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(h.log('clip-stream:cut')).toEqual([])
+    h.feeder.setRate(1)
+    await vi.advanceTimersByTimeAsync(1_900)
+    expect(h.connection.resume).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(2_100)
+    expect(h.log('clip-stream:cut')[0]?.data).toMatchObject({ reason: 'stream-stalled' })
+    h.feeder.dispose()
+  })
+
+  it('a stream that is all here is not silent when its socket goes on', async () => {
+    const h = harness({ maxBufferedBytes: 1_000, stallTimeoutMs: 100 })
+    const seek = h.feeder.seek(0)
+    await settle()
+    h.deliver(0, FIXTURE.length)
+    h.end()
+    await seek
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(h.connection.resume).toHaveBeenCalled()
+    expect(h.log('clip-stream:cut')).toEqual([])
+    expect(h.stateNames().at(-1)).toBe('ended')
+  })
+
   it('refuses step-backward and scrub by name; steps forward one frame while paused', async () => {
     const h = harness()
     h.feeder.setRate(0)

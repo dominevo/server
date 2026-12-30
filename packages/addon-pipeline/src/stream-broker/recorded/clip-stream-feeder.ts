@@ -1086,8 +1086,10 @@ class ClipStreamFeeder implements ClipStreamPlayback {
     this.emitState('error', `cut:${reason}`, this.seekToken)
   }
 
+  /** A provider that this feeder paused, and one that is done, are not silent. */
   private armStall(): void {
     this.clearStall()
+    if (this.socketPaused || this.streamEnded) return
     this.stallTimer = setTimeout(
       () => this.cut('stream-stalled', `no bytes for ${this.stallTimeoutMs} ms`),
       this.stallTimeoutMs,
@@ -1107,6 +1109,7 @@ class ClipStreamFeeder implements ClipStreamPlayback {
     const held = this.queuedBytes + this.audioQueuedBytes + this.demuxer.pendingBytes + kept
     if (!this.socketPaused && held > this.maxBufferedBytes) {
       this.socketPaused = true
+      this.clearStall()
       this.connection?.pause()
       this.log('clip-stream:backpressure-paused', {
         heldBytes: held,
@@ -1114,6 +1117,7 @@ class ClipStreamFeeder implements ClipStreamPlayback {
       })
     } else if (this.socketPaused && held < this.maxBufferedBytes / 2) {
       this.socketPaused = false
+      this.armStall()
       this.connection?.resume()
       this.log('clip-stream:backpressure-resumed', { heldBytes: held })
     }
@@ -1212,6 +1216,7 @@ class ClipStreamFeeder implements ClipStreamPlayback {
       const frame = this.audioQueue[drop]
       if (frame === undefined || frame.ptsMs + frame.durationMs >= headMs) break
       this.audioQueuedBytes -= frame.data.byteLength
+      this.kept?.sound(frame)
       drop += 1
     }
     if (drop === 0) return

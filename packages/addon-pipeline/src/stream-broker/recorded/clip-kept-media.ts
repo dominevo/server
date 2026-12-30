@@ -36,7 +36,9 @@ export class ClipKeptMedia {
     if (start > 0) this.forgetBefore(start)
   }
 
+  /** Handed over, or passed by a jump. */
   sound(frame: ClipAudioFrame): void {
+    if (frame.ptsMs < (this.startsAtMs ?? frame.ptsMs)) return
     this.frames = [...this.frames, frame]
     this.held += frame.data.byteLength
   }

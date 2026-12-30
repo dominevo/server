@@ -260,6 +260,37 @@ describe('a clip that does not open', () => {
     expect(rig.places.size).toBe(0)
   })
 
+  it.each([
+    'Capability "videoclips": device 101 is not bound to provider "x". Bound providers: y.',
+    'Capability "videoclips.dialClipStream": no service answers provider "x". Candidates: y, z.',
+    "native-provider: no provider for 'videoclips' on device '101'",
+    'Capability "videoclips" not registered for device 101',
+  ])('a provider that this camera does not have is not-found: %s', async (detail) => {
+    const rig = new ClipRig()
+    rig.provider.answer = { kind: 'refused', code: 'fetch-failed', detail }
+    rig.openClip()
+    await rig.run(100)
+    expect(rig.said('refused')).toMatchObject([{ reason: 'not-found', fallback: false }])
+  })
+
+  it('a long clip id is cut on every line, also where the provider repeats it', async () => {
+    const clipId = 'k'.repeat(400)
+    const start = { kind: 'clip', clipId, provider: PROVIDER, offsetMs: 0 } as const
+    const plays = new ClipRig()
+    plays.openClip({ start })
+    await plays.run(300)
+    const fails = new ClipRig()
+    fails.provider.answer = { kind: 'refused', code: 'catalog-miss', detail: `no ${clipId} here` }
+    fails.openClip({ start })
+    await fails.run(100)
+    for (const { logger } of [plays, fails]) {
+      const lines = [logger.info, logger.warn].map((level) => vi.mocked(level).mock.calls)
+      const written = JSON.stringify(lines)
+      expect(written).toContain('k'.repeat(128))
+      expect(written).not.toContain('k'.repeat(129))
+    }
+  })
+
   it('outside the reach is the same not-found, and nobody is asked', async () => {
     const enter = vi.fn<StreamGate['enter']>(() => ({
       ok: false,

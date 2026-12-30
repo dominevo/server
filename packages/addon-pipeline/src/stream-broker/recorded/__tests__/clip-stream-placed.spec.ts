@@ -221,3 +221,26 @@ describe('a clip stream for a host that places pictures', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 })
+
+describe('sound that a jump passes', () => {
+  it('after a new speed is still there for a short jump back', async () => {
+    const { feeder, sounds, arrives, ends } = host(WITH_SOUND)
+    void feeder.seek(0)
+    await run(0)
+    arrives()
+    ends()
+    await run(2_500)
+    feeder.setRate(0)
+    feeder.setRate(1)
+    await run(0)
+    const from = feeder.reachesBackToMs() ?? Number.NaN
+    expect(from).toBeLessThan(2_300)
+    const before = sounds.length
+    void feeder.seek(from)
+    await run(500)
+    const heard = sounds.slice(before).map(({ epochMs }) => epochMs)
+    expect(heard[0]).toBeLessThan(from + 50)
+    expect(heard.length).toBeGreaterThan(15)
+    feeder.dispose()
+  })
+})

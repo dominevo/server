@@ -19,6 +19,7 @@ import type { FeederStateTransition, PlacedUnit } from '../recorded/recorded-fee
 import { refusalOf, silenceOf } from './clip-refusals.js'
 import { type ClipWay, type ClipWayDeps, isProfile } from './clip-way.js'
 import { CLIP_STEPS_MAX } from './limits.js'
+import { withLoggedId } from './logged-id.js'
 
 export type DialedClip = Extract<ClipStreamDialAnswer, { kind: 'dialed' }>
 
@@ -100,7 +101,10 @@ export class StreamedClip implements ClipWay {
       onPosition: () => {},
       onAudio: (report) => this.heard(report),
       onLog: (message, data) =>
-        readerLog.info(message, { tags: { deviceId }, meta: { connectionId, stream, ...data } }),
+        readerLog.info(message, {
+          tags: { deviceId },
+          meta: { connectionId, stream, ...withLoggedId(clip.clipId, data) },
+        }),
       now: () => performance.now(),
     })
   }

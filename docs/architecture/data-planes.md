@@ -645,7 +645,7 @@ runs the same actions on both hosts.
   has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A `pause` of what
   has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A `pause` of what
   stands still and a `resume` of what runs change nothing. A command that is refused and not
-  overtaken gets its `refused`, and the stream goes on; a `scrubTo` that cannot be read gets one per drag, and none once a picture was shown.
+  overtaken gets its `refused`, and the stream goes on; `command-unsupported` and `bad-request` change nothing at all (no `state`, and an `open` or a position on its way is still answered); a `scrubTo` that cannot be read gets one per drag, and none once a picture was shown.
   A `state` is told only when it changes, but a `goLive` with a `cmd` while live pictures are shown is answered
   each time with the `state` that is true now, which repeats the `cmd`; there is no new `run`, and the pictures go on. The numbers may come out of order: a
   `resume` or a `setRate` that waited for the picture of a `seek` brings its `run` after it, with its own number, so also after a `seek` with a
@@ -696,7 +696,7 @@ What a command does depends on where the clip comes from, and what it cannot do 
 | Command | A clip that is streamed (cameras) | A clip that is one file (home hub) |
 | --- | --- | --- |
 | `pause`, `resume`, `setRate` | yes; a `resume` and a new speed are a new `run` | yes |
-| `seek`, `scrubCommit` | forward anywhere; back about 3 s behind the newest picture sent | anywhere |
+| `seek`, `scrubCommit` | forward anywhere; back as far as is kept: about 3 s behind the newest picture sent, and after a jump, a new speed or a `resume` to the keyframe before it | anywhere |
 | `step` | forward | both ways |
 | `scrubStart`, `scrubTo` | refused | yes, as in a recording |
 | `setAudio` | yes | yes |
@@ -708,15 +708,18 @@ What a command does depends on where the clip comes from, and what it cannot do 
   before the position, with `burst` up to it. A speed over what the camera delivers stands still now and then.
 - After `goLive` the clip is gone: a `seek` is then one in the recordings, and refused on a hub without them.
 - While the clip is not open yet, `seek`, `pause`, `resume`, `setRate` and `setAudio` are kept and done then; the others are refused.
-- **Refused at the `open`**, always with `fallback: false`: `not-found` (no such clip, a clip of another camera, or a camera this person may not
+- **Refused at the `open`**, always with `fallback: false`: `not-found` (no such clip, a clip of another camera, a provider this camera does not have, or a camera this person may not
   see the clips of: the same answer), `battery-asleep` and `battery-unavailable` (it did not wake), `codec-unsupported` and
   `codec-unasked` with the `codec` (before a byte of picture is sent; ask the device, and open again), `busy`, `source-unavailable`. A provider knows the
   clips it has listed: list the day before a clip of it is opened from a link.
 - **Sound** is AAC, as everywhere here, at normal speed only. `clipInfo.audio` says whether there is any, before somebody asks. It is
   one encoder of this stream, which runs only while the clip plays and somebody listens; the AAC of a file leaves as it is.
-- **What it costs** (`media-clips/limits.ts`): 2 clips open per connection, 4 per person, 8 per hub, then `busy`. At most 64 MB wait for
-  one clip; over that the provider's socket is paused, and goes on at half. A provider that is paused for longer than it
-  allows cuts the stream, which is `ended source-lost`: a long clip that stands still for minutes can end that way.
+- **What it costs** (`media-clips/limits.ts`): 2 clips open per connection, 4 per person, 8 per hub, then `busy`. A streamed clip
+  holds at most 64 MB; over that the provider's socket is paused, and goes on at half. A clip that is one file (64 MB at most) holds the file
+  and the parts it was taken into, so twice its size, and is counted with 128 MB until it is read. All clips of the hub hold at most 512 MB
+  together: a file over that is `busy`. While a file arrives its transport form comes on top for a moment.
+  The hub does not take a socket that it paused itself for a silent one. The provider may still end it after a wait of its own, which is
+  `ended source-lost`: a long clip that stands still can end that way.
 - **The right to the clips** is asked with the `open` and for every command. Withdrawn, the stream ends. Every end frees the
   dial, the file, the encoder and the place, also while the provider has not answered yet.
 - Log: `media stream shows a clip` and `media stream: a clip is refused`, once per stream, with the provider, the clip id

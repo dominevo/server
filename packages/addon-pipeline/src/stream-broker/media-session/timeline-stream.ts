@@ -121,6 +121,11 @@ const STORED_COMMANDS = {
 const isStoredCommand = (command: StreamCommand): command is RecordedCommand =>
   Object.hasOwn(STORED_COMMANDS, command.t)
 
+/** The timeline does not do that command, or not now: what it does goes on as it was. */
+const CHANGED_NOTHING: ReadonlySet<OpenRefusal['reason']> = new Set([
+  'command-unsupported',
+  'bad-request',
+])
 const NO_ANSWER = { reason: 'source-unavailable', fallback: false } as const
 
 /**
@@ -506,9 +511,10 @@ export class TimelineStream implements MediaStream {
 
   private refused(command: RecordedAsk, refusal: OpenRefusal, cmd: number | undefined): void {
     if (this.closed) return
-    if (!this.isOpened) return this.context.refuseOpen(refusal, null)
+    const didNothing = CHANGED_NOTHING.has(refusal.reason)
+    if (!this.isOpened && !didNothing) return this.context.refuseOpen(refusal, null)
     this.say({ t: 'refused', stream: this.stream, command, ...refusal, ...numbered(cmd) })
-    if (command === 'setProfile') return
+    if (didNothing || command === 'setProfile') return
     if (this.live === null) return this.tellState('paused')
     // The live picture never stopped.
     this.wantsRecorded = false
