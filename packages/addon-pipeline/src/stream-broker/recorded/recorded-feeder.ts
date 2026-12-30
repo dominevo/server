@@ -3748,6 +3748,9 @@ export class RecordedFeeder {
       // well within that window, so the next batch is ready the instant the
       // current finishes — no segment-boundary stall (jitter buffer never drains).
       const prefetch = this.prepareNext(prepared.startMs + prepared.durMs, gen)
+      // It may fail while the current segment is paced, long before anybody waits for it: the
+      // failure is handled at `await prefetch`, or belongs to a loop that was left.
+      prefetch.catch(() => {})
 
       // Pace this segment's access units at their REAL frame cadence: drip each
       // one at its PTS time relative to the segment start, instead of dumping the
@@ -3762,9 +3765,6 @@ export class RecordedFeeder {
       // (mirrors the old post-wait advance); if the pacing aborted on a
       // seek/dispose/rate-change we leave the loop without advancing.
       if (aborted) {
-        // Drain the prefetch so its in-flight read/demux can't leak as an
-        // unhandled rejection after we abandon this loop generation.
-        void prefetch.catch(() => {})
         this.emitPlayCensus('stop')
         return
       }

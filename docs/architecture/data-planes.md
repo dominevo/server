@@ -643,11 +643,13 @@ runs the same actions on both hosts.
 - **Answers.** A `seek` or a `scrubTo` that is overtaken gets none. A command may carry a number of the page, `cmd`: the `run`,
   `gap`, `ended` or `refused` that answers it repeats it. A `run` that nobody asked for (a better quality, a restart of the camera)
   has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A `pause` of what
+  has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A `pause` of what
   stands still and a `resume` of what runs change nothing. A command that is refused and not
   overtaken gets its `refused`, and the stream goes on; a `scrubTo` that cannot be read gets one per drag, and none once a picture was shown.
   A `state` is told only when it changes, but a `goLive` with a `cmd` while live pictures are shown is answered
   each time with the `state` that is true now, which repeats the `cmd`; there is no new `run`, and the pictures go on. The numbers may come out of order: a
-  `resume` or a `setRate` that waited for the picture of a later `seek` brings its `run` after it, and when that fails it is refused as `setRate`.
+  `resume` or a `setRate` that waited for the picture of a `seek` brings its `run` after it, with its own number, so also after a `seek` with a
+  higher one, and never before; `refused` names the command that was sent. The last command wins: a `resume` drops the steps that still wait.
   On the way back to live `setProfile` is refused with `command-unsupported`. No footage within two minutes: `gap`, with where it goes on. At the end, after its last picture, `ended recording-end`; the stream
   stays, and `seek` or `goLive` go on with it until the page sends `close`.
 - **A drag** shows one picture per position, with the flag `still`, from `low`; the newest position wins, one in 33 ms goes to the reader,

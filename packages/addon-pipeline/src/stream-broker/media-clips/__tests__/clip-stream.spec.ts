@@ -111,6 +111,49 @@ describe.each(['web-socket', 'data-channel'] as const)('a clip on a %s', (carrie
     ])
   })
 
+  it('the last command wins while a position is on its way, with its own number', async () => {
+    const rig = new ClipRig(carrier)
+    rig.provider.arrivesWhole = false
+    rig.openClip()
+    await rig.run(20)
+    const half = Math.round(PICTURES.length / 2)
+    rig.provider.arrives(0, half)
+    await rig.run(200)
+    rig.ask({ t: 'seek', ...STREAM, atMs: 1_200, cmd: 6 })
+    rig.ask({ t: 'seek', ...STREAM, atMs: 1_100, cmd: 8 })
+    rig.ask({ t: 'step', ...STREAM, dir: 1 })
+    rig.ask({ t: 'resume', ...STREAM, cmd: 9 })
+    await rig.run(20)
+    rig.provider.arrives(half)
+    await rig.run(500)
+    expect(rig.runs().slice(1)).toMatchObject([
+      { cmd: 8, atMs: 1_000 },
+      { cmd: 9, rate: 1 },
+    ])
+    expect(rig.newest()).toBeGreaterThan(1_400)
+  })
+
+  it('a speed that waits for a position keeps its number when another position overtakes', async () => {
+    const rig = new ClipRig(carrier)
+    rig.provider.arrivesWhole = false
+    rig.openClip()
+    await rig.run(20)
+    const half = Math.round(PICTURES.length / 2)
+    rig.provider.arrives(0, half)
+    await rig.run(200)
+    rig.ask({ t: 'seek', ...STREAM, atMs: 1_200, cmd: 6 })
+    rig.ask({ t: 'setRate', ...STREAM, rate: 2, cmd: 7 })
+    rig.ask({ t: 'seek', ...STREAM, atMs: 1_100, cmd: 8 })
+    await rig.run(20)
+    rig.provider.arrives(half)
+    await rig.run(100)
+    expect(rig.runs().map(({ cmd, rate }) => [cmd, rate])).toEqual([
+      [undefined, 1],
+      [8, 1],
+      [7, 2],
+    ])
+  })
+
   it('goes forward to a position, and back as far as it was kept', async () => {
     const rig = new ClipRig(carrier)
     rig.openClip()

@@ -202,7 +202,8 @@ export class StreamedClip implements ClipWay {
   }
 
   private goTo(atMs: number, cmd: number | undefined): void {
-    this.waiting = NOTHING
+    // A speed that waits is answered after this position, with its own number.
+    this.waiting = { ...this.waiting, steps: 0 }
     this.runCmd = cmd
     this.isLooking = true
     this.isStopped = false

@@ -52,7 +52,7 @@ export interface PlayerReading {
 
 /** The newest command that moves the pointer. One that is overtaken gets no answer. */
 interface Attempt {
-  readonly command: RecordedAsk
+  command: RecordedAsk
   /** The number the page gave it, until a `run` or another answer repeated it. */
   cmd: number | undefined
   /** `null` until the finger is somewhere. */
@@ -63,8 +63,16 @@ interface Attempt {
   readonly from: { readonly at: number; readonly bytes: number; readonly ms: number }
   /** The qualities that were looked at and cannot be played, with the reason. */
   readonly refused: Map<string, CodecRefusal>
+  /** Only the speed changes: nothing new is shown. */
+  readonly isSpeed: boolean
   /** It landed, or was answered in another way. */
   isDone: boolean
+}
+
+/** A command that changes the speed and not the position. */
+interface SpeedAsk {
+  readonly command: 'setRate' | 'resume'
+  readonly cmd: number | undefined
 }
 
 interface Back {
@@ -81,6 +89,10 @@ interface PlayOptions {
   readonly back?: Back | null
   /** Not the page, but the player. */
   readonly isOwn?: boolean
+}
+
+interface BeginOptions extends Pick<PlayOptions, 'dragId' | 'back'> {
+  readonly isSpeed?: boolean
 }
 
 interface Drag {
@@ -151,8 +163,8 @@ export class TimelinePlayer implements RecordedPlayer {
   private rateNow = 1
   private steps: readonly Step[] = []
   private readonly stepping = new StepsUnderWay()
-  /** The number of a speed that waits for the picture of another command. */
-  private rateCmd: number | undefined
+  /** A speed or a `resume` that waits for the picture of another command. */
+  private speedAsk: SpeedAsk | null = null
   private readonly sound: SoundReader
   private positionMs: number | null = null
   /** Where footage goes on after the moment that was looked up last. */
@@ -246,14 +258,11 @@ export class TimelinePlayer implements RecordedPlayer {
         return true
       case 'pause':
         this.isPaused = true
-        this.rateCmd = undefined
+        this.speedAsk = null
         this.applyRate()
         return true
       case 'resume':
-        this.isPaused = false
-        this.rateCmd = command.cmd
-        if (this.isStopped) this.play('resume', this.positionMs, command)
-        else this.applyRate()
+        this.resume(command.cmd)
         return true
       case 'step':
         this.step(command)
@@ -390,7 +399,19 @@ export class TimelinePlayer implements RecordedPlayer {
       return this.answer('setRate', NOT_DONE, detail, cmd)
     }
     this.speed = rate
-    this.rateCmd = cmd
+    this.speedAsk = { command: 'setRate', cmd }
+    this.applyRate()
+  }
+
+  private resume(cmd: number | undefined): void {
+    // The steps that still wait would stand it still again after this.
+    this.steps = []
+    const isPaused = this.isPaused
+    this.isPaused = false
+    if (this.isStopped) return this.play('resume', this.positionMs, numbered(cmd))
+    // It runs, or will: the number of a speed that waits stays the one that is answered.
+    if (!isPaused) return
+    this.speedAsk = { command: 'resume', cmd }
     this.applyRate()
   }
 
@@ -420,11 +441,23 @@ export class TimelinePlayer implements RecordedPlayer {
   private applyRate(): void {
     const rate = this.targetRate
     if (this.isStopped) return this.input.events.state('paused')
-    if (rate === this.rateNow) return
+    if (rate === this.rateNow) return this.hasThatSpeed()
     if (rate !== 0 && (this.drag !== null || this.attempt?.isDone === false)) return
-    if (rate !== 0) this.begin('setRate', this.positionMs, this.rateCmd)
-    this.rateCmd = undefined
+    if (rate !== 0) {
+      const { command, cmd } = this.speedAsk ?? { command: 'setRate', cmd: undefined }
+      this.begin(command, this.positionMs, cmd, { isSpeed: true })
+    }
+    this.speedAsk = null
     this.setRateNow(rate)
+  }
+
+  /** Nothing begins. A run that is on its way with this speed answers the newest one that asked. */
+  private hasThatSpeed(): void {
+    const { attempt, speedAsk } = this
+    this.speedAsk = null
+    if (speedAsk === null || attempt === null || attempt.isDone || !attempt.isSpeed) return
+    attempt.command = speedAsk.command
+    attempt.cmd = speedAsk.cmd
   }
 
   private setRateNow(rate: number): void {
@@ -438,7 +471,7 @@ export class TimelinePlayer implements RecordedPlayer {
   /** What stood still moves again, at the speed the page chose last. */
   private goesOn(): void {
     if (this.isStopped) {
-      this.rateCmd = undefined
+      this.speedAsk = null
       this.setRateNow(this.targetRate)
     }
     this.isStopped = false
@@ -819,13 +852,13 @@ export class TimelinePlayer implements RecordedPlayer {
     command: RecordedAsk,
     askedMs: number | null,
     cmd: number | undefined,
-    { dragId, back = null }: Pick<PlayOptions, 'dragId' | 'back'> = {},
+    { dragId, back = null, isSpeed = false }: BeginOptions = {},
   ): void {
     const { bytes, ms } = this.from.lane
     const from = { at: performance.now(), bytes, ms }
     this.stepping.forget()
     const refused = new Map<string, CodecRefusal>()
-    this.attempt = { command, askedMs, cmd, dragId, back, from, refused, isDone: false }
+    this.attempt = { command, askedMs, cmd, dragId, back, from, refused, isSpeed, isDone: false }
   }
 
   /** Reads nothing more, and keeps the position. */
@@ -861,7 +894,7 @@ export class TimelinePlayer implements RecordedPlayer {
     const { attempt, reader } = this
     if (attempt === null) return
     attempt.isDone = true
-    if (attempt.command === 'setRate') return
+    if (attempt.isSpeed) return
     this.opened += 1
     this.log(`media stream shows a ${this.noun}`, attempt.command, {
       atMs: this.positionMs === null ? null : Math.round(this.positionMs),
