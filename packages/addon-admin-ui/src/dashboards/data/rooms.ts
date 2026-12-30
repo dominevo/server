@@ -11,8 +11,9 @@ import {
 } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { useLiveEvent, useTrpcClient } from '@dominevo/ui-library'
-import { type QueryKey, type UseQueryResult, useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { type QueryKey, type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
+import { mainChildOf } from '../model/containers'
 import { textSetting } from '../widgets/widget-props'
 import { type LiveReadOptions, useLiveRead } from './live-read'
 import { isNotOnThisHub, NOT_READY_RETRY } from './read-errors'
@@ -43,6 +44,42 @@ export function useRooms(callerId: string, enabled = true): UseQueryResult<TileS
     refetchOnWindowFocus: 'always',
     ...NOT_READY_RETRY,
   })
+}
+
+const NO_CONTAINERS: readonly TileContainer[] = []
+
+/**
+ * The containers this person may see. None until the hub answers: until then, and without an answer,
+ * a device goes by its own name.
+ */
+export const useContainers = (callerId: string, enabled = true): readonly TileContainer[] =>
+  useRooms(callerId, enabled).data?.containers ?? NO_CONTAINERS
+
+/**
+ * The device to put on the page for the one that was chosen, as the hub says it now: a container was
+ * perhaps made, or given another main child, since the page was opened.
+ */
+export function useMainChild(callerId: string): (deviceId: number) => Promise<number> {
+  const client = useTrpcClient()
+  const queries = useQueryClient()
+  return useCallback(
+    async (deviceId) => {
+      try {
+        const { containers } = await queries.fetchQuery({
+          queryKey: roomsKey(callerId),
+          queryFn: () => client.deviceTiles.listSections.query({}),
+          networkMode: 'always',
+        })
+        return mainChildOf(containers, deviceId)
+      } catch (error) {
+        // The hub draws a container as its main child, so the widget looks the same. The browser
+        // console is the only log a page has.
+        console.warn(`[dashboards] the main child of device ${deviceId} could not be read`, error)
+        return deviceId
+      }
+    },
+    [client, queries, callerId],
+  )
 }
 
 export interface Room {

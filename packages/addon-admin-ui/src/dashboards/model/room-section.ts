@@ -1,6 +1,7 @@
 /** A section made from a room: a plain copy, so what the room does later does not change it. */
 import type { TileLocation, TileSections } from '@dominevo/types'
 import type { DashboardSection, DashboardWidget, DashboardWidgetLook } from '@dominevo/types/client'
+import { mainChildOf } from './containers'
 import { newId } from './new-id'
 
 /** Its name, its state and its buttons, or no buttons where the device has none. */
@@ -16,15 +17,12 @@ export function sectionFromRoom(
   room: TileLocation,
   { cameras, containers }: Pick<TileSections, 'cameras' | 'containers'>,
 ): DashboardSection {
-  const mainChildOf = new Map(
-    containers.map(({ id, primaryChildId }) => [id, primaryChildId ?? id] as const),
-  )
-  const mainChildren = new Set(mainChildOf.values())
+  const mainChildren = new Set(containers.map(({ id }) => mainChildOf(containers, id)))
   const folded = new Set(
     containers.flatMap(({ childIds }) => childIds.filter((id) => !mainChildren.has(id))),
   )
   const deviceIds = new Set(
-    room.deviceIds.filter((id) => !folded.has(id)).map((id) => mainChildOf.get(id) ?? id),
+    room.deviceIds.filter((id) => !folded.has(id)).map((id) => mainChildOf(containers, id)),
   )
   const widgetOf = (deviceId: number): DashboardWidget => {
     const isCamera = cameras.includes(deviceId)

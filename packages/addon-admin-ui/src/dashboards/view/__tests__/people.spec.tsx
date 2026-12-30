@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../../../i18n'
 import { HOUSE_PLACE, personTile, phoneOf, trackerOf } from '../../__fixtures__/demo-people'
 import { widget } from '../../__fixtures__/documents'
+import { NO_CONTAINERS } from '../../__fixtures__/no-containers'
 import { personClient } from '../../__fixtures__/person-client'
 import { lampOn } from '../../__fixtures__/tiles'
 import type { PresenceDevice } from '../../data/people'
@@ -56,6 +57,7 @@ beforeEach(() => {
   }))
   const person = personClient({
     'deviceManager.listAll': hub.listAll,
+    'deviceTiles.listSections': async () => NO_CONTAINERS,
     'deviceTiles.getTiles': tilesFrom(() => tiles),
     'presence.getStatus': hub.status,
     'places.list': async () => places,

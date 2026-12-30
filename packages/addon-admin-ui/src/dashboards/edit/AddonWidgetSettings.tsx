@@ -1,12 +1,6 @@
 /** The settings of a widget an addon brings: its device if it needs one, and the form it declares. */
 import type { DashboardWidget } from '@dominevo/types/client'
-import {
-  ConfigFormBuilder,
-  DeviceValuePicker,
-  ErrorBox,
-  FormField,
-  type WidgetMetadataEntry,
-} from '@dominevo/ui-library'
+import { ConfigFormBuilder, ErrorBox, type WidgetMetadataEntry } from '@dominevo/ui-library'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
@@ -14,6 +8,7 @@ import { ADMIN_FORM_PROPS } from '../../components/form-builder/admin-form-props
 import { type AddonSettings, asksFor, readAddonSettings } from '../widgets/addon-settings'
 import { CellBoundary } from '../widgets/CellBoundary'
 import { deviceKindsOf } from './device-kinds'
+import { OneDevicePicker } from './OneDevicePicker'
 import { SettingsDialog } from './SettingsDialog'
 import { type OptionTabsProps, useOptionTabs } from './use-option-tabs'
 import type { WidgetContent } from './WidgetSettings'
@@ -94,15 +89,12 @@ export function AddonWidgetSettings(props: AddonWidgetSettingsProps): ReactNode 
   const content = (
     <>
       {needsDevice && (
-        <FormField label={t('dashboards.edit.settings.device')}>
-          <DeviceValuePicker
-            pick="device"
-            clearable={false}
-            value={deviceId === undefined ? null : { deviceId }}
-            onChange={(next) => next !== null && setDeviceId(next.deviceId)}
-            {...(deviceTypes && { fixedTypes: deviceTypes })}
-          />
-        </FormField>
+        <OneDevicePicker
+          callerId={editing.callerId}
+          deviceId={deviceId}
+          {...(deviceTypes && { limits: { deviceTypes } })}
+          onPick={setDeviceId}
+        />
       )}
       <SchemaForm
         settings={settings}

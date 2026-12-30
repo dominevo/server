@@ -298,9 +298,7 @@ describe('the room itself', () => {
     act(() =>
       hub.listeners
         .get('device.meta-changed')
-        ?.forEach((tell) =>
-          tell({ data: { deviceId: 2 }, source: { type: 'device', id: 2 } }),
-        ),
+        ?.forEach((tell) => tell({ data: { deviceId: 2 }, source: { type: 'device', id: 2 } })),
     )
     await screen.findByRole('status', { name: 'The room is loading' }, { timeout: 8000 })
     expect(screen.queryByRole('button', { name: /Turn all/ })).toBeNull()
@@ -329,10 +327,10 @@ describe('the room itself', () => {
     expect(await screen.findByText('2 of 5 on, 1 does not answer')).toBeTruthy()
   })
 
-  it('is not asked for by a page without such a widget', async () => {
-    tiles = [lampOn(1)]
-    await openWidget(widget('tile0001', 'device-tile', [1]))
-    await screen.findByText('Lamp')
+  // A page with a device asks too: the device may be the main child of a container, and named after it.
+  it('is not asked for by a page without such a widget and without a device', async () => {
+    await openWidget(widget('clock001', 'clock', [], { title: 'Our time' }))
+    await settled()
     expect(hub.sections).not.toHaveBeenCalled()
   })
 })

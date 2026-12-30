@@ -12,9 +12,10 @@ import { useAuth } from '../../contexts/auth-context'
 import { useFoldMenuWhileOpen } from '../../hooks/use-menu-fold'
 import { AutoWidgetsContext, autoItemsOf, useAutoWidgetsRead } from '../data/auto-widgets'
 import { FollowedContext, useFollowedRead } from '../data/followed'
-import { PageTilesContext, usePageTiles } from '../data/page-tiles'
+import { PageTilesContext } from '../data/page-tiles'
 import type { Dashboard } from '../data/port'
 import { useDashboardToEdit } from '../data/use-dashboards'
+import { useWidgetTiles } from '../data/widget-tiles'
 import type { GridCanvasHandle } from '../grid/GridCanvas'
 import { breakpointOf } from '../model/breakpoints'
 import { conditionsOf, devicesRead, widgetsOf } from '../model/visibility'
@@ -168,17 +169,15 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
   const auto = useAutoWidgetsRead(callerId, autoItems)
   const followed = useFollowedRead(callerId, onPage)
   const asked = askedDevice(question, additions.step)
-  const deviceIds = useMemo(
-    () => [
-      ...(asked === undefined ? [] : [asked]),
-      ...devicesOf(page),
-      ...devicesRead(conditionsOf(page)),
-      ...auto.deviceIds,
-      ...followed.deviceIds,
-    ],
-    [page, auto.deviceIds, followed.deviceIds, asked],
+  const own = useMemo(
+    () => [...(asked === undefined ? [] : [asked]), ...devicesOf(page)],
+    [page, asked],
   )
-  const tiles = usePageTiles(callerId, deviceIds)
+  const others = useMemo(
+    () => [...devicesRead(conditionsOf(page)), ...auto.deviceIds, ...followed.deviceIds],
+    [page, auto.deviceIds, followed.deviceIds],
+  )
+  const tiles = useWidgetTiles(callerId, own, others)
   useAddonWidgetsReread(page)
   const beside = width >= CATALOGUE_BESIDE_PX
 

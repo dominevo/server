@@ -3,7 +3,8 @@
  * see, and with controls only when they may act. Read again when the device changes.
  *
  * The tile is read first: it says whether this person may see the device, and which device it draws.
- * A container is drawn as its main child, while its own detail is empty.
+ * A container is drawn as its main child, while its own detail is empty. The main child goes by the
+ * name of its container here as on the page (`data/widget-tiles.ts`), so both tiles are read.
  */
 import type { DeviceDetail, DeviceTile } from '@dominevo/types'
 import { type HeroLang, heroLang, useTrpcClient } from '@dominevo/ui-library'
@@ -13,6 +14,8 @@ import { useTranslation } from 'react-i18next'
 import { callFailureOf } from '../data/call-failure'
 import { useLiveRead, useOnceLater } from '../data/live-read'
 import { SAFETY_READ_MS } from '../data/page-tiles'
+import { useContainers } from '../data/rooms'
+import { containerOver } from '../model/containers'
 import type { CommandEffects } from '../widgets/use-tile-commands'
 
 /** A lock or a cover still moving is read again this soon. */
@@ -31,11 +34,15 @@ export type DetailRead =
   | { readonly status: 'gone' }
   | { readonly status: 'ok'; readonly detail: DeviceDetail; readonly effects: CommandEffects }
 
-function readTile(client: ReturnType<typeof useTrpcClient>, deviceId: number, locale: HeroLang) {
-  // No `ifChangedSince`: this is one tile, and the answer always holds it.
-  return client.deviceTiles.getTiles.query({ deviceIds: [deviceId], locale }).then((answer) => {
+function readTiles(
+  client: ReturnType<typeof useTrpcClient>,
+  deviceIds: readonly number[],
+  locale: HeroLang,
+) {
+  // No `ifChangedSince`: these are two tiles at most, and the answer always holds them.
+  return client.deviceTiles.getTiles.query({ deviceIds: [...deviceIds], locale }).then((answer) => {
     if (answer.unchanged) throw new Error('the hub answered "unchanged" to a full read')
-    return answer
+    return answer.tiles
   })
 }
 
@@ -65,9 +72,10 @@ export function useDeviceDetail(callerId: string, deviceId: number): DetailRead 
   const client = useTrpcClient()
   const queries = useQueryClient()
   const locale = heroLang(useTranslation().i18n.language)
+  const container = containerOver(useContainers(callerId), deviceId)
   const queryKey = useMemo(
-    () => ['dashboards', callerId, 'detail', locale, deviceId],
-    [callerId, locale, deviceId],
+    () => ['dashboards', callerId, 'detail', locale, deviceId, container ?? null],
+    [callerId, locale, deviceId, container],
   )
   const read = useQuery({
     queryKey,
@@ -75,10 +83,14 @@ export function useDeviceDetail(callerId: string, deviceId: number): DetailRead 
     refetchInterval: SAFETY_READ_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: 'always',
+    // What was read stays while the same device is read again with its container.
+    placeholderData: (before, query) =>
+      query?.queryKey[1] === callerId && query.queryKey[4] === deviceId ? before : undefined,
     queryFn: async (): Promise<DetailAnswer> => {
       const held = queries.getQueryData<DetailAnswer>(queryKey)
       try {
-        const [tile] = (await readTile(client, deviceId, locale)).tiles
+        const asked = [deviceId, ...(container === undefined ? [] : [container])]
+        const [tile, whole] = await readTiles(client, asked, locale)
         if (!tile) return { detail: null }
         const drawn = drawnDevice(tile, deviceId)
         const answer = await client.deviceTiles.getDetail.query({
@@ -90,7 +102,12 @@ export function useDeviceDetail(callerId: string, deviceId: number): DetailRead 
         const { detail, revision } = answer.unchanged ? heldOf(held) : answer
         // The tile was there: this device could not be read now.
         if (detail === null) throw new Error('the hub could not read the device')
-        const named = drawn === deviceId ? detail : withName(detail, tile.name)
+        const isWhole = whole && container !== undefined && drawnDevice(whole, container) === drawn
+        const named = isWhole
+          ? withName(detail, whole.name)
+          : drawn === deviceId
+            ? detail
+            : withName(detail, tile.name)
         return { detail: named, ...(revision !== undefined && { revision }) }
       } catch (error) {
         // Not shared with this person, or no longer: an answer, not a read that failed.

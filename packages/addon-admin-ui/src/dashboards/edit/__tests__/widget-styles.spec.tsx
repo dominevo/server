@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import { alarmHome, dimmerOn } from '../../__fixtures__/controls'
 import { widget } from '../../__fixtures__/documents'
+import { NO_CONTAINERS } from '../../__fixtures__/no-containers'
 import { forbidden } from '../../__fixtures__/person-client'
 import {
   camera,
@@ -58,7 +59,10 @@ vi.mock('../../data/use-device-status', () => ({
 }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
-  useTrpcClient: () => ({ deviceHistory: { listSeries: { query: hub.listSeries } } }),
+  useTrpcClient: () => ({
+    deviceHistory: { listSeries: { query: hub.listSeries } },
+    deviceTiles: { listSections: { query: async () => NO_CONTAINERS } },
+  }),
   DeviceValuePicker: (props: { onChange: (picked: { deviceId: number }) => void }) =>
     [1, 2].map((deviceId) => (
       <button key={deviceId} type="button" onClick={() => props.onChange({ deviceId })}>

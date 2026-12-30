@@ -27,6 +27,7 @@ import {
   vacuum,
 } from '../../__fixtures__/controls'
 import { widget } from '../../__fixtures__/documents'
+import { NO_CONTAINERS } from '../../__fixtures__/no-containers'
 import { forbidden, personClient } from '../../__fixtures__/person-client'
 import {
   camera,
@@ -55,6 +56,7 @@ const hub = vi.hoisted(() => ({
 const person = personClient({
   'deviceTiles.run': hub.run,
   'deviceTiles.runControl': hub.runControl,
+  'deviceTiles.listSections': async () => NO_CONTAINERS,
   'deviceTiles.getTiles': hub.tiles,
   'deviceTiles.getDetail': hub.detail,
   'alarmPanel.getStatus': hub.alarm,

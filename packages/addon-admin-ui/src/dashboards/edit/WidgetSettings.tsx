@@ -6,7 +6,7 @@ import {
   type ResolvedWidget,
 } from '@dominevo/types'
 import { autoWidgetOf, type DashboardWidget } from '@dominevo/types/client'
-import { DeviceValuePicker, FormField, Select } from '@dominevo/ui-library'
+import { FormField, Select } from '@dominevo/ui-library'
 import { type ReactNode, useContext, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { PageTilesContext } from '../data/page-tiles'
@@ -25,6 +25,7 @@ import { CamerasField } from './CamerasField'
 import { PeopleField } from './PeopleFields'
 import { ComputedValueFields } from './ComputedValueFields'
 import { coreOfferOf } from './offers'
+import { OneDevicePicker } from './OneDevicePicker'
 import { SettingsDialog } from './SettingsDialog'
 import { type StyleChoice, StyleField } from './StyleField'
 import { StylePreview } from './StylePreview'
@@ -202,17 +203,12 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
         <PeopleField value={devices} onChange={setDevices} />
       )}
       {count === 'one' && (
-        <FormField label={t('dashboards.edit.settings.device')}>
-          <DeviceValuePicker
-            pick="device"
-            clearable={false}
-            value={deviceId === undefined ? null : { deviceId }}
-            onChange={(next) => next !== null && pickDevice(next.deviceId)}
-            {...(offer?.deviceTypes && { fixedTypes: offer.deviceTypes })}
-            {...(offer?.excludeTypes && { excludeTypes: offer.excludeTypes })}
-            {...(offer?.requires && { requires: offer.requires })}
-          />
-        </FormField>
+        <OneDevicePicker
+          callerId={editing.callerId}
+          deviceId={deviceId}
+          {...(offer && { limits: offer })}
+          onPick={pickDevice}
+        />
       )}
       {styling && isUnread ? (
         <p role="status" className="text-sm text-foreground-muted">

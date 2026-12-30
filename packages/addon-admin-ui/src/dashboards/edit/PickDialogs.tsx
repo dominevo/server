@@ -16,7 +16,8 @@ import { useTranslation } from 'react-i18next'
 import { useRooms } from '../data/rooms'
 import { ReadFailed } from '../view/states'
 import { IconTile, useIcon } from '../widgets/TileFrame'
-import type { CoreOffer, WidgetOffer } from './offers'
+import { type DeviceLimits, useDeviceChoice } from './OneDevicePicker'
+import type { WidgetOffer } from './offers'
 
 interface PickDialogProps {
   readonly title: string
@@ -38,18 +39,19 @@ function PickDialog({ title, onClose, children }: PickDialogProps): ReactNode {
 }
 
 export interface DevicePickDialogProps {
+  readonly callerId: string
   readonly offer: WidgetOffer
   readonly onPick: (deviceId: number) => void
   readonly onClose: () => void
 }
 
-const NO_LIMITS: Pick<CoreOffer, 'excludeTypes' | 'requires'> = {}
-
 /** The hub offers the devices the person may see, and no other. */
-export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogProps): ReactNode {
+export function DevicePickDialog(props: DevicePickDialogProps): ReactNode {
+  const { callerId, offer, onPick, onClose } = props
   const { t } = useTranslation()
-  const { deviceTypes } = offer
-  const { excludeTypes, requires } = offer.source === 'core' ? offer : NO_LIMITS
+  const limits: DeviceLimits = offer
+  const { deviceTypes, excludeTypes, requires } = limits
+  const choose = useDeviceChoice(callerId, limits, onPick)
   const camerasOnly = deviceTypes?.every((type) => type === DeviceType.Camera) === true
   const kind = offer.source === 'core' ? offer.id : camerasOnly ? 'camera' : 'device-tile'
   return (
@@ -58,7 +60,7 @@ export function DevicePickDialog({ offer, onPick, onClose }: DevicePickDialogPro
         pick="device"
         variant="embedded"
         value={null}
-        onChange={(picked) => picked !== null && onPick(picked.deviceId)}
+        onChange={(picked) => picked !== null && choose(picked.deviceId)}
         recentKey={`dashboard-${offer.id}`}
         {...(camerasOnly && { noun: 'camera' as const })}
         {...(deviceTypes && { fixedTypes: deviceTypes })}

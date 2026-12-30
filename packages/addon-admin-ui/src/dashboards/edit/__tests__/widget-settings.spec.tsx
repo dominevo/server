@@ -2,12 +2,14 @@
 import type { DeviceTile } from '@dominevo/types'
 import type { DashboardPage } from '@dominevo/types/client'
 import { ConfirmDialogProvider, type DeviceScopeListProps } from '@dominevo/ui-library'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { dimmerOn } from '../../__fixtures__/controls'
 import { widget } from '../../__fixtures__/documents'
+import { NO_CONTAINERS } from '../../__fixtures__/no-containers'
 import { PageTilesContext } from '../../data/page-tiles'
 import { type WidgetChange, WidgetSettings, type WidgetSettingsProps } from '../WidgetSettings'
 
@@ -25,7 +27,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const library = await importOriginal<typeof import('@dominevo/ui-library')>()
   return {
     ...library,
-    useTrpcClient: () => ({}),
+    useTrpcClient: () => ({
+      deviceTiles: { listSections: { query: async () => NO_CONTAINERS } },
+    }),
     // Without the rooms, which are read from the hub.
     DeviceScopeList: ({ devices, ...rest }: DeviceScopeListProps) => (
       <library.ScopeList
@@ -62,7 +66,12 @@ const ENTER = { key: 'Enter' }
 afterEach(cleanup)
 
 /** The preview is the widget itself, which may go to another page. */
-const draw = (dialog: ReactElement) => render(dialog, { wrapper: MemoryRouter })
+const Around = ({ children }: { readonly children: ReactNode }): ReactNode => (
+  <QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter>{children}</MemoryRouter>
+  </QueryClientProvider>
+)
+const draw = (dialog: ReactElement) => render(dialog, { wrapper: Around })
 
 function settle(picked: string): WidgetChange | undefined {
   const onDone = vi.fn<(change: WidgetChange) => void>()

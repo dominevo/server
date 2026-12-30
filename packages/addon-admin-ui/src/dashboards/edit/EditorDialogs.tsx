@@ -107,7 +107,14 @@ function AdditionDialog(props: EditorDialogsProps): ReactNode {
     case 'catalogue':
       return <CatalogueSheet isAdmin={props.isAdmin} additions={additions} />
     case 'device':
-      return <DevicePickDialog offer={step.offer} onPick={additions.pickDevice} onClose={cancel} />
+      return (
+        <DevicePickDialog
+          callerId={callerId}
+          offer={step.offer}
+          onPick={additions.pickDevice}
+          onClose={cancel}
+        />
+      )
     case 'style':
       return <StyleStepDialog {...props} widget={step.widget} />
     case 'content':

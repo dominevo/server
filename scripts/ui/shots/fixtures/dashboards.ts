@@ -230,6 +230,7 @@ const DEVICES = [
   device(116, 'Front door', 'lock', 'Hall'),
   device(117, 'Kitchen light', 'light', 'Kitchen'),
   device(123, 'Kitchen television', 'media-player', 'Kitchen'),
+  device(124, 'Appliance', 'container', 'Study'),
 ]
 
 /** What the picker of a reading finds: a plug with one, a meter with two. */
@@ -255,9 +256,12 @@ const STYLE_DEVICES = isStyles()
   : []
 const ALL_DEVICES = [...DEVICES, ...READINGS, ...STYLE_DEVICES]
 
-function search({ ids, types, requires }: SearchInput) {
+function search({ ids, types, text = '', requires }: SearchInput) {
   const items = (requires === undefined ? ALL_DEVICES : READINGS).filter(
-    ({ id, type }) => (ids?.includes(id) ?? true) && (types?.includes(type) ?? true),
+    ({ id, name, type }) =>
+      (ids?.includes(id) ?? true) &&
+      (types?.includes(type) ?? true) &&
+      name.toLowerCase().includes(text.toLowerCase()),
   )
   return {
     items,

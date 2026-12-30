@@ -15,8 +15,9 @@ import {
   useAutoWidgetsRead,
 } from '../data/auto-widgets'
 import { type Followed, FollowedContext, useFollowedRead } from '../data/followed'
-import { type PageTiles, PageTilesContext, usePageTiles } from '../data/page-tiles'
+import { type PageTiles, PageTilesContext } from '../data/page-tiles'
 import { useVerdicts } from '../data/use-verdicts'
+import { useWidgetTiles } from '../data/widget-tiles'
 import { GridCanvas } from '../grid/GridCanvas'
 import { layoutFor } from '../model/derive'
 import { conditionsOf, hiddenOn, shownLayout, widgetsOf } from '../model/visibility'
@@ -70,11 +71,12 @@ export function PageCanvas({ callerId, page, breakpoint, onEdit }: PageCanvasPro
   const autoItems = useMemo(() => autoItemsOf(onPage), [onPage])
   const auto = useAutoWidgetsRead(callerId, autoItems)
   const followed = useFollowedRead(callerId, onPage)
-  const deviceIds = useMemo(
-    () => [...devicesOf(page), ...auto.deviceIds, ...followed.deviceIds],
-    [page, auto.deviceIds, followed.deviceIds],
+  const own = useMemo(() => devicesOf(page), [page])
+  const others = useMemo(
+    () => [...auto.deviceIds, ...followed.deviceIds],
+    [auto.deviceIds, followed.deviceIds],
   )
-  const tiles = usePageTiles(callerId, deviceIds)
+  const tiles = useWidgetTiles(callerId, own, others)
   useAddonWidgetsReread(page)
   const conditions = useMemo(() => conditionsOf(page), [page])
   const verdictOf = useVerdicts(callerId, conditions)

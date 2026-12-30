@@ -2,14 +2,12 @@
 import type { DashboardWidget } from '@dominevo/types/client'
 import {
   Button,
-  DeviceValuePicker,
   Dialog,
   DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  FormField,
 } from '@dominevo/ui-library'
 import { type ReactNode, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -20,6 +18,7 @@ import { refitSize, type StyleScale } from '../model/size-scale'
 import { type DrawnStyle, firstOf, offeredStyles } from '../model/style-sizes'
 import { chosenSubjectOf, widgetInStyle } from '../widgets/style/style-subject'
 import { useScaleOfTile } from '../widgets/style/use-widget-scale'
+import { OneDevicePicker } from './OneDevicePicker'
 import { StyleDialogLayout } from './StyleDialogLayout'
 import { StyleField } from './StyleField'
 import { StylePreview } from './StylePreview'
@@ -147,18 +146,14 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
             }
           >
             <div className="flex flex-col gap-4">
-              <FormField label={t('dashboards.edit.settings.device')}>
-                <DeviceValuePicker
-                  pick="device"
-                  clearable={false}
-                  value={deviceId === undefined ? null : { deviceId }}
-                  onChange={(next) => {
-                    if (next === null) return
-                    setSeries('')
-                    onDevice(next.deviceId)
-                  }}
-                />
-              </FormField>
+              <OneDevicePicker
+                callerId={callerId}
+                deviceId={deviceId}
+                onPick={(next) => {
+                  setSeries('')
+                  onDevice(next)
+                }}
+              />
               {!isKnown && (
                 <StyleField
                   choices={scale === null ? null : (styles ?? null)}

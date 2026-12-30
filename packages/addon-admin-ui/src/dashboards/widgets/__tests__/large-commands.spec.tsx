@@ -12,6 +12,7 @@ import '../../../i18n'
 import { LARGE_DETAILS, LARGE_STATUS, LARGE_TILES } from '../../__fixtures__/demo-large'
 import { DEMO_TILES } from '../../__fixtures__/demo-home'
 import { widget } from '../../__fixtures__/documents'
+import { NO_CONTAINERS } from '../../__fixtures__/no-containers'
 import { forbidden, personClient } from '../../__fixtures__/person-client'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
 import type { GridSize } from '../../model/layout'
@@ -148,6 +149,7 @@ beforeEach(() => {
   const made = personClient({
     'deviceTiles.run': takes('action'),
     'deviceTiles.runControl': takes('controlId'),
+    'deviceTiles.listSections': async () => NO_CONTAINERS,
     'deviceTiles.getTiles': async (input) => ({
       unchanged: false,
       revision: 't',

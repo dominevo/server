@@ -1,9 +1,11 @@
 /** The settings of a widget of an addon: the form its schema draws, and nothing it did not ask. */
 import type { WidgetMetadataEntry } from '@dominevo/ui-library'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addonWidget, listed } from '../../__fixtures__/addon-widgets'
+import { NO_CONTAINERS } from '../../__fixtures__/no-containers'
 import { AddonWidgetSettings } from '../AddonWidgetSettings'
 import type { WidgetContent } from '../WidgetSettings'
 
@@ -12,6 +14,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const library = await importOriginal<typeof import('@dominevo/ui-library')>()
   return {
     ...library,
+    useTrpcClient: () => ({
+      deviceTiles: { listSections: { query: async () => NO_CONTAINERS } },
+    }),
     ConfigFormBuilder: (props: ComponentProps<typeof library.ConfigFormBuilder>) => {
       if (form.broken) throw new Error('boom')
       return <library.ConfigFormBuilder {...props} />
@@ -60,16 +65,18 @@ afterEach(() => {
 function open(entry: WidgetMetadataEntry, widget = addonWidget('clock001', [101], { kept: 1 })) {
   const onDone = vi.fn<(change: WidgetContent) => void>()
   render(
-    <AddonWidgetSettings
-      widget={widget}
-      entry={entry}
-      name="Clock"
-      ownName="Clock"
-      pages={[]}
-      editing={EDITING}
-      onDone={onDone}
-      onClose={() => undefined}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <AddonWidgetSettings
+        widget={widget}
+        entry={entry}
+        name="Clock"
+        ownName="Clock"
+        pages={[]}
+        editing={EDITING}
+        onDone={onDone}
+        onClose={() => undefined}
+      />
+    </QueryClientProvider>,
   )
   return () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))

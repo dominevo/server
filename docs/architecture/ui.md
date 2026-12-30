@@ -2175,7 +2175,12 @@ and the same `DeviceDetailView` inside the cell of a `device-card`. It is drawn 
 `deviceHistory.listSeries` and `query`, one series at a time (`queryMany` is for
 administrators). `getTiles` is read first: it draws a container as its main child, and the
 detail and the history are then those of the child, while the detail of the container itself is
-empty. Its spec runs over a client that knows only those six methods. The
+empty. Its spec runs over a client that knows only those methods and `listSections`. The
+main child of a container goes by the name of the container, on a page (`data/widget-tiles.ts`)
+and in the detail: `listSections` says which device that is, the name is resolved when the widget
+is drawn and never stored, and a typed name (`config.title`) wins. Choosing a container for a
+widget of one device puts its main child on the page (`edit/OneDevicePicker.tsx`), except where
+the widget is for one kind of device only. The
 hub sends no controls to who may only look, and nothing for a device a person may not
 see: no press, and no name. The question of an action comes from `controlAskOf`
 (`@dominevo/types`), which also asks for the disarming of a panel, whose control names

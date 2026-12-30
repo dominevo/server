@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import '../../../i18n'
 import { alarmWithCode } from '../../__fixtures__/controls'
 import { detailOf } from '../../__fixtures__/details'
+import { NO_CONTAINERS } from '../../__fixtures__/no-containers'
 import { forbidden, type HubAnswer, personClient } from '../../__fixtures__/person-client'
 import { action, playerOff, text } from '../../__fixtures__/tiles'
 import { WidgetTapsContext } from '../../widgets/Tap'
@@ -79,6 +80,7 @@ beforeEach(() => {
     vi.spyOn(console, level).mockImplementation((...said: unknown[]) => void logged.push(said))
   }
   const made = personClient({
+    'deviceTiles.listSections': async () => NO_CONTAINERS,
     'deviceTiles.getTiles': async () => ({ unchanged: false, revision: 't', tiles: [detail.tile] }),
     'deviceTiles.getDetail': async () => ({ unchanged: false, revision: 'd', detail }),
     'alarmPanel.getStatus': async () => panel,

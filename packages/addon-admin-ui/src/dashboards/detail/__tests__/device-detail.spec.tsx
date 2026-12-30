@@ -2,7 +2,7 @@
  * What a person who is not an administrator sees of a device. The hub's client of these specs knows
  * only the methods such a person may call: any other one fails the spec that reached it.
  */
-import type { DeviceDetail, DeviceTile } from '@dominevo/types'
+import type { DeviceDetail, DeviceTile, TileSections } from '@dominevo/types'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -27,6 +27,7 @@ import { settlePrompt } from '../../../../../ui-library/src/composites/device-ca
 const hub = vi.hoisted(() => {
   const allowed = {
     'deviceTiles.getTiles.query': vi.fn(),
+    'deviceTiles.listSections.query': vi.fn(),
     'deviceTiles.getDetail.query': vi.fn(),
     'deviceTiles.run.mutate': vi.fn(),
     'deviceTiles.runControl.mutate': vi.fn(),
@@ -61,6 +62,7 @@ vi.mock('../../data/send-now', () => ({
 }))
 
 const getTiles = hub['deviceTiles.getTiles.query']
+const listSections = hub['deviceTiles.listSections.query']
 const getDetail = hub['deviceTiles.getDetail.query']
 const run = hub['deviceTiles.run.mutate']
 const runControl = hub['deviceTiles.runControl.mutate']
@@ -68,6 +70,12 @@ const listSeries = hub['deviceHistory.listSeries.query']
 const readSeries = hub['deviceHistory.query.query']
 
 const tiles = (one: DeviceTile | null) => ({ unchanged: false, tiles: [one], revision: 't1' })
+const houseOf = (containers: TileSections['containers']): TileSections => ({
+  cameras: [],
+  devices: [],
+  locations: [],
+  containers,
+})
 const answer = (detail: DeviceDetail | null) => ({ unchanged: false, detail, revision: 'r1' })
 
 function draw(over: Partial<DeviceDetailViewProps> = {}) {
@@ -90,6 +98,7 @@ beforeEach(() => {
   hub.refused.length = 0
   for (const method of [getTiles, getDetail, run, runControl, listSeries, readSeries])
     method.mockReset()
+  listSections.mockReset().mockResolvedValue(houseOf([]))
   run.mockResolvedValue({ status: 'ok', tile: null, pending: false })
   runControl.mockResolvedValue({ status: 'ok', tile: null, pending: false })
   getTiles.mockResolvedValue(tiles(tile(101, {})))
@@ -132,6 +141,30 @@ it('offers nothing to press to who may only look', async () => {
   expect(screen.queryByRole('slider')).toBeNull()
   expect(screen.queryByRole('switch')).toBeNull()
   expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual(['Last 24 hours'])
+})
+
+it('names the main child of a container as the container, in what it asks too', async () => {
+  listSections.mockResolvedValue(houseOf([{ id: 100, primaryChildId: 101, childIds: [101] }]))
+  getTiles.mockImplementation(async ({ deviceIds }: { readonly deviceIds: readonly number[] }) => ({
+    unchanged: false,
+    revision: 't1',
+    tiles: deviceIds.map((id) =>
+      tile(101, {
+        name: id === 100 ? 'Front door' : 'Bolt',
+        ...(id === 100 && { choiceFrom: 100 }),
+      }),
+    ),
+  }))
+  const lock = lockDetail(101)
+  getDetail.mockResolvedValue(answer({ ...lock, tile: { ...lock.tile, name: 'Bolt' } }))
+  draw()
+  expect(await screen.findByText('Front door')).toBeTruthy()
+  expect(screen.queryByText('Bolt')).toBeNull()
+  // The detail, and the choice of the household with it, stays that of the device that was opened.
+  expect(getDetail.mock.lastCall?.[0]).toMatchObject({ deviceId: 101 })
+  expect(getDetail.mock.lastCall?.[0]).not.toHaveProperty('choiceFrom')
+  fireEvent.click(await button(/^Unlock/))
+  expect((await screen.findByRole('dialog')).textContent).toContain('Front door')
 })
 
 it('says that a device is not available without the name it was given', async () => {
