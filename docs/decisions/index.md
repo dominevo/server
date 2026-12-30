@@ -4,7 +4,7 @@
 
 # Decisions
 
-1283 architecture decision records. One file per decision, never
+1284 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1298,6 +1298,7 @@ that rots.
 | D1324 | [The sound of a relayed camera has a dial of its own, that is there while somebody listens](adr-1324-the-sound-of-a-relayed-camera-has-a-dial-of-its-own-that-is-there-while-somebody-listens.md) | ✅ accepted | 2026-12-29 |
 | D1326 | [A camera has one talker, and the intercom provider is where that is decided](adr-1326-a-camera-has-one-talker-and-the-intercom-provider-is-where-that-is-decided.md) | ✅ accepted | 2026-12-30 |
 | D1327 | [A folded device goes back by creating its child again and returning only the recorded references](adr-1327-a-folded-device-goes-back-by-creating-its-child-again-and-returning-only-the-recorded-references.md) | ✅ accepted | 2026-12-29 |
+| D1329 | [A recording in the live player is a command on the same stream, and has a playhead of its own](adr-1329-a-recording-in-the-live-player-is-a-command-on-the-same-stream-and-has-a-playhead-of-its-own.md) | ✅ accepted | 2026-12-30 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
