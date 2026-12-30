@@ -8,6 +8,7 @@ applies-to:
   - packages/system/src/builtins/device-manager/container-unfold.ts
   - packages/system/src/builtins/device-manager/container-move-back.ts
   - packages/system/src/builtins/device-manager/form-change.ts
+  - packages/system/src/builtins/device-manager/change-retry.ts
   - packages/system/src/builtins/device-manager/form-stays.ts
   - packages/system/src/builtins/device-manager/fold-autopilot.ts
   - packages/types/src/device/repoint-selection.ts
@@ -52,17 +53,29 @@ stays is written on the row (`formLeft`), shown, and tried again when the same f
 the confirmed preview named as staying holds nothing up: a hand-edited automation would otherwise
 lock the form for a day over something the operator already accepted.
 
+The settings of the integration are not something to accept. Left on the device they would silently
+apply to the control it becomes next, so the next fold does not start while one of them is there,
+however it was asked for. They are recorded by name, read from the store when their owner cannot
+answer. Giving back a fold that was withdrawn follows the same spaced tries, and ends with them. A
+reference whose child is gone stays on the record with that reason.
+
+An owner that cannot say what names the device holds the change up when it is one whose references a
+fold strands, when the fold moved something of its, or when the fold kept no full record. Any other
+is named in the preview (`unread`): one broken addon must not lock every device.
+
 ## Consequences
 
 Every owner of references must honour `only`, or what it holds stays on the parent. An owner whose
 dry run depends on what the target has must honour `targetWithout`, or its preview of a change from
 one form to another describes the state before the way back. A way back
 whose provider never creates the child again stays pending: it cannot be cancelled, because the
-fold it left no longer exists. A device folded before the record existed keeps every reference.
+fold it left no longer exists. It says so while it waits. A device whose integration can never give
+its settings back takes no other form than the one they were made for. A device folded before the record existed keeps every reference.
 
 ## Enforcement
 
 `scripts/check-resync-bundlers.ts` names the addons that bundle the helper that carries the stamp.
 
-Specs: `device-form-left` (the spaced tries, what is left, the preview), `device-form-back` (kills the hub at every effect of a fold, a way back and a change of
+Specs: `device-form-held` (settings of another form, a child that is gone, an unreadable owner, what a
+wait says), `device-form-left` (the spaced tries, what is left, the preview), `device-form-back` (kills the hub at every effect of a fold, a way back and a change of
 form), `repoint-selection`, `device-repoint`, and one selection spec per owner.
