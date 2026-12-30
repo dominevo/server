@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A board can become one of its switches, lights or covers: pick it in Customize > Form, with a preview of what moves and what is lost. Its sensors, buttons and settings stay its parts
+
 ### Changed
 
 - A board that cannot be reached is warned once when it fails and reported once when it connects, instead of a warning on every retry.
@@ -20,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Boards found on the network carry their MAC address, name and address, so the hub recognises one that another integration already added.
 - Needs server 0.1.260 or later, the first one with the change of form it offers
 - A garage, a gate or a motorised door asks for confirmation before it moves
+- A board with a single control (a plug, a light, a cover) becomes that device by itself. Boards that are more than that, and controls that open a way in, stay as they are; you can still pick or undo the form.
 
 ### Removed
 
@@ -30,10 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ESPHome devices now receive their live state (switches, sensors, covers, buttons); every state update used to be dropped
 - After the addon restarts, every ESPHome device of a connected board comes back online; before, the devices of a board that connected before they were restored were marked offline two minutes later.
 - The change of a device's form now passes on the confirmation of its preview; a hub that asks for it refuses an older version of this addon and says to update it
-
-### Added
-
-- A board can become one of its switches, lights or covers: pick it in Customize > Form, with a preview of what moves and what is lost. Its sensors, buttons and settings stay its parts, and nothing changes by itself
 
 ## [0.1.1] - 2026-11-28
 
