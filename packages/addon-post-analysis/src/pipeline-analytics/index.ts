@@ -1406,7 +1406,7 @@ const EmbeddingEnabledSchema = z.boolean()
 // Level below which audio frames are treated as silence and never trigger
 // a level-path event. Expressed in dBFS (0 = digital full-scale).
 //
-// ! This number crosses the D459 audio-scale epoch. Until 2026-09-11 a native
+// ⚠ This number crosses the D459 audio-scale epoch. Until 2026-09-11 a native
 // G.711 camera reported levels 12.04 dB (PCMU) / 18.06 dB (PCMA) low, so this
 // floor silently admitted 12-18 dB LESS of the world on those cameras than on
 // an AAC/Opus one. With the decoder corrected, the two populations are finally

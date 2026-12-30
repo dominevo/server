@@ -104,13 +104,14 @@ describe('a delivery waiting for a picture being taken', () => {
     await new Promise((resolve) => setImmediate(resolve))
     expect(w.sends).toHaveLength(0)
 
-    w.land([frame(PRESS_AT)], PRESS_AT + 1_300)
+    // Taken before the press: its age counts from when it was TAKEN, not from the press.
+    w.land([frame(PRESS_AT - 700)], PRESS_AT + 1_300)
     await delivered
 
     expect(w.sends[0]?.notification.attachments).toHaveLength(1)
     const line = w.log.entries.find((e) => e.message === 'notification delivered')
     expect(line?.extras?.tags).toEqual({ deviceId: 5 })
-    expect(line?.extras?.meta).toMatchObject({ eventToSentMs: 1_300, pictureAgeMs: 1_300 })
+    expect(line?.extras?.meta).toMatchObject({ eventToSentMs: 1_300, pictureAgeMs: 2_000 })
   })
 
   it('leaves at once when the capture ended with nothing: nothing else can land', async () => {
