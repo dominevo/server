@@ -82,6 +82,8 @@ export class SoundStream implements MediaStream {
     try {
       // What the camera sound holds from before is left where it is: no backlog.
       this.listening = sound.listen({
+        // Whoever plays it has a decoder of AAC-LC.
+        plainAac: true,
         onFrame: (frame) => this.take(frame),
         onSilence: (reason) => {
           if (!this.closed) line.silent(reason)

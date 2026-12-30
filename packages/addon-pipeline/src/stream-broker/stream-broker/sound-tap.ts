@@ -1,12 +1,17 @@
 import type { AudioConfig, DecodedAudioChunk } from '@dominevo/types'
 import type { EncoderInput } from '../aac/aac-encoder-child.js'
 import { withoutAdtsHeader } from '../aac/adts-reader.js'
-import { aacLcConfig, declaredAacConfig, frameMs } from '../aac/audio-config.js'
+import { aacLcConfig, declaredAacConfig, frameMs, isPlainAacLc } from '../aac/audio-config.js'
 
 /** What the sound of a source is, as it is tapped. */
 export type SoundTrack =
   /** Raw AAC frames, handed on as they are. */
-  | { readonly kind: 'aac'; readonly config: AudioConfig }
+  | {
+      readonly kind: 'aac'
+      readonly config: AudioConfig
+      /** Set for more than AAC-LC: who takes plain AAC only gets it decoded, where it can be. */
+      readonly beyondLc?: { readonly decodes: boolean }
+    }
   /** One byte per sample, handed on as it is. */
   | {
       readonly kind: 'g711'
@@ -37,7 +42,11 @@ export function soundTrackOf(declared: DeclaredSound): SoundTrack {
   if (codec === 'aac') {
     const config =
       extraData === undefined ? aacLcConfig({ sampleRate, channels }) : declaredAacConfig(extraData)
-    if (config !== null) return { kind: 'aac', config }
+    if (config !== null) {
+      return isPlainAacLc(config)
+        ? { kind: 'aac', config }
+        : { kind: 'aac', config, beyondLc: { decodes } }
+    }
   }
   return (codec === 'aac' || codec === 'opus') && decodes
     ? { kind: 'decoded' }
@@ -59,6 +68,8 @@ export type SoundPacket =
   | (TappedSound & { readonly kind: 'pcm'; readonly input: EncoderInput })
 
 export interface SoundTapListener {
+  /** It takes AAC-LC only: AAC beyond that comes to it decoded. */
+  readonly plainAac?: boolean
   onPacket(packet: SoundPacket): void
   /** What the source has now, at once and at every change. */
   onPresence(presence: SoundPresence): void
@@ -120,7 +131,7 @@ export class SoundTaps implements TappableSound {
 
   /** The broker has to decode for a listener. */
   get wantsDecoded(): boolean {
-    return this.listeners.size > 0 && this.track?.kind === 'decoded'
+    return [...this.listeners.keys()].some((listener) => this.takesDecoded(listener))
   }
 
   get soundPresence(): SoundPresence {
@@ -182,7 +193,7 @@ export class SoundTaps implements TappableSound {
   pushDecoded({ data, sampleRate, channels }: DecodedAudioChunk, now: number): void {
     if (this.muted || !this.wantsDecoded) return
     const samples = data.byteLength / Float32Array.BYTES_PER_ELEMENT / channels
-    this.hand({
+    this.handDecoded({
       kind: 'pcm',
       data: Buffer.from(data),
       input: { encoding: 'f32le', sampleRate, channels },
@@ -203,8 +214,10 @@ export class SoundTaps implements TappableSound {
     }
     this.taps += 1
     this.listeners.set(listener, { id: `sound:${String(this.taps)}`, since: Date.now() })
-    listener.onPresence(this.soundPresence)
-    for (const packet of this.held) listener.onPacket(packet)
+    listener.onPresence(this.presenceFor(listener))
+    for (const packet of this.held) {
+      if (!this.takesDecoded(listener) && !this.cannotTake(listener)) listener.onPacket(packet)
+    }
     this.onDemand()
     return {
       close: () => {
@@ -227,12 +240,45 @@ export class SoundTaps implements TappableSound {
     apply()
     const presence = this.soundPresence
     if (presence === before) return
-    for (const listener of [...this.listeners.keys()]) listener.onPresence(presence)
+    for (const listener of [...this.listeners.keys()]) {
+      listener.onPresence(this.presenceFor(listener))
+    }
     for (const told of [...this.watchers]) told(presence)
   }
 
+  /** The source's own AAC is not for who takes plain AAC only, when it is more than that. */
+  private isBeyond({ plainAac }: SoundTapListener): boolean {
+    return plainAac === true && this.track?.kind === 'aac' && this.track.beyondLc !== undefined
+  }
+
+  private takesDecoded(listener: SoundTapListener): boolean {
+    if (this.track?.kind === 'decoded') return true
+    return this.isBeyond(listener) && !this.cannotTake(listener)
+  }
+
+  private cannotTake(listener: SoundTapListener): boolean {
+    return (
+      this.isBeyond(listener) &&
+      this.track?.kind === 'aac' &&
+      this.track.beyondLc?.decodes === false
+    )
+  }
+
+  private presenceFor(listener: SoundTapListener): SoundPresence {
+    const presence = this.soundPresence
+    return presence === 'available' && this.cannotTake(listener) ? 'unsupported-codec' : presence
+  }
+
   private hand(packet: SoundPacket): void {
-    for (const listener of [...this.listeners.keys()]) listener.onPacket(packet)
+    for (const listener of [...this.listeners.keys()]) {
+      if (!this.isBeyond(listener)) listener.onPacket(packet)
+    }
+  }
+
+  private handDecoded(packet: SoundPacket): void {
+    for (const listener of [...this.listeners.keys()]) {
+      if (this.takesDecoded(listener)) listener.onPacket(packet)
+    }
   }
 
   private hold(packet: SoundPacket): void {

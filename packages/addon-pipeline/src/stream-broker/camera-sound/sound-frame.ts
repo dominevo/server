@@ -15,6 +15,11 @@ export interface SoundFrame {
 }
 
 export interface SoundListener {
+  /**
+   * It takes AAC-LC only: what a camera sends as AAC beyond that (HE-AAC, SBR, PS) comes to it
+   * through the encoder, as another codec does.
+   */
+  readonly plainAac?: boolean
   onFrame(frame: SoundFrame): void
   /** None comes for now, and why. The next frame says that it is over. */
   onSilence(reason: SilenceReason): void

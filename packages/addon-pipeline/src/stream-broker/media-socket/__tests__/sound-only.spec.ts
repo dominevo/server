@@ -121,6 +121,24 @@ describe.each([
     expect(rig.watching(CAMERA)).toBe(1)
   })
 
+  it('asks for plain AAC, which a view does not', async () => {
+    const asked: SoundListener[] = []
+    const listen = rig.sounds.listen
+    rig.sounds.listen = (deviceId, camStreamId, listener) => {
+      asked.push(listener)
+      return listen(deviceId, camStreamId, listener)
+    }
+    const client = await listening()
+    // Who asks whether there is sound, and the stream itself.
+    expect(asked.map(({ plainAac }) => plainAac)).toEqual([true, true])
+    client.page.say({ t: 'close', stream: 1 })
+    await vi.waitFor(() => expect(rig.sounds.listeners.size).toBe(0))
+    asked.length = 0
+    client.page.say({ ...openLive(2, CAMERA), audio: true })
+    await vi.waitFor(() => expect(asked.length).toBeGreaterThan(0))
+    expect(asked.map(({ plainAac }) => plainAac)).not.toContain(true)
+  })
+
   it('takes no steps of quality when the quality is left to the hub', async () => {
     const client = await listening(soundOnly(1, { profile: 'auto' }))
     expect(client.page.said('opened')[0]?.auto).toBeUndefined()

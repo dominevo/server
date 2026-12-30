@@ -1,5 +1,6 @@
 import type { IScopedLogger } from '@dominevo/types'
 import type { AudioChildSpawn } from '../aac/aac-encoder-child.js'
+import { isPlainAacLc } from '../aac/audio-config.js'
 import type { SessionClock } from '../media-session/session-clock.js'
 import type {
   SoundPacket,
@@ -7,6 +8,7 @@ import type {
   SoundTap,
   TappableSound,
 } from '../stream-broker/sound-tap.js'
+import { PlainSound } from './plain-sound.js'
 import { SharedEncoder } from './shared-encoder.js'
 import { SoundClock } from './sound-clock.js'
 import type { SilenceReason, SoundFrame, SoundListener, SoundListening } from './sound-frame.js'
@@ -46,6 +48,7 @@ interface Asked {
   /** Another stream of the camera hands the moments over again that the one before it had. */
   readonly afterMs: number
   tap: SoundTap | null
+  broker: TappableSound | null
 }
 
 const REASON_OF: Readonly<Record<SoundPresence, SilenceReason | null>> = {
@@ -58,6 +61,7 @@ const REASON_OF: Readonly<Record<SoundPresence, SilenceReason | null>> = {
 /**
  * The sound of ONE camera while somebody listens (planning#1368): what the camera sends as AAC goes
  * through as it is, anything else through one encoder, whoever listens and on whatever quality.
+ * AAC beyond LC goes through too, and is encoded again only while somebody takes plain AAC only.
  *
  * It listens to the stream of its first listener. When nobody who asked for that stream is left, it
  * goes over to one that somebody still has, so that no stream is kept only for its sound.
@@ -67,6 +71,10 @@ export class CameraSound {
   private asked: Asked | null = null
   private clock = new SoundClock()
   private readonly encoder: SharedEncoder
+  /** For the listeners that take plain AAC, while the camera's own is more than that. */
+  private plain: PlainSound | null = null
+  /** The newest AAC of the camera was beyond LC. */
+  private isBeyondLc = false
   private held: readonly SoundFrame[] = []
   private heldBytes = 0
   /** When the newest packet came. */
@@ -88,11 +96,16 @@ export class CameraSound {
       this.settleReady = resolve
     })
     this.encoder = new SharedEncoder({
-      ...{ deviceId, logger: deps.logger, spawn: deps.spawn, ffmpegPath: deps.ffmpegPath },
-      now: () => deps.clock.now(),
+      ...this.encoding(),
       onFrame: (frame) => this.hand(frame),
       onFailed: () => this.fallSilent('failed'),
     })
+  }
+
+  private encoding() {
+    const { deviceId, deps } = this
+    const { logger, spawn, ffmpegPath, clock } = deps
+    return { deviceId, logger, spawn, ffmpegPath, now: () => clock.now() }
   }
 
   listen(camStreamId: string, told: SoundListener): SoundListening {
@@ -105,7 +118,7 @@ export class CameraSound {
     } else if (this.silence !== null) told.onSilence(this.silence)
     return {
       ready: this.ready,
-      held: () => this.held,
+      held: () => (told.plainAac === true && this.isBeyondLc ? [] : this.held),
       close: () => this.leave(listener),
     }
   }
@@ -115,6 +128,7 @@ export class CameraSound {
     this.listeners = this.listeners.filter((other) => other !== listener)
     const [next] = this.listeners
     if (next === undefined) return this.end()
+    if (!this.listeners.some((other) => other.told.plainAac === true)) this.stopPlain()
     const { asked } = this
     if (asked === null) return
     if (this.listeners.some(({ camStreamId }) => camStreamId === asked.camStreamId)) return
@@ -125,6 +139,7 @@ export class CameraSound {
     this.cancelLook?.()
     this.asked?.tap?.close()
     this.asked = null
+    this.stopPlain()
     this.encoder.stop()
     this.settleReady()
     this.onOver()
@@ -133,7 +148,7 @@ export class CameraSound {
   /** The tap there is stays until the other one is there. */
   private ask(camStreamId: string): void {
     const before = this.asked
-    const asked: Asked = { camStreamId, afterMs: this.newestAt, tap: null }
+    const asked: Asked = { camStreamId, afterMs: this.newestAt, tap: null, broker: null }
     this.asked = asked
     this.heardAt = this.deps.clock.now()
     void this.tap(asked).then(() => {
@@ -154,6 +169,7 @@ export class CameraSound {
         if (isAsked()) this.sourceGone('there is no source')
         return
       }
+      asked.broker = broker
       const tap = broker.tapSound({
         onPacket: (packet) => {
           if (isAsked() && packet.arrivedAtMs > asked.afterMs) this.take(packet)
@@ -196,20 +212,59 @@ export class CameraSound {
     this.newestAt = Math.max(this.newestAt, packet.arrivedAtMs)
     const heardAtMs = this.clock.place(packet.durationMs, packet.arrivedAtMs)
     if (packet.kind === 'pcm') {
+      // The source changed to another codec: one encoder serves everybody.
+      this.isBeyondLc = false
+      this.stopPlain()
       this.encoder.feed(packet, heardAtMs)
       return
     }
     this.encoder.stop()
     const { data, config, durationMs } = packet
-    this.hand({ data, config, heardAtMs, durationMs })
+    this.isBeyondLc = !isPlainAacLc(config)
+    if (this.isBeyondLc) this.startPlain()
+    else this.stopPlain()
+    this.hand({ data, config, heardAtMs, durationMs }, this.isBeyondLc ? 'own' : 'all')
   }
 
-  private hand(frame: SoundFrame): void {
+  private startPlain(): void {
+    const { asked } = this
+    if (this.plain !== null || asked === null || asked.broker === null) return
+    if (!this.listeners.some(({ told }) => told.plainAac === true)) return
+    const plain: PlainSound = new PlainSound({
+      ...this.encoding(),
+      broker: asked.broker,
+      afterMs: asked.afterMs,
+      onFrame: (frame) => {
+        if (this.plain === plain) this.hand(frame, 'plain')
+      },
+      onFailed: () => this.tellPlain('failed'),
+      onPresence: (presence) => {
+        const reason = REASON_OF[presence]
+        if (reason !== null) this.tellPlain(reason)
+      },
+    })
+    this.plain = plain
+    plain.start()
+  }
+
+  private stopPlain(): void {
+    this.plain?.stop()
+    this.plain = null
+  }
+
+  private tellPlain(reason: SilenceReason): void {
+    for (const { told } of this.listeners) if (told.plainAac === true) told.onSilence(reason)
+  }
+
+  /** `own`: what the camera sends beyond LC; `plain`: the same moment encoded again. */
+  private hand(frame: SoundFrame, to: 'all' | 'own' | 'plain' = 'all'): void {
     this.heardAt = this.deps.clock.now()
     this.wasHeard = true
     this.silence = null
-    this.hold(frame)
-    for (const { told } of this.listeners) told.onFrame(frame)
+    if (to !== 'plain') this.hold(frame)
+    for (const { told } of this.listeners) {
+      if (to === 'all' || (told.plainAac === true) === (to === 'plain')) told.onFrame(frame)
+    }
   }
 
   private hold(frame: SoundFrame): void {

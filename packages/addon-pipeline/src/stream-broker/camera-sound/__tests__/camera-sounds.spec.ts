@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { specLogger } from '../../__tests__/fixtures/gop-stream.js'
 import { aacLcConfig } from '../../aac/audio-config.js'
 import { FakeClock } from '../../media-session/__tests__/fixtures/fake-clock.js'
-import { SoundTaps, type SoundTrack } from '../../stream-broker/sound-tap.js'
+import { SoundTaps, type SoundTrack, soundTrackOf } from '../../stream-broker/sound-tap.js'
 import { CameraSounds } from '../camera-sounds.js'
 import type { SilenceReason, SoundFrame, SoundListening } from '../sound-frame.js'
 import { type FakeEncoders, fakeEncoders } from './fixtures/fake-encoder.js'
@@ -205,4 +205,87 @@ it('a source that shows pictures and names no sound has none', async () => {
   // Another quality may be known to have some.
   brokers.high?.setTrack(AAC)
   expect(await sounds.find(DEVICE, ['low', 'high'], new AbortController().signal)).toBe('high')
+})
+
+/** What a camera declares, as its bytes. */
+const declared = (...bytes: number[]): SoundTrack =>
+  soundTrackOf({
+    codec: 'aac',
+    sampleRate: 16_000,
+    channels: 1,
+    extraData: Uint8Array.from(bytes),
+    decodes: true,
+  })
+
+const listenPlain = async (stream = 'low'): Promise<{ ear: Ear; on: SoundListening }> => {
+  const ear = new Ear()
+  const listener = { plainAac: true, onFrame: ear.onFrame, onSilence: ear.onSilence } as const
+  const on = sounds.listen(DEVICE, stream, listener)
+  await settle()
+  return { ear, on }
+}
+
+/** What the broker decoded of 64 ms. */
+function decoded(count: number): void {
+  for (let n = 0; n < count; n += 1) {
+    clock.advance(64)
+    const data = Buffer.alloc(1_024 * 4)
+    brokers.low?.push([Buffer.alloc(512, 0x55)], clock.now())
+    const chunk = { data, sampleRate: 16_000, channels: 1, timestamp: clock.now() }
+    brokers.low?.pushDecoded(chunk, clock.now())
+  }
+}
+
+it.each([
+  ['HE-AAC', [0x2c, 0x0a, 0x88, 0x00]],
+  ['HE-AAC v2', [0xec, 0x0a, 0x88, 0x00]],
+  ['LC with an SBR extension', [0x14, 0x08, 0x56, 0xe5, 0xa8]],
+])('converts %s for a listener that takes plain AAC only', async (_name, bytes) => {
+  track(declared(...bytes))
+  const view = await listen()
+  const call = await listenPlain()
+  decoded(4)
+  expect(brokers.low?.wantsDecoded).toBe(true)
+  expect(encoders.made).toHaveLength(1)
+  encoders.made[0]?.puts(4)
+  // The view gets what the camera sends, as before.
+  expect(view.ear.frames).toHaveLength(4)
+  expect(view.ear.frames[0]?.config.specificConfig).toEqual(Uint8Array.from(bytes))
+  expect(call.ear.frames.length).toBeGreaterThan(1)
+  expect(call.ear.frames.every(({ config }) => config.codecString === 'mp4a.40.2')).toBe(true)
+  call.on.close()
+  expect(brokers.low?.wantsDecoded).toBe(false)
+  expect(encoders.alive).toHaveLength(0)
+  view.on.close()
+  await settle()
+  expect(brokers.low?.listening).toBe(0)
+})
+
+it('hands plain LC to such a listener as it is, and decodes nothing', async () => {
+  track(declared(0x14, 0x08))
+  const call = await listenPlain()
+  decoded(3)
+  expect(brokers.low?.wantsDecoded).toBe(false)
+  expect(call.ear.frames.map(({ data }) => data)).toEqual(
+    Array.from({ length: 3 }, () => Buffer.alloc(512, 0x55)),
+  )
+  expect(encoders.made).toHaveLength(0)
+})
+
+it('says why a listener of plain AAC hears nothing when the source cannot be decoded', async () => {
+  track(
+    soundTrackOf({
+      codec: 'aac',
+      sampleRate: 16_000,
+      channels: 1,
+      extraData: Uint8Array.from([0x2c, 0x0a, 0x88, 0x00]),
+      decodes: false,
+    }),
+  )
+  const view = await listen()
+  const call = await listenPlain()
+  speak(3, ['low'])
+  expect(view.ear.frames).toHaveLength(3)
+  expect(call.ear.frames).toEqual([])
+  expect(call.ear.silences).toEqual(['unsupported-codec'])
 })

@@ -86,6 +86,7 @@ export async function openSoundAlone(
     tell = resolve
   })
   let ahead: SoundListening | null = sounds.listen(deviceId, served, {
+    plainAac: true,
     onFrame: () => tell('has'),
     onSilence: (reason) => {
       if (reason === 'no-track' || reason === 'unsupported-codec') tell('none')

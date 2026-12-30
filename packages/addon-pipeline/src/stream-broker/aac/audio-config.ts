@@ -34,6 +34,33 @@ export function aacLcConfig(shape: AacShape): AudioConfig | null {
   return configOf(shape, AAC_LC, Uint8Array.from([bits >> 8, bits & 0xff]))
 }
 
+const SBR = 5
+/** What announces an extension behind the config of LC (ISO/IEC 14496-3, 1.6.2.1). */
+const EXTENSION_SYNC = 0x2b7
+
+/**
+ * AAC-LC and nothing more: not HE-AAC (object type 5), not HE-AAC v2 (29), and no LC config that
+ * announces SBR behind itself. SBR that only the frames say cannot be seen here.
+ */
+export function isPlainAacLc({ specificConfig }: Pick<AudioConfig, 'specificConfig'>): boolean {
+  let at = 0
+  const read = (bits: number): number => {
+    let value = 0
+    for (let n = 0; n < bits; n += 1, at += 1) {
+      value = (value << 1) | (((specificConfig[at >> 3] ?? 0) >> (7 - (at & 7))) & 1)
+    }
+    return value
+  }
+  if (read(5) !== AAC_LC) return false
+  if (read(4) === 0xf) read(24)
+  read(4)
+  // Frame length, core coder (with its delay) and extension flags of the general config.
+  read(1)
+  if (read(1) === 1) read(14)
+  read(1)
+  return !(read(11) === EXTENSION_SYNC && read(5) === SBR && read(1) === 1)
+}
+
 /** The same, from the bytes a camera declared: they travel to the page as they are. */
 export function declaredAacConfig(specificConfig: Uint8Array): AudioConfig | null {
   try {
