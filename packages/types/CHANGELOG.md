@@ -7,16 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.193] - 2026-12-30
-
 ### Added
 
-- A doorbell call can give a rung phone a live-view pass, and a phone can choose the live protocol its notification views use.
 - personalDeviceApp takes an Android push registration for calls only and marks such phones callsOnly.
 
 ### Changed
 
 - personalDeviceSelf.callPass gives the signed-in app the live-view pass of a doorbell call.
+
+## [0.1.193] - 2026-12-30
+
+### Added
+
+- A doorbell call can give a rung phone a live-view pass, and a phone can choose the live protocol its notification views use.
 
 ## [0.1.192] - 2026-12-30
 

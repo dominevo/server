@@ -7,11 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.263] - 2026-12-30
-
 ### Added
 
-- A live-view pass of a doorbell call stops working, and its open streams close, as soon as the call ends for that phone.
 - The hub writes one log line for each request that takes more than two seconds on its side.
 - An Android phone can register for doorbell calls and be rung; it receives calls only, no other notification.
 
@@ -22,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The doorbell device page names the phones registered for calls only, which a notification never reaches.
+
+## [0.1.263] - 2026-12-30
+
+### Added
+
+- A live-view pass of a doorbell call stops working, and its open streams close, as soon as the call ends for that phone.
 
 ## [0.1.262] - 2026-12-30
 

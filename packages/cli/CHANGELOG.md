@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the call pass of a doorbell call and the calls-only registration of a phone
+
 ## [0.1.123] - 2026-12-30
 
 ### Changed
