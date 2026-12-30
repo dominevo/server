@@ -29,6 +29,9 @@ id or lookup, any other capability and a share-link view are decided as before. 
 credential gets the same answer through its owner's verdict, and the provider keeps cutting its
 calls to the device it is bound to.
 
+The walkie-talkie methods of `personal-device-self` are not part of this. They list and reach the
+other phones of the home, so the grant rules decide them as before.
+
 The proof is computed inside `authorize` and handed to the grants matcher as its own parameter.
 `deviceReachProven` is not reused: it is another subject's verdict on every named device and
 skips the ownership gate, which is more than this proof says.
@@ -36,8 +39,9 @@ skips the ownership gate, which is more than this proof says.
 ## Consequences
 
 A new input field of those capabilities that names a device must be added to
-`OTHER_DEVICE_FIELDS`, or listed as another phone the provider judges (`target.deviceId`, the
-walkie-talkie target). The generated device selectors do not carry these fields.
+`OTHER_DEVICE_FIELDS`; `target.deviceId`, the walkie-talkie target, is outside this rule. The
+generated device selectors do not carry these fields. A new walkie-talkie method must be added to
+`WALKIE_METHODS`.
 
 ## Enforcement
 

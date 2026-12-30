@@ -18,7 +18,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { type AuthPrincipal, authorize } from '../authorize.js'
-import { OTHER_DEVICE_FIELDS } from '../own-phone-reach.js'
+import { OTHER_DEVICE_FIELDS, WALKIE_METHODS } from '../own-phone-reach.js'
 import { type DeviceScopeLookup } from '../scope-access.js'
 import { installPolicy, removePolicy } from './__fixtures__/feature-policy-fixture.js'
 
@@ -74,17 +74,17 @@ function ask(
 }
 
 const CAPS = ['personal-device-self', 'personal-device-app']
-const PHONE_METHODS = Object.entries(METHOD_ACCESS_MAP)
+const NAMING_METHODS = Object.entries(METHOD_ACCESS_MAP)
   .filter(([path, meta]) => CAPS.includes(meta.capName) && path in METHOD_DEVICE_SELECTORS)
   .map(([path]) => path)
+const PHONE_METHODS = NAMING_METHODS.filter((path) => !WALKIE_METHODS.has(path))
 
 describe('a camera-only person on their own phone', () => {
-  it('covers the call, walkie, push and registration methods', () => {
+  it('covers the call, push and registration methods', () => {
     expect(PHONE_METHODS).toEqual(
       expect.arrayContaining([
         'personalDeviceSelf.answerCall',
         'personalDeviceSelf.declineCall',
-        'personalDeviceSelf.walkieStart',
         'personalDeviceApp.registerPush',
         'personalDeviceApp.updatePush',
         'personalDeviceApp.report',
@@ -107,6 +107,16 @@ describe('a camera-only person on their own phone', () => {
         ok: false,
         reason: `Device ${deviceId} is not shared with this user`,
       })
+    }
+  })
+
+  it('leaves every walkie-talkie method to the grant rules', () => {
+    const walkie = NAMING_METHODS.filter((path) => /walkie/i.test(path))
+    expect(walkie.toSorted()).toEqual([...WALKIE_METHODS].toSorted())
+    const everything = person('me', [{ type: 'grants', items: [{ kind: 'all-devices' }] }])
+    for (const path of walkie) {
+      expect(ask(path, { deviceId: OWN_PHONE }).ok, path).toBe(false)
+      expect(ask(path, { deviceId: OWN_PHONE }, everything).ok, path).toBe(true)
     }
   })
 
@@ -169,7 +179,7 @@ describe('the other devices an own-phone call names', () => {
 
   /**
    * A new input field that names a device has to be decided here: judged as a grant
-   * (`OTHER_DEVICE_FIELDS`), or listed as another phone the walkie provider judges.
+   * (`OTHER_DEVICE_FIELDS`), or listed as the walkie-talkie target, which is outside this rule.
    */
   it('every device-naming input field of the two capabilities is known', () => {
     const found = new Set<string>()

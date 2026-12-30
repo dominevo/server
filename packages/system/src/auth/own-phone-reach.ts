@@ -9,6 +9,17 @@ import { type DeviceScopeLookup, referencedDeviceIds } from './scope-access.js'
 const OWN_PHONE_CAPS: ReadonlySet<string> = new Set(['personal-device-self', 'personal-device-app'])
 
 /**
+ * The household walkie-talkie is about the other phones as much as the own one, so it stays with
+ * the grant rules.
+ */
+export const WALKIE_METHODS: ReadonlySet<string> = new Set([
+  'personalDeviceSelf.walkieTargets',
+  'personalDeviceSelf.walkieStart',
+  'personalDeviceSelf.walkieRelease',
+  'personalDeviceSelf.setWalkieDnd',
+])
+
+/**
  * Input fields of those methods that name another device, mostly a camera. The generated device
  * selectors do not carry them, and owning the phone says nothing about them.
  */
@@ -39,7 +50,7 @@ function otherDevicesOf(input: unknown): readonly number[] {
 }
 
 /**
- * Non-null only for a method of {@link OWN_PHONE_CAPS} that names at least one device, every one
+ * Non-null only for a method of {@link OWN_PHONE_CAPS}, walkie-talkie aside, that names at least one device, every one
  * of which the ownership mirror gives to `subjectId`. A missing subject or lookup, an unknown
  * owner and a device without an owner all answer null: today's grant rules then decide.
  */
@@ -51,6 +62,7 @@ export function ownPhoneReachOf(
 ): OwnPhoneReach | null {
   const capName = METHOD_ACCESS_MAP[path]?.capName
   if (capName === undefined || !OWN_PHONE_CAPS.has(capName)) return null
+  if (WALKIE_METHODS.has(path)) return null
   const getOwner = lookup?.getOwner
   if (getOwner === undefined || !subjectId) return null
   const named = referencedDeviceIds(path, input)
