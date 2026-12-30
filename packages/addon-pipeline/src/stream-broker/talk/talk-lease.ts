@@ -13,8 +13,18 @@ export type TalkHolder = 'watch' | 'webrtc'
 /** Retry hint when the holder cannot say when it will stop (a WebRTC talk-back). */
 export const TALK_BUSY_DEFAULT_RETRY_S = 10
 
+/** Retry hint while the holder only waits for the camera's own end: a moment. */
+export const TALK_LETTING_GO_RETRY_S = 1
+
 export type TalkLeaseVerdict =
-  | { readonly ok: true }
+  | {
+      readonly ok: true
+      /**
+       * The talk is over, and the lease is kept only until the camera has ended it too. It is about
+       * THIS lease: a late call says nothing about the talker who has the camera by then.
+       */
+      readonly lettingGo: () => void
+    }
   | {
       readonly ok: false
       readonly holder: TalkHolder
@@ -31,6 +41,7 @@ interface Held {
   readonly holder: TalkHolder
   readonly endsAt: number | null
   readonly since: number
+  isLettingGo: boolean
 }
 
 /** A talker as the broker's client list shows it. */
@@ -48,14 +59,20 @@ export class TalkLeases implements TalkLeasePort {
   tryAcquire(deviceId: number, holder: TalkHolder, endsAt?: number): TalkLeaseVerdict {
     const current = this.held.get(deviceId)
     if (current !== undefined) {
-      const remainingS =
-        current.endsAt === null
-          ? TALK_BUSY_DEFAULT_RETRY_S
-          : Math.max(1, Math.ceil((current.endsAt - this.now()) / 1000))
-      return { ok: false, holder: current.holder, retryAfterS: remainingS }
+      return { ok: false, holder: current.holder, retryAfterS: this.retryAfterS(current) }
     }
-    this.held.set(deviceId, { holder, endsAt: endsAt ?? null, since: this.now() })
-    return { ok: true }
+    const held: Held = {
+      ...{ holder, endsAt: endsAt ?? null, since: this.now() },
+      isLettingGo: false,
+    }
+    this.held.set(deviceId, held)
+    return { ok: true, lettingGo: () => void (held.isLettingGo = true) }
+  }
+
+  private retryAfterS({ endsAt, isLettingGo }: Held): number {
+    if (isLettingGo) return TALK_LETTING_GO_RETRY_S
+    if (endsAt === null) return TALK_BUSY_DEFAULT_RETRY_S
+    return Math.max(1, Math.ceil((endsAt - this.now()) / 1000))
   }
 
   /** Releases only a lease `holder` owns: a late release cannot free another talker's. */

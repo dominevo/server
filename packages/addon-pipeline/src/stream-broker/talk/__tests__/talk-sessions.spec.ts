@@ -263,6 +263,36 @@ describe('talk codec', () => {
 /** A provider call that never answers. */
 const never = (): Promise<never> => new Promise<never>(() => undefined)
 
+describe('a talk that is over and waits for the end of the camera', () => {
+  it('is busy for a second, and a talk that goes on is busy for its rest', async () => {
+    const first = await open('login-1')
+    expect(await open('login-2').catch((e: unknown) => e)).toMatchObject({ retryAfterS: 600 })
+    let cameraEnded = (): void => {}
+    const { endTalkSession } = intercom
+    intercom.endTalkSession = () => new Promise<void>((resolve) => (cameraEnded = resolve))
+    const closing = sessions.close(first, 'deleted')
+    await settle()
+    const refused = await open('login-2').catch((e: unknown) => e)
+    expect(refused).toMatchObject({ reason: 'busy', retryAfterS: 1 })
+    expect(leases.holderOf(DEVICE)).toBe('watch')
+    cameraEnded()
+    await closing
+    intercom.endTalkSession = endTalkSession
+    await open('login-2')
+    // The next talk is not on its way out.
+    expect(await open('login-1').catch((e: unknown) => e)).toMatchObject({ retryAfterS: 600 })
+  })
+
+  it('a late word of an earlier lease does not mark the one that is held now', () => {
+    const endsAt = Date.now() + 600_000
+    const first = leases.tryAcquire(DEVICE, 'watch', endsAt)
+    leases.release(DEVICE, 'watch')
+    leases.tryAcquire(DEVICE, 'watch', endsAt)
+    if (first.ok) first.lettingGo()
+    expect(leases.tryAcquire(DEVICE, 'webrtc')).toMatchObject({ ok: false, retryAfterS: 600 })
+  })
+})
+
 describe('a hung provider cannot hold the lease', () => {
   it('frees the lease when endTalkSession hangs', async () => {
     const s = await open()

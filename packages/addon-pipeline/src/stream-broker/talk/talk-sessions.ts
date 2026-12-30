@@ -15,7 +15,7 @@
  * The first chunk of a session goes straight out, whatever its seq. Every provider await
  * is bounded (`providerTimeoutMs`) and the lease is released in a `finally`, so a hung camera
  * cannot hold it forever. The lease is given back after the camera's own end, so that the end of one
- * talker never reaches the next.
+ * talker never reaches the next; who asks meanwhile is `busy` for a second, not for the rest of the talk.
  *
  * A stream of the live protocol of the same login can take the place of the POSTs (`attach`): then
  * its frames are the voice. Such a session goes on only while its gated request is repeated, because
@@ -137,6 +137,8 @@ const DEFAULT_PROVIDER_TIMEOUT_MS = 5_000
 interface Live extends TalkSession {
   /** The talk session at the camera. */
   readonly cameraSession: string
+  /** Tells the lease that only the camera's own end is waited for. */
+  readonly lettingGo: () => void
   /** The stream that is the voice now; without one the POSTs are. */
   source: VoiceSource | null
   renewTimer: NodeJS.Timeout | null
@@ -312,6 +314,7 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
   const end = async (live: Live, reason: TalkEndReason): Promise<void> => {
     if (live.ended) return
     live.ended = true
+    live.lettingGo()
     clearTimeout(live.hardTimer)
     if (live.idleTimer !== null) clearTimeout(live.idleTimer)
     if (live.holdTimer !== null) clearTimeout(live.holdTimer)
@@ -411,6 +414,7 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
   const openSession = async (
     { deviceId, owner }: Pick<TalkSession, 'deviceId' | 'owner'>,
     startedAt: number,
+    lettingGo: () => void,
   ): Promise<Live> => {
     const { wireCodec } = await checkCamera(deviceId)
     const starting = intercom.startTalkSession(deviceId)
@@ -445,6 +449,7 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
       deviceId,
       owner,
       cameraSession,
+      lettingGo,
       source: null,
       renewTimer: null,
       gatedAt: startedAt,
@@ -497,7 +502,7 @@ export function createTalkSessions(deps: TalkSessionsDeps): TalkSessions {
         })
         throw new TalkOpenRefusedError('busy', verdict.retryAfterS, `held by ${verdict.holder}`)
       }
-      const run = openSession({ deviceId, owner }, startedAt)
+      const run = openSession({ deviceId, owner }, startedAt, verdict.lettingGo)
       opening.add(run)
       try {
         return await run
