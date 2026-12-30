@@ -17,13 +17,13 @@ import {
 } from './limits.js'
 import type { SessionLog } from './line-budget.js'
 import type { LinkMeter } from './link-meter.js'
+import type { LinkProbe } from './link-probe.js'
 import type {
   LiveOpening,
   LiveOpenRequest,
   OpeningWait,
   OpenRefusal,
   OpenRequest,
-  ServedPicture,
 } from './live-source.js'
 import type { LivePicture } from './live-stream.js'
 import {
@@ -37,10 +37,12 @@ import { RecordedPictures } from './recorded-pictures.js'
 import type {
   RecordedAsk,
   RecordedCommand,
+  RecordedLink,
   RecordedPlayer,
   RecordedSoundFrame,
   RecordedUnit,
   RecordedViewer,
+  ServedRecording,
 } from './recorded-source.js'
 import type { StreamLane } from './scheduler.js'
 import type { SessionClock } from './session-clock.js'
@@ -69,6 +71,9 @@ export interface LivePart {
 export interface TimelineStreamContext extends Pick<LivePlace, 'lane' | 'line' | 'soundLine'> {
   readonly request: OpenRequest
   readonly meter: LinkMeter
+  readonly probe: LinkProbe
+  /** What the other streams of the connection need. */
+  readonly othersKbps: () => number
   readonly clock: SessionClock
   readonly logger: SessionLog
   /** Absent: this host has no recordings. */
@@ -143,6 +148,7 @@ const NO_ANSWER = { reason: 'source-unavailable', fallback: false } as const
  */
 export class TimelineStream implements MediaStream {
   private readonly pictures: RecordedPictures
+  private readonly link: RecordedLink
   private live: ShownLive | null = null
   private player: RecordedPlayer | null = null
   /** The player, while the stream is on the clip it started in. */
@@ -164,7 +170,7 @@ export class TimelineStream implements MediaStream {
   private profile: MediaQuality
   private accept: MediaAccept
   /** What the page was told of the picture, the recorded one included. */
-  private served: ServedPicture | null = null
+  private served: ServedRecording | null = null
   private servedSaid = ''
   private saidState: SaidState | null = null
   /** `false`: the page still waits for the answer to its `open`. */
@@ -177,16 +183,22 @@ export class TimelineStream implements MediaStream {
 
   constructor(private readonly context: TimelineStreamContext) {
     const { stream, camera: deviceId, profile } = context.request
-    const { lane, line, soundLine, meter, logger, say, onNotRewritten } = context
+    const { lane, line, soundLine, meter, probe, clock, logger, say, onNotRewritten } = context
     this.profile = profile
     this.accept = context.request.accept
     this.openedAt = context.clock.now()
     this.isOpened = context.request.start.kind === 'live'
     this.pictures = new RecordedPictures({
-      ...{ stream, deviceId, lane, line, soundLine, meter, logger, say, onNotRewritten },
+      ...{ stream, deviceId, lane, line, soundLine, meter, clock, logger, say },
+      onNotRewritten,
       settled: (seq) => this.player?.settled(seq),
       source: () => (this.clip === null ? 'recorded' : 'clip'),
     })
+    this.link = {
+      ...{ clock, probe, othersKbps: context.othersKbps },
+      heldMs: () => this.pictures.heldMs,
+      kbps: () => this.pictures.needsKbps(),
+    }
   }
 
   get showing(): MediaReachKind {
@@ -239,7 +251,8 @@ export class TimelineStream implements MediaStream {
     const { start, stream, camera: deviceId, profile, accept } = request
     if (start.kind !== 'clip') return
     const { wanted: sound } = soundLine
-    const input = { stream, deviceId, profile, accept, sound, logger, clip: start }
+    const { link } = this
+    const input = { stream, deviceId, profile, accept, sound, link, logger, clip: start }
     this.clip = clips?.play({ ...input, events: this.events }) ?? null
     this.player = this.clip
     if (this.clip !== null) return
@@ -382,8 +395,10 @@ export class TimelineStream implements MediaStream {
         stream: this.context.request.stream,
         deviceId: this.context.request.camera,
         profile: this.profile,
+        view: this.context.request.view,
         accept: this.accept,
         sound: this.context.soundLine.wanted,
+        link: this.link,
         logger: this.context.logger,
         events: this.events,
       }) ?? null
@@ -476,7 +491,7 @@ export class TimelineStream implements MediaStream {
     this.say({ t: 'state', stream: this.stream, state })
   }
 
-  private tellServed(picture: ServedPicture): void {
+  private tellServed(picture: ServedRecording): void {
     this.served = picture
     if (this.live === null) this.sayServed()
   }

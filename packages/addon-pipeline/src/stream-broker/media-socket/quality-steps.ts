@@ -15,7 +15,7 @@ import type {
   StepRefusal,
 } from '../media-session/index.js'
 import { heard } from '../media-session/index.js'
-import { VIEWPORT_TILE_MAX_PX } from '../webrtc/adaptive-tier.js'
+import { isTile } from '../media-session/auto-rule.js'
 import { reduceProfileForTranscodeDown } from '../webrtc/broker-webrtc-server.js'
 import type { ResolvedTierSlot } from '../webrtc/resolve-tier-slot.js'
 import { WEBRTC_FALLBACK_PROFILE } from '../webrtc/webrtc-fallback-profile.js'
@@ -71,10 +71,6 @@ export interface QualityStepsDeps {
     signal: AbortSignal,
   ): Promise<LivePictures | null>
 }
-
-/** A view that small shows no more than the lowest quality has, as on the WebRTC view. */
-const isTile = ({ view }: LiveOpenRequest): boolean =>
-  view !== undefined && Math.max(view.width, view.height) < VIEWPORT_TILE_MAX_PX
 
 const refused = (refusal: StepRefusal): StepOpening => ({ ok: false, refusal })
 const UNAVAILABLE = refused({ why: 'unavailable' })

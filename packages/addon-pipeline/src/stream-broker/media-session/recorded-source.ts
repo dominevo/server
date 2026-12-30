@@ -1,9 +1,17 @@
-import type { AudioConfig, CamProfile, MediaAccept, MediaQuality } from '@dominevo/types'
+import type {
+  AudioConfig,
+  CamProfile,
+  MediaAccept,
+  MediaAutoState,
+  MediaQuality,
+} from '@dominevo/types'
 import type { SilenceReason } from '../camera-sound/sound-frame.js'
 import type { GopVideoCodec } from '../stream-broker/gop-attach/picture-head.js'
 import type { SessionLog } from './line-budget.js'
-import type { OpenRefusal, ServedPicture } from './live-source.js'
+import type { LinkProbe } from './link-probe.js'
+import type { OpenRefusal, OpenRequest, ServedPicture } from './live-source.js'
 import type { StreamCommand } from './media-stream.js'
+import type { SessionClock } from './session-clock.js'
 
 /** A recorded picture on its way to a page, placed by the moment it was recorded. */
 export interface RecordedUnit {
@@ -43,6 +51,23 @@ export type RecordedCommand = Extract<
 /** Whom a refusal answers; `open` for a stream that starts in a recording. */
 export type RecordedAsk = 'open' | 'setProfile' | RecordedCommand['t']
 
+/** What is shown, and with "Automatic" where that stands. */
+export interface ServedRecording extends ServedPicture {
+  readonly auto?: MediaAutoState
+}
+
+/** What "Automatic" goes by. */
+export interface RecordedLink {
+  readonly clock: SessionClock
+  readonly probe: LinkProbe
+  /** What the other streams of the connection need. */
+  readonly othersKbps: () => number
+  /** How long the reader has had to wait for the link, in all. */
+  readonly heldMs: () => number
+  /** What the recorded pictures take now, played in time. */
+  readonly kbps: () => number
+}
+
 export interface RecordedEvents {
   unit(unit: RecordedUnit): void
   /** At normal speed only, in step with the pictures. */
@@ -54,8 +79,8 @@ export interface RecordedEvents {
   /** A promise: the page has enough, and the reader waits for it. */
   ready(): Promise<void> | null
   state(state: 'loading' | 'playing' | 'paused'): void
-  /** Said before the first picture of that quality. */
-  served(picture: ServedPicture): void
+  /** Said before the first picture of that quality, and when "Automatic" has more to say of it. */
+  served(picture: ServedRecording): void
   /** Nothing was recorded near `atMs`. */
   gap(atMs: number, nextAtMs: number | null, cmd?: number): void
   /** Played to the end of what there is. */
@@ -71,6 +96,9 @@ export interface RecordedPlayInput {
   readonly accept: MediaAccept
   /** The page wants sound. */
   readonly sound: boolean
+  readonly link: RecordedLink
+  /** How large the page shows it. */
+  readonly view?: OpenRequest['view']
   readonly logger: SessionLog
   readonly events: RecordedEvents
 }

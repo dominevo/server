@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Recordings and clips: a play pressed right after a frame step always plays, and a play or speed that fails is reported as what was pressed
 - Recordings: a speed or drag that is not possible no longer shows a playing recording as paused; clips keep their sound after a short jump back, and a long clip survives a pause
 - Recordings: a camera that was opened before its first segment shows its footage without a restart of the recorder
+- Recordings over one connection (off by default): automatic quality goes up as soon as the link has proved it, and down when the link falls behind, instead of staying on the smallest quality
 
 ## [0.1.49] - 2026-12-30
 

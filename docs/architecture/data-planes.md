@@ -656,7 +656,7 @@ runs the same actions on both hosts.
   and at most two are on their way unconfirmed. A drag that has shown nothing and cannot read a position is refused once.
 - **The quality.** The first picture comes from `low`, unless the wanted one is in memory; the wanted one follows after 5 s.
   One that cannot be read is tried five times more, after 10 to 60 s, and what is shown goes on meanwhile; the same when the page
-  asked for it, and then `setProfile` is refused. `auto` stays on `low` here. A recording is never converted: a quality the device cannot play is passed over for one
+  asked for it, and then `setProfile` is refused. `auto` goes by the link, as told under "Automatic quality on the live protocol". A recording is never converted: a quality the device cannot play is passed over for one
   it can (`codecPath: lower-stream`), and without one the answer is `codec-unsupported` or `codec-unasked` before a byte is sent.
 - **Speeds** from 0.25x to the fastest of the timeline. Backwards is refused with `command-unsupported`, and so is a pause,
   a step or a speed on live pictures.
@@ -841,11 +841,19 @@ says which steps a camera has and opens them. It starts on the lowest quality.
   until the brake lets go.
 - **A change** is a `profile` and then a new `run`, at a keyframe; the old pictures flow until then. The camera's streams
   are read again for each.
+- **On a recording** (`media-recorded/auto-quality.ts`) the ladder, its waits, the margin and the probe are the same
+  (`auto-rule.ts`, `link-proof.ts`). It is fed with other facts: a quality needs what its footage weighs around the
+  position (one group of pictures is read), and the link is behind for the time the reader had to wait for it, because nothing of a
+  recording is left out. A position begins with `low`, or with the quality it stands at when that is in memory, and goes to the best
+  quality the link proved at once; a seek or the end of a drag measures nothing again. Once the link fell behind, only the waits of the
+  ladder lead up again, however often the page seeks. A quality that was not recorded there, cannot be read or cannot be played
+  is passed over. The page is told as with live pictures: `auto { step, why }` on `opened` and `profile`, `codec-unasked` included.
+  There is no 360-line step, and a filed clip has one quality.
 - **What the page does:** it sends `view` with the `open` (under 240 pixels the lowest quality is kept), draws `auto.step`, and
   answers `auto.why: codec-unasked` with `accept { stream, yes, no }`, once for each codec named. It ignores filler. It asks
   for `auto` only when `welcome.features` has that word.
 - Log: `media stream: automatic quality wants another step` with the numbers, `… stays, the step cannot be had`,
-  `… does not climb` with the reason, and `auto: { step, ups, downs }` on `media stream ended`.
+  `… does not climb` with the reason, and `auto: { step, ups, downs }` on `media stream ended`. Those of a recording say `automatic quality of a recording`.
 
 **A live picture the device cannot take is converted, the same way on both transports**
 ([D1293](../decisions/adr-1293-a-live-picture-a-device-cannot-take-is-converted-the-same-way-on-every-transport-and-starts-reduced-while-detection-is-slow.md)).

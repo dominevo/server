@@ -9,6 +9,7 @@ import { isUpTo, PictureLedger } from './picture-ledger.js'
 import { type RecordedPlace, RecordedSound } from './recorded-sound.js'
 import type { RecordedSoundFrame, RecordedUnit } from './recorded-source.js'
 import type { StreamLane } from './scheduler.js'
+import type { SessionClock } from './session-clock.js'
 import type { SoundLine } from './sound-line.js'
 import type { StreamLine } from './stream-line.js'
 import { type VideoUnit, VideoUnits } from './video-units.js'
@@ -23,6 +24,7 @@ export interface RecordedPicturesContext {
   readonly line: StreamLine
   readonly soundLine: SoundLine
   readonly meter: LinkMeter
+  readonly clock: Pick<SessionClock, 'now'>
   readonly logger: SessionLog
   readonly say: (message: HubMessage) => void
   /** Asked when a run begins. */
@@ -72,6 +74,9 @@ export class RecordedPictures {
   private pushes: readonly { readonly seq: number; readonly fate: Fate }[] = []
   private readonly fates = new Map<LivePicture, Fate>()
   private waiting: readonly (() => void)[] = []
+  /** The reader waits since then. */
+  private heldSince: number | null = null
+  private heldBeforeMs = 0
   /** The next picture that can be sent is a keyframe. */
   private needsKeyframe = true
   private sentPictures = 0
@@ -138,6 +143,7 @@ export class RecordedPictures {
 
   ready(): Promise<void> | null {
     if (this.closed || !this.isFull) return null
+    this.heldSince ??= this.context.clock.now()
     return new Promise((resolve) => {
       this.waiting = [...this.waiting, resolve]
     })
@@ -171,6 +177,12 @@ export class RecordedPictures {
 
   needsKbps(): number {
     return this.kbps
+  }
+
+  /** How long the reader has had to wait, in all: the link did not keep up with the pictures. */
+  get heldMs(): number {
+    const { heldSince } = this
+    return this.heldBeforeMs + (heldSince === null ? 0 : this.context.clock.now() - heldSince)
   }
 
   /** Nothing was ever given to it. */
@@ -373,6 +385,8 @@ export class RecordedPictures {
   private letGoOn(): void {
     if (this.waiting.length === 0) return
     if (!this.closed && this.isFull) return
+    this.heldBeforeMs = this.heldMs
+    this.heldSince = null
     const waiting = this.waiting
     this.waiting = []
     for (const goOn of waiting) goOn()

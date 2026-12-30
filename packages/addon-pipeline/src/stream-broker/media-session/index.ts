@@ -39,11 +39,13 @@ export type {
   RecordedAsk,
   RecordedCommand,
   RecordedEvents,
+  RecordedLink,
   RecordedPlayer,
   RecordedPlayInput,
   RecordedSoundFrame,
   RecordedUnit,
   RecordedViewer,
+  ServedRecording,
 } from './recorded-source.js'
 export { reachKindOfStart, type StreamEntry, type StreamGate } from './stream-gate.js'
 export type { TalkDesk, TalkEndWord, TalkVoice } from './stream-talks.js'

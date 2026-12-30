@@ -376,7 +376,8 @@ export class MediaSession {
     const { meter, clock, log: logger } = this
     const sound = { stream, deviceId: camera, lane, meter, logger, say }
     return new TimelineStream({
-      ...{ request, lane, meter, clock, logger, say },
+      ...{ request, lane, meter, clock, logger, say, probe: this.probe },
+      othersKbps: () => this.othersKbps(stream),
       ...(recorded === undefined ? {} : { recorded }),
       ...(clips === undefined ? {} : { clips }),
       hasRecordings: () => this.hasRecordings(camera),
@@ -521,14 +522,18 @@ export class MediaSession {
       steps,
       served: { served, codecPath, reduced },
       probe: this.probe,
-      othersKbps: () =>
-        [...this.streams]
-          .filter(([id]) => id !== stream)
-          .reduce((sum, [, { media }]) => sum + (media?.needsKbps() ?? 0), 0),
+      othersKbps: () => this.othersKbps(stream),
       clock: this.clock,
       logger: this.log,
       say: (message) => this.say(message),
     })
+  }
+
+  /** What the other streams of the connection need. */
+  private othersKbps(stream: number): number {
+    return [...this.streams]
+      .filter(([id]) => id !== stream)
+      .reduce((sum, [, { media }]) => sum + (media?.needsKbps() ?? 0), 0)
   }
 
   private liveStream(

@@ -1,13 +1,8 @@
 import type { HubMessage, MediaAccept, MediaAutoState } from '@dominevo/types'
 import type { GopAttachReport } from '../stream-broker/gop-attach/gop-attachment.js'
-import {
-  ADAPTIVE_CONFIG,
-  ADAPTIVE_DELIVERY_CONFIG,
-  ADAPTIVE_TICK_MS,
-} from '../webrtc/adaptive-config.js'
+import { ADAPTIVE_DELIVERY_CONFIG, ADAPTIVE_TICK_MS } from '../webrtc/adaptive-config.js'
 import {
   AdaptiveController,
-  type AdaptiveControllerConfig,
   type LadderDecision,
   type Tier,
 } from '../webrtc/adaptive-controller.js'
@@ -15,27 +10,15 @@ import { capacityBarKbps } from '../webrtc/climb-capacity.js'
 import { describeClimbHold, HoldLogGate } from '../webrtc/climb-hold.js'
 import { deliveryWindowMs } from '../webrtc/delivery-meter.js'
 import { buildStallSample } from '../webrtc/stall-tracker.js'
+import { AUTO_CONFIG, HOLD_LOG_QUIET_MS, STEP_AGAIN_MS } from './auto-rule.js'
 import type { SessionLog } from './line-budget.js'
 import type { LinkProbe } from './link-probe.js'
+import { LinkProof } from './link-proof.js'
 import type { QualityStep, QualitySteps, ServedPicture, StepRefusal } from './live-source.js'
 import type { LiveStream, StartVerdict } from './live-stream.js'
 import type { AckMessage, MediaStream, StreamCommand } from './media-stream.js'
 import type { SessionClock } from './session-clock.js'
 
-/**
- * The ladder of the WebRTC view, with one other number: the link must have confirmed 1.5 times what
- * the next quality needs. There a queue that builds up loses packets and the picture goes on; here
- * nothing is lost, so a link without room to spare makes the picture stand still.
- */
-export const AUTO_CONFIG: AdaptiveControllerConfig = {
-  ...ADAPTIVE_CONFIG,
-  climbCapacityMargin: 1.5,
-}
-
-/** What the link proved is believed for so long. */
-const PROVEN_FOR_MS = 10_000
-/** A step that could not be had is left out for so long. */
-const STEP_AGAIN_MS = 30_000
 /** The source of a step may have to be dialled, or its conversion started. */
 const STEP_WAIT_MS = 15_000
 /** Then a keyframe is waited for: one GOP as it was measured, and never longer than this. */
@@ -49,8 +32,6 @@ const LOWEST_NEEDS_KBPS = 800
 /** The start of a GOP weighs more than its average: over this much of it, by a quarter at most. */
 const START_TELLS_MS = 1_000
 const START_WEIGHS_MORE = 1.25
-/** A reason for not climbing is written again after this. */
-const HOLD_LOG_QUIET_MS = 60_000
 
 export interface AutoStreamContext {
   readonly stream: number
@@ -73,11 +54,6 @@ interface Move {
   readonly abort: AbortController
 }
 
-interface Proof {
-  readonly kbps: number
-  readonly at: number
-}
-
 /**
  * "Automatic" on a live stream (D1316): the pictures are {@link LiveStream}'s, the steps those of the
  * WebRTC view, decided by the same {@link AdaptiveController}. This class feeds it what the connection
@@ -86,6 +62,7 @@ interface Proof {
  */
 export class AutoStream implements MediaStream {
   private readonly controller: AdaptiveController
+  private readonly proof: LinkProof
   private readonly holdLog = new HoldLogGate(HOLD_LOG_QUIET_MS)
   /** Steps left out, and until when. */
   private readonly withheld = new Map<QualityStep, number>()
@@ -102,10 +79,6 @@ export class AutoStream implements MediaStream {
   /** Waits for the brake of the conversions to let go. */
   private busy: AbortController | null = null
   private move: Move | null = null
-  private proof: Proof | null = null
-  private cancelProbe: (() => void) | null = null
-  /** What was measured until then was too much to believe. */
-  private doubtedAt = -Infinity
   private dueBefore = 0
   private ups = 0
   private downs = 0
@@ -131,6 +104,11 @@ export class AutoStream implements MediaStream {
       onReduceMtu: () => {},
       onTranscodeDown: (decision) => this.decided('smallest', decision),
       onTranscodeUp: (decision) => this.leaveSmallest(decision),
+    })
+    const { stream, probe, othersKbps } = context
+    this.proof = new LinkProof({
+      ...{ stream, controller: this.controller, probe, othersKbps, clock },
+      isMoving: () => this.move !== null,
     })
     this.cancelTick = clock.after(ADAPTIVE_TICK_MS, () => this.tick())
   }
@@ -188,7 +166,7 @@ export class AutoStream implements MediaStream {
   close(): Readonly<Record<string, unknown>> {
     this.closed = true
     this.cancelTick()
-    this.cancelProbe?.()
+    this.proof.close()
     this.busy?.abort()
     this.move?.abort.abort()
     // Whatever its source answers now, nothing follows from it.
@@ -224,7 +202,7 @@ export class AutoStream implements MediaStream {
     if (!this.climbing) return this.controller.suspend(now)
     this.feed(now)
     this.controller.tick(now)
-    this.probeWhenDue(now)
+    this.proof.whenDue(({ nextTier }) => this.probe(nextTier, () => this.proof.climbIfProven()))
     this.writeHold(now)
   }
 
@@ -247,47 +225,7 @@ export class AutoStream implements MediaStream {
     if (due > this.dueBefore)
       this.controller.onLoss({ packetsLost: lost, highestSequence: due }, now)
     this.dueBefore = due
-    this.tellCapacity(now)
-  }
-
-  private tellCapacity(now: number): void {
-    const { proof } = this
-    this.controller.onCapacity({
-      rembKbps: null,
-      probeKbps: proof?.kbps ?? null,
-      // While a step is on its way nothing above it is wanted.
-      probeFresh: this.move === null && proof !== null && now - proof.at <= PROVEN_FOR_MS,
-    })
-  }
-
-  /** Asks the link when nothing but its speed is missing, so that the climb is not later for it. */
-  private probeWhenDue(now: number): void {
-    const hold = this.controller.climbHold
-    if (hold === null || this.move !== null || this.cancelProbe !== null) return
-    if (this.proof !== null && now - this.proof.at <= PROVEN_FOR_MS / 2) return
-    const soon = (hold.requiredHealthyMs ?? 0) - (hold.healthyForMs ?? 0) <= ADAPTIVE_TICK_MS
-    const waits = hold.code === 'capacity' || hold.code === 'cooldown' || hold.code === 'warming'
-    if (!waits || !soon || this.takeMeasured(now)) return
-    const { probe } = this.context
-    if (probe.mayRepeat) this.probe(hold.nextTier, () => this.climbIfProven())
-  }
-
-  /** What another stream found out about the link is as good as an own probe. */
-  private takeMeasured(now: number): boolean {
-    const { measured } = this.context.probe
-    if (measured === null || now - measured.at > PROVEN_FOR_MS) return false
-    if (measured.at <= Math.max(this.proof?.at ?? -Infinity, this.doubtedAt)) return false
-    this.proven(measured)
-    this.climbIfProven()
-    return true
-  }
-
-  /** @returns what is left for this stream. */
-  private proven({ kbps, at }: Proof): number {
-    const room = Math.max(1, kbps - this.context.othersKbps())
-    this.proof = { kbps: room, at }
-    this.tellCapacity(this.now)
-    return room
+    this.proof.tell()
   }
 
   /** The step over the lowest quality, where the WebRTC view goes from here too. */
@@ -298,30 +236,19 @@ export class AutoStream implements MediaStream {
   /** Two steps up when the link proved that much, else to the lowest quality as the camera sends it. */
   private leaveSmallest(decision: LadderDecision): void {
     const above = this.aboveLowest
-    if (above === null || (this.proof?.kbps ?? 0) < this.barOf(above)) {
+    if (above === null || (this.proof.kbps ?? 0) < this.barOf(above)) {
       return this.decided(this.controller.currentTier, decision)
     }
     this.controller.settleOn(above, this.now)
     this.decided(above, decision)
   }
 
-  private climbIfProven(): void {
-    if (this.controller.climbHold?.code === 'capacity') this.controller.tick(this.now)
-  }
-
   private probe(tier: Tier, then: (roomKbps: number) => void): void {
     const above = this.shown === 'smallest' ? this.aboveLowest : null
-    const wantedKbps = this.barOf(above ?? tier) + this.context.othersKbps()
-    this.cancelProbe = this.context.probe.ask({
-      stream: this.context.stream,
-      wantedKbps,
-      done: (kbps) => {
-        this.cancelProbe = null
-        if (this.closed) return
-        const room = this.proven({ kbps, at: this.now })
-        this.context.probe.judged(room >= this.barOf(tier))
-        then(room)
-      },
+    this.proof.ask({
+      wantedKbps: this.barOf(above ?? tier),
+      enoughKbps: this.barOf(tier),
+      then,
     })
   }
 
@@ -335,10 +262,7 @@ export class AutoStream implements MediaStream {
 
   private decided(step: QualityStep, decision: LadderDecision): void {
     const why = decision.cause === 'healthy' ? 'link-proven' : 'link-behind'
-    if (why === 'link-behind') {
-      this.proof = null
-      this.doubtedAt = this.now
-    }
+    if (why === 'link-behind') this.proof.doubt()
     const { stream, deviceId, logger } = this.context
     logger.info('media stream: automatic quality wants another step', {
       tags: { deviceId },
@@ -350,7 +274,7 @@ export class AutoStream implements MediaStream {
         lossRatio: Number(decision.lossRatio.toFixed(4)),
         deliveryRatio: decision.stall.deliveryRatio,
         stalledForMs: decision.stall.stalledForMs,
-        provenKbps: this.proof === null ? null : Math.round(this.proof.kbps),
+        provenKbps: this.proof.kbps === null ? null : Math.round(this.proof.kbps),
       },
     })
     if (why === 'link-proven' || isAbove(this.shown, step)) return this.go(step, why, null)
@@ -436,12 +360,12 @@ export class AutoStream implements MediaStream {
   /** What the step needs may be known only now that it is open. */
   private isProven(step: QualityStep): boolean {
     if (step === 'smallest') return true
-    return this.proof !== null && this.proof.kbps >= this.barOf(step)
+    return (this.proof.kbps ?? 0) >= this.barOf(step)
   }
 
   /** The start of a source is the first that is known of one that nobody measured. */
   private judgeStart(step: QualityStep, { burstBytes, burstMs }: GopAttachReport): StartVerdict {
-    const kbps = this.proof?.kbps ?? 0
+    const kbps = this.proof.kbps ?? 0
     const isTooMuch =
       this.context.steps.kbps(step) === null &&
       burstMs >= START_TELLS_MS &&

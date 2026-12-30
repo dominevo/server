@@ -17,9 +17,11 @@ import {
   type ScrubTierMiss,
 } from '../recorded/recorded-feeder.js'
 import type { RecordedAccess, RecordedReading } from '../recorded/recorded-reading.js'
-import type { ScrubFragmentCache } from '../recorded/scrub-fragment-cache.js'
+import type { CachedFragment, ScrubFragmentCache } from '../recorded/scrub-fragment-cache.js'
 import { readFragmentSound } from '../recorded/segment-sound.js'
 import { TimelineSession } from '../recorded/timeline-session.js'
+import { isTile } from '../media-session/auto-rule.js'
+import { AutoQuality, type QualityThere } from './auto-quality.js'
 import { Climb, type Warmed } from './climb.js'
 import { PositionPace } from './position-pace.js'
 import type { ReadLane } from './read-turns.js'
@@ -78,7 +80,7 @@ interface SpeedAsk {
 interface Back {
   readonly profile: CamProfile
   /** `null`: the player changed by itself. Else what the page wanted before. */
-  readonly wanted: CamProfile | null
+  readonly wanted: MediaQuality | null
 }
 
 interface PlayOptions {
@@ -151,7 +153,9 @@ export class TimelinePlayer implements RecordedPlayer {
   private readonly codecs: RecordedCodecs
   private readonly pace: PositionPace<FingerAt>
   private readonly climb: Climb
-  private wanted: CamProfile
+  /** The quality the page named last; while there is {@link auto}, that chooses. */
+  private named: CamProfile = LOWEST
+  private auto: AutoQuality | null = null
   private attempt: Attempt | null = null
   private drag: Drag | null = null
   private reader: Reader | null = null
@@ -182,7 +186,8 @@ export class TimelinePlayer implements RecordedPlayer {
     private readonly from: PlayerReading,
   ) {
     const { deviceId, accept, profile } = input
-    this.wanted = qualityOf(profile)
+    if (profile === 'auto') this.auto = this.automatic(LOWEST)
+    else this.named = profile
     this.codecs = new RecordedCodecs(accept)
     this.sound = new SoundReader(
       {
@@ -195,10 +200,7 @@ export class TimelinePlayer implements RecordedPlayer {
     this.pace = new PositionPace((at) => this.fingerAt(at))
     this.climb = new Climb({
       warm: (to) => this.warmQuality(to),
-      go: (to) => {
-        const back = this.backTo(null)
-        this.play('setProfile', this.positionMs, { first: to, back, isOwn: true })
-      },
+      go: (to) => this.change(to),
       missed: (to, tries, againInMs) =>
         this.log(
           'media stream: a better quality cannot be read, the smaller one stays',
@@ -276,19 +278,25 @@ export class TimelinePlayer implements RecordedPlayer {
   }
 
   setProfile(profile: MediaQuality): void {
-    const back = this.backTo(this.wanted)
-    this.wanted = qualityOf(profile)
+    if (profile === 'auto' && this.auto !== null) return
+    const back = this.backTo(this.auto === null ? this.named : 'auto')
+    const { reader } = this
+    this.choose(profile)
     this.climb.cancel()
     if (this.isStopped || this.drag !== null) return
     if (this.attempt?.isDone === false) return
-    if (this.reader?.profile !== this.wanted) {
-      this.play('setProfile', this.positionMs, { first: this.wanted, back })
+    // "Automatic" goes on from what is shown.
+    if (reader !== null && (this.auto !== null || reader.profile === this.wanted)) {
+      this.sayServed(reader)
+      return this.goOnFrom(reader)
     }
+    this.play('setProfile', this.positionMs, { first: this.wanted, back })
   }
 
   answered(accept: MediaAccept): void {
     this.codecs.answered(accept)
     this.climb.retry()
+    this.auto?.answered(accept)
   }
 
   settled(seq: number): void {
@@ -298,6 +306,7 @@ export class TimelinePlayer implements RecordedPlayer {
   stop(): void {
     this.halt()
     this.climb.cancel()
+    this.auto?.stop()
     this.drag = null
     this.attempt = null
     this.isPaused = false
@@ -308,6 +317,7 @@ export class TimelinePlayer implements RecordedPlayer {
   close(): Readonly<Record<string, unknown>> {
     this.closed = true
     this.climb.cancel()
+    const auto = this.auto === null ? {} : { auto: this.auto.close() }
     this.pace.forget()
     this.warmNext = null
     this.timeline.dispose()
@@ -315,12 +325,12 @@ export class TimelinePlayer implements RecordedPlayer {
     const { lane, release } = this.from
     release()
     const { opened, refusals, gaps } = this
-    return { recorded: { opened, refusals, gaps, readBytes: lane.bytes, readMs: lane.ms } }
+    return { recorded: { opened, refusals, gaps, readBytes: lane.bytes, readMs: lane.ms, ...auto } }
   }
 
   // ── What the page asks ────────────────────────────────────────────────────
 
-  private backTo(wanted: CamProfile | null): Back | null {
+  private backTo(wanted: MediaQuality | null): Back | null {
     const profile = this.reader?.profile
     return profile !== undefined && isProfile(profile) ? { profile, wanted } : null
   }
@@ -334,7 +344,10 @@ export class TimelinePlayer implements RecordedPlayer {
     const wasDrag = this.drag !== null
     this.pace.forget()
     if (isOwn) this.climb.stop()
-    else this.climb.cancel()
+    else {
+      this.climb.cancel()
+      this.auto?.moved()
+    }
     this.drag = null
     this.steps = []
     this.begin(command, atMs, cmd, { dragId, back })
@@ -355,6 +368,7 @@ export class TimelinePlayer implements RecordedPlayer {
   private startDrag(dragId: string | undefined): void {
     if (this.drag !== null) return
     this.climb.cancel()
+    this.auto?.moved()
     this.steps = []
     this.begin('scrubStart', null, undefined, { dragId })
     this.drag = {
@@ -497,29 +511,79 @@ export class TimelinePlayer implements RecordedPlayer {
     return others.find((other) => this.codecs.against(other, atMs) === null) ?? profile
   }
 
-  /** Whether the pictures of this quality are there, and this device can play them. */
+  /** What the page chose. "Automatic" begins with what is shown. */
+  private choose(profile: MediaQuality): void {
+    this.auto?.close()
+    this.auto = null
+    if (profile !== 'auto') {
+      this.named = profile
+      return
+    }
+    const shown = this.reader?.profile
+    this.auto = this.automatic(shown !== undefined && isProfile(shown) ? shown : LOWEST)
+  }
+
+  private automatic(start: CamProfile): AutoQuality {
+    const { stream, deviceId, link, logger, view } = this.input
+    return new AutoQuality({
+      ...{ stream, deviceId, link, logger, start, isTile: isTile({ view }) },
+      look: (at) => this.look(at),
+      go: (to) => this.change(to),
+      told: () => {
+        if (this.reader?.isAnnounced === true) this.sayServed(this.reader)
+      },
+    })
+  }
+
+  private get wanted(): CamProfile {
+    return this.auto?.wanted ?? this.named
+  }
+
+  /** The player goes to another quality by itself. */
+  private change(to: CamProfile): void {
+    this.play('setProfile', this.positionMs, { first: to, back: this.backTo(null), isOwn: true })
+  }
+
+  /** A picture is there, in this quality: a better one may follow. */
+  private goOnFrom({ profile }: Reader): void {
+    if (this.auto === null) {
+      if (profile !== this.wanted) this.climb.after(this.wanted)
+    } else if (isProfile(profile)) this.auto.landed(profile)
+  }
+
   private async warmQuality(to: CamProfile): Promise<Warmed> {
-    const { deviceId, events } = this.input
+    const there = await this.look(to)
+    if (there.is !== 'unplayable') return there.is
+    // The picture there is goes on. The page is asked once, and its answer starts this again.
+    if (there.askAbout !== null) {
+      const refusal = { reason: 'codec-unasked', codec: there.askAbout } as const
+      this.logRefusal('setProfile', refusal, 'a better quality waits for the device')
+      this.input.events.refused('setProfile', { ...refusal, fallback: false })
+    }
+    return 'unplayable'
+  }
+
+  /** Whether the pictures of this quality are there, and this device can play them. */
+  private async look(to: CamProfile): Promise<QualityThere> {
+    const { deviceId } = this.input
     const { reading, isFast } = this.from
     const atMs = this.positionMs
-    if (this.closed || atMs === null || reading.warm === undefined || !isFast()) return 'not-now'
+    const notNow = { is: 'not-now' } as const
+    if (this.closed || atMs === null || reading.warm === undefined || !isFast()) return notNow
     const cache = this.from.cache()
     if (cache.covering(to, atMs) === null) {
       const place = await this.from.locate({ deviceId, profile: to, epochMs: atMs })
-      if (this.closed || place.kind !== 'segment') return 'not-now'
+      if (this.closed || place.kind !== 'segment') return notNow
       await reading.warm(cache, to, atMs)
     }
-    const first = cache.covering(to, atMs)?.aus[0]
-    if (this.closed || first === undefined) return 'not-now'
+    const group = cache.covering(to, atMs)
+    const first = group?.aus[0]
+    if (this.closed || group === null || first === undefined) return notNow
     const refusal = this.codecs.judge(bufferOf(first.data), codecOf(first.codec))
-    if (refusal === null) return 'there'
+    if (refusal === null) return { is: 'there', kbps: weightOf(group) * this.speed }
     this.codecs.refuse(to, atMs, refusal)
-    // The picture there is goes on. The page is asked once, and its answer starts this again.
-    if (refusal.reason === 'codec-unasked') {
-      this.logRefusal('setProfile', refusal, 'a better quality waits for the device')
-      events.refused('setProfile', { ...refusal, fallback: false })
-    }
-    return 'unplayable'
+    const askAbout = refusal.reason === 'codec-unasked' ? refusal.codec : null
+    return { is: 'unplayable', askAbout }
   }
 
   private async warmNewest(): Promise<void> {
@@ -674,18 +738,24 @@ export class TimelinePlayer implements RecordedPlayer {
   private announce(reader: Reader): void {
     if (reader.isAnnounced) return
     reader.isAnnounced = true
-    const { profile } = reader
-    const isInstead = this.codecs.against(this.wanted, reader.lastEpochMs) !== null
+    this.sayServed(reader)
+  }
+
+  private sayServed({ profile, lastEpochMs }: Reader): void {
+    const served = isProfile(profile) ? profile : null
+    const isInstead = this.codecs.against(this.wanted, lastEpochMs) !== null
     this.input.events.served({
-      served: isProfile(profile) ? profile : null,
+      served,
       codecPath: isInstead && profile !== this.wanted ? 'lower-stream' : 'as-is',
       reduced: null,
+      ...(this.auto === null || served === null ? {} : { auto: this.auto.stateOf(served) }),
     })
   }
 
   private state(reader: Reader, { to, reason }: FeederStateTransition): void {
     const { events } = this.input
     if (reader.isBlocked) return
+    this.auto?.plays(to === 'playing')
     switch (to) {
       case 'loading':
         return events.state('loading')
@@ -693,7 +763,7 @@ export class TimelinePlayer implements RecordedPlayer {
       case 'paused':
         events.state(to)
         // A pause while a position is looked up: the picture there comes later.
-        if (reason !== 'rate-zero') this.landed()
+        if (reason !== 'rate-zero') this.landed(reader)
         return
       case 'gap':
         return this.nothingThere()
@@ -722,13 +792,13 @@ export class TimelinePlayer implements RecordedPlayer {
     if (this.attempt?.isDone === false) this.logOpening()
   }
 
-  private landed(): void {
+  private landed(reader: Reader): void {
     if (this.attempt?.isDone === false) this.logOpening()
     this.applyRate()
     const steps = this.steps
     this.steps = []
     for (const step of steps) this.sendStep(step)
-    if (this.reader?.profile !== this.wanted) this.climb.after(this.wanted)
+    this.goOnFrom(reader)
   }
 
   private nothingThere(): void {
@@ -794,9 +864,11 @@ export class TimelinePlayer implements RecordedPlayer {
 
   /** The quality that was shown goes on. When not even that can be read, `resume` is refused. */
   private goBack({ profile, wanted }: Back, reason: string, isAnswer: boolean): void {
-    if (wanted === null || !isAnswer) this.climb.failed(this.wanted)
-    else {
-      this.wanted = wanted
+    if (wanted === null || !isAnswer) {
+      if (this.auto === null) this.climb.failed(this.wanted)
+      else this.auto.failed(this.wanted, profile)
+    } else {
+      this.choose(wanted)
       this.answer('setProfile', FAILED, reason, undefined)
     }
     if (!this.closed) this.play('resume', this.positionMs, { first: profile, isOwn: true })
@@ -865,6 +937,7 @@ export class TimelinePlayer implements RecordedPlayer {
   private halt(): void {
     this.isStopped = true
     this.climb.stop()
+    this.auto?.plays(false)
     this.pace.forget()
     this.steps = []
     this.reader = null
@@ -954,8 +1027,9 @@ export class TimelinePlayer implements RecordedPlayer {
   }
 }
 
-/** "Automatic" in a recording is the smallest quality: nothing says yet that the link carries more. */
-const qualityOf = (profile: MediaQuality): CamProfile => (profile === 'auto' ? LOWEST : profile)
+/** Kbit/s of a group of pictures at normal speed. */
+const weightOf = ({ aus, durMs }: CachedFragment): number =>
+  durMs <= 0 ? 0 : (aus.reduce((sum, { data }) => sum + data.byteLength, 0) * 8) / durMs
 
 const codecOf = (codec: PlacedUnit['codec']): 'h264' | 'h265' =>
   codec === 'H264' ? 'h264' : 'h265'
