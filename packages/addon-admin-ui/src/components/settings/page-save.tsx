@@ -19,9 +19,9 @@
  */
 import { FormSaveBar } from '@dominevo/ui-library'
 import {
+  createContext,
   type ReactElement,
   type ReactNode,
-  createContext,
   useCallback,
   useContext,
   useEffect,
@@ -64,6 +64,8 @@ interface PageSaveContextValue {
 }
 
 const PageSaveContext = createContext<PageSaveContextValue | null>(null)
+/** Apart from the context above, so a card that only registers is not drawn again on every edit. */
+const PagePendingContext = createContext(0)
 
 function messageOf(err: unknown): string {
   return err instanceof Error && err.message.length > 0 ? err.message : String(err)
@@ -182,7 +184,7 @@ export function PageSaveProvider({ children, order }: PageSaveProviderProps): Re
 
   return (
     <PageSaveContext.Provider value={context}>
-      {children}
+      <PagePendingContext.Provider value={total}>{children}</PagePendingContext.Provider>
       {shownFailures.length > 0 ? (
         <div
           role="alert"
@@ -250,4 +252,9 @@ export function usePageSaveSection(id: string, section: PageSaveSection): boolea
 /** Save the whole page now (Enter in a field), or null outside a provider. */
 export function usePageSaveRequest(): (() => void) | null {
   return useContext(PageSaveContext)?.requestSave ?? null
+}
+
+/** How many changes the page has not saved yet; 0 outside a provider. */
+export function usePagePendingCount(): number {
+  return useContext(PagePendingContext)
 }

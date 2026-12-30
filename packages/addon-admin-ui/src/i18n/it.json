@@ -5616,6 +5616,129 @@
       "none": "Nessun proprietario",
       "share": "Condividi",
       "help": "Un dispositivo con proprietario è visibile solo al proprietario, a chi lo condivide con lui e agli amministratori. Senza proprietario segue l’accesso di ogni utente come prima."
+    },
+    "forms": {
+      "title": "Forma",
+      "help": "Alcuni dispositivi sono fatti di parti separate, come i relè di una scheda. Questo dispositivo può essere una delle sue parti, oppure tenerle come dispositivi separati. Scegli una forma per vedere cosa cambierebbe: non cambia nulla finché non confermi.",
+      "container": "Tieni le parti separate",
+      "containerHint": "Dispositivi separati",
+      "automatic": "{{what}} · automatica",
+      "now": "Attuale",
+      "loading": "Leggo quali forme può avere questo dispositivo…",
+      "unreadable": "Non è stato possibile leggere le forme di questo dispositivo",
+      "underWay": "Ora la forma non si può cambiare",
+      "noReason": "L'hub non ha indicato un motivo.",
+      "unsaved": "Salva o annulla le altre modifiche di questa pagina prima di cambiare la forma.",
+      "noRecord": "L'hub non ha un elenco completo di ciò che questo dispositivo ha preso quando è stato convertito. Alcune cose che erano della parte possono restare su questo dispositivo.",
+      "kind": {
+        "automation": "Automazione",
+        "scheduler": "Programmazione",
+        "action": "Azione",
+        "composition": "Personalizzazione",
+        "template-instance": "Automazione da modello",
+        "notification-rule": "Regola di notifica",
+        "notification-mute": "Notifiche silenziate",
+        "device-link": "Collegamento",
+        "export": "Esportazione",
+        "dashboard": "Dashboard",
+        "daylight-setting": "Impostazione luce diurna",
+        "setting": "Impostazione"
+      },
+      "stay": {
+        "merged": "È stata unita a una che questo dispositivo aveva già",
+        "shared": "Indicava questo dispositivo già prima della conversione",
+        "own": "È stata creata per questo dispositivo, non per la parte",
+        "unrecorded": "Non risulta se apparteneva alla parte",
+        "cannot-move": "Appartiene alla parte, ma non è stato possibile spostarla"
+      },
+      "risk": {
+        "may-stop": "Può smettere di funzionare",
+        "other-control": "Può agire su un altro comando"
+      },
+      "refusal": {
+        "state-changed": "Nel frattempo il dispositivo è cambiato",
+        "owner-not-ready": "{{addon}} non è ancora pronto",
+        "owner-failed": "{{addon}} non ha risposto",
+        "settings-held": "Su questo dispositivo c'è ancora un'impostazione fatta per un'altra forma",
+        "settings-unknown": "Non è stato possibile leggere le impostazioni della parte",
+        "child-has-children": "La parte ha a sua volta altre parti"
+      },
+      "unread": {
+        "title": "Non è stato possibile controllare tutto",
+        "message": "Questi non hanno potuto dire cosa conservano di questo dispositivo. Non compare qui sotto:"
+      },
+      "what": {
+        "title": "Cosa succede",
+        "creates": "“{{part}}” torna a essere un dispositivo separato. È un dispositivo nuovo: riceve una nuova identità e parte senza cronologia.",
+        "keeps": "“{{device}}” mantiene identità, nome, stanza e la cronologia registrata finora.",
+        "absorbs": "“{{device}}” prende il posto di “{{part}}”, che non è più un dispositivo separato."
+      },
+      "moves": {
+        "toPart_one": "Passa al nuovo dispositivo “{{part}}” ({{count}})",
+        "toPart_other": "Passano al nuovo dispositivo “{{part}}” ({{count}})",
+        "toDevice_one": "Passa a “{{device}}” ({{count}})",
+        "toDevice_other": "Passano a “{{device}}” ({{count}})",
+        "joined_one": "Unita a una che il dispositivo ha già ({{count}})",
+        "joined_other": "Unite a quelle che il dispositivo ha già ({{count}})",
+        "none": "Nessuna regola, automazione, collegamento o esportazione deve spostarsi.",
+        "noneKnown": "Nulla di ciò che è stato possibile controllare deve spostarsi."
+      },
+      "stays": {
+        "title_one": "Resta su “{{device}}” ({{count}})",
+        "title_other": "Restano su “{{device}}” ({{count}})"
+      },
+      "lost": {
+        "title": "Cosa si perde",
+        "history": "La cronologia di “{{part}}” come dispositivo separato",
+        "settings": "Le impostazioni che {{addon}} conservava per la parte"
+      },
+      "identity": {
+        "title": "Visto come un nuovo dispositivo da",
+        "hint": "Le routine create lì per quello vecchio vanno rifatte."
+      },
+      "dialog": {
+        "title": "“{{device}}”: passa a “{{name}}”",
+        "subtitle": "Non cambia nulla finché non confermi.",
+        "checking": "Controllo cosa cambierebbe…",
+        "unread": "Non è stato possibile leggere cosa cambierebbe",
+        "unanswered": "L'hub non ha confermato la modifica, quindi non si sa se è stata fatta",
+        "replacedTitle": "Il dispositivo è cambiato dopo l'anteprima",
+        "replaced": "Non è stato cambiato nulla. Ecco cosa succederebbe ora: ricontrolla prima di confermare.",
+        "refused": "Ora questa modifica non è possibile",
+        "checkAgain": "Ricontrolla",
+        "confirm": "Cambia forma",
+        "applying": "Modifica in corso…"
+      },
+      "answer": {
+        "refused": "L'hub non ha fatto la modifica",
+        "pending": "La modifica è iniziata e non è ancora finita",
+        "applied": "Fatto. Ora la forma è “{{name}}”.",
+        "appliedLeft": "Ora la forma è “{{name}}”, ma qualcosa è rimasto su questo dispositivo."
+      },
+      "pick": {
+        "title": "“{{name}}” è stata scelta ma non è attiva",
+        "message": "Il dispositivo è ancora nella forma “{{current}}”. Guarda l'anteprima per vedere cosa blocca la modifica.",
+        "unlisted": "L'integrazione non offre più questa forma. Il dispositivo resta nella forma “{{current}}”.",
+        "look": "Mostra l'anteprima",
+        "keep": "Resta con “{{current}}”"
+      },
+      "waiting": "Una modifica precedente sta ancora restituendo delle cose",
+      "left": {
+        "title_one": "Rimasta da modifiche precedenti ({{count}})",
+        "title_other": "Rimaste da modifiche precedenti ({{count}})",
+        "hint": "Appartengono a una parte di questo dispositivo, ma sono ancora impostate sul dispositivo stesso.",
+        "again": "Prova a restituirle"
+      },
+      "riskDetail": {
+        "thing": {
+          "may-stop": "Continua a indicare questo dispositivo, che non ha più un comando proprio.",
+          "other-control": "Continua a indicare questo dispositivo, che da quel momento è un altro comando: può agire su quello, o smettere di funzionare."
+        },
+        "setting": {
+          "may-stop": "Finché non viene restituita o rimossa da questo dispositivo, la parte funziona senza e questo dispositivo non può prendere un'altra forma.",
+          "other-control": "È stata fatta per la forma che il dispositivo lascia. La nuova forma non diventa attiva finché questa impostazione non viene restituita o rimossa dal dispositivo."
+        }
+      }
     }
   },
   "hero": {

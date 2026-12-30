@@ -21,19 +21,20 @@ import {
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeviceOwnerCard } from '../DeviceOwnerCard'
+import { DeviceFormCard } from '../forms/DeviceFormCard'
 import { MigrateDeviceCard } from '../MigrateDeviceCard'
-import type { AssignmentFacts } from './assignment-availability'
-import { type CustomizationState, currentComposition } from './customization-read'
-import { IdentityRow } from './IdentityRow'
 import { QuickDetailSaveProvider } from '../quick-detail-save'
-import { CustomizeTable } from './table/CustomizeTable'
+import type { AssignmentFacts } from './assignment-availability'
+import { ComposedCustomizeBody } from './ComposedCustomizeBody'
 import { ConfigDraftProvider } from './config/config-draft'
+import { type CustomizationState, currentComposition } from './customization-read'
 import { CustomizeDraftProvider, useDraftSection } from './customize-draft'
-import { useDraftCustomization } from './use-customization'
+import { IdentityRow } from './IdentityRow'
+import { CustomizeTable } from './table/CustomizeTable'
 import { useCameraSensors } from './use-camera-sensors-presence'
+import { useDraftCustomization } from './use-customization'
 import { useCustomizeFacts } from './use-customize-facts'
 import { useDefaultConsumables } from './use-default-consumables'
-import { ComposedCustomizeBody } from './ComposedCustomizeBody'
 
 /** The order Save writes the tab's sections in: the composition first, then what hangs off it. */
 const DRAFT_ORDER: readonly string[] = [
@@ -125,8 +126,8 @@ export function CustomizeTab({ deviceId }: CustomizeTabProps): ReactNode {
 
 /**
  * The one-shot per-device actions that live in Customize, under the table:
- * who owns the device (admin only; the card renders nothing for anyone else)
- * and, for a camera, replacing it with different hardware.
+ * the form it takes and who owns it (admin only; those cards render nothing for
+ * anyone else) and, for a camera, replacing it with different hardware.
  */
 function DeviceIdentityActions({ device }: { readonly device: DeviceInfo }): ReactNode {
   const label = useDeviceLabelById(device.id, 'full', device.name)
@@ -135,6 +136,7 @@ function DeviceIdentityActions({ device }: { readonly device: DeviceInfo }): Rea
       {device.type === DeviceType.Camera && (
         <MigrateDeviceCard deviceId={device.id} deviceName={label} />
       )}
+      <DeviceFormCard device={device} deviceName={label} />
       <DeviceOwnerCard
         deviceId={device.id}
         deviceName={label}

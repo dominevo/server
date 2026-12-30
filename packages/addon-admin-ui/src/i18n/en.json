@@ -5537,6 +5537,129 @@
       "none": "No owner",
       "share": "Share",
       "help": "An owned device is visible only to its owner, the people it is shared with and admins. Without an owner it follows each user’s access as before."
+    },
+    "forms": {
+      "title": "Form",
+      "help": "Some devices are made of separate parts, such as the relays of one board. This device can be one of its parts, or keep them as separate devices. Pick a form to see what would change: nothing changes until you confirm.",
+      "container": "Keep the parts separate",
+      "containerHint": "Separate devices",
+      "automatic": "{{what}} · automatic choice",
+      "now": "Now",
+      "loading": "Reading which forms this device can take…",
+      "unreadable": "The forms of this device could not be read",
+      "underWay": "The form cannot be changed now",
+      "noReason": "The hub gave no reason.",
+      "unsaved": "Save or discard the other changes on this page before changing the form.",
+      "noRecord": "The hub has no complete record of what this device took over when it was converted. Things that belonged to the part may stay on this device.",
+      "kind": {
+        "automation": "Automation",
+        "scheduler": "Schedule",
+        "action": "Action",
+        "composition": "Customization",
+        "template-instance": "Automation from a template",
+        "notification-rule": "Notification rule",
+        "notification-mute": "Muted notifications",
+        "device-link": "Link",
+        "export": "Export",
+        "dashboard": "Dashboard",
+        "daylight-setting": "Daylight setting",
+        "setting": "Setting"
+      },
+      "stay": {
+        "merged": "It was joined with one this device already had",
+        "shared": "It already named this device before it was converted",
+        "own": "It was made for this device, not for the part",
+        "unrecorded": "There is no record of whether it belonged to the part",
+        "cannot-move": "It belongs to the part but could not be moved"
+      },
+      "risk": {
+        "may-stop": "May stop working",
+        "other-control": "May act on another control"
+      },
+      "refusal": {
+        "state-changed": "The device changed in the meantime",
+        "owner-not-ready": "{{addon}} is not ready yet",
+        "owner-failed": "{{addon}} did not answer",
+        "settings-held": "A setting made for another form is still on this device",
+        "settings-unknown": "The settings of the part could not be read",
+        "child-has-children": "The part has parts of its own"
+      },
+      "unread": {
+        "title": "Not everything could be checked",
+        "message": "These could not say what they keep about this device. It is not listed below:"
+      },
+      "what": {
+        "title": "What happens",
+        "creates": "“{{part}}” becomes a separate device again. It is a new device: it gets a new identity and starts with no history.",
+        "keeps": "“{{device}}” keeps its identity, name and room, and the history recorded so far.",
+        "absorbs": "“{{device}}” takes over “{{part}}”, which is no longer a separate device."
+      },
+      "moves": {
+        "toPart_one": "Moves to the new device “{{part}}” ({{count}})",
+        "toPart_other": "Move to the new device “{{part}}” ({{count}})",
+        "toDevice_one": "Moves to “{{device}}” ({{count}})",
+        "toDevice_other": "Move to “{{device}}” ({{count}})",
+        "joined_one": "Joined with one the device already has ({{count}})",
+        "joined_other": "Joined with ones the device already has ({{count}})",
+        "none": "No rule, automation, link or export has to move.",
+        "noneKnown": "Nothing that could be checked has to move."
+      },
+      "stays": {
+        "title_one": "Stays on “{{device}}” ({{count}})",
+        "title_other": "Stay on “{{device}}” ({{count}})"
+      },
+      "lost": {
+        "title": "What is lost",
+        "history": "The history of “{{part}}” as a separate device",
+        "settings": "The settings {{addon}} kept for the part"
+      },
+      "identity": {
+        "title": "Seen as a new device by",
+        "hint": "Routines made there for the old one have to be set up again."
+      },
+      "dialog": {
+        "title": "“{{device}}”: change to “{{name}}”",
+        "subtitle": "Nothing changes until you confirm.",
+        "checking": "Checking what would change…",
+        "unread": "What would change could not be read",
+        "unanswered": "The hub did not confirm the change, so it is not known whether it was made",
+        "replacedTitle": "The device changed since the preview",
+        "replaced": "Nothing was changed. This is what would happen now: look at it again before you confirm.",
+        "refused": "This change is not possible now",
+        "checkAgain": "Check again",
+        "confirm": "Change form",
+        "applying": "Changing…"
+      },
+      "answer": {
+        "refused": "The hub did not make the change",
+        "pending": "The change has started and is not finished yet",
+        "applied": "Done. The form is now “{{name}}”.",
+        "appliedLeft": "The form is now “{{name}}”, but something stayed on this device."
+      },
+      "pick": {
+        "title": "“{{name}}” was picked but is not in force",
+        "message": "The device is still in the form “{{current}}”. Look at the preview to see what holds the change up.",
+        "unlisted": "The integration does not offer this form any more. The device stays in the form “{{current}}”.",
+        "look": "Show the preview",
+        "keep": "Stay with “{{current}}”"
+      },
+      "waiting": "An earlier change is still giving things back",
+      "left": {
+        "title_one": "Left behind by earlier changes ({{count}})",
+        "title_other": "Left behind by earlier changes ({{count}})",
+        "hint": "These belong to a part of this device but are still set on the device itself.",
+        "again": "Try to give them back"
+      },
+      "riskDetail": {
+        "thing": {
+          "may-stop": "It keeps naming this device, which has no control of its own any more.",
+          "other-control": "It keeps naming this device, which is another control from then on: it may act on that one, or stop working."
+        },
+        "setting": {
+          "may-stop": "Until it is given back or removed from this device, the part works without it and this device can take no other form.",
+          "other-control": "It was made for the form the device leaves. The new form is not taken until this setting is given back or removed from this device."
+        }
+      }
     }
   },
   "hero": {

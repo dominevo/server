@@ -385,6 +385,11 @@ vi.mock('../../DeviceOwnerCard', () => ({
     <div data-testid="owner-card">{props.deviceId}</div>
   ),
 }))
+vi.mock('../../forms/DeviceFormCard', () => ({
+  DeviceFormCard: (props: { readonly device: { readonly id: number } }) => (
+    <div data-testid="form-card">{props.device.id}</div>
+  ),
+}))
 vi.mock('../../MigrateDeviceCard', () => ({
   MigrateDeviceCard: (props: { readonly deviceId: number }) => (
     <div data-testid="migrate-card">{props.deviceId}</div>
@@ -895,6 +900,7 @@ describe('CustomizeTab — Owner and Migrate to (planning#1009)', () => {
     customization.current = NONE
     renderTab()
     expect(screen.getByTestId('owner-card')).toBeTruthy()
+    expect(screen.getByTestId('form-card').textContent).toBe(String(FEEDER.id))
     expect(screen.queryByTestId('migrate-card')).toBeNull()
   })
 })
