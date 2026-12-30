@@ -137,6 +137,14 @@ export class CredentialTokenService implements VerifierTokenRows {
     for (const listener of this.boundListeners) listener()
   }
 
+  private readonly deviceRevokedListeners = new Set<(deviceId: number) => void>()
+
+  /** Call back when a DEVICE credential is revoked, whoever revoked it; returns the unsubscribe. */
+  onDeviceTokenRevoked(listener: (deviceId: number) => void): () => void {
+    this.deviceRevokedListeners.add(listener)
+    return () => this.deviceRevokedListeners.delete(listener)
+  }
+
   /** Call back each time the store is bound; returns the unsubscribe. */
   onBound(listener: () => void): () => void {
     this.boundListeners.add(listener)
@@ -346,6 +354,10 @@ export class CredentialTokenService implements VerifierTokenRows {
     this.logger?.info('Token revoked', {
       meta: { tokenId: id, subjectId: row.data.subjectId },
     })
+    const { deviceBinding } = row.data
+    if (deviceBinding !== undefined && deviceBinding !== null) {
+      for (const listener of this.deviceRevokedListeners) listener(deviceBinding)
+    }
     return true
   }
 

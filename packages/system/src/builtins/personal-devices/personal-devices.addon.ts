@@ -35,6 +35,7 @@ import {
   retiredBucketRecordKinds,
   retiredKindPorts,
 } from './retired/retired-bucket-purge.js'
+import { createLeftGrantsSweep, serveCallPasses } from './call/call-live-wiring.js'
 import { CallPushSender } from './call/call-push-sender.js'
 import { WidgetReloadSender } from './widgets/widget-reload-sender.js'
 import { serverCatalogLookup } from './call/server-catalog-lookup.js'
@@ -132,6 +133,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   private phoneMutes: PhoneMuteStore | null = null
   private walkieDnd: WalkieDndStore | null = null
   private stayRecorder: StayRecorder | null = null
+  /** The grants of an earlier run were ended (D1336). */
+  private leftGrantsSweep: (() => void) | null = null
 
   constructor() {
     super({})
@@ -261,6 +264,9 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       updatePush: (input) => push.updatePush(input),
       unregisterPush: (input) => push.unregisterPush(input),
       reloadWidgets: (input) => widgetSender.send(input.deviceId),
+      getLiveProtocol: async (input) => ({
+        liveProtocol: await push.liveProtocolOf(input.deviceId),
+      }),
       sendTestPush: (input) => push.sendTest(input),
       sendSelfTestPush: (input) => push.sendSelfTest(input),
       sendSelfTestCall: (input) => selfTestCall.send(input),
@@ -293,6 +299,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     await this.servePushDeliveries()
     await this.serveWalkie(walkie.sessions)
     await this.serveWatchPlanes(service, watch)
+    await this.serveCallPasses(calls)
     const appTargets = buildAppTargetInstances({
       logger: this.ctx.logger,
       registrations: async () => (await pushStore.list()).map((row) => row.deviceId),
@@ -417,6 +424,29 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
   }
 
+  /** `call-live/<callId>`: the pass of one doorbell call, for the phone's device credential. */
+  private async serveCallPasses(calls: DoorbellCallService): Promise<void> {
+    const plane = this.ctx.dataPlane
+    if (plane === undefined) {
+      this.ctx.logger.warn(
+        'personal devices: no data plane, a ringing phone cannot open the camera',
+      )
+      return
+    }
+    await serveCallPasses({
+      plane,
+      logger: this.ctx.logger,
+      calls,
+      getDevice: (deviceId) => this.ctx.api.deviceManager.getDevice.query({ deviceId }),
+      usersWhoSeeDevice: async (deviceId, userIds) =>
+        (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
+          .userIds,
+      publicBase: async () =>
+        (await this.ctx.api.localNetwork.getAddresses.query()).roles.publicEndpoint.resolved,
+      mint: (input) => this.ctx.api.liveViewLink.mint.mutate(input),
+    })
+  }
+
   private buildWatchPairing(store: WatchPairingStore, hubId: PushHubId): WatchPairingService {
     const ports = this.buildPorts()
     return new WatchPairingService({
@@ -459,6 +489,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
     })
+    this.leftGrantsSweep ??= createLeftGrantsSweep({
+      logger: this.ctx.logger,
+      endAll: () => this.ctx.api.liveViewLink.endGrants.mutate({ all: true }),
+    })
+    this.leftGrantsSweep()
     // The devices activated before the hub answered could not read their owner.
     this.dropFormerOwnerPositions()
     // A load that failed at boot (the hub was not reachable yet) is repeated here.
@@ -712,6 +747,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       },
       now: () => Date.now(),
       newCallId: () => randomUUID(),
+      newGrantRef: () => randomUUID(),
+      endGrants: async (refs) => {
+        await this.ctx.api.liveViewLink.endGrants.mutate({ refs: [...refs] })
+      },
     })
   }
 

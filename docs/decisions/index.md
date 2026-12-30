@@ -1306,6 +1306,7 @@ that rots.
 | D1333 | [The live player lends its sound as one track, decoded apart from what is heard](adr-1333-the-live-player-lends-its-sound-as-one-track-that-is-decoded-apart-from-what-is-heard.md) | ✅ accepted | 2026-12-30 |
 | D1334 | [An event is told at once, and its picture says when it was taken](adr-1334-an-event-is-told-at-once-and-its-picture-says-when-it-was-taken.md) | ✅ accepted | 2026-12-30 |
 | D1335 | [A stream without pictures is paced by what the carrier confirmed, never by the page](adr-1335-a-stream-without-pictures-is-paced-by-what-the-carrier-confirmed.md) | ✅ accepted | 2026-12-30 |
+| D1336 | [A live-view token can name a grant the hub holds, and it is good only while the hub holds it](adr-1336-a-live-token-can-carry-a-grant-the-hub-holds-on-an-allow-list.md) | ✅ accepted | 2026-12-30 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

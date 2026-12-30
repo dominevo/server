@@ -7,7 +7,12 @@
 export const LIVE_VIEW_EMBED_PATH = '/viewer/dominevo/embed/index.html'
 
 /** The page a live view loads: one camera, grid mode, automatic layout and quality, no names. */
-export function buildLiveEmbedUrl(baseUrl: string, deviceId: number): string {
+export function buildLiveEmbedUrl(
+  baseUrl: string,
+  deviceId: number,
+  liveProtocol: 'hub' | 'webrtc' = 'webrtc',
+): string {
   const base = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl
-  return `${base}${LIVE_VIEW_EMBED_PATH}?mode=grid&v=1&devices=${deviceId}&layout=auto&q=auto&names=0&chrome=watch`
+  const live = liveProtocol === 'hub' ? '&live=hub' : ''
+  return `${base}${LIVE_VIEW_EMBED_PATH}?mode=grid&v=1&devices=${deviceId}&layout=auto&q=auto&names=0&chrome=watch${live}`
 }

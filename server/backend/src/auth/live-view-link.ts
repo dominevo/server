@@ -15,10 +15,16 @@ import type {
   LiveViewMintResult,
   LiveViewTokenPayload,
 } from '@dominevo/types'
-import type { IScopedLogger } from '@dominevo/types'
+import type {
+  IScopedLogger,
+  LiveViewEndGrantsInput,
+  LiveViewEndGrantsResult,
+} from '@dominevo/types'
+import { requirePersonalDevices } from './device-credential.js'
+import type { LiveViewGrants } from './live-view-grants.js'
+import { LIVE_VIEW_TOKEN_TTL_SEC } from './live-view-token-ttl.js'
 
-/** How long a live-view token lives. The bound on a live session, with one exchange per open. */
-export const LIVE_VIEW_TOKEN_TTL_SEC = 600
+export { LIVE_VIEW_TOKEN_TTL_SEC }
 
 /** The one thing the mint needs of the signer: sign a payload for `ttlSec`. */
 export interface LiveViewTokenSigner {
@@ -33,13 +39,15 @@ export interface LiveViewLinkDeps {
   readonly cameraHasTwoWayAudio: (deviceId: number) => Promise<boolean>
   /** May this user talk on this camera, by the authority that gates `intercom.startSession`. */
   readonly subjectMayTalk: (userId: string, deviceId: number) => Promise<boolean>
+  /** The allow list of the refs (D1336); without it no ref can be minted. */
+  readonly grants?: Pick<LiveViewGrants, 'allow' | 'end' | 'endAll'>
   readonly now?: () => number
   readonly logger?: IScopedLogger
 }
 
 export function createLiveViewLinkProvider(
   deps: LiveViewLinkDeps,
-): Pick<ILiveViewLinkProvider, 'mint'> {
+): Pick<ILiveViewLinkProvider, 'mint' | 'endGrants'> {
   const now = deps.now ?? Date.now
   /** Talk is granted only when both hold; a failed read withholds it (fail closed), never refuses the view. */
   const talkDecision = async (input: LiveViewMintInput): Promise<boolean> => {
@@ -73,6 +81,8 @@ export function createLiveViewLinkProvider(
   return {
     async mint(input: LiveViewMintInput): Promise<LiveViewMintResult> {
       const tags = { deviceId: input.cameraDeviceId }
+      const { grantRef, holderDeviceId } = input
+      if (grantRef !== undefined) requirePersonalDevices(input, 'mint with a grant', deps.logger)
       if (!(await deps.liveUser(input.subjectUserId))) {
         deps.logger?.info('live view token refused — the recipient is not an enabled user', {
           tags,
@@ -89,9 +99,18 @@ export function createLiveViewLinkProvider(
             jti: randomUUID(),
             deviceId: input.cameraDeviceId,
             talk,
+            ...(grantRef === undefined ? {} : { grantRef }),
           },
           LIVE_VIEW_TOKEN_TTL_SEC,
         )
+        // Registered in the same turn as the signature: an end that came first refuses it.
+        if (
+          grantRef !== undefined &&
+          deps.grants?.allow(grantRef, expiresAt, holderDeviceId) !== true
+        ) {
+          deps.logger?.warn('live view token refused — its grant is not allowed', { tags })
+          return { status: 'refused', reason: 'mint-failed' }
+        }
         deps.logger?.info('live view token minted', { tags, meta: { expiresAt } })
         return { status: 'ok', token, expiresAt, talk }
       } catch (err) {
@@ -101,6 +120,13 @@ export function createLiveViewLinkProvider(
         })
         return { status: 'refused', reason: 'mint-failed' }
       }
+    },
+    async endGrants(input: LiveViewEndGrantsInput): Promise<LiveViewEndGrantsResult> {
+      requirePersonalDevices(input, 'endGrants', deps.logger)
+      if (deps.grants === undefined) return { ended: 0 }
+      const ended = input.all === true ? deps.grants.endAll() : deps.grants.end(input.refs ?? [])
+      deps.logger?.info('live view grants ended', { meta: { ended, all: input.all === true } })
+      return { ended }
     },
   }
 }

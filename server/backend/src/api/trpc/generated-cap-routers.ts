@@ -9884,6 +9884,16 @@ export function createCapRouter_liveViewLink(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.mint(methodInput as any)
       }),
+    endGrants: adminProcedure
+      .input(liveViewLinkCapability.methods.endGrants.input.loose())
+      .output(liveViewLinkCapability.methods.endGrants.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('live-view-link', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.endGrants(methodInput as any)
+      }),
     mintDeviceToken: adminProcedure
       .input(liveViewLinkCapability.methods.mintDeviceToken.input.loose())
       .output(liveViewLinkCapability.methods.mintDeviceToken.output)
@@ -14625,6 +14635,15 @@ export function createCapRouter_personalDeviceApp(
         const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.updatePush(methodInput as any)
+      }),
+    getLiveProtocol: adminProcedure
+      .input(personalDeviceAppCapability.methods.getLiveProtocol.input.loose())
+      .output(personalDeviceAppCapability.methods.getLiveProtocol.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getLiveProtocol(methodInput as any)
       }),
     unregisterPush: protectedProcedure
       .input(personalDeviceAppCapability.methods.unregisterPush.input.loose())

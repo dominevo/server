@@ -52,7 +52,8 @@ export const AGENT_SIGN_IN_GRANT: ReadonlyMap<string, ReadonlySet<string>> = new
     new Set([
       // pipeline-analytics: the ten-minute, one-camera view behind a notification.
       'mint',
-      // Not `mintDeviceToken` / `revokeDeviceTokens`: provider-personal-devices, hub-only.
+      // Not `mintDeviceToken` / `revokeDeviceTokens` / `endGrants`: provider-personal-devices,
+      // hub-only.
     ]),
   ],
 ])

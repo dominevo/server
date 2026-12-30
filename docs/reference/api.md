@@ -857,6 +857,7 @@
 | `lawnMowerControl.pause` | mutation | protected | lawn-mower-control |
 | `lawnMowerControl.dock` | mutation | protected | lawn-mower-control |
 | `liveViewLink.mint` | mutation | admin | live-view-link |
+| `liveViewLink.endGrants` | mutation | admin | live-view-link |
 | `liveViewLink.mintDeviceToken` | mutation | admin | live-view-link |
 | `liveViewLink.revokeDeviceTokens` | mutation | admin | live-view-link |
 | `llm.generate` | mutation | protected | llm |
@@ -1293,6 +1294,7 @@
 | `personalDeviceApp.getPushRelayInfo` | query | protected | personal-device-app |
 | `personalDeviceApp.registerPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.updatePush` | mutation | protected | personal-device-app |
+| `personalDeviceApp.getLiveProtocol` | query | admin | personal-device-app |
 | `personalDeviceApp.unregisterPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.sendTestPush` | mutation | admin | personal-device-app |
 | `personalDeviceApp.sendSelfTestPush` | mutation | protected | personal-device-app |
@@ -4282,7 +4284,7 @@
 
 ### `live-view-link` → `liveViewLink.*`
 
-- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:104`
+- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:123`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `ILiveViewLinkProvider`
@@ -4290,6 +4292,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | mint | `liveViewLink.mint` | mutation | admin | `LiveViewMintInputSchema` | `LiveViewMintResultSchema` |
+| endGrants | `liveViewLink.endGrants` | mutation | admin | `LiveViewEndGrantsInputSchema` | `LiveViewEndGrantsResultSchema` |
 | mintDeviceToken | `liveViewLink.mintDeviceToken` | mutation | admin | `DeviceTokenMintInputSchema` | `DeviceTokenMintResultSchema` |
 | revokeDeviceTokens | `liveViewLink.revokeDeviceTokens` | mutation | admin | `DeviceTokenRevokeInputSchema` | `DeviceTokenRevokeResultSchema` |
 
@@ -5284,7 +5287,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:781`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:791`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -5298,6 +5301,7 @@
 | getPushRelayInfo | `personalDeviceApp.getPushRelayInfo` | query | protected | `{}` | `PersonalDevicePushRelayInfoSchema` |
 | registerPush | `personalDeviceApp.registerPush` | mutation | protected | `PersonalDeviceRegisterPushInputSchema` | `PersonalDevicePushResultSchema` |
 | updatePush | `personalDeviceApp.updatePush` | mutation | protected | `PersonalDeviceUpdatePushInputSchema` | `PersonalDevicePushResultSchema` |
+| getLiveProtocol | `personalDeviceApp.getLiveProtocol` | query | admin | `{ deviceId: number }` | `{ liveProtocol: "hub" \| "webrtc" }` |
 | unregisterPush | `personalDeviceApp.unregisterPush` | mutation | protected | `PersonalDeviceRefSchema` | `PersonalDeviceUnregisterPushResultSchema` |
 | sendTestPush | `personalDeviceApp.sendTestPush` | mutation | admin | `PersonalDeviceSendTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | sendSelfTestPush | `personalDeviceApp.sendSelfTestPush` | mutation | protected | `PersonalDeviceSendSelfTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |

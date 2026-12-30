@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A GIF or picture the hub is still making shows as loading in the notification history, and appears by itself when it is ready
 - When some members of a group wait for a GIF, the phones told first keep their history entry even if the rule is deleted or silenced in between, and nobody waits for a member that would not be notified
 - A notification told at once waits at most five seconds for its picture, then leaves without it
+### Added
+
+- A live view opened from a notification uses the live protocol the phone chose.
 
 ## [0.1.126] - 2026-12-30
 

@@ -143,6 +143,7 @@ const REFUSED = [
   ].map((method) => `device-credentials.${method}`),
   'live-view-link.mintDeviceToken',
   'live-view-link.revokeDeviceTokens',
+  'live-view-link.endGrants',
 ]
 
 const ALL = CAPS.flatMap((cap) => Object.keys(cap.methods).map((method) => `${cap.name}.${method}`))

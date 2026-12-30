@@ -1,5 +1,6 @@
 import { DOORBELL_CALL_RING_MS, type DoorbellCallEntry, makeInMemoryRecords } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { ANSWERED_CALL_IDLE_MS, DISPOSE_GRANT_WAIT_MS } from '../call/call-passes.js'
 import { CallPushSender, type CallTransport } from '../call/call-push-sender.js'
 import {
   type CallPhone,
@@ -56,6 +57,7 @@ interface Options {
   readonly texts?: () => Promise<DoorbellCallTexts>
   /** callRefusal waits for this before answering. */
   readonly refusalGate?: Promise<void>
+  readonly endGrants?: () => Promise<void>
 }
 
 async function setup(options: Options = {}) {
@@ -126,6 +128,7 @@ async function setup(options: Options = {}) {
     },
   })
   let callSeq = 0
+  let grantSeq = 0
   const list = { entries: options.entries ?? [{ recipient: 'user:alice', mode: 'call' }] }
   const service = new DoorbellCallService({
     logger,
@@ -160,6 +163,8 @@ async function setup(options: Options = {}) {
     },
     now: () => clock.now,
     newCallId: () => `call-${++callSeq}`,
+    endGrants: options.endGrants ?? (async () => {}),
+    newGrantRef: () => `grant-${++grantSeq}`,
   })
   /** Move the clock and fire what came due. */
   async function advance(ms: number): Promise<void> {
@@ -454,7 +459,10 @@ describe('the end of a call', () => {
       cid: 'call-1',
       rsn: 'answered-elsewhere',
     })
-    expect(world.liveTimers()).toEqual([])
+    // The one timer left is the end of the answered call: the ring (and any test end) is gone.
+    expect(world.liveTimers().map((timer) => timer.at)).toEqual([
+      world.clock.now + ANSWERED_CALL_IDLE_MS,
+    ])
     await world.advance(DOORBELL_CALL_RING_MS)
     expect(world.notifications).toEqual([])
     expect(ops(world, 'cancel')).toHaveLength(2)
@@ -661,6 +669,44 @@ describe('the addon stops while a call rings', () => {
   })
 })
 
+describe('the addon stops and a grant is out', () => {
+  const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+  async function stopping(endGrants: () => Promise<void>) {
+    const world = await setup({ endGrants })
+    await world.service.onPressed(DOORBELL)
+    expect(world.service.grantFor(ALICE_PHONE, 'call-1')).not.toBeNull()
+    const state = { stopped: false }
+    const stop = world.service.dispose().then(() => {
+      state.stopped = true
+    })
+    // Past the cancels, so that only the grants are left to wait for.
+    await vi.waitFor(() => expect(ops(world, 'cancel')).toHaveLength(2))
+    for (let i = 0; i < 20; i += 1) await settle()
+    return { world, state, stop }
+  }
+
+  it('waits for the grants of a ringing call to be ended', async () => {
+    let open: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const { state, stop } = await stopping(() => gate)
+    expect(state.stopped).toBe(false)
+    open()
+    await stop
+    expect(state.stopped).toBe(true)
+  })
+
+  it('does not wait past its bound', async () => {
+    const { world, state, stop } = await stopping(() => new Promise<void>(() => {}))
+    expect(state.stopped).toBe(false)
+    await world.advance(DISPOSE_GRANT_WAIT_MS)
+    await stop
+    expect(state.stopped).toBe(true)
+  })
+})
+
 describe('the notification texts', () => {
   const ITALIAN: DoorbellCallTexts = {
     title: 'Campanello',
@@ -802,7 +848,10 @@ describe('a test call (planning#1236)', () => {
     const world = await setup()
     await world.service.startTestCall(start({ end: { kind: 'withdrawn', afterMs: 5_000 } }))
     expect((await world.service.answer(ALICE_PHONE, 'call-1')).known).toBe(true)
-    expect(world.liveTimers()).toEqual([])
+    // The one timer left is the end of the answered call: the ring (and any test end) is gone.
+    expect(world.liveTimers().map((timer) => timer.at)).toEqual([
+      world.clock.now + ANSWERED_CALL_IDLE_MS,
+    ])
     await world.advance(30_000)
     expect(ops(world, 'cancel')).toEqual([])
   })

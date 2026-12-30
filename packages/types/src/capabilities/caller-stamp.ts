@@ -35,8 +35,9 @@ export const CALLER_STAMPED_CAPABILITIES: readonly string[] = [
   // `open` refuses a call with no stamped addon (`caller-required`): the session is opened on
   // behalf of the addon that holds the offer, and the log names it.
   'node-streams',
-  // `mintDeviceToken` / `revokeDeviceTokens` are refused unless the stamp IS the personal devices
-  // addon: only the owner of a phone's registration may issue or end its device credential.
+  // `mintDeviceToken` / `revokeDeviceTokens`, `endGrants` and a `mint` naming a grant are refused
+  // unless the stamp IS the personal devices addon: only the owner of a phone's registration may
+  // issue or end its device credential and the grants of its calls.
   'live-view-link',
   // `raise` / `cancel` are keyed by the calling addon (its occurrence keys, its limits): the
   // stamp IS the sender, and a call without one is answered `caller-required`.

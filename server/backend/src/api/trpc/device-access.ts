@@ -79,6 +79,7 @@ export function authPrincipalOf(
     isAdmin: user.isAdmin,
     interactive: user.interactive === true,
     ...(user.liveViewTokenId !== undefined ? { liveViewTokenId: user.liveViewTokenId } : {}),
+    ...(user.liveViewGrantRef !== undefined ? { liveViewGrantRef: user.liveViewGrantRef } : {}),
   }
 }
 

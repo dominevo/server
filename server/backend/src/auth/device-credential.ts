@@ -120,14 +120,14 @@ function stampOf(input: object): string | null {
 }
 
 /** Refuse anyone but the personal devices addon: the owner of a phone's registration. */
-function requirePersonalDevices(
+export function requirePersonalDevices(
   input: object,
   what: string,
   logger: IScopedLogger | undefined,
 ): void {
   const stamp = stampOf(input)
   if (stamp === DEVICE_CREDENTIAL_ADDON_ID) return
-  logger?.warn(`${what} refused: only the personal devices addon may touch device credentials`, {
+  logger?.warn(`${what} refused: only the personal devices addon may do this`, {
     meta: { caller: stamp ?? 'unstamped' },
   })
   throw new Error(

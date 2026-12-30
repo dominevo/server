@@ -8,6 +8,7 @@ import {
   type PersonalDevicePushRelayInfo,
   type PersonalDeviceRef,
   type PersonalDeviceRegisterPushInput,
+  type PersonalDeviceLiveProtocol,
   type PersonalDevicePushResult,
   type PersonalDeviceSendSelfTestPushInput,
   type PersonalDeviceSendTestPushInput,
@@ -219,6 +220,10 @@ function errorText(err: unknown): string {
  * `unregisterPush`), the revoke the removal hook runs, and the send to one phone. The relay
  * credential is read only to send or revoke, and never reaches a log line or an event.
  */
+function liveProtocolIn(value: string | undefined): PersonalDeviceLiveProtocol {
+  return value === 'hub' ? 'hub' : 'webrtc'
+}
+
 /** What moving a duplicate's push registration onto the survivor did. */
 export type PushMove = 'none' | 'already-moved' | 'moved' | 'kept-survivor'
 
@@ -243,6 +248,11 @@ export class PersonalPushService {
 
   updatePush(input: PersonalDeviceUpdatePushInput & Called): Promise<PersonalDevicePushResult> {
     return this.serialised(input.deviceId, () => this.updateNow(input))
+  }
+
+  /** The live protocol this phone chose; `webrtc` for none. Throws when it cannot be read. */
+  async liveProtocolOf(deviceId: number): Promise<PersonalDeviceLiveProtocol> {
+    return liveProtocolIn((await this.ports.store.get(deviceId))?.liveProtocol)
   }
 
   unregisterPush(input: PersonalDeviceRef & Called): Promise<PersonalDeviceUnregisterPushResult> {
@@ -1012,6 +1022,11 @@ export class PersonalPushService {
       apnsToken: input.apnsToken,
       ...(input.voipToken === undefined ? {} : { voipToken: input.voipToken }),
       ...(input.widgetPush === true ? { widgetPush: true } : {}),
+      // The same relay device registering again is the same phone: its choice stays.
+      ...(existing?.body.relayDeviceId === input.relay.relayDeviceId &&
+      existing.body.liveProtocol !== undefined
+        ? { liveProtocol: existing.body.liveProtocol }
+        : {}),
       ...(input.watch === undefined
         ? {}
         : {
@@ -1135,6 +1150,8 @@ export class PersonalPushService {
     if (input.voipToken !== undefined) partial.voipToken = input.voipToken
     // `false` withdraws the widget token's flag; the relay holds the token itself.
     if (input.widgetPush !== undefined) partial.widgetPush = input.widgetPush
+    const liveProtocol = liveProtocolIn(input.liveProtocol ?? row.liveProtocol)
+    if (input.liveProtocol !== undefined) partial.liveProtocol = liveProtocol
     if (input.watch !== undefined) {
       partial.watchVoipToken = input.watch === null ? null : input.watch.voipToken
       partial.watchPublicKeyJwk = input.watch === null ? null : input.watch.publicKeyJwk
@@ -1164,10 +1181,11 @@ export class PersonalPushService {
         key: input.publicKeyJwk !== undefined,
         credential: input.sendCredential !== undefined,
         widgetPush: input.widgetPush === undefined ? 'kept' : input.widgetPush,
+        liveProtocol: input.liveProtocol === undefined ? 'kept' : liveProtocol,
       },
     })
     this.ports.emit({ deviceId, change: 'updated' })
-    return { ok: true }
+    return { ok: true, liveProtocol }
   }
 
   private async unregisterNow(

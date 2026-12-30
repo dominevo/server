@@ -124,6 +124,7 @@ function principalOfAgent(user: AuthenticatedAgent): Principal | null {
     ...(user.deviceBinding !== undefined ? { deviceBinding: user.deviceBinding } : {}),
     ...(user.liveViewTokenId !== undefined ? { liveViewTokenId: user.liveViewTokenId } : {}),
     ...(user.liveViewExpiresAt !== undefined ? { liveViewExpiresAt: user.liveViewExpiresAt } : {}),
+    ...(user.liveViewGrantRef !== undefined ? { liveViewGrantRef: user.liveViewGrantRef } : {}),
   }
 }
 

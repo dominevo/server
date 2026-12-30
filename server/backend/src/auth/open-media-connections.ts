@@ -26,6 +26,7 @@ import {
 } from '@dominevo/types'
 import { LIVE_MEDIA_PROBE, mediaAccessOf, TALK_PROBE } from '../api/trpc/device-access.js'
 import type { Principal } from './credential-verifier.js'
+import type { LiveViewGrants } from './live-view-grants.js'
 import { isAccountLink, type PrincipalJudge } from './principal-now.js'
 import type { SessionConnections } from './session-connections.js'
 
@@ -56,6 +57,8 @@ export interface OpenMediaConnectionsDeps {
   readonly fleet: () => readonly { readonly id: number }[]
   readonly lookup: DeviceScopeLookup
   readonly sessions: Pick<SessionConnections, 'trackSocket'>
+  /** The live grants (D1336): a connection of one ends with it, without waiting for a review. */
+  readonly liveViewGrants?: Pick<LiveViewGrants, 'hold'>
   readonly logger: ConnectionLogger
 }
 
@@ -175,7 +178,9 @@ export class OpenMediaConnections {
       { userId: principal.subjectId, sessionId: principal.sessionId },
     )
     const cancelExpiry = this.endAtExpiry(followed)
+    const releaseGrant = this.endWithGrant(followed)
     const drop = (): void => {
+      releaseGrant()
       cancelExpiry()
       this.open.delete(followed)
       untrack()
@@ -192,6 +197,15 @@ export class OpenMediaConnections {
     const timer = setTimeout(() => void this.end(followed, 'credential-expired'), left)
     timer.unref()
     return () => clearTimeout(timer)
+  }
+
+  private endWithGrant(followed: Followed): () => void {
+    const { connectionId, principal } = followed.admission
+    const ref = principal.liveViewGrantRef
+    if (ref === undefined || this.deps.liveViewGrants === undefined) return () => {}
+    return this.deps.liveViewGrants.hold(ref, connectionId, () =>
+      this.end(followed, 'credential-expired'),
+    )
   }
 
   /** Judge every open connection once; answers how many were ended. */

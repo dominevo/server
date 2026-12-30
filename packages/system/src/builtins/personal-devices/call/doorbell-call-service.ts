@@ -6,6 +6,7 @@ import {
 } from '@dominevo/types'
 import type { PushSendResult } from '../push/personal-push-service.js'
 import type { CanonicalNotification } from '../push/push-payload.js'
+import { CallPasses, type CallPassPorts, DISPOSE_GRANT_WAIT_MS } from './call-passes.js'
 import type { CallDropReason, CallSendResult } from './call-push-sender.js'
 import type { RingCancelReason, RingRequest } from './call-wire.js'
 import { DOORBELL_CALL_ENGLISH, type DoorbellCallTexts } from './doorbell-call-texts.js'
@@ -29,6 +30,10 @@ import type { DoorbellCallSettingRead } from './doorbell-call-settings.js'
  *
  * The press is a one-shot event (D49): the list and the phones are read from memory. Calls live
  * in memory only: a ring is thirty seconds long, and a restarted addon has nothing to resume.
+ *
+ * A rung phone may ask for the call's PASS, a live-view token tied to a grant (D1336). The grants
+ * end with the call: all of them when it is missed or withdrawn, the others' when one answers, a
+ * decliner's own. An answered call is kept by `CallPasses` so its phone can ask again.
  */
 
 /** A personal device, as far as ringing it needs. */
@@ -60,7 +65,22 @@ export interface DoorbellCallPorts {
   schedule(ms: number, run: () => Promise<void>): () => void
   now(): number
   newCallId(): string
+  /** `live-view-link.endGrants`. */
+  endGrants: CallPassPorts['endGrants']
+  newGrantRef: CallPassPorts['newGrantRef']
 }
+
+/** Where one phone stands with one call, as far as its pass goes. */
+export type CallStanding =
+  | {
+      readonly kind: 'ringing' | 'answered'
+      readonly cameraId: number
+      readonly doorbellDeviceId: number
+    }
+  | {
+      readonly kind: 'refused'
+      readonly reason: 'call-over' | 'not-rung' | 'declined' | 'answered-elsewhere'
+    }
 
 type PhoneRingState = 'ringing' | 'declined'
 
@@ -134,6 +154,12 @@ function wantsNotification(mode: DoorbellCallMode): boolean {
   return mode !== 'call'
 }
 
+/** What is still under way after a phone took a call. */
+interface TakenCall {
+  readonly grantsEnded: Promise<void>
+  readonly cancelled: Promise<void>
+}
+
 /** Two entries reaching one phone: it gets everything either asked for. */
 function mergeModes(a: DoorbellCallMode | undefined, b: DoorbellCallMode): DoorbellCallMode {
   if (a === undefined || a === b) return b
@@ -146,8 +172,11 @@ export class DoorbellCallService {
   /** Test calls waiting out their start delay; the addon stopping cancels them. */
   private readonly pendingStarts = new Set<() => void>()
   private disposed = false
+  private readonly passes: CallPasses
 
-  constructor(private readonly ports: DoorbellCallPorts) {}
+  constructor(private readonly ports: DoorbellCallPorts) {
+    this.passes = new CallPasses(ports)
+  }
 
   /** A doorbell was pressed. Never throws: the event bus has nobody to tell. */
   async onPressed(doorbellDeviceId: number): Promise<void> {
@@ -163,9 +192,41 @@ export class DoorbellCallService {
 
   /** The app answered on this phone: the other phones stop ringing. */
   async answer(phoneDeviceId: number, callId: string): Promise<CallReplyResult> {
+    const taken = this.take(phoneDeviceId, callId)
+    if (taken === null) return { known: false }
+    await Promise.all([taken.grantsEnded, taken.cancelled])
+    return { known: true }
+  }
+
+  /** The same answer for the pass: the other phones are told to stop without being waited for. */
+  async answerForPass(phoneDeviceId: number, callId: string): Promise<CallReplyResult> {
+    const taken = this.take(phoneDeviceId, callId)
+    if (taken === null) return { known: false }
+    void taken.cancelled.catch((err: unknown) => {
+      this.ports.logger.warn('doorbell call: the other phones could not be told to stop', {
+        tags: { deviceId: phoneDeviceId },
+        meta: { callId, error: errorMessage(err) },
+      })
+    })
+    await taken.grantsEnded
+    return { known: true }
+  }
+
+  /** The call is this phone's from here; null when it has none to answer. */
+  private take(phoneDeviceId: number, callId: string): TakenCall | null {
+    // Said again by the phone that answered: it is still its call.
+    if (this.passes.record(callId)?.answeredBy === phoneDeviceId) {
+      return { grantsEnded: Promise.resolve(), cancelled: Promise.resolve() }
+    }
     const call = this.callOf(phoneDeviceId, callId, 'answer')
-    if (call === null) return { known: false }
-    this.end(call)
+    if (call === null) return null
+    this.passes.answered({
+      callId,
+      cameraId: call.cameraId,
+      doorbellDeviceId: call.doorbellDeviceId,
+      answeredBy: phoneDeviceId,
+    })
+    const ended = this.end(call, phoneDeviceId)
     const others = this.ringing(call).filter((id) => id !== phoneDeviceId)
     this.ports.logger.info('doorbell call answered', {
       tags: { deviceId: call.doorbellDeviceId },
@@ -176,8 +237,7 @@ export class DoorbellCallService {
         cancelled: others,
       },
     })
-    await this.cancel(call, others, 'answered-elsewhere')
-    return { known: true }
+    return { grantsEnded: ended, cancelled: this.cancel(call, others, 'answered-elsewhere') }
   }
 
   /** The app declined on this phone: the others keep ringing; the call ends when none is left. */
@@ -186,7 +246,8 @@ export class DoorbellCallService {
     if (call === null) return { known: false }
     call.phones.set(phoneDeviceId, 'declined')
     const left = this.ringing(call)
-    if (left.length === 0) this.end(call)
+    const ended =
+      left.length === 0 ? this.end(call) : this.passes.end(callId, (id) => id === phoneDeviceId)
     this.ports.logger.info('doorbell call declined', {
       tags: { deviceId: call.doorbellDeviceId },
       meta: {
@@ -197,7 +258,76 @@ export class DoorbellCallService {
         ended: left.length === 0,
       },
     })
+    await ended
     return { known: true }
+  }
+
+  // ── the pass of a call (D1336) ──────────────────────────────────────
+
+  standingOf(phoneDeviceId: number, callId: string): CallStanding {
+    const cameraId = this.cameraOfCall.get(callId)
+    const call = cameraId === undefined ? undefined : this.byCamera.get(cameraId)
+    if (call !== undefined && call.callId === callId) {
+      const state = call.phones.get(phoneDeviceId)
+      if (state === undefined) return { kind: 'refused', reason: 'not-rung' }
+      if (state === 'declined') return { kind: 'refused', reason: 'declined' }
+      return { kind: 'ringing', cameraId: call.cameraId, doorbellDeviceId: call.doorbellDeviceId }
+    }
+    const record = this.passes.record(callId)
+    if (record === null) return { kind: 'refused', reason: 'call-over' }
+    if (record.answeredBy !== phoneDeviceId) {
+      return { kind: 'refused', reason: 'answered-elsewhere' }
+    }
+    return {
+      kind: 'answered',
+      cameraId: record.cameraId,
+      doorbellDeviceId: record.doorbellDeviceId,
+    }
+  }
+
+  /** The grant to mint this phone's pass under; null when the call is not its to open. */
+  grantFor(phoneDeviceId: number, callId: string): string | null {
+    if (this.standingOf(phoneDeviceId, callId).kind === 'refused') return null
+    return this.passes.refFor(callId, phoneDeviceId)
+  }
+
+  /**
+   * Asked after the mint: may the pass under `ref` still be handed out? A grant ended while the
+   * mint was in flight is ended again, and the answer is no.
+   */
+  async passGiven(phoneDeviceId: number, callId: string, ref: string): Promise<boolean> {
+    if (
+      this.standingOf(phoneDeviceId, callId).kind === 'refused' ||
+      !this.passes.holds(callId, phoneDeviceId, ref)
+    ) {
+      await this.passes.endStale(ref)
+      return false
+    }
+    this.passes.gave(ref)
+    this.passes.touched(callId)
+    return true
+  }
+
+  /** The mint under `ref` gave no token: ended when the call is over, or when it never gave one. */
+  releaseGrant(phoneDeviceId: number, callId: string, ref: string): Promise<void> {
+    if (this.standingOf(phoneDeviceId, callId).kind !== 'refused') {
+      return this.passes.unused(callId, phoneDeviceId, ref)
+    }
+    return this.passes.holds(callId, phoneDeviceId, ref)
+      ? this.passes.end(callId, (id) => id === phoneDeviceId)
+      : this.passes.endStale(ref)
+  }
+
+  /** The phone hung up: its grant ends, and the answered call with it when it was the answerer. */
+  async hangUp(phoneDeviceId: number, callId: string): Promise<void> {
+    const answerer = this.passes.record(callId)?.answeredBy === phoneDeviceId
+    this.ports.logger.info('doorbell call hung up', {
+      tags: { deviceId: phoneDeviceId },
+      meta: { callId, answered: answerer },
+    })
+    await (answerer
+      ? this.passes.drop(callId)
+      : this.passes.end(callId, (id) => id === phoneDeviceId))
   }
 
   /**
@@ -209,10 +339,11 @@ export class DoorbellCallService {
     for (const cancelStart of [...this.pendingStarts]) cancelStart()
     this.pendingStarts.clear()
     const open = [...this.byCamera.values()]
+    const ends: Promise<void>[] = []
     await Promise.all(
       open.map(async (call) => {
         const ringing = this.ringing(call)
-        this.end(call)
+        ends.push(this.end(call))
         this.ports.logger.info('doorbell call ended: the addon is stopping', {
           tags: { deviceId: call.doorbellDeviceId },
           meta: { reason: 'addon-stopping', callId: call.callId, cameraId: call.cameraId, ringing },
@@ -220,6 +351,22 @@ export class DoorbellCallService {
         await this.cancel(call, ringing, 'timeout')
       }),
     )
+    // Ringing and answered alike.
+    ends.push(this.passes.dispose())
+    await this.waitAtMost(DISPOSE_GRANT_WAIT_MS, Promise.all(ends))
+    this.passes.stopRetrying()
+  }
+
+  /** Until `work` settles or `ms` passed, whichever is first. */
+  private waitAtMost(ms: number, work: Promise<unknown>): Promise<void> {
+    return new Promise((resolve) => {
+      const cancel = this.ports.schedule(ms, async () => resolve())
+      const done = (): void => {
+        cancel()
+        resolve()
+      }
+      void work.then(done, done)
+    })
   }
 
   // ── the press ───────────────────────────────────────────────────────
@@ -281,7 +428,7 @@ export class DoorbellCallService {
   /** The test call ends; its phone is told to stop ringing. No missed call: nobody missed one. */
   private endTestForPress(call: ActiveCall, doorbellDeviceId: number): Promise<void> {
     const ringing = this.ringing(call)
-    this.end(call)
+    void this.end(call)
     this.ports.logger.info('doorbell test call ended: a real press took the camera', {
       tags: { deviceId: doorbellDeviceId },
       meta: { callId: call.callId, cameraId: call.cameraId, ringing },
@@ -389,14 +536,16 @@ export class DoorbellCallService {
     const context = await call.context
     if (!this.isLive(call)) return
     if (context === null) {
-      this.end(call)
+      void this.end(call)
       return
     }
     const ring = this.ringOf(call, context, 'ring', call.expiresAtMs)
     await Promise.all([
       ...first.map(async (phoneId) => {
         const failure = await this.sendRing(call, phoneId, ring)
-        if (failure !== null) call.phones.delete(phoneId)
+        if (failure === null) return
+        call.phones.delete(phoneId)
+        if (this.isLive(call)) await this.passes.end(call.callId, (id) => id === phoneId)
       }),
       ...again.map(async (phoneId) => {
         const failure = await this.sendRing(call, phoneId, ring)
@@ -411,7 +560,7 @@ export class DoorbellCallService {
       }),
     ])
     if (this.isLive(call) && call.phones.size === 0) {
-      this.end(call)
+      void this.end(call)
       this.ports.logger.warn('doorbell call ended: no phone could be rung', {
         tags: { deviceId: call.doorbellDeviceId },
         meta: {
@@ -490,7 +639,7 @@ export class DoorbellCallService {
     const call = cameraId === undefined ? undefined : this.byCamera.get(cameraId)
     if (call === undefined || call.callId !== callId) return
     const missed = this.ringing(call)
-    this.end(call)
+    void this.end(call)
     this.ports.logger.info('doorbell call missed: nobody answered', {
       tags: { deviceId: call.doorbellDeviceId },
       meta: { callId, cameraId: call.cameraId, missed },
@@ -627,7 +776,7 @@ export class DoorbellCallService {
   private async simulatedEnd(call: ActiveCall, kind: TestCallEnd['kind']): Promise<void> {
     if (!this.isLive(call)) return
     const ringing = this.ringing(call)
-    this.end(call)
+    void this.end(call)
     this.ports.logger.info('doorbell test call ended early (simulated)', {
       tags: { deviceId: call.doorbellDeviceId },
       meta: { callId: call.callId, cameraId: call.cameraId, kind, ringing },
@@ -781,11 +930,16 @@ export class DoorbellCallService {
     return this.byCamera.get(call.cameraId) === call
   }
 
-  private end(call: ActiveCall): void {
+  /**
+   * The call stops ringing, and every grant of it ends but `keep`'s. The state changes before the
+   * returned promise settles; it never rejects.
+   */
+  private end(call: ActiveCall, keep?: number): Promise<void> {
     call.cancelTimer()
     call.cancelEnd()
     if (this.isLive(call)) this.byCamera.delete(call.cameraId)
     this.cameraOfCall.delete(call.callId)
+    return this.passes.end(call.callId, (id) => id !== keep)
   }
 
   private dropPress(doorbellDeviceId: number, reason: string): void {

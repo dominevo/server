@@ -86,6 +86,7 @@ const ports: NcLiveExchangePorts = {
     expiresAt: clock.now + 600_000,
     talk: false,
   }),
+  liveProtocol: async () => 'webrtc',
   listControls: async () => ({ status: 'ok', entries: [], version: 'v1v1v1v1v1v' }),
 }
 

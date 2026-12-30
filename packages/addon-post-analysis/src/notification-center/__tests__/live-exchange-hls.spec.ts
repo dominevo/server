@@ -60,6 +60,7 @@ async function exchange(
       expiresAt: T0 + 600_000,
       talk: false,
     }),
+    liveProtocol: async () => 'webrtc',
     listControls: async () => ({ status: 'ok', entries: [], version: 'v1v1v1v1v1v' }),
   }
   const handler: DataPlaneHandler = create({

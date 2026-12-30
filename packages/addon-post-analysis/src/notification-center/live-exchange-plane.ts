@@ -19,6 +19,9 @@
  * minted for its own camera, so the right to see it is judged on that camera, at that moment. An
  * ordinal the caller was not offered is `unknown`. `controls/<dlv>` is always the delivery's camera.
  *
+ * `embedUrl` carries `live=hub` when the CALLING device chose the hub's protocol (planning#1756);
+ * a choice that cannot be read adds nothing.
+ *
  * The path names the delivery by its opaque `dlv_` reference only (planning#1404): the camera is
  * resolved from the index, never spelled in the path, and any other segment (an old
  * `live/<camera>/<id>` form, a bare id) is refused `unknown`. The hub's gate has already answered
@@ -38,6 +41,7 @@ import {
   type IScopedLogger,
   type LiveViewMintInput,
   type LiveViewMintResult,
+  type PersonalDeviceLiveProtocol,
 } from '@dominevo/types'
 import type { DeliveryRecord, NcDeliveryIndex } from './delivery-index.js'
 import { answerJson, callerOfRequest, segmentsOf } from './plane-http.js'
@@ -55,6 +59,8 @@ export interface NcLiveExchangePorts {
   readonly mint: (input: LiveViewMintInput) => Promise<LiveViewMintResult>
   /** `camera-controls.listFor`: the camera's controls as the recipient sees them, with their version. */
   readonly listControls: (deviceId: number, userId: string) => Promise<CameraControlsListForResult>
+  /** `personal-device-app.getLiveProtocol` of the calling device. */
+  readonly liveProtocol: (deviceId: number) => Promise<PersonalDeviceLiveProtocol>
 }
 
 /**
@@ -200,6 +206,20 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
         tags,
         meta: { deliveryId, userId: caller.userId, expiresAt: minted.expiresAt },
       })
+      let liveProtocol: PersonalDeviceLiveProtocol = 'webrtc'
+      if (caller.deviceId !== undefined) {
+        try {
+          liveProtocol = await deps.ports.liveProtocol(caller.deviceId)
+        } catch (err: unknown) {
+          deps.logger.warn(
+            'live view exchanged without the chosen protocol: it could not be read',
+            {
+              tags: { deviceId: caller.deviceId },
+              meta: { error: messageOf(err) },
+            },
+          )
+        }
+      }
       const liveTransport = found.record.liveTransport ?? 'webrtc'
       answerJson(res, 200, {
         deviceId: cameraId,
@@ -208,7 +228,7 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
         token: minted.token,
         expiresAt: minted.expiresAt,
         // Always kept, hls or not: a refused HLS session falls back to the WebRTC embed.
-        embedUrl: buildLiveEmbedUrl(base, cameraId),
+        embedUrl: buildLiveEmbedUrl(base, cameraId, liveProtocol),
         hubBase: base,
         liveTransport,
         ...(liveTransport === 'hls'

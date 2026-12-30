@@ -80,6 +80,11 @@ const GRID_VIEW_TALK_METHODS: ReadonlySet<string> = new Set([
   'intercom.stopSession',
 ])
 
+/** A talk method of the API: never open to a live view tied to a grant (D1336). */
+export function isShareViewTalkMethod(path: string): boolean {
+  return GRID_VIEW_TALK_METHODS.has(path)
+}
+
 /**
  * Camera controls (planning#1173), callable only on a token minted with
  * `scope.control` AND only for an in-scope `input.deviceId` (the camera). Two

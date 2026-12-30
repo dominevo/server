@@ -10,6 +10,7 @@
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { ADMIN_SCOPE, type HubConnectionEnd, type UserScope } from '@dominevo/types'
 import type { LiveViewOwner, Principal, VerifierTokenRows } from './credential-verifier.js'
+import type { LiveViewGrants } from './live-view-grants.js'
 import { personSessionScopes } from './person-session-scopes.js'
 import { intersectScopes } from './scope-escalation.js'
 
@@ -37,6 +38,8 @@ export interface PrincipalNowDeps {
   /** Why a login session is refused now (`createSessionTokenCheck`), `null` when it is live. */
   readonly sessionRefusal: (principal: Principal, sessionId: string) => string | null
   readonly lookup: DeviceScopeLookup
+  /** The live grants (D1336). Without it a principal tied to a grant is gone. */
+  readonly liveViewGrants?: Pick<LiveViewGrants, 'holds'>
   readonly now?: () => number
 }
 
@@ -84,8 +87,11 @@ export function createPrincipalNow(deps: PrincipalNowDeps): () => Promise<Princi
 
   /** No row stands behind a live-view token: its clock and its person decide, as when it is verified. */
   const liveViewNow = (principal: Principal, user: DirectoryPerson): PrincipalNow => {
-    const { liveViewExpiresAt, scopes } = principal
+    const { liveViewExpiresAt, liveViewGrantRef, scopes } = principal
     if (liveViewExpiresAt === undefined || liveViewExpiresAt * 1000 <= now()) return EXPIRED
+    if (liveViewGrantRef !== undefined && deps.liveViewGrants?.holds(liveViewGrantRef) !== true) {
+      return EXPIRED
+    }
     if (user.isAdmin) return { kind: 'holds', principal }
     return {
       kind: 'holds',

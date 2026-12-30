@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1908 shared schemas.**
+**1910 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5918,6 +5918,15 @@ Enum: `"manual"`
 - `ownerUserId?`: `string \| null`
 - `locale?`: `"en" \| "it"`
 
+### `LiveViewEndGrantsInputSchema`
+
+- `refs?`: `string[]`
+- `all?`: `boolean`
+
+### `LiveViewEndGrantsResultSchema`
+
+- `ended`: `number`
+
 ### `LiveViewerCountSchema`
 
 - `deviceId`: `number`
@@ -5928,6 +5937,8 @@ Enum: `"manual"`
 - `cameraDeviceId`: `number`
 - `subjectUserId`: `string`
 - `talk`: `boolean`
+- `grantRef?`: `string`
+- `holderDeviceId?`: `number`
 
 ### `LiveViewMintRefusalSchema`
 
@@ -9766,6 +9777,7 @@ Enum: `"always" \| "when-in-use" \| "denied" \| "not-determined"`
 - `ok`: `boolean`
 - `extensionCredential?`: `PersonalDeviceExtensionCredentialSchema`
 - `mediaBase?`: `string \| null`
+- `liveProtocol?`: `"hub" \| "webrtc"`
 
 ### `PersonalDeviceReadingsSchema`
 
@@ -9917,6 +9929,7 @@ Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "
 - `publicKeyJwk?`: `string`
 - `keyFingerprint?`: `string`
 - `sendCredential?`: `string`
+- `liveProtocol?`: `string`
 
 ### `PersonalDeviceWatchPairingSchema`
 

@@ -28,6 +28,7 @@ import type {
   LiveViewTokenClaims,
   UserScope,
 } from '@dominevo/types'
+import type { LiveViewGrants } from './live-view-grants.js'
 import {
   ADMIN_SCOPE,
   classifyBearerPrincipal,
@@ -105,6 +106,8 @@ export interface Principal {
   readonly liveViewTokenId?: string
   /** When that token expires, in epoch seconds: a connection it opened ends then. */
   readonly liveViewExpiresAt?: number
+  /** The grant that token is tied to (D1336): it stops with the grant. */
+  readonly liveViewGrantRef?: string
 }
 
 /**
@@ -223,6 +226,8 @@ export interface CredentialVerifierDeps {
    * when invalid. Absent = a door that does not serve live views refuses them.
    */
   readonly verifyLiveViewJwt?: (token: string) => LiveViewTokenClaims
+  /** The live grants (D1336). Without it a token that carries a ref is refused. */
+  readonly liveViewGrants?: Pick<LiveViewGrants, 'holds'>
   readonly users: () => VerifierUserDirectory | null
   readonly internal: () => UserManagementInternal | null
   readonly tokenRows: () => VerifierTokenRows | null
@@ -490,6 +495,8 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
    * what the user holds now (a camera the user lost stops serving within the memo window).
    */
   const liveViewToken = async (claims: LiveViewTokenClaims): Promise<Principal | null> => {
+    const { grantRef } = claims
+    if (grantRef !== undefined && deps.liveViewGrants?.holds(grantRef) !== true) return null
     const subject = await subjectFacts(claims.sub)
     if (subject === null || !subject.exists || subject.disabled) return null
     const granted: readonly CredentialScope[] = [
@@ -518,6 +525,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       userDelegated: false,
       liveViewTokenId: claims.jti,
       liveViewExpiresAt: claims.exp,
+      ...(grantRef === undefined ? {} : { liveViewGrantRef: grantRef }),
     }
   }
 

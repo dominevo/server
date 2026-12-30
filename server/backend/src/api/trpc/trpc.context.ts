@@ -9,6 +9,7 @@ import type {
 } from '@dominevo/types'
 import { getUserManagementInternal, MAX_USAGE_CLIENT } from '@dominevo/server/system'
 import { hubNetworkPolicy } from '../../auth/auth-network-policy.js'
+import { getLiveViewGrants } from '../../auth/live-view-grants.js'
 import {
   createCredentialVerifier,
   type CredentialVerifier,
@@ -77,6 +78,8 @@ export interface AuthenticatedAgent extends AuthenticatedUser {
   liveViewTokenId?: string
   /** When that token expires, in epoch seconds: what it opened ends then. */
   liveViewExpiresAt?: number
+  /** The grant that token is tied to (D1336). */
+  liveViewGrantRef?: string
   /** What a device credential's OWNER holds now: its device reach is the owner's (planning#1334). */
   liveViewOwner?: LiveViewOwner
 }
@@ -101,6 +104,9 @@ export function agentFromPrincipal(principal: Principal): AuthenticatedAgent {
       : {}),
     ...(principal.liveViewExpiresAt !== undefined
       ? { liveViewExpiresAt: principal.liveViewExpiresAt }
+      : {}),
+    ...(principal.liveViewGrantRef !== undefined
+      ? { liveViewGrantRef: principal.liveViewGrantRef }
       : {}),
     ...(principal.sessionId !== undefined ? { sessionId: principal.sessionId } : {}),
     ...(principal.oauthSessionId !== undefined ? { oauthSessionId: principal.oauthSessionId } : {}),
@@ -165,6 +171,7 @@ export function hubCredentialVerifier(deps: HubCredentialVerifierDeps): Credenti
     ...(deps.authService.verifyLiveViewToken !== undefined
       ? { verifyLiveViewJwt: (token: string) => liveViewVerify(token) }
       : {}),
+    liveViewGrants: getLiveViewGrants(),
     users: () => (provider() as VerifierUserDirectory | undefined) ?? null,
     internal: () => getUserManagementInternal(provider()),
     tokenRows: () => deps.tokenRows ?? hubStores.tokenRows,

@@ -263,6 +263,11 @@ export const PersonalDeviceUpdatePushInputSchema = z.object({
   keyFingerprint: PushPublicKeySchema.shape.keyFingerprint.optional(),
   /** A rotated send credential (the relay minted a new one). */
   sendCredential: PersonalDevicePushRelaySchema.shape.sendCredential.optional(),
+  /**
+   * How the phone's live view plays: `'hub'` (the hub's live protocol) or `'webrtc'`. Absent keeps
+   * what is stored; any other value reads as `'webrtc'`, which is also the default.
+   */
+  liveProtocol: z.string().max(16).optional(),
 })
 export type PersonalDeviceUpdatePushInput = z.infer<typeof PersonalDeviceUpdatePushInputSchema>
 
@@ -328,6 +333,9 @@ export type PersonalDeviceReloadWidgetsResult = z.infer<
   typeof PersonalDeviceReloadWidgetsResultSchema
 >
 
+export const PERSONAL_DEVICE_LIVE_PROTOCOLS = ['hub', 'webrtc'] as const
+export type PersonalDeviceLiveProtocol = (typeof PERSONAL_DEVICE_LIVE_PROTOCOLS)[number]
+
 export const PersonalDevicePushResultSchema = z.object({
   ok: z.boolean(),
   extensionCredential: PersonalDeviceExtensionCredentialSchema.optional(),
@@ -337,6 +345,8 @@ export const PersonalDevicePushResultSchema = z.object({
    * address is absent or not https. `updatePush` does not re-mint the credential and omits it.
    */
   mediaBase: z.string().nullable().optional(),
+  /** `updatePush` only: the live protocol now stored for this phone. */
+  liveProtocol: z.enum(PERSONAL_DEVICE_LIVE_PROTOCOLS).optional(),
 })
 export type PersonalDevicePushResult = z.infer<typeof PersonalDevicePushResultSchema>
 
@@ -838,6 +848,15 @@ export const personalDeviceAppCapability = {
       access: 'create',
       caller: 'required',
     }),
+    /**
+     * The live protocol one phone chose (`updatePush`), for the addon that builds the live view it
+     * opens from a notification. `webrtc` when it chose none or has no push registration.
+     */
+    getLiveProtocol: method(
+      z.object({ deviceId: z.number().int().positive() }),
+      z.object({ liveProtocol: z.enum(PERSONAL_DEVICE_LIVE_PROTOCOLS) }),
+      { role: 'baseline', auth: 'admin', kind: 'query' },
+    ),
     /**
      * Tell one phone's widgets to reload (planning#1443): a silent push of the `widgets` type to
      * the token the phone registered for them. Server-internal: the device-tiles watch calls it

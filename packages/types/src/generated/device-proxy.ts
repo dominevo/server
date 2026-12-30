@@ -403,7 +403,7 @@ export interface DeviceProxy {
   readonly networkQuality: Pick<InferDeviceProxyCap<typeof networkQualityCapability>, 'getDeviceStats' | 'reportClientStats'>
   readonly notificationRules: Pick<InferDeviceProxyCap<typeof notificationRulesCapability>, 'setDeviceMuted' | 'setMyDeviceStop'>
   readonly osdManager: Pick<InferDeviceProxyCap<typeof osdManagerCapability>, 'getDeviceOsd' | 'setSlotBinding' | 'clearSlotBinding' | 'setSlotCameraEnabled' | 'previewSlot' | 'previewTemplate' | 'renderDevice' | 'setVirtualLayer' | 'removeVirtualLayer' | 'getVirtualOsd'>
-  readonly personalDeviceApp: Pick<InferDeviceProxyCap<typeof personalDeviceAppCapability>, 'reloadWidgets'>
+  readonly personalDeviceApp: Pick<InferDeviceProxyCap<typeof personalDeviceAppCapability>, 'getLiveProtocol' | 'reloadWidgets'>
   readonly pipelineExecutor: Pick<InferDeviceProxyCap<typeof pipelineExecutorCapability>, 'runPipeline' | 'runPipelineBatch'>
   readonly pipelineOrchestrator: Pick<InferDeviceProxyCap<typeof pipelineOrchestratorCapability>, 'assignPipeline' | 'unassignPipeline' | 'setPipelineDevicePin' | 'getPipelineDevicePin' | 'getPipelineAssignment' | 'getCameraMetrics' | 'assignAudio' | 'unassignAudio' | 'getAudioAssignment' | 'getCameraSettings' | 'setCameraStepToggle' | 'getCameraDetectionSource' | 'setCameraDetectionSource' | 'setCameraStepSettings' | 'resolvePipeline' | 'getCameraSwitches' | 'setCameraSwitch' | 'getCameraStatus' | 'getDeviceSettingsContribution' | 'getDeviceLiveContribution' | 'applyDeviceSettingsPatch'>
   readonly pipelineRunner: Pick<InferDeviceProxyCap<typeof pipelineRunnerCapability>, 'detachCamera' | 'getCameraMetrics' | 'requestOccupancyBurst' | 'runDetailSubtree' | 'parkTrackFrame' | 'getParkedTrackFrame' | 'releaseParkedTrackFrames'>
@@ -1524,6 +1524,7 @@ export function createDeviceProxy(
   }
 
   const personalDeviceAppInterface = {
+    getLiveProtocol: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('personalDeviceApp', 'getLiveProtocol', 'query', input, undefined, options),
     reloadWidgets: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('personalDeviceApp', 'reloadWidgets', 'mutation', input, undefined, options),
   }
 

@@ -74,6 +74,8 @@ export const REVIEWED: Readonly<Record<string, string>> = {
   'system/src/builtins/map-provider/map-provider.addon.ts#tiles': 'map tiles, no device',
   'system/src/builtins/map-provider/map-provider.addon.ts#static':
     'a picture drawn for one short-lived ticket',
+  'system/src/builtins/personal-devices/call/call-live-wiring.ts#CALL_LIVE_PREFIX':
+    'one doorbell call: the handler serves only the phone that call rang',
   'system/src/builtins/personal-devices/personal-devices.addon.ts#PUSH_DELIVERY_PREFIX':
     'one push of the caller’s own device: the handler checks the owner',
   'system/src/builtins/personal-devices/personal-devices.addon.ts#WATCH_CREDENTIAL_PREFIX':

@@ -84,6 +84,13 @@ export const LiveViewMintInputSchema = z.object({
    * (the view still works), never refused.
    */
   talk: z.boolean(),
+  /**
+   * Ties the token to a grant (D1336): it authenticates only while the hub holds this ref, which
+   * `endGrants` ends and a hub restart forgets. Only `provider-personal-devices` may send it.
+   */
+  grantRef: z.string().min(1).max(128).optional(),
+  /** The personal device that asked for the grant: a withdrawn credential of it ends the grant. */
+  holderDeviceId: z.number().int().positive().optional(),
 })
 export type LiveViewMintInput = z.infer<typeof LiveViewMintInputSchema>
 
@@ -101,6 +108,18 @@ export const LiveViewMintResultSchema = z.discriminatedUnion('status', [
 ])
 export type LiveViewMintResult = z.infer<typeof LiveViewMintResultSchema>
 
+/** The grants to end: the refs named, or every one. */
+export const LiveViewEndGrantsInputSchema = z.object({
+  refs: z.array(z.string().min(1).max(128)).max(1024).optional(),
+  all: z.boolean().optional(),
+})
+export type LiveViewEndGrantsInput = z.infer<typeof LiveViewEndGrantsInputSchema>
+
+export const LiveViewEndGrantsResultSchema = z.object({
+  ended: z.number().int().nonnegative(),
+})
+export type LiveViewEndGrantsResult = z.infer<typeof LiveViewEndGrantsResultSchema>
+
 export const liveViewLinkCapability = {
   name: 'live-view-link',
   scope: 'system',
@@ -108,6 +127,16 @@ export const liveViewLinkCapability = {
   internal: true,
   methods: {
     mint: method(LiveViewMintInputSchema, LiveViewMintResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+    /**
+     * End grants of `mint`: their tokens stop authenticating and what they opened is
+     * closed. Only `provider-personal-devices` may.
+     *
+     * The list of grants is D1336.
+     */
+    endGrants: method(LiveViewEndGrantsInputSchema, LiveViewEndGrantsResultSchema, {
       kind: 'mutation',
       auth: 'admin',
     }),

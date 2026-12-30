@@ -309,6 +309,61 @@ describe('updatePush', () => {
   })
 })
 
+/**
+ * How the phone's live view plays (planning#1756). Disarm: answer the sent value without the
+ * patch -> "a store that failed"; drop the carry-over in `registerNow` -> "the same relay device".
+ */
+describe('liveProtocol', () => {
+  let world: World
+  beforeEach(async () => {
+    world = await setup()
+    await world.service.registerPush(registerInput())
+  })
+
+  const update = (liveProtocol?: string) =>
+    world.service.updatePush({
+      caller: alice,
+      deviceId: DEVICE,
+      installationId: INSTALLATION,
+      ...(liveProtocol === undefined ? {} : { liveProtocol }),
+    })
+
+  it('is webrtc for a new registration, and the answer says what is stored', async () => {
+    expect(await world.service.liveProtocolOf(DEVICE)).toBe('webrtc')
+    expect(await update()).toEqual({ ok: true, liveProtocol: 'webrtc' })
+    expect((await world.store.get(DEVICE))?.liveProtocol).toBeUndefined()
+  })
+
+  it('stores hub, keeps it when not sent, and stores webrtc when sent', async () => {
+    expect(await update('hub')).toEqual({ ok: true, liveProtocol: 'hub' })
+    expect(await update()).toEqual({ ok: true, liveProtocol: 'hub' })
+    expect(await world.service.liveProtocolOf(DEVICE)).toBe('hub')
+    expect(await update('webrtc')).toEqual({ ok: true, liveProtocol: 'webrtc' })
+    expect((await world.store.get(DEVICE))?.liveProtocol).toBe('webrtc')
+  })
+
+  it('reads an unknown value as webrtc', async () => {
+    await update('hub')
+    expect(await update('carrier-pigeon')).toEqual({ ok: true, liveProtocol: 'webrtc' })
+    expect(await world.service.liveProtocolOf(DEVICE)).toBe('webrtc')
+  })
+
+  it('a store that failed claims nothing', async () => {
+    const patch = vi.spyOn(world.store, 'patch').mockRejectedValueOnce(new Error('disk full'))
+    await expect(update('hub')).rejects.toThrow('disk full')
+    patch.mockRestore()
+    expect(await world.service.liveProtocolOf(DEVICE)).toBe('webrtc')
+  })
+
+  it('stays over a registration of the same relay device, not of a new one', async () => {
+    await update('hub')
+    await world.service.registerPush(registerInput())
+    expect(await world.service.liveProtocolOf(DEVICE)).toBe('hub')
+    await world.service.registerPush(registerInput({ relayDeviceId: DEV_2 }))
+    expect(await world.service.liveProtocolOf(DEVICE)).toBe('webrtc')
+  })
+})
+
 describe('relay address and hub id', () => {
   it('offers the hub constant and the anonymous hub id, and takes no address from the phone', async () => {
     const world = await setup()

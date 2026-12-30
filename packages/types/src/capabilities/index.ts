@@ -1276,6 +1276,8 @@ export type {
   LiveViewMintInput,
   LiveViewMintRefusal,
   LiveViewMintResult,
+  LiveViewEndGrantsInput,
+  LiveViewEndGrantsResult,
 } from './live-view-link.cap.js'
 export {
   DEVICE_CREDENTIAL_ADDON_ID,
@@ -1285,6 +1287,8 @@ export {
   DeviceTokenRevokeResultSchema,
   DeviceTokenSurfaceSchema,
   LiveViewMintInputSchema,
+  LiveViewEndGrantsInputSchema,
+  LiveViewEndGrantsResultSchema,
   LiveViewMintRefusalSchema,
   LiveViewMintResultSchema,
   liveViewLinkCapability,
@@ -4901,6 +4905,8 @@ export {
   type PersonalDevicePushRelayInfo,
   PersonalDevicePushRelayInfoSchema,
   PersonalDevicePushRelaySchema,
+  type PersonalDeviceLiveProtocol,
+  PERSONAL_DEVICE_LIVE_PROTOCOLS,
   type PersonalDevicePushResult,
   PersonalDevicePushResultSchema,
   type PersonalDeviceReadings,

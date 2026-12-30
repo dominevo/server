@@ -66,7 +66,8 @@ import { createAddonSettingsRouter } from '../core/addon-settings.router.js'
 import type { AuthNetworkPolicy } from '../../auth/auth-network-policy.js'
 import type { ClientClass } from '../../auth/ip-class.js'
 import type { SessionBacking } from '../../auth/session-mint.js'
-import { getSessionConnections } from '../../auth/session-connections.js'
+import { getLiveViewGrants } from '../../auth/live-view-grants.js'
+import { getSessionConnections, mediaKeyOf } from '../../auth/session-connections.js'
 import { getOpenMediaReview } from '../../auth/open-media-review.js'
 import { getLiveViewSessions } from '../../auth/live-view-sessions.js'
 import { TRPCError } from '@trpc/server'
@@ -358,6 +359,8 @@ export function wrapWebrtcSessionProviderWithRelay(
   // A stateless live-view token has no login session: the media it opens is remembered under the
   // token, so its ladder may probe those sessions and no other (planning#1439).
   const liveViewTokenId = ctx.user?.liveViewTokenId
+  // A token tied to a grant (D1336): what it opens is closed when the grant ends.
+  const grantRef = ctx.user?.liveViewGrantRef
   // Judged again while open: a login session and a token, both bounded by their person's grants.
   // An account link answers to the grant it was given, and the system to nobody.
   const boundedByPerson = ctx.user?.interactive === true || ctx.user?.userDelegated === false
@@ -374,6 +377,11 @@ export function wrapWebrtcSessionProviderWithRelay(
       })
     }
     if (liveViewTokenId !== undefined) getLiveViewSessions().record(liveViewTokenId, mediaSessionId)
+    if (grantRef !== undefined) {
+      getLiveViewGrants().hold(grantRef, mediaKeyOf(mediaSessionId, nodeId), () =>
+        provider.closeSession(ref),
+      )
+    }
     if (authSessionId === undefined) return
     getSessionConnections().trackMedia(authSessionId, {
       deviceId,
@@ -435,6 +443,9 @@ export function wrapWebrtcSessionProviderWithRelay(
       // Forgotten once the node that was asked has closed it, and only as that node's session.
       await provider.closeSession(input)
       getOpenMediaReview().forget(input.sessionId, nodeId)
+      if (grantRef !== undefined) {
+        getLiveViewGrants().release(grantRef, mediaKeyOf(input.sessionId, nodeId))
+      }
       if (authSessionId !== undefined) {
         getSessionConnections().forgetMedia(authSessionId, input.sessionId, nodeId)
       }

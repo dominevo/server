@@ -239,6 +239,8 @@ export const LiveViewTokenClaimsSchema = z.object({
   jti: z.string().min(16),
   deviceId: z.number().int().nonnegative(),
   talk: z.boolean(),
+  /** The grant this token is tied to (D1336): absent, only the clock and the person end it. */
+  grantRef: z.string().min(1).max(128).optional(),
   exp: z.number().int().positive(),
 })
 export type LiveViewTokenClaims = z.infer<typeof LiveViewTokenClaimsSchema>

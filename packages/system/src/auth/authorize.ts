@@ -49,7 +49,11 @@ import {
   referencedDeviceIds,
 } from './scope-access.js'
 import { SHARE_DEVICES_HEADER, SHARE_KIND_HEADER } from './share-gate-headers.js'
-import { checkShareViewAccess, LIVE_VIEW_TOKEN_METHODS } from './share-view-access.js'
+import {
+  checkShareViewAccess,
+  isShareViewTalkMethod,
+  LIVE_VIEW_TOKEN_METHODS,
+} from './share-view-access.js'
 
 /** What `authorize` reads of a verified credential (a structural slice of the backend's `Principal`). */
 export interface AuthPrincipal {
@@ -61,6 +65,8 @@ export interface AuthPrincipal {
   readonly interactive: boolean
   /** Only on a live-view token (planning#1439): it reaches the media plane, which no share link does. */
   readonly liveViewTokenId?: string
+  /** The grant the live-view token is tied to (D1336). */
+  readonly liveViewGrantRef?: string
 }
 
 /**
@@ -285,6 +291,11 @@ function authorizeProcedure(
   // an owner who mints a link on an owned device shares it with whoever holds
   // the link (planning#946).
   if (grant !== null) {
+    // Talk of a tied view goes over the media connection and the talk plane, which the grant ends
+    // or which are judged per request. A session opened through the API would be held by neither.
+    if (subject.liveViewGrantRef !== undefined && isShareViewTalkMethod(path)) {
+      return refuse(`'${path}' is not available to a live view tied to a grant`)
+    }
     const result =
       subject.liveViewTokenId !== undefined && LIVE_VIEW_TOKEN_METHODS.has(path)
         ? ({ ok: true } as const)

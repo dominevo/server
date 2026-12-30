@@ -87,6 +87,7 @@ function setup() {
       minted.push(input)
       return { status: 'ok', token: 'tok', expiresAt: clock.now + 600_000, talk: false }
     },
+    liveProtocol: async () => 'webrtc',
     listControls: async (deviceId, userId) => {
       listed.push({ deviceId, userId })
       return listAnswer
@@ -179,6 +180,7 @@ describe('controls exchange', () => {
         w.minted.push(input)
         return { status: 'ok', token: 'tok', expiresAt: clock.now + 600_000, talk: false }
       },
+      liveProtocol: async () => 'webrtc',
       listControls: async () => ({ status: 'refused', reason: 'no-access' }),
     }
     for (const handler of [

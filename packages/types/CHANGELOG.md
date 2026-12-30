@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A live view can be asked for without pictures (sound and talk only), and the talk session of a request can be named in a header
 
 ## [0.1.191] - 2026-12-30
+### Added
+
+- A doorbell call can give a rung phone a live-view pass, and a phone can choose the live protocol its notification views use.
 
 ### Changed
 

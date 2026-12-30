@@ -217,7 +217,7 @@ Singleton or collection providers, addressed without a device.
 | `jobs` | 8 | — | — | — | — | `alert-center` |
 | `keychain` | 7 | — | — | — | ✓ | `keychain` |
 | `keychain-admin` | 13 | — | — | — | — | `keychain` |
-| `live-view-link` | 3 | — | — | — | ✓ | — |
+| `live-view-link` | 4 | — | — | — | ✓ | — |
 | `llm` | 14 | — | — | — | — | `ai` |
 | `load-contribution` | 1 | — | — | — | ✓ | `pipeline-runner` `detection-pipeline` `stream-broker` `recorder` |
 | `local-network` | 27 | — | — | — | — | `local-network` |
@@ -256,7 +256,7 @@ Singleton or collection providers, addressed without a device.
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |
 | `permissions` | 3 | — | — | — | — | `local-auth` |
-| `personal-device-app` | 19 | — | — | — | — | `provider-personal-devices` |
+| `personal-device-app` | 20 | — | — | — | — | `provider-personal-devices` |
 | `personal-device-self` | 6 | — | — | — | — | `provider-personal-devices` |
 | `pickable-entities` | 1 | — | — | — | — | `core-blocks` |
 | `pipeline-executor` | 31 | — | — | — | — | `detection-pipeline` |

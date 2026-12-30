@@ -196,6 +196,8 @@ import {
 } from './auth/session-connections.js'
 import { createPersonReach } from './auth/open-media-reach.js'
 import { OpenMediaConnections } from './auth/open-media-connections.js'
+import { getLiveViewGrants } from './auth/live-view-grants.js'
+import { endWithLiveViewGrant } from './auth/live-view-grant-socket.js'
 import { createPrincipalNow } from './auth/principal-now.js'
 import { getOpenMediaReview, OPEN_MEDIA_REVIEW_MS } from './auth/open-media-review.js'
 import { buildAppRouter } from './api/trpc/trpc.router'
@@ -868,11 +870,16 @@ async function bootstrap() {
     loggingService.createLogger('tokens'),
   )
   addonRegistry.setCredentialTokenService(credentialTokenService)
+  // The live-view grants (D1336): a withdrawn device credential ends what that device was given.
+  const liveViewGrants = getLiveViewGrants()
+  liveViewGrants.setLogger(loggingService.createLogger('live-view'))
+  credentialTokenService.onDeviceTokenRevoked((deviceId) => liveViewGrants.endHeldBy(deviceId))
   // Hub-internal `live-view-link` provider (planning#971): the system-side mint of the
   // watch-only, stateless token a phone's `live/<dlv>` exchange hands to the embed page.
   capabilityRegistry.registerProvider('live-view-link', '$hub', {
     ...createLiveViewLinkProvider({
       signer: app.get(AuthService),
+      grants: liveViewGrants,
       liveUser: liveUserCheck(capabilityRegistry),
       ...createLiveViewTalkPorts({
         deviceManager: () =>
@@ -1892,6 +1899,7 @@ async function bootstrap() {
     })
     const mediaConnections = new OpenMediaConnections({
       principalsNow: createPrincipalNow({
+        liveViewGrants: getLiveViewGrants(),
         users: () => addonRegistry.getCapabilityRegistry().getSingleton('user-management'),
         tokenRows: () => credentialTokenService,
         sessionRefusal: (principal, sid) =>
@@ -1907,6 +1915,7 @@ async function bootstrap() {
       fleet: () => addonRegistry.getPersistedDeviceList(),
       lookup: makeDeviceScopeLookup(addonRegistry, null),
       sessions: sessionConnections,
+      liveViewGrants: getLiveViewGrants(),
       logger: mediaReviewLogger,
     })
     openMediaConnections = mediaConnections
@@ -1958,6 +1967,7 @@ async function bootstrap() {
             sessionId: wsCtx.user.sessionId,
           })
           opts.res.once('close', untrack)
+          endWithLiveViewGrant(opts.res, wsCtx.user.liveViewGrantRef)
         }
         return wsCtx
       },

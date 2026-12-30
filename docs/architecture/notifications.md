@@ -6792,6 +6792,36 @@ An image a notification refers to (a group's icon, `artifact:<id>` in the push) 
 hub's protected store, fetched with the phone's device credential through one route; see
 [artifacts.md](artifacts.md).
 
+## The pass of one doorbell call (planning#1756, [D1336](../decisions/adr-1336-a-live-token-can-carry-a-grant-the-hub-holds-on-an-allow-list.md))
+
+A phone a call rang asks for the camera of that call on
+`/addon/provider-personal-devices/call-live/<callId>`, with its device credential:
+
+- `GET` answers the pass, during the ring and after this phone answered;
+- `POST {"answered": true}` answers the call and then gives the pass; a repeat gives it again and
+  tells the other phones nothing more;
+- `DELETE` hangs up, and may be repeated.
+
+The pass is `{deviceId, talk, token, expiresAt, hubBase?}` (`no-store`): a live-view token for the
+camera of the call record, naming the grant of this (call, phone). Only a personal device's
+credential is served. Every refusal about the call itself (unknown, finished, not rung, another
+person, answered elsewhere, declined) is one answer, `404 {reason: 'unknown'}`; the reason is in the
+log, tagged with the phone. The state of the camera is judged after the call, with the vocabulary of
+`live/<dlv>`. `hubBase` is left out when the hub has no public endpoint or it cannot be read: the
+address the phone asked on works already.
+
+The pass opens no `intercom.*` talk method of the API. A phone that may not view the camera does not
+answer the call by asking, and the other phones are told to stop without the pass waiting for it.
+
+An answered call keeps its own record: it ends ten minutes after the last pass, sixty minutes after
+the answer at the latest, on hang-up and when the addon stops. It does not keep a new press from
+ringing. What ends the grants, and what an ended grant closes, is in D1336.
+
+`personalDeviceApp.updatePush` takes `liveProtocol` (`hub` or `webrtc`; absent leaves the stored
+choice, and any other value reads `webrtc`) and answers the stored value. `live/<dlv>` adds
+`live=hub` to `embedUrl` when the CALLING device's record says `hub`; when that cannot be read the
+parameter is left out and the failure is logged.
+
 ## Walkie-talkie between household devices (planning#1305)
 
 A person talks to another personal device, or to a notifier group, through the hub. The plane is

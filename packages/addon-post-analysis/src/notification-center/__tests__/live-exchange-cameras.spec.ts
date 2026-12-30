@@ -76,6 +76,7 @@ async function ask({
           ? { status: 'refused', reason: 'no-access' }
           : { status: 'ok', token: 'tok', expiresAt: T0 + 1, talk: false }
       },
+      liveProtocol: async () => 'webrtc',
       listControls: async (deviceId) => {
         asked.push(deviceId)
         return { status: 'ok', entries: [], version: 'v' }

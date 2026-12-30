@@ -2139,6 +2139,8 @@ export default class PipelineAnalyticsAddon
       },
       publicBase: async () => pickArtifactBaseUrl(await this.ncEndpoints()),
       mint: (input) => this.ctx.api.liveViewLink.mint.mutate(input),
+      liveProtocol: async (deviceId) =>
+        (await this.ctx.api.personalDeviceApp.getLiveProtocol.query({ deviceId })).liveProtocol,
       listControls: (deviceId, userId) =>
         this.ctx.api.cameraControls.listFor.query({ deviceId, userId }),
     }

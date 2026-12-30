@@ -87,6 +87,7 @@ describe('live view exchange', () => {
       expiresAt: clock.now + 1000,
       talk: true,
     }),
+    liveProtocol: async () => 'webrtc',
     listControls: async () => ({ status: 'ok', entries: [], version: 'v1v1v1v1v1v' }),
     ...over,
   })
