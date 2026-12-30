@@ -14,14 +14,14 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**323 units · 12946 source files · 312 units claimed by at least one document (12905 files).**
+**323 units · 12957 source files · 312 units claimed by at least one document (12916 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
 | `packages/addon-waste-collections` | 1031 | — | `addons/addon-waste-collections.md` _(covers)_, `decisions/adr-0827-waste-schedules-use-vendored-hacs-python-core-full-catalog.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-10-18 |
-| `scripts` | 934 | `tooling` | `ui/design-workflow.md` _(covers)_, `architecture/benchmark.md` _(covers)_, `ui/design-inventory.md` _(covers)_, +180 more, 15 ADRs | 2026-12-29 |
+| `scripts` | 936 | `tooling` | `ui/design-workflow.md` _(covers)_, `architecture/benchmark.md` _(covers)_, `ui/design-inventory.md` _(covers)_, +180 more, 15 ADRs | 2026-12-29 |
 | `packages/system/src/builtins` | 884 | `alerts-and-health`, `auth`, `automations`, `device-model`, `device-surfaces`, `logging`, `remote-access`, `secrets`, `services`, `storage` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md`, +301 more, 25 ADRs | 2026-12-29 |
-| `packages/addon-admin-ui/src/components` | 828 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +100 more, 3 ADRs | 2026-12-29 |
+| `packages/addon-admin-ui/src/components` | 836 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +100 more, 3 ADRs | 2026-12-29 |
 | `packages/ui-library/src/composites` | 791 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +72 more, 4 ADRs | 2026-12-29 |
 | `packages/addon-post-analysis/src/pipeline-analytics` | 521 | `post-analysis`, `recognition` | `architecture/post-analysis.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +178 more, 27 ADRs | 2026-12-02 |
 | `packages/addon-post-analysis/src/notification-center` | 407 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +131 more, 27 ADRs | 2026-11-12 |
@@ -43,7 +43,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-pipeline-orchestrator` | 93 | `pipeline-orchestration`, `zones` | `decisions/adr-1013-one-instance-model.md`, `architecture/inference-devices.md`, `decisions/adr-0650-a-detail-step-the-elected-device-cannot-run-is-delegated-within-the-node.md`, +62 more, 13 ADRs | 2026-12-29 |
 | `packages/cli/src/mcp` | 93 | `tooling` | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `architecture/assisted-setup-mcp.md`, `decisions/adr-1179-a-camera-password-reaches-the-hub-at-creation-through-the-local-drop-file-and-one-confirmation-covers-a-batch.md`, +9 more | 2026-12-27 |
 | `packages/types/src/interfaces` | 93 | `capabilities` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/ui.md`, `decisions/adr-0385-a-storage-location-has-one-typed-state-interpreted-in-one-place.md`, +55 more, 11 ADRs | 2026-12-29 |
-| `packages/ui-library/src/media-player` | 82 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1323-the-live-players-sound-has-its-own-element-is-never-sought-and-never-stops-the-picture.md`, +6 more | 2026-12-29 |
+| `packages/ui-library/src/media-player` | 83 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1323-the-live-players-sound-has-its-own-element-is-never-sought-and-never-stops-the-picture.md`, +6 more | 2026-12-29 |
 | `packages/addon-provider-reolink` | 81 | `device-providers` | `addons/addon-provider-reolink.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +25 more, 2 ADRs | 2026-11-26 |
 | `packages/addon-admin-ui/src/lib` | 80 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +21 more, 1 ADR | 2026-12-29 |
 | `packages/types/src/automation` | 79 | `automations` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0954-actions-are-declared-list-entries-not-devices-one-actions-surface-over-action-source-providers.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md`, +27 more | 2026-12-28 |

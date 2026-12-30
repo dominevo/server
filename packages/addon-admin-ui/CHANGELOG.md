@@ -7,11 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.215] - 2026-12-30
-
-### Changed
-
-- Rebuilt against updated dependencies.
 ### Changed
 
 - Customize of a device made of separate parts has a Form card: pick which part the device is, or keep the parts separate, and see what moves, what stays and what is lost before confirming; it also shows a change that still waits and what was left behind
@@ -20,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The Form card checks with the hub before it gives things back, so a device that changed elsewhere is never converted without a preview; what the hub waits for appears after a refused change too, and things left while the choice is automatic can be given back
+
+## [0.1.215] - 2026-12-30
+
+### Changed
+
+- Rebuilt against updated dependencies.
 
 ## [0.1.214] - 2026-12-30
 

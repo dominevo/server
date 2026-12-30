@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The confirmation of a preview is required for every change of form that joins or separates a part
+- The answers about the form of a device carry reasons as codes with what they are about, instead of sentences
+
 ## [0.1.187] - 2026-12-30
 
 ### Changed
 
 - Live protocol: the feature word clips, the state that answers goLive on live pictures, and bounds on the clip a page names
-### Changed
-
-- The confirmation of a preview is required for every change of form that joins or separates a part
-- The answers about the form of a device carry reasons as codes with what they are about, instead of sentences
 
 ## [0.1.186] - 2026-12-30
 

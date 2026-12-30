@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Recordings in the live player: pausing right after jumping to another moment always shows the picture of that moment, instead of possibly loading without end
 - The live player plays the clips a camera or a home hub keeps: it says while it opens, how long the clip is and where it stands, and never wakes a battery camera again by itself
+- A choice drawn as cards shows the icon of each option
+- Recordings in the live player: pausing right after jumping to another moment always shows the picture of that moment, instead of possibly loading without end
+- The live player plays the clips a camera or a home hub keeps: it says while it opens, how long the clip is and where it stands, and never wakes a battery camera again by itself
 
 ## [0.1.140] - 2026-12-30
 
@@ -18,11 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A recording in the live player goes on after a pause also when the hub sends it in two parts (planning#1368)
 - The live player of the hub's own protocol can talk through a camera: press, speak, release. The microphone is given back the moment the talk ends, whatever ended it.
-### Changed
-
-- A choice drawn as cards shows the icon of each option
-- Recordings in the live player: pausing right after jumping to another moment always shows the picture of that moment, instead of possibly loading without end
-- The live player plays the clips a camera or a home hub keeps: it says while it opens, how long the clip is and where it stands, and never wakes a battery camera again by itself
 
 ## [0.1.139] - 2026-12-30
 
