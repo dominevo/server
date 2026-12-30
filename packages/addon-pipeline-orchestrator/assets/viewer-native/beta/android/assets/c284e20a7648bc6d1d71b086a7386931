@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- shrink-page: draws a photo smaller, from its pixels alone (src/plugins/kit-photo-desk.ts). Written by hand; its spec
+checks the hash of the script below. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-OBH4Vc3NejdG7zpIAjTyE4wXI633RGAwJVSMJAcZpag='; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Photo</title>
+</head>
+<body>
+<script>
+'use strict'
+;(function () {
+  var native = window.ReactNativeWebView
+  function say(message) {
+    var text = JSON.stringify(message)
+    if (native) native.postMessage(text)
+    else window.parent.postMessage(text, '*')
+  }
+  var job = null
+  function no(id, why) {
+    job = null
+    say({ t: 'no', job: id, why: why })
+  }
+  function draw(image, side, quality) {
+    var scale = Math.min(1, side / Math.max(image.naturalWidth, image.naturalHeight))
+    var canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    var paper = canvas.getContext('2d', { alpha: false })
+    if (!paper) return null
+    // A JPEG has no holes: what is see-through becomes white, not black.
+    paper.fillStyle = 'white'
+    paper.fillRect(0, 0, canvas.width, canvas.height)
+    paper.imageSmoothingQuality = 'high'
+    paper.drawImage(image, 0, 0, canvas.width, canvas.height)
+    var url = canvas.toDataURL('image/jpeg', quality)
+    canvas.width = canvas.height = 0
+    return url.indexOf('data:image/jpeg;base64,') === 0 ? url.slice(23) : null
+  }
+  function shrink(mine) {
+    var image = new Image()
+    image.onerror = function () {
+      if (job === mine) no(mine.id, 'unreadable')
+    }
+    image.onload = function () {
+      if (job !== mine) return
+      if (!image.naturalWidth || !image.naturalHeight) return no(mine.id, 'unreadable')
+      if (image.naturalWidth * image.naturalHeight > mine.maxPixels) return no(mine.id, 'too-large')
+      try {
+        for (var at = 0; at < mine.steps.length; at += 1) {
+          var b64 = draw(image, mine.steps[at].side, mine.steps[at].quality)
+          if (b64 === null) return no(mine.id, 'failed')
+          if ((b64.length / 4) * 3 > mine.maxBytes) continue
+          job = null
+          return say({ t: 'done', job: mine.id, b64: b64 })
+        }
+        no(mine.id, 'too-large')
+      } catch (error) {
+        no(mine.id, 'failed')
+      }
+    }
+    image.src = 'data:' + mine.format + ';base64,' + mine.parts.join('')
+    mine.parts = []
+  }
+  function hear(event) {
+    if (!native && event.source !== window.parent) return
+    var message
+    try {
+      message = JSON.parse(event.data)
+    } catch (error) {
+      return
+    }
+    if (!message) return
+    if (message.t === 'begin') {
+      job = { id: message.job, format: message.format, steps: message.steps, maxBytes: message.maxBytes, maxPixels: message.maxPixels, parts: [] }
+      return
+    }
+    if (!job || job.id !== message.job) return
+    if (message.t === 'part') {
+      job.parts.push(message.b64)
+      say({ t: 'taken', job: job.id })
+    } else if (message.t === 'end') shrink(job)
+  }
+  // iOS speaks to the window, Android to the document.
+  window.addEventListener('message', hear)
+  document.addEventListener('message', hear)
+  say({ t: 'ready' })
+})()
+</script>
+</body>
+</html>
