@@ -5,7 +5,7 @@
  */
 import { callFailureOf } from './call-failure'
 import type { DeviceTile } from '@dominevo/types'
-import { drawnDevice } from '../detail/use-device-detail'
+import { drawnDevice } from '../model/containers'
 import { chartsHistory, mayKeepHistory, type StyleSubject } from '../model/style-sizes'
 import { isDrawnSeries } from '../widgets/style/complete/history-parts'
 import { useSeriesList } from './use-series'

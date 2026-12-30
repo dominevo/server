@@ -2,7 +2,7 @@
 import { useTrpcClient } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { SAFETY_READ_MS } from './page-tiles'
+import { SAFETY_READ_MS } from './safety-read'
 
 /** They change only when an addon is installed or updated. */
 const STALE_MS = 5 * 60_000

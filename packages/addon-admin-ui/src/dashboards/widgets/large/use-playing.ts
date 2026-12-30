@@ -8,7 +8,7 @@ import {
 import { useTrpcClient } from '@dominevo/ui-library'
 import { useDeviceStatus } from '../../data/use-device-status'
 import type { WidgetRead } from '../../data/widget-read'
-import { drawnDevice } from '../../detail/use-device-detail'
+import { drawnDevice } from '../../model/containers'
 
 export interface Playing {
   readonly on: boolean

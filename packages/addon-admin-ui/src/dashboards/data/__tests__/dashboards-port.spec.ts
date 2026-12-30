@@ -10,6 +10,7 @@ import { WebSocket } from 'ws'
 import { at, HOME, HOME_PAGE, LAMP, OVEN, pos, widget } from '../../__fixtures__/documents'
 import { createFakePort, type FakeDashboardsPort } from '../fake-port'
 import { createHubPort } from '../hub-port'
+import { sendNow } from '../send-now'
 import type { Dashboard, DashboardCreateAnswer, DashboardUpdateAnswer } from '../port'
 import { DashboardsHub } from './dashboards-hub'
 
@@ -61,7 +62,7 @@ const throughHub: Through = async (fake) => {
       }
       return system.trpcClient
     }
-    return { ...createHubPort(client), as }
+    return { ...createHubPort(client, sendNow), as }
   }
   opened = [...opened, () => hub.goAway()]
   return as('alice')

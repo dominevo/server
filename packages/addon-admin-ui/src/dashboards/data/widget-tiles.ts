@@ -6,8 +6,7 @@
  */
 import type { DeviceTile } from '@dominevo/types'
 import { useMemo } from 'react'
-import { drawnDevice } from '../detail/use-device-detail'
-import { containerOver } from '../model/containers'
+import { containerOver, drawnDevice } from '../model/containers'
 import { type PageTiles, type TileRead, usePageTiles } from './page-tiles'
 import { useContainers } from './rooms'
 

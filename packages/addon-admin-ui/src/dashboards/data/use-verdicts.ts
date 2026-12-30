@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { devicesRead } from '../model/visibility'
 import { useLiveRead } from './live-read'
-import { SAFETY_READ_MS } from './page-tiles'
+import { SAFETY_READ_MS } from './safety-read'
 import type { DashboardCondition, DashboardVerdict } from './port'
 import { useDashboardsPort } from './use-dashboards'
 

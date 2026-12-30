@@ -1,7 +1,7 @@
 /** The last things some cameras saw. */
 import type { RecentTracksPage } from '@dominevo/types'
 import { useTrpcClient } from '@dominevo/ui-library'
-import { SAFETY_READ_MS } from './page-tiles'
+import { SAFETY_READ_MS } from './safety-read'
 import { useWidgetRead, type WidgetRead } from './widget-read'
 
 export type Sighting = RecentTracksPage['tracks'][number]

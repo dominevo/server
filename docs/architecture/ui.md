@@ -2191,6 +2191,15 @@ Its sliders are the library's `ValueBar`: on a page that scrolls the first movem
 the finger decides, and a scroll that starts on a bar never changes the device.
 The detail of a camera has its picture under the name: `CameraPicture`, the same piece the
 `camera` widget is made of, so both ask for a still, and open the live view, by the same rules.
+**What the phone app shares** (planning#1696): `dashboards/model/**` and the ports the documents go
+through (`port`, `hub-port`, `send-over`, `draft-saver`, `saver-pool`, `use-dashboards` and what they
+read) lead to no React DOM, no router and nothing of the admin UI:
+`dashboards/__tests__/shared-with-the-phone.spec.ts` follows their imports. The app that makes a port
+hands it its client and its `SendNow`. The hooks over live devices are not shared yet. `live-read`,
+`page-tiles`, `widget-tiles`, `rooms`, `followed`, `people`, `auto-widgets`, `use-verdicts`,
+`use-dashboard-changes` and the reads of one widget (`use-*`, `widget-read`) take the client, the live
+events, the connection, the person or the language from the library or the admin UI, and `live-read` and
+`pressed-rows` ask the browser whether the page is seen.
 **A widget of a device can have a display style** (planning#1695): `look.style`, a word, `simple`,
 `control`, `chart`, `image` or `full`. A widget without one, or with a word this version does not draw, is drawn as before
 there were styles, and the word is kept. `model/style-sizes.ts` holds which sizes each style has for each

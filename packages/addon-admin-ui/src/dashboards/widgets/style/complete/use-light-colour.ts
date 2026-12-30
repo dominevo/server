@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../../../contexts/auth-context'
 import { sendNow } from '../../../data/send-now'
 import { useDeviceStatus } from '../../../data/use-device-status'
-import { drawnDevice } from '../../../detail/use-device-detail'
+import { drawnDevice } from '../../../model/containers'
 import { type CommandEffects, failureText, useProblem } from '../../use-tile-commands'
 import type { ColourOffer } from './complete-parts'
 

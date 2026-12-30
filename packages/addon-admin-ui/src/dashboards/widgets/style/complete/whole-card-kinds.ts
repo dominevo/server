@@ -1,6 +1,6 @@
 /** Which devices keep the card of their page in the "Complete" style. Pure. */
 import type { DeviceTile } from '@dominevo/types'
-import { drawnDevice } from '../../../detail/use-device-detail'
+import { drawnDevice } from '../../../model/containers'
 
 /** The card of these is their picture: the page of the device draws it. */
 const PICTURED: ReadonlySet<DeviceTile['kind']> = new Set(['camera', 'image'])

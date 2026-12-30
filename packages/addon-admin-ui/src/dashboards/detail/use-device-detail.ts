@@ -6,16 +6,16 @@
  * A container is drawn as its main child, while its own detail is empty. The main child goes by the
  * name of its container here as on the page (`data/widget-tiles.ts`), so both tiles are read.
  */
-import type { DeviceDetail, DeviceTile } from '@dominevo/types'
+import type { DeviceDetail } from '@dominevo/types'
 import { type HeroLang, heroLang, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { callFailureOf } from '../data/call-failure'
 import { useLiveRead, useOnceLater } from '../data/live-read'
-import { SAFETY_READ_MS } from '../data/page-tiles'
+import { SAFETY_READ_MS } from '../data/safety-read'
 import { useContainers } from '../data/rooms'
-import { containerOver } from '../model/containers'
+import { containerOver, drawnDevice } from '../model/containers'
 import type { CommandEffects } from '../widgets/use-tile-commands'
 
 /** A lock or a cover still moving is read again this soon. */
@@ -45,10 +45,6 @@ function readTiles(
     return answer.tiles
   })
 }
-
-/** The device a tile draws: itself, or the main child of a container. */
-export const drawnDevice = ({ ref }: DeviceTile, asked: number): number =>
-  ref.kind === 'device' ? ref.deviceId : asked
 
 /** A container keeps its own name over what its child shows. */
 const withName = (detail: DeviceDetail, name: string): DeviceDetail => ({

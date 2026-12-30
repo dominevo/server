@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useAuth } from '../../contexts/auth-context'
 import { useLiveRead } from './live-read'
-import { SAFETY_READ_MS } from './page-tiles'
+import { SAFETY_READ_MS } from './safety-read'
 import { NOT_READY_RETRY } from './read-errors'
 import { type WidgetRead, widgetReadOf } from './widget-read'
 

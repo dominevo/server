@@ -13,6 +13,7 @@ import { HOME } from '../../__fixtures__/documents'
 import { type DashboardDraft, draftOf, draftReducer } from '../../model/draft'
 import { createFakePort, type FakeDashboardsPort } from '../fake-port'
 import { createHubPort } from '../hub-port'
+import { sendNow } from '../send-now'
 import type { Dashboard, DashboardsPort } from '../port'
 import { DashboardsPortContext, type SaveDraft, useSaveDraft } from '../use-dashboards'
 import { DashboardsHub } from './dashboards-hub'
@@ -37,7 +38,7 @@ async function browserOf(userId: string): Promise<Browser> {
   const states: string[] = []
   system.subscribeConnectionEvents((state) => states.push(state))
   await system.getMe()
-  const port = createHubPort(() => system.trpcClient)
+  const port = createHubPort(() => system.trpcClient, sendNow)
   const client = new QueryClient()
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>

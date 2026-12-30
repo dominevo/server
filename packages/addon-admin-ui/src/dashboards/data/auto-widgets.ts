@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveRead } from './live-read'
-import { SAFETY_READ_MS } from './page-tiles'
+import { SAFETY_READ_MS } from './safety-read'
 import { type AutoRow, usePressedRows } from './pressed-rows'
 import { isNotOnThisHub } from './read-errors'
 

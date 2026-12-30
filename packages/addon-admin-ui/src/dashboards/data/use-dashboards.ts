@@ -13,7 +13,7 @@ import {
 import { createContext, useCallback, useContext, useState } from 'react'
 import type { DashboardDraft } from '../model/draft'
 import type { EditorKey, SaveDraftOutcome } from './draft-saver'
-import { SAFETY_READ_MS } from './page-tiles'
+import { SAFETY_READ_MS } from './safety-read'
 import type {
   Dashboard,
   DashboardCreateAnswer,

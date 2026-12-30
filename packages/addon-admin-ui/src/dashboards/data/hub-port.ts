@@ -7,14 +7,17 @@
 import type { System } from '@dominevo/sdk'
 import type { ShareResource } from '@dominevo/types'
 import type { DashboardGrant, DashboardsPort } from './port'
-import { sendNow } from './send-now'
+import type { SendNow } from './send-over'
 
 export type HubClient = Pick<System['trpcClient'], 'dashboards' | 'sharing' | 'userManagement'>
 
 const shared = (id: string): ShareResource => ({ kind: 'dashboard', id })
 
-/** `client` is asked for at every call: signing in again replaces it. */
-export function createHubPort(client: () => HubClient): DashboardsPort {
+/**
+ * `client` is asked for at every call: signing in again replaces it. `sendNow` is over the connection
+ * of the app the port is made for.
+ */
+export function createHubPort(client: () => HubClient, sendNow: SendNow): DashboardsPort {
   return {
     list: () => client().dashboards.list.query({}),
 

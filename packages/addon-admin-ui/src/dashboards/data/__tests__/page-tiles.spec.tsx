@@ -5,7 +5,8 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportSdkConnectionState } from '../../../lib/connection-health'
 import { lampOff, lampOn } from '../../__fixtures__/tiles'
-import { SAFETY_READ_MS, usePageTiles } from '../page-tiles'
+import { usePageTiles } from '../page-tiles'
+import { SAFETY_READ_MS } from '../safety-read'
 
 interface TilesInput {
   readonly deviceIds: readonly number[]

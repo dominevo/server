@@ -2,5 +2,6 @@
 import { getSystem } from '../../lib/backend'
 import { createHubPort } from './hub-port'
 import type { DashboardsPort } from './port'
+import { sendNow } from './send-now'
 
-export const appPort: DashboardsPort = createHubPort(() => getSystem().trpcClient)
+export const appPort: DashboardsPort = createHubPort(() => getSystem().trpcClient, sendNow)

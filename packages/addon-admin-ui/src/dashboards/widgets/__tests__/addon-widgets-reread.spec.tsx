@@ -4,7 +4,7 @@ import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addonWidget, listed, registryOf } from '../../__fixtures__/addon-widgets'
 import { widget } from '../../__fixtures__/documents'
-import { SAFETY_READ_MS } from '../../data/page-tiles'
+import { SAFETY_READ_MS } from '../../data/safety-read'
 import { useAddonWidgetsReread } from '../use-addon-widgets'
 
 const page = vi.hoisted(() => ({ registry: null as WidgetRegistry | null, reload: vi.fn() }))

@@ -26,7 +26,8 @@ import { DetailGroup } from './DetailGroup'
 import { DetailHistory } from './DetailHistory'
 import { DetailOscillation } from './DetailOscillation'
 import { DetailRemote } from './DetailRemote'
-import { drawnDevice, useDeviceDetail } from './use-device-detail'
+import { useDeviceDetail } from './use-device-detail'
+import { drawnDevice } from '../model/containers'
 
 const BADGE_OF: Readonly<Record<HeroTone, BadgeProps['variant']>> = {
   success: 'success',

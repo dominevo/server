@@ -9,10 +9,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLiveRead, useOnceLater } from './live-read'
+import { SAFETY_READ_MS } from './safety-read'
 
 /** The most devices one `getTiles` takes. */
 const TILES_PER_CALL = 64
-export const SAFETY_READ_MS = 30_000
 /** A lock or a cover still moving is read again this soon. */
 const SETTLE_MS = 1_500
 
@@ -139,8 +139,7 @@ export function usePageTiles(callerId: string, deviceIds: readonly number[]): Pa
   useEffect(() => {
     if (read.data) kept.current = { callerId, batches: read.data }
   }, [read.data, callerId])
-  const data =
-    read.data ?? (kept.current?.callerId === callerId ? kept.current.batches : undefined)
+  const data = read.data ?? (kept.current?.callerId === callerId ? kept.current.batches : undefined)
   // Asked again after a failure the read is "pending" once more, though nothing new is known.
   const isError = read.isError || (read.isPlaceholderData && read.errorUpdateCount > 0)
   const shown = useMemo(() => (data ? shownDevices(data) : new Set(ids)), [data, ids])

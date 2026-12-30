@@ -5,7 +5,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAutoWidgetsRead } from '../auto-widgets'
-import { SAFETY_READ_MS } from '../page-tiles'
+import { SAFETY_READ_MS } from '../safety-read'
 
 const hub = vi.hoisted(() => ({
   resolve: vi.fn(),

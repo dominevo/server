@@ -10,7 +10,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SAFETY_READ_MS } from '../data/page-tiles'
+import { SAFETY_READ_MS } from '../data/safety-read'
 import { NOT_READY_RETRY } from '../data/read-errors'
 import { sendNow } from '../data/send-now'
 import { NotReadLink } from '../widgets/TileLink'
