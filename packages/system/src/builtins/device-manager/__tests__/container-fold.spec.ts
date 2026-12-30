@@ -532,6 +532,47 @@ describe('container fold, automatic', () => {
     expect(core.repointCalls.map((c) => c.dryRun)).toContain(false)
   })
 
+  it('a fold that stops half way keeps the child and says so; the owner becoming ready finishes it, and nothing that moved is lost', async () => {
+    const core = fakeHook('core-blocks')
+    const nothing: DeviceRepointResult = { read: 'ok', error: null, references: [] }
+    // What moved in the first run no longer names the child in the second.
+    let moved = false
+    core.answerRepoint = (call) => {
+      if (moved) return nothing
+      moved = !call.dryRun
+      return MOVED
+    }
+    const hap = fakeHook('export-hap')
+    let writable = false
+    hap.answerRepoint = (call) => {
+      // The dry run is clean: only the write finds its store closed.
+      if (!call.dryRun && !writable) throw new Error('the pairing store is closed')
+      return nothing
+    }
+    const h = await setup({ hooks: [core, hap], reloadableProviders: [ADDON] })
+    const { parent, child } = await pair(h)
+
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
+    const said = JSON.stringify(warnsOf(h, parent)[0]?.[1])
+    expect(said).toContain('"code":"fold-incomplete"')
+    expect(said).toContain('"code":"owner-failed","owner":"export-hap"')
+    expect(moved).toBe(true)
+    expect(await metaOf(h, child)).not.toBeNull()
+    expect((await metaOf(h, parent))?.fold?.appliedAt).toBeUndefined()
+    expect((await metaOf(h, parent))?.foldedChildKeys ?? []).toEqual([])
+    expect(h.reloadCalls).toEqual([])
+
+    writable = true
+    h.emitBusEvent('system.ready-state', { capName: 'device-removal-hook', state: 'ready' })
+
+    await vi.waitFor(async () => expect(await metaOf(h, child)).toBeNull())
+    const meta = await metaOf(h, parent)
+    expect(meta?.fold?.appliedAt).toEqual(expect.any(Number))
+    expect(meta?.foldedChildKeys).toEqual(['ep1'])
+    expect(JSON.stringify(meta)).toContain('"refId":"block-1"')
+    await vi.waitFor(() => expect(h.reloadCalls).toHaveLength(1))
+  })
+
   it('another capability becoming ready does not re-judge a parent that waits for an owner', async () => {
     const core = fakeHook('core-blocks')
     core.repoint = MOVED
