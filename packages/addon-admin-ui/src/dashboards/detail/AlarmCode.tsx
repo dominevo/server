@@ -1,7 +1,8 @@
 /**
  * An alarm that asks for a code, armed or turned off from the sheet: which mode, the code, and a key
  * that names what it does. The code lives in the pad and in the one call that sends it: the pad is
- * drawn anew after every try, and nothing here writes it anywhere.
+ * drawn anew after every try and whenever its key does something else, so digits typed for one command
+ * never run another. Nothing here writes it anywhere.
  */
 import {
   ALARM_CHANGED_MEANWHILE_CODE,
@@ -144,7 +145,7 @@ export function AlarmCode({ tile, deviceId, effects, away, onDone }: AlarmCodePr
           {t('dashboards.detail.code.title', { action: actionOf(mode) })}
         </p>
         <CodePad
-          key={tries}
+          key={`${tries}-${mode}`}
           testId="alarm-code"
           submitLabel={actionOf(mode)}
           onSubmit={(code) => void send(code)}

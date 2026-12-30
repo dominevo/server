@@ -152,6 +152,22 @@ it('asks for the code before anything is sent, and arms the mode that was chosen
   expect(arm.mock.calls[0]?.[0]).toEqual({ deviceId: 101, mode: 'home', code: CODE })
 })
 
+it('forgets the digits when somebody else changes what the key does meanwhile', async () => {
+  draw()
+  fireEvent.click(await screen.findByRole('button', { name: 'Home' }))
+  await typeCode()
+  expect(submit().disabled).toBe(false)
+  const on = { ...detail.tile, state: 'armed_home', stateText: text('Armed home') }
+  detail = detailOf({ ...on, primary: action('disarm', 'Disarm', { needsInput: true }) })
+  panel = { ...PANEL, state: 'armed_home' }
+  await act(async () => void (await queries.invalidateQueries()))
+  await waitFor(() => expect(submit().textContent).toBe('Disarm'))
+  expect(submit().disabled).toBe(true)
+  fireEvent.click(submit())
+  expect(disarm).not.toHaveBeenCalled()
+  expect(arm).not.toHaveBeenCalled()
+})
+
 it('turns off an alarm that is on, and closes once it is', async () => {
   const on = { ...detail.tile, state: 'armed_home', stateText: text('Armed home') }
   detail = detailOf({ ...on, primary: action('disarm', 'Disarm', { needsInput: true }) })
