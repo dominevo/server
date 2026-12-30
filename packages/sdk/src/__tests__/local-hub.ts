@@ -57,6 +57,10 @@ export class LocalHub {
   closesOnArrival = false
   /** When set, `unlock` runs (it is counted) but answers only once this opens. */
   answerGate: Gate | null = null
+  /** With `answerGate` set, this many of the first commands still answer at once. */
+  answersAtOnce = 0
+  /** Every `auth.logout` the hub executed. */
+  logouts = 0
   /** When set, `unlock` runs and then fails with this message. */
   refusal: string | null = null
   /** The largest message the hub takes; a larger one closes the socket with 1009. */
@@ -81,6 +85,10 @@ export class LocalHub {
           this.queries += 1
           return { id: 'u1', username: 'tester', isAdmin: true }
         }),
+        logout: t.procedure.mutation(async () => {
+          this.logouts += 1
+          await this.holdAnswer()
+        }),
       }),
       live: t.router({
         onEvent: t.procedure
@@ -98,10 +106,18 @@ export class LocalHub {
           .mutation(async ({ input }) => {
             this.unlocked.push(input.deviceId)
             if (this.refusal !== null) throw new Error(this.refusal)
-            await this.answerGate?.opened
+            await this.holdAnswer()
           }),
       }),
     })
+  }
+
+  private async holdAnswer(): Promise<void> {
+    if (this.answersAtOnce > 0) {
+      this.answersAtOnce -= 1
+      return
+    }
+    await this.answerGate?.opened
   }
 
   async start(): Promise<void> {

@@ -14,7 +14,6 @@
 import {
   createTRPCClient,
   createWSClient,
-  wsLink,
   httpLink,
   splitLink,
   type TRPCClient,
@@ -1257,7 +1256,7 @@ export class System {
               headers: anonymousHeaders,
               transformer: superjson,
             }),
-            false: [commands.link, wsLink({ client: wsClient, transformer: superjson })],
+            false: commands.link(wsClient),
           }),
         ],
       })

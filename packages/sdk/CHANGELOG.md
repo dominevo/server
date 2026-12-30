@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A command's outcome is reported correctly when the socket client numbers its messages apart from the operation: a command that was sent is never reported as not sent.
+
 ## [0.1.5] - 2026-12-26
 
 ### Added

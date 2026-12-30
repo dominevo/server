@@ -21,15 +21,27 @@
  * the command back, after it the caller only stops waiting.
  *
  * Queries and subscriptions pass through untouched.
+ *
+ * WHICH WIRE MESSAGE IS WHICH COMMAND. The id on the wire is the socket client's
+ * to choose and need not be the operation's id: some releases number messages
+ * with a counter of their own. So no id is assumed. Each command's input is
+ * serialized into an object made for it alone, the socket client keeps that
+ * object in the message it writes (and writes again), and the encoder finds the
+ * command by it; the wire id is then read off the message. A command's message
+ * that cannot be recognised this way is written once, and from then on no
+ * command that was waiting is reported as not sent: its outcome is unknown.
  */
 import {
   jsonEncoder,
   TRPCClientError,
+  wsLink,
   type Operation,
   type TRPCLink,
+  type TRPCWebSocketClient,
   type WebSocketClientOptions,
 } from '@trpc/client'
 import { observable } from '@trpc/server/observable'
+import superjson from 'superjson'
 import type { BackendAppRouter } from './backend-router.js'
 
 /** How long a command may wait for a socket before it is given up. */
@@ -126,16 +138,26 @@ export function isMessageTooLargeError(
 /** One command between the caller and the hub's answer. */
 interface Command {
   readonly askedAt: number
+  /** How many unrecognised command messages had been written when it was asked. */
+  readonly unrecognisedBefore: number
+  /** The id its message was written under; null until then. */
+  wireId: string | null
   /** `answered` = the hub replied, with a result or its own error. */
   stage: 'queued' | 'written' | 'answered'
+  /** The caller has its outcome: its message is never written from here on. */
+  settled: boolean
   /** Cancels the send limit. */
   readonly stopWaiting: () => void
   /** Takes the command out of the socket client's queue, then rejects it. */
   readonly giveUp: (error: TRPCClientError<BackendAppRouter>) => void
 }
 
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null
+}
+
 function field(value: unknown, key: string): unknown {
-  return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined
+  return isObject(value) ? Reflect.get(value, key) : undefined
 }
 
 /** One message written to a socket, not known to have been received. */
@@ -200,7 +222,12 @@ function idsOf(messages: readonly unknown[]): ReadonlySet<string> {
  * must not go out can be held back.
  */
 export class CommandDelivery {
-  private readonly commands = new Map<string, Command>()
+  /** By the serialized input of its message, see the header. */
+  private readonly commands = new WeakMap<object, Command>()
+  /** The written commands still waiting, by the id each went out under. */
+  private readonly written = new Map<string, Command>()
+  private readonly unrecognised = new WeakSet<object>()
+  private unrecognisedWritten = 0
   private readonly messages = new SocketMessages()
 
   /** `currentSocket` is the socket the client writes to while it encodes. */
@@ -219,36 +246,61 @@ export class CommandDelivery {
     },
   }
 
-  /** Goes right before the `wsLink` of the same socket client. */
-  readonly link: TRPCLink<BackendAppRouter> =
-    () =>
-    ({ op, next }) =>
-      op.type === 'mutation' ? this.deliver(op, () => next(op)) : next(op)
+  /** The terminating link over `client`, in place of its `wsLink`. */
+  link(client: TRPCWebSocketClient): TRPCLink<BackendAppRouter> {
+    return (runtime) => {
+      const plain = wsLink<BackendAppRouter>({ client, transformer: superjson })(runtime)
+      return (opts) =>
+        opts.op.type === 'mutation'
+          ? this.deliver(opts.op, (command) => this.commandLink(client, command)(runtime)(opts))
+          : plain(opts)
+    }
+  }
 
-  private deliver(op: Operation, send: () => LinkResult): LinkResult {
+  /** A `wsLink` for one command, whose serialized input is that command's mark. */
+  private commandLink(client: TRPCWebSocketClient, command: Command): TRPCLink<BackendAppRouter> {
+    return wsLink<BackendAppRouter>({
+      client,
+      transformer: {
+        input: {
+          serialize: (value: Parameters<typeof superjson.serialize>[0]) => {
+            // A copy, so that no two commands can ever share the object.
+            const serialized = { ...superjson.serialize(value) }
+            this.commands.set(serialized, command)
+            return serialized
+          },
+          deserialize: superjson.deserialize,
+        },
+        output: superjson,
+      },
+    })
+  }
+
+  private deliver(op: Operation, send: (command: Command) => LinkResult): LinkResult {
     return observable((observer) => {
       const signal = op.signal
       if (signal?.aborted === true) {
         observer.error(new HubNotConnectedError(abortCause(signal)))
         return () => undefined
       }
-      const id = String(op.id)
-      let settled = false
       let dequeue = (): void => undefined
 
-      const timer = setTimeout(() => command.giveUp(new HubNotConnectedError()), this.sendLimitMs)
+      const timer = setTimeout(() => command.giveUp(this.notWritten(command)), this.sendLimitMs)
       const finish = (): void => {
-        settled = true
+        command.settled = true
         clearTimeout(timer)
         signal?.removeEventListener('abort', onAbort)
-        if (this.commands.get(id) === command) this.commands.delete(id)
+        if (command.wireId !== null) this.written.delete(command.wireId)
       }
       const command: Command = {
         askedAt: Date.now(),
+        unrecognisedBefore: this.unrecognisedWritten,
+        wireId: null,
+        settled: false,
         stage: 'queued',
         stopWaiting: () => clearTimeout(timer),
         giveUp: (error) => {
-          if (settled) return
+          if (command.settled) return
           finish()
           dequeue()
           observer.error(error)
@@ -260,25 +312,23 @@ export class CommandDelivery {
         const cause = signal ? abortCause(signal) : undefined
         command.giveUp(
           command.stage === 'queued'
-            ? new HubNotConnectedError(cause)
+            ? this.notWritten(command, cause)
             : new CommandOutcomeUnknownError(cause),
         )
       }
-      this.commands.set(id, command)
       signal?.addEventListener('abort', onAbort)
 
-      const upstream = send().subscribe({
+      const upstream = send(command).subscribe({
         next: (value) => {
-          if (!settled) observer.next(value)
+          if (!command.settled) observer.next(value)
         },
         error: (error) => {
-          if (settled) return
+          if (command.settled) return
           finish()
-          const tooLarge = this.messages.refusedForSize(id, error.cause)
-          observer.error(connectionErrorOf(command, error, tooLarge))
+          observer.error(this.connectionErrorOf(command, error))
         },
         complete: () => {
-          if (settled) return
+          if (command.settled) return
           finish()
           observer.complete()
         },
@@ -304,14 +354,17 @@ export class CommandDelivery {
   }
 
   private commandOf(message: unknown): Command | undefined {
-    if (field(message, 'method') !== 'mutation') return undefined
-    return this.commands.get(String(field(message, 'id')))
+    const input = field(field(message, 'params'), 'input')
+    return isObject(input) ? this.commands.get(input) : undefined
   }
 
   /** A command that may not go out is given up here, where it is held back. */
   private mayBeWritten(message: unknown): boolean {
+    if (field(message, 'method') !== 'mutation') return true
     const command = this.commandOf(message)
-    if (command === undefined) return true
+    // Unrecognised, it goes out, but not a second time.
+    if (command === undefined) return !(isObject(message) && this.unrecognised.has(message))
+    if (command.settled) return false
     if (command.stage !== 'queued') {
       // The socket client is replaying it on a new socket.
       command.giveUp(new CommandOutcomeUnknownError())
@@ -319,16 +372,24 @@ export class CommandDelivery {
     }
     // The timer alone is not enough: it stands still while the app is suspended.
     if (Date.now() - command.askedAt >= this.sendLimitMs) {
-      command.giveUp(new HubNotConnectedError())
+      command.giveUp(this.notWritten(command))
       return false
     }
     return true
   }
 
   private markWritten(message: unknown): void {
+    if (field(message, 'method') !== 'mutation') return
     const command = this.commandOf(message)
-    if (command === undefined) return
+    if (command === undefined) {
+      if (isObject(message)) this.unrecognised.add(message)
+      this.unrecognisedWritten += 1
+      return
+    }
+    const wireId = String(field(message, 'id'))
     command.stage = 'written'
+    command.wireId = wireId
+    this.written.set(wireId, command)
     command.stopWaiting()
   }
 
@@ -336,8 +397,35 @@ export class CommandDelivery {
     if (field(message, 'result') === undefined && field(message, 'error') === undefined) return
     const id = String(field(message, 'id'))
     this.messages.answered(id)
-    const command = this.commands.get(id)
+    const command = this.written.get(id)
     if (command !== undefined) command.stage = 'answered'
+  }
+
+  /**
+   * What to say of a command that was not seen being written. "Not sent" needs
+   * proof: an unrecognised message written since it was asked may have been it.
+   */
+  private notWritten(command: Command, cause?: Error): TRPCClientError<BackendAppRouter> {
+    return this.unrecognisedWritten > command.unrecognisedBefore
+      ? new CommandOutcomeUnknownError(cause)
+      : new HubNotConnectedError(cause)
+  }
+
+  /** What the caller of `command` is told when the link below failed with `error`. */
+  private connectionErrorOf(
+    command: Command,
+    error: TRPCClientError<BackendAppRouter>,
+  ): TRPCClientError<BackendAppRouter> {
+    switch (command.stage) {
+      case 'answered':
+        return error
+      case 'written':
+        return command.wireId !== null && this.messages.refusedForSize(command.wireId, error.cause)
+          ? new MessageTooLargeError(error.cause)
+          : new CommandOutcomeUnknownError(error.cause)
+      case 'queued':
+        return this.notWritten(command, error.cause)
+    }
   }
 }
 
@@ -345,22 +433,4 @@ export class CommandDelivery {
 function abortCause(signal: AbortSignal): Error | undefined {
   const reason: unknown = signal.reason
   return reason instanceof Error ? reason : undefined
-}
-
-/** What the caller of `command` is told when the link below failed with `error`. */
-function connectionErrorOf(
-  command: Command,
-  error: TRPCClientError<BackendAppRouter>,
-  tooLarge: boolean,
-): TRPCClientError<BackendAppRouter> {
-  switch (command.stage) {
-    case 'answered':
-      return error
-    case 'written':
-      return tooLarge
-        ? new MessageTooLargeError(error.cause)
-        : new CommandOutcomeUnknownError(error.cause)
-    case 'queued':
-      return new HubNotConnectedError(error.cause)
-  }
 }
