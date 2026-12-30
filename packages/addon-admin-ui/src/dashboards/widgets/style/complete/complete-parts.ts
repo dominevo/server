@@ -14,9 +14,9 @@ import type {
   TileRowPart,
 } from '@dominevo/types'
 import { movesByNumber } from '../../../detail/detail-asks'
-import { type PressPart, pressesOf, stepperOf } from '../../large/large-form'
+import { type PressPart, pressesOf, stepperOf } from '../../../model/large-form'
+import { unitsOf } from '../../../model/tile-controls'
 import { isVolume } from '../../large/player-parts'
-import { unitsOf } from '../../tile-controls'
 
 export type ControlOf<K extends DetailControl['kind']> = Extract<
   DetailControl,

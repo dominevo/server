@@ -1,14 +1,14 @@
 /** A player as the cover of what it plays: the words and the controls over it, or under it. */
 import { cn } from '@dominevo/ui-library'
 import { type ReactNode, useContext } from 'react'
+import { unitsOf } from '../../model/tile-controls'
 import { Cover } from '../large/Cover'
 import { Transport } from '../large/PlayerTile'
 import { playingWords, useCover } from '../large/use-cover'
 import { ControlsHidden } from '../TileCard'
-import { unitsOf } from '../tile-controls'
 import type { ControlProps } from './control-props'
-import { FIXED } from './parts'
 import { PlayerRow } from './PlayerForm'
+import { FIXED } from './parts'
 
 /** From here there is room for the controls under the cover. */
 const UNDER_ROWS = 3

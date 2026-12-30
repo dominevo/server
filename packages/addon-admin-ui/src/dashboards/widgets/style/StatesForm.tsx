@@ -4,14 +4,14 @@ import type { DashboardWidgetLook } from '@dominevo/types/client'
 import { cn } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { DrawnSeries } from '../../model/history-series'
 import type { GridSize } from '../../model/layout'
+import { currentState } from '../../model/tile-reading'
 import { wordOf } from '../large/ReadingTile'
 import { TileFrame } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
-import { currentState } from '../tile-reading'
 import { unknownWordAt } from '../unknown-word'
 import { DayHistory } from './complete/DayHistory'
-import type { DrawnSeries } from '../../model/history-series'
 
 /** From here the bands stand beside the state, and under it in a narrower one. */
 const WIDE = 4

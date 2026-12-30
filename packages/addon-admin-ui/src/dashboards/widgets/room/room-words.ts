@@ -1,6 +1,6 @@
 /** What is said of the devices of a room, in the words of the person. */
 import { useTranslation } from 'react-i18next'
-import type { LampsSummary } from './lamps'
+import type { LampsSummary } from '../../model/lamps'
 import type { RoomParts } from './room-parts'
 
 /** "3 of 5 on, 1 does not answer": what nobody knows is said, and is not among those that are off. */

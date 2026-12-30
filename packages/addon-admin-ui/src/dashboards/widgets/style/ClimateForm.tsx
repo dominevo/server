@@ -2,7 +2,8 @@
 import { cn } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { type ChoicePart, choiceOf, pressesOf, stepperOf } from '../large/large-form'
+import { type ChoicePart, choiceOf, pressesOf, stepperOf } from '../../model/large-form'
+import { withUnit } from '../../model/tenths'
 import type { PadProps } from '../large/Pad'
 import {
   DialFace,
@@ -14,7 +15,6 @@ import {
   useSetpoint,
 } from '../large/ThermalControl'
 import { TilePads } from '../large/TilePads'
-import { withUnit } from '../tenths'
 import type { ControlProps } from './control-props'
 import { BesideColumn, Block, FIXED, Header, IN_ROW, Strip } from './parts'
 

@@ -14,11 +14,12 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { drawnDevice } from '../model/containers'
+import { mainAction } from '../model/tile-controls'
 import { CameraPicture } from '../widgets/CameraWidget'
 import { WidgetTapsContext } from '../widgets/Tap'
 import { NotReadLink, UNKNOWN_ICON } from '../widgets/TileCard'
 import { IconTile, toneClass, useIcon } from '../widgets/TileFrame'
-import { mainAction } from '../widgets/tile-controls'
 import { type CommandEffects, type TileCommands, useCommands } from '../widgets/use-tile-commands'
 import { AlarmCode } from './AlarmCode'
 import { DetailControlPart } from './DetailControls'
@@ -27,7 +28,6 @@ import { DetailHistory } from './DetailHistory'
 import { DetailOscillation } from './DetailOscillation'
 import { DetailRemote } from './DetailRemote'
 import { useDeviceDetail } from './use-device-detail'
-import { drawnDevice } from '../model/containers'
 
 const BADGE_OF: Readonly<Record<HeroTone, BadgeProps['variant']>> = {
   success: 'success',

@@ -1,5 +1,6 @@
 /** A light, a fan and a cover: a bar with their buttons, in one row or under a header. */
 import type { ReactNode } from 'react'
+import { isStop, pressesOf } from '../../model/large-form'
 import {
   ColourMenu,
   DirectionPad,
@@ -10,7 +11,6 @@ import {
   useColours,
   useDirection,
 } from '../large/BarControls'
-import { isStop, pressesOf } from '../large/large-form'
 import { PartPad } from '../large/TilePads'
 import type { ControlProps } from './control-props'
 import { BesideColumn, Block, FIXED, IN_ROW, Strip, Three } from './parts'

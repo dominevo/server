@@ -1,7 +1,7 @@
 import type { DeviceHistorySeriesInfo, DeviceTile } from '@dominevo/types'
 import { expect, it } from 'vitest'
 import { reading, text, tile } from '../../__fixtures__/tiles'
-import { readingOfTile } from '../tile-reading'
+import { readingOfTile } from '../../model/tile-reading'
 import { chosenSeries } from '../use-day-series'
 
 const sensor = (role: string, stateText: string, value: string | null = null): DeviceTile => ({

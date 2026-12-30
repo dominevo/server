@@ -1,7 +1,7 @@
 /** The parts of a player: its volume and the mute that stands beside it. Pure. */
 import type { DeviceTile, TileRowUnit } from '@dominevo/types'
-import { unitsOf } from '../tile-controls'
-import { isPress, type PressPart } from './large-form'
+import { isPress, type PressPart } from '../../model/large-form'
+import { unitsOf } from '../../model/tile-controls'
 
 /** The unit of the volume: its bar is drawn from the stepper. */
 export const isVolume = ({ parts }: TileRowUnit): boolean =>

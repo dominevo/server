@@ -1,6 +1,6 @@
 /** What a tile without controls says, by the room it has. Pure. */
 import type { DeviceTile } from '@dominevo/types'
-import { withUnit } from '../tenths'
+import { withUnit } from '../../model/tenths'
 
 export interface SimpleTexts {
   /** Under the icon in one cell, and large at the end of four. */

@@ -6,7 +6,7 @@ import type {
   TileActionId,
   TileRowAction,
 } from '@dominevo/types'
-import { pressesOf } from './large-form'
+import { pressesOf } from '../../model/large-form'
 
 export const OFF = 'disarmed'
 export type Mode = AlarmArmMode | typeof OFF

@@ -1,10 +1,10 @@
 /** The large control of a tile, in the room under its name. */
 import type { ReactNode } from 'react'
+import type { LargeForm } from '../../model/large-form'
 import type { GridSize } from '../../model/layout'
 import { AlarmControl } from './AlarmControl'
 import { type LargeProps, LevelControl, PositionControl, SpeedControl } from './BarControls'
 import { ButtonsControl } from './ButtonsControl'
-import type { LargeForm } from './large-form'
 import { isWide, ThermalControl } from './ThermalControl'
 
 export interface LargeControlsProps extends LargeProps {

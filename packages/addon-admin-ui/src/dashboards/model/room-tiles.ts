@@ -1,6 +1,6 @@
 /** The tiles of the devices of a room, each device once. Pure. */
 import type { DeviceTile } from '@dominevo/types'
-import type { TileRead } from '../../data/page-tiles'
+import type { TileRead } from '../data/page-tiles'
 
 export interface RoomDevice {
   /** The one the page was read with. */

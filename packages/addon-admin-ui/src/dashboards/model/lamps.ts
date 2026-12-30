@@ -8,10 +8,10 @@ import {
   type TileRowAction,
   type TileRowPart,
 } from '@dominevo/types'
-import { secondaryOf, stepperOf } from '../large/large-form'
-import { unitsOf } from '../tile-controls'
-import type { TileAsk } from '../use-tile-commands'
+import { secondaryOf, stepperOf } from './large-form'
 import { isSilent, type RoomDevice } from './room-tiles'
+import type { TileAsk } from './tile-ask'
+import { unitsOf } from './tile-controls'
 
 export interface DeviceAsk extends RoomDevice {
   readonly ask: TileAsk

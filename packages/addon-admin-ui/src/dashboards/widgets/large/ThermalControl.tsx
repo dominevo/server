@@ -14,13 +14,19 @@ import {
 import { Check, ChevronDown } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  type ChoicePart,
+  choiceOf,
+  pressesOf,
+  type StepperPart,
+  stepperOf,
+} from '../../model/large-form'
 import type { GridSize } from '../../model/layout'
+import { withUnit } from '../../model/tenths'
 import { toneClass, useIcon } from '../TileFrame'
-import { withUnit } from '../tenths'
 import { type TileCommands, useSteppedValue } from '../use-tile-commands'
 import type { LargeProps } from './BarControls'
 import { commandIcons } from './command-icons'
-import { type ChoicePart, choiceOf, pressesOf, type StepperPart, stepperOf } from './large-form'
 import { PAD, Pad, type PadProps } from './Pad'
 import { TilePads } from './TilePads'
 

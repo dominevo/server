@@ -1,7 +1,7 @@
 /** One brightness for all the lights of a room, and what is shown while they answer. */
 import { useTranslation } from 'react-i18next'
-import { brightnessAsks, type LampsSummary } from './lamps'
-import type { RoomDevice } from './room-tiles'
+import { brightnessAsks, type LampsSummary } from '../../model/lamps'
+import type { RoomDevice } from '../../model/room-tiles'
 import type { GroupCommands } from './use-group-commands'
 import { useHeldLevel } from './use-held-level'
 

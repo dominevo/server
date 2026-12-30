@@ -8,8 +8,8 @@ import {
   type TileRowPart,
   type TileSecondary,
 } from '@dominevo/types'
-import type { GridSize } from '../../model/layout'
-import { unitsOf } from '../tile-controls'
+import type { GridSize } from './layout'
+import { unitsOf } from './tile-controls'
 
 export type LargeForm = 'level' | 'position' | 'speed' | 'thermal' | 'player' | 'alarm' | 'buttons'
 

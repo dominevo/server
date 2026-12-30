@@ -3,8 +3,8 @@ import { isHubNotConnectedError } from '@dominevo/sdk'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePageTilesContext } from '../../data/page-tiles'
+import type { DeviceAsk } from '../../model/lamps'
 import { failureText, refusalText, useProblem, useSendTo } from '../use-tile-commands'
-import type { DeviceAsk } from './lamps'
 
 export interface GroupCommands {
   /** A command runs, or the hub is away. */

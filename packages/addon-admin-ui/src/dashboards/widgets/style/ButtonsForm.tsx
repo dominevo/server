@@ -1,7 +1,7 @@
 /** A lock, a robot, a switch, a scene: buttons and nothing to set. */
 import { cn } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
-import { type PressPart, pressesOf } from '../large/large-form'
+import { type PressPart, pressesOf } from '../../model/large-form'
 import type { PadProps } from '../large/Pad'
 import { PartPad, RemotePad } from '../large/TilePads'
 import type { ControlProps } from './control-props'

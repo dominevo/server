@@ -7,9 +7,9 @@
  */
 import type { DeviceTile, TileKind } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
+import { formOf } from '../../model/large-form'
+import { isSilent } from '../../model/room-tiles'
 import { type DrawnStyle, ownSubjectOf, type StyleSubject } from '../../model/style-sizes'
-import { formOf } from '../large/large-form'
-import { isSilent } from '../room/room-tiles'
 
 /** Every kind: a new one does not compile without its place here. */
 const OF_KIND: Readonly<Record<TileKind, StyleSubject>> = {

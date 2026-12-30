@@ -3,9 +3,9 @@ import type { DashboardWidget } from '@dominevo/types/client'
 import { cn } from '@dominevo/ui-library'
 import { type ReactNode, useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { RoomDevice } from '../../model/room-tiles'
 import { PressTarget, usePress } from '../press'
 import { RoomList } from '../room/RoomList'
-import type { RoomDevice } from '../room/room-tiles'
 import { CellCardContext, type Opening, WidgetTapsContext } from '../Tap'
 
 export interface RoomPressProps {

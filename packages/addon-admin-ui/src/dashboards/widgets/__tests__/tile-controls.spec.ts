@@ -11,7 +11,7 @@ import {
   playerPlaying,
   tile,
 } from '../../__fixtures__/tiles'
-import { controlRows, shownControls, unitsOf } from '../tile-controls'
+import { controlRows, shownControls, unitsOf } from '../../model/tile-controls'
 
 const idsOf = (units: ReturnType<typeof unitsOf>): readonly string[] => units.map(({ id }) => id)
 

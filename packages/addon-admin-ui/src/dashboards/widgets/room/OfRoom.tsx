@@ -7,10 +7,10 @@ import { useFollowed } from '../../data/followed'
 import { usePageTilesContext } from '../../data/page-tiles'
 import { type Room, roomIdOf } from '../../data/rooms'
 import type { GridSize } from '../../model/layout'
+import { type RoomDevice, roomDevicesOf } from '../../model/room-tiles'
 import { MissingForm } from '../style/MissingForm'
 import { Waiting } from '../TileCard'
 import { textSetting } from '../widget-props'
-import { type RoomDevice, roomDevicesOf } from './room-tiles'
 
 export interface ReadRoom {
   readonly room: Room

@@ -24,7 +24,7 @@ import {
   reading,
   tile,
 } from '../../../__fixtures__/tiles'
-import { formOf, largeFormFor, largeSizesOf } from '../large-form'
+import { formOf, largeFormFor, largeSizesOf } from '../../../model/large-form'
 
 /** What the hub sends who may not act: the values stay, the commands do not. */
 const lookOnly = (shown: DeviceTile): DeviceTile => {

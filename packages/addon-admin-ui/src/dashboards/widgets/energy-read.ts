@@ -16,9 +16,9 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useDeviceStatus } from '../data/use-device-status'
 import { useWidgetRead, type WidgetRead } from '../data/widget-read'
+import { withUnit } from '../model/tenths'
 import type { EnergyNode } from './energy-nodes'
 import { numberText } from './number-text'
-import { withUnit } from './tenths'
 
 export const ENERGY_GLYPHS: Readonly<
   Record<EnergyNode['id'], Parameters<typeof CardIcon>[0]['glyph']>

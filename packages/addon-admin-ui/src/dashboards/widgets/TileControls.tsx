@@ -11,9 +11,9 @@ import {
 import { Check, Gamepad2 } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { withUnit } from '../model/tenths'
+import { runsPrimary, type ShownControls } from '../model/tile-controls'
 import { TONE_FILL, useIcon } from './TileFrame'
-import { withUnit } from './tenths'
-import { runsPrimary, type ShownControls } from './tile-controls'
 import { type TileCommands, useSteppedValue } from './use-tile-commands'
 
 const NEUTRAL = 'bg-surface-hover text-foreground hover:bg-border'

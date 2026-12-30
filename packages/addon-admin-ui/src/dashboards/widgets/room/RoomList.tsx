@@ -1,9 +1,9 @@
 /** The devices of one kind of a room, each with its own command, over the page. */
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@dominevo/ui-library'
 import { type ReactNode, useContext, useMemo } from 'react'
+import type { RoomDevice } from '../../model/room-tiles'
 import { AutoListRow } from '../AutoListRow'
 import { type WidgetTaps, WidgetTapsContext } from '../Tap'
-import type { RoomDevice } from './room-tiles'
 
 const NO_NUMBER = { unit: '', decimals: null }
 const nothing = (): void => undefined

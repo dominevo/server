@@ -4,10 +4,10 @@ import { Droplets, Lightbulb, type LucideIcon, Plug, Thermometer, UserRound } fr
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePageTilesContext } from '../data/page-tiles'
+import { tenths } from '../model/tenths'
 import { CellBoundary } from './CellBoundary'
 import { type SectionFactKind, sectionFacts } from './section-facts'
 import { useIcon } from './TileFrame'
-import { tenths } from './tenths'
 
 const FACT_ICONS: Readonly<Record<SectionFactKind, LucideIcon>> = {
   temperature: Thermometer,

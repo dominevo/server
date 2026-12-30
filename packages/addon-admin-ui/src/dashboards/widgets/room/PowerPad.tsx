@@ -2,9 +2,9 @@
 import { Lightbulb, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { LampsSummary } from '../../model/lamps'
+import type { RoomDevice } from '../../model/room-tiles'
 import { litFill, Pad, type PadProps } from '../large/Pad'
-import type { LampsSummary } from './lamps'
-import type { RoomDevice } from './room-tiles'
 import type { GroupCommands } from './use-group-commands'
 
 /** The colour of the lights that are on; a light always has one. */

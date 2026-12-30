@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { tenths } from '../tenths'
+import { tenths } from '../../model/tenths'
 
 it('writes one decimal at most, as the language does', () => {
   expect(tenths(20.94, 'it')).toBe('20,9')

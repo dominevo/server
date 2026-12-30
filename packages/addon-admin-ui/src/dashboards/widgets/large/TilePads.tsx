@@ -4,9 +4,9 @@ import { cn } from '@dominevo/ui-library'
 import { Gamepad2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { type PressPart, pressesOf } from '../../model/large-form'
 import { useIcon } from '../TileFrame'
 import type { TileCommands } from '../use-tile-commands'
-import { type PressPart, pressesOf } from './large-form'
 import { ActionPad, type ActionPadProps, askAction, Pad } from './Pad'
 
 type Look = Pick<ActionPadProps, 'words' | 'quiet' | 'className'>

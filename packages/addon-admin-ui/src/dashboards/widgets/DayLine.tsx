@@ -9,8 +9,8 @@ import {
 } from '@dominevo/ui-library'
 import { type ReactNode, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { withUnit } from '../model/tenths'
 import { NotReadLink, TileLink } from './TileLink'
-import { withUnit } from './tenths'
 import type { Day, DaySeries } from './use-day-series'
 
 export interface DayLineProps extends Pick<SparklineProps, 'token' | 'area'> {

@@ -3,7 +3,6 @@ import { isCommandOutcomeUnknownError, isHubNotConnectedError } from '@dominevo/
 import {
   type DeviceTile,
   type TileConfirm,
-  type TileRowCommand,
   type TileRunRefusal,
   type TileRunResult,
 } from '@dominevo/types'
@@ -11,22 +10,15 @@ import { heroLang, useConfirm, useTrpcClient } from '@dominevo/ui-library'
 import type { TFunction } from 'i18next'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { usePageTilesContext } from '../data/page-tiles'
 import { sendNow } from '../admin/send-now'
+import { usePageTilesContext } from '../data/page-tiles'
+import type { TileAsk } from '../model/tile-ask'
 import { askingFirst, isGuarded } from './asks-first'
 import { WidgetTapsContext } from './Tap'
 
 const PROBLEM_SHOWN_MS = 6_000
 
-export interface TileAsk {
-  readonly command: TileRowCommand
-  /** What the button says, also the confirm button of the question. */
-  readonly label: string
-  /** `action`: a question no tile word names, asked in the words of the command. */
-  readonly confirm?: TileConfirm | 'action' | null
-  readonly needsInput?: boolean
-  readonly value?: number | string
-}
+export type { TileAsk }
 
 export interface TileCommands {
   /** A command runs, or the hub is away: nothing else can be pressed. */
