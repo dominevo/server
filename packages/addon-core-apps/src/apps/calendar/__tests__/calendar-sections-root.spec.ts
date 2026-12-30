@@ -622,7 +622,10 @@ describe('the Agenda past its first window of days', () => {
   const all = [meeting, later90]
   const inWindow = (input: unknown, events: readonly (typeof meeting)[] = all): readonly object[] => events.filter((event) => event.startMs < windowOf(input).endMs && event.endMs > windowOf(input).startMs)
   /** Which of the Agenda's windows a read is for: 0 is the first. */
-  const windowIndex = (input: unknown): number => Math.round((windowOf(input).startMs + DAY_MS - at(0)) / (AGENDA_DAYS * DAY_MS))
+  const windowsFromToday = (input: unknown): number => (windowOf(input).startMs + DAY_MS - at(0)) / (AGENDA_DAYS * DAY_MS)
+  const windowIndex = (input: unknown): number => Math.round(windowsFromToday(input))
+  /** The month that is shown first reads its own days, which begin at no window of the Agenda (but for a clock change). */
+  const isOfTheAgenda = (input: unknown): boolean => Math.abs(windowsFromToday(input) - windowIndex(input)) < 0.1 / AGENDA_DAYS
   const agenda = async (): Promise<View> => {
     const view = mount()
     await view.findByTestId('calendar-title')
@@ -737,7 +740,7 @@ describe('the Agenda past its first window of days', () => {
   it('looks window by window, each within what the hub answers, stops at the bound, and then says nothing is coming', async () => {
     const reads: number[] = []
     host.hub['calendarsRead.listEvents'] = (input: unknown) => {
-      reads.push(windowIndex(input))
+      if (isOfTheAgenda(input)) reads.push(windowIndex(input))
       return []
     }
     const view = mount()
