@@ -114,7 +114,7 @@ export interface FormChangeView {
   /** Of what comes, what the device already had: the two become one. */
   readonly joined: readonly ReferenceRow[]
   readonly stays: readonly DeviceFormStay[]
-  /** Addons whose settings of a part are gone; `null` where the hub could not name them. */
+  /** Addons whose settings of a part are gone. A hub that cannot name them refuses the change. */
   readonly settingsLost: readonly string[]
   /** Exports the outside sees as a new device. */
   readonly newIdentity: readonly NamedOwner[]
@@ -122,6 +122,11 @@ export interface FormChangeView {
   readonly unread: readonly string[]
   /** The hub has no full record of what the device took over. */
   readonly noRecord: boolean
+}
+
+/** The answer is about a conversion: a part is created again, or taken over. */
+export function converts(result: SetDeviceFormResult): boolean {
+  return result.back !== null || result.report !== null
 }
 
 const unique = (values: readonly string[]): readonly string[] => [...new Set(values)]
@@ -162,10 +167,15 @@ export function isUnsettled(forms: DeviceForms | null | undefined): boolean {
 }
 
 /**
- * Whether asking for the form in force again only gives back what is left. On a container it also
- * stores "container" as the operator's pick, so it is offered only where that already is the pick.
+ * Whether asking for the form in force again gives back what is left. On a container it also stores
+ * "container" as the operator's pick, so it is not offered while another form is the pick.
  */
 export function canGiveBack(forms: DeviceForms): boolean {
   if (!forms.changeable || (forms.left.length === 0 && forms.waiting === null)) return false
-  return forms.current !== CONTAINER_FORM_KEY || forms.choice === CONTAINER_FORM_KEY
+  return forms.current !== CONTAINER_FORM_KEY || pickNotInForce(forms) === null
+}
+
+/** Giving back also ends the automatic choice: the container in force becomes the operator's pick. */
+export function givingBackFixesChoice(forms: DeviceForms): boolean {
+  return forms.current === CONTAINER_FORM_KEY && forms.choice === null
 }

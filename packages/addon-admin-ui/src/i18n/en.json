@@ -5648,7 +5648,8 @@
         "title_one": "Left behind by earlier changes ({{count}})",
         "title_other": "Left behind by earlier changes ({{count}})",
         "hint": "These belong to a part of this device but are still set on the device itself.",
-        "again": "Try to give them back"
+        "again": "Try to give them back",
+        "fixes": "This also makes “{{name}}” the fixed choice of this device, in place of the automatic one."
       },
       "riskDetail": {
         "thing": {

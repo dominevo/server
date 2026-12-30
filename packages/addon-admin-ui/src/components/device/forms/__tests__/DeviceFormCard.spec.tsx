@@ -7,8 +7,8 @@
  */
 import type { DeviceForms, SetDeviceFormResult } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, type UseQueryOptions } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../i18n'
 
@@ -30,11 +30,14 @@ const hub = vi.hoisted(
     read: FormsRead
     answer: (input: SetInput) => Promise<SetDeviceFormResult>
     calls: SetInput[]
+    /** How often the forms were read. */
+    reads: number
   } => ({
     admin: true,
     read: { status: 'pending' },
     answer: () => Promise.reject(new Error('no answer set')),
     calls: [],
+    reads: 0,
   }),
 )
 
@@ -45,7 +48,7 @@ vi.mock('../../../../contexts/auth-context', () => ({
 vi.mock('@dominevo/ui-library', async () => {
   const actual =
     await vi.importActual<typeof import('@dominevo/ui-library')>('@dominevo/ui-library')
-  const { useMutation } = await import('@tanstack/react-query')
+  const { useMutation, useQuery } = await import('@tanstack/react-query')
   return {
     ...actual,
     useAddonsList: () => ({
@@ -54,7 +57,23 @@ vi.mock('@dominevo/ui-library', async () => {
         { manifest: { id: 'weather-panel', name: 'Weather panel' } },
       ],
     }),
-    useDeviceManagerGetDeviceForms: () => ({ ...hub.read, refetch: async () => undefined }),
+    // A real query under the real key, so that reading again and the interval are the card's own.
+    useDeviceManagerGetDeviceForms: (
+      input: { readonly deviceId: number },
+      options: Pick<UseQueryOptions<DeviceForms | null>, 'enabled' | 'refetchInterval'>,
+    ) =>
+      useQuery<DeviceForms | null>({
+        queryKey: [['deviceManager', 'getDeviceForms'], { input, type: 'query' }],
+        queryFn: async () => {
+          hub.reads += 1
+          if (hub.read.status === 'pending') return await new Promise<never>(() => undefined)
+          if (hub.read.status === 'error') throw new Error(hub.read.error?.message)
+          return hub.read.data ?? null
+        },
+        retry: false,
+        ...(hub.read.status === 'success' ? { initialData: hub.read.data ?? null } : {}),
+        ...options,
+      }),
     useDeviceManagerSetDeviceForm: (options?: {
       onSuccess?: (result: SetDeviceFormResult) => void
     }) =>
@@ -117,6 +136,9 @@ const PREVIEW: SetDeviceFormResult = {
 }
 const APPLIED: SetDeviceFormResult = { ...PREVIEW, status: 'applied', back: null, stamp: null }
 
+/** What a check answers when nothing would be converted. */
+const NOTHING: SetDeviceFormResult = { ...PREVIEW, back: null }
+
 function DirtySection(): null {
   usePageSaveSection('other', {
     label: 'Other',
@@ -154,6 +176,7 @@ beforeEach(() => {
   hub.read = { status: 'pending' }
   hub.answer = async (input) => (input.dryRun ? PREVIEW : APPLIED)
   hub.calls = []
+  hub.reads = 0
   // jsdom has no modal dialogs.
   HTMLDialogElement.prototype.showModal = function showModal() {
     this.setAttribute('open', '')
@@ -162,7 +185,10 @@ beforeEach(() => {
     this.removeAttribute('open')
   }
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('when the card is there', () => {
   it('not for a device that takes no other form, nor for somebody who is no administrator', () => {
@@ -184,10 +210,10 @@ describe('when the card is there', () => {
     expect(screen.queryByTestId('device-form-card')).toBeNull()
   })
 
-  it('a failed read is an error, never "no forms"', () => {
+  it('a failed read is an error, never "no forms"', async () => {
     hub.read = { status: 'error', error: { message: 'store closed' } }
     show({ features: [] })
-    expect(screen.getByText('store closed')).toBeTruthy()
+    expect(await screen.findByText('store closed')).toBeTruthy()
   })
 })
 
@@ -310,6 +336,29 @@ describe('the confirm', () => {
     expect(hub.calls.map((call) => call.stamp)).toEqual([undefined, 's1', 's2'])
   })
 
+  it('a second press while the change is being made sends nothing', async () => {
+    answered(FORMS)
+    let finish: (result: SetDeviceFormResult) => void = () => undefined
+    hub.answer = async (input) =>
+      input.dryRun
+        ? PREVIEW
+        : await new Promise<SetDeviceFormResult>((done) => {
+            finish = done
+          })
+    show()
+    pick('container')
+    await screen.findByTestId('device-form-details')
+    const button = confirmButton()
+    act(() => {
+      button.click()
+      button.click()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Changing…' }))
+    await waitFor(() => expect(hub.calls.some((call) => !call.dryRun)).toBe(true))
+    expect(hub.calls.filter((call) => !call.dryRun)).toHaveLength(1)
+    await act(async () => finish(APPLIED))
+  })
+
   it('a confirm nobody answered is not called a failure, and cannot be sent again unseen', async () => {
     answered(FORMS)
     hub.answer = async (input) =>
@@ -336,6 +385,104 @@ describe('the confirm', () => {
   })
 })
 
+/** Wait for the read of the mount, then count from there. */
+const settledReads = async (): Promise<number> => {
+  await waitFor(() => expect(hub.reads).toBe(1))
+  return hub.reads
+}
+
+describe('reading the forms again', () => {
+  async function confirmed(): Promise<number> {
+    show()
+    pick('container')
+    await screen.findByTestId('device-form-details')
+    const before = hub.reads
+    fireEvent.click(confirmButton())
+    return before
+  }
+
+  it('after a change that was made', async () => {
+    answered(FORMS)
+    const before = await confirmed()
+    await waitFor(() => expect(hub.reads).toBeGreaterThan(before))
+  })
+
+  it('after a refused confirm: what the hub waits for now appears', async () => {
+    answered(FORMS)
+    hub.answer = async (input) => {
+      if (input.dryRun) return PREVIEW
+      answered({ ...FORMS, waiting: 'the bridge is not connected' })
+      return { ...APPLIED, status: 'refused', refusals: ['the device is offline'] }
+    }
+    await confirmed()
+    expect(await screen.findByTestId('device-form-waiting')).toBeTruthy()
+  })
+
+  it('after a confirm nobody answered', async () => {
+    answered(FORMS)
+    hub.answer = async (input) =>
+      input.dryRun ? PREVIEW : Promise.reject(new Error('connection closed'))
+    const before = await confirmed()
+    await waitFor(() => expect(hub.reads).toBeGreaterThan(before))
+  })
+
+  it('after a direct button nobody answered, which is said', async () => {
+    answered({ ...FORMS, current: 'container', choice: 'relay-2' })
+    hub.answer = async (input) =>
+      input.dryRun ? NOTHING : Promise.reject(new Error('connection closed'))
+    show()
+    const before = await settledReads()
+    fireEvent.click(screen.getByRole('button', { name: 'Stay with “Keep the parts separate”' }))
+    expect(await screen.findByText('connection closed')).toBeTruthy()
+    expect(screen.getByText(/it is not known whether it was made/)).toBeTruthy()
+    await waitFor(() => expect(hub.reads).toBeGreaterThan(before))
+  })
+
+  it('a direct button whose check failed changed nothing, and says that instead', async () => {
+    answered({ ...FORMS, current: 'container', choice: 'relay-2' })
+    hub.answer = async () => Promise.reject(new Error('connection closed'))
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'Stay with “Keep the parts separate”' }))
+    expect(await screen.findByText('What would change could not be read')).toBeTruthy()
+    expect(screen.queryByText(/it is not known whether it was made/)).toBeNull()
+    expect(hub.calls).toHaveLength(1)
+  })
+
+  it('every 10 seconds while the hub is at work, and not after', async () => {
+    vi.useFakeTimers()
+    answered({ ...FORMS, waiting: 'the bridge is not connected' })
+    show()
+    await act(() => vi.advanceTimersByTimeAsync(9_000))
+    expect(hub.reads).toBe(1)
+    await act(() => vi.advanceTimersByTimeAsync(1_500))
+    expect(hub.reads).toBe(2)
+    answered(FORMS)
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(hub.reads).toBe(3)
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(hub.reads).toBe(3)
+  })
+
+  it('"not finished yet" goes away once the forms read as settled', async () => {
+    vi.useFakeTimers()
+    answered(FORMS)
+    hub.answer = async (input) => {
+      if (input.dryRun) return PREVIEW
+      answered({ ...FORMS, current: 'container', choice: 'container', changeable: false })
+      return { ...APPLIED, status: 'pending', refusals: ['it waits'] }
+    }
+    show()
+    pick('container')
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    fireEvent.click(confirmButton())
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(screen.getByText('The change has started and is not finished yet')).toBeTruthy()
+    answered({ ...FORMS, current: 'container', choice: 'container' })
+    await act(() => vi.advanceTimersByTimeAsync(10_000))
+    expect(screen.queryByText('The change has started and is not finished yet')).toBeNull()
+  })
+})
+
 describe('after a change', () => {
   const LEFT: DeviceForms = {
     ...FORMS,
@@ -357,14 +504,18 @@ describe('after a change', () => {
 
   it('lists what was left behind with its reason, and asks again without a new pick', async () => {
     answered(LEFT)
-    hub.answer = async () => ({ ...APPLIED, status: 'refused', refusals: ['delay stays here'] })
+    hub.answer = async (input) =>
+      input.dryRun ? NOTHING : { ...APPLIED, status: 'refused', refusals: ['delay stays here'] }
     show()
     const left = screen.getByTestId('device-form-left')
     expect(within(left).getByText('delay')).toBeTruthy()
     expect(within(left).getByText(/its child is gone/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try to give them back' }))
     expect(await screen.findByText('Delay stays here')).toBeTruthy()
-    expect(hub.calls).toEqual([{ deviceId: 7, key: 'container', dryRun: false, stamp: null }])
+    expect(hub.calls).toEqual([
+      { deviceId: 7, key: 'container', dryRun: true },
+      { deviceId: 7, key: 'container', dryRun: false, stamp: 's1' },
+    ])
   })
 
   it('says what a form that was not taken still waits for, with the choice open', () => {
@@ -378,13 +529,54 @@ describe('after a change', () => {
 
   it('a pick that is not in force can be looked at, or taken back', async () => {
     answered({ ...FORMS, current: 'container', choice: 'relay-2' })
+    hub.answer = async (input) => {
+      if (input.key === 'relay-2') return PREVIEW
+      return input.dryRun ? NOTHING : APPLIED
+    }
     show()
     fireEvent.click(screen.getByRole('button', { name: 'Show the preview' }))
     await screen.findByTestId('device-form-details')
     expect(hub.calls).toEqual([{ deviceId: 7, key: 'relay-2', dryRun: true }])
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     fireEvent.click(screen.getByRole('button', { name: 'Stay with “Keep the parts separate”' }))
+    await waitFor(() => expect(hub.calls).toHaveLength(3))
+    expect(hub.calls[1]).toEqual({ deviceId: 7, key: 'container', dryRun: true })
+    expect(hub.calls[2]).toMatchObject({ key: 'container', dryRun: false, stamp: 's1' })
+  })
+
+  it('a try that would convert the device changed elsewhere opens its preview and changes nothing', async () => {
+    answered(LEFT)
+    hub.answer = async () => PREVIEW
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'Try to give them back' }))
+    expect(await screen.findByTestId('device-form-details')).toBeTruthy()
+    expect(hub.calls.every((call) => call.dryRun)).toBe(true)
+  })
+
+  it('a device that changed between the check and the try shows the preview of now', async () => {
+    answered(LEFT)
+    hub.answer = async (input) => {
+      if (!input.dryRun) return { ...PREVIEW, status: 'refused', refusals: ['state-changed: x'] }
+      return hub.calls.length === 1 ? NOTHING : PREVIEW
+    }
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'Try to give them back' }))
+    expect(await screen.findByTestId('device-form-details')).toBeTruthy()
+    expect(hub.calls.map((call) => call.dryRun)).toEqual([true, false, true])
+  })
+
+  it('things left while the choice is automatic can be given back, and what that fixes is said', async () => {
+    answered({ ...LEFT, choice: null })
+    hub.answer = async (input) => (input.dryRun ? NOTHING : APPLIED)
+    show()
+    expect(
+      screen.getByText(/also makes “Keep the parts separate” the fixed choice of/),
+    ).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Try to give them back' }))
     await waitFor(() => expect(hub.calls).toHaveLength(2))
-    expect(hub.calls[1]).toMatchObject({ key: 'container', dryRun: false })
+    cleanup()
+    answered(LEFT)
+    show()
+    expect(screen.queryByText(/the fixed choice of/)).toBeNull()
   })
 })

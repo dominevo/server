@@ -23,14 +23,13 @@ import {
   SectionCard,
   Skeleton,
   useDeviceManagerGetDeviceForms,
-  useDeviceManagerSetDeviceForm,
   useUiText,
   ViewSwitch,
   type ViewSwitchOption,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Loader2, Shapes } from 'lucide-react'
-import { type ReactElement, type ReactNode, useId, useState } from 'react'
+import { type ReactElement, type ReactNode, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../../contexts/auth-context'
 import { usePagePendingCount } from '../../settings/page-save'
@@ -38,6 +37,7 @@ import { DeviceFormDialog } from './DeviceFormDialog'
 import {
   asSentence,
   canGiveBack,
+  givingBackFixesChoice,
   isUnsettled,
   pickNotInForce,
   readRefusal,
@@ -45,6 +45,7 @@ import {
 } from './device-form-model'
 import { FormSection, RefusalBox, StayList } from './FormReferences'
 import { type FormNames, useFormNames } from './form-names'
+import { type AskCurrentInput, type AskFailure, useAskCurrent } from './use-ask-current'
 
 /** How often a change the hub finishes by itself is read again. */
 const UNSETTLED_REFETCH_MS = 10_000
@@ -91,7 +92,12 @@ export function DeviceFormCard({ device, deviceName }: DeviceFormCardProps): Rea
   }
   return (
     <FormCardFrame>
-      <FormCardBody device={device} deviceName={deviceName} forms={forms.data} />
+      <FormCardBody
+        device={device}
+        deviceName={deviceName}
+        forms={forms.data}
+        readAt={forms.dataUpdatedAt}
+      />
     </FormCardFrame>
   )
 }
@@ -112,15 +118,22 @@ function FormCardFrame({ children }: { readonly children: ReactNode }): ReactEle
 
 interface FormCardBodyProps extends DeviceFormCardProps {
   readonly forms: DeviceForms
+  /** When `forms` was read. */
+  readonly readAt: number
 }
 
-function FormCardBody({ device, deviceName, forms }: FormCardBodyProps): ReactElement {
+interface Answered {
+  readonly result: SetDeviceFormResult
+  readonly at: number
+}
+
+function FormCardBody({ device, deviceName, forms, readAt }: FormCardBodyProps): ReactElement {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const names = useFormNames(device.addonId)
   const unsaved = usePagePendingCount() > 0
   const [target, setTarget] = useState<DeviceForm | null>(null)
-  const [answer, setAnswer] = useState<SetDeviceFormResult | null>(null)
+  const [answer, setAnswer] = useState<Answered | null>(null)
 
   const readAgain = (): void => {
     void queryClient.invalidateQueries({ queryKey: [['deviceManager']] })
@@ -128,6 +141,29 @@ function FormCardBody({ device, deviceName, forms }: FormCardBodyProps): ReactEl
   const open = (key: string): void => {
     setAnswer(null)
     setTarget(forms.forms.find((form) => form.key === key) ?? null)
+  }
+  const answeredWith = (result: SetDeviceFormResult): void => {
+    setAnswer({ result, at: Date.now() })
+    readAgain()
+  }
+  // "Not finished yet" is true until forms read AFTER it say that nothing is under way.
+  const finished =
+    answer !== null &&
+    answer.result.status === 'pending' &&
+    readAt > answer.at &&
+    !isUnsettled(forms)
+  useEffect(() => {
+    if (finished) setAnswer(null)
+  }, [finished])
+  const current: AskCurrentInput = {
+    deviceId: device.id,
+    currentKey: forms.current,
+    onAnswer: answeredWith,
+    onPreview: () => {
+      open(forms.current)
+      readAgain()
+    },
+    onUnanswered: readAgain,
   }
   const locked = !forms.changeable || unsaved
   const waitingPick = forms.changeable ? pickNotInForce(forms) : null
@@ -148,32 +184,18 @@ function FormCardBody({ device, deviceName, forms }: FormCardBodyProps): ReactEl
       {forms.changeable && unsaved && (
         <p className="text-caption text-warning">{t('device.forms.unsaved')}</p>
       )}
-      <FormAnswer answer={answer} forms={forms} names={names} />
+      <FormAnswer answer={answer?.result ?? null} forms={forms} names={names} />
       {waitingPick !== null && (
         <PickNotInForce
           name={nameOfKey(forms, waitingPick, names)}
           current={nameOfKey(forms, forms.current, names)}
-          deviceId={device.id}
-          currentKey={forms.current}
+          ask={current}
           disabled={locked}
           listed={forms.forms.some((form) => form.key === waitingPick)}
           onLook={() => open(waitingPick)}
-          onAnswer={(result) => {
-            setAnswer(result)
-            readAgain()
-          }}
         />
       )}
-      <LeftBehind
-        deviceId={device.id}
-        forms={forms}
-        names={names}
-        disabled={locked}
-        onAnswer={(result) => {
-          setAnswer(result)
-          readAgain()
-        }}
-      />
+      <LeftBehind ask={current} forms={forms} names={names} disabled={locked} />
       {target !== null && (
         <DeviceFormDialog
           key={target.key}
@@ -184,10 +206,9 @@ function FormCardBody({ device, deviceName, forms }: FormCardBodyProps): ReactEl
           onClose={() => setTarget(null)}
           onChanged={(result) => {
             setTarget(null)
-            setAnswer(result)
-            readAgain()
+            answeredWith(result)
           }}
-          onUnanswered={readAgain}
+          onReadAgain={readAgain}
         />
       )}
     </>
@@ -279,44 +300,21 @@ function FormAnswer({ answer, forms, names }: FormAnswerProps): ReactElement | n
   )
 }
 
-interface AskCurrent {
-  readonly ask: () => void
-  readonly asking: boolean
-  /** The call failed: nobody answered whether anything was done. */
-  readonly error: string | null
-}
-
-/** Ask for the form in force again: the hub tries once more to give back what is not the device's. */
-function useAskCurrent(
-  deviceId: number,
-  key: string,
-  onAnswer: (result: SetDeviceFormResult) => void,
-): AskCurrent {
-  const set = useDeviceManagerSetDeviceForm({ onSuccess: onAnswer })
-  return {
-    ask: () => set.mutate({ deviceId, key, dryRun: false, stamp: null }),
-    asking: set.isPending,
-    error: set.error?.message ?? null,
-  }
-}
-
 interface PickNotInForceProps {
   readonly name: string
   readonly current: string
-  readonly deviceId: number
-  readonly currentKey: string
+  readonly ask: AskCurrentInput
   readonly disabled: boolean
   /** The integration still lists the picked form. */
   readonly listed: boolean
   readonly onLook: () => void
-  readonly onAnswer: (result: SetDeviceFormResult) => void
 }
 
 /** The operator's pick is stored, but the device has not taken it. */
 function PickNotInForce(props: PickNotInForceProps): ReactElement {
   const { t } = useTranslation()
   const { name, current, listed } = props
-  const keep = useAskCurrent(props.deviceId, props.currentKey, props.onAnswer)
+  const keep = useAskCurrent(props.ask)
   return (
     <div className="space-y-2" data-testid="device-form-pick-waits">
       <ErrorBox
@@ -338,26 +336,31 @@ function PickNotInForce(props: PickNotInForceProps): ReactElement {
           {t('device.forms.pick.keep', { current })}
         </Button>
       </div>
-      {keep.error !== null && (
-        <ErrorBox title={t('device.forms.dialog.unanswered')} message={keep.error} />
-      )}
+      <AskFailed failure={keep.failure} />
     </div>
   )
 }
 
+/** `check` changed nothing; after `change` nobody can say whether it was made. */
+function AskFailed({ failure }: { readonly failure: AskFailure | null }): ReactElement | null {
+  const { t } = useTranslation()
+  if (failure === null) return null
+  const title = failure.at === 'check' ? 'unread' : 'unanswered'
+  return <ErrorBox title={t(`device.forms.dialog.${title}`)} message={failure.message} />
+}
+
 interface LeftBehindProps {
-  readonly deviceId: number
+  readonly ask: AskCurrentInput
   readonly forms: DeviceForms
   readonly names: FormNames
   readonly disabled: boolean
-  readonly onAnswer: (result: SetDeviceFormResult) => void
 }
 
 /** What a form that was not taken still waits for, and what earlier changes left on the device. */
 function LeftBehind(props: LeftBehindProps): ReactElement | null {
   const { t } = useTranslation()
   const { forms, names } = props
-  const again = useAskCurrent(props.deviceId, forms.current, props.onAnswer)
+  const again = useAskCurrent(props.ask)
   if (forms.waiting === null && forms.left.length === 0) return null
   return (
     <div className="space-y-3">
@@ -378,14 +381,19 @@ function LeftBehind(props: LeftBehindProps): ReactElement | null {
         </FormSection>
       )}
       {canGiveBack(forms) && (
-        <Button variant="outline" disabled={props.disabled || again.asking} onClick={again.ask}>
-          {again.asking && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}
-          {t('device.forms.left.again')}
-        </Button>
+        <div className="space-y-1.5">
+          {givingBackFixesChoice(forms) && (
+            <p className="text-caption text-foreground-subtle">
+              {t('device.forms.left.fixes', { name: nameOfKey(forms, forms.current, names) })}
+            </p>
+          )}
+          <Button variant="outline" disabled={props.disabled || again.asking} onClick={again.ask}>
+            {again.asking && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}
+            {t('device.forms.left.again')}
+          </Button>
+        </div>
       )}
-      {again.error !== null && (
-        <ErrorBox title={t('device.forms.dialog.unanswered')} message={again.error} />
-      )}
+      <AskFailed failure={again.failure} />
     </div>
   )
 }

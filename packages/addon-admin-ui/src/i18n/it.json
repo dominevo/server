@@ -5727,7 +5727,8 @@
         "title_one": "Rimasta da modifiche precedenti ({{count}})",
         "title_other": "Rimaste da modifiche precedenti ({{count}})",
         "hint": "Appartengono a una parte di questo dispositivo, ma sono ancora impostate sul dispositivo stesso.",
-        "again": "Prova a restituirle"
+        "again": "Prova a restituirle",
+        "fixes": "In questo modo “{{name}}” diventa anche la scelta fissa di questo dispositivo, al posto di quella automatica."
       },
       "riskDetail": {
         "thing": {

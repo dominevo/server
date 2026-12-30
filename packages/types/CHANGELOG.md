@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Live protocol: the feature word clips, the state that answers goLive on live pictures, and bounds on the clip a page names
+### Changed
+
+- The confirmation of a preview is required for every change of form that joins or separates a part
 
 ## [0.1.186] - 2026-12-30
 

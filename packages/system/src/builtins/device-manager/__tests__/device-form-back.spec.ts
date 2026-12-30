@@ -434,11 +434,7 @@ describe('a fold that does not go through', () => {
       await overtaken
     }
 
-    const result = await w.h.provider.setDeviceForm({
-      deviceId: w.parent,
-      key: 'ep1',
-      dryRun: false,
-    })
+    const result = await applyForm(w, 'ep1')
     await w.settled()
 
     expect(result.status).toBe('refused')
@@ -508,9 +504,7 @@ describe('a fold that does not go through', () => {
       return await real(input)
     }
 
-    await expect(
-      w.h.provider.setDeviceForm({ deviceId: w.parent, key: 'ep1', dryRun: false }),
-    ).rejects.toThrow('disk full')
+    await expect(applyForm(w, 'ep1')).rejects.toThrow('disk full')
     expect(await w.childId('ep1')).toBe(child)
 
     failing = false
@@ -526,7 +520,7 @@ describe('a fold that does not go through', () => {
     await w.h.provider.setDisplay({ deviceId: child, display: { icon: 'door' } })
     const from = w.h.events.length
 
-    await w.h.provider.setDeviceForm({ deviceId: w.parent, key: 'ep1', dryRun: false })
+    await applyForm(w, 'ep1')
 
     const said = w.h.events
       .slice(from)

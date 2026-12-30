@@ -2862,8 +2862,8 @@ export const deviceManagerCapability = {
      * child device into its parent is checked first with the same rules as an automatic fold; a
      * refusal stores nothing and is returned as the answer, not as an error. `dryRun` changes
      * nothing. A device that is folded goes back first: the child is created again and receives
-     * what the fold took from it. That needs the `stamp` of a dry run, and is refused when the
-     * state changed since.
+     * what the fold took from it. Folding and going back need the `stamp` of a dry run, and are
+     * refused when the state changed since.
      *
      * See planning#1459 and planning#1462.
      */

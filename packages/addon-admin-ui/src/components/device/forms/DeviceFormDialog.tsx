@@ -41,8 +41,8 @@ export interface DeviceFormDialogProps {
   readonly onClose: () => void
   /** The hub took the change: `applied`, or `pending` while a step still waits. */
   readonly onChanged: (result: SetDeviceFormResult) => void
-  /** The hub did not answer the confirm, so what is on the page may be old. */
-  readonly onUnanswered: () => void
+  /** The hub refused, or did not answer the confirm: what is on the page may be old. */
+  readonly onReadAgain: () => void
 }
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
@@ -54,7 +54,7 @@ export function DeviceFormDialog({
   names,
   onClose,
   onChanged,
-  onUnanswered,
+  onReadAgain,
 }: DeviceFormDialogProps): ReactElement {
   const { t } = useTranslation()
   const { mutateAsync } = useDeviceManagerSetDeviceForm()
@@ -63,6 +63,9 @@ export function DeviceFormDialog({
   const asked = useRef(0)
   const ask = useRef(mutateAsync)
   ask.current = mutateAsync
+  const readAgain = useRef(onReadAgain)
+  readAgain.current = onReadAgain
+  const sending = useRef(false)
 
   const judge = useCallback(async (): Promise<void> => {
     asked.current += 1
@@ -72,7 +75,9 @@ export function DeviceFormDialog({
       .current({ deviceId, key: target.key, dryRun: true })
       .then((result): Phase => ({ kind: 'preview', preview: previewOf(result) }))
       .catch((err: unknown): Phase => ({ kind: 'unread', message: messageOf(err) }))
-    if (mine === asked.current) setPhase(next)
+    if (mine !== asked.current) return
+    setPhase(next)
+    if (next.kind === 'preview' && next.preview.result.status === 'refused') readAgain.current()
   }, [deviceId, target.key])
 
   useEffect(() => {
@@ -88,7 +93,8 @@ export function DeviceFormDialog({
   const view = possible ? changeView(preview.result) : null
 
   const apply = async (): Promise<void> => {
-    if (preview === null || !possible || applying) return
+    if (preview === null || !possible || sending.current) return
+    sending.current = true
     setApplying(true)
     try {
       const { stamp } = preview.result
@@ -98,10 +104,12 @@ export function DeviceFormDialog({
         return
       }
       setPhase({ kind: 'preview', preview: previewOf(result) })
+      onReadAgain()
     } catch (err: unknown) {
       setPhase({ kind: 'unanswered', message: messageOf(err) })
-      onUnanswered()
+      onReadAgain()
     } finally {
+      sending.current = false
       setApplying(false)
     }
   }

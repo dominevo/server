@@ -274,7 +274,7 @@ describe('the container picked after a fold that moved half of it', () => {
 describe('the settings of the integration', () => {
   async function lockWithSettings(): Promise<FoldWorld> {
     const w = await foldWorld()
-    await w.h.provider.setDeviceForm({ deviceId: w.parent, key: 'ep1', dryRun: false })
+    await applyForm(w, 'ep1')
     await w.settled()
     w.deviceSettings.set(w.parent, { invert: true })
     return w

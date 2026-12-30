@@ -6,9 +6,9 @@
  * its own.
  *
  * A device that is folded changes form as ONE operation (planning#1462): back to a
- * container (`container-unfold.ts`), then the next fold if one was asked for. The apply
- * needs the stamp of the preview it confirms: the plan is made again behind every other
- * pass on the device, and a different one is refused with the new preview.
+ * container (`container-unfold.ts`), then the next fold if one was asked for. The plan is
+ * made again behind every other pass on the device, and a different one is refused with the
+ * new preview. An apply that folds, or goes back, needs the stamp of the preview it confirms.
  */
 import { createHash } from 'node:crypto'
 import {
@@ -390,12 +390,12 @@ export async function setDeviceForm(
   }
   if (plan.refusals.length > 0) return refused(choice, plan.refusals, seenOf(plan))
   if (dryRun) return { status: 'dry-run', choice: key, refusals: [], ...seenOf(plan) }
-  if (plan.back !== null && autopilot !== undefined) {
-    // Going back creates a device and moves references: never without a preview that was read.
-    if (stamp === undefined) {
-      return refused(choice, [updateFirst(plan.meta.addonId)], seenOf(plan))
-    }
-    if (stamp === null) return refused(choice, [CONFIRM_FIRST], seenOf(plan))
+  // A fold removes a device and going back creates one: never without a preview that was read.
+  if ((plan.back !== null || plan.fold !== null) && typeof stamp !== 'string') {
+    const why = stamp === undefined ? updateFirst(plan.meta.addonId) : CONFIRM_FIRST
+    return refused(choice, [why], seenOf(plan))
+  }
+  if (plan.back !== null && autopilot !== undefined && typeof stamp === 'string') {
     return await autopilot.exclusive(deviceId, (steps) =>
       changeFolded(pctx, autopilot, { deviceId, key, stamp }, steps),
     )

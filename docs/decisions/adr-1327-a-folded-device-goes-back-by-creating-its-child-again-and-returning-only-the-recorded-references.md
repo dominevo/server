@@ -39,8 +39,9 @@ that does not is never asked to write. What cannot be proved to be the child's s
 and the preview says which and why.
 
 The operation is journaled on the device row (`formChange`) in the same write that commits it, and
-the fold journals what it moved before it moves it. An apply on a folded device carries the stamp
-of the preview it confirms, and refuses when the state is not the one previewed.
+the fold journals what it moved before it moves it. An apply that folds or goes
+back carries the stamp of the preview it confirms, and refuses when the state is not the one
+previewed. One without a stamp is refused: the device may have changed since the caller read it.
 
 The per-device settings of the integration are the exception to "only the recorded": all of them go
 to the child, also those made while folded. Keeping each with the form it was made for would need a

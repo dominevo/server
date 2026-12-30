@@ -117,6 +117,12 @@ async function fixture(opts: {
   return { h, hook, parent: dev.id, child }
 }
 
+/** Look at the preview, then ask for exactly that, as the page does. */
+const confirmed = async (h: Harness, deviceId: number, key: string) => {
+  const { stamp } = await h.provider.setDeviceForm({ deviceId, key, dryRun: true })
+  return await h.provider.setDeviceForm({ deviceId, key, dryRun: false, stamp })
+}
+
 const metaOf = (h: Harness, deviceId: number) => h.provider.loadMeta({ deviceId })
 
 describe('getDeviceForms', () => {
@@ -143,7 +149,7 @@ describe('setDeviceForm', () => {
   it('folds the child through the one apply path and keeps the pick', async () => {
     const { h, hook, parent, child } = await fixture({ repoint: MOVED })
 
-    const result = await h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
+    const result = await confirmed(h, parent, 'ep1')
 
     expect(result).toMatchObject({ status: 'applied', choice: 'ep1', refusals: [] })
     const meta = await metaOf(h, parent)
@@ -151,7 +157,7 @@ describe('setDeviceForm', () => {
     expect(meta?.fold?.appliedAt).toEqual(expect.any(Number))
     expect(meta?.fold?.type).toBe(DeviceType.Lock)
     expect(await metaOf(h, child)).toBeNull()
-    expect(hook.repointCalls.map((c) => c.dryRun)).toEqual([true, true, false])
+    expect(hook.repointCalls.map((c) => c.dryRun)).toEqual([true, true, true, false])
     const forms = await h.provider.getDeviceForms({ deviceId: parent })
     expect(forms).toMatchObject({ current: 'ep1', choice: 'ep1', changeable: true })
   })
@@ -159,7 +165,7 @@ describe('setDeviceForm', () => {
   it('records what the apply moved off the child, and a later register keeps it', async () => {
     const { h, parent, child } = await fixture({ repoint: REPOINTED })
 
-    await h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
+    await confirmed(h, parent, 'ep1')
     await registerNode(h, parent, FORMS)
 
     expect((await metaOf(h, parent))?.fold?.repointed).toEqual({
@@ -181,7 +187,7 @@ describe('setDeviceForm', () => {
   it('a refused fold stores no pick, changes nothing, and hands the refusals to the caller', async () => {
     const { h, hook, parent, child } = await fixture({ repoint: HAND_EDITED })
 
-    const result = await h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
+    const result = await confirmed(h, parent, 'ep1')
 
     expect(result.status).toBe('refused')
     expect(result.refusals).toEqual([expect.stringContaining('block-9')])
@@ -215,23 +221,39 @@ describe('setDeviceForm', () => {
 
   it('refuses a device whose provider lists no forms', async () => {
     const { h, parent } = await fixture({ repoint: MOVED, withForms: false })
-    const result = await h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
+    const result = await confirmed(h, parent, 'ep1')
     expect(result.status).toBe('refused')
     expect((await metaOf(h, parent))?.formChoice).toBeUndefined()
   })
 
   it('refuses a fold whose child does not exist, and stores nothing', async () => {
     const { h, parent } = await fixture({ repoint: MOVED, withChild: false })
-    const result = await h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
+    const result = await confirmed(h, parent, 'ep1')
     expect(result.status).toBe('refused')
     expect(result.refusals[0]).toContain('ep1')
     expect((await metaOf(h, parent))?.formChoice).toBeUndefined()
     expect((await metaOf(h, parent))?.fold).toBeUndefined()
   })
 
+  it.each([
+    { stamp: null },
+    {},
+  ])('refuses to fold the child without the preview the operator confirmed (%o)', async (given) => {
+    const { h, hook, parent, child } = await fixture({ repoint: MOVED })
+    const ask = { deviceId: parent, key: 'ep1', dryRun: false, ...given }
+
+    const result = await h.provider.setDeviceForm(ask)
+
+    expect(result.status).toBe('refused')
+    expect(result.stamp).toEqual(expect.any(String))
+    expect((await metaOf(h, parent))?.formChoice).toBeUndefined()
+    expect(await metaOf(h, child)).not.toBeNull()
+    expect(hook.repointCalls.every((c) => c.dryRun)).toBe(true)
+  })
+
   it('refuses to move a folded device without the preview the operator confirmed', async () => {
     const { h, parent } = await fixture({ repoint: MOVED })
-    await h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
+    await confirmed(h, parent, 'ep1')
 
     const result = await h.provider.setDeviceForm({
       deviceId: parent,
@@ -280,7 +302,7 @@ describe('setDeviceForm', () => {
         seen.push(meta?.fold, meta?.formChoice)
       }
 
-      const result = await h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
+      const result = await confirmed(h, parent, 'ep1')
 
       expect(result.status).toBe('refused')
       expect(seen.length).toBeGreaterThan(0)
@@ -350,7 +372,7 @@ describe('setDeviceForm', () => {
         entered.resolve()
         await release.promise
       }
-      const pick = h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
+      const pick = confirmed(h, parent, 'ep1')
       await entered.promise
       await h.provider.setDeviceForm({ deviceId: parent, key: 'container', dryRun: false })
       release.resolve()
@@ -368,13 +390,15 @@ describe('setDeviceForm', () => {
       const { h, hook, parent, child } = await fixture({ repoint: MOVED })
       const entered = deferred()
       const release = deferred()
-      // The dry run of the pick is held open ...
+      const ask = { deviceId: parent, key: 'ep1' }
+      const { stamp } = await h.provider.setDeviceForm({ ...ask, dryRun: true })
+      // The judging of the apply is held open ...
       hook.onRepoint = async () => {
         hook.onRepoint = undefined
         entered.resolve()
         await release.promise
       }
-      const pick = h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
+      const pick = h.provider.setDeviceForm({ ...ask, dryRun: false, stamp })
       await entered.promise
       // ... while the provider's rule is applied by the autopilot.
       await registerNode(h, parent, FORMS, LOCK_RULE)

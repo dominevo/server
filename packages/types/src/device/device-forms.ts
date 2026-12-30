@@ -112,8 +112,8 @@ export const SetDeviceFormInputSchema = z.object({
   key: NonEmptyString,
   dryRun: z.boolean(),
   /**
-   * The `stamp` of the dry run the operator confirmed. Required to apply a change on a device that
-   * is folded; anywhere else optional, and checked when given. `null`: the caller knows stamps and
+   * The `stamp` of the dry run the operator confirmed. Required to apply a change that folds the
+   * device or takes it back; anywhere else optional, and checked when given. `null`: the caller knows stamps and
    * has none to give. Absent: a caller that asks the hub directly, or an addon built before stamps,
    * which cannot pass on the one it received.
    */

@@ -167,11 +167,12 @@ describe('the state of the forms', () => {
     expect(pickNotInForce({ ...FORMS, choice: null })).toBeNull()
   })
 
-  it('giving back is offered on a container only where it already is the pick', () => {
+  it('giving back is offered on a container unless another form is the pick', () => {
     const left = [stay('a', null)]
     const container = { ...FORMS, current: 'container', left }
     expect(canGiveBack({ ...container, choice: 'container' })).toBe(true)
-    expect(canGiveBack({ ...container, choice: null })).toBe(false)
+    expect(canGiveBack({ ...container, choice: null })).toBe(true)
+    expect(canGiveBack({ ...container, choice: 'relay-1' })).toBe(false)
     expect(canGiveBack({ ...FORMS, choice: null, left })).toBe(true)
     expect(canGiveBack(FORMS)).toBe(false)
     expect(canGiveBack({ ...FORMS, left, changeable: false })).toBe(false)
