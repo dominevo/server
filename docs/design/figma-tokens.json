@@ -1421,6 +1421,16 @@
           }
         }
       },
+      "tile": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$extensions": {
+          "mode": {
+            "dark": "24px",
+            "light": "24px"
+          }
+        }
+      },
       "pill": {
         "$value": "999px",
         "$type": "dimension",

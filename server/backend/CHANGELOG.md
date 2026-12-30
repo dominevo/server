@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The hub writes one log line for each request that takes more than two seconds on its side.
 - An Android phone can register for doorbell calls and be rung; it receives calls only, no other notification.
+- A person who was given only some cameras can now set up notifications and answer calls on their own phone.
 
 ### Changed
 
@@ -26,7 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A live-view pass of a doorbell call stops working, and its open streams close, as soon as the call ends for that phone.
-- A person who was given only some cameras can now set up notifications and answer calls on their own phone.
 
 ## [0.1.262] - 2026-12-30
 
