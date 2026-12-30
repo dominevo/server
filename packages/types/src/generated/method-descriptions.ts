@@ -146,7 +146,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "apps.faceOf": "What a notification of that addon wears when it goes straight to a phone: the name and the icon of the app the addon declares, the image kept as an artifact the phone can fetch. appId picks one when the addon declares several. null = it declares none.",
   "artifacts.derive": "Cut a NEW artifact from a stored one (a square PNG of a crop). The source is untouched; the result is staged, under the source's owner and read policy unless read says otherwise.",
   "artifacts.describe": "The row of one artifact, or null for an unknown or malformed id.",
-  "artifacts.giveUp": "The body of a reserved id will not come: its readers are answered 410 from now on. Only the owner it was reserved for gives it up.",
+  "artifacts.giveUp": "The body of a reserved id will not come: its readers are answered 410 from now on. The call must name the owner that reserved it.",
   "artifacts.importTicket": "Take the body another addon offered over ctx.peerBytes and store it staged. The ticket is a one-shot bearer for a body on this host: a ticket minted on another node is refused by name.",
   "artifacts.importUrl": "Fetch an image from an https URL and store it staged. Only https, to a public address: loopback, private, link-local, shared (CGNAT) and metadata ranges are refused, at most three redirects are followed and each hop is judged again, 10 s, 5 MB, image/* only. The URL is never stored.",
   "artifacts.listOwned": "Every artifact of one owner record, staged ones included.",

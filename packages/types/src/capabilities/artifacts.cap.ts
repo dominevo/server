@@ -141,8 +141,9 @@ export const artifactsCapability = {
         mime: ArtifactMimeSchema.optional(),
         /**
          * The id {@link reserve} handed out for this body (`media` only): it is stored under that
-         * id, readable by whom the reservation named. Refused `reservation-closed` when the id was
-         * never reserved for this owner and device, is already filled, or was given up.
+         * id, readable by whom the reservation named. The call must name the owner that reserved it.
+         * Refused `reservation-closed` when it names another owner or device, or the id was never
+         * reserved, is already filled, or was given up.
          */
         reservedId: ArtifactIdSchema.optional(),
       }),
@@ -176,8 +177,8 @@ export const artifactsCapability = {
       { kind: 'mutation', auth: 'admin' },
     ),
     /**
-     * The body of a reserved id will not come: its readers are answered 410 from now on. Only the
-     * owner it was reserved for gives it up.
+     * The body of a reserved id will not come: its readers are answered 410 from now on. The call
+     * must name the owner that reserved it.
      */
     giveUp: method(
       z.object({ id: ArtifactIdSchema, owner: ArtifactOwnerSchema }),

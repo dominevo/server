@@ -54,8 +54,8 @@ allowed to take longer, because the rule or a person asked for them: a linked ca
 Footage does not hold back a phone that can do without it. A phone's target says what its app does
 with a file still being made: leave without it (Android), or be told the id the file will have (an
 app from a version that asks for it again: iPhone 0.1.257). The id is a stored reservation in the artifact
-store, and it always ends: with the body, given up, or by its own time. Only its owner fills it or
-gives it up. The push waits for the id one second at most; without it the message leaves all the same,
+store, and it always ends: with the body, given up, or by its own time. To fill it or give it up,
+the call must name the owner that reserved it. The push waits for the id one second at most; without it the message leaves all the same,
 says nothing of a GIF, and the GIF joins the entry in the app's history when it is ready. That is what
 an Android phone sees, so it is a case people already meet; waiting for the GIF would have made a slow
 store as bad as the wait this decision removes. No push names an id whose file will not come. The
