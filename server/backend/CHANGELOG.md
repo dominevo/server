@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.258] - 2026-12-30
+
 ### Changed
 
 - The hub answers why a change of form is refused or waits as codes the page translates; reasons noted by an earlier version stay readable

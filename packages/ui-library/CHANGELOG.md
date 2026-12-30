@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.141] - 2026-12-30
+
 ### Changed
 
 - Recordings in the live player: pausing right after jumping to another moment always shows the picture of that moment, instead of possibly loading without end

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.216] - 2026-12-30
+
 ### Changed
 
 - Customize of a device made of separate parts has a Form card: pick which part the device is, or keep the parts separate, and see what moves, what stays and what is lost before confirming; it also shows a change that still waits and what was left behind
