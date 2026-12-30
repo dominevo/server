@@ -392,6 +392,7 @@ async function repointCompositions(
       : {
           type: targetBecomes,
           folded: fromRef,
+          into: toRef,
           ...(input.targetWithout === undefined ? {} : { replaces: true }),
         }
   const ownedId = await deps.composed.blockOf(from)

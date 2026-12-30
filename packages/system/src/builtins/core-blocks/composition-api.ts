@@ -359,6 +359,8 @@ function helperMemberDeviceIds(
 export interface PostFoldTarget {
   readonly type: DeviceType
   readonly folded: CompositionSourceRef
+  /** The device folded into. A composition may write it or READ it (a group member, a source). */
+  readonly into: CompositionSourceRef
   /** The target leaves another form first (planning#1462): the native caps it has now go with it. */
   readonly replaces?: boolean
 }
@@ -380,6 +382,40 @@ function assumedTarget(
       ...(postFold.replaces === true ? [] : read.nativeCaps),
     ]),
   }
+}
+
+/** The device folded into as a SOURCE after the fold; an absent or unread one is kept as read. */
+function assumedSource(
+  read: CompositionSourceDescription | undefined,
+  folded: CompositionSourceDescription | undefined,
+  postFold: PostFoldTarget,
+): CompositionSourceDescription | undefined {
+  if (read === undefined || read.kind !== 'found') return read
+  if (folded === undefined || folded.kind !== 'found') return folded
+  return {
+    ...folded,
+    deviceId: read.deviceId,
+    deviceType: postFold.type,
+    caps: new Set([...folded.caps, ...(postFold.replaces === true ? [] : read.caps)]),
+    ...(folded.liveKinds === undefined && read.liveKinds === undefined
+      ? {}
+      : { liveKinds: new Map([...(read.liveKinds ?? []), ...(folded.liveKinds ?? [])]) }),
+  }
+}
+
+/** The sources as the composition will find them once the fold is done. */
+function judgedSources(
+  sources: ReadonlyMap<string, CompositionSourceDescription>,
+  postFold: PostFoldTarget | undefined,
+): ReadonlyMap<string, CompositionSourceDescription> {
+  if (postFold === undefined) return sources
+  const into = compositionSourceKey(postFold.into)
+  const after = assumedSource(
+    sources.get(into),
+    sources.get(compositionSourceKey(postFold.folded)),
+    postFold,
+  )
+  return after === undefined ? sources : new Map([...sources, [into, after]])
 }
 
 const NONE_LEAVING: ReadonlySet<string> = new Set()
@@ -405,16 +441,31 @@ async function validateAgainstStore(
   const refs = compositionSourceRefs(composition).filter(
     (r) => !ownKeys.has(compositionSourceKey(r)),
   )
+  // The device folded into is read as a source: what it will give then is what the child gives now.
+  const foldRead =
+    postFold !== undefined &&
+    refs.some((r) => compositionSourceKey(r) === compositionSourceKey(postFold.into))
+      ? postFold
+      : undefined
+  const unionReads = compositionUnionReads(composition, deps.lookupCap)
   const blocks = deps.store.list().filter((block) => !leaving.has(block.id))
   const read = await deps.describe(
-    refs,
+    foldRead === undefined ? refs : [...refs, foldRead.folded],
     [
       ...(target === null ? [] : [target]),
       ...(postFold === undefined ? [] : [postFold.folded]),
       ...storedCustomizationTargets(blocks),
     ],
-    compositionUnionReads(composition, deps.lookupCap),
+    foldRead === undefined
+      ? unionReads
+      : [
+          ...unionReads,
+          ...unionReads
+            .filter((r) => compositionSourceKey(r.source) === compositionSourceKey(foldRead.into))
+            .map((r) => ({ ...r, source: foldRead.folded })),
+        ],
   )
+  const sources = judgedSources(read.sources, foldRead)
   const readTarget = target === null ? undefined : read.targets.get(compositionSourceKey(target))
   const judgedTarget =
     postFold === undefined
@@ -423,7 +474,7 @@ async function validateAgainstStore(
   const stored = storedPeers(blocks, read.targets, deps.lookupCap, blockId)
   const validation = validateComposition(composition, {
     lookupCap: deps.lookupCap,
-    sources: read.sources,
+    sources,
     self,
     blockId,
     // A target with no description is refused by `planComposition` as unread.
@@ -439,7 +490,7 @@ async function validateAgainstStore(
   })
   return {
     validation,
-    memberDeviceIds: helperMemberDeviceIds(composition, read.sources),
+    memberDeviceIds: helperMemberDeviceIds(composition, sources),
   }
 }
 

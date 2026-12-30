@@ -12,8 +12,10 @@ import {
   DEFAULT_HISTORY_RETENTION,
   composedDeviceRef,
   composedDeviceStableId,
+  compileHelper,
   coreBlockComposition,
   DeviceType,
+  reducerForActive,
   ROOM_EXAMPLE_MOTION_SOURCES,
   ROOM_EXAMPLE_TEMPERATURE_SOURCES,
   ROOM_OCCUPANCY_WINDOW_MS,
@@ -1096,7 +1098,7 @@ describe('customizing an existing device (D663, D944)', () => {
         blockId: block.id,
         expectedUpdatedAt: block.updatedAt,
         composition: lockDoor(PARENT),
-        postFold: { type: DeviceType.Lock, folded: CHILD },
+        postFold: { type: DeviceType.Lock, folded: CHILD, into: PARENT },
       })
       expect(coreBlockComposition(moved)?.target).toEqual({ kind: 'existing', device: PARENT })
     })
@@ -1130,11 +1132,134 @@ describe('customizing an existing device (D663, D944)', () => {
       await expect(
         writes.repoint.checkRepoint({
           ...input,
-          postFold: { type: DeviceType.Lock, folded: CHILD },
+          postFold: { type: DeviceType.Lock, folded: CHILD, into: PARENT },
         }),
       ).resolves.toBeUndefined()
       await expect(writes.repoint.checkRepoint(input)).rejects.toThrow('wrong-device-type')
       expect(stored.find((b) => b.id === block.id)?.updatedAt).toBe(block.updatedAt)
+    })
+  })
+
+  describe('a fold re-point judges the device folded into as a source too (planning#1462)', () => {
+    const BOARDS = 'provider-boards'
+    const PARENT = { addonId: BOARDS, stableId: 'board:1' }
+    const CHILD = { addonId: BOARDS, stableId: 'board:1:relay' }
+    const SECOND = { addonId: BOARDS, stableId: 'plug:2' }
+    const POST_FOLD = { type: DeviceType.Switch, folded: CHILD, into: PARENT }
+
+    const switchGroup = (first: CompositionSourceRef): Composition => {
+      const compiled = compileHelper({
+        kind: 'group',
+        templateId: 'switch',
+        aggregate: reducerForActive('at-least-one'),
+        active: 'at-least-one',
+        members: [first, SECOND].map((source) => ({ source, cap: 'switch', fieldPath: 'on' })),
+      })
+      if (!compiled.ok) throw new Error(compiled.problems.map((p) => p.message).join('; '))
+      return compiled.composition
+    }
+
+    /** Another device, customised with a value read from the board's control. */
+    const customised = (source: CompositionSourceRef): Composition =>
+      CompositionSchema.parse({
+        target: { kind: 'existing', device: FEEDER },
+        features: addBattery().features.map((feature) =>
+          feature.kind !== 'fields'
+            ? feature
+            : {
+                ...feature,
+                fields: {
+                  ...feature.fields,
+                  level: {
+                    kind: 'expression',
+                    expr: 'on ? 100 : 0',
+                    bindings: { on: { kind: 'from', source, cap: 'switch', fieldPath: 'on' } },
+                  },
+                },
+              },
+        ),
+      })
+
+    beforeEach(() => {
+      rows.set(BOARDS, [
+        { id: 80, stableId: PARENT.stableId, type: DeviceType.Container },
+        { id: 81, stableId: CHILD.stableId, type: DeviceType.Switch },
+        { id: 82, stableId: SECOND.stableId, type: DeviceType.Switch },
+      ])
+      bindings.set(80, [{ capName: 'temperature-sensor', nativeAddonId: BOARDS }])
+      bindings.set(81, [{ capName: 'switch', nativeAddonId: BOARDS }])
+      bindings.set(82, [{ capName: 'switch', nativeAddonId: BOARDS }])
+    })
+
+    describe.each([
+      ['a switch group whose member is the child', switchGroup],
+      ['another device customised with the child', customised],
+    ] as const)('%s', (_name, using) => {
+      const saved = async () => {
+        const writes = buildCompositionWrites(deps())
+        const composition = using(CHILD)
+        const { block } = await writes.api.createComposition({
+          block: {
+            enabled: true,
+            composition,
+            ...(composition.target.kind === 'new' ? { name: 'Both relays' } : {}),
+          },
+          caller: CALLER,
+        })
+        const input = {
+          blockId: block.id,
+          expectedUpdatedAt: block.updatedAt,
+          composition: using(PARENT),
+        }
+        return { writes, block, input }
+      }
+
+      it('the dry-run check accepts it and writes nothing', async () => {
+        const { writes, block, input } = await saved()
+        await expect(
+          writes.repoint.checkRepoint({ ...input, postFold: POST_FOLD }),
+        ).resolves.toBeUndefined()
+        expect(stored.find((b) => b.id === block.id)).toEqual(block)
+      })
+
+      it('the re-point is written and names the board', async () => {
+        const { writes, input } = await saved()
+        const moved = await writes.repoint.repointComposition({ ...input, postFold: POST_FOLD })
+        expect(coreBlockComposition(moved)).toEqual(using(PARENT))
+      })
+
+      it('without the declared shape it is judged against the board as it is, refused, and not written', async () => {
+        const { writes, block, input } = await saved()
+        await expect(writes.repoint.repointComposition(input)).rejects.toThrow('has no `switch`')
+        expect(stored.find((b) => b.id === block.id)).toEqual(block)
+      })
+
+      it('a board that takes another kind of control is still refused', async () => {
+        const { writes, block, input } = await saved()
+        bindings.set(81, [{ capName: 'motion', nativeAddonId: BOARDS }])
+        await expect(
+          writes.repoint.repointComposition({ ...input, postFold: POST_FOLD }),
+        ).rejects.toThrow('has no `switch`')
+        expect(stored.find((b) => b.id === block.id)).toEqual(block)
+      })
+    })
+
+    it('a control the board leaves behind when it changes form is not counted as its own', async () => {
+      const writes = buildCompositionWrites(deps())
+      const { block } = await writes.api.createComposition({
+        block: { enabled: true, composition: customised(CHILD) },
+        caller: CALLER,
+      })
+      bindings.set(80, [{ capName: 'switch', nativeAddonId: BOARDS }])
+      bindings.set(81, [{ capName: 'motion', nativeAddonId: BOARDS }])
+      await expect(
+        writes.repoint.checkRepoint({
+          blockId: block.id,
+          expectedUpdatedAt: block.updatedAt,
+          composition: customised(PARENT),
+          postFold: { ...POST_FOLD, replaces: true },
+        }),
+      ).rejects.toThrow('has no `switch`')
     })
   })
 
