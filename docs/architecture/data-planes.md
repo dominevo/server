@@ -313,6 +313,9 @@ Wire (`@dominevo/types`, `watch-talk-protocol`): `POST /<deviceId>/session[?sid=
 chunkMaxBytes: 4000}`. A session belongs to one login and one camera: the same login gets the session it
 already has, with its `sid` or without, and another login of the same person is `busy`. A `sid` that is over or that
 is not of this login answers `410 session-gone` and opens nothing; without `sid` the next request opens a new session.
+Every request that takes `?sid=` takes the session in the header `x-dominevo-talk-session` too
+(`WATCH_TALK_SESSION_HEADER`), with the same check of the owner; a page of another origin may send it. A header and
+a query that name different sessions are `400 bad-request`. The id is in no log line.
 `POST /<deviceId>/audio?sid=&seq=` takes a raw `application/octet-stream` µ-law body of at most
 `chunkMaxBytes` and answers `204`; `DELETE /<deviceId>/session?sid=` answers `204`, idempotent.
 `seq` is the client's chunk counter: a chunk ahead of the next expected one waits at most 150 ms
@@ -760,7 +763,7 @@ AAC, the same on both transports; `welcome.features` has the word `sound`.
   recorded. `opened.audio` of a stream that starts in a recording speaks of that recording.
 
 - **Once per camera.** The first listener taps the broker (`stream-broker/sound-tap.ts`), the last one ends
-  it. AAC goes on as the camera sends it. Anything else goes through one ffmpeg child per camera, 32 kHz
+  it. AAC goes on as the camera sends it (a stream without pictures is the exception, below). Anything else goes through one ffmpeg child per camera, 32 kHz
   mono: a frame is 1024 samples and the encoder holds two back, so this rate halves the delay of the
   16 kHz that a watch gets. Measured from the first sample of a frame to the frame: 147 ms, p95 178 ms,
   with about 1.5 % of one core and 20 MB. A view without sound starts neither.
@@ -779,6 +782,23 @@ AAC, the same on both transports; `welcome.features` has the word `sound`.
 - **Automatic quality** changes the pictures only: the sound stays on the stream it began with.
 - Log: `media stream sound started`, `… stopped`, `… cannot be given` with the reason, and `sound: { sent, shed }` on
   `media stream ended`.
+
+**A stream without pictures** (`media-session/sound-stream.ts`, `media-socket/opening-sound.ts`,
+[D1335](../decisions/adr-1335-a-stream-without-pictures-is-paced-by-what-the-carrier-confirmed.md)). `welcome.features`
+says `sound-only`; `open` with `pictures: false` on a live start. Without the field, or with `true`, a view is what it was.
+
+- **What comes.** `opened` with `served: null`, then `run`, `state live`, `audio-config` and `audio-frame`. No picture
+  message, no quality steps (`profile: auto` takes the lowest one and stays), and nothing to wait for.
+- **From now.** No backlog: sound that was heard before the stream opened is not sent.
+- **No confirmations are asked of the page**; an `ack` is taken and not used. Up to 1.5 s may be on its way to the
+  carrier; behind that, up to 1 s and 64 KB wait, and the oldest is dropped.
+- **AAC-LC only.** A camera that sends HE-AAC, HE-AAC v2 or LC with an SBR extension is decoded and encoded again for
+  these streams, beside what a view gets as it is (`camera-sound/plain-sound.ts`). SBR that only the frames announce
+  is not seen. Where the broker cannot decode that source: `unsupported-codec`.
+- **The source** is dialled and held as for a view, with the same rules for a camera on battery, and released with the
+  last stream. `opened.audio` waits at most 5 s to learn whether there is sound, and says `true` when it is not known.
+- **The rest is a view's.** The same rights, the same refusals; `talk` and `setAudio` work. A recording, a clip and the
+  commands of pictures are refused with `command-unsupported`.
 
 **Talk on the live protocol** (`stream-broker/media-session/stream-talks.ts`, `voice-intake.ts`, `talk/talk-desk.ts`,
 [D1326](../decisions/adr-1326-a-camera-has-one-talker-and-the-intercom-provider-is-where-that-is-decided.md)).

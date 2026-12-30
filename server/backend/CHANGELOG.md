@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification file can be announced before it is ready, and the hub answers when it is expected.
 
 ## [0.1.261] - 2026-12-30
+- A page of another origin may send the talk session in a header
 
 ### Fixed
 
