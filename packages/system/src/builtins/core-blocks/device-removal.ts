@@ -63,6 +63,7 @@ import type { ComposedDeviceRowBody } from './record-kinds.js'
 import type { PostFoldTarget } from './composition-api.js'
 import { compositionRepointFate } from './repoint-references.js'
 import {
+  NOT_REGENERABLE,
   type RecipeBlockRead,
   recipeDeviceIds,
   recipeBlocks,
@@ -956,7 +957,7 @@ export function createCoreBlocksRemovalHook(
           if (fate.kind === 'hand-edited' || fate.kind === 'unreadable') {
             const detail =
               fate.kind === 'hand-edited'
-                ? 'the link was saved by an earlier version, or its code was edited: open it, save it again, then retry'
+                ? NOT_REGENERABLE
                 : 'the trigger parameters cannot be read: it may name this device'
             deps.logger.warn('core-blocks: a trigger was not re-pointed', {
               tags: { deviceId: fromDeviceId },

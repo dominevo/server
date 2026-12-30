@@ -289,6 +289,30 @@ describe('recipe automations — the fold', () => {
     expect(w.log.lines.some((l) => l.extras?.tags?.deviceId === OLD)).toBe(true)
   })
 
+  it('says that a save from the editor helps an old save and loses a hand edit: both are true', async () => {
+    const repoint = async (block: CoreBlock) => {
+      const w = await world([block])
+      const out = await w.hook.repointDeviceReferences?.({
+        fromDeviceId: OLD,
+        toDeviceId: NEW,
+        dryRun: true,
+      })
+      return out?.references[0]
+    }
+    const edited = { ...wide('r1'), code: `${wide('r1').code}\n// added by somebody` }
+    const refused = await repoint(edited)
+    expect(refused?.outcome).toBe('cannot-repoint')
+    expect(refused?.detail).toMatch(/an earlier version saved it, or somebody edited the code/)
+    expect(refused?.detail).toMatch(/If nobody did, open it and save it again/)
+    expect(refused?.detail).toMatch(/saving it drops that edit/)
+    // What the editor saves: the recipe the code carries, generated again.
+    const read = readRecipeLiteral(edited.code)
+    if (read.status !== 'recipe') throw new Error('setup')
+    const code = generateAutomationBlock({ name: edited.name, recipe: read.recipe })
+    expect(code).not.toContain('added by somebody')
+    expect((await repoint({ ...edited, code }))?.outcome).toBe('would-repoint')
+  })
+
   it('hand-written code naming the device is refused; code that does not is left alone', async () => {
     const code = (body: string): CoreBlock => ({ ...wide('c'), id: 'c', code: body })
     const named = await world([

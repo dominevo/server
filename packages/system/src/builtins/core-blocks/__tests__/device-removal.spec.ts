@@ -515,7 +515,11 @@ describe('core-blocks device-removal-hook', () => {
 
       expect(w.saved.size).toBe(0)
       expect(result?.references).toEqual([
-        expect.objectContaining({ refId: 't-hand', outcome: 'cannot-repoint' }),
+        expect.objectContaining({
+          refId: 't-hand',
+          outcome: 'cannot-repoint',
+          detail: expect.stringContaining('saving it drops that edit'),
+        }),
       ])
       expect(w.log.lines.some((l) => l.extras?.tags?.deviceId === 32)).toBe(true)
     })

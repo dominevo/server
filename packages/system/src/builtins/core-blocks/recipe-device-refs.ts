@@ -368,8 +368,12 @@ export type RecipeRewrite =
   | { readonly kind: 'rewrite'; readonly code: string }
   | { readonly kind: 'cannot'; readonly why: 'hand-edited' | 'unreadable'; readonly detail: string }
 
-const HAND_EDITED =
-  'it was saved by an earlier version of the editor, or its code was edited: open it, save it again, then retry'
+/**
+ * An old save and a hand edit look the same: neither has a fingerprint that matches. A save from the
+ * editor writes the code again from the recipe, so it helps the first and loses the edit of the second.
+ */
+export const NOT_REGENERABLE =
+  'its code is not what the editor writes today: an earlier version saved it, or somebody edited the code. If nobody did, open it and save it again. If somebody did, saving it drops that edit: change the device in the code instead'
 
 /** The recipe after `change`, as the code to save, or why it cannot be. */
 async function regenerate(
@@ -397,7 +401,7 @@ export async function recipeRepointed(
   units: UnitResolver,
 ): Promise<RecipeRewrite> {
   if (!isRegenerable(read, units)) {
-    return { kind: 'cannot', why: 'hand-edited', detail: HAND_EDITED }
+    return { kind: 'cannot', why: 'hand-edited', detail: NOT_REGENERABLE }
   }
   const walked = repointDeviceIds(read.recipe, from, to)
   const parsed = AutomationRecipeSchema.safeParse(walked.value)
@@ -486,7 +490,7 @@ export function recipeWithoutDevice(
     }
   }
   if (!isRegenerable(read, units)) {
-    return { kind: 'kept', why: 'hand-edited', detail: HAND_EDITED }
+    return { kind: 'kept', why: 'hand-edited', detail: NOT_REGENERABLE }
   }
   const removal = removeDeviceFromSteps(read.recipe.actions, deviceId)
   const actions = AutomationRecipeSchema.safeParse({ ...read.recipe, actions: removal.value })
