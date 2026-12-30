@@ -914,7 +914,7 @@ export interface SparklineProps {
   readonly width?: number
   readonly height?: number
   readonly tone?: SparklineTone
-  /** Host API 37: as wide as the box it is in, from edge to edge (`width` is ignored), `height` tall, with the area under the line filled. A gap stays a gap, in the area too. An older host ignores it and draws the small line. */
+  /** Host API 37: as wide as the box it is in, a column or a row, from edge to edge (`width` is ignored; beside something else in a row, the room that is left), `height` tall, with the area under the line filled. A gap stays a gap, in the area too. An older host ignores it and draws the small line. */
   readonly fill?: boolean
 }
 export declare function Sparkline(props: SparklineProps): ReactElement
@@ -2821,8 +2821,12 @@ export interface KitValueDragOptions {
   readonly value: number | null
   readonly min: number
   readonly max: number
+  /** The values are counted from `min`, by finger and by a screen reader alike; `max` ends them. */
   readonly step: number
-  /** Default `x`, more to the right. `y`: more is up, for a tall slider. */
+  /**
+   * Default `x`, more to the right. `y`: more is up, for a tall slider. With `y` a scroll of the page that starts on the box
+   * moves the value and sends it: leave room beside the box for the thumb that scrolls.
+   */
   readonly axis?: 'x' | 'y'
   /**
    * Where a drag begins. `value` (the default): at the value there is, so a finger put down anywhere on a tile makes no jump;
@@ -2835,6 +2839,10 @@ export interface KitValueDragOptions {
   /** What it sets, and the value in words, for a screen reader. */
   readonly label: string
   readonly valueText: string
+  /**
+   * Nothing on the box does anything, by finger, screen reader or key: no drag, no step, no `onActivate`, and a `Pressable`
+   * inside is not pressed. It is said to be disabled. What must still work goes beside the box.
+   */
   readonly disabled?: boolean
   /** Each new value under the finger; `null` when the drag is over, sent or not. */
   readonly onPreview?: (value: number | null) => void
@@ -2859,9 +2867,9 @@ export interface KitValueDrag {
 /**
  * Host API 37: a value that is dragged on a box the app draws, in a page that scrolls. A movement along the axis takes the
  * finger and cancels the press of a `Pressable` inside; one across it scrolls. The page stands still during a drag (inside
- * `KitScreenScroll` or `SheetModal`). A second finger, or the app leaving the screen, ends the drag with nothing sent. The
- * box is one adjustable element for a screen reader. After a release `shown` is `value` again: keep the sent value until the
- * hub answers. Absent on an older viewer: decide once at module level with `typeof kit.useKitValueDrag === 'function'`.
+ * `KitScreenScroll` or `SheetModal`). A second finger, the app leaving the screen, or a live update that replaces the view
+ * under the finger ends the drag with nothing sent. The box is one adjustable element for a screen reader. After a release
+ * `shown` is `value` again: keep the sent value until the hub answers. Absent on an older viewer: decide once at module level with `typeof kit.useKitValueDrag === 'function'`.
  */
 export declare const useKitValueDrag: ((options: KitValueDragOptions) => KitValueDrag) | undefined
 
@@ -2872,7 +2880,7 @@ export interface ClimateDialProps {
   /** What it sets, for a screen reader; `null` when steps beside it do the same and the dial says nothing. A dial with a band is only read out: give each end its own steps. */
   readonly label: string | null
   readonly valueText: string
-  /** `null` = the device names no range: the track alone. */
+  /** `null` = the device names no range: the track alone. The values are counted from `min`, by `step`. */
   readonly range: { readonly min: number; readonly max: number; readonly step: number } | null
   /** The temperature of the room; `null` = unknown. */
   readonly current: number | null
