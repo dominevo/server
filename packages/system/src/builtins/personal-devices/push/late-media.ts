@@ -8,9 +8,11 @@ import type { CanonicalNotification } from './push-payload.js'
 
 /**
  * The first app version of each platform that asks again for a `GIF_PENDING` or `IMAGE_PENDING`
- * entry until its body is there. Empty: no released app does.
+ * entry until its body is there.
  */
-export const ASKS_FOR_PENDING_MEDIA_SINCE: ReadonlyMap<string, string> = new Map()
+export const ASKS_FOR_PENDING_MEDIA_SINCE: ReadonlyMap<string, string> = new Map([
+  ['ios', '0.1.257'],
+])
 
 /**
  * The platforms whose message leaves at once WITHOUT what is still being made, at any version: the

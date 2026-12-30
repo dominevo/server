@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A doorbell press is told at once: the notification no longer waits for the camera's picture before its rules are read, and its photo is the moment of the press
 - Every notification sent logs how long after the event it left and how old its picture was
 - An Android phone gets a notification that asks for a GIF at once, with its picture; the GIF is added to the notification in the app when it is ready.
+- An iPhone with app 0.1.257 or newer gets it at once too, and shows the GIF as loading until it is ready. An older app still waits for the GIF.
 - A GIF or picture the hub is still making shows as loading in the notification history, and appears by itself when it is ready
 
 ## [0.1.126] - 2026-12-30

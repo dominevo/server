@@ -329,8 +329,8 @@ is still being made (`lateMedia` in the instance, written from the platform and 
 | Destination | What it gets |
 | --- | --- |
 | Android, any version (`LEAVES_WITHOUT_LATE_MEDIA`) | the message at once with the still, without the footage |
-| A platform and version in `ASKS_FOR_PENDING_MEDIA_SINCE` (empty today: no released app asks) | the message at once, with the id the GIF will have |
-| Everything else: other notifiers, an iPhone, a phone whose version is not known | one message, when the footage is ready, with the footage in it |
+| A platform and version in `ASKS_FOR_PENDING_MEDIA_SINCE` (iPhone from 0.1.257) | the message at once, with the id the GIF will have |
+| Everything else: other notifiers, an iPhone with an older app, a phone whose version is not known | one message, when the footage is ready, with the footage in it |
 
 Nobody is told twice (D686, D692). A group is sent in two rounds, first to the members that do not
 wait, then to the others; the outbox row names the members still owed, so a restart between the two

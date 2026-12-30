@@ -44,7 +44,7 @@ instant; then by a snapshot with its true time; then not at all, with the reason
 
 Footage does not hold back a phone that can do without it. A phone's target says what its app does
 with a file still being made: leave without it (Android), or be told the id the file will have (an
-app from a version that asks for it again; none yet). The id is a stored reservation in the artifact
+app from a version that asks for it again: iPhone 0.1.257). The id is a stored reservation in the artifact
 store, and it always ends: with the body, given up, or by its own time. Every other destination keeps
 one message with its GIF. What a platform does is data beside the push service, never a condition in
 the dispatcher.

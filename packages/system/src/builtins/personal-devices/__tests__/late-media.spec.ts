@@ -1,11 +1,7 @@
 /** planning#1754: what a push says of a GIF that is still being made, per kind of phone. */
 import type { Notification } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import {
-  ASKS_FOR_PENDING_MEDIA_SINCE,
-  lateMediaOf,
-  withoutUnaskedPending,
-} from '../push/late-media.js'
+import { lateMediaOf, withoutUnaskedPending } from '../push/late-media.js'
 import { shrinkingSteps } from '../push/push-payload.js'
 
 const id = (letter: string): string => `art_${letter.repeat(22)}`
@@ -59,7 +55,8 @@ describe('what a phone does with a file that is still being made', () => {
   it.each([
     ['android', '0.0.1', 'left-out'],
     ['android', '', 'left-out'],
-    ['ios', '9.9.9', undefined],
+    ['ios', '0.1.256', undefined],
+    ['ios', '0.1.257', 'pending'],
     ['web', '9.9.9', undefined],
     ['', '', undefined],
   ])('%s %s, as released: %s', (platform, appVersion, expected) => {
@@ -76,14 +73,11 @@ describe('what a phone does with a file that is still being made', () => {
     expect(lateMediaOf({ platform, appVersion }, ASKS)).toBe(expected)
   })
 
-  it('no released app asks again yet', () => {
-    expect([...ASKS_FOR_PENDING_MEDIA_SINCE]).toEqual([])
-  })
-
   it('an app that would not ask is never shown the pending entry', () => {
     const app = { platform: 'ios', appVersion: '0.2.0' }
+    const older = { platform: 'ios', appVersion: '0.1.9' }
     expect(withoutUnaskedPending(PUSH, app, ASKS)).toBe(PUSH)
-    expect(withoutUnaskedPending(PUSH, app).attachments?.map((a) => a.artifactId)).toEqual([
+    expect(withoutUnaskedPending(PUSH, older, ASKS).attachments?.map((a) => a.artifactId)).toEqual([
       STILL,
       OTHER,
       undefined,
@@ -92,6 +86,6 @@ describe('what a phone does with a file that is still being made', () => {
       ...PUSH,
       attachments: [{ mediaType: 'gif', artifactId: GIF, pending: true }],
     }
-    expect('attachments' in withoutUnaskedPending(alone, app)).toBe(false)
+    expect('attachments' in withoutUnaskedPending(alone, older, ASKS)).toBe(false)
   })
 })
