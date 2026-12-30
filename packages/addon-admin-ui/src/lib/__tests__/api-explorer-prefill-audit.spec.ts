@@ -62,6 +62,8 @@ const REFINED: ReadonlySet<string> = new Set([
   'storage-migration.plan',
   'storage-migration.start',
   'tags.setStyle',
+  // An artifact id has a fixed pattern a skeleton cannot invent.
+  'artifacts.giveUp',
   'ir-transmitter.send',
   'media-library.follow',
   // At least one of maxAge / showUnrated is given (a refine); the seed names neither.
