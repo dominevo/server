@@ -36,6 +36,8 @@ export const MEDIA_FEATURES = [
   'talk',
   /** A start in a clip that a provider keeps, on the camera itself or on a home hub. */
   'clips',
+  /** `open` with `pictures: false`: sound and talk of a live camera, and no picture (D1335). */
+  'sound-only',
 ] as const
 export type MediaFeature = (typeof MEDIA_FEATURES)[number]
 

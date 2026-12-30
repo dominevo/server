@@ -105,6 +105,17 @@ export type LiveOpening =
     } & LivePictures)
   | { readonly ok: false; readonly refusal: OpenRefusal }
 
+/** A stream without pictures: its sound, which also lets go of what was started for it. */
+export type SoundOnlyOpening =
+  | {
+      readonly ok: true
+      readonly opened: OpenedFacts
+      readonly sound: LiveSound
+      /** The stream is not shown after all. */
+      release(): void
+    }
+  | { readonly ok: false; readonly refusal: OpenRefusal }
+
 /** Why the first picture takes longer than usual. */
 export type OpeningWait = 'waking' | 'converting'
 
@@ -124,4 +135,13 @@ export interface LiveOpener {
     onWait: (wait: OpeningWait) => void,
     signal: AbortSignal,
   ): Promise<LiveOpening>
+  /**
+   * The same for a stream that asks for no picture (`pictures: false`): nothing is attached and
+   * nothing is converted. Absent: no stream without pictures is served.
+   */
+  openSoundOnly?(
+    request: LiveOpenRequest,
+    onWait: (wait: OpeningWait) => void,
+    signal: AbortSignal,
+  ): Promise<SoundOnlyOpening>
 }

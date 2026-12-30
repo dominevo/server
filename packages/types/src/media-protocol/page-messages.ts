@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { WatchLiveIntentSchema } from '../watch-live/watch-live-protocol.js'
 import { MediaByeSchema } from './close.js'
 import {
+  droppable,
   MediaCodecStringSchema,
   MediaCommandIdSchema,
   MediaCounter32Schema,
@@ -11,9 +12,8 @@ import {
   MediaQualitySchema,
   MediaRateSchema,
   MediaStreamIdSchema,
-  droppable,
 } from './message-fields.js'
-import { type MediaTextResult, decodeMediaText } from './message-text.js'
+import { decodeMediaText, type MediaTextResult } from './message-text.js'
 
 /** An id of the provider's own making: any text, without what no id has. */
 const ClipIdSchema = z
@@ -88,6 +88,11 @@ export const PageMessageSchema = z.discriminatedUnion('t', [
     audio: z.boolean(),
     /** The page can talk: answer whether the camera can be talked to. */
     talk: z.boolean(),
+    /**
+     * `false`: a live stream without pictures, sound and talk only, where `welcome` names
+     * `sound-only` (D1335). The page need not send `ack` for it. Absent or `true`: pictures.
+     */
+    pictures: z.boolean().optional(),
   }),
   z.object({ t: z.literal('close'), ...onStream }),
   z.object({

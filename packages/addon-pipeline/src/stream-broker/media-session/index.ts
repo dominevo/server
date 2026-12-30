@@ -30,6 +30,7 @@ export type {
   QualityStep,
   QualitySteps,
   ServedPicture,
+  SoundOnlyOpening,
   StepOpening,
   StepRefusal,
 } from './live-source.js'

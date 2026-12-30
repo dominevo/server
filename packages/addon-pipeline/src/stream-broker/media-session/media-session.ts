@@ -594,6 +594,7 @@ export class MediaSession {
     return MEDIA_FEATURES.filter((word) => {
       if (word === 'recorded') return recorded !== undefined
       if (word === 'clips') return clips !== undefined
+      if (word === 'sound-only') return this.deps.live.openSoundOnly !== undefined
       return word === 'talk' ? talk !== undefined : true
     })
   }
