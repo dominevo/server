@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.217] - 2026-12-30
+
 ### Changed
 
 - Dashboards: a widget of a device made of several parts has the name of the device, not of its main part, also on dashboards you already have; and choosing such a device puts its main part on the page.

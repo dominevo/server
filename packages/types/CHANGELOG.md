@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.189] - 2026-12-30
+
 ### Changed
 
 - Clip streams can be asked for from a position, and a provider says whether it can do that

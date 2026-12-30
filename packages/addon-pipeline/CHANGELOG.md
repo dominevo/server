@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.51] - 2026-12-30
+
 ### Changed
 
 - Live video over one connection (off by default): a jump in a clip that the camera delivers slowly opens it at that position instead of waiting, also backwards and after the end, where the camera can do it
