@@ -5,10 +5,9 @@
  * other transport for what is missing here, never for a failure. It draws nothing.
  */
 import type { MediaFeature, MediaQuality } from '@dominevo/types/media-protocol'
-import type { Acquired, ConnectionEnd, MediaConnection } from '../connection'
+import type { MediaConnection } from '../connection'
 import { DecoderAnswers, findMediaSource, type MediaSourceChoice } from '../sink'
 import { type TalkCommands, ViewTalk } from '../talk'
-import { afterRefusal } from './after-refusal'
 import { Appointments } from './appointments'
 import { Choosing } from './choosing'
 import { START_PROFILE } from './climb'
@@ -17,28 +16,16 @@ import type { ClipCommands } from './clip-news'
 import { ClipsOfView } from './clips-of-view'
 import { nextFrame } from './finger-pace'
 import { decidesItself, QualityChoice } from './quality-choice'
-import {
-  type Failure,
-  failureOf,
-  type HandOverReason,
-  isDenied,
-  isQuietEnd,
-  type MissingFunction,
-} from './reasons'
+import type { Failure, HandOverReason, MissingFunction } from './reasons'
 import { OpeningLog } from './opening-log'
 import type { ChangeCause, LiveSessionInput, OpeningReport } from './session-types'
 import { asksForSignOfLife } from './sign-of-life'
 import type { TimelineCommands } from './timeline-news'
 import { StandStill } from './stand-still'
 import { StreamBeside } from './stream-beside'
+import { StreamFaults } from './stream-faults'
 import { TroubleLog, type TryingAgain } from './trouble-log'
-import {
-  type OpenedPicture,
-  type Refusal,
-  type StreamFailure,
-  ViewStream,
-  type WaitingFor,
-} from './view-stream'
+import { type OpenedPicture, ViewStream, type WaitingFor } from './view-stream'
 import { UnknownCamera } from './unknown-camera'
 import { ViewScreen } from './view-screen'
 import { ViewSound } from './view-sound'
@@ -66,6 +53,7 @@ export class LiveSession {
   private readonly climb: Climbing
   private readonly choosing: Choosing
   private readonly still: StandStill
+  private readonly faults: StreamFaults
   private attempt = 0
   /** Ends the wait for the connection of an attempt that is over. */
   private attaching: AbortController | null = null
@@ -93,7 +81,7 @@ export class LiveSession {
       events: {
         shown: (feed) => this.onShown(feed),
         stalled: (feed, standing) => this.still.stands(feed, standing),
-        failed: (detail, codec) => this.onBroken(detail, codec),
+        failed: (detail, codec) => this.faults.broken(detail, codec),
       },
       isOwn: (part) => this.time.isOwn(part),
       drawn: (picture, isOfCamera) => {
@@ -116,6 +104,7 @@ export class LiveSession {
       ends: () => this.ends('not-found', false),
       later: (failure, run) => this.plan.askAgainIn(this.trouble.pauseAfter(failure), run),
     })
+    this.faults = this.faultsOfView()
     this.time = new ViewTimeline({
       start: start.kind === 'clip' ? { kind: 'live' } : start,
       sink: () => this.screen.sink,
@@ -236,6 +225,34 @@ export class LiveSession {
     this.voice.begin()
     if (this.clips.starts(this.input.isAsked !== false)) return
     void this.attach(true)
+  }
+
+  private faultsOfView(): StreamFaults {
+    const { answers, wake, unknown, trouble, input } = this
+    return new StreamFaults({
+      ...{ answers, wake, unknown },
+      beside: () => this.beside,
+      clips: () => this.clips,
+      main: () => this.main,
+      isHidden: () => this.plan.isHidden,
+      attempt: () => this.attempt,
+      closeMain: () => this.closeMain(),
+      closeStreams: () => this.closeStreams(),
+      drops: () => {
+        input.events.blanked()
+        this.screen.drop()
+      },
+      failed: (failure, of) => this.failed(failure, of),
+      denied: (reason) => this.denied(reason),
+      removesPicture: () => this.removesPicture(),
+      ends: (reason, isFinal) => this.ends(reason, isFinal),
+      leaves: (reason, detail) => this.leave(reason, detail),
+      isInterrupted: () => this.climb.isInterrupted(),
+      excused: () => trouble.excused(),
+      isWaking: () => input.events.state({ state: 'connecting', waitingFor: 'waking' }),
+      attach: () => void this.attach(),
+      tryAgainIn: (ms) => this.tryAgainIn(ms),
+    })
   }
 
   private clipsOfView(): ClipsOfView {
@@ -591,7 +608,7 @@ export class LiveSession {
     const { signal } = this.attaching
     const taken = await this.input.link.acquire({ signal, atOnce })
     if (attempt !== this.attempt || this.isOver) return
-    if (!taken.ok) return this.notConnected(taken)
+    if (!taken.ok) return this.faults.notConnected(taken)
     if (this.plan.isAway('the picture')) return
     const { connection, warm } = taken
     this.log.connected(connection, warm)
@@ -609,12 +626,6 @@ export class LiveSession {
     this.shows(stream)
     this.time.opensOn(stream)
     stream.open()
-  }
-
-  private notConnected(taken: Extract<Acquired, { ok: false }>): void {
-    if (taken.kind === 'cannot') return this.leave(taken.limit)
-    if (taken.kind === 'forbidden') return this.denied('scope')
-    this.failed({ reason: taken.failure, detail: taken.detail, leastMs: 0 }, 'link')
   }
 
   private streamOf(connection: MediaConnection, asked: MediaQuality): ViewStream | null {
@@ -650,7 +661,7 @@ export class LiveSession {
         attached: ({ source }) => {
           if (stream === this.main) this.log.attached(source)
         },
-        failed: (failure) => this.onFailed(stream, failure),
+        failed: (failure) => this.faults.streamFailed(stream, failure),
       },
     })
     return stream
@@ -718,70 +729,5 @@ export class LiveSession {
       return this.choosing.fitsView()
     }
     this.climb.over(stream.profile === START_PROFILE ? 'down' : 'up', null, stream)
-  }
-
-  /**
-   * The buffer or the decoder gave up: another player in the same element, made with the next stream.
-   * Not before: an element that fails at once would fail again and again, without the pause.
-   */
-  private onBroken(detail: string, codec: string | null): void {
-    const { attempt } = this
-    const clip = this.clips.current
-    // A decoder that said yes and broke is not asked for the same again.
-    if (codec !== null) this.answers.failed(codec)
-    this.closeStreams()
-    this.input.events.blanked()
-    this.screen.drop()
-    if (clip !== null) return clip.broken(detail)
-    if (attempt === this.attempt) this.failed({ reason: 'buffer-error', detail, leastMs: 0 })
-  }
-
-  private onFailed(stream: ViewStream, failure: StreamFailure): void {
-    if (failure.kind === 'refused' && isDenied(failure.refusal.reason)) {
-      const { reason } = failure.refusal
-      if (reason !== 'not-found') return this.denied(reason)
-      return this.removesPicture() ? this.unknown.said(stream.connection) : undefined
-    }
-    if (this.beside.now?.stream === stream) return this.beside.failed(failure)
-    if (this.main !== stream) return
-    const { attempt } = this
-    this.closeMain()
-    if (attempt !== this.attempt) return
-    if (failure.kind === 'lost') return this.onLost(failure.end)
-    if (failure.kind === 'refused') return this.onRefused(stream, failure.refusal)
-    this.failed(failureOf(failure))
-  }
-
-  private onRefused(stream: ViewStream, refusal: Refusal): void {
-    const { answers, wake } = this
-    const { reason } = refusal
-    const next = afterRefusal({ refusal, stream, answers, wake })
-    switch (next.does) {
-      case 'fails':
-        return this.failed(next.failure)
-      case 'ends':
-        return this.ends(reason, next.isFinal)
-      case 'leaves':
-        return this.leave('command', reason)
-      case 'opens':
-        this.trouble.excused()
-        return void this.attach()
-      case 'sleeps': {
-        const { againInMs, isWaking } = next
-        this.trouble.excused()
-        if (againInMs === null) return this.ends(reason, false)
-        if (isWaking) this.input.events.state({ state: 'connecting', waitingFor: 'waking' })
-        return this.tryAgainIn(againInMs)
-      }
-    }
-  }
-
-  private onLost(end: ConnectionEnd): void {
-    if (!isQuietEnd(end) || this.plan.isHidden) {
-      return this.failed(failureOf({ kind: 'lost', end }), 'link')
-    }
-    this.closeStreams()
-    this.climb.isInterrupted()
-    void this.attach()
   }
 }
