@@ -12,6 +12,7 @@ import { cn } from '../lib/cn'
 export interface ViewSwitchOption<T extends string> {
   readonly id: T
   readonly label: string
+  /** Before the label, in a segment and in a card. */
   readonly icon?: LucideIcon
   /** The option cannot be picked (it stays visible; a selected disabled option stays selected). */
   readonly disabled?: boolean
@@ -185,6 +186,7 @@ export function ViewSwitch<T extends string>({
               ) : null
             ) : cards ? (
               <>
+                {Icon !== undefined ? <Icon className="h-4 w-4 shrink-0" aria-hidden /> : null}
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{option.label}</span>
                   {option.description !== undefined && (

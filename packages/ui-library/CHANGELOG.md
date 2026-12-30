@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A recording in the live player goes on after a pause also when the hub sends it in two parts (planning#1368)
 - The live player of the hub's own protocol can talk through a camera: press, speak, release. The microphone is given back the moment the talk ends, whatever ended it.
+### Changed
+
+- A choice drawn as cards shows the icon of each option
 
 ## [0.1.139] - 2026-12-30
 

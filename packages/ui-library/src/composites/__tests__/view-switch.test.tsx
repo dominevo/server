@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { Table } from 'lucide-react'
+import { Lightbulb, Table } from 'lucide-react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ViewSwitch } from '../view-switch'
 
@@ -75,6 +75,23 @@ describe('ViewSwitch', () => {
     expect(screen.getByRole('radio', { name: /hub/ }).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText('ready')).toBeTruthy()
     expect(screen.getByText('badge')).toBeTruthy()
+  })
+
+  it('draws the icon of a card, and none for a card without one', () => {
+    render(
+      <ViewSwitch
+        ariaLabel="Form"
+        value="a"
+        onChange={() => undefined}
+        options={[
+          { id: 'a', label: 'A', icon: Lightbulb },
+          { id: 'b', label: 'B' },
+        ]}
+        appearance="cards"
+      />,
+    )
+    expect(screen.getByRole('radio', { name: 'A' }).querySelector('svg')).not.toBeNull()
+    expect(screen.getByRole('radio', { name: 'B' }).querySelector('svg')).toBeNull()
   })
 
   it('does not report a click on a disabled option or a disabled group', () => {
