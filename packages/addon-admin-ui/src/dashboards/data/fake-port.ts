@@ -17,10 +17,10 @@ import {
 import {
   type Dashboard,
   type DashboardAccess,
-  type DashboardRefused,
   type DashboardGrant,
   type DashboardInvalid,
   type DashboardPerson,
+  type DashboardRefused,
   type DashboardSummary,
   type DashboardsPort,
   type DashboardVerdict,

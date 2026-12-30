@@ -8,12 +8,12 @@ import {
 } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { type DrawnSeries, statesAtRest } from '../../../model/history-series'
 import { DayLine } from '../../DayLine'
 import { NotReadLink } from '../../TileLink'
 import { useDaySeries } from '../../use-day-series'
 import { useElementSize } from '../../use-element-size'
 import { valueWord } from '../../vocab-words'
-import { type DrawnSeries, statesAtRest } from '../../../model/history-series'
 import { useDayStates } from './use-day-states'
 
 const LEAST_PX = 48

@@ -4,7 +4,7 @@
  * several at once, and first whether the history is installed: both are for administrators.
  */
 import type { DeviceHistoryQueryResult, DeviceHistorySeriesInfo } from '@dominevo/types'
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { type DashboardHubReads, useDashboardHost } from './host'
 
 export const DAY_MS = 24 * 60 * 60_000

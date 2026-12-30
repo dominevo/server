@@ -54,6 +54,7 @@ const pressRows = (presses: readonly Press[], width: number) =>
     width,
     PRESS_GAP_PX,
   )
+
 export { pressRows }
 
 /** Whether words fit beside each other as buttons without an icon, each as wide as the longest. */

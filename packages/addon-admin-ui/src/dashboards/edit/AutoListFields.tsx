@@ -3,8 +3,8 @@ import {
   AUTO_LIST_BOUNDS,
   autoListSorts,
   type DeviceRule,
-  readDeviceRule,
   type ResolvedWidget,
+  readDeviceRule,
 } from '@dominevo/types'
 import type { DashboardWidget } from '@dominevo/types/client'
 import { ErrorBox, FormField, Select } from '@dominevo/ui-library'

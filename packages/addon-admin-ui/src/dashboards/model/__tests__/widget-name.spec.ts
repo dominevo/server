@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { CORE_WIDGETS } from '../../widgets/registry'
 import {
   CORE_WIDGET_DEVICES,
-  type WidgetNameSources,
   devicesOf,
   orderedWidgets,
+  type WidgetNameSources,
   widgetNameOf,
 } from '../widget-name'
 

@@ -3,12 +3,12 @@ import { EventCategory } from '@dominevo/types'
 import type { DashboardContent } from '@dominevo/types/client'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 import { reportSdkConnectionState } from '../../../lib/connection-health'
 import { at, pos, widget } from '../../__fixtures__/documents'
 import { lampOn } from '../../__fixtures__/tiles'
 import { createFakePort, type FakeDashboardsPort } from '../../data/fake-port'
 import { openAt } from './view-host'
-import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 type Listener = (event: { readonly data: unknown }) => void
 const hub = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }))

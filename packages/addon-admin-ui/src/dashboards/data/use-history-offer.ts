@@ -3,11 +3,12 @@
  * series the device has: that is one of the two reads the hub judges a chart by, and both ask for the
  * same right (`server/backend/src/auth/person-device-reach.ts`), so nothing is decided here.
  */
-import { callFailureOf } from './call-failure'
+
 import type { DeviceTile } from '@dominevo/types'
 import { drawnDevice } from '../model/containers'
-import { chartsHistory, mayKeepHistory, type StyleSubject } from '../model/style-sizes'
 import { isDrawnSeries } from '../model/history-series'
+import { chartsHistory, mayKeepHistory, type StyleSubject } from '../model/style-sizes'
+import { callFailureOf } from './call-failure'
 import { useSeriesList } from './use-series'
 
 export interface HistoryOffer {

@@ -1,9 +1,9 @@
 /** Who and what the cameras saw, for who may see them. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, screen, waitFor } from '@testing-library/react'
-import { render } from '../../__fixtures__/in-host'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
+import { render } from '../../__fixtures__/in-host'
 import { camera } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page-tiles'
 import { CameraEventsWidget } from '../CameraEventsWidget'

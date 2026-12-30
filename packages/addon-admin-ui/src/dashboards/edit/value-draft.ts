@@ -1,13 +1,13 @@
 /** A computed value while it is being written, and what is stored of it. Pure. */
 import {
+  COMPUTED_VALUE_BOUNDS,
   type ComputedInput,
   ComputedInputSchema,
   type ComputedOp,
   type ComputedThreshold,
   ComputedThresholdSchema,
-  COMPUTED_VALUE_BOUNDS,
-  convertUnit,
   canConvertUnit,
+  convertUnit,
   tryConvertDelta,
 } from '@dominevo/types'
 import type { PickedValue } from '@dominevo/ui-library'

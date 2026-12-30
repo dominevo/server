@@ -2,10 +2,10 @@
 import { ConfirmDialogProvider, type DeviceValuePickerMultiProps } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { render } from '../../__fixtures__/in-host'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
+import { render } from '../../__fixtures__/in-host'
 import { START_VALUE } from '../value-draft'
 import { type WidgetChange, WidgetSettings, type WidgetSettingsProps } from '../WidgetSettings'
 

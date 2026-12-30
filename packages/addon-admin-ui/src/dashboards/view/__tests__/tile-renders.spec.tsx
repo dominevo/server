@@ -1,8 +1,9 @@
 /** How often the tiles of a page are drawn again, by what happens around them. */
-import { act, cleanup, screen } from '@testing-library/react'
+
 import type * as UiLibraryModule from '@dominevo/ui-library'
-import type * as TileWidgetModule from '../../widgets/DeviceTileWidget'
+import { act, cleanup, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type * as TileWidgetModule from '../../widgets/DeviceTileWidget'
 import '../../../i18n'
 import i18n from '../../../i18n'
 import { reportSdkConnectionState } from '../../../lib/connection-health'

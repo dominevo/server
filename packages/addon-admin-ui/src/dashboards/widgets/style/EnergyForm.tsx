@@ -11,9 +11,9 @@ import { ENERGY_GLYPHS, energyText, useEnergy, useTodayText } from '../energy-re
 import { Waiting } from '../TileCard'
 import { TONE_FILL, UNKNOWN_ICON } from '../TileFrame'
 import { TileIcon } from '../TileIcon'
+import { UNKNOWN_WORD } from '../unknown-word'
 import { MissingForm } from './MissingForm'
 import { Header } from './parts'
-import { UNKNOWN_WORD } from '../unknown-word'
 import { SimpleView } from './SimpleTile'
 
 /** From here the parts are in one line, with what goes between them. */

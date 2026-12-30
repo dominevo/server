@@ -13,8 +13,8 @@ import {
   isNorth,
   isWest,
   roomFrom,
-  sizedFrom,
   type SizesOf,
+  sizedFrom,
 } from './gestures'
 
 export interface SizeMark {

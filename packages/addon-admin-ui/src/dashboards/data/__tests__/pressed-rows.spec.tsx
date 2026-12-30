@@ -1,7 +1,7 @@
 /** A light switched off from the list stays for a while, and then is not in it, whatever the page did. */
 import { act } from '@testing-library/react'
-import { renderHook } from '../../__fixtures__/in-host'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderHook } from '../../__fixtures__/in-host'
 import { type AnsweredLists, KEPT_MS, rowsShown, usePressedRows } from '../pressed-rows'
 
 vi.mock('../../../contexts/auth-context', () => ({ useAuth: () => ({ user: { id: 'alice' } }) }))

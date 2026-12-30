@@ -5,6 +5,7 @@ import type { DashboardContent, DashboardWidget } from '@dominevo/types/client'
 import type { WidgetRegistry } from '@dominevo/ui-library'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 import { addonWidget, listed, registryOf } from '../../__fixtures__/addon-widgets'
 import { at, pos, widget } from '../../__fixtures__/documents'
 import { lampOff, lampOn, lockLocked, lockUnknown, offline, tile } from '../../__fixtures__/tiles'
@@ -12,7 +13,6 @@ import { createFakePort } from '../../data/fake-port'
 import type { DashboardsPort, DashboardVerdict } from '../../data/port'
 import { DASHBOARDS_NOT_READY } from '../../data/read-errors'
 import { openAt } from './view-host'
-import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => ({
   getTiles: vi.fn(),

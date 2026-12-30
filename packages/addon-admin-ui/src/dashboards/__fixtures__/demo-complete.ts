@@ -4,7 +4,7 @@ import type { DeviceTile } from '@dominevo/types'
 import type { DashboardContent } from '@dominevo/types/client'
 import { cardScaleOf } from '../model/card-scales'
 import type { GridSize } from '../model/layout'
-import { ACROSS, COLUMNS, packed, pageOf, type PlacedSection, type Wanted } from './demo-styles'
+import { ACROSS, COLUMNS, type PlacedSection, packed, pageOf, type Wanted } from './demo-styles'
 
 const COMPLETE = [
   240, 241, 243, 242, 244, 247, 248, 250, 273, 249, 268, 269, 270, 271, 272, 246, 267, 252, 274,

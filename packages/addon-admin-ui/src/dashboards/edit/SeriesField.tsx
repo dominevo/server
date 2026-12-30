@@ -4,10 +4,10 @@ import type { DashboardWidget } from '@dominevo/types/client'
 import { FormField, Select } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NotReadLink } from '../widgets/TileLink'
 import { useSeriesList } from '../data/use-series'
 import { wordOf } from '../widgets/large/ReadingTile'
 import { chartDeviceOf } from '../widgets/style/chart-device'
+import { NotReadLink } from '../widgets/TileLink'
 import { textSetting } from '../widgets/widget-props'
 
 export interface SeriesFieldProps {

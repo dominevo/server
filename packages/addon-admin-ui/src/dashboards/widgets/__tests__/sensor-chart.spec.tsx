@@ -1,9 +1,9 @@
 /** The chart of a reading, for a person who is not an administrator. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { render } from '../../__fixtures__/in-host'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { render } from '../../__fixtures__/in-host'
 import '../../../i18n'
 import { widget } from '../../__fixtures__/documents'
 import { forbidden, personClient } from '../../__fixtures__/person-client'

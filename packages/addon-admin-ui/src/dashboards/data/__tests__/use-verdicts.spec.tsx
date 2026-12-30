@@ -1,12 +1,12 @@
 /** When the conditions of a page are judged again. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from '@testing-library/react'
-import { renderHook } from '../../__fixtures__/in-host'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { renderHook } from '../../__fixtures__/in-host'
 import { createFakePort } from '../fake-port'
-import { SAFETY_READ_MS } from '../safety-read'
 import type { DashboardCondition, DashboardsPort } from '../port'
+import { SAFETY_READ_MS } from '../safety-read'
 import { DashboardsPortContext } from '../use-dashboards'
 import { useVerdicts } from '../use-verdicts'
 

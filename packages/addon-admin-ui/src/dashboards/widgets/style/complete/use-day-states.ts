@@ -3,9 +3,9 @@ import { anchorNow, stateRow, useTrpcClient } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../../../../contexts/auth-context'
 import { DAY_MS, readSeries, SERIES_FRESH_MS } from '../../../data/use-series'
+import type { DrawnSeries } from '../../../model/history-series'
 import { DAY_AGAIN_MS } from '../../use-day-series'
 import { useSeenNow } from '../../use-seen-now'
-import type { DrawnSeries } from '../../../model/history-series'
 
 export type DayStates =
   | { readonly status: 'pending' }

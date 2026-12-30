@@ -7,12 +7,12 @@ import { useAuth } from '../../../contexts/auth-context'
 import type { PageTiles, TileRead } from '../../data/page-tiles'
 import { NOT_READY_RETRY } from '../../data/read-errors'
 import { deviceStatusKey } from '../../data/use-device-status'
-import { drawnDevice } from '../../model/containers'
 import { cardScaleOf } from '../../model/card-scales'
+import { drawnDevice } from '../../model/containers'
 import type { StyleScale } from '../../model/size-scale'
 import {
-  drawnStyleOf,
   type DrawnStyle,
+  drawnStyleOf,
   ownSubjectOf,
   scaleOf,
   sizesOfStyle,

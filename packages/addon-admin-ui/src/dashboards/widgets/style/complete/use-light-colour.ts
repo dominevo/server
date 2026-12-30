@@ -8,8 +8,8 @@ import {
   ColorStatusSchema,
   type DeviceDetail,
   DeviceFeature,
-  type LightRgb,
   kelvinToMired,
+  type LightRgb,
   lightKelvinOf,
 } from '@dominevo/types'
 import { useTrpcClient } from '@dominevo/ui-library'

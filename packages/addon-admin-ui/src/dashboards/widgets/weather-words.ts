@@ -5,8 +5,8 @@
 import type { WeatherCondition } from '@dominevo/types'
 import {
   type UiTextFn,
-  weatherConditionLabel,
   type WeatherSky,
+  weatherConditionLabel,
   weatherSkyOf,
 } from '@dominevo/ui-library'
 

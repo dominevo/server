@@ -1,5 +1,5 @@
 /** People at home and out, for the specs and the screenshots. Invented people and places. */
-import { DeviceRole, DeviceType, type DeviceTile, type Place, type TileText } from '@dominevo/types'
+import { DeviceRole, type DeviceTile, DeviceType, type Place, type TileText } from '@dominevo/types'
 import type { PresenceDevice } from '../data/people'
 import { text, tile } from './tiles'
 

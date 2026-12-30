@@ -1,9 +1,9 @@
 /** Who the widgets of a page are of: an answer that did not change gives the same object. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { waitFor } from '@testing-library/react'
-import { renderHook } from '../../__fixtures__/in-host'
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
+import { renderHook } from '../../__fixtures__/in-host'
 import '../../../i18n'
 import { HOUSE_PLACE, phoneOf } from '../../__fixtures__/demo-people'
 import { widget } from '../../__fixtures__/documents'

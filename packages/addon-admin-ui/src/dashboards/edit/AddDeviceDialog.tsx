@@ -19,10 +19,10 @@ import { type DrawnStyle, firstOf, offeredStyles } from '../model/style-sizes'
 import { chosenSubjectOf, widgetInStyle } from '../widgets/style/style-subject'
 import { useScaleOfTile } from '../widgets/style/use-widget-scale'
 import { OneDevicePicker } from './OneDevicePicker'
+import { SeriesField } from './SeriesField'
 import { StyleDialogLayout } from './StyleDialogLayout'
 import { StyleField } from './StyleField'
 import { StylePreview } from './StylePreview'
-import { SeriesField } from './SeriesField'
 import { withSetting } from './widget-options'
 
 /** The room held while nothing is known of the device: what most of them start at. */

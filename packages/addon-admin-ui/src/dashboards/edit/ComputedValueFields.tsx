@@ -24,8 +24,8 @@ import { RuleFields } from './RuleFields'
 import { ThresholdFields } from './ThresholdFields'
 import { type AutoPreview, useAutoPreview } from './use-auto-preview'
 import {
-  opOf,
   liveReadings,
+  opOf,
   readingsOf,
   removedReadings,
   storedValueOf,

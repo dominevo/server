@@ -13,6 +13,7 @@ import {
   thermostat,
   vacuum,
 } from '../../../__fixtures__/controls'
+import { widget } from '../../../__fixtures__/documents'
 import {
   camera,
   lampOn,
@@ -25,8 +26,7 @@ import {
   scene,
   tile,
 } from '../../../__fixtures__/tiles'
-import { firstOf, scaleOf, type StyleSubject, stylesOf } from '../../../model/style-sizes'
-import { widget } from '../../../__fixtures__/documents'
+import { firstOf, type StyleSubject, scaleOf, stylesOf } from '../../../model/style-sizes'
 import {
   chosenSubjectOf,
   drawnSubjectOf,

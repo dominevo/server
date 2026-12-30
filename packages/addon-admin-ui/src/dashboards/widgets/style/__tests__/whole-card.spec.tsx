@@ -15,13 +15,13 @@ import { alarmFixtures } from '../../../../../../ui-library/src/composites/devic
 import { coverFixtures } from '../../../../../../ui-library/src/composites/device-card/__fixtures__/cover'
 import { lockFixtures } from '../../../../../../ui-library/src/composites/device-card/__fixtures__/lock'
 import '../../../../i18n'
+import { settlePrompt } from '../../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 import { alarmOff, dimmerOn, garage, thermostat } from '../../../__fixtures__/controls'
 import { widget } from '../../../__fixtures__/documents'
 import { lockLocked, offline, tile as tileOf } from '../../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../../data/page-tiles'
 import type { DeviceDetailViewProps } from '../../../detail/DeviceDetailView'
 import { WidgetCell } from '../../WidgetCell'
-import { settlePrompt } from '../../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => ({
   isAdmin: true,

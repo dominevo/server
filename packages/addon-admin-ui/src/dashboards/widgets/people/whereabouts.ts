@@ -4,8 +4,8 @@
  */
 import type { DeviceTile } from '@dominevo/types'
 import { HOME_STATE, isNamed } from '../../data/home-words'
-import type { HomePlace, Person } from '../../data/people'
 import type { TileRead } from '../../data/page-tiles'
+import type { HomePlace, Person } from '../../data/people'
 
 const HOME = 'vocab:hero.sensors.presence.title.home'
 const AWAY = 'vocab:hero.sensors.presence.title.away'

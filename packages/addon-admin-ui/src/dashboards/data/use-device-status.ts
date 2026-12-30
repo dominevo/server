@@ -6,8 +6,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useDashboardHost } from './host'
 import { useLiveRead } from './live-read'
-import { SAFETY_READ_MS } from './safety-read'
 import { NOT_READY_RETRY } from './read-errors'
+import { SAFETY_READ_MS } from './safety-read'
 import { type WidgetRead, widgetReadOf } from './widget-read'
 
 interface Parser<T> {

@@ -1,11 +1,12 @@
 /** A widget with a style takes only the sizes of it, whichever way it is resized (planning#1695). */
+
+import type { SectionPos } from '@dominevo/types/client'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SectionPos } from '@dominevo/types/client'
 import { at, pos } from '../../__fixtures__/documents'
 import type { GridSize } from '../../model/layout'
-import { type Arrow, arrowEdit, editOf, type GridEdit, type GridLayout } from '../gestures'
 import { sectionBoxes } from '../geometry'
+import { type Arrow, arrowEdit, editOf, type GridEdit, type GridLayout } from '../gestures'
 import { sizeMarks } from '../SizeMarks'
 import { drawCanvasAt1182, find, Host, mouse, spies } from './grid-host'
 

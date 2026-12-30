@@ -10,8 +10,8 @@ import {
   type ReactNode,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { type Box, HEADER_PX, toCss } from './geometry'
 import type { GridSize } from '../model/layout'
+import { type Box, HEADER_PX, toCss } from './geometry'
 import { type Arrow, type Corner, type Grab, type ItemGrab, isArrow } from './gestures'
 
 export type PressHandler = (event: PointerEvent<HTMLElement>, grab: Grab) => void

@@ -1,11 +1,12 @@
 /** Writing an automatic list: what it finds is seen before it is kept, and only admins say what. */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { render } from '../../__fixtures__/in-host'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
+import { render } from '../../__fixtures__/in-host'
 import { lampOn } from '../../__fixtures__/tiles'
 import { START_LIST } from '../auto-draft'
 import { type WidgetChange, WidgetSettings, type WidgetSettingsProps } from '../WidgetSettings'

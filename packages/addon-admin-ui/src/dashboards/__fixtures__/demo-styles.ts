@@ -2,7 +2,7 @@
 import type { BatteryStatus, DeviceDetail, DeviceTile } from '@dominevo/types'
 import type { DashboardContent, DashboardWidget, GridItem } from '@dominevo/types/client'
 import { type GridSize, placeNew } from '../model/layout'
-import { type DrawnStyle, scaleOf, type StyleSubject, stylesOf } from '../model/style-sizes'
+import { type DrawnStyle, type StyleSubject, scaleOf, stylesOf } from '../model/style-sizes'
 import {
   ALARM_STATUS,
   alarmHome,
@@ -17,8 +17,8 @@ import {
   garage,
   PLAYER_STATUS,
   thermostat,
-  vacuum,
   VACATION_STATUS,
+  vacuum,
 } from './controls'
 import { pos, widget } from './documents'
 import {

@@ -14,6 +14,7 @@ import type { TFunction } from 'i18next'
 import {
   Activity,
   BatteryLow,
+  Blinds,
   CircleGauge,
   DoorOpen,
   Droplets,
@@ -25,6 +26,7 @@ import {
   type LucideIcon,
   Music,
   PersonStanding,
+  Pipette,
   PlugZap,
   Sun,
   Thermometer,
@@ -33,8 +35,6 @@ import {
   UserRound,
   Waves,
   Zap,
-  Blinds,
-  Pipette,
 } from 'lucide-react'
 import { numberText } from './number-text'
 import { madeOfText } from './value-texts'

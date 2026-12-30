@@ -9,10 +9,10 @@ import {
   firstOf,
   fittingStyle,
   offeredStyles,
+  type StyleSubject,
   scaleOf,
   sizesOfStyle,
   startStyleOf,
-  type StyleSubject,
   stylesOf,
 } from '../style-sizes'
 

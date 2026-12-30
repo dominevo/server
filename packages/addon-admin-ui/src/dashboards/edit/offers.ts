@@ -11,8 +11,6 @@ import {
   Clock,
   CloudSun,
   Lamp,
-  Sofa,
-  Users,
   LayoutPanelTop,
   Lightbulb,
   ListFilter,
@@ -20,7 +18,9 @@ import {
   Music,
   Play,
   ScanEye,
+  Sofa,
   StickyNote,
+  Users,
   Zap,
 } from 'lucide-react'
 import type { GridSize } from '../model/layout'

@@ -9,9 +9,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useMemo } from 'react'
 import { useDashboardHost } from './host'
 import { useLiveRead } from './live-read'
-import { SAFETY_READ_MS } from './safety-read'
 import { type AutoRow, usePressedRows } from './pressed-rows'
 import { isNotOnThisHub } from './read-errors'
+import { SAFETY_READ_MS } from './safety-read'
 
 const APART_MS = 2_000
 

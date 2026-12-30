@@ -58,8 +58,8 @@ import {
   ghostRect,
   NEW_WIDGET_ID,
   type NewWidgetGrab,
-  samePlaces,
   type SizesOf,
+  samePlaces,
   type WidthsOf,
 } from './gestures'
 import { newSectionBox, roomBox, roomRows } from './placeholders'

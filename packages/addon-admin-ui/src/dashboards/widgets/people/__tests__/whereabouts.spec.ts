@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { personTile, phoneOf, trackerOf } from '../../../__fixtures__/demo-people'
-import { peopleOf } from '../../../data/people'
 import type { HomePlace } from '../../../data/people'
+import { peopleOf } from '../../../data/people'
 import { homeCount, seenOf, whereOf } from '../whereabouts'
 
 const homeOf = (isKnown: boolean, ...names: string[]): HomePlace => ({ names, isKnown })
@@ -59,7 +59,9 @@ describe('whom a widget is of', () => {
 
   it('never a hidden device, unless it is chosen by name', () => {
     const hidden = { ...phoneOf(1, 'u1'), hidden: true }
-    expect(peopleOf([hidden, phoneOf(3, 'u2')], []).map(({ deviceIds }) => deviceIds)).toEqual([[3]])
+    expect(peopleOf([hidden, phoneOf(3, 'u2')], []).map(({ deviceIds }) => deviceIds)).toEqual([
+      [3],
+    ])
     expect(peopleOf([hidden, trackerOf(4)], []).map(({ deviceIds }) => deviceIds)).toEqual([[4]])
     expect(peopleOf([hidden], [1]).map(({ deviceIds }) => deviceIds)).toEqual([[1]])
   })

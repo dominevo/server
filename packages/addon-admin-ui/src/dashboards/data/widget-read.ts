@@ -1,5 +1,5 @@
 /** What a widget reads on its own, beside the tiles of the page. */
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { callFailureOf } from './call-failure'
 import { useDashboardHost } from './host'
 import { NOT_READY_RETRY } from './read-errors'

@@ -1,6 +1,7 @@
 /** What one setting of an automatic list does to the others, and the size it starts at. */
-import { readAutoList, type ResolvedWidget } from '@dominevo/types'
+import { type ResolvedWidget, readAutoList } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { KIND_ICONS } from '../../widgets/rule-texts'
 import {
   draftRuleOf,
   fittingSize,
@@ -10,7 +11,6 @@ import {
   withOperator,
   withRule,
 } from '../auto-draft'
-import { KIND_ICONS } from '../../widgets/rule-texts'
 
 const ROOMS = { mode: 'only' as const, ids: ['hall'] }
 

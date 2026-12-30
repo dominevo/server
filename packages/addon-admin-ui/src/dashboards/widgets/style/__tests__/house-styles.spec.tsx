@@ -1,10 +1,10 @@
 /** The energy and the weather with a style, at every size, for a person who is not an administrator. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen } from '@testing-library/react'
-import { render } from '../../../__fixtures__/in-host'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from '../../../__fixtures__/in-host'
 import '../../../../i18n'
 import { widget } from '../../../__fixtures__/documents'
 import { forbidden, personClient } from '../../../__fixtures__/person-client'

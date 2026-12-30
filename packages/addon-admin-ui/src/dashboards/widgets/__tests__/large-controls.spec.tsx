@@ -4,10 +4,11 @@ import type { DashboardWidget } from '@dominevo/types/client'
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { render } from '../../__fixtures__/in-host'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from '../../__fixtures__/in-host'
 import '../../../i18n'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 import {
   ALARM_STATUS,
   alarmHome,
@@ -43,7 +44,6 @@ import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page
 import type { GridSize } from '../../model/layout'
 import { WidgetTapsContext } from '../Tap'
 import { WidgetCell } from '../WidgetCell'
-import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => ({
   run: vi.fn(),

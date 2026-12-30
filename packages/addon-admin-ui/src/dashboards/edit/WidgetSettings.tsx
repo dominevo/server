@@ -1,9 +1,9 @@
 /** The settings of one widget. They reach the draft together, with "Done". */
 import {
   type AutoWidgetId,
+  type ResolvedWidget,
   readAutoList,
   readComputedValue,
-  type ResolvedWidget,
 } from '@dominevo/types'
 import { autoWidgetOf, type DashboardWidget } from '@dominevo/types/client'
 import { FormField, Select } from '@dominevo/ui-library'
@@ -13,19 +13,19 @@ import { PageTilesContext } from '../data/page-tiles'
 import type { WidgetOptions } from '../model/draft'
 import type { GridSize } from '../model/layout'
 import { canHaveStyle } from '../model/style-sizes'
-import { type CoreWidgetDefinition, coreWidgetOf } from '../widgets/registry'
 import { CameraWidget } from '../widgets/CameraWidget'
 import { EnergyWidget } from '../widgets/EnergyWidget'
+import { type CoreWidgetDefinition, coreWidgetOf } from '../widgets/registry'
 import { autoName } from '../widgets/rule-texts'
 import { becoming } from '../widgets/style/style-subject'
 import type { ScaleOfTile } from '../widgets/style/use-widget-scale'
 import { AutoListFields } from './AutoListFields'
 import { fittingSize } from './auto-draft'
 import { CamerasField } from './CamerasField'
-import { PeopleField } from './PeopleFields'
 import { ComputedValueFields } from './ComputedValueFields'
-import { coreOfferOf } from './offers'
 import { OneDevicePicker } from './OneDevicePicker'
+import { coreOfferOf } from './offers'
+import { PeopleField } from './PeopleFields'
 import { SettingsDialog } from './SettingsDialog'
 import { type StyleChoice, StyleField } from './StyleField'
 import { StylePreview } from './StylePreview'

@@ -2,12 +2,12 @@
 import {
   type Queries,
   type queries,
-  render as renderBare,
-  renderHook as renderHookBare,
   type RenderHookOptions,
   type RenderHookResult,
   type RenderOptions,
   type RenderResult,
+  render as renderBare,
+  renderHook as renderHookBare,
 } from '@testing-library/react'
 import type { ComponentType, ReactNode } from 'react'
 import { AdminDashboardHost } from '../admin/AdminDashboardHost'

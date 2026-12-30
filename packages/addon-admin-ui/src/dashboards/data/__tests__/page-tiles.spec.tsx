@@ -1,10 +1,10 @@
 /** How a page reads its tiles: together, again when something changes, and not while unseen. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from '@testing-library/react'
-import { renderHook } from '../../__fixtures__/in-host'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportSdkConnectionState } from '../../../lib/connection-health'
+import { renderHook } from '../../__fixtures__/in-host'
 import { lampOff, lampOn } from '../../__fixtures__/tiles'
 import { usePageTiles } from '../page-tiles'
 import { SAFETY_READ_MS } from '../safety-read'

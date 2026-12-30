@@ -3,13 +3,13 @@ import type { DeviceTile } from '@dominevo/types'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
+import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 import { blind, dimmerOff, dimmerOn, garage, thermostat } from '../../__fixtures__/controls'
 import { contact } from '../../__fixtures__/demo-rooms'
 import { widget } from '../../__fixtures__/documents'
 import { personClient } from '../../__fixtures__/person-client'
 import { lampOff, lockLocked, reading } from '../../__fixtures__/tiles'
 import { openWidget, roomsWith, settled, tilesFrom } from './room-host'
-import { settlePrompt } from '../../../../../ui-library/src/composites/device-card/__tests__/settle-prompt'
 
 const hub = vi.hoisted(() => ({ client: { current: null as unknown }, run: vi.fn() }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({

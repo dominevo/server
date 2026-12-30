@@ -33,9 +33,7 @@ export function useHeldLevel(served: number | null): HeldLevel {
     const asked: Held = { value, outcome: null }
     setHeld(asked)
     // Moved again meanwhile: that value has its own answers.
-    void answered.then((outcome) =>
-      setHeld((now) => (now === asked ? { ...asked, outcome } : now)),
-    )
+    void answered.then((outcome) => setHeld((now) => (now === asked ? { ...asked, outcome } : now)))
   }, [])
   const isThere = held !== null && held.outcome !== null && served === held.value
   useEffect(() => {

@@ -1,7 +1,7 @@
 /** What a player plays: only what the device reports says it, not its tile. */
 import {
-  deriveMediaPlayerView,
   type DeviceTile,
+  deriveMediaPlayerView,
   type MediaPlayerStatus,
   MediaPlayerStatusSchema,
 } from '@dominevo/types'

@@ -16,8 +16,8 @@ import {
   garage,
   PLAYER_STATUS,
   thermostat,
-  vacuum,
   VACATION_STATUS,
+  vacuum,
 } from './controls'
 import { at, pos, widget } from './documents'
 import {

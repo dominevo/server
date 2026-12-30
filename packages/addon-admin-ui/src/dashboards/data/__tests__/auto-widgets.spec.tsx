@@ -2,9 +2,9 @@
 import { RESOLVE_WIDGETS_MAX, type ResolveWidgetItem } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from '@testing-library/react'
-import { renderHook } from '../../__fixtures__/in-host'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderHook } from '../../__fixtures__/in-host'
 import { useAutoWidgetsRead } from '../auto-widgets'
 import { SAFETY_READ_MS } from '../safety-read'
 

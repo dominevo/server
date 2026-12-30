@@ -8,9 +8,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { at, HOME, HOME_PAGE, LAMP, OVEN, pos, widget } from '../../__fixtures__/documents'
+import { sendNow } from '../../admin/send-now'
 import { createFakePort, type FakeDashboardsPort } from '../fake-port'
 import { createHubPort } from '../hub-port'
-import { sendNow } from '../../admin/send-now'
 import type { Dashboard, DashboardCreateAnswer, DashboardUpdateAnswer } from '../port'
 import { DashboardsHub } from './dashboards-hub'
 
