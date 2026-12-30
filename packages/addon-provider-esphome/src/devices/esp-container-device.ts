@@ -26,6 +26,7 @@ import {
   type EspControl,
   espControlSchema,
   knownMac,
+  PARTS_RULE,
   readBoardParts,
   sameParts,
 } from '../esphome-board-controls.js'
@@ -67,11 +68,19 @@ export const espContainerSchema = z.object({
   controls: z.array(espControlSchema).optional(),
   /** What else made the board more than a single control on that connect. */
   otherMainParts: z.array(z.string()).optional(),
+  /** The version of the rule that read them (`PARTS_RULE`); absent on a record of its first version. */
+  partsRule: z.number().int().optional(),
   /** The MAC address of the board those controls were read from; empty when it told none. */
   macAddress: z.string().optional(),
 })
 
 export type EspContainerConfig = z.infer<typeof espContainerSchema>
+
+/** The stored controls with the role and the names their children have now, and the board's own name. */
+interface CalledNow {
+  readonly controls: readonly EspControl[]
+  readonly boardWayIn: boolean
+}
 
 /**
  * The device of one ESPHome board. As a container it owns no control cap itself; once
@@ -100,6 +109,8 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
   private connectDuringRegistration = false
   /** Overlapping reconciles would register the same child twice. */
   private reconcileChain: Promise<void> = Promise.resolve()
+  /** What the operator calls the board and its controls now; null until it was read. */
+  private calledNow: CalledNow | null = null
   /** The last identity declaration sent, so a reconnect with the same board sends nothing. */
   private lastIdentityKey: string | null = null
 
@@ -182,19 +193,22 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
   /**
    * The form this board takes by itself: its only control, when it is nothing else. A form that was
    * applied is the stored one, frozen. A connected board must still agree with the stored controls; one
-   * that is away answers from them, so a boot without the board does not withdraw a fold the core has
-   * not applied yet.
+   * that is away answers from them. Two things come first: the parts were read by the rule of this
+   * version, and the names were read again since this instance was built (the core folds as soon as it
+   * is told, and a part may have been called a gate since the last connect). The kernel asks again right
+   * after {@link onProbe}, which reads them.
    */
   override getContainerFold(): ContainerFoldDeclaration | null {
     const stored = this.ctx.deviceMeta.fold
     if (stored?.appliedAt !== undefined) {
       return { type: stored.type, primaryChildKey: stored.primaryChildKey }
     }
-    const parts = this.storedParts()
-    if (parts === null) return null
+    const parts = this.judgedParts()
+    if (parts === null || this.calledNow === null) return null
     const live = this.liveParts()
     if (live !== null && !sameParts(parts, live)) return null
-    return boardFold(parts)
+    const { controls, boardWayIn } = this.calledNow
+    return boardFold({ ...parts, controls }, boardWayIn)
   }
 
   /** The forms the operator may pick (planning#1462): one per control, connected or not. */
@@ -209,6 +223,29 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
   private storedParts(): EspBoardParts | null {
     const { controls, otherMainParts } = this.config.values
     return controls === undefined ? null : { controls, otherMainParts: otherMainParts ?? [] }
+  }
+
+  /** The stored parts, when the rule of this version read them. */
+  private judgedParts(): EspBoardParts | null {
+    return this.config.values.partsRule === PARTS_RULE ? this.storedParts() : null
+  }
+
+  /** Read what the operator calls the board and its control, when a fold depends on it. */
+  private async readNames(): Promise<void> {
+    const parts = this.judgedParts()
+    if (this.foldedKey !== null || parts === null || boardFold(parts, false) === null) return
+    try {
+      const [controls, meta] = await Promise.all([
+        this.withChildFacts(parts.controls),
+        this.ctx.api.deviceManager.loadMeta.query({ deviceId: this.id }),
+      ])
+      this.calledNow = { controls, boardWayIn: isWayIn(meta?.name ?? this.name) }
+    } catch (err: unknown) {
+      this.ctx.logger.warn('esphome: the names of the board were not read; its form waits', {
+        tags: { deviceId: this.id },
+        meta: { brokerId: this.brokerId, error: errMsg(err) },
+      })
+    }
   }
 
   /** What the connected board is made of now, or null while it is away. */
@@ -254,7 +291,8 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
       const unchanged =
         stored === null
           ? next.controls.length === 0
-          : sameParts(stored, next) &&
+          : (this.foldedKey !== null || this.judgedParts() !== null) &&
+            sameParts(stored, next) &&
             (macAddress === '' || macAddress === this.config.values.macAddress)
       if (this.disposed) return
       if (unchanged) {
@@ -269,7 +307,9 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
           otherMainParts: next.otherMainParts,
         },
       })
-      await this.ctx.devices.applyDerivedSpec(this.id, { config: { ...next, macAddress } })
+      await this.ctx.devices.applyDerivedSpec(this.id, {
+        config: { ...next, macAddress, partsRule: PARTS_RULE },
+      })
     } catch (err: unknown) {
       this.ctx.logger.warn('esphome: the controls of the board were not stored', {
         tags: { deviceId: this.id },
@@ -281,10 +321,13 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
   /**
    * The role the operator gave each control's child, and whether the name or the room it has says a way
    * in. They decide whether a control may be taken by itself, so a read that fails stores nothing: the
-   * next connect asks again. The control the board became has no child, and keeps what was stored.
+   * next connect asks again. The rows are read, not the live children: a board that is away has spawned
+   * none. The control the board became has no child, and keeps what was stored.
    */
   private async withChildFacts(controls: readonly EspControl[]): Promise<readonly EspControl[]> {
-    const children = await this.ctx.devices.getChildren(this.id)
+    const children = await this.ctx.api.deviceManager.getChildren.query({
+      parentDeviceId: this.id,
+    })
     return Promise.all(
       controls.map(async (control) => {
         const child = children.find((c) => c.stableId === `${this.stableId}-${control.key}`)
@@ -402,8 +445,10 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
    * orphaned accessory children: a restore that races an unreachable board
    * would otherwise delete every child. Leaving the probe unstamped keeps that
    * gate closed; {@link onBoardConnected} completes it once registration has settled.
+   * The names are read either way: the kernel registers the device again after this.
    */
   override async onProbe(): Promise<void> {
+    await this.readNames()
     if (espLinkHub.link(this.brokerId) === null) return
     await super.onProbe()
   }

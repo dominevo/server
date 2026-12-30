@@ -34,8 +34,9 @@ describe('which board becomes its control', () => {
   it('one with a single control, whatever settings, sensors and buttons it has', async () => {
     const w = await board([RELAY, ...REST])
     expect(w.last.fold).toEqual({ type: DeviceType.Switch, primaryChildKey: 'switch-relay' })
-    // The register that found the board unread declared nothing, and the board is read once.
-    expect(w.registered.map((r) => r.fold === null)).toEqual([true, false])
+    // Unread, then rebuilt from what was read: each registers, probes and registers again, and only the
+    // last one has read the names.
+    expect(w.registered.map((r) => r.fold === null)).toEqual([true, true, true, false])
   })
 
   it('a control this addon cannot show (a climate, a lock) keeps the board a container', async () => {
@@ -130,6 +131,134 @@ describe('which board becomes its control', () => {
     world.childNames.set('switch-relay', 'Gate')
     expect((await board([RELAY])).last.fold).toBeNull()
   })
+
+  it.each([
+    'Garage door',
+    'Front door lock',
+    'Gate',
+  ])('nor the relay of a board called %s', async (name) => {
+    world.name = name
+    const w = await board([RELAY])
+    expect(w.last.forms).toHaveLength(1)
+    expect(w.registered.every((r) => r.fold === null)).toBe(true)
+  })
+
+  it('nor the relay of a board whose firmware calls it a gate, whatever the operator calls it', async () => {
+    const w = await board([RELAY], { friendlyName: 'Driveway gate' })
+    expect(w.last.forms).toHaveLength(1)
+    expect(w.last.fold).toBeNull()
+  })
+
+  it('a light opens nothing: the light of a board called after a door is taken', async () => {
+    world.name = 'Front door light'
+    const w = await board([LAMP], { friendlyName: 'Front door light' })
+    expect(w.last.fold?.primaryChildKey).toBe('light-lamp')
+  })
+})
+
+const CLIMATE: Entity = {
+  type: 'sensor',
+  key: 45,
+  name: 'Temp',
+  objectId: 'temp',
+  deviceClass: 'temperature',
+}
+const DOOR_BUTTON: Entity = { type: 'button', key: 44, name: 'Doorbell Door', objectId: 'door' }
+
+/** The row a board has from the release that stored its parts and did not say which rule read them. */
+async function storedByTheFirstRule(entities: readonly Entity[]): Promise<BoardWorld> {
+  const w = await board(entities)
+  const { partsRule: _rule, ...config } = w.config
+  w.config = { ...config, otherMainParts: [] }
+  w.disconnect()
+  w.registered.length = 0
+  return w
+}
+
+describe('a board whose parts were stored by the first version of the rule', () => {
+  it.each([
+    ['a sensor board with a status light', [LAMP, CLIMATE]],
+    ['an entry panel', [RELAY, DOOR_BUTTON]],
+    ['a relay', [RELAY]],
+  ] as const)('%s declares nothing while it is away, and keeps its forms', async (_what, list) => {
+    const w = await storedByTheFirstRule(list)
+    await w.register()
+    expect(w.registered.map((r) => r.fold)).toEqual([null, null])
+    expect(w.last.forms).toHaveLength(1)
+  })
+
+  it.each([
+    ['a sensor board with a status light', [LAMP, CLIMATE], undefined],
+    ['an entry panel', [RELAY, DOOR_BUTTON], undefined],
+    ['a relay', [RELAY], 'switch-relay'],
+  ] as const)('%s is judged when it connects, with no restart', async (_what, list, key) => {
+    const w = await storedByTheFirstRule(list)
+    await w.register()
+    await w.connect(decoded(list))
+    expect(w.last.fold?.primaryChildKey).toBe(key)
+    if (key === undefined) expect(w.registered.every((r) => r.fold === null)).toBe(true)
+  })
+
+  it('connected before it is registered, it is judged at once', async () => {
+    const w = await storedByTheFirstRule([RELAY])
+    await w.connect(decoded([RELAY]))
+    expect(w.last.fold?.primaryChildKey).toBe('switch-relay')
+  })
+
+  it('a form that was applied stays, away and connected, and the row is not written for it', async () => {
+    const w = await board([LAMP, CLIMATE])
+    await w.applyForm('light-lamp')
+    const { partsRule: _rule, ...config } = w.config
+    w.config = config
+    w.disconnect()
+    w.registered.length = 0
+    await w.register()
+    await w.connect(decoded([LAMP, CLIMATE]))
+    expect(new Set(w.registered.map((r) => r.fold?.primaryChildKey))).toEqual(
+      new Set(['light-lamp']),
+    )
+    expect(w.device.type).toBe(DeviceType.Light)
+    expect(w.config).toEqual(config)
+  })
+})
+
+describe('a name given after the last connect', () => {
+  it('of the control: the board away at boot does not declare what its old name allowed', async () => {
+    const w = await board([RELAY])
+    w.disconnect()
+    w.childNames.set('switch-relay', 'Garage door')
+    w.registered.length = 0
+    await w.register()
+    expect(w.registered.map((r) => r.fold)).toEqual([null, null])
+  })
+
+  it('of the board: the same', async () => {
+    const w = await board([RELAY])
+    w.disconnect()
+    w.name = 'Gate'
+    w.registered.length = 0
+    await w.register()
+    expect(w.registered.map((r) => r.fold)).toEqual([null, null])
+  })
+
+  it('cannot be read: nothing is declared, it is said, and the next probe asks again', async () => {
+    const w = await board([RELAY])
+    w.disconnect()
+    w.rolesReadable = false
+    w.registered.length = 0
+    await w.register()
+    expect(w.registered.map((r) => r.fold)).toEqual([null, null])
+    expect(w.logs).toContainEqual(
+      expect.objectContaining({
+        level: 'warn',
+        message: 'esphome: the names of the board were not read; its form waits',
+        extras: expect.objectContaining({ tags: { deviceId: 7 } }),
+      }),
+    )
+    w.rolesReadable = true
+    await w.device.reprobe()
+    expect(w.last.fold?.primaryChildKey).toBe('switch-relay')
+  })
 })
 
 describe('what a board declares over time', () => {
@@ -156,7 +285,7 @@ describe('what a board declares over time', () => {
     w.config = config
     const before = w.registered.length
     await w.register()
-    expect(w.registered[before]?.fold).toBeNull()
+    expect(w.registered.slice(before, before + 2).map((r) => r.fold)).toEqual([null, null])
   })
 
   it('back to one control, the board follows the rule again', async () => {

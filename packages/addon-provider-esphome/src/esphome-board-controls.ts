@@ -37,6 +37,13 @@ export const espControlSchema = z.object({
   child: espChildSchema,
 })
 
+/**
+ * The version of the rule that reads a board's parts. A record of an older one lacks what the rule looks
+ * at today, so it says nothing of the form the board takes by itself until the board is read again.
+ * Raise it when {@link readBoardParts} learns to see something new.
+ */
+export const PARTS_RULE = 2
+
 export type EspControl = z.infer<typeof espControlSchema> & ContainerControl
 
 export interface EspBoardParts {
@@ -59,12 +66,16 @@ export function classRoleOf(
   return child.kind === 'cover' ? GUARDED_CLASS_ROLE[child.deviceClass ?? ''] : undefined
 }
 
+/** A light opens nothing, whatever its board is called. */
+const mayOpen = ({ child }: EspControl): boolean => child.kind !== 'light'
+
 /**
  * A garage, a gate or a door, by its class, by the role the operator gave it or by any name it has: a
  * gate is as often a plain relay called "Gate". A light opens nothing.
  */
-function opensAWayIn({ child, role, name, wayIn }: EspControl): boolean {
-  if (child.kind === 'light') return false
+function opensAWayIn(control: EspControl): boolean {
+  if (!mayOpen(control)) return false
+  const { child, role, name, wayIn } = control
   return (
     wayIn === true ||
     isWayIn(name) ||
@@ -90,9 +101,16 @@ export function sameParts(a: EspBoardParts, b: EspBoardParts): boolean {
   )
 }
 
-/** The form a board of these parts takes without being asked, or null. */
-export function boardFold(parts: EspBoardParts): ContainerFoldDeclaration | null {
+/**
+ * The form a board of these parts takes without being asked, or null. `boardWayIn`: the name the
+ * operator gave the board says a way in, as the control's own name may.
+ */
+export function boardFold(
+  parts: EspBoardParts,
+  boardWayIn: boolean,
+): ContainerFoldDeclaration | null {
   if (parts.otherMainParts.length > 0) return null
+  if (boardWayIn && parts.controls.some(mayOpen)) return null
   return automaticControlFold(parts.controls, ESP_CONTROLS)
 }
 
@@ -240,14 +258,17 @@ export interface EspBoardReading {
 /**
  * What the other children say about the board. A button that opens a way in makes it an entry panel, and
  * its one switch only a part of that. A light on a board that measures something is its status light: a
- * power meter does not count, a dimmer has one too.
+ * power meter does not count, a dimmer has one too. A relay on a board whose firmware calls it a gate is
+ * that gate.
  */
 function saidByTheRest(link: EspLink, controls: readonly EspControl[]): readonly string[] {
   const rest = planBoard(link.entities()).filter((plan) => !isControl(plan))
   const measures = rest.some(
     ({ kind, entity }) => SENSOR_KINDS.has(kind) && entity?.category === 'none',
   )
+  const { name, friendlyName } = link.info() ?? { name: '', friendlyName: '' }
   return [
+    ...([name, friendlyName].some(isWayIn) && controls.some(mayOpen) ? ['way-in-name'] : []),
     ...rest.filter(({ kind, name }) => kind === 'button' && isWayIn(name)).map(({ key }) => key),
     ...(measures && controls.every(({ child }) => child.kind === 'light') ? ['measures'] : []),
   ]

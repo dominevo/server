@@ -1,6 +1,6 @@
 /**
  * One adopted board and as much of the kernel as a fold needs: a config change rebuilds the device
- * from its stored row, every register asks it for its forms and its rule, and `fold` / `unfold` do
+ * from its stored row, every register asks it for its forms and its rule, and `applyForm` / `unfold` do
  * what the core does to the row. The core's own half (the re-point, the pick) is specced in
  * `packages/system`, which an addon never imports.
  */
@@ -80,6 +80,8 @@ export interface BoardOptions {
   readonly unmapped?: readonly string[]
   readonly services?: readonly EspServiceInfo[]
   readonly states?: readonly EspState[]
+  /** What the firmware calls the board. */
+  readonly friendlyName?: string
   /** The MAC address the board reports; '' = it reports none. */
   readonly mac?: string
 }
@@ -100,9 +102,14 @@ export class BoardWorld {
   readonly childRoles = new Map<string, string>()
   /** The name the operator gave a child, by child key. */
   readonly childNames = new Map<string, string>()
+  /** The name the operator gave the board. */
+  name = 'Test'
   rolesReadable = true
   link: FakeLink | null = null
   providers = new Map<string, unknown>()
+  /** The child rows the core keeps, also while the board is away: id by child key. */
+  private readonly rows = new Map<string, number>()
+  private nextRow = 0
   private current: EspContainerDevice | null = null
 
   get device(): EspContainerDevice {
@@ -126,17 +133,23 @@ export class BoardWorld {
     await this.current?.removeDevice()
     const { ctx, providers } = makeCtx(this.config, {
       type: this.type,
+      name: this.name,
       stableId: BOARD_STABLE_ID,
       logs: this.logs,
       role: this.role,
       ...(this.fold === undefined ? {} : { fold: this.fold }),
       api: {
         deviceManager: {
+          getChildren: {
+            query: async () =>
+              [...this.rows].map(([key, id]) => ({ id, stableId: `${BOARD_STABLE_ID}-${key}` })),
+          },
           loadMeta: {
             query: async ({ deviceId }: { readonly deviceId: number }) => {
               if (!this.rolesReadable) throw new Error('the hub did not answer')
-              const key = this.childKeys[deviceId - 100]
-              if (key === undefined) return { name: '', location: null, role: null }
+              if (deviceId === 7) return { name: this.name, location: null, role: this.role }
+              const key = [...this.rows].find(([, id]) => id === deviceId)?.[0]
+              if (key === undefined) return null
               return {
                 name: this.childNames.get(key) ?? 'Part',
                 location: null,
@@ -147,8 +160,6 @@ export class BoardWorld {
         },
       },
       devices: {
-        getChildren: async () =>
-          this.childKeys.map((key, i) => ({ id: 100 + i, stableId: `${BOARD_STABLE_ID}-${key}` })),
         applyDerivedSpec: async (
           _id: number,
           derived: { readonly config?: Record<string, unknown> },
@@ -162,8 +173,23 @@ export class BoardWorld {
     this.providers = providers
     const device = new EspContainerDevice(ctx)
     this.current = device
-    this.registered.push({ fold: device.getContainerFold(), forms: device.getContainerForms() })
+    this.tell(device)
+    device._kernelReprobe = () => this.probe(device)
+    await this.probe(device)
     await device.onActivate()
+  }
+
+  private tell(device: EspContainerDevice): void {
+    this.registered.push({ fold: device.getContainerFold(), forms: device.getContainerForms() })
+  }
+
+  /** As the kernel does: probe, register again, spawn the children. */
+  private async probe(device: EspContainerDevice): Promise<void> {
+    await device.onProbe()
+    this.tell(device)
+    for (const { stableIdSuffix } of device.getAccessoryChildren()) {
+      if (!this.rows.has(stableIdSuffix)) this.rows.set(stableIdSuffix, 100 + this.nextRow++)
+    }
   }
 
   /** The board answers with this entity list; a session that was open ends first. */
@@ -171,7 +197,11 @@ export class BoardWorld {
     const link = new FakeLink(entities, options.states ?? [])
     link.unmapped = options.unmapped ?? []
     link.services = options.services ?? []
-    if (options.mac !== undefined) link.boardInfo = { ...BOARD_INFO, macAddress: options.mac }
+    link.boardInfo = {
+      ...BOARD_INFO,
+      ...(options.mac === undefined ? {} : { macAddress: options.mac }),
+      ...(options.friendlyName === undefined ? {} : { friendlyName: options.friendlyName }),
+    }
     this.link = link
     espLinkHub.attach(BROKER, link)
     if (this.current !== null) {
@@ -194,6 +224,7 @@ export class BoardWorld {
     if (form === undefined) throw new Error(`the board does not list ${key}`)
     const child = this.device.getAccessoryChildren().find((spec) => spec.stableIdSuffix === key)
     this.role = this.childRoles.get(key) ?? child?.meta.role ?? null
+    this.rows.delete(key)
     this.type = form.type
     this.fold = { type: form.type, primaryChildKey: key, appliedAt: 1 }
     await this.register()

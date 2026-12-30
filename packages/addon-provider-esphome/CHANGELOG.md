@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Boards found on the network carry their MAC address, name and address, so the hub recognises one that another integration already added.
 - Needs server 0.1.260 or later, the first one with the change of form it offers
 - A garage, a gate or a motorised door asks for confirmation before it moves
-- A board with a single control (a plug, a light, a cover) becomes that device by itself. Boards that are more than that, and controls that open a way in, stay as they are; you can still pick or undo the form.
+- A board with a single control (a plug, a light, a cover) becomes that device by itself. A board you already have changes the first time it connects after the update. Boards that are more than that, and gates, doors and garages by the name of the control or of the board, stay as they are; you can still pick or undo the form.
 
 ### Removed
 

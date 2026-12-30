@@ -51,6 +51,7 @@ export function makeCtx(
     readonly fold?: ContainerFoldRecord
     readonly role?: string | null
     readonly stableId?: string
+    readonly name?: string
     /** The device manager the container writes its derived config through (default: nothing happens). */
     readonly devices?: object
   } = {},
@@ -69,7 +70,7 @@ export function makeCtx(
       stableId,
       addonId: 'provider-esphome',
       type,
-      name: 'Test',
+      name: options.name ?? 'Test',
       location: null,
       disabled: false,
       parentDeviceId: null,

@@ -80,7 +80,8 @@ What a fold loses is named before it is confirmed (`lost`): a dashboard or an ac
 child, its tags, its alias. No owner can move those today, and an access grant should not move without a
 person: the device is more than the part it was given for. A device that takes its form by itself goes
 without that list being read. The operator accepted this for boards with a single control, so ESPHome
-does it too, as Homematic does; a board that is more than its control only offers its forms.
+does it too, as Homematic does; a board that is more than its control, or is called
+after a way in, only offers its forms.
 
 ## Consequences
 

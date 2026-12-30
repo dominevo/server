@@ -18,7 +18,9 @@ class takes the matching role where it has none, so it asks before it moves.
 A board that has exactly one control becomes it by itself, existing boards included, when:
 
 - the control opens no way in: not by a cover's device class, not by the role, and not by any name (its
-  own, or the name or room the operator gave the child). A relay called "Gate" counts like a gate cover;
+  own, the name or room the operator gave the child, or the board's own name, given by the firmware or
+  by the operator). A relay called "Gate", or on a board called "Gate", counts like a gate cover. The
+  board's room is not read, and a light opens nothing;
 - the board lists nothing else that makes it more than that control: a main entity this addon cannot
   show (climate, fan, lock, siren, valve, media player, camera...), an infrared or radio transmitter,
   an entity on a sub-device, or a button that opens a way in (an entry panel);
@@ -31,9 +33,15 @@ without a preview in that case. A board left out here still lists its forms.
 What the last connect found is stored on the board (`config.controls`, `config.otherMainParts`) with
 the MAC address it was read from (`config.macAddress`), because an absorbed control has no child row. A
 board that is away answers from it; a connected one must agree with it before it declares a fold. One
-connect is enough: the library lists a board whole. The role comes from the device row, where the core
-writes the one the child had when the form was picked, not from this record, which is as old as the last
-connect.
+connect is enough: the library lists a board whole. `config.partsRule` is the version of the rule that
+read the parts (`PARTS_RULE`): a record of an older one, or without it, declares no automatic fold until
+the board connected and was read again, which needs no restart. Raise it when the rule learns to see
+something new. The names the operator gives are read again before each declaration, in `onProbe`, also
+with the board away; the first register of an instance therefore declares none, and the one after its
+probe does. A form that was applied or picked depends on none of this.
+
+The role comes from the device row, where the core writes the one the child had when the form was picked,
+not from this record, which is as old as the last connect.
 
 | The firmware changed | A container | A board that became a control |
 | --- | --- | --- |
