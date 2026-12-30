@@ -118,6 +118,12 @@ interface Reader {
   /** Its pictures cannot be played by this device: none leaves. */
   isBlocked: boolean
   isAnnounced: boolean
+  /**
+   * Another position is looked up, and the timeline did not turn to it yet. What plays goes on
+   * (`plays`), but a place this reader still arrives at is not the answer to anything, nor is what
+   * follows it shown (`arrived`).
+   */
+  overtaken: 'plays' | 'arrived' | null
   lastEpochMs: number
 }
 
@@ -352,6 +358,7 @@ export class TimelinePlayer implements RecordedPlayer {
     this.steps = []
     this.begin(command, atMs, cmd, { dragId, back })
     this.goesOn()
+    if (this.reader !== null) this.reader.overtaken = 'plays'
     const { deviceId } = this.input
     // The release of a drag stays on the quality of the drag, which is in memory.
     if (command === 'scrubCommit' && wasDrag) {
@@ -628,6 +635,7 @@ export class TimelinePlayer implements RecordedPlayer {
       profile,
       isBlocked: false,
       isAnnounced: false,
+      overtaken: null,
       lastEpochMs: -Infinity,
     }
     this.reader = reader
@@ -655,7 +663,9 @@ export class TimelinePlayer implements RecordedPlayer {
           if (isCurrent()) this.unit(reader, unit)
         },
         pushPlacedSound: (sound) => {
-          if (isCurrent() && !reader.isBlocked) this.sound.take(sound)
+          if (isCurrent() && !reader.isBlocked && reader.overtaken !== 'arrived') {
+            this.sound.take(sound)
+          }
         },
         ready: () => (isCurrent() ? events.ready() : null),
       },
@@ -683,6 +693,8 @@ export class TimelinePlayer implements RecordedPlayer {
   // ── What the timeline says ────────────────────────────────────────────────
 
   private unit(reader: Reader, unit: PlacedUnit): void {
+    if (reader.overtaken !== null && unit.cut !== null) reader.overtaken = 'arrived'
+    if (reader.overtaken === 'arrived') return
     // What lies between two positions of the finger is not shown.
     if (unit.role === 'travel' || (reader.isBlocked && !unit.keyframe)) return
     const { epochMs, keyframe, role } = unit
@@ -754,7 +766,9 @@ export class TimelinePlayer implements RecordedPlayer {
 
   private state(reader: Reader, { to, reason }: FeederStateTransition): void {
     const { events } = this.input
-    if (reader.isBlocked) return
+    if (to === 'loading') reader.overtaken = null
+    // The old place is reached, or ends, or fails: only a pause is still about what is shown.
+    if (reader.isBlocked || (reader.overtaken !== null && reason !== 'rate-zero')) return
     this.auto?.plays(to === 'playing')
     switch (to) {
       case 'loading':
@@ -783,6 +797,7 @@ export class TimelinePlayer implements RecordedPlayer {
   }
 
   private position(reader: Reader, epochMs: number, seq: number | undefined): void {
+    if (reader.overtaken === 'arrived') return seq === undefined ? undefined : this.settled(seq)
     this.positionMs = epochMs
     this.timeline._emitPosition(epochMs, seq)
     if (seq === undefined) return

@@ -640,7 +640,8 @@ runs the same actions on both hosts.
 - **A `run` per change** of source, position, speed or quality. The moment of a picture is `atMs + (time - ptsBase) * rate`.
   `atMs` is the moment of the first picture sent, a keyframe, and not the position that was asked for: the pictures
   up to that position follow with the flag `burst` (decode, do not show). Nothing of an older run leaves after the word of a new one.
-- **Answers.** A `seek` or a `scrubTo` that is overtaken gets none. A command may carry a number of the page, `cmd`: the `run`,
+- **Answers.** A `seek` or a `scrubTo` that is overtaken gets none, and neither does a `resume` or a `setRate` when a position
+  is asked for before its picture is there: one run, that of the position, plays at the new speed. A command may carry a number of the page, `cmd`: the `run`,
   `gap`, `ended` or `refused` that answers it repeats it. A `run` that nobody asked for (a better quality, a restart of the camera)
   has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A `pause` of what
   has none, and a command that begins no run (`pause`, a step forward, the speed there is already) brings none. A `pause` of what
