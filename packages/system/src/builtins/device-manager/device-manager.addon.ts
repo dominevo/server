@@ -988,6 +988,7 @@ export class DeviceManagerAddon extends BaseAddon {
         ? undefined
         : {
             list: () => allScopes.list(),
+            keys: (deviceId, addonId) => allScopes.keys(deviceId, addonId),
             clear: async (deviceId) => {
               try {
                 return await allScopes.clear(deviceId)
@@ -1301,6 +1302,12 @@ export class DeviceManagerAddon extends BaseAddon {
           ...use,
           references: [...use.references, ...(await describeOwnLinks(pctx, deviceId))],
         }
+      },
+      settingKeys: async (deviceId, addonId) => {
+        if (deletedDeviceScopes === undefined) {
+          throw new Error('the settings store is not available')
+        }
+        return await deletedDeviceScopes.keys(deviceId, addonId)
       },
     })
     this.stopFoldAutopilot = () => foldAutopilot.dispose()

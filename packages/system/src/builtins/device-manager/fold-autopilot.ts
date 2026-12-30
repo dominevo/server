@@ -10,25 +10,27 @@ import {
   errMsg,
   type RepointReferenceKey,
 } from '@dominevo/types'
+import type { BackAttempt } from './change-retry.js'
 import { resolveChild } from './container-child.js'
 import { runContainerFold, type UndoneFold, undoWithdrawnFold } from './container-fold.js'
-import { type ContainerFoldDeps, OWNER_FAILED, OWNER_NOT_READY } from './container-fold-refusals.js'
 import {
-  type BackAttempt,
-  type BackPlan,
-  type BackProgress,
-  driveBack,
-  planBack,
-} from './container-unfold.js'
+  type ContainerFoldDeps,
+  OWNER_FAILED,
+  OWNER_NOT_READY,
+  SETTINGS_HELD,
+} from './container-fold-refusals.js'
+import { type BackPlan, type BackProgress, driveBack, planBack } from './container-unfold.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { type LeftProgress, type NextForm, returnLeft } from './form-stays.js'
 
-/** Why a pass was run: a register runs a parent that has not been applied, and reloads an applied one once; a boot reloads again. `owner`: an owner became ready. `retry`: a spaced try is due. */
-export type FoldPassReason = 'register' | 'boot' | 'owner' | 'retry'
+/** Why a pass was run: a register runs a parent that has not been applied, and reloads an applied one once; a boot reloads again. `owner`: an owner became ready. `retry`: a spaced try is due. `again`: a pass that could not judge is run again, which uses up no spaced try. */
+export type FoldPassReason = 'register' | 'boot' | 'owner' | 'retry' | 'again'
 
-/** How long after a pass that could not judge, or could not give back a withdrawn fold, the next comes. */
+/** How long after a pass that could not judge anybody the next comes. */
 const BROKEN_RETRY_MS = 5 * 60_000
+/** The refusals an owner that becomes ready may end. */
+const WAITS_FOR_OWNER = [OWNER_NOT_READY, OWNER_FAILED, SETTINGS_HELD]
 /** The longest wait a timer can hold. */
 const MAX_TIMER_MS = 2 ** 31 - 1
 
@@ -105,12 +107,18 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
     clearTimeout(timers.get(deviceId))
     timers.delete(deviceId)
   }
-  const arm = (deviceId: number, at: number): void => {
+  const arm = (deviceId: number, at: number, reason: 'retry' | 'again' = 'retry'): void => {
     disarm(deviceId)
     const wait = Math.min(Math.max(at - Date.now(), 0), MAX_TIMER_MS)
-    const timer = setTimeout(() => void schedule(deviceId, 'retry'), wait)
+    const timer = setTimeout(() => void schedule(deviceId, reason), wait)
     timer.unref()
     timers.set(deviceId, timer)
+  }
+
+  /** Nobody was judged (the owners could not even be listed): the next pass must still come. */
+  const notJudged = (deviceId: number, err: unknown): never => {
+    arm(deviceId, Date.now() + BROKEN_RETRY_MS, 'again')
+    throw err
   }
 
   /** One step of the way back, with the timer of its next try. */
@@ -120,11 +128,7 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
     mayReload: boolean,
   ): Promise<BackProgress> => {
     const back = await driveBack(pctx, deps, deviceId, { attempt, mayReload }).catch(
-      (err: unknown): never => {
-        // Nobody was judged (the owners could not even be listed): the next try must still come.
-        arm(deviceId, Date.now() + BROKEN_RETRY_MS)
-        throw err
-      },
+      (err: unknown): never => notJudged(deviceId, err),
     )
     if (back.kind === 'pending' && back.retryAt !== null) arm(deviceId, back.retryAt)
     else if (back.kind !== 'not-due') disarm(deviceId)
@@ -143,7 +147,7 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
     reasons: readonly string[],
     meta: Record<string, unknown>,
   ): void => {
-    if (reasons.some((r) => r.startsWith(OWNER_NOT_READY) || r.startsWith(OWNER_FAILED)))
+    if (reasons.some((r) => WAITS_FOR_OWNER.some((prefix) => r.startsWith(prefix))))
       waitingForOwner.add(deviceId)
     else waitingForOwner.delete(deviceId)
     const signature = [...reasons].sort().join('\n')
@@ -152,18 +156,28 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
     logger.warn(line, { tags: { deviceId }, meta: { ...meta, blockedBy: reasons } })
   }
 
-  const undo = async (deviceId: number): Promise<UndoneFold> => {
-    const undone = await undoWithdrawnFold(pctx, deps, deviceId)
-    if (undone.waiting.length === 0) return undone
-    arm(deviceId, Date.now() + BROKEN_RETRY_MS)
+  const undo = async (deviceId: number, attempt: BackAttempt): Promise<UndoneFold> => {
+    const undone = await undoWithdrawnFold(pctx, deps, deviceId, attempt).catch(
+      (err: unknown): never => notJudged(deviceId, err),
+    )
+    if (undone.retryAt === null) return undone
+    arm(deviceId, undone.retryAt)
     blocked(deviceId, 'container fold: a withdrawn fold is not undone yet', undone.waiting, {})
     return undone
+  }
+
+  /** A fold withdrawn while it ran gives back at its own end: its next try needs a timer too. */
+  const armUndo = async (deviceId: number): Promise<void> => {
+    const change = (await pctx.metaStore.rows.get(deviceId))?.meta.formChange
+    const retryAt = change?.step === 'fold' ? change.undo?.retryAt : undefined
+    if (retryAt !== undefined) arm(deviceId, retryAt)
   }
 
   /** The operation the journal names comes before anything else. `false`: it is not finished yet. */
   const resume = async (deviceId: number, reason: FoldPassReason): Promise<boolean> => {
     // A register is the provider at work: it creates the child itself. The boot pass asks for it.
-    const back = await advance(deviceId, attemptOf(deviceId, reason), reason === 'boot')
+    const attempt = attemptOf(deviceId, reason)
+    const back = await advance(deviceId, attempt, reason === 'boot')
     if (back.kind === 'not-due') return false
     if (back.kind === 'pending') {
       blocked(deviceId, 'container fold: the way back is not finished yet', back.reasons, {
@@ -172,7 +186,7 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
       return false
     }
     if (back.kind === 'done') warned.delete(deviceId)
-    return (await undo(deviceId)).waiting.length === 0
+    return (await undo(deviceId, attempt)).retryAt === null
   }
 
   const judge = async (deviceId: number, reason: FoldPassReason): Promise<void> => {
@@ -213,6 +227,7 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
         result.refusals,
         { childDeviceId: result.childDeviceId, declaredType: result.declaredType },
       )
+      await armUndo(deviceId)
       return
     }
     warned.delete(deviceId)
@@ -273,12 +288,13 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
       const prior = chain.get(deviceId) ?? Promise.resolve()
       const steps: FormChangeSteps = {
         back: () => advance(deviceId, 'now', true),
-        undo: () => undo(deviceId),
+        undo: () => undo(deviceId, 'now'),
         left: () => returnLeft(pctx, deps, deviceId),
         fold: async () => {
           const report = await runContainerFold(pctx, deps, { deviceId, dryRun: false })
           reloadTried.add(deviceId)
           warned.delete(deviceId)
+          if (report.status === 'refused') await armUndo(deviceId)
           return report
         },
       }

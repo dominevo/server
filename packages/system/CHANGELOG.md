@@ -447,6 +447,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A change of form keeps trying for about a day to give back what an addon refuses, instead of giving up at once; what stays is shown and given back when the same form is picked again
 - Picking the container after a fold that stopped halfway gives back what had already moved
 - The preview of a change from one form to another describes the device after it has gone back, and says what each thing left behind may do
+- Settings made for one form of a device never apply to the next: while they cannot be given back, the next form is not taken and the device says why
+- What a change of form left on a device stays listed also when the child it belongs to is gone
+- A form that was not taken gives back what it had moved for about a day and then lists what stayed, instead of asking for ever; a waiting change of form says what it waits for
+- An addon that cannot say what names a device no longer blocks a change of form it has nothing to do with; the preview names it
 
 ## [1.2.537] - 2026-11-01
 

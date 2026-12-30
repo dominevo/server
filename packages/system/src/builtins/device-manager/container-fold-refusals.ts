@@ -49,6 +49,8 @@ export interface ContainerFoldDeps {
   readonly installedAddons: () => Promise<ReadonlySet<string>>
   /** What names a device, over every owner and device-manager's own lists. */
   readonly usedBy: (deviceId: number) => Promise<DeviceUse>
+  /** The names of the settings an integration keeps on a device. A failure throws: not known is not none. */
+  readonly settingKeys: (deviceId: number, addonId: string) => Promise<readonly string[]>
 }
 
 /** The refusal prefix for a child that owns children: removal would cascade to them. */
@@ -65,6 +67,12 @@ export const OWNER_FAILED = 'owner-failed'
 
 /** The refusal prefix for per-device settings that could not be listed: unknown is not nothing (D315). */
 export const SETTINGS_UNKNOWN = 'settings-unknown'
+
+/**
+ * The refusal prefix for a fold on a device that still holds settings made for another form: they
+ * would silently apply to this one. The readiness of the integration that returns them is the retry.
+ */
+export const SETTINGS_HELD = 'settings-held'
 
 /** Why an apply must not go ahead, from one re-point report. Empty means it may. */
 export function refusalsOf(

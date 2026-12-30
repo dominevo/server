@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A talk session belongs to the login that opened it: the hub names the login on every request and connection, and callerCredentialKeyOf reads it
 - A speaker that is taken is an error with the code intercom.speaker-busy, which isSpeakerBusy also recognises across processes and nodes
+- A re-point can name the references it moves, and the result of a change of form says what is created, moved, kept and lost
+- A re-point can be judged without what leaves the target first; the forms of a device say what earlier changes left on it and what each thing left may do
+- The preview of a device going back to a container names the addons that could not say what they keep on it
 
 ## [0.1.184] - 2026-12-30
 
@@ -40,10 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Which "Opens on" choices a rule can make is answered in one place for every editor
 
 ## [0.1.182] - 2026-12-29
-### Added
-
-- A re-point can name the references it moves, and the result of a change of form says what is created, moved, kept and lost
-- A re-point can be judged without what leaves the target first; the forms of a device say what earlier changes left on it and what each thing left may do
 
 ### Changed
 

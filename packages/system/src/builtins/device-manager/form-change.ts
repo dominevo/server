@@ -20,6 +20,7 @@ import {
   type RepointReferenceKey,
 } from '@dominevo/types'
 import { z } from 'zod'
+import type { SpacedTries } from './change-retry.js'
 
 export interface FoldChange {
   readonly step: 'fold'
@@ -27,20 +28,18 @@ export interface FoldChange {
   /** The accessory `childKey` being absorbed. */
   readonly key: string
   readonly moved: ContainerFoldRepointed
+  /** The fold was withdrawn and what it moved is being given back: the spaced tries of that. */
+  readonly undo?: SpacedTries | undefined
 }
 
-export interface BackChange {
+export interface BackChange extends SpacedTries {
   readonly step: 'back'
   readonly startedAt: number
   readonly left: ContainerFoldRecord
   /** The form asked for: an accessory `childKey` folds next, `container` ends here. */
   readonly target: string
-  /** What the confirmed preview said would stay: it holds nothing up. */
+  /** What the confirmed preview said would stay: it holds nothing up. Never a setting of the integration. */
   readonly accepted: readonly RepointReferenceKey[]
-  /** How many of the spaced tries (`BACK_RETRY_DELAYS_MS`) were spent on references that refused to move. */
-  readonly tries: number
-  /** Epoch ms of the next spaced try; absent until something refused. */
-  readonly retryAt?: number | undefined
 }
 
 /** A reference of a child that stayed on its parent, named as its owner names it for the parent. */
@@ -62,6 +61,12 @@ export type FormChange = FoldChange | BackChange
 
 const ReferenceKeySchema = z.object({ owner: z.string(), kind: z.string(), refId: z.string() })
 
+const SpacedTriesSchema = z.object({
+  tries: z.number().int().nonnegative(),
+  retryAt: z.number().optional(),
+  waitingFor: z.array(z.string()).readonly().optional(),
+})
+
 export const FormLeftSchema: z.ZodType<FormLeft> = z.object({
   key: z.string(),
   at: z.number(),
@@ -76,15 +81,14 @@ export const FormChangeSchema: z.ZodType<FormChange> = z.discriminatedUnion('ste
     startedAt: z.number(),
     key: z.string(),
     moved: ContainerFoldRepointedSchema,
+    undo: SpacedTriesSchema.optional(),
   }),
-  z.object({
+  SpacedTriesSchema.extend({
     step: z.literal('back'),
     startedAt: z.number(),
     left: ContainerFoldRecordSchema,
     target: z.string(),
     accepted: z.array(ReferenceKeySchema).readonly(),
-    tries: z.number().int().nonnegative(),
-    retryAt: z.number().optional(),
   }),
 ])
 

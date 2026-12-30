@@ -23,6 +23,7 @@ import {
 } from '@dominevo/types'
 import {
   clearDeviceSettings,
+  listDeviceSettingKeys,
   listDeviceSettingsScopes,
 } from '../../kernel/device-settings-store.js'
 import type { RemovalCleanup, RemovalStep } from './removal-cleanup.js'
@@ -172,6 +173,8 @@ export function orphanDevices(
 export interface SettingsScopeAccess {
   /** One entry per (device, addon) holding settings; throws on a failed or truncated read. */
   list(): Promise<readonly { readonly deviceId: number; readonly addonId: string }[]>
+  /** The names of the settings one addon keeps on one device; throws on a failed read. */
+  keys(deviceId: number, addonId: string): Promise<readonly string[]>
   /** Delete every addon's scope of one device; resolves to the rows deleted. */
   clear(deviceId: number): Promise<number>
 }
@@ -302,6 +305,7 @@ export function settingsScopes(
   }
   return {
     list: () => listDeviceSettingsScopes(door),
+    keys: (deviceId, addonId) => listDeviceSettingKeys(door, addonId, deviceId),
     clear: (deviceId) => clearDeviceSettings(door, deviceId),
   }
 }

@@ -19,21 +19,28 @@
  * created again, and a reference that moved is not found on the parent any more.
  */
 import {
+  CONTAINER_FORM_KEY,
   type ContainerFoldDeclaration,
   type ContainerFoldRecord,
-  CONTAINER_FORM_KEY,
+  type ContainerFoldRepointed,
   type DeviceForm,
   type DeviceFormBack,
-  type DeviceFormsDeclaration,
   type DeviceFormStay,
+  type DeviceFormsDeclaration,
   DeviceType,
   errMsg,
   type RepointReferenceKey,
   sameReference,
 } from '@dominevo/types'
+import { type BackAttempt, nextTry } from './change-retry.js'
 import { childStableIdOf, emitMetaChanged, resolveChild } from './container-child.js'
-import type { ContainerFoldDeps } from './container-fold-refusals.js'
 import {
+  type ContainerFoldDeps,
+  OWNER_FAILED,
+  REPOINT_REQUIRED,
+} from './container-fold-refusals.js'
+import {
+  isFormSetting,
   type MoveBackInput,
   type MoveBackResult,
   moveBack,
@@ -44,26 +51,6 @@ import type { ProviderContext } from './device-provider-context.js'
 import { identityChanges } from './device-repoint.js'
 import { type BackChange, type LeftReference, sameKey, withLeft } from './form-change.js'
 import { type NextForm, stayRisk } from './form-stays.js'
-
-const MINUTE = 60_000
-const HOUR = 60 * MINUTE
-
-/**
- * When a reference its owner refused is asked for again. The first ones cover an owner restarting,
- * the sum (about a day) a bridge somebody has to bring back. When they are spent it stays.
- */
-export const BACK_RETRY_DELAYS_MS: readonly number[] = [
-  MINUTE / 2,
-  MINUTE,
-  5 * MINUTE,
-  15 * MINUTE,
-  30 * MINUTE,
-  HOUR,
-  2 * HOUR,
-  4 * HOUR,
-  8 * HOUR,
-  8 * HOUR,
-]
 
 /** The refusal of a second operation while one is under way. */
 export const CHANGE_UNDER_WAY = 'a change of form is already under way on this device'
@@ -88,7 +75,7 @@ function staysOf(
   const stays: DeviceFormStay[] = immovable.map((ref) => ({
     ...ref,
     reason: 'cannot-move',
-    ...stayRisk(ref.kind, next),
+    ...stayRisk(ref, next, parent.addonId),
   }))
   for (const ref of used) {
     if (moves.some((m) => same(m, ref)) || stays.some((s) => same(s, ref))) continue
@@ -101,7 +88,7 @@ function staysOf(
       refId: ref.refId,
       label: ref.label,
       reason: stayReason(recorded !== undefined && recorded.partial !== true, record),
-      ...stayRisk(ref.kind, next),
+      ...stayRisk(ref, next, parent.addonId),
       detail: null,
     })
   }
@@ -121,7 +108,7 @@ function staysOf(
       refId: ref.refId,
       label: ref.label,
       reason: 'merged',
-      ...stayRisk(ref.kind, next),
+      ...stayRisk(ref, next, parent.addonId),
       detail: null,
     })
   }
@@ -147,6 +134,20 @@ function takenBy(
     recordedFor: fold.repointed?.childDeviceId ?? parent.id,
     settingsOf: parent.addonId,
   }
+}
+
+/**
+ * Why an owner that could not be read holds the change up; `null` when it does not: it is not one
+ * whose references a change of form moves or strands, and the fold's full record names none of its.
+ */
+function cannotRuleOut(owner: string, record: ContainerFoldRepointed | undefined): string | null {
+  if (REPOINT_REQUIRED.has(owner)) return 'it keeps things that name devices'
+  if (record === undefined || record.partial === true) {
+    return 'the fold kept no full record, so a reference of its to this device cannot be ruled out'
+  }
+  return record.references.some((ref) => ref.owner === owner)
+    ? 'the fold moved something of its to this device'
+    : null
 }
 
 /** What going back would do to an applied fold. Reads only. */
@@ -180,11 +181,13 @@ export async function planBack(
   })
   refusals.push(...moved.waiting)
   const use = await deps.usedBy(parent.id)
+  const unread: string[] = []
   for (const provider of use.providers) {
     if (provider.read !== 'failed') continue
-    refusals.push(
-      `owner-failed:${provider.addonId} could not say what names this device: ${provider.error ?? 'it failed'}`,
-    )
+    const said = `${provider.addonId} could not say what names this device: ${provider.error ?? 'it failed'}`
+    const why = cannotRuleOut(provider.addonId, record)
+    if (why === null) unread.push(said)
+    else refusals.push(`${OWNER_FAILED}:${said} (${why})`)
   }
   const moves = moved.moves
   return {
@@ -202,6 +205,7 @@ export async function planBack(
           next,
         ),
       ],
+      unread,
       recorded: record !== undefined && record.partial !== true,
       lost: [...(record?.settingsLost ?? [])],
       externalIdentityChange: [...identityChanges(moves)],
@@ -244,7 +248,8 @@ export async function commitBack(pctx: ProviderContext, input: CommitBackInput):
       left,
       target,
       accepted: input.stays
-        .filter((stay) => stay.reason === 'cannot-move')
+        // A setting of the integration is never settled by a confirmation: the next form would take it.
+        .filter((stay) => stay.reason === 'cannot-move' && !isFormSetting(stay, judged.addonId))
         .map(({ owner, kind, refId }) => ({ owner, kind, refId })),
       tries: 0,
     }
@@ -290,14 +295,6 @@ export type BackProgress =
       /** What ended up staying on the parent although it was the child's. */
       readonly stayed: readonly LeftReference[]
     }
-
-/**
- * Why the way back is advanced. `register`: a device registered while a spaced try is set; that
- * happens many times a second while an integration starts, so it asks nobody. `now`: something
- * that says the answer may have changed (an owner became ready, the hub started, the operator
- * asked); it does not use up a spaced try. `due`: a spaced try, which does.
- */
-export type BackAttempt = 'register' | 'now' | 'due'
 
 /** Ask the provider to build the container again, which creates the child its key no longer hides. */
 async function reloadParent(
@@ -348,30 +345,47 @@ async function finishBack(
 }
 
 /**
- * Note a refusal on the row, so a restart neither forgets nor repeats it. Answers when to ask again,
- * or `null` when the spaced tries are spent.
+ * Note a refusal on the row, so a restart neither forgets nor repeats it and the forms of the device
+ * say what is waited for. Answers when to ask again, or `null` when the spaced tries are spent.
  */
 async function noteRefusal(
   pctx: ProviderContext,
   deviceId: number,
   attempt: BackAttempt,
+  reasons: readonly string[],
 ): Promise<number | null> {
   return await pctx.metaStore.withMetaWriteLock(async () => {
     const change = (await pctx.metaStore.rows.get(deviceId))?.meta.formChange
     if (change?.step !== 'back') return null
-    const now = Date.now()
-    // A try out of turn leaves the next one where it was: many of them must not put it off for ever.
-    if (attempt !== 'due' && change.retryAt !== undefined && change.retryAt > now) {
-      return change.retryAt
-    }
-    const tries = change.tries + (attempt === 'due' ? 1 : 0)
-    const delay = BACK_RETRY_DELAYS_MS[tries]
-    if (delay === undefined) return null
-    const retryAt = now + delay
-    await pctx.metaStore.rows.patch(deviceId, { formChange: { ...change, tries, retryAt } })
-    return retryAt
+    const next = nextTry(Date.now(), change, attempt, reasons)
+    if (next === null) return null
+    await pctx.metaStore.rows.patch(deviceId, { formChange: { ...change, ...next } })
+    return next.retryAt
   })
 }
+
+/** Why the device cannot change form now, with what the change under way waits for; `null` when it can. */
+export async function underWay(
+  pctx: ProviderContext,
+  meta: PersistedDeviceMeta,
+): Promise<string | null> {
+  const change = meta.formChange
+  if (change?.step === 'fold' && change.undo !== undefined) {
+    return `${CHANGE_UNDER_WAY}: a form that was not taken gives back what it had moved, and waits: ${wordsList(change.undo.waitingFor)}`
+  }
+  if (change?.step !== 'back') return null
+  const key = change.left.primaryChildKey
+  if ((await resolveChild(pctx, meta, key)) === null) {
+    const label = meta.formOptions?.forms.find((form) => form.key === key)?.label ?? key
+    return `${CHANGE_UNDER_WAY}: it waits for "${meta.addonId}" to create "${label}" again`
+  }
+  if (change.waitingFor === undefined) {
+    return `${CHANGE_UNDER_WAY}: what belongs to its child is being given back`
+  }
+  return `${CHANGE_UNDER_WAY}: it waits: ${wordsList(change.waitingFor)}`
+}
+
+const wordsList = (reasons: readonly string[] | undefined): string => (reasons ?? []).join('; ')
 
 export interface DriveBackOptions {
   /** The integration may be asked to build the device again, which creates the child. */
@@ -426,8 +440,8 @@ export async function driveBack(
   })
   const refused = refusedOf(moved, change.accepted)
   if (refused.length > 0) {
-    const next = await noteRefusal(pctx, deviceId, options.attempt)
     const reasons = refused.map(wordsOf)
+    const next = await noteRefusal(pctx, deviceId, options.attempt, reasons)
     if (next !== null) {
       return {
         kind: 'pending',

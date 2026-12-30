@@ -177,6 +177,22 @@ export function createDeviceSettingsStore(
   }
 }
 
+/** The names of the settings one addon keeps on one device. THROWS when they could not be read. */
+export async function listDeviceSettingKeys(
+  door: Pick<ISettingsStoreProvider, 'query'>,
+  addonId: string,
+  deviceId: number,
+): Promise<readonly string[]> {
+  assertDeviceId(deviceId)
+  const rows = await loadPrefixed(
+    door,
+    DEVICE_SETTINGS_COLLECTION,
+    scopeOf(addonId, deviceId),
+    () => null,
+  )
+  return Object.keys(rows)
+}
+
 /** The `Record` form of a read: `{}` for a store that answered with no row, a THROW for one that did not. */
 export async function readDeviceOrThrow(
   store: Pick<DeviceSettingsStore, 'read'>,

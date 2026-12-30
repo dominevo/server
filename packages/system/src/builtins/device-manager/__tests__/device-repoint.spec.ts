@@ -395,6 +395,7 @@ describe('settingsLost', () => {
         { deviceId: 5, addonId: 'lock-guest-access' },
         { deviceId: 6, addonId: 'unrelated' },
       ],
+      keys: async () => [],
       clear: async () => 0,
     }
     expect(await lostSettings(access, 5)).toEqual(['export-hap', 'lock-guest-access'])

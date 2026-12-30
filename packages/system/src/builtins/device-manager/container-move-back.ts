@@ -9,6 +9,7 @@ import {
   type DeviceRepointedReference,
   type DeviceRepointInput,
   type DeviceUse,
+  errMsg,
   type RepointReferenceKey,
   refIdFor,
 } from '@dominevo/types'
@@ -19,7 +20,7 @@ import {
   REPOINT_REQUIRED,
 } from './container-fold-refusals.js'
 import { DEVICE_MANAGER_REPOINT_OWNER } from './device-repoint.js'
-import type { LeftReference } from './form-change.js'
+import { type LeftReference, sameKey } from './form-change.js'
 
 export interface MoveBackInput {
   readonly parentId: number
@@ -65,11 +66,37 @@ const NOTHING: MoveBackResult = {
 const TOO_OLD = 'its owner cannot move back a single reference: update that addon'
 const UNINSTALLED = 'the addon that holds it is not installed any more'
 
-/** Stands for the settings an integration keeps on the device, when it could not be asked for them. */
-const ALL_SETTINGS = '*settings'
+/** Stands for the settings an integration keeps on the device, when not even their names could be read. */
+export const ALL_SETTINGS = '*settings'
+
+type AskedReference = RepointReferenceKey & { readonly label: string }
+
+/** One setting the device's own integration keeps on it, or all of them. */
+export function isFormSetting(ref: RepointReferenceKey, integration: string): boolean {
+  return ref.owner === integration && ref.kind === 'device-link'
+}
+
+/** The settings the parent holds, by name. When the names cannot be read they are one unnamed thing, not nothing. */
+async function heldSettings(
+  deps: ContainerFoldDeps,
+  parentId: number,
+  owner: string,
+): Promise<readonly AskedReference[]> {
+  const base = { owner, kind: 'device-link' }
+  try {
+    const keys = await deps.settingKeys(parentId, owner)
+    return keys.map((key) => ({ ...base, refId: key, label: `Setting ${key}` }))
+  } catch (err: unknown) {
+    const label = `The settings made for this form (their names could not be read: ${errMsg(err)})`
+    return [{ ...base, refId: ALL_SETTINGS, label }]
+  }
+}
 
 /** The references a call is about, as their owners name them for the parent. */
-function askedOf(input: MoveBackInput): readonly (RepointReferenceKey & { label: string })[] {
+async function askedOf(
+  deps: ContainerFoldDeps,
+  input: MoveBackInput,
+): Promise<readonly AskedReference[]> {
   const refs = input.refs
     .filter((ref) => ref.refId !== ALL_SETTINGS)
     .map(({ owner, kind, refId, label }) => ({
@@ -81,10 +108,9 @@ function askedOf(input: MoveBackInput): readonly (RepointReferenceKey & { label:
   const owner = input.settingsOf
   // Only an integration known to keep such settings owes an answer about them.
   if (owner === null || !REPOINT_REQUIRED.has(owner)) return refs
-  return [
-    ...refs,
-    { owner, kind: 'device-link', refId: ALL_SETTINGS, label: 'The settings made for this form' },
-  ]
+  // Read before anything moves: this is what a refusal leaves on the parent, whatever was recorded.
+  const held = await heldSettings(deps, input.parentId, owner)
+  return [...refs.filter((ref) => !held.some((setting) => sameKey(setting, ref))), ...held]
 }
 
 export async function moveBack(
@@ -93,7 +119,7 @@ export async function moveBack(
 ): Promise<MoveBackResult> {
   const settingsOf =
     input.settingsOf ?? input.refs.find((ref) => ref.refId === ALL_SETTINGS)?.owner ?? null
-  const asked = askedOf({ ...input, settingsOf })
+  const asked = await askedOf(deps, { ...input, settingsOf })
   if (asked.length === 0 && settingsOf === null) return NOTHING
   const installed = await deps.installedAddons()
   const report = await deps.repoint({

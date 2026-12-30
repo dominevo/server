@@ -5,7 +5,16 @@
  */
 import { DeviceType, EventCategory, type SetDeviceFormResult } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { applyForm, folded, FORMS, type FoldWorld, foldWorld, need, rowOf } from './fold-world.js'
+import {
+  ADDON,
+  applyForm,
+  FORMS,
+  type FoldWorld,
+  folded,
+  foldWorld,
+  need,
+  rowOf,
+} from './fold-world.js'
 import { readDeviceRow } from './settings-store-api.js'
 
 const HOUR = 3_600_000
@@ -20,7 +29,7 @@ async function registerAgain(w: FoldWorld, times: number): Promise<void> {
   const child = need(await w.childId('ep1'))
   for (let i = 0; i < times; i += 1) {
     await w.h.provider.registerDevice({
-      addonId: 'provider-matter',
+      addonId: ADDON,
       stableId: 'node-1-ep1',
       id: child,
       type: DeviceType.Lock,
@@ -217,7 +226,7 @@ describe('the container picked after a fold that moved half of it', () => {
       if (gate !== undefined && call.only === undefined) gate.stuck = !call.dryRun
     }
     await w.h.provider.registerDevice({
-      addonId: 'provider-matter',
+      addonId: ADDON,
       stableId: 'node-1',
       id: w.parent,
       type: DeviceType.Container,
@@ -342,7 +351,7 @@ describe('what the answer says', () => {
     const { w } = await folded()
     const ask = { deviceId: w.parent, key: 'container', dryRun: false }
     const old = await w.h.provider.setDeviceForm(ask)
-    expect(old.refusals).toEqual([expect.stringMatching(/"provider-matter".*update it/)])
+    expect(old.refusals).toEqual([expect.stringMatching(/"matter-broker".*update it/)])
     const none = await w.h.provider.setDeviceForm({ ...ask, stamp: null })
     expect(none.refusals).toEqual(['a preview of this change has to be confirmed first'])
   })

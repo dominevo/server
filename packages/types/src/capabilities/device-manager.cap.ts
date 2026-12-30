@@ -825,6 +825,8 @@ export const DeviceFormBackSchema = z.object({
   }),
   moves: z.array(DeviceRepointedReferenceSchema).readonly(),
   stays: z.array(DeviceFormStaySchema).readonly(),
+  /** The owners that could not say what names the device and hold nothing up: what they keep is not in `stays`, and does not move. */
+  unread: z.array(z.string()).readonly(),
   /** `false`: the fold kept no full record of what it moved, so a reference may stay although it was the child's. */
   recorded: z.boolean(),
   /** The addons whose settings of the child were dropped when it was folded: they do not come back. The settings its own integration keeps are in `moves`. */

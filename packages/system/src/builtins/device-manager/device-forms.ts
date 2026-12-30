@@ -23,7 +23,7 @@ import {
   type SetDeviceFormResult,
   withContainerForm,
 } from '@dominevo/types'
-import { CHANGE_UNDER_WAY, commitBack } from './container-unfold.js'
+import { CHANGE_UNDER_WAY, commitBack, underWay } from './container-unfold.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import type { FoldAutopilot, FormChangeSteps } from './fold-autopilot.js'
@@ -163,7 +163,7 @@ export async function getDeviceForms(
   if (row === null) return null
   const options = formOptionsOf(row.meta)
   if (options === undefined) return null
-  const underWay = row.meta.formChange?.step === 'back'
+  const reason = await underWay(pctx, row.meta)
   const forms = withContainerForm(options.forms)
   const current =
     row.meta.fold?.appliedAt === undefined ? CONTAINER_FORM_KEY : row.meta.fold.primaryChildKey
@@ -173,8 +173,8 @@ export async function getDeviceForms(
     automatic: options.automatic,
     current,
     choice: row.meta.formChoice ?? null,
-    changeable: !underWay,
-    reason: underWay ? CHANGE_UNDER_WAY : null,
+    changeable: reason === null,
+    reason,
     left: leftStays(row.meta, inForce ?? null),
   }
 }
@@ -318,7 +318,9 @@ async function planChange(
   if (options === undefined) {
     return { ok: false, choice, reason: 'its provider lists no forms for this device' }
   }
-  if (meta.formChange?.step === 'back') return { ok: false, choice, reason: CHANGE_UNDER_WAY }
+  if (meta.formChange?.step === 'back') {
+    return { ok: false, choice, reason: (await underWay(pctx, meta)) ?? CHANGE_UNDER_WAY }
+  }
   const forms = withContainerForm(options.forms)
   const form = forms.find((candidate) => candidate.key === key)
   if (form === undefined) {
@@ -406,9 +408,9 @@ async function tryLeftAgain(
   plan: FormPlan,
   key: string,
 ): Promise<SetDeviceFormResult> {
-  const { moved, stayed } = await autopilot.exclusive(plan.meta.id, (steps) => steps.left())
+  const { moves, stayed } = await autopilot.exclusive(plan.meta.id, (steps) => steps.left())
   const words = stayedWords(stayed)
-  if (moved === 0 && words.length > 0) return refused(plan.meta.formChoice ?? null, words)
+  if (moves.length === 0 && words.length > 0) return refused(plan.meta.formChoice ?? null, words)
   const choice = plan.meta.formChoice ?? key
   return { status: 'applied', choice, refusals: words, report: null, back: null, stamp: null }
 }

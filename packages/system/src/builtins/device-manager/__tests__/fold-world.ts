@@ -21,18 +21,19 @@ import {
   leavesTarget,
   repointSelector,
   returnSelectedSettings,
-  selectionEcho,
   type SetDeviceFormResult,
   type SettingsStoreClient,
+  selectionEcho,
 } from '@dominevo/types'
 import { expect, vi } from 'vitest'
+import { createDeviceSettingsStore } from '../../../kernel/device-settings-store.js'
 import {
   type FakeHook,
   fakeHook,
   type Harness,
   makeSettings,
-  type Unreadable,
   setup,
+  type Unreadable,
 } from './device-manager-harness.js'
 import {
   type FakeSettingsStore,
@@ -40,7 +41,8 @@ import {
   readDeviceRow,
 } from './settings-store-api.js'
 
-export const ADDON = 'provider-matter'
+/** An integration known to keep per-device settings: it owes an answer about them. */
+export const ADDON = 'matter-broker'
 export const NODE = 'node-1'
 const OWNER = 'core-blocks'
 
@@ -76,8 +78,12 @@ const silent: IScopedLogger = {
   withTags: () => silent,
 }
 
-/** The settings store with every write behind the gate. */
-function gated(store: FakeSettingsStore, gate: Gate): FakeSettingsStore {
+/** The settings store with every write behind the gate. `stored` runs before a read of the per-device settings. */
+function gated(
+  store: FakeSettingsStore,
+  gate: Gate,
+  stored: () => Promise<void>,
+): FakeSettingsStore {
   const api = store.api
   const behind =
     <I, O>(call: (input: I) => Promise<O>) =>
@@ -87,6 +93,13 @@ function gated(store: FakeSettingsStore, gate: Gate): FakeSettingsStore {
     }
   const gatedApi: SettingsStoreClient = {
     ...api,
+    query: {
+      ...api.query,
+      query: async (input) => {
+        if (input.collection === 'addon-device-settings') await stored()
+        return await api.query.query(input)
+      },
+    },
     set: { ...api.set, mutate: behind(api.set.mutate) },
     updateWhere: { ...api.updateWhere, mutate: behind(api.updateWhere.mutate) },
     delete: { ...api.delete, mutate: behind(api.delete.mutate) },
@@ -102,6 +115,12 @@ export interface FoldWorld {
   readonly hook: FakeHook
   /** The per-device settings the integration keeps, by device id. */
   readonly deviceSettings: Map<number, Record<string, unknown>>
+  /** The settings half of the integration. */
+  readonly settingsHook: FakeHook
+  /** `false`: the hub cannot read the names of those settings. */
+  readonly settingsReadable: { current: boolean }
+  /** `true`: the hub cannot list the owners, so a pass judges nobody. */
+  readonly hookListFails: { current: boolean }
   /** The owners installed on the hub: one taken out is uninstalled. */
   readonly hooks: FakeHook[]
   /** `false`: the integration does not create children (it cannot reach the device). */
@@ -196,6 +215,17 @@ export async function foldWorld(
     const next = Object.entries({ ...deviceSettings.get(id), ...patch })
     deviceSettings.set(id, Object.fromEntries(next.filter(([, value]) => value !== undefined)))
   }
+  /** What the hub reads of those settings, over the real store. */
+  const settingsReadable = { current: true }
+  const hookListFails = { current: false }
+  const storeSettings = async (): Promise<void> => {
+    if (!settingsReadable.current) throw new Error('store unreachable')
+    const own = createDeviceSettingsStore(store.backend, ADDON)
+    for (const [id, values] of deviceSettings) {
+      await own.clear(id)
+      await own.merge(id, values)
+    }
+  }
   const settingsHook = fakeHook(ADDON)
   settingsHook.answerRepoint = async (input) => {
     if (input.only !== undefined) {
@@ -282,9 +312,14 @@ export async function foldWorld(
     })
     const h: Harness = await setup({
       hooks,
+      hookListFails,
       reloadableProviders: [ADDON],
       onReload: async () => await build(await hub, gate, () => {}),
-      persisted: { settings, settingsStore: gated(store, gate), addonStoreUnreadable },
+      persisted: {
+        settings,
+        settingsStore: gated(store, gate, storeSettings),
+        addonStoreUnreadable,
+      },
     })
     ready(h)
     if (integration.restores) {
@@ -314,6 +349,9 @@ export async function foldWorld(
     automations,
     hook,
     hooks,
+    settingsHook,
+    settingsReadable,
+    hookListFails,
     deviceSettings,
     integration,
     killAfter(n) {

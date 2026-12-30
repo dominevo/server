@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue says that a camera's talk session belongs to one talker at a time
+- The method catalogue describes the way back of a device to a container, with what moves, what stays and what could not be read
 
 ## [0.1.117] - 2026-12-29
 

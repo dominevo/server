@@ -6,11 +6,13 @@ import {
   CONTAINER_FORM_KEY,
   type DeviceForm,
   type DeviceFormStay,
+  type DeviceRepointedReference,
+  type RepointReferenceKey,
   sameReference,
 } from '@dominevo/types'
 import { resolveChild } from './container-child.js'
-import type { ContainerFoldDeps } from './container-fold-refusals.js'
-import { moveBack } from './container-move-back.js'
+import { type ContainerFoldDeps, SETTINGS_HELD } from './container-fold-refusals.js'
+import { ALL_SETTINGS, isFormSetting, moveBack } from './container-move-back.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { type FormLeft, type LeftReference, sameKey } from './form-change.js'
@@ -28,9 +30,29 @@ const ACTING_KINDS: ReadonlySet<string> = new Set([
   'notification-rule',
 ])
 
-/** What a thing that keeps naming the device may do once the device is `next`. */
-export function stayRisk(kind: string, next: NextForm): Pick<DeviceFormStay, 'risk' | 'warning'> {
-  if (!ACTING_KINDS.has(kind)) return { risk: null, warning: null }
+/**
+ * What a thing that keeps naming the device may do once the device is `next`. A setting of its own
+ * integration names nothing: it would silently apply to the next control, so it holds that form up.
+ */
+export function stayRisk(
+  ref: RepointReferenceKey,
+  next: NextForm,
+  integration: string,
+): Pick<DeviceFormStay, 'risk' | 'warning'> {
+  if (isFormSetting(ref, integration)) {
+    if (next === null) {
+      return {
+        risk: 'may-stop',
+        warning:
+          'it was set for the form the device leaves: until it is given back the child works without it, and the device takes no other form',
+      }
+    }
+    return {
+      risk: 'other-control',
+      warning: `it was set for the form the device leaves and would apply to "${next.label}": that form is not taken until it is given back`,
+    }
+  }
+  if (!ACTING_KINDS.has(ref.kind)) return { risk: null, warning: null }
   if (next === null) {
     return {
       risk: 'may-stop',
@@ -49,16 +71,64 @@ export function leftStays(meta: PersistedDeviceMeta, next: NextForm): readonly D
     entry.references.map((ref) => ({
       ...ref,
       reason: 'cannot-move' as const,
-      ...stayRisk(ref.kind, next),
+      ...stayRisk(ref, next, meta.addonId),
     })),
   )
 }
 
 const IN_USE = 'the form the device has now took the same thing: change the form first'
+/** Why a reference cannot go to a child that does not exist (any more). */
+export const CHILD_GONE = 'its child is gone'
 
 export interface LeftProgress {
-  readonly moved: number
+  readonly moves: readonly DeviceRepointedReference[]
   readonly stayed: readonly LeftReference[]
+}
+
+export interface ReturnLeftOptions {
+  /** Judge it and change nothing. */
+  readonly dryRun?: boolean
+  /** Which of what is left is tried; the rest is neither asked for nor reported. */
+  readonly selects?: (key: string, ref: LeftReference) => boolean
+}
+
+/** Try to give one child what is its own; what stays is answered with the reason of this try. */
+async function giveBack(
+  pctx: ProviderContext,
+  deps: ContainerFoldDeps,
+  meta: PersistedDeviceMeta,
+  entry: FormLeft,
+  dryRun: boolean,
+): Promise<LeftProgress> {
+  const child = await resolveChild(pctx, meta, entry.key)
+  if (child === null) {
+    pctx.host.ctx.logger.warn(
+      'container fold: the child of what an earlier change left is gone, it stays on the device',
+      {
+        tags: { deviceId: meta.id },
+        meta: { childKey: entry.key, left: entry.references.length },
+      },
+    )
+    return { moves: [], stayed: entry.references.map((ref) => ({ ...ref, detail: CHILD_GONE })) }
+  }
+  const inUse = entry.references.filter((ref) => usedByFold(meta, ref))
+  const result = await moveBack(deps, {
+    parentId: meta.id,
+    childId: child.id,
+    refs: entry.references.filter((ref) => !inUse.includes(ref)),
+    recordedFor: meta.id,
+    settingsOf: null,
+    dryRun,
+  })
+  return {
+    moves: result.moves,
+    stayed: [
+      ...result.immovable,
+      ...result.ownerless,
+      ...result.unanswered,
+      ...inUse.map((ref) => ({ ...ref, detail: IN_USE })),
+    ],
+  }
 }
 
 /** Try again to give each child what is its own. Runs alone on the device. */
@@ -66,54 +136,81 @@ export async function returnLeft(
   pctx: ProviderContext,
   deps: ContainerFoldDeps,
   deviceId: number,
+  options: ReturnLeftOptions = {},
 ): Promise<LeftProgress> {
+  const { dryRun = false, selects = () => true } = options
   const row = await pctx.metaStore.rows.get(deviceId)
+  const left = row?.meta.formLeft ?? []
   if (row === null || row.meta.formChange !== undefined) {
-    return { moved: 0, stayed: (row?.meta.formLeft ?? []).flatMap((entry) => entry.references) }
+    const stayed = left.flatMap((entry) => entry.references.filter((r) => selects(entry.key, r)))
+    return { moves: [], stayed }
   }
-  let moved = 0
+  const moves: DeviceRepointedReference[] = []
+  const stayed: LeftReference[] = []
   const remaining: FormLeft[] = []
-  for (const entry of row.meta.formLeft ?? []) {
-    const child = await resolveChild(pctx, row.meta, entry.key)
-    if (child === null) {
-      pctx.host.ctx.logger.warn(
-        'container fold: the child of what an earlier change left is gone, it stays for good',
-        { tags: { deviceId }, meta: { childKey: entry.key, left: entry.references.length } },
-      )
-      continue
-    }
-    const inUse = entry.references.filter((ref) => usedByFold(row.meta, deviceId, ref))
-    const result = await moveBack(deps, {
-      parentId: deviceId,
-      childId: child.id,
-      refs: entry.references.filter((ref) => !inUse.includes(ref)),
-      recordedFor: deviceId,
-      settingsOf: null,
-      dryRun: false,
-    })
-    moved += result.moves.length
-    const references = [
-      ...result.immovable,
-      ...result.ownerless,
-      ...result.unanswered,
-      ...inUse.map((ref) => ({ ...ref, detail: IN_USE })),
-    ]
+  for (const entry of left) {
+    const tried = entry.references.filter((ref) => selects(entry.key, ref))
+    const untried = entry.references.filter((ref) => !tried.includes(ref))
+    const result: LeftProgress =
+      tried.length === 0
+        ? { moves: [], stayed: [] }
+        : await giveBack(pctx, deps, row.meta, { ...entry, references: tried }, dryRun)
+    moves.push(...result.moves)
+    stayed.push(...result.stayed)
+    const references = [...untried, ...result.stayed]
     if (references.length > 0) remaining.push({ ...entry, references })
   }
+  if (dryRun) return { moves, stayed }
   await pctx.metaStore.withMetaWriteLock(async () => {
     await pctx.metaStore.rows.patch(deviceId, { formLeft: remaining })
   })
   pctx.host.ctx.logger.info('container fold: tried again what earlier changes had left', {
     tags: { deviceId },
-    meta: { moved, stayed: remaining.reduce((n, entry) => n + entry.references.length, 0) },
+    meta: { moved: moves.length, stayed: stayed.length },
   })
-  return { moved, stayed: remaining.flatMap((entry) => entry.references) }
+  return { moves, stayed }
+}
+
+export interface OtherFormSettings {
+  /** Why the fold must not start; empty when nothing of another form is in its way. */
+  readonly refusals: readonly string[]
+  /** What leaves the device before the fold (a dry run). */
+  readonly leaving: readonly RepointReferenceKey[]
+}
+
+/**
+ * The settings another form left on the device, given back before the child `key` is folded. While
+ * one of them stays the fold must not start: it would apply to a control it was not made for.
+ */
+export async function returnOtherSettings(
+  pctx: ProviderContext,
+  deps: ContainerFoldDeps,
+  meta: PersistedDeviceMeta,
+  key: string,
+  dryRun: boolean,
+): Promise<OtherFormSettings> {
+  const selects = (entryKey: string, ref: LeftReference): boolean =>
+    entryKey !== key && isFormSetting(ref, meta.addonId)
+  const held = (meta.formLeft ?? []).some((entry) =>
+    entry.references.some((ref) => selects(entry.key, ref)),
+  )
+  if (!held) return { refusals: [], leaving: [] }
+  const { moves, stayed } = await returnLeft(pctx, deps, meta.id, { dryRun, selects })
+  return {
+    refusals: stayed.map(
+      (ref) =>
+        `${SETTINGS_HELD}: ${ref.label} was made for another form of this device and is not given back yet: ${ref.detail}`,
+    ),
+    leaving: moves,
+  }
 }
 
 /** The fold in force took a thing of the same name: moving it would take it from this form. */
-function usedByFold(meta: PersistedDeviceMeta, deviceId: number, ref: LeftReference): boolean {
-  const fold = meta.fold
+function usedByFold(meta: PersistedDeviceMeta, ref: LeftReference): boolean {
+  const { fold, id: deviceId } = meta
   if (fold?.appliedAt === undefined || fold.primaryChildKey === CONTAINER_FORM_KEY) return false
+  // Settings nobody could name cannot be told from the ones of the form in force.
+  if (ref.refId === ALL_SETTINGS) return true
   return (fold.repointed?.references ?? []).some(
     (taken) =>
       sameKey(taken, ref) ||
