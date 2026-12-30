@@ -50,3 +50,10 @@ export const UNUSED_SOURCE_RELEASE_MS = 10_000
 
 /** How long an `open` waits for a source to say its codec. Unknown by then, it is served as it is. */
 export const SOURCE_CODEC_MAX_MS = 2_500
+
+/**
+ * How long an `open` without pictures waits for a source to say whether it has sound: there is no
+ * picture whose start would have dialled it first. Not known by then, the stream is opened as one that
+ * has, and `audio` says the rest.
+ */
+export const SOUND_SOURCE_MAX_MS = 5_000

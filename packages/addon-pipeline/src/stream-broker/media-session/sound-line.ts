@@ -6,8 +6,8 @@ import {
   MEDIA_KIND_MAX_BYTES,
 } from '@dominevo/types'
 import type { SilenceReason } from '../camera-sound/sound-frame.js'
-import { SOUND_UNCONFIRMED_MAX_MS } from './limits.js'
 import { LeftOutCount } from './left-out.js'
+import { SOUND_UNCONFIRMED_MAX_MS } from './limits.js'
 import type { SessionLog } from './line-budget.js'
 import type { LinkMeter } from './link-meter.js'
 import type { NextNumber, OutgoingSound } from './scheduler.js'
@@ -124,7 +124,7 @@ export class SoundLine {
 
   /** @returns `false`: it is left out, and `left` is not called. */
   send(frame: LineFrame, { place, isLive, left }: SoundLeaving): boolean {
-    if (isLive && this.isLineStuck()) {
+    if (isLive && this.isStuck) {
       this.shed += 1
       return false
     }
@@ -163,7 +163,13 @@ export class SoundLine {
     return { sound: { sent, shed, unusable, silence, leftOut: leftOut.facts } }
   }
 
-  private isLineStuck(): boolean {
+  /** Frames that were given up before they came to the line. */
+  gaveUp(frames: number): void {
+    this.shed += frames
+  }
+
+  /** So much is on its way, and not known to have arrived, that a live frame is not added to it. */
+  get isStuck(): boolean {
     this.onItsWay = this.onItsWay.filter(({ position }) => !this.context.meter.hasArrived(position))
     const ms = this.onItsWay.reduce((sum, { durationMs }) => sum + durationMs, 0)
     return ms > SOUND_UNCONFIRMED_MAX_MS

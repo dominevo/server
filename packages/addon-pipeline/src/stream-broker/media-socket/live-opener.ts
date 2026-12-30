@@ -18,6 +18,7 @@ import type {
   OpenRefusal,
   QualitySteps,
   ServedPicture,
+  SoundOnlyOpening,
 } from '../media-session/index.js'
 import type { JpegAdmission } from '../stream-broker/egress-transcode-manager.js'
 import type { RunningConversion } from '../stream-broker/view-conversions.js'
@@ -27,7 +28,7 @@ import { chooseCodec, refusedByDevice } from './codec-table.js'
 import { convertedPictures, type ViewRequests, viewRequestsOf } from './converted-pictures.js'
 import { createSourceHolder, type HeldSource } from './held-source.js'
 import type { MediaLiveSources } from './live-sources.js'
-import { openSound } from './opening-sound.js'
+import { openSound, openSoundAlone } from './opening-sound.js'
 import {
   autoRequestsOf,
   createQualitySteps,
@@ -67,12 +68,17 @@ type LowerStream =
   | { readonly kind: 'ask'; readonly codec: string }
   | { readonly kind: 'none' }
 
-const refused = (refusal: OpenRefusal): LiveOpening => ({ ok: false, refusal })
+const refused = (refusal: OpenRefusal): Extract<LiveOpening, { ok: false }> => ({
+  ok: false,
+  refusal,
+})
 const NO_SOURCE = refused({ reason: 'source-unavailable', fallback: true })
 const unasked = (codec: string): LiveOpening =>
   refused({ reason: 'codec-unasked', fallback: false, codec })
 
-function refusalOf(admission: Extract<JpegAdmission, { admit: false }>): LiveOpening {
+function refusalOf(
+  admission: Extract<JpegAdmission, { admit: false }>,
+): Extract<LiveOpening, { ok: false }> {
   const reason = admission.reason === 'no-source' ? 'source-unavailable' : admission.reason
   // The other transport asks the same camera the same thing, and gets the same answer.
   const asleep = reason === 'battery-asleep' ? { wakeable: true } : {}
@@ -81,6 +87,17 @@ function refusalOf(admission: Extract<JpegAdmission, { admit: false }>): LiveOpe
 
 const profilesOf = (slots: readonly ProfileSlot[]): readonly CamProfile[] =>
   slots.filter((slot) => slot.sourceCamStreamId !== null).map((slot) => slot.profile)
+
+/** The stream of a camera that is served first, then the others, each once. */
+function streamsFrom(
+  slots: readonly ProfileSlot[],
+  isFirst: (slot: ProfileSlot) => boolean,
+): readonly [string, ...string[]] | null {
+  const [first, ...others] = [...slots.filter(isFirst), ...slots.filter((s) => !isFirst(s))]
+    .flatMap(({ sourceCamStreamId: id }) => (id === null ? [] : [id]))
+    .filter((id, at, all) => all.indexOf(id) === at)
+  return first === undefined ? null : [first, ...others]
+}
 
 /** The streams of a camera under this one, the best first. */
 function lowerSlots({ slots, slot }: Asked): readonly ResolvedTierSlot[] {
@@ -351,12 +368,9 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
   ): Promise<LiveOpening> => {
     if (!opening.ok) return opening
     const { served } = opening.opened
-    const isServed = ({ profile }: ProfileSlot): boolean => profile === served
-    const [first, ...others] = [...slots.filter(isServed), ...slots.filter((s) => !isServed(s))]
-      .flatMap(({ sourceCamStreamId: id }) => (id === null ? [] : [id]))
-      .filter((id, at, all) => all.indexOf(id) === at)
-    if (first === undefined) return opening
-    const asked = { deviceId, camStreamIds: [first, ...others], wanted } as const
+    const camStreamIds = streamsFrom(slots, ({ profile }) => profile === served)
+    if (camStreamIds === null) return opening
+    const asked = { deviceId, camStreamIds, wanted }
     const { audio, sound } = await openSound(sources.sounds, asked, logger, signal)
     const release = (): void => {
       sound.release()
@@ -384,5 +398,48 @@ export function createLiveOpener(deps: LiveOpenerDeps): LiveOpener {
     const auto = stepsOf(request, ladder, opening.opened)
     return withSound(request, slots, { ...opening, auto }, signal)
   }
-  return { open }
+  /**
+   * The same camera without pictures (D1335): it is admitted as a view is, and only its sound is
+   * asked for. `auto` takes the smallest stream; there is no quality to step between.
+   */
+  const openSoundOnly = async (
+    request: LiveOpenRequest,
+    onWait: (wait: OpeningWait) => void,
+    signal: AbortSignal,
+  ): Promise<SoundOnlyOpening> => {
+    const { camera: deviceId, profile, audio: wanted } = request
+    const noSource = refused({ reason: 'source-unavailable', fallback: true })
+    const slots = await sources.slots(deviceId)
+    if (signal.aborted) return noSource
+    const ladder = profile === 'auto' ? qualityLadder(slots, deviceId) : null
+    const slot =
+      profile === 'auto' ? ladder && lowestOf(ladder) : resolveTierSlot(slots, deviceId, profile)
+    if (slot === null) return noSource
+    const { camStreamId } = slot
+    const liveIntent = request.start.intent === 'play'
+    const onWaking = (): void => onWait('waking')
+    const admission = await sources.admit({ deviceId, camStreamId, liveIntent, onWaking })
+    if (signal.aborted) return noSource
+    if (!admission.admit) return refusalOf(admission)
+    const letGo = (): void => holder.letGoLater(deviceId, camStreamId)
+    const broker = await sources.broker(deviceId, camStreamId)
+    const camStreamIds = streamsFrom(slots, ({ sourceCamStreamId }) => {
+      return sourceCamStreamId === camStreamId
+    })
+    if (broker === null || camStreamIds === null || signal.aborted) {
+      letGo()
+      return noSource
+    }
+    const asked = { deviceId, camStreamIds, wanted }
+    const { audio, sound } = await openSoundAlone(sources.sounds, asked, letGo, logger, signal)
+    const opened = {
+      profiles: [...profilesOf(slots)],
+      served: null,
+      codecPath: 'as-is' as const,
+      reduced: null,
+      ...{ audio, talk: false, recorded: false },
+    }
+    return { ok: true, opened, sound, release: () => sound.release() }
+  }
+  return { open, openSoundOnly }
 }

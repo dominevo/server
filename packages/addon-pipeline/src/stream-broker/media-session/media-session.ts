@@ -39,6 +39,7 @@ import type {
   OpenRequest,
   QualitySteps,
   ServedPicture,
+  SoundOnlyOpening,
 } from './live-source.js'
 import { type LivePicture, LiveStream } from './live-stream.js'
 import { type MediaStream, numbered, type StreamCommand, type StreamEnd } from './media-stream.js'
@@ -47,6 +48,7 @@ import type { RecordedViewer } from './recorded-source.js'
 import { MediaScheduler } from './scheduler.js'
 import { type SessionClock, systemClock } from './session-clock.js'
 import { SoundLine } from './sound-line.js'
+import { SoundStream } from './sound-stream.js'
 import { reachKindOfStart, reachOfCommand, type StreamGate } from './stream-gate.js'
 import { StreamLine } from './stream-line.js'
 import { isTalkCommand, StreamTalks, type TalkDesk, type TalkEndCause } from './stream-talks.js'
@@ -282,6 +284,14 @@ export class MediaSession {
     }
     const entry = this.deps.gate.enter(request)
     if (!entry.ok) return this.refuse(request, entry.refusal, entry.detail)
+    if (request.pictures === false) {
+      // Only a live camera is heard without its pictures.
+      if (!isLive(request) || this.deps.live.openSoundOnly === undefined) {
+        entry.leave()
+        const refusal = { reason: 'command-unsupported', fallback: false } as const
+        return this.refuse(request, refusal, `no pictures, start in a ${request.start.kind}`)
+      }
+    }
     const viewer = this.viewerOf(request)
     if (viewer !== undefined) return void this.openStored(request, viewer, () => entry.leave())
     if (!isLive(request)) {
@@ -409,9 +419,12 @@ export class MediaSession {
       this.waitForOpener(request, OPENING_WAIT_MAX_MS)
       this.say({ t: 'state', stream, state: wait })
     }
-    let opening: LiveOpening
+    let opening: LiveOpening | SoundOnlyOpening
     try {
-      const opens = this.deps.live.open(request, onWait, signal)
+      const opens =
+        request.pictures === false && this.deps.live.openSoundOnly !== undefined
+          ? this.deps.live.openSoundOnly(request, onWait, signal)
+          : this.deps.live.open(request, onWait, signal)
       opening = (await Promise.all([opens, this.talks.look(request)]))[0]
     } catch (err) {
       const refusal = { reason: 'source-unavailable', fallback: true } as const
@@ -435,6 +448,7 @@ export class MediaSession {
       this.forget(stream)
       return this.refuse(request, opening.refusal, 'refused by the opener')
     }
+    if (!('attach' in opening)) return this.startSoundOnly(request, open, opening)
     const { auto: steps } = opening
     const starts = steps === undefined ? {} : { auto: { step: steps.start, why: 'start' } as const }
     const recorded = this.hasRecordings(request.camera)
@@ -447,6 +461,29 @@ export class MediaSession {
         : this.timelineStream(request).startLive(request, opening)
     this.streams.set(stream, { ...open, media: part.media, cancelDeadline: () => {} })
     part.begin()
+  }
+
+  /** A stream without pictures, once its sound was found. */
+  private startSoundOnly(
+    { stream, camera: deviceId, audio }: LiveOpenRequest,
+    open: OpenStream,
+    { opened, sound, release }: Extract<SoundOnlyOpening, { ok: true }>,
+  ): void {
+    this.say({ t: 'opened', stream, ...opened })
+    // The carrier may break at any message, and then everything is closed by now.
+    if (!this.streams.has(stream)) return release()
+    const lane = this.scheduler.openLane()
+    const say = (message: HubMessage): void => this.say(message)
+    const { meter, clock, log: logger } = this
+    const media = new SoundStream({
+      ...{ stream, sound, lane, clock, say },
+      run: new StreamLine(stream).nextRun(),
+      line: new SoundLine({ stream, deviceId, lane, meter, logger, say }, audio),
+      fail: (detail) => this.streamFailed(stream, { reason: 'failed', fallback: false, detail }),
+    })
+    this.streams.set(stream, { ...open, media, cancelDeadline: () => {} })
+    logger.info('media stream without pictures', { tags: { deviceId }, meta: { stream } })
+    media.begin()
   }
 
   /** The live pictures of a stream: attached by `begin`, once the stream is known by them. */

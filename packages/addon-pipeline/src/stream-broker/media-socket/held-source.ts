@@ -43,6 +43,8 @@ function picturesOf(
 }
 
 export interface SourceHolder {
+  /** A source that was asked for is not used: it goes after a while, unless somebody uses it. */
+  letGoLater(deviceId: number, camStreamId: string): void
   /** `null`: there cannot be one, or nobody waits any more. */
   hold(deviceId: number, slot: ResolvedTierSlot, signal: AbortSignal): Promise<HeldSource | null>
 }
@@ -64,6 +66,7 @@ export function createSourceHolder(
   }
 
   return {
+    letGoLater: releaseLater,
     hold: async (deviceId, slot, signal) => {
       const letGo = (): void => releaseLater(deviceId, slot.camStreamId)
       try {
