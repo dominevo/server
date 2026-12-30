@@ -12,7 +12,8 @@ import {
 import { text } from '../../../../__fixtures__/tiles'
 import { type Column, COLUMN_GAP_PX, fitParts, PART_GAP_PX, partPx } from '../complete-fit'
 import { type CompletePart, partKey, partsOf, powerOf } from '../complete-parts'
-import { historiesOf, statesAtRest } from '../history-parts'
+import { statesAtRest } from '../../../../model/history-series'
+import { historiesOf } from '../history-parts'
 
 const kept = (key: string, kind: DeviceHistorySeriesInfo['kind']): DeviceHistorySeriesInfo => ({
   key,

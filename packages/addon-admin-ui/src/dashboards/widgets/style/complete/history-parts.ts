@@ -5,6 +5,7 @@ import {
   type DeviceTile,
 } from '@dominevo/types'
 import { parseCapKey } from '@dominevo/ui-library'
+import { type DrawnSeries, isDrawnSeries } from '../../../model/history-series'
 
 /** Of the health of a device, and not of what it is for. */
 const OF_HEALTH: ReadonlySet<string> = new Set([
@@ -25,13 +26,6 @@ const MEASURES: ReadonlySet<DeviceTile['kind']> = new Set([
   'energy',
   'heat-pump',
 ])
-
-export type DrawnSeries = DeviceHistorySeriesInfo & {
-  readonly kind: 'gauge' | 'boolean' | 'enum'
-}
-/** Of the whole device, and not of one of its parts. */
-export const isDrawnSeries = (one: DeviceHistorySeriesInfo): one is DrawnSeries =>
-  one.scope === '' && (one.kind === 'gauge' || one.kind === 'boolean' || one.kind === 'enum')
 
 const LAST = Number.MAX_SAFE_INTEGER
 
@@ -61,24 +55,3 @@ export function historiesOf(
     (a, b) => rankOf(a) - rankOf(b) || orderOf(a) - orderOf(b),
   )
 }
-
-/** The states in which nothing goes on. */
-const AT_REST: ReadonlySet<string> = new Set([
-  'false',
-  'off',
-  'none',
-  'unknown',
-  'unavailable',
-  'closed',
-  'disarmed',
-  'docked',
-  'idle',
-  'Inactive',
-  'locked',
-  'not_home',
-  'Ready',
-  'silent',
-  'standby',
-])
-export const statesAtRest = (states: readonly string[]): readonly string[] =>
-  states.filter((state) => AT_REST.has(state))

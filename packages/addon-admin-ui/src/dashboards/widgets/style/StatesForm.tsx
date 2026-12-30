@@ -11,7 +11,7 @@ import { isLit, TileIcon } from '../TileIcon'
 import { currentState } from '../tile-reading'
 import { unknownWordAt } from '../unknown-word'
 import { DayHistory } from './complete/DayHistory'
-import type { DrawnSeries } from './complete/history-parts'
+import type { DrawnSeries } from '../../model/history-series'
 
 /** From here the bands stand beside the state, and under it in a narrower one. */
 const WIDE = 4

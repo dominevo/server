@@ -13,7 +13,7 @@ import { NotReadLink } from '../../TileLink'
 import { useDaySeries } from '../../use-day-series'
 import { useElementSize } from '../../use-element-size'
 import { valueWord } from '../../vocab-words'
-import { type DrawnSeries, statesAtRest } from './history-parts'
+import { type DrawnSeries, statesAtRest } from '../../../model/history-series'
 import { useDayStates } from './use-day-states'
 
 const LEAST_PX = 48

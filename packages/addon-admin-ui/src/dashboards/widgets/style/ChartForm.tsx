@@ -13,7 +13,8 @@ import { isLit } from '../TileIcon'
 import { chartedReadingOf } from '../tile-reading'
 import { unknownWordAt } from '../unknown-word'
 import { useElementSize } from '../use-element-size'
-import { historiesOf, isDrawnSeries } from './complete/history-parts'
+import { isDrawnSeries } from '../../model/history-series'
+import { historiesOf } from './complete/history-parts'
 import { StatesForm } from './StatesForm'
 
 /** From here the line stands beside its value, and under it in a narrower one. */
