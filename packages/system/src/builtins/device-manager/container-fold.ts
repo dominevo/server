@@ -46,6 +46,7 @@ import {
 import { type BackAttempt, nextTry } from './change-retry.js'
 import { type ChildRow, emitMetaChanged, partName, resolveChild } from './container-child.js'
 import { type ContainerFoldDeps, refusalsOf } from './container-fold-refusals.js'
+import { lostWithChild } from './container-fold-lost.js'
 import { moveBack, returnable, unreadUse } from './container-move-back.js'
 import { CHANGE_UNDER_WAY } from './container-unfold.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
@@ -311,6 +312,11 @@ async function recordFold(
           leftOf(row.meta.formLeft, childKey),
         ),
         settingsLost: [...(fold.repointed ?? repointed).settingsLost],
+        // Read before the role of the child is carried; a resumed run keeps what the first one read.
+        ownRole:
+          fold.appliedAt === undefined
+            ? (row.meta.role ?? null)
+            : (fold.repointed?.ownRole ?? null),
         ...(partial ? { partial: true } : {}),
       },
     }
@@ -374,12 +380,14 @@ const CHOICE_OVERTOOK: DeviceFormReason = { code: 'choice-changed' }
  * What the operator set on the child that the parent has no answer for: the
  * room (with its area), the name they typed, the icon they chose and the tile
  * choice (the main value and controls). Fills what
- * is EMPTY on the parent only — whatever the operator set on the parent wins.
+ * is EMPTY on the parent only — whatever the operator set on the parent wins. The role is the
+ * exception: the device IS the part from now on, so it has the role the part has at this moment
+ * (none included), and the record keeps the one the container had (`ownRole`).
  * Idempotent, so a resumed run writes nothing twice. The child's history,
  * per-device settings and tags are not carried (the settings are listed as lost
  * by the re-point).
  */
-const CARRIED_FIELDS = ['location', 'areaId', 'name', 'display', 'tileChoice'] as const
+const CARRIED_FIELDS = ['location', 'areaId', 'name', 'display', 'tileChoice', 'role'] as const
 
 async function carryChildIdentity(
   pctx: ProviderContext,
@@ -413,6 +421,7 @@ async function carryChildIdentity(
     // The tile choice made on the child it stood in for (planning#1420), the same way as the icon.
     if (parent.tileChoice === undefined && child.tileChoice !== undefined)
       patch.tileChoice = child.tileChoice
+    if ((parent.role ?? null) !== (child.role ?? null)) patch.role = child.role ?? null
     if (Object.keys(patch).length > 0) await pctx.metaStore.rows.patch(parentId, patch)
     return patch
   })
@@ -565,6 +574,7 @@ export async function runContainerFold(
       childDeviceId: child.id,
       refusals: [...previewRefusals],
       repoint: preview,
+      ...(await lostWithChild(deps, { child, parent, parentUse, preview })),
     })
   }
   if (previewRefusals.length > 0) {
@@ -592,6 +602,11 @@ export async function runContainerFold(
     childStableId: child.meta.stableId,
     references: recordedReferences(references, child.id, parent.id, parentUse),
     settingsLost: [...settingsLost],
+    child: {
+      name: child.meta.name,
+      location: child.meta.location ?? null,
+      areaId: child.meta.areaId ?? null,
+    },
   })
   const carried = await beginFold(
     pctx,

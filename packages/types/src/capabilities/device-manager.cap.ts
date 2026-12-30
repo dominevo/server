@@ -22,6 +22,7 @@ import { DeviceAliasSchema } from '../device/device-alias.js'
 import {
   DeviceFormReasonSchema,
   DeviceFormStaySchema,
+  DeviceFormThingSchema,
   DeviceFormsDeclarationSchema,
   DeviceFormsSchema,
   GetDeviceFormsInputSchema,
@@ -154,6 +155,13 @@ export const ContainerFoldDeclarationSchema = z.object({
   primaryChildKey: z.string().min(1),
 })
 
+/** What a folded child was called and where it stood (planning#1462). */
+export const AbsorbedChildSchema = z.object({
+  name: z.string(),
+  location: z.string().nullable(),
+  areaId: z.string().nullable(),
+})
+
 /** The declaration as kept on the device: `appliedAt` is stamped by the apply only. */
 export const ContainerFoldRepointedSchema = z.object({
   childDeviceId: z.number().int().positive(),
@@ -174,6 +182,9 @@ export const ContainerFoldRepointedSchema = z.object({
   settingsLost: z.array(z.string()).readonly(),
   /** The fold is older than its record: what is missing from `references` is unknown, not "never moved". */
   partial: z.boolean().optional(),
+  child: AbsorbedChildSchema.optional(),
+  /** The role the container had of its own before the fold. */
+  ownRole: z.string().nullable().optional(),
 })
 
 export const ContainerFoldRecordSchema = ContainerFoldDeclarationSchema.extend({
@@ -289,6 +300,11 @@ export const DeviceInfoSchema = z.object({
   display: DeviceDisplayOverrideSchema.optional(),
   /** What the operator chose for the device's tile (planning#1420). Absent = automatic. */
   tileChoice: TileChoiceSchema.optional(),
+  /**
+   * The child a folded device took the place of. A device whose own name and role do not say what it
+   * moves is judged by this name and room as well. Absent = not folded, or folded before it was kept.
+   */
+  absorbed: AbsorbedChildSchema.optional(),
 })
 
 export const ConfigEntrySchema = z.object({
@@ -809,6 +825,13 @@ export const ContainerFoldReportSchema = z.object({
   refusals: z.array(DeviceFormReasonSchema).readonly(),
   /** The dry-run or real re-point of the child's references; `null` when no child was resolved. */
   repoint: DeviceRepointReportSchema.nullable(),
+  /**
+   * A dry run only: what names the child, or is its own, and goes with it because nothing moves it
+   * (a widget of a dashboard, the access of a person, its tags, its name in templates).
+   */
+  lost: z.array(DeviceFormThingSchema).readonly().optional(),
+  /** A dry run only: the owners that could not say what they hold of the child. */
+  unread: z.array(z.string()).readonly().optional(),
 })
 
 export type ContainerFoldReport = z.infer<typeof ContainerFoldReportSchema>

@@ -113,12 +113,19 @@ export const DEVICE_FORM_REASON_CODES = [
 /** Stands for the settings an integration keeps on a device, when not even their names could be read. */
 export const ALL_DEVICE_SETTINGS = '*settings'
 
-const DeviceFormThingSchema = z.object({
+export const DeviceFormThingSchema = z.object({
   kind: z.string(),
   owner: z.string(),
   refId: z.string(),
   label: z.string(),
 })
+export type DeviceFormThing = z.infer<typeof DeviceFormThingSchema>
+
+/**
+ * What is the part's own and goes with it when the device takes its place, beside what names it
+ * (`DEVICE_REFERENCE_KINDS`): its tags, the name templates use for it, how its values are shown.
+ */
+export const DEVICE_FORM_OWN_KINDS = ['tag', 'alias', 'display'] as const
 
 /** Free words of an addon or an integration, as they came. Never a sentence of the hub. */
 const DetailSchema = z.string().optional()

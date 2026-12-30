@@ -116,6 +116,16 @@ export interface ContainerFoldRepointedReference {
 }
 
 /**
+ * What the folded child was called and where it stood. The device keeps its own name and room, and
+ * what it now drives may be a gate that only the child's name said (planning#1462).
+ */
+export interface AbsorbedChild {
+  readonly name: string
+  readonly location: string | null
+  readonly areaId: string | null
+}
+
+/**
  * What the apply took from the folded child, kept so the way back (planning#1462) can
  * return it: the child's identity and every reference that was re-pointed. Settings
  * the child held were cleared with it and are listed as lost, never copied.
@@ -130,6 +140,10 @@ export interface ContainerFoldRepointed {
    * what was left to move: a reference missing here may still have been the child's.
    */
   readonly partial?: boolean | undefined
+  /** Absent for a fold applied before it was recorded. */
+  readonly child?: AbsorbedChild | undefined
+  /** The role the container had of its own before the fold, given back to it; absent or `null` = none. */
+  readonly ownRole?: string | null | undefined
 }
 
 /** The declaration as the device-manager keeps it: `appliedAt` is set once, by the apply, never by a register. */

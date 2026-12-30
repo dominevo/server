@@ -130,6 +130,8 @@ export interface FoldWorld {
     restores: boolean
     forms: DeviceFormsDeclaration | undefined
     fold: ContainerFoldDeclaration | undefined
+    /** The role it states for the control of a key, on the child and on the device folded into it. */
+    readonly roles: Record<string, string>
   }
   /** Count the effects from here; the n-th one and all that follow never happen. */
   killAfter(n: number): void
@@ -156,6 +158,7 @@ export async function foldWorld(
     restores: true,
     forms: options.forms,
     fold: options.fold,
+    roles: {},
   }
   /** One life of the hub: after its death nothing it still has in flight does anything. */
   let life = { effects: 0, limit: Number.POSITIVE_INFINITY, dead: false, last: Date.now() }
@@ -270,7 +273,9 @@ export async function foldWorld(
     own(id)
     const meta = await h.provider.loadMeta({ deviceId: id })
     const folded = meta?.fold?.appliedAt === undefined ? undefined : meta.fold
+    const role = integration.roles[folded?.primaryChildKey ?? '']
     await h.provider.registerDevice({
+      ...(role === undefined ? {} : { role }),
       addonId: ADDON,
       stableId: NODE,
       id,
@@ -287,7 +292,9 @@ export async function foldWorld(
       if (hidden.includes(key)) continue
       const stableId = `${NODE}-${key}`
       const child = await h.provider.allocateDeviceId({ addonId: ADDON, stableId })
+      const childRole = integration.roles[key]
       await h.provider.registerDevice({
+        ...(childRole === undefined ? {} : { role: childRole }),
         addonId: ADDON,
         stableId,
         id: child.id,

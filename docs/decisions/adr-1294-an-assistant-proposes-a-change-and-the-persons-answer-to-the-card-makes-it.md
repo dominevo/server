@@ -7,6 +7,7 @@ supersedes:
 applies-to:
   - packages/types/src/capabilities/home-change.cap.ts
   - server/backend/src/core/home-change/**
+  - packages/types/src/device/way-in.ts
   - server/backend/src/api/trpc/home-changes.ts
   - packages/addon-ai/src/assist/home-functions.ts
   - packages/addon-ai/src/rn-app/ChangeCard.tsx

@@ -1,7 +1,13 @@
 /** A removed device leaves every dashboard, and the documents stay legal (planning#765). */
-import { type AutomationWhen, DashboardContentSchema, offeredKey } from '@dominevo/types'
+import {
+  type AutomationWhen,
+  DashboardContentSchema,
+  type GrantItem,
+  offeredKey,
+} from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { dropDevices } from '../drop-devices.js'
+import { peopleGivenDevice } from '../../device-access-use.js'
 import { dashboardRemovalHook } from '../removal-hook.js'
 import {
   ALICE,
@@ -16,6 +22,7 @@ import {
 } from './support.js'
 
 const GONE = 7
+const nobody = async () => []
 const KEPT = 8
 const REMOVED = { deviceId: GONE, deletedAt: 1, providerAddonId: 'any' }
 
@@ -143,7 +150,7 @@ describe('dashboardRemovalHook', () => {
     const w = await world({ rights: { alice: { sees: [GONE, KEPT] } } })
     const logger = silentLogger()
     const service = w.restart({ logger })
-    const hook = dashboardRemovalHook(service)
+    const hook = dashboardRemovalHook(service, nobody)
     const value = await make(w, ROOT, doc('Value', [sumOf([], GONE, KEPT)]))
     const rule = await make(
       w,
@@ -177,7 +184,7 @@ describe('dashboardRemovalHook', () => {
 
   it('rewrites the dashboards that name the device, once', async () => {
     const w = await world({ rights: { alice: { sees: [GONE, KEPT] } } })
-    const hook = dashboardRemovalHook(w.service)
+    const hook = dashboardRemovalHook(w.service, nobody)
     const id = await make(w, ALICE, doc('Mine', [tile('widget01', GONE), tile('widget02', KEPT)]))
     const other = await make(w, ALICE, doc('Other', [tile('widget01', KEPT)]))
 
@@ -203,15 +210,51 @@ describe('dashboardRemovalHook', () => {
   })
 
   it('a read that fails is "failed", never an empty list', async () => {
-    const hook = dashboardRemovalHook({
-      removeDevice: async () => 0,
-      deviceCounts: async () => new Map(),
-      naming: async () => Promise.reject(new Error('store down')),
-    })
+    const hook = dashboardRemovalHook(
+      {
+        removeDevice: async () => 0,
+        deviceCounts: async () => new Map(),
+        naming: async () => Promise.reject(new Error('store down')),
+      },
+      nobody,
+    )
     expect(await hook.describeDeviceUse?.({ deviceId: GONE })).toEqual({
       read: 'failed',
       error: 'store down',
       references: [],
     })
+  })
+
+  it('names the people who were given the device itself, once each', async () => {
+    const w = await world({ rights: { alice: { sees: [GONE] } } })
+    const one = { kind: 'device' as const, deviceId: GONE }
+    const grants = (items: GrantItem[]) => [{ type: 'grants' as const, items }]
+    const people = [
+      { id: 'u1', username: 'alice', scopes: grants([one, one]) },
+      { id: 'u2', username: 'bob', scopes: grants([{ kind: 'device', deviceId: KEPT }]) },
+      { id: 'u3', username: 'carol', scopes: grants([]) },
+      { id: 'u4', username: 'dave', scopes: grants([{ kind: 'all-devices' }]) },
+      { id: 'u5', username: 'root', scopes: [] },
+    ]
+    const shares = async (deviceId: number) =>
+      deviceId === GONE ? [{ userId: 'u1' }, { userId: 'u3' }, { userId: 'left' }] : []
+    const hook = dashboardRemovalHook(
+      w.service,
+      peopleGivenDevice({ people: async () => people, shares }),
+    )
+    const access = (refId: string, label: string) => ({
+      kind: 'access',
+      owner: 'local-auth',
+      refId,
+      label,
+      effect: 'kept',
+    })
+    expect(await hook.describeDeviceUse?.({ deviceId: GONE })).toEqual({
+      read: 'ok',
+      error: null,
+      references: [access('u1', 'alice'), access('u3', 'carol')],
+    })
+    // Nobody is given another device by this owner.
+    expect(hook.repointDeviceReferences).toBeUndefined()
   })
 })

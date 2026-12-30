@@ -95,6 +95,7 @@ export function madeUpChanges(
               name,
               room,
               parentName: names.get(parentDeviceId ?? -1) ?? null,
+              alsoCalled: [],
             },
           ]),
       )

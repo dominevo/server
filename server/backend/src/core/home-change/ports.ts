@@ -14,6 +14,8 @@ export interface DeviceFacts {
   readonly room: string | null
   /** The name of the device it is a part of. */
   readonly parentName: string | null
+  /** The name and the room of the part it took the place of, when it is a device that did. */
+  readonly alsoCalled: readonly string[]
 }
 export type FactsOf = ReadonlyMap<number, DeviceFacts>
 

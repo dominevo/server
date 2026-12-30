@@ -2702,6 +2702,8 @@ Enum: `"ok" \| "low" \| "empty" \| "full" \| "replace"`
 - `references`: `({ owner: string; refId: string; kind: string; label: string; outcome: string; shared?: boolean })[]`
 - `settingsLost`: `string[]`
 - `partial?`: `boolean`
+- `child?`: `{ name: string; location: string \| null; areaId: string \| null }`
+- `ownRole?`: `string \| null`
 
 ### `ControlKindSchema`
 
@@ -3272,6 +3274,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `primaryChildPreference?`: `string[]`
 - `display?`: `{ icon?: string; label?: string; unit?: string; precision?: number; hidden?: boolean; perCap?: Record<string, { unit?: string; precision?: number }> }`
 - `tileChoice?`: `{ primaryValue?: string; primaryControl?: string; secondaryControls?: string[] }`
+- `absorbed?`: `{ name: string; location: string \| null; areaId: string \| null }`
 
 ### `DeviceMetaSchema`
 
@@ -3330,7 +3333,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 
 ### `DeviceReferenceSchema`
 
-- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard" \| "daylight-setting"`
+- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard" \| "daylight-setting" \| "access"`
 - `owner`: `string`
 - `refId`: `string`
 - `label`: `string`
@@ -3348,7 +3351,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 
 ### `DeviceRepointedReferenceSchema`
 
-- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard" \| "daylight-setting"`
+- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export" \| "dashboard" \| "daylight-setting" \| "access"`
 - `owner`: `string`
 - `refId`: `string`
 - `label`: `string`

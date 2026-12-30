@@ -1,12 +1,11 @@
 /** Where the covers of a sentence are looked for: one search for each kind that it joins with an "and". */
-import { DeviceType } from '@dominevo/types'
+import { asksForWayIn, DeviceType } from '@dominevo/types'
 import { saysCoverKind } from '../home-read/cover-words.js'
 import { coversSaid, isCalled } from '../home-read/covers-said.js'
 import { devicesFor, type KnownDevice, knownNames } from '../home-read/home-devices.js'
 import { findNamed, saysAll, tellingWords } from '../home-read/home-names.js'
 import { isByHand } from './change-guards.js'
 import type { ChangePorts } from './ports.js'
-import { asksForWayIn } from './way-in.js'
 
 type Devices = readonly KnownDevice[]
 

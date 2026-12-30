@@ -1,5 +1,6 @@
 /** Which devices a proposed change means, and why it means none. Reads only what this person sees. */
 import {
+  asksForWayIn,
   HOME_CHANGE_MAX_TARGETS,
   type HomeNoChangeReason,
   type HomeProposal,
@@ -29,7 +30,6 @@ import {
   NONE_BESIDE,
 } from './covers-meant.js'
 import type { ChangeCall, ChangePorts, DeviceFacts, FactsOf } from './ports.js'
-import { asksForWayIn } from './way-in.js'
 
 export type NotProposed = Extract<HomeProposal, { status: 'not_proposed' }>
 

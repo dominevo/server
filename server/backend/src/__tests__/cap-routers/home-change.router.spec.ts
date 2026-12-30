@@ -5,7 +5,7 @@
  * Disarm checks: `mayCall` always true -> a lamp of somebody else is proposed; the calls made with the
  * hub's context -> they are nobody's in the audit; the facts read as the person -> the garage door is a
  * plain cover for whoever is not told its role; the areas or the parents left out of the facts;
- * `via` left out; `interactive` not asked.
+ * `absorbed` left out of the facts; `via` left out; `interactive` not asked.
  */
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import {
@@ -39,6 +39,8 @@ const RELAY = 6
 const RELAY_BOX = 7
 const GATE_CHANNEL = 8
 const GATE_BOX = 9
+const GATE_BOARD = 10
+const GARAGE_BOARD = 11
 const FLEET = [
   device(LAMP, 'Her lamp', DeviceType.Light, null),
   device(OTHER_LAMP, 'Other lamp', DeviceType.Light, null),
@@ -49,6 +51,13 @@ const FLEET = [
   device(RELAY_BOX, 'Relay', DeviceType.Generic, 'a-garage'),
   device(GATE_CHANNEL, 'Output', DeviceType.Switch, null, { parentDeviceId: GATE_BOX }),
   device(GATE_BOX, 'Gate', DeviceType.Generic, null),
+  // Two boards that became their only relay: the name and the room of the relay went with it.
+  device(GATE_BOARD, 'Board 10', DeviceType.Switch, null, {
+    absorbed: { name: 'Gate', location: null, areaId: null },
+  }),
+  device(GARAGE_BOARD, 'Board 11', DeviceType.Switch, null, {
+    absorbed: { name: 'Channel 1', location: null, areaId: 'a-garage' },
+  }),
 ]
 const ACTION: ActionEntry = {
   id: 'internal:film',
@@ -75,6 +84,13 @@ const Rows = z.array(
     areaId: z.string().nullable(),
     location: z.string().nullable(),
     parentDeviceId: z.number().nullable(),
+    absorbed: z
+      .object({
+        name: z.string(),
+        location: z.string().nullable(),
+        areaId: z.string().nullable(),
+      })
+      .optional(),
   }),
 )
 const Areas = z.array(z.object({ id: z.string(), name: z.string() }))
@@ -142,7 +158,7 @@ function world() {
   const homeOf = () =>
     madeUpHome({
       // As the row of a person who sees only some devices: without the role.
-      devices: async () => FLEET.map(({ role: _role, ...row }) => row),
+      devices: async () => FLEET.map(({ role: _role, absorbed: _absorbed, ...row }) => row),
       areas: async () => [],
       devicesWith: async () => FLEET.map(({ id }) => id),
       statuses: async () => ({}),
@@ -165,10 +181,16 @@ function pick(caller: Record<string, (input?: unknown) => unknown>, name: string
   return { [name]: (input: unknown) => caller[name]?.(input) }
 }
 
-const HERS: GrantItem[] = [LAMP, GARAGE, CAMERA, SCRIPT, RELAY, GATE_CHANNEL].map((deviceId) => ({
-  kind: 'device',
-  deviceId,
-}))
+const HERS: GrantItem[] = [
+  LAMP,
+  GARAGE,
+  CAMERA,
+  SCRIPT,
+  RELAY,
+  GATE_CHANNEL,
+  GATE_BOARD,
+  GARAGE_BOARD,
+].map((deviceId) => ({ kind: 'device', deviceId }))
 const why = (proposal: HomeProposal) =>
   proposal.status === 'not_proposed' ? proposal.reason : proposal.status
 const tokenOf = (proposal: HomeProposal) => {
@@ -231,6 +253,12 @@ describe('a change for a person', () => {
   it('leaves the output of a gate in their hands, by the name of what it belongs to', async () => {
     const { as, contextOf } = world()
     expect(why(await as(contextOf(HERS)).power({ on: true, name: 'output' }))).toBe('by_hand')
+  })
+
+  it('leaves a board that became the relay of a gate or a garage in their hands, by what the relay was', async () => {
+    const { as, contextOf } = world()
+    expect(why(await as(contextOf(HERS)).power({ on: true, name: 'board 10' }))).toBe('by_hand')
+    expect(why(await as(contextOf(HERS)).power({ on: true, name: 'board 11' }))).toBe('by_hand')
   })
 
   it('runs an Action through the camera that links it, and a script for an administrator', async () => {

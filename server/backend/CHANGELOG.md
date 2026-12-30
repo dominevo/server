@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rebuilt against updated dependencies.
 
 ## [0.1.258] - 2026-12-30
+### Added
+
+- The preview of a change of form lists what is lost: dashboards and people's access that name the part, its tags and its name in templates
 
 ### Changed
 
@@ -31,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+- Making a device one of its parts moves the groups and customised devices that use the part; they were refused before
+- A device that becomes a gate, a garage or a door keeps asking before it moves, also when only the part's own name said so
+- The role you gave a part goes with it when the device becomes that part, and leaves again when you change the form
+- A refused change of form lists each reason once
 
 ## [0.1.256] - 2026-12-30
 

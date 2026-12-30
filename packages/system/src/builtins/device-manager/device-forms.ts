@@ -294,6 +294,8 @@ function stampOf(target: string, plan: Omit<FormPlan, 'stamp'>): string {
     folds: refs(report?.repoint?.references ?? [], (i) => {
       return report?.repoint?.references[i]?.outcome ?? ''
     }),
+    goes: refs(report?.lost ?? [], () => ''),
+    unreadOfChild: [...(report?.unread ?? [])].toSorted(byText),
     foldLoses: [...(report?.repoint?.settingsLost ?? [])].toSorted(byText),
     refusals: plan.refusals.map((r) => JSON.stringify(r)).toSorted(byText),
   }

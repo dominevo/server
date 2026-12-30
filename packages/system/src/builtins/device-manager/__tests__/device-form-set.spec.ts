@@ -181,6 +181,8 @@ describe('setDeviceForm', () => {
         },
       ],
       settingsLost: [],
+      child: { name: 'Lock', location: null, areaId: null },
+      ownRole: null,
     })
   })
 

@@ -39,7 +39,7 @@ export type ChangeCaps = Pick<
 /** What `DeviceFacts` is made of. */
 type FactRow = Pick<
   HomeDevice,
-  'id' | 'name' | 'type' | 'role' | 'areaId' | 'location' | 'parentDeviceId'
+  'id' | 'name' | 'type' | 'role' | 'areaId' | 'location' | 'parentDeviceId' | 'absorbed'
 >
 
 /** The methods asked beside the reads of `home-read`, on a caller that already IS somebody. */
@@ -101,9 +101,14 @@ export async function factsAsHub(
   const roomOf = roomsOf([...rows, ...parents], areas)
   return new Map(
     rows.map((row): [number, DeviceFacts] => {
-      const { id, type, role, name } = row
+      const { id, type, role, name, absorbed } = row
       const parentName = parentNames.get(row.parentDeviceId ?? -1) ?? null
-      return [id, { type, role: role ?? null, name, room: roomOf(row), parentName }]
+      const { areaId, location } = absorbed ?? row
+      const alsoCalled =
+        absorbed === undefined
+          ? []
+          : [absorbed.name, roomOf({ ...row, areaId, location })].filter((text) => text !== null)
+      return [id, { type, role: role ?? null, name, room: roomOf(row), parentName, alsoCalled }]
     }),
   )
 }

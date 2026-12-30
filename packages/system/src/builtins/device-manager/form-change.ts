@@ -41,6 +41,8 @@ export interface BackChange extends SpacedTries {
   readonly left: ContainerFoldRecord
   /** The form asked for: an accessory `childKey` folds next, `container` ends here. */
   readonly target: string
+  /** The role of the control, for the child that is created again; gone once the child has it. */
+  readonly role?: string | undefined
   /** What the confirmed preview said would stay: it holds nothing up. Never a setting of the integration. */
   readonly accepted: readonly RepointReferenceKey[]
 }
@@ -98,6 +100,7 @@ export const FormChangeSchema: z.ZodType<FormChange> = z.discriminatedUnion('ste
     startedAt: z.number(),
     left: ContainerFoldRecordSchema,
     target: z.string(),
+    role: z.string().optional(),
     accepted: z.array(ReferenceKeySchema).readonly(),
   }),
 ])

@@ -4,9 +4,11 @@
  *
  * `repointDeviceReferences` is left out on purpose: moving a widget onto another device would open
  * that device to everybody the dashboard is shared with, and nobody would have checked it. The
- * caller reports `not-implemented`.
+ * caller reports `not-implemented`. The people who were given the device itself are named beside the
+ * dashboards for the same reason: the caller says who loses it before it converts anything.
  */
 import { type DeviceReference, errMsg, type IDeviceRemovalHookProvider } from '@dominevo/types'
+import type { PeopleGivenDevice } from '../device-access-use.js'
 import type { DashboardsService } from './dashboards-service.js'
 
 const OWNER = 'local-auth'
@@ -17,7 +19,10 @@ export type DashboardRemovalSource = Pick<
   'removeDevice' | 'naming' | 'deviceCounts'
 >
 
-export function dashboardRemovalHook(source: DashboardRemovalSource): IDeviceRemovalHookProvider {
+export function dashboardRemovalHook(
+  source: DashboardRemovalSource,
+  peopleGiven: PeopleGivenDevice,
+): IDeviceRemovalHookProvider {
   return {
     onDeviceRemoved: async ({ deviceId }) => ({
       counts: { [STORE]: await source.removeDevice(deviceId) },
@@ -30,7 +35,8 @@ export function dashboardRemovalHook(source: DashboardRemovalSource): IDeviceRem
         .map(([deviceId, count]) => ({ store: STORE, deviceId, count })),
     describeDeviceUse: async ({ deviceId }) => {
       try {
-        const references = (await source.naming(deviceId)).map(
+        const [naming, people] = await Promise.all([source.naming(deviceId), peopleGiven(deviceId)])
+        const dashboards = naming.map(
           ({ id, title }): DeviceReference => ({
             kind: 'dashboard',
             owner: OWNER,
@@ -39,7 +45,17 @@ export function dashboardRemovalHook(source: DashboardRemovalSource): IDeviceRem
             effect: 'rewritten',
           }),
         )
-        return { read: 'ok', error: null, references }
+        // A removed device leaves a grant that gives nothing; nobody takes it back.
+        const access = people.map(
+          ({ id, name }): DeviceReference => ({
+            kind: 'access',
+            owner: OWNER,
+            refId: id,
+            label: name,
+            effect: 'kept',
+          }),
+        )
+        return { read: 'ok', error: null, references: [...dashboards, ...access] }
       } catch (error: unknown) {
         return { read: 'failed', error: errMsg(error), references: [] }
       }

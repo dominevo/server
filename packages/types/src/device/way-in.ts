@@ -2,7 +2,7 @@
  * Whether a thing is called like a way into the house (D1294). A cover or a switch may come without a
  * role that says what it moves: then its own name, that of what it belongs to and its room do. Pure.
  */
-import { normalizeSearchText } from '@dominevo/types'
+import { normalizeSearchText } from '../search/search-match.js'
 
 const WORDS: ReadonlySet<string> = new Set(
   (

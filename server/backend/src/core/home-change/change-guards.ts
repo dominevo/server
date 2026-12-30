@@ -10,9 +10,9 @@ import {
   DeviceType,
   findVocabAction,
   flattenActionSteps,
+  isWayIn,
 } from '@dominevo/types'
 import type { ChangeMethod, DeviceFacts, FactsOf } from './ports.js'
-import { isWayIn } from './way-in.js'
 
 /** What a switch is when it is a lamp or a plug. A siren, a port that powers a camera, a camera's own are none. */
 const LAMP_OR_PLUG_ROLES: ReadonlySet<string> = new Set([
@@ -46,9 +46,10 @@ const ROOM_CLIMATE_ROLES: ReadonlySet<string> = new Set([
 
 /**
  * A cover or a switch whose role does not say what it moves, with a word for a way in as its own name,
- * the name of what it belongs to, or its room. A light is none.
+ * the name of what it belongs to, the one of the part it took the place of, or a room. A light is none.
  */
-function isNamedWayIn({ type, role, name, room, parentName }: DeviceFacts): boolean {
+function isNamedWayIn(facts: DeviceFacts): boolean {
+  const { type, role, name, room, parentName, alsoCalled } = facts
   const said =
     type === DeviceType.Cover
       ? PLAIN_COVER_ROLES
@@ -56,7 +57,7 @@ function isNamedWayIn({ type, role, name, room, parentName }: DeviceFacts): bool
         ? LAMP_OR_PLUG_ROLES
         : null
   if (said === null || (role !== null && said.has(role))) return false
-  return [name, parentName, room].some((text) => text !== null && isWayIn(text))
+  return [name, parentName, room, ...alsoCalled].some((text) => text !== null && isWayIn(text))
 }
 
 export const isPlainPower = (facts: DeviceFacts | undefined): boolean =>

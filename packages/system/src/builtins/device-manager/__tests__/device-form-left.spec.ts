@@ -230,6 +230,31 @@ describe('what the confirmed preview said would stay', () => {
   })
 })
 
+describe('a pick whose move is accepted in the preview and refused by the owner', () => {
+  it('leaves both sides as they were: what had moved is back on the child, no form is stored', async () => {
+    const w = await foldWorld()
+    const child = need(await w.childId('ep1'))
+    w.automations.push({ id: 'porch', devices: [child] }, { id: 'gate', devices: [child] })
+    const gate = w.automations.find((a) => a.id === 'gate')
+    w.hook.onRepoint = async (call) => {
+      if (gate !== undefined && call.only === undefined) gate.stuck = !call.dryRun
+    }
+
+    const result = await applyForm(w, 'ep1')
+    await w.settled()
+
+    expect(result.status).toBe('refused')
+    expect(w.hook.repointCalls.some((c) => !c.dryRun && c.toDeviceId === w.parent)).toBe(true)
+    expect(w.holdersOf('porch')).toEqual([child])
+    expect(w.holdersOf('gate')).toEqual([child])
+    expect(await w.childId('ep1')).toBe(child)
+    const row = await rowOf(w)
+    expect(row['type']).toBe(DeviceType.Container)
+    expect(row['formChange'] ?? null).toBeNull()
+    expect((await formsOf(w))?.choice ?? null).toBeNull()
+  })
+})
+
 describe('the container picked after a fold that moved half of it', () => {
   async function halfDone(): Promise<{ w: FoldWorld; child: number }> {
     const w = await foldWorld()

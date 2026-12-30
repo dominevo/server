@@ -31,7 +31,7 @@ export type HomeDevice = Pick<
   | 'addonId'
   | 'lastSeenAt'
 > &
-  Partial<Pick<DeviceInfo, 'role' | 'features' | 'hasFunctionCap'>>
+  Partial<Pick<DeviceInfo, 'role' | 'features' | 'hasFunctionCap' | 'absorbed'>>
 export type HomeArea = Pick<Area, 'id' | 'name'>
 /** Device id (as text) → capability → its status; `null` = none reported. */
 export type HomeStatuses = Readonly<Record<string, Readonly<Record<string, unknown>>>>

@@ -249,6 +249,7 @@ export async function commitBack(pctx: ProviderContext, input: CommitBackInput):
       startedAt: Date.now(),
       left,
       target,
+      ...(typeof row.meta.role === 'string' ? { role: row.meta.role } : {}),
       accepted: input.stays
         // A setting of the integration is never settled by a confirmation: the next form would take it.
         .filter((stay) => stay.reason === 'cannot-move' && !isFormSetting(stay, judged.addonId))
@@ -261,13 +262,15 @@ export async function commitBack(pctx: ProviderContext, input: CommitBackInput):
         (key) => key !== left.primaryChildKey,
       ),
       type: DeviceType.Container,
+      // It was the role of the control: the next form would read it as its own.
+      role: left.repointed?.ownRole ?? null,
       formChoice: target,
       formOptions: input.formOptions,
       formChange: change,
     })
-    return true
+    return { role: left.repointed?.ownRole ?? null }
   })
-  if (!committed) return false
+  if (committed === false) return false
   pctx.host.ctx.logger.info(
     'container fold: going back to a container, the child is created again',
     {
@@ -276,7 +279,24 @@ export async function commitBack(pctx: ProviderContext, input: CommitBackInput):
     },
   )
   emitMetaChanged(pctx, deviceId, 'type', DeviceType.Container)
+  emitMetaChanged(pctx, deviceId, 'role', committed.role)
   return true
+}
+
+/**
+ * Give the child created again the role the control had on the device, once: the role the operator set
+ * is kept in no other place, and what guards a gate reads it. Later tries leave the child alone.
+ */
+async function returnRole(pctx: ProviderContext, deviceId: number, childId: number): Promise<void> {
+  const role = await pctx.metaStore.withMetaWriteLock(async () => {
+    const change = (await pctx.metaStore.rows.get(deviceId))?.meta.formChange
+    if (change?.step !== 'back' || change.role === undefined) return null
+    const { role: given, ...rest } = change
+    await pctx.metaStore.rows.patch(childId, { role: given })
+    await pctx.metaStore.rows.patch(deviceId, { formChange: rest })
+    return given
+  })
+  if (role !== null) emitMetaChanged(pctx, childId, 'role', role)
 }
 
 export type BackProgress =
@@ -427,6 +447,7 @@ export async function driveBack(
       retryAt: null,
     }
   }
+  await returnRole(pctx, deviceId, child.id)
   const { retryAt } = change
   if (options.attempt === 'register' && retryAt !== undefined) {
     return { kind: 'not-due', retryAt }

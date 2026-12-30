@@ -81,6 +81,7 @@ import {
 import { sharingRecordKinds } from './sharing-record-kinds.js'
 import { personRemovalRecordKinds } from './person-removal-record-kinds.js'
 import { PERSON_REMOVAL_TICK_MS, PersonRemovals, type RemovalStep } from './person-removals.js'
+import { peopleGivenDevice } from './device-access-use.js'
 import { notificationTargetOwner } from './share-owners.js'
 import { buildAuditProvider, buildAuditSourceProvider } from './audit-provider.js'
 import { SharingStore, type ShareOwnerResolvers } from './sharing-store.js'
@@ -680,7 +681,18 @@ export class LocalAuthAddon extends BaseAddon {
       ],
     }
 
-    const dashboardHook = dashboardRemovalHook(dashboards)
+    const dashboardHook = dashboardRemovalHook(
+      dashboards,
+      peopleGivenDevice({
+        people: async () => {
+          if (this.userManager === null) {
+            throw new Error('local-auth: user manager not initialized')
+          }
+          return this.userManager.listAll()
+        },
+        shares: (deviceId) => sharingStore.grantsFor('device', String(deviceId)),
+      }),
+    )
     this.dashboardRemovalDisarm = armDashboardRemoval(dashboardHook, this.ctx)
 
     this.ctx.logger.info('registered auth-provider + user-management capabilities')

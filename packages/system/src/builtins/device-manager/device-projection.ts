@@ -315,11 +315,21 @@ export function toDeviceInfo(
     ...(metaRow?.tags !== undefined ? { tags: metaRow.tags } : {}),
     ...(metaRow?.display !== undefined ? { display: metaRow.display } : {}),
     ...(metaRow?.tileChoice !== undefined ? { tileChoice: metaRow.tileChoice } : {}),
+    ...absorbedField(metaRow),
     ...(metaRow?.identifiers !== undefined ? { identifiers: metaRow.identifiers } : {}),
     ...(metaRow?.attachedIdentifiers !== undefined
       ? { attachedIdentifiers: metaRow.attachedIdentifiers }
       : {}),
   }
+}
+
+/** The child a folded device took the place of, for whoever judges the device by its name and room. */
+export function absorbedField(
+  meta: Pick<PersistedDeviceMeta, 'fold'> | null | undefined,
+): Pick<DeviceInfo, 'absorbed'> {
+  const fold = meta?.fold
+  const child = fold?.appliedAt === undefined ? undefined : fold.repointed?.child
+  return child === undefined ? {} : { absorbed: child }
 }
 
 export function resolveDeviceById(

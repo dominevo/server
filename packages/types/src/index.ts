@@ -1728,6 +1728,8 @@ export { isPositionCap, POSITION_CAPS } from './device/position-caps.js'
 export { deviceSleeps, sleepSliceOfBattery } from './device/low-power-sleep.js'
 // Which covers ask before they move (planning#1422).
 export { coverAsksBeforeMoving } from './device/cover-asks.js'
+// What is called like a gate, a garage or a door (D1294).
+export { asksForWayIn, isWayIn } from './device/way-in.js'
 export {
   isKnownChangeTime,
   isReadChangeStamp,
@@ -1761,6 +1763,7 @@ export {
   type ContainerChildRef,
   type ContainerFoldDeclaration,
   type ContainerFoldRecord,
+  type AbsorbedChild,
   type ContainerFoldRepointed,
   type ContainerFoldRepointedReference,
   type ContainerPreferenceSource,
@@ -1796,6 +1799,7 @@ export {
   DeviceFormsDeclarationSchema,
   ALL_DEVICE_SETTINGS,
   DEVICE_FORM_CAUSE_CODES,
+  DEVICE_FORM_OWN_KINDS,
   DEVICE_FORM_REASON_CODES,
   type DeviceFormCause,
   DeviceFormCauseSchema,
@@ -1805,6 +1809,8 @@ export {
   DEVICE_FORM_STAY_RISKS,
   type DeviceFormStay,
   DeviceFormStaySchema,
+  type DeviceFormThing,
+  DeviceFormThingSchema,
   DeviceFormsSchema,
   foldForChoice,
   GetDeviceFormsInputSchema,

@@ -96,6 +96,8 @@ export const DEVICE_REFERENCE_KINDS = [
   'export',
   'dashboard',
   'daylight-setting',
+  /** A person who was given this device by name. */
+  'access',
 ] as const
 
 /**

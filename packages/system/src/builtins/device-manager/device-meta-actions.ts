@@ -649,7 +649,9 @@ export async function registerDevice(
     // (a device registered before its role existed gets it now, no migration)
     // and NEVER replaces one already there, which may be the operator's.
     const providerRole = typeof input.role === 'string' && input.role.length > 0 ? input.role : null
-    const roleToFill = existingMeta?.role == null ? providerRole : null
+    // A device that is going back is registered once more in its old form: that role is the control's.
+    const staleForm = goingBack && type !== DeviceType.Container
+    const roleToFill = existingMeta?.role == null && !staleForm ? providerRole : null
     if (roleToFill !== null) await pctx.metaStore.rows.patch(id, { role: roleToFill })
     // Out-of-order adoption registers children before their parents: this
     // device's own already-registered descendants missed the location it
@@ -709,7 +711,7 @@ export async function registerDevice(
       inheritedAreaId,
       areaFilledIds,
       filledRole: roleToFill,
-      staleForm: goingBack && type !== DeviceType.Container,
+      staleForm,
     }
   })
 

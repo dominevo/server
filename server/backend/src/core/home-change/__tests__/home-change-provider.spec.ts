@@ -290,7 +290,14 @@ describe('what an Action does, on its card', () => {
       new Map([
         [
           99,
-          { type: DeviceType.Light, role: null, name: 'Luce studio', room: null, parentName: null },
+          {
+            type: DeviceType.Light,
+            role: null,
+            name: 'Luce studio',
+            room: null,
+            parentName: null,
+            alsoCalled: [],
+          },
         ],
       ])
     expect(await does([command('switch.on', 99)], { facts })).toEqual({ steps: [], more: 1 })

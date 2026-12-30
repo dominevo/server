@@ -12,6 +12,7 @@ applies-to:
   - packages/system/src/builtins/device-manager/form-stays.ts
   - packages/system/src/builtins/device-manager/fold-autopilot.ts
   - packages/types/src/device/repoint-selection.ts
+  - packages/system/src/builtins/device-manager/container-fold-lost.ts
 ---
 
 ## Context
@@ -70,6 +71,16 @@ An owner that cannot say what names the device holds the change up when it is on
 fold strands, when the fold moved something of its, or when the fold kept no full record. Any other
 is named in the preview (`unread`): one broken addon must not lock every device.
 
+The role goes with the form. The fold records the role the device had itself beside the one it takes
+from the child, and the way back restores it, so the role of one form is never left on the next. The
+name and the room of the child stay on the record while it is folded, because the check that guards a
+gate reads names, and the device's own may say nothing.
+
+What a fold loses is named before it is confirmed (`lost`): a dashboard or an access grant that names the
+child, its tags, its alias. No owner can move those today, and an access grant should not move without a
+person: the device is more than the part it was given for. This is also why a provider whose devices are
+commonly named that way offers its forms and does not fold by itself (ESPHome, `BOARD_FORM_POLICY`).
+
 ## Consequences
 
 Every owner of references must honour `only`, or what it holds stays on the parent. An owner whose
@@ -91,4 +102,4 @@ an addon stay, as a detail after the sentence. A stored reason this version cann
 
 Specs: `device-form-held` (settings of another form, a child that is gone, an unreadable owner, what a
 wait says), `device-form-reasons` (stored reasons of another version), `device-form-freed` (what frees a device held by settings), `device-form-left` (the spaced tries, what is left, the preview), `device-form-back` (kills the hub at every effect of a fold, a way back and a change of
-form), `repoint-selection`, `device-repoint`, and one selection spec per owner.
+form), `device-form-identity` (the role and the name of the part, what is lost), `repoint-selection`, `device-repoint`, and one selection spec per owner.
