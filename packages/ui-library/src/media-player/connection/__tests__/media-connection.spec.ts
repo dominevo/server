@@ -210,6 +210,7 @@ describe('the web socket', () => {
       static readonly OPEN = 1
       readyState = 0
       binaryType = 'blob'
+      bufferedAmount = 0
       send = (data: unknown): void => void sent.push(data)
       close = (): void => undefined
     }
@@ -235,6 +236,9 @@ describe('the web socket', () => {
     socket.dispatchEvent(new MessageEvent('message', { data: 'text' }))
     expect(message).toHaveBeenCalledWith('text')
     expect(socket.binaryType).toBe('arraybuffer')
+    expect(carrier.waitingBytes).toBe(0)
+    socket.bufferedAmount = 700
+    expect(carrier.waitingBytes).toBe(700)
     vi.unstubAllGlobals()
   })
 })

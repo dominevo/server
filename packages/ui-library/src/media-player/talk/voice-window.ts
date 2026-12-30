@@ -1,0 +1,37 @@
+/**
+ * Whether a voice frame may go now. One that may not is thrown away: a voice that queues behind a slow
+ * link is late for the rest of the talk.
+ */
+
+/** Handed to the browser and not on the network yet: about half a second of voice. */
+export const WAITING_MAX_BYTES = 4_096
+/** Longer than the way there and back takes on a link that can be talked over. */
+export const UNCONFIRMED_MAX_MS = 1_000
+
+interface Sent {
+  readonly seq: number
+  readonly at: number
+}
+
+export class VoiceWindow {
+  private unconfirmed: readonly Sent[] = []
+  private lastAt = -Infinity
+
+  mayGo(now: number, waitingBytes: number): boolean {
+    if (waitingBytes > WAITING_MAX_BYTES) return false
+    const [oldest] = this.unconfirmed
+    if (oldest === undefined || now - oldest.at <= UNCONFIRMED_MAX_MS) return true
+    // One asks whether the link is back: the hub confirms only what reaches it.
+    return now - this.lastAt >= UNCONFIRMED_MAX_MS
+  }
+
+  sent(seq: number, now: number): void {
+    this.unconfirmed = [...this.unconfirmed, { seq, at: now }]
+    this.lastAt = now
+  }
+
+  /** The hub names the newest one it has read. */
+  confirmed(seq: number): void {
+    this.unconfirmed = this.unconfirmed.filter((sent) => sent.seq > seq)
+  }
+}

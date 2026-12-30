@@ -1,6 +1,7 @@
 /** A hub at the other end of a carrier: it reads what the page says with the published reader. */
 import {
   type AudioConfig,
+  decodeMediaMessage,
   decodePageMessage,
   encodeAudioConfig,
   encodeMediaPieces,
@@ -9,6 +10,7 @@ import {
   type HubMessage,
   joinNalUnits,
   type MediaHeaderInput,
+  type MediaMessage,
   type PageMessage,
 } from '@dominevo/types/media-protocol'
 import type { CarrierEvents, DialCarrier } from '../carrier'
@@ -27,6 +29,11 @@ export const AAC_16K: AudioConfig = {
 
 export class FakeSocket {
   readonly heard: PageMessage[] = []
+  readonly voice: MediaMessage[] = []
+  /** Told of each voice frame. */
+  onVoice: ((message: MediaMessage, socket: FakeSocket) => void) | null = null
+  /** What the page sent and the browser still holds. */
+  waitingBytes = 0
   closedWith: number | null = null
   private seq = 0
   constructor(
@@ -35,7 +42,12 @@ export class FakeSocket {
   ) {}
 
   take(data: string | Uint8Array): void {
-    if (typeof data !== 'string') throw new Error('this page sends no media')
+    if (typeof data !== 'string') {
+      const message = decodeMediaMessage(data)
+      if (!message.ok) throw new Error(`the hub cannot read this: ${message.reason}`)
+      this.voice.push(message.value)
+      return this.onVoice?.(message.value, this)
+    }
     const read = decodePageMessage(data)
     if (!read.ok) throw new Error(`the hub cannot read this: ${data}`)
     this.heard.push(read.value)
@@ -119,6 +131,9 @@ export function fakeHub(
       sockets.push(socket)
       return {
         kind: 'websocket',
+        get waitingBytes() {
+          return socket.waitingBytes
+        },
         // A message is never answered inside the call that sent it.
         send: (data) => void Promise.resolve().then(() => socket.take(data)),
         close: (code) => {

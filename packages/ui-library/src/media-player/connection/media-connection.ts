@@ -4,6 +4,7 @@
  */
 import {
   decodeHubMessage,
+  encodeMediaMessage,
   encodeMediaText,
   HUB_TO_PAGE_KINDS,
   type HubMessage,
@@ -38,7 +39,11 @@ export interface StreamEvents {
 
 export interface MediaStreamHandle {
   readonly id: number
+  /** What the carrier has not put on the network yet. */
+  readonly waitingBytes: number
   send(command: StreamCommand): void
+  /** @param timeMs since `talk.start`. @returns its number. `null`: the stream is over. */
+  voice(timeMs: number, payload: Uint8Array): number | null
   /** Nothing of this stream is delivered after it. */
   close(): void
 }
@@ -138,11 +143,24 @@ export class MediaConnection {
     if (!this.isOpen || !this.hasRoom || this.lastStream >= MAX_STREAM_ID) return null
     this.lastStream += 1
     const id = this.lastStream
+    const { carrier } = this
+    let nextVoice = 0
     this.streams.set(id, { ...options, pace: new AckPace() })
     return {
       id,
       send: (command) => {
         if (this.streams.has(id)) this.say({ ...command, stream: id })
+      },
+      get waitingBytes() {
+        return carrier.waitingBytes
+      },
+      voice: (timeMs, payload) => {
+        if (!this.isOpen || !this.streams.has(id)) return null
+        const seq = nextVoice
+        nextVoice += 1
+        const header = { kind: 'voice', seq, timeMs, epoch: 0, run: 0, stream: id } as const
+        carrier.send(new Uint8Array(encodeMediaMessage(header, payload)))
+        return seq
       },
       close: () => {
         if (!this.streams.delete(id)) return

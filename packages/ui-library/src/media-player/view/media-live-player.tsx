@@ -8,6 +8,7 @@ import type { MediaQuality, MediaViewSize } from '@dominevo/types/media-protocol
 import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import type { HubLink } from '../connection'
 import type { DecoderAnswers } from '../sink'
+import type { TalkNews, TalkOptions } from '../talk'
 import type { ClimbReport } from './climb'
 import { lastPictureOf } from './last-picture'
 import { LiveSession } from './live-session'
@@ -33,6 +34,8 @@ export interface MediaLivePlayerProps {
    * session as well: a browser may want that, and this arrives a moment later.
    */
   readonly isMuted?: boolean
+  /** Read once, when the view starts: `talk` of the session talks with it, in the touch itself. */
+  readonly talk?: TalkOptions
   /** Shared by the players of a page. */
   readonly answers?: DecoderAnswers
   /** Shown until the first picture is drawn. */
@@ -52,6 +55,7 @@ export interface MediaLivePlayerProps {
   readonly onDrawn?: (report: OpeningReport) => void
   readonly onClimb?: (report: ClimbReport) => void
   readonly onSound?: (news: SoundNews) => void
+  readonly onTalk?: (news: TalkNews) => void
   readonly onTimeline?: (news: TimelineNews) => void
   readonly onTrouble?: (trouble: Trouble) => void
   readonly onHandOver: (
@@ -109,7 +113,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
     setDrawn(false)
     setStill(null)
     setDenied(false)
-    const { answers, start } = latest.current
+    const { answers, start, talk } = latest.current
     const session = new LiveSession({
       link,
       video,
@@ -119,6 +123,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
       isAsked: latest.current.isAsked !== false,
       ...(answers === undefined ? {} : { answers }),
       ...(start === undefined ? {} : { start }),
+      ...(talk === undefined ? {} : { talk }),
       measureLink: () => latest.current.measureLink(),
       surfacePx: () => surfaceOf(video),
       viewSize: () => sizeOf(video),
@@ -136,6 +141,7 @@ export function MediaLivePlayer(props: MediaLivePlayerProps): ReactElement {
           latest.current.onDrawn?.(report)
         },
         sound: (news) => latest.current.onSound?.(news),
+        talk: (news) => latest.current.onTalk?.(news),
         timeline: (news) => latest.current.onTimeline?.(news),
         climbed: (report) => latest.current.onClimb?.(report),
         trouble: (trouble) => latest.current.onTrouble?.(trouble),

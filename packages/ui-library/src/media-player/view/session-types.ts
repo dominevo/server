@@ -2,6 +2,7 @@
 import type { MediaQuality, MediaViewSize } from '@dominevo/types/media-protocol'
 import type { HubLink } from '../connection'
 import type { DecoderAnswers, MediaSourceChoice } from '../sink'
+import type { TalkNews, TalkOptions } from '../talk'
 import type { ClimbReport } from './climb'
 import type { HandOverReason } from './reasons'
 import type { NextFrame } from './finger-pace'
@@ -53,6 +54,8 @@ export interface LiveSessionEvents {
   sound(news: SoundNews): void
   /** Live or a recording, where in it, and what became of a command of `LiveSession.timeline`. */
   timeline(news: TimelineNews): void
+  /** Whether a press would talk, and what became of the last one. Only with `talk` in the input. */
+  talk(news: TalkNews): void
   /** One failure, and when the next attempt is made. */
   trouble(trouble: Trouble): void
   /** The video element is about to lose its picture: the owner draws it until the next one. */
@@ -74,6 +77,8 @@ export interface LiveSessionInput {
   readonly isMuted?: boolean
   /** What the sound comes out of. Default: an element of its own, in no page. */
   readonly makeAudioElement?: () => HTMLAudioElement
+  /** Given: the view can be talked through, with `LiveSession.talk`. */
+  readonly talk?: TalkOptions
   /** `false`: the view opens by itself, and wakes no camera. */
   readonly isAsked?: boolean
   /** `null`: this browser has no media source. */

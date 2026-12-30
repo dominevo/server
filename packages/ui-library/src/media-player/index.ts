@@ -11,6 +11,10 @@
  * A view starts live, or with `start` in a recording, and `LiveSession.timeline` takes it from one to
  * the other on the same stream. `onTimeline` tells what is shown. A hub that can has the feature
  * `recorded` in its `HubWord`, and a camera with recordings says so in `OpenedPicture.recorded`.
+ *
+ * With `talk` a person talks through the camera: `LiveSession.talk.start()` in the press, `.stop()` on the
+ * release. `onTalk` tells whether a press would do something, and what became of the last one. The page asks
+ * the hub for the talk session, because only it knows the login.
  */
 export {
   type Acquired,
@@ -26,6 +30,24 @@ export {
   type TicketRefusal,
 } from './connection'
 export { DecoderAnswers, findMediaSource, type MediaSourceChoice } from './sink'
+export {
+  type AskForTalkSession,
+  type Microphone,
+  type MicrophoneEvents,
+  type MicrophoneTrouble,
+  type OpenMicrophone,
+  type TalkCommands,
+  type TalkEnd,
+  type TalkNews,
+  type TalkObstacle,
+  type TalkOptions,
+  type TalkRefusal,
+  type TalkReport,
+  type TalkSessionAnswer,
+  talkSessionAnswerOf,
+  type TalkSessionAsk,
+  type TalkState,
+} from './talk'
 export {
   type ClimbReport,
   type FailureReason,

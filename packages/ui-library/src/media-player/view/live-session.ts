@@ -13,8 +13,10 @@ import {
   type MediaSourceChoice,
   type StandingPicture,
 } from '../sink'
+import { type TalkCommands, ViewTalk } from '../talk'
 import { Appointments } from './appointments'
-import { type ClimbReport, climbReport, climbTarget, START_PROFILE } from './climb'
+import { START_PROFILE } from './climb'
+import { Climbing } from './climbing'
 import { nextFrame } from './finger-pace'
 import { decidesItself, QualityChoice } from './quality-choice'
 import {
@@ -55,15 +57,13 @@ export class LiveSession {
   private next: { readonly stream: ViewStream; readonly cause: ChangeCause } | null = null
   private readonly log: OpeningLog
   private readonly time: ViewTimeline
-  /** `none`: not tried. `over`: held, failed or stepped back, and not tried again. */
-  private climb: 'none' | 'trying' | 'up' | 'over' = 'none'
-  private climbAskedAt = 0
-  private climbMbps: number | null = null
+  private readonly climb: Climbing
   private attempt = 0
   /** Ends the wait for the connection of an attempt that is over. */
   private attaching: AbortController | null = null
   private readonly wake: WakePass
   private readonly sound: ViewSound
+  private readonly voice: ViewTalk
   private hasStarted = false
   /** Nothing is tried until a person asks. */
   private hasEnded = false
@@ -125,6 +125,31 @@ export class LiveSession {
       now: this.now,
       ...(input.random === undefined ? {} : { random: input.random }),
     })
+    this.voice = new ViewTalk({
+      camera: input.camera,
+      options: input.talk,
+      isServed: () => this.hubServes('talk'),
+      stream: () => this.main,
+      isLive: () => this.time.isLive,
+      now: this.now,
+      tell: (news) => input.events.talk(news),
+    })
+    this.climb = new Climbing({
+      input,
+      main: () => this.main,
+      next: () => (this.next?.cause === 'climb' ? this.next.stream : null),
+      mayClimb: () => this.time.isLive && this.wanted.quality === 'auto',
+      isLive: () => this.time.isLive,
+      isOver: () => this.isOver,
+      isAway: (later) => this.plan.isAway(later),
+      goesTo: (profile) => this.change(profile, 'climb'),
+      staysOnMain: () => {
+        this.closeNext()
+        this.keepShowing()
+      },
+      since: this.since,
+      now: this.now,
+    })
     this.stopMoving = input.link.onMoved(() => this.change(this.profile, 'new-address'))
   }
 
@@ -137,6 +162,7 @@ export class LiveSession {
     this.trouble.begins()
     if (this.input.isAsked !== false) this.wake.asked()
     this.sound.begin()
+    this.voice.begin()
     void this.attach(true)
   }
 
@@ -157,6 +183,11 @@ export class LiveSession {
   /** The same for the life of the session. Any of it may be asked at any time. */
   get timeline(): TimelineCommands {
     return this.time
+  }
+
+  /** The same for the life of the session. `start` belongs into the touch of the person. */
+  get talk(): TalkCommands {
+    return this.voice
   }
 
   private hubServes(feature: MediaFeature): boolean | null {
@@ -183,7 +214,7 @@ export class LiveSession {
   setQuality(quality: MediaQuality): void {
     if (this.isOver || (quality === this.wanted.quality && !this.isChoiceMissing)) return
     this.wanted.chosen(quality)
-    this.climb = 'none'
+    this.climb.startsOver()
     // It was for the quality before.
     if (this.main !== null) this.plan.stopAsking()
     if (!this.time.isLive && this.main?.isOpened === true) {
@@ -203,7 +234,7 @@ export class LiveSession {
       return this.askForChoice()
     }
     // What is shown stays until the link was measured.
-    void this.tryToClimb(this.main)
+    void this.climb.tries(this.main)
   }
 
   /**
@@ -263,6 +294,7 @@ export class LiveSession {
 
   hidden(): void {
     this.plan.isHidden = true
+    this.voice.hidden()
     this.wake.lapse()
     this.trouble.excused()
   }
@@ -296,6 +328,8 @@ export class LiveSession {
   private stop(): void {
     this.isOver = true
     this.attempt += 1
+    // First: it says why it ends, and gives the microphone back.
+    this.voice.close()
     this.time.close()
     this.sound.close()
     this.stopMoving()
@@ -319,9 +353,14 @@ export class LiveSession {
 
   private closeMain(): void {
     const { main } = this
-    this.main = null
+    this.shows(null)
     main?.close()
     this.time.lost()
+  }
+
+  private shows(stream: ViewStream | null): void {
+    this.main = stream
+    this.voice.fits()
   }
 
   private leave(reason: HandOverReason, detail: string | null = null): void {
@@ -342,7 +381,7 @@ export class LiveSession {
     if (this.isOver) return
     this.plan.stopAsking()
     this.closeStreams()
-    if (this.climb === 'trying') this.climb = 'none'
+    this.climb.isInterrupted()
     // A page in the background is slow and sees nothing: it tries again when it is back.
     if (this.plan.isAway('the picture')) return
     const againInMs = of === 'link' ? this.input.link.pauseMs : this.trouble.pauseAfter(failure)
@@ -361,7 +400,7 @@ export class LiveSession {
   private removesPicture(): void {
     this.plan.stopAsking()
     this.closeStreams()
-    if (this.climb === 'trying') this.climb = 'none'
+    this.climb.isInterrupted()
     this.sound.silence()
     this.sink?.close()
     this.sink = null
@@ -387,11 +426,12 @@ export class LiveSession {
   }
 
   private leavesLive(): void {
+    this.voice.fits()
     const { main, sink } = this
     if (main === null) return
     this.plan.stopAsking()
     this.closeNext()
-    if (this.climb === 'trying') this.climb = 'none'
+    this.climb.isInterrupted()
     // The stream that is given up had taken the screen: the one before it cannot have it back.
     if ((sink?.activeFeed ?? 0) > main.feed.id) this.time.lost()
   }
@@ -400,9 +440,10 @@ export class LiveSession {
     const { main } = this
     if (main?.isShown !== true) return
     this.wake.satisfied()
+    this.voice.fits()
     const isLost = this.wanted.isLostOn(main, this.profile)
     if (isLost) this.profile = main.profile
-    this.climbFrom(main)
+    this.climb.from(main)
     if (isLost) this.askForChoice()
     else this.asksForChoiceLater()
     this.fitsView()
@@ -451,7 +492,7 @@ export class LiveSession {
     }
     const stream = this.streamOf(connection, this.profile)
     if (stream === null) return
-    this.main = stream
+    this.shows(stream)
     this.time.opensOn(stream)
     stream.open()
   }
@@ -473,6 +514,7 @@ export class LiveSession {
       sink,
       answers,
       sound: this.sound,
+      talk: this.voice.isAsked && connection.features.includes('talk'),
       camera: input.camera,
       profile,
       view: profile === 'auto' ? input.viewSize() : null,
@@ -483,12 +525,14 @@ export class LiveSession {
         opened: () => {
           this.wake.opened()
           this.sound.streams()
+          this.voice.fits()
         },
         waiting: (waitedFor) => this.onWaiting(stream, waitedFor),
         served: (picture) => this.onServed(stream, picture),
         sound: () => {
           if (stream === this.main) this.sound.hubSaid(stream.soundWord)
         },
+        talk: (word) => this.voice.heard(stream, word),
         shown: () => undefined,
         attached: ({ source }) => {
           if (stream === this.main) this.log.attached(source)
@@ -515,7 +559,7 @@ export class LiveSession {
     // The hub has nothing better: do not carry the same pictures twice.
     if (next?.cause !== 'climb' || picture.reduced !== null) return
     if (picture.served !== shown?.served || picture.codecPath !== shown?.codecPath) return
-    this.climbOver('held', 'nothing-better')
+    this.climb.over('held', 'nothing-better')
   }
 
   private onShown(feed: number): void {
@@ -544,18 +588,11 @@ export class LiveSession {
     this.wake.satisfied()
   }
 
-  private climbFrom(shown: ViewStream): void {
-    if (!this.time.isLive) return
-    if (this.wanted.quality !== 'auto' || this.climb !== 'none' || decidesItself(shown.connection))
-      return
-    void this.tryToClimb(shown)
-  }
-
   /** The other stream is on the screen: the one before it goes at once. */
   private changed(stream: ViewStream, cause: ChangeCause): void {
     this.next = null
     this.closeMain()
-    this.main = stream
+    this.shows(stream)
     this.time.goesOnWith(stream)
     this.profile = stream.profile
     stream.nowShown()
@@ -563,16 +600,16 @@ export class LiveSession {
     if (stream.picture !== null) this.input.events.served(stream.picture)
     this.sound.hubSaid(stream.soundWord)
     if (cause !== 'climb') {
-      this.climbFrom(stream)
+      this.climb.from(stream)
       return this.fitsView()
     }
-    this.climbOver(stream.profile === START_PROFILE ? 'down' : 'up', null, stream)
+    this.climb.over(stream.profile === START_PROFILE ? 'down' : 'up', null, stream)
   }
 
   private change(profile: MediaQuality, cause: ChangeCause): void {
     if (this.isOver) return
     // Another address in the middle of a climb: it is tried from there.
-    if (cause === 'new-address' && this.next?.cause === 'climb') this.climb = 'none'
+    if (cause === 'new-address' && this.next?.cause === 'climb') this.climb.startsOver()
     this.closeNext()
     if (cause === 'new-address') return void this.moveOver(profile)
     if (cause !== 'climb') this.profile = profile
@@ -580,8 +617,8 @@ export class LiveSession {
     if (connection === undefined) return
     if (!connection.hasRoom) {
       if (cause === 'climb') {
-        if (profile !== START_PROFILE) return this.climbOver('held', 'stream-limit')
-        this.climbOver('down', 'stream-limit')
+        if (profile !== START_PROFILE) return this.climb.over('held', 'stream-limit')
+        this.climb.over('down', 'stream-limit')
         this.profile = profile
       }
       // One stream at a time: the last picture stays meanwhile.
@@ -607,50 +644,6 @@ export class LiveSession {
     stream.open()
   }
 
-  private async tryToClimb(from: ViewStream): Promise<void> {
-    this.climb = 'trying'
-    const mbps = await this.input.measureLink().catch(() => undefined)
-    if (this.isOver || this.climb !== 'trying') return
-    const { main } = this
-    const measuresAgain = (): void => {
-      if (this.main?.isShown === true) this.climbFrom(this.main)
-    }
-    if (!this.time.isLive || this.plan.isAway(measuresAgain)) {
-      this.climb = 'none'
-      return
-    }
-    if (main !== from || from.picture === null) {
-      this.climb = 'none'
-      // Another stream of the view was shown meanwhile, and did not ask while this one did.
-      if (main !== from && main?.isShown === true) this.climbFrom(main)
-      return
-    }
-    const surfacePx = this.input.surfacePx()
-    const target = climbTarget({ picture: from.picture, surfacePx, mbps })
-    this.climbMbps = target.mbps
-    this.climbAskedAt = this.now()
-    if (target.to === null) return this.climbOver('held', target.hold)
-    // The hub was asked for that already, and has a reason to serve another one.
-    if (target.to === from.profile) return this.climbOver('held', 'nothing-better')
-    this.change(target.to, 'climb')
-  }
-
-  private climbOver(
-    outcome: ClimbReport['outcome'],
-    detail: string | null,
-    stream: ViewStream | null = this.next?.stream ?? null,
-  ): void {
-    this.climb = outcome === 'up' ? 'up' : 'over'
-    const { climbMbps: mbps, climbAskedAt: askedAt } = this
-    const end = { outcome, detail, mbps, stream, askedAt, now: this.now() }
-    this.input.events.climbed(climbReport(end, this.since))
-    if (this.next?.cause === 'climb') {
-      this.next.stream.close()
-      this.next = null
-      this.keepShowing()
-    }
-  }
-
   /** The stream that failed had taken the screen already: the one before it starts again. */
   private keepShowing(): void {
     const { main, sink } = this
@@ -674,8 +667,8 @@ export class LiveSession {
     const { main, next } = this
     // A new stream is on its way already.
     if (main?.isShown !== true || main.feed.id !== feed || next?.cause === 'step-back') return
-    if (next?.cause === 'climb') this.climbOver('did-not-start', 'frozen')
-    else if (this.climb === 'trying') this.climb = 'over'
+    if (next?.cause === 'climb') this.climb.over('did-not-start', 'frozen')
+    else this.climb.isGivenUp()
     this.failed({ reason: 'frozen', detail: null, leastMs: 0 })
   }
 
@@ -699,8 +692,8 @@ export class LiveSession {
     if (main === null || !main.isShown || main.feed.id !== feed) return
     if (this.next?.cause === 'step-back') return
     // One without a smaller picture to go to is left alone: it moves again, or it is frozen.
-    if (this.climb !== 'up' || decidesItself(main.connection)) return
-    this.climbOver('stalled', null, main)
+    if (!this.climb.isUp || decidesItself(main.connection)) return
+    this.climb.over('stalled', null, main)
     this.change(START_PROFILE, 'step-back')
   }
 
@@ -713,7 +706,7 @@ export class LiveSession {
     }
     if (this.next?.stream === stream) return this.changeFailed(this.next.cause, failure)
     if (this.main !== stream) return
-    this.main = null
+    this.shows(null)
     this.time.lost()
     if (failure.kind === 'lost') return this.onLost(failure.end)
     if (failure.kind === 'refused') return this.onRefused(stream, failure)
@@ -760,14 +753,14 @@ export class LiveSession {
       return this.failed(failureOf({ kind: 'lost', end }), 'link')
     }
     this.closeStreams()
-    if (this.climb === 'trying') this.climb = 'none'
+    this.climb.isInterrupted()
     void this.attach()
   }
 
   private changeFailed(cause: ChangeCause, failure: StreamFailure): void {
     const { stream } = this.next ?? {}
     const { reason, detail, leastMs } = failureOf(failure)
-    if (cause === 'climb') return this.climbOver('did-not-start', detail, stream ?? null)
+    if (cause === 'climb') return this.climb.over('did-not-start', detail, stream ?? null)
     this.next = null
     // The connection is gone for the stream that is shown as well: that one tells.
     if (failure.kind === 'lost' && this.main?.connection.isOpen === false) return

@@ -729,6 +729,23 @@ The camera's picture and sound go on meanwhile. Talk is for a live stream: on a 
 `command-unsupported`. The speaker is given back with every end, also when the connection is lost, once the camera has let go.
 The log says `media stream talk started` and `media stream talk refused`, and the talk plane's own line says the end with its reason.
 
+**The web player talks** (`packages/ui-library/src/media-player/talk`,
+[D1328](../decisions/adr-1328-a-talk-in-the-live-player-belongs-to-one-press-and-one-stream.md)). `LiveSession.talk.start()` in the
+press, `.stop()` on the release; `onTalk` tells whether a press would do something and how each talk ended.
+
+- **The page asks for the session** (`TalkOptions.askForSession`): only it knows the login. The player decides when, repeats it
+  every 15 s, and never asks for a new one by itself.
+- **The microphone first, then the session.** Nobody's camera is held or woken while a person is being asked for the microphone.
+- **What was said before `talk.started` is not sent**, and a frame the line does not take in time is dropped, not queued:
+  over 4 KB still in the browser, or the oldest unconfirmed frame older than a second.
+- **The microphone is given back in the same call** that ends the talk, whatever ended it: release, refusal, `talk.ended`, a lost
+  connection, a hidden page, a recording, another stream of the view (another quality), the end of the view.
+- **Own microphone.** On a page that is not secure (plain `http` to an address of the LAN) a browser has none.
+  A page inside an app hands in its own samples with `openMicrophone`.
+- **Hearing oneself.** The sound of the camera goes on. The browser's echo cancellation keeps it out of what is sent.
+  It does not take away one's own voice as the camera hears it, which comes back with the delay of the stream: a page
+  that does not want that calls `setMuted(true)` while it talks.
+
 **A notification's live view on the live protocol.** The page of a notification holds the signed token of one camera
 (D1165). With it as `Authorization: Bearer` it calls `auth.mintSocketTicket(MEDIA_SOCKET_ROUTE)` and opens the socket, or the
 data channel, with that ticket like any page.

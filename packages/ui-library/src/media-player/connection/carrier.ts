@@ -14,6 +14,8 @@ export interface CarrierEvents {
 
 export interface MediaCarrier {
   readonly kind: CarrierKind
+  /** Sent here and not on the network yet: `bufferedAmount` of a socket and of a data channel. */
+  readonly waitingBytes: number
   /** Before the carrier is open the message waits; after its end it is dropped. */
   send(data: string | Uint8Array<ArrayBuffer>): void
   close(code: number): void
@@ -63,6 +65,9 @@ export function dialWebSocket(url: string, events: CarrierEvents): MediaCarrier 
   socket.addEventListener('close', ({ code }) => events.closed(code), { once: true })
   return {
     kind: 'websocket',
+    get waitingBytes() {
+      return socket.bufferedAmount
+    },
     send: (data) => {
       if (socket.readyState === WebSocket.CONNECTING) waiting = [...waiting, data]
       else if (socket.readyState === WebSocket.OPEN) socket.send(data)

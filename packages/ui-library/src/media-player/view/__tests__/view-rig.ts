@@ -15,6 +15,7 @@ import { LiveSession } from '../live-session'
 import type { LiveSessionEvents } from '../session-types'
 import type { NextFrame } from '../finger-pace'
 import type { ViewStart } from '../timeline-news'
+import type { TalkOptions } from '../../talk'
 
 export const HUB = 'https://hub.example'
 export type Open = Extract<PageMessage, { t: 'open' }>
@@ -46,6 +47,7 @@ export interface RigOptions {
   readonly speaker?: FakeSpeaker
   readonly viewSize?: () => MediaViewSize | null
   readonly start?: ViewStart
+  readonly talk?: TalkOptions
   readonly nextFrame?: NextFrame
   /** What the hub does with anything else on a stream. By default nothing. */
   readonly onCommand?: (message: PageMessage, socket: FakeSocket) => void
@@ -139,6 +141,7 @@ export function rig(options: RigOptions = {}): Rig {
     climbed: vi.fn<LiveSessionEvents['climbed']>(),
     sound: vi.fn<LiveSessionEvents['sound']>(),
     timeline: vi.fn<LiveSessionEvents['timeline']>(),
+    talk: vi.fn<LiveSessionEvents['talk']>(),
     trouble: vi.fn<LiveSessionEvents['trouble']>(),
     blanked: vi.fn<LiveSessionEvents['blanked']>(),
     denied: vi.fn<LiveSessionEvents['denied']>(),
@@ -160,6 +163,7 @@ export function rig(options: RigOptions = {}): Rig {
       ...(options.isMuted === undefined ? {} : { isMuted: options.isMuted }),
       makeAudioElement: () => (options.speaker ?? fakeSpeaker()).audio,
       ...(options.start === undefined ? {} : { start: options.start }),
+      ...(options.talk === undefined ? {} : { talk: options.talk }),
       ...(options.nextFrame === undefined ? {} : { nextFrame: options.nextFrame }),
       ...(options.isAsked === undefined ? {} : { isAsked: options.isAsked }),
     })

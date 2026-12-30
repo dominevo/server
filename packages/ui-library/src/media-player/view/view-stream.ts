@@ -21,6 +21,7 @@ import type {
   StreamMessage,
 } from '../connection'
 import type { DecoderAnswers, LiveSink, PictureFeed } from '../sink'
+import type { TalkSaid, TalkStream, TalkWord } from '../talk'
 import { heardOf, type SoundWord } from './sound-news'
 import type { ViewStart } from './timeline-news'
 import type { ViewSound } from './view-sound'
@@ -70,6 +71,8 @@ export interface ViewStreamEvents {
   served(picture: OpenedPicture): void
   /** The hub said something of the sound. */
   sound(): void
+  /** ... or of the talk. */
+  talk(word: TalkWord): void
   shown(): void
   attached(cost: AttachCost): void
   failed(failure: StreamFailure): void
@@ -80,6 +83,8 @@ export interface ViewStreamInput {
   readonly sink: LiveSink
   readonly answers: DecoderAnswers
   readonly sound: Pick<ViewSound, 'isAsked' | 'config' | 'frame'>
+  /** The page can talk, and the hub is asked whether the camera can. */
+  readonly talk: boolean
   readonly camera: number
   /** `auto`: only on a hub that decides. */
   readonly profile: MediaQuality
@@ -101,7 +106,7 @@ interface Run {
   readonly ptsBase: number
 }
 
-export class ViewStream implements TimelineStream {
+export class ViewStream implements TimelineStream, TalkStream {
   profile: MediaQuality
   readonly view: MediaViewSize | null
   readonly intent: ViewStreamInput['intent']
@@ -116,6 +121,8 @@ export class ViewStream implements TimelineStream {
   /** What the hub said the picture waits for, as long as it does. */
   waitingFor: WaitingFor | null = null
   isShown = false
+  /** The hub said that this person may talk through this camera. */
+  canTalk = false
   soundWord: SoundWord = { isThere: null, isSent: null, reason: null }
   /** Of the live pictures the hub shows; those of a recording may have another one. */
   liveProfile: MediaQuality
@@ -135,7 +142,8 @@ export class ViewStream implements TimelineStream {
   /** The hub takes one answer for each. */
   private readonly answered = new Set<string>()
   private timer: ReturnType<typeof setTimeout> | null = null
-  private isOver = false
+  /** Closed, or failed. */
+  isOver = false
 
   constructor(private readonly input: ViewStreamInput) {
     this.profile = input.profile
@@ -158,7 +166,7 @@ export class ViewStream implements TimelineStream {
   }
 
   open(): void {
-    const { connection, sink, answers, camera, profile, intent } = this.input
+    const { connection, sink, answers, camera, profile, intent, talk } = this.input
     this.start = this.input.timeline.start
     this.handle = connection.stream({
       bufferMs: () => sink.bufferMs,
@@ -193,8 +201,20 @@ export class ViewStream implements TimelineStream {
       accept,
       ...(profile === 'auto' && view !== null ? { view } : {}),
       audio: this.isSoundAsked,
-      talk: false,
+      talk,
     })
+  }
+
+  get waitingBytes(): number {
+    return this.handle?.waitingBytes ?? 0
+  }
+
+  talk(command: TalkSaid): void {
+    if (!this.isOver) this.handle?.send(command)
+  }
+
+  voice(timeMs: number, payload: Uint8Array): number | null {
+    return this.isOver ? null : (this.handle?.voice(timeMs, payload) ?? null)
   }
 
   send(command: StreamCommand): void {
@@ -258,6 +278,7 @@ export class ViewStream implements TimelineStream {
     switch (message.t) {
       case 'opened': {
         this.openedAt = now()
+        this.canTalk = message.talk
         this.wait(this.openingMaxMs, 'no picture')
         this.input.events.opened()
         this.serves(message, message)
@@ -292,6 +313,11 @@ export class ViewStream implements TimelineStream {
       case 'ended':
         if (timeline.ends(message)) return this.mayStopWaiting()
         return this.fail({ kind: 'ended', reason: message.reason })
+      case 'talk.started':
+      case 'talk.refused':
+      case 'talk.ended':
+      case 'talk.ack':
+        return events.talk(message)
       default:
     }
   }
