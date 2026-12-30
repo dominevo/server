@@ -1,6 +1,6 @@
 /** A device as one tile: stacked where it is one cell, in a row where it is wider. */
 import type { ReactElement } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { IconCircle } from './IconCircle'
 import { useTileLook, warnLook } from './look'
 import { CornerMark, hasTrail, Trailing } from './parts'
@@ -13,6 +13,15 @@ const ROW_ICON = 40
 const NAME_LINE = 14
 /** One cell is too narrow for larger words than this; the label says them all. */
 const CELL_TEXT_SCALE = 1.3
+/** A longer word does not fit the line of one cell, and would break in its middle. */
+const CELL_WORD = 9
+
+/** Two lines only where each word has room on one: else one line, cut at its end. */
+function nameLines(name: string, fontScale: number): 1 | 2 {
+  const words = name.split(/\s+/)
+  const fits = words.every((word) => word.length <= CELL_WORD)
+  return words.length > 1 && fits && fontScale <= 1 ? 2 : 1
+}
 
 export interface BaseTileData extends TileData {
   /** The whole tile takes the colour of its tone. */
@@ -33,6 +42,7 @@ export function BaseTile({
 }: BaseTileProps): ReactElement {
   const { colors, mode, spacing, typography } = useTileLook()
   const stacked = data.size.w === 1
+  const { fontScale } = useWindowDimensions()
   const solid = data.solid === true && data.status === 'ok'
   const tone = toneOf(data, data.tone)
   const press = commandOf(data, onAsk, { kind: 'press' }, onPress)
@@ -41,7 +51,7 @@ export function BaseTile({
   const quiet = solid ? warn.quiet : colors.foregroundMuted
   const name = (
     <Text
-      numberOfLines={stacked ? 2 : 1}
+      numberOfLines={stacked ? nameLines(data.name, fontScale) : 1}
       maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
       style={{
         color: ink,

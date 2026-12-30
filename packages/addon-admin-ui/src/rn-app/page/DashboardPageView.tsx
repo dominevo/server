@@ -17,6 +17,7 @@ import { devicesOf } from '../../dashboards/model/widget-name'
 import { drawnDeviceOf } from '../map/widget'
 import { PERSON } from '../native-host'
 import { StaleNote } from '../StaleNote'
+import { useSignedInId } from '../use-signed-in'
 import { useWords } from '../words'
 import { type CellDevice, PageCell } from './PageCell'
 import { PageGrid } from './PageGrid'
@@ -36,16 +37,16 @@ function useShownLayout(
   width: number,
   judge: DashboardsPort['judgeConditions'],
 ) {
+  const callerId = useSignedInId()
   const breakpoint = breakpointOf(width)
   const conditions = useMemo(() => conditionsOf(page), [page])
   const verdictOf = useJudgedVerdicts(PERSON, conditions, judge)
   const columns = DASHBOARD_COLUMNS[breakpoint]
   const layout = useMemo(() => {
-    // The app is not told who is looking: a rule about people hides nothing here.
-    const looker = { breakpoint, callerId: undefined, verdictOf, isEmpty: () => false }
+    const looker = { breakpoint, callerId, verdictOf, isEmpty: () => false }
     const stored = layoutFor(page, breakpoint).layout
     return shownLayout(stored, hiddenOn(page, looker), columns)
-  }, [page, breakpoint, columns, verdictOf])
+  }, [page, breakpoint, columns, callerId, verdictOf])
   return { layout, columns }
 }
 

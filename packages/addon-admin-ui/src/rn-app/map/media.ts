@@ -1,6 +1,7 @@
 /** A player: what it plays and the buttons of its transport. */
-import type { DeviceTile } from '@dominevo/types'
+import type { DeviceTile, NowPlayingView } from '@dominevo/types'
 import { pressesOf } from '../../dashboards/model/large-form'
+import { playingWords } from '../../dashboards/model/playing-words'
 import { drawingSize, type MapContext } from './context'
 import type { Drawn } from './drawn'
 import { iconOf, lineOf, nameOf, tileState, toneOfTile } from './state'
@@ -15,16 +16,24 @@ export function transportOf(tile: DeviceTile) {
     .sort((a, b) => TRANSPORT.indexOf(a.id) - TRANSPORT.indexOf(b.id))
 }
 
-export function mediaTile(context: MapContext, tile: DeviceTile): Drawn {
+export function mediaTile(
+  context: MapContext,
+  tile: DeviceTile,
+  playing: NowPlayingView | null,
+): Drawn {
+  const { title, under } = playingWords(playing, nameOf(context, tile), false)
+  // The hub names a screen for every player: where music plays it is not one to look at.
+  const music = playing !== null && context.widget.look?.icon === undefined && tile.icon === 'tv'
   return {
     kind: 'media',
     data: {
       ...tileState(context, tile),
       size: drawingSize(context.size, 1),
-      name: nameOf(context, tile),
-      line: lineOf(context, { ...tile, value: null }),
-      icon: iconOf(context, tile),
+      name: title,
+      line: under === '' ? lineOf(context, { ...tile, value: null }) : under,
+      icon: music ? 'music' : iconOf(context, tile),
       tone: toneOfTile(context, tile),
+      ...(playing?.artworkUrl != null && { coverUri: playing.artworkUrl }),
       buttons: transportOf(tile),
     },
   }

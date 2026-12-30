@@ -106,12 +106,18 @@ export function useKitDeviceChanges(
 export function fireDeviceChange(...ids: number[]): void {
   for (const listener of host.deviceListeners) listener(ids)
 }
+export const useHubUrl = () => (path: string) =>
+  path.startsWith('/') ? `https://hub.test${path}` : path
+export const useAuthHeaders = () => (): Record<string, string> | undefined => undefined
 export const useKitLanguage = () => ({ preference: host.language, resolved: host.language })
 
 export function useKitCatalog(catalogs: Record<string, Record<string, string>>) {
   const texts = catalogs[host.language] ?? catalogs['en'] ?? {}
-  return (key: string, vars?: Record<string, string | number>): string =>
-    (texts[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars?.[name] ?? ''))
+  return (key: string, vars?: Record<string, string | number>): string => {
+    const form = vars?.['count'] === 1 ? 'one' : 'other'
+    const text = (vars?.['count'] === undefined ? undefined : texts[`${key}_${form}`]) ?? texts[key]
+    return (text ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars?.[name] ?? ''))
+  }
 }
 
 export function useKitPlace(name: string) {

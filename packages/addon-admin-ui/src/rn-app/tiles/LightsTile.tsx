@@ -11,6 +11,8 @@ import type { TileActions, TileState, TileTone } from './types'
 
 const CIRCLE = 54
 const CELL = 72
+/** As many lamps as this share the width in equal columns; more are a strip that scrolls. */
+const EVEN_UP_TO = 3
 
 export interface LampData {
   readonly id: string
@@ -44,6 +46,7 @@ const TONES: Readonly<Record<LampData['lit'], TileTone>> = {
 
 export function LightsTile({ data, onToggle, onOpen, onAsk }: LightsTileProps): ReactElement {
   const { colors, spacing, typography } = useTileLook()
+  const even = data.lamps.length <= EVEN_UP_TO
   return (
     <TileBox size={data.size}>
       <View style={{ flex: 1, paddingTop: spacing.lg, gap: spacing.xl }}>
@@ -66,6 +69,8 @@ export function LightsTile({ data, onToggle, onOpen, onAsk }: LightsTileProps): 
             flexGrow: 1,
             justifyContent: 'space-between',
           }}
+          // In equal columns there is nothing to scroll.
+          scrollEnabled={!even}
         >
           {data.lamps.map((lamp) => {
             const state = lamp.lit === 'unknown' ? { ...data, status: 'unknown' as const } : data
@@ -84,7 +89,7 @@ export function LightsTile({ data, onToggle, onOpen, onAsk }: LightsTileProps): 
                 onPress={toggle}
                 onLongPress={onOpen && (() => onOpen(lamp.id))}
                 style={{
-                  width: CELL,
+                  ...(even ? { flex: 1 } : { width: CELL }),
                   alignItems: 'center',
                   gap: spacing.md,
                   opacity: data.stale === true ? 0.55 : 1,

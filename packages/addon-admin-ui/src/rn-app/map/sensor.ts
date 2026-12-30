@@ -1,6 +1,6 @@
 /** A reading as a big number with its day behind it, or a sensor that says something is wrong. */
 import type { DeviceTile } from '@dominevo/types'
-import { withUnit } from '../../dashboards/model/tenths'
+import { rewritten, withUnit } from '../../dashboards/model/tenths'
 import { chartedReadingOf } from '../../dashboards/model/tile-reading'
 import { type DayTrend, drawingSize, type MapContext } from './context'
 import type { Drawn } from './drawn'
@@ -20,7 +20,8 @@ export function sensorTile(context: MapContext, tile: DeviceTile, trend: DayTren
   const state = tileState(context, tile)
   // A yes-or-no sensor has no number: its state says it.
   const measures = tile.kind !== 'sensor-binary' && state.status === 'ok'
-  const value = measures ? chartedReadingOf(tile, context.language).now : null
+  const now = measures ? chartedReadingOf(tile, context.language).now : null
+  const value = now === null ? null : rewritten(now, context.language)
   const warns = tile.tone === 'warning' || tile.tone === 'danger'
   const said = value === null ? lineOf(context, tile) : ''
   return {

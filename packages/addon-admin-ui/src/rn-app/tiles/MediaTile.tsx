@@ -1,6 +1,6 @@
 /** What a player plays: its cover, the two lines, the buttons that fit. */
-import { Icon } from '@dominevo/viewer-kit'
-import type { ReactElement } from 'react'
+import { Icon, useAuthHeaders, useHubUrl } from '@dominevo/viewer-kit'
+import { type ReactElement, useState } from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
 import { IconCircle } from './IconCircle'
 import { useTileLook } from './look'
@@ -19,8 +19,8 @@ export interface MediaButtonData {
 }
 
 export interface MediaTileData extends TileData {
+  /** As the hub gives it: absolute, or a path on it. */
   readonly coverUri?: string
-  readonly coverHeaders?: Readonly<Record<string, string>>
   readonly buttons: readonly MediaButtonData[]
 }
 
@@ -33,7 +33,12 @@ export function MediaTile({ data, onButton, onLongPress, onAsk }: MediaTileProps
   const { colors, radius, spacing, typography } = useTileLook()
   const narrow = data.size.w < 4
   const side = narrow ? SMALL_COVER : COVER
-  const cover = isBlind(data) ? undefined : data.coverUri
+  const hubUrl = useHubUrl()
+  const headersOf = useAuthHeaders()
+  // The address of a cover may have expired: its place is then the icon of the player.
+  const [broken, setBroken] = useState<string>()
+  const asked = isBlind(data) || data.coverUri === undefined ? undefined : hubUrl(data.coverUri)
+  const cover = asked === broken ? undefined : asked
   // A narrow tile has room for the middle button only.
   const middle = Math.floor(data.buttons.length / 2)
   const buttons = narrow ? data.buttons.slice(middle, middle + 1) : data.buttons
@@ -69,7 +74,8 @@ export function MediaTile({ data, onButton, onLongPress, onAsk }: MediaTileProps
               style={{ width: side, height: side, borderRadius: radius.xl, overflow: 'hidden' }}
             >
               <Image
-                source={{ uri: cover, headers: data.coverHeaders }}
+                source={{ uri: cover, headers: headersOf(cover) }}
+                onError={() => setBroken(cover)}
                 style={{ width: side, height: side }}
               />
             </View>

@@ -82,6 +82,7 @@ declare module 'react-native' {
   }
   export interface ScrollViewProps extends ViewProps {
     readonly horizontal?: boolean
+    readonly scrollEnabled?: boolean
     readonly showsHorizontalScrollIndicator?: boolean
     readonly contentContainerStyle?: StyleProp<ViewStyle>
   }
@@ -90,6 +91,7 @@ declare module 'react-native' {
       readonly uri: string
       readonly headers?: Readonly<Record<string, string>>
     }
+    readonly onError?: () => void
     readonly style?: StyleProp<ViewStyle>
   }
   export interface LayoutChangeEvent {

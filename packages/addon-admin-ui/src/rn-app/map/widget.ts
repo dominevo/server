@@ -1,4 +1,5 @@
 /** A widget of a page as the tile it is drawn with. */
+import type { NowPlayingView } from '@dominevo/types'
 import type { TileRead } from '../../dashboards/data/page-tiles'
 import type { RoomRead } from '../../dashboards/data/rooms'
 import { coreDevicesOf } from '../../dashboards/model/widget-name'
@@ -19,6 +20,8 @@ export interface WidgetReads {
   /** The room of a widget about one. */
   readonly room: RoomRead
   readonly trend: DayTrend | null
+  /** What the widget's player plays. */
+  readonly playing?: NowPlayingView | null
 }
 
 /** The device whose tile the widget is, where it is of one and this app draws it. */
@@ -39,5 +42,5 @@ export function mapWidget(context: MapContext, reads: WidgetReads): Drawn {
   if (read.status !== 'ok') return missingTile(context, read.status)
   if (widget.widgetId === 'camera') return cameraTile(context, read.tile)
   if (widget.widgetId === 'sensor-chart') return sensorTile(context, read.tile, reads.trend)
-  return deviceTile(context, read.tile, reads.trend)
+  return deviceTile(context, read.tile, reads)
 }

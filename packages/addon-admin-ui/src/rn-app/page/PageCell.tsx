@@ -14,6 +14,7 @@ import { drawnDeviceOf, mapWidget } from '../map/widget'
 import { useWords } from '../words'
 import { TileView } from './TileView'
 import { useDayTrend } from './use-day-trend'
+import { usePlaying } from './use-playing'
 
 export interface CellDevice {
   readonly deviceId: number
@@ -38,6 +39,13 @@ function trendTile(widget: DashboardWidget, size: GridSize, read: TileRead | und
   return charted && known ? read.tile : undefined
 }
 
+/** Where a player that is on has room to say what it plays. */
+function playerTile(size: GridSize, read: TileRead | undefined) {
+  if (size.w < 2 || read?.status !== 'ok' || read.tile.kind !== 'media') return undefined
+  const { state } = read.tile
+  return state === 'off' || state === 'offline' || state === 'unknown' ? undefined : read.tile
+}
+
 function Cell({ widget, w, h, devices, room, stale }: PageCellProps): ReactElement {
   const text = useWords()
   const { language } = useDashboardHost()
@@ -54,9 +62,10 @@ function Cell({ widget, w, h, devices, room, stale }: PageCellProps): ReactEleme
     deviceId,
     seriesKey: textSetting(widget, 'series'),
   })
+  const playing = usePlaying(playerTile(size, read))
   const drawn = mapWidget(
     { widget, size, text, language, stale: stale && read?.status !== 'pending' },
-    { tileOf, room, trend },
+    { tileOf, room, trend, playing },
   )
   return <TileView drawn={drawn} />
 }

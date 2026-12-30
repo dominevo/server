@@ -23,6 +23,18 @@ describe('why a widget is hidden', () => {
     ['it is for others', { people: { mode: 'only', userIds: ['bob'] } }, {}, 'people'],
     ['it is for all but others', { people: { mode: 'except', userIds: ['bob'] } }, {}, null],
     ['it is for all but them', { people: { mode: 'except', userIds: ['alice'] } }, {}, 'people'],
+    [
+      'nobody can tell who is looking, and it is for one',
+      { people: { mode: 'only', userIds: ['alice'] } },
+      { callerId: undefined },
+      'people',
+    ],
+    [
+      'nobody can tell who is looking, and it is for all but one',
+      { people: { mode: 'except', userIds: ['bob'] } },
+      { callerId: undefined },
+      'people',
+    ],
     ['its condition is true', { when: WHEN }, {}, null],
     ['its condition is not', { when: WHEN }, { verdictOf: () => 'hidden' }, 'condition'],
     ['nobody can tell', { when: WHEN }, { verdictOf: () => 'unknown' }, null],

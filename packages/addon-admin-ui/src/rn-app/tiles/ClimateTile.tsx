@@ -1,7 +1,7 @@
 /** A thermostat: the ring of the room's temperature, the target in words, a step down and up. */
 import { Icon } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { Path, Svg } from 'react-native-svg'
 import type { GridSize } from '../../dashboards/model/layout'
 import { arcTo } from './arc'
@@ -14,6 +14,8 @@ import type { TileActions, TileState } from './types'
 const RING = 148
 const STROKE = 12
 const RING_TOP = 36
+const LINE = 1.25
+const BUTTONS_DOWN = 90
 const STEP = 34
 /** The words inside the ring grow no further than the ring has room for. */
 const RING_TEXT_SCALE = 1.2
@@ -42,6 +44,12 @@ interface ClimateTileProps extends Pick<TileActions, 'onLongPress' | 'onAsk'> {
 export function ClimateTile({ data, onStep, onAsk, onLongPress }: ClimateTileProps): ReactElement {
   const { colors, spacing, typography, radius } = useTileLook()
   const value = knownOf(data, data.value)
+  const { fontScale } = useWindowDimensions()
+  // Under the title whatever size the person reads at.
+  const ringTop = Math.max(
+    RING_TOP,
+    spacing.lg + typography.size.md * LINE * fontScale + spacing.sm,
+  )
   const current = knownOf(data, data.current)
   const part =
     current === null || data.max <= data.min ? 0 : (current - data.min) / (data.max - data.min)
@@ -101,7 +109,7 @@ export function ClimateTile({ data, onStep, onAsk, onLongPress }: ClimateTilePro
       <View
         style={{
           position: 'absolute',
-          top: RING_TOP,
+          top: ringTop,
           left: 0,
           right: 0,
           alignItems: 'center',
@@ -153,7 +161,8 @@ export function ClimateTile({ data, onStep, onAsk, onLongPress }: ClimateTilePro
       <View
         style={{
           position: 'absolute',
-          bottom: spacing.sm,
+          // Across the gap of the ring, wherever the title leaves it.
+          top: ringTop + BUTTONS_DOWN,
           left: 0,
           right: 0,
           flexDirection: 'row',

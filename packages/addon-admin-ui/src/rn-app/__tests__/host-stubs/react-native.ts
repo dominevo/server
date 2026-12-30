@@ -55,7 +55,7 @@ export const Text = element('span')
 export const Pressable = element('button')
 export const ScrollView = element('div')
 export const Image = ({ source }: { source: { uri: string } }): ReactElement =>
-  createElement('img', { src: source.uri, alt: '' })
+  createElement('img', { src: source.uri, alt: '', 'data-testid': 'image', 'data-uri': source.uri })
 export const ActivityIndicator = (): ReactElement => createElement('div', { role: 'progressbar' })
 export const StyleSheet = { create: <T>(styles: T): T => styles }
 export const useWindowDimensions = (): { width: number; height: number; fontScale: number } => ({

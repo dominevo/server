@@ -3,6 +3,8 @@ import type { DeviceTile } from '@dominevo/types'
 import { useState } from 'react'
 import { type Playing, usePlaying } from './use-playing'
 
+export { type PlayingWords, playingWords } from '../../model/playing-words'
+
 export interface CoverRead extends Playing {
   /** `null` = none to show: nothing is known, there is none, or its address does not open. */
   readonly picture: string | null
@@ -22,22 +24,4 @@ export function useCover(tile: DeviceTile): CoverRead {
     waits: now.on && now.read.status === 'pending',
     onBroken: () => setBroken(picture),
   }
-}
-
-export interface PlayingWords {
-  readonly title: string
-  /** Who it is by and what plays it; empty where the title says all there is. */
-  readonly under: string
-}
-
-export function playingWords(
-  playing: Playing['playing'],
-  name: string,
-  nameHidden: boolean,
-): PlayingWords {
-  const title = playing?.title ?? name
-  const under = [playing?.subtitle ?? null, title === name || nameHidden ? null : name]
-    .filter((one) => one !== null)
-    .join(' · ')
-  return { title, under }
 }

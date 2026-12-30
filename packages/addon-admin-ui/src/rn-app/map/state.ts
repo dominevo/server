@@ -1,5 +1,6 @@
 /** The words, the colour and the state of a device's tile. */
 import type { DeviceTile } from '@dominevo/types'
+import { rewritten } from '../../dashboards/model/tenths'
 import { textSetting } from '../../dashboards/model/widget-name'
 import { LOOK_ONLY } from '../look-only'
 import type { TileState, TileTone } from '../tiles/types'
@@ -28,11 +29,12 @@ export const nameOf = ({ widget }: MapContext, tile: DeviceTile): string =>
   textSetting(widget, 'title') ?? tile.name
 
 /** The words of the hub for its state; its reading where it has one and is not off. */
-export function lineOf({ text }: MapContext, tile: DeviceTile): string {
+export function lineOf({ text, language }: MapContext, tile: DeviceTile): string {
   if (tile.state === 'offline') return tile.stateText.text || text('dashboardsApp.tile.offline')
   if (tile.state === 'unknown') return text('dashboardsApp.tile.unknown')
   const value = tile.value?.text ?? ''
-  return value === '' || value === '—' || tile.state === 'off' ? tile.stateText.text : value
+  const said = value === '' || value === '—' || tile.state === 'off' ? tile.stateText.text : value
+  return rewritten(said, language)
 }
 
 export const iconOf = ({ widget }: MapContext, tile: DeviceTile): string => {

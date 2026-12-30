@@ -16,3 +16,12 @@ export function withUnit(value: number | null, unit: string | null, language: st
   if (unit.startsWith('°')) return `${number}°`
   return UNIT_WITHOUT_SPACE.test(unit) ? `${number}${unit}` : `${number} ${unit}`
 }
+
+const NUMBER_THEN_UNIT = /^(-?\d+(?:[.,]\d+)?)\s*(\D*)$/
+
+/** A text of the hub that is a number with its unit, written as `withUnit` writes it; any other as it is. */
+export function rewritten(text: string, language: string): string {
+  const [, number, unit] = NUMBER_THEN_UNIT.exec(text) ?? []
+  if (number === undefined || unit === undefined) return text
+  return withUnit(Number(number.replace(',', '.')), unit, language)
+}
