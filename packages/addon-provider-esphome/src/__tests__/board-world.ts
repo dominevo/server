@@ -16,10 +16,55 @@ import { toEspEntity } from '../esphome-client-link.js'
 import type { EspEntity, EspServiceInfo, EspState } from '../esphome-link.js'
 import { espLinkHub } from '../esphome-link-hub.js'
 import { type LogLine, makeCtx } from './fake-ctx.js'
-import { FakeLink } from './fake-link.js'
+import { BOARD_INFO, FakeLink } from './fake-link.js'
 
 export const BROKER = 'esp_forms'
 export const BOARD_STABLE_ID = `esp:${BROKER}:board`
+
+export const RELAY: Entity = { type: 'switch', key: 11, name: 'Relay', objectId: 'relay' }
+export const SECOND: Entity = { type: 'switch', key: 12, name: 'Pump', objectId: 'pump' }
+export const LAMP: Entity = { type: 'light', key: 13, name: 'Lamp', objectId: 'lamp' }
+export const SHUTTER: Entity = {
+  type: 'cover',
+  key: 14,
+  name: 'Shutter',
+  objectId: 'shutter',
+  supportsPosition: true,
+  supportsStop: true,
+}
+/** A cover of a class that opens a way in. */
+export const coverOfClass = (deviceClass: string): Entity => ({
+  type: 'cover',
+  key: 15,
+  name: 'Big door',
+  objectId: 'big_door',
+  deviceClass,
+})
+export const GARAGE = coverOfClass('garage')
+/** What a relay board usually lists beside its relay. */
+export const REST: readonly Entity[] = [
+  { type: 'switch', key: 21, name: 'Status LED', objectId: 'status_led', entityCategory: 1 },
+  { type: 'sensor', key: 22, name: 'Temp', objectId: 'temp', deviceClass: 'temperature' },
+  { type: 'sensor', key: 23, name: 'Power', objectId: 'power', deviceClass: 'power' },
+  { type: 'binary_sensor', key: 24, name: 'Door', objectId: 'door', deviceClass: 'door' },
+  { type: 'button', key: 25, name: 'Restart', objectId: 'restart' },
+  { type: 'number', key: 26, name: 'Delay', objectId: 'delay' },
+  { type: 'select', key: 27, name: 'Mode', objectId: 'mode' },
+]
+export const REST_KEYS = [
+  'switch-status_led',
+  'power-meter',
+  'sensor-temp',
+  'binary_sensor-door',
+  'button-restart',
+  'number-delay',
+  'select-mode',
+]
+export const IR_SERVICE = {
+  name: 'send_raw',
+  key: 1,
+  args: [{ name: 'command', type: 'int[]' as const }],
+}
 
 /** Entities as the wire library lists them, decoded by the adapter the addon uses. */
 export function decoded(entities: readonly Entity[]): readonly EspEntity[] {
@@ -35,6 +80,8 @@ export interface BoardOptions {
   readonly unmapped?: readonly string[]
   readonly services?: readonly EspServiceInfo[]
   readonly states?: readonly EspState[]
+  /** The MAC address the board reports; '' = it reports none. */
+  readonly mac?: string
 }
 
 export class BoardWorld {
@@ -45,10 +92,14 @@ export class BoardWorld {
     integrationId: 'int-1',
   }
   fold: ContainerFoldRecord | undefined
+  /** The role on the row of the board. */
+  role: string | null = null
   readonly registered: Registered[] = []
   readonly logs: LogLine[] = []
   /** The role the operator gave a child, by child key. */
   readonly childRoles = new Map<string, string>()
+  /** The name the operator gave a child, by child key. */
+  readonly childNames = new Map<string, string>()
   rolesReadable = true
   link: FakeLink | null = null
   providers = new Map<string, unknown>()
@@ -77,6 +128,7 @@ export class BoardWorld {
       type: this.type,
       stableId: BOARD_STABLE_ID,
       logs: this.logs,
+      role: this.role,
       ...(this.fold === undefined ? {} : { fold: this.fold }),
       api: {
         deviceManager: {
@@ -84,7 +136,12 @@ export class BoardWorld {
             query: async ({ deviceId }: { readonly deviceId: number }) => {
               if (!this.rolesReadable) throw new Error('the hub did not answer')
               const key = this.childKeys[deviceId - 100]
-              return { role: key === undefined ? null : (this.childRoles.get(key) ?? null) }
+              if (key === undefined) return { name: '', location: null, role: null }
+              return {
+                name: this.childNames.get(key) ?? 'Part',
+                location: null,
+                role: this.childRoles.get(key) ?? null,
+              }
             },
           },
         },
@@ -114,6 +171,7 @@ export class BoardWorld {
     const link = new FakeLink(entities, options.states ?? [])
     link.unmapped = options.unmapped ?? []
     link.services = options.services ?? []
+    if (options.mac !== undefined) link.boardInfo = { ...BOARD_INFO, macAddress: options.mac }
     this.link = link
     espLinkHub.attach(BROKER, link)
     if (this.current !== null) {
@@ -130,10 +188,12 @@ export class BoardWorld {
     this.current?.markOnline(false)
   }
 
-  /** The core applied this form: the child is gone and the device is built again. */
+  /** The core applied this form: the child is gone, its role is the device's, the device is built again. */
   async applyForm(key: string): Promise<void> {
     const form = this.last.forms.find((candidate) => candidate.key === key)
     if (form === undefined) throw new Error(`the board does not list ${key}`)
+    const child = this.device.getAccessoryChildren().find((spec) => spec.stableIdSuffix === key)
+    this.role = this.childRoles.get(key) ?? child?.meta.role ?? null
     this.type = form.type
     this.fold = { type: form.type, primaryChildKey: key, appliedAt: 1 }
     await this.register()
@@ -143,6 +203,7 @@ export class BoardWorld {
   async unfold(): Promise<void> {
     this.type = DeviceType.Container
     this.fold = undefined
+    this.role = null
     await this.register()
   }
 

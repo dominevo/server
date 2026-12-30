@@ -7,13 +7,18 @@
  * stay children in every form.
  */
 import {
+  automaticControlFold,
   type ContainerControl,
   type ContainerControlRules,
+  type ContainerFoldDeclaration,
   coverAsksBeforeMoving,
   DeviceRole,
+  isWayIn,
+  normaliseMac,
   sameControls,
 } from '@dominevo/types'
 import { z } from 'zod'
+import type { BoardFormPolicy } from './board-form-policy.js'
 import { espChildSchema } from './devices/esp-child-config.js'
 import { childConfigFor, deviceTypeOf } from './esphome-child-spec.js'
 import { type ChildPlan, isExposed, planBoard } from './esphome-entity-spec.js'
@@ -27,6 +32,8 @@ export const espControlSchema = z.object({
   name: z.string(),
   /** The role the operator gave the child. */
   role: z.enum(DeviceRole).optional(),
+  /** The name or the room the operator gave the child says a way in (`isWayIn`). */
+  wayIn: z.literal(true).optional(),
   /** The config of the child, which is also what the board drives in this form. */
   child: espChildSchema,
 })
@@ -53,10 +60,17 @@ export function classRoleOf(
   return child.kind === 'cover' ? GUARDED_CLASS_ROLE[child.deviceClass ?? ''] : undefined
 }
 
-/** A garage, a gate or a door, by its class or by the role the operator gave it. */
-function opensAWayIn({ child, role }: EspControl): boolean {
-  if (child.kind !== 'cover') return false
-  return [role, classRoleOf(child)].some((r) => r !== undefined && coverAsksBeforeMoving(r))
+/**
+ * A garage, a gate or a door, by its class, by the role the operator gave it or by any name it has: a
+ * gate is as often a plain relay called "Gate". A light opens nothing.
+ */
+function opensAWayIn({ child, role, name, wayIn }: EspControl): boolean {
+  if (child.kind === 'light') return false
+  return (
+    wayIn === true ||
+    isWayIn(name) ||
+    [role, classRoleOf(child)].some((r) => r !== undefined && coverAsksBeforeMoving(r))
+  )
 }
 
 /** Through the schema, so a stored config and a fresh one spell their fields in one order. */
@@ -65,7 +79,8 @@ const childText = (control: EspControl): string =>
 
 export const ESP_CONTROLS: ContainerControlRules<EspControl> = {
   typeOf: (control) => deviceTypeOf(control.child.kind),
-  same: (a, b) => a.name === b.name && a.role === b.role && childText(a) === childText(b),
+  same: (a, b) =>
+    a.name === b.name && a.role === b.role && a.wayIn === b.wayIn && childText(a) === childText(b),
   foldsByItself: (control) => !opensAWayIn(control),
 }
 
@@ -76,6 +91,21 @@ export function sameParts(a: EspBoardParts, b: EspBoardParts): boolean {
   )
 }
 
+/** The form a board of these parts takes without being asked, or null. */
+export function boardFold(
+  parts: EspBoardParts,
+  policy: BoardFormPolicy,
+): ContainerFoldDeclaration | null {
+  if (policy === 'offer' || parts.otherMainParts.length > 0) return null
+  return automaticControlFold(parts.controls, ESP_CONTROLS)
+}
+
+/** The MAC address in one spelling, or null when the board tells none. */
+export function knownMac(raw: string | undefined): string | null {
+  const mac = normaliseMac(raw ?? '')
+  return mac.ok ? mac.value : null
+}
+
 function isControl(plan: ChildPlan): boolean {
   return (
     (plan.kind === 'switch' || plan.kind === 'light' || plan.kind === 'cover') &&
@@ -83,39 +113,88 @@ function isControl(plan: ChildPlan): boolean {
   )
 }
 
-/** The live controls, each under the key and role its stored record has. */
-function liveControls(
+/** `key`, or the first of `key-2`, `key-3`, ... that nothing else has. */
+function freeKey(key: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(key)) return key
+  let at = 2
+  while (taken.has(`${key}-${at}`)) at += 1
+  return `${key}-${at}`
+}
+
+/**
+ * The child key of each listed entity. A control keeps its stored key, also when its entity was
+ * renamed since; so a new entity may have the id that is still the key of another control, and gets a
+ * key of its own. The key of the control the board became is never given to another entity.
+ */
+export function childKeys(
   link: EspLink,
-  brokerId: string,
   stored: readonly EspControl[],
-): readonly EspControl[] {
+  absorbedKey: string | null,
+): ReadonlyMap<string, string> {
+  const plans = planBoard(link.entities())
+  const ids = new Set(plans.flatMap(({ entity }) => (entity === undefined ? [] : [entity.id])))
+  const known = stored.flatMap(({ key, child }): readonly (readonly [string, string])[] =>
+    child.entityId !== undefined && ids.has(child.entityId) ? [[child.entityId, key]] : [],
+  )
+  const keys = new Map(known)
+  const claimed = new Set([
+    ...known.map(([, key]) => key),
+    ...(absorbedKey === null ? [] : [absorbedKey]),
+  ])
+  for (const id of ids) {
+    if (keys.has(id)) continue
+    // A made-up key is never the id of an entity that is on the list as well.
+    const key = claimed.has(id) ? freeKey(id, new Set([...claimed, ...ids])) : id
+    keys.set(id, key)
+    claimed.add(key)
+  }
+  return keys
+}
+
+/** The live controls, each under its key and with what its stored record says of its child. */
+function liveControls({
+  link,
+  brokerId,
+  stored,
+  absorbedKey,
+}: EspBoardReading): readonly EspControl[] {
   const byEntity = new Map(stored.map((control) => [control.child.entityId, control]))
+  const keys = childKeys(link, stored, absorbedKey)
   const byKey = new Map<string, EspControl>()
   for (const plan of planBoard(link.entities()).filter(isControl)) {
-    const known = byEntity.get(plan.entity?.id)
-    const key = known?.key ?? plan.key
+    const key = keys.get(plan.key) ?? plan.key
     // A list the board answered twice holds the same control twice.
     if (byKey.has(key)) continue
     byKey.set(key, {
       key,
       name: plan.name,
-      ...(known?.role !== undefined ? { role: known.role } : {}),
+      ...ofChild(byEntity.get(plan.entity?.id)),
       child: childConfigFor(plan, brokerId),
     })
   }
   return [...byKey.values()]
 }
 
+/** What a control has from its child, not from the board. */
+function ofChild(control: EspControl | undefined): Pick<EspControl, 'role' | 'wayIn'> {
+  return {
+    ...(control?.role !== undefined ? { role: control.role } : {}),
+    ...(control?.wayIn !== undefined ? { wayIn: control.wayIn } : {}),
+  }
+}
+
 /**
  * The controls of a board that became `absorbedKey`, when the entity behind it is no longer listed.
  * An entity id comes from the entity's name, so a rename reads as one control lost and one gained:
- * exactly one of each, of the same kind and class, is the same control under a new name. Anything
- * else is not guessed: the record stays and the board says it is unavailable.
+ * exactly one of each, of the same kind and class, is the same control under a new name. That holds for
+ * one and the same board only (`sameBoard`): another one at this address has a control of its own there.
+ * Anything else is not guessed: the record stays and the board says it is unavailable.
  */
 function followAbsorbed(
   stored: readonly EspControl[],
   live: readonly EspControl[],
   absorbedKey: string,
+  sameBoard: boolean,
 ): readonly EspControl[] {
   const absorbed = stored.find((control) => control.key === absorbedKey)
   if (absorbed === undefined || live.some((control) => control.key === absorbedKey)) return live
@@ -128,14 +207,14 @@ function followAbsorbed(
       alike(control) && !others.some((other) => other.key === control.key)
   const lost = stored.filter(missingFrom(live))
   const gained = live.filter(missingFrom(stored))
-  const renamed = lost.length === 1 && gained.length === 1 ? gained[0] : undefined
+  const renamed = sameBoard && lost.length === 1 && gained.length === 1 ? gained[0] : undefined
   if (renamed === undefined) return [absorbed, ...live]
   return live.map((control) =>
     control === renamed
       ? {
           ...control,
           key: absorbed.key,
-          ...(absorbed.role !== undefined ? { role: absorbed.role } : {}),
+          ...ofChild(absorbed),
         }
       : control,
   )
@@ -148,14 +227,16 @@ export interface EspBoardReading {
   readonly stored: readonly EspControl[]
   /** The control the board became, or null while it is a container. */
   readonly absorbedKey: string | null
+  /** The board that answers is, by its MAC address, the one the stored controls were read from. */
+  readonly sameBoard: boolean
 }
 
 /** What the connected board is made of now. The library lists a board whole, so one read is enough. */
 export function readBoardParts(reading: EspBoardReading): EspBoardParts {
-  const { link, brokerId, irServices, stored, absorbedKey } = reading
-  const live = liveControls(link, brokerId, stored)
+  const { link, irServices, stored, absorbedKey, sameBoard } = reading
+  const live = liveControls(reading)
   return {
-    controls: absorbedKey === null ? live : followAbsorbed(stored, live, absorbedKey),
+    controls: absorbedKey === null ? live : followAbsorbed(stored, live, absorbedKey, sameBoard),
     otherMainParts: [
       ...link.unmappedControls(),
       ...planIrServices(link.listServices(), irServices).map((plan) => `svc:${plan.name}`),

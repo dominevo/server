@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import {
-  automaticControlFold,
   BaseDevice,
   buildDeviceAdminUrl,
   type ContainerFoldDeclaration,
@@ -14,15 +13,20 @@ import {
   errMsg,
   type AccessoryChildSpec,
   type DeviceContext,
+  isWayIn,
   resyncCapability,
   resyncThroughAdoption,
 } from '@dominevo/types'
+import { BOARD_FORM_POLICY } from '../board-form-policy.js'
 import {
+  boardFold,
+  childKeys,
   classRoleOf,
   ESP_CONTROLS,
   type EspBoardParts,
   type EspControl,
   espControlSchema,
+  knownMac,
   readBoardParts,
   sameParts,
 } from '../esphome-board-controls.js'
@@ -31,6 +35,7 @@ import { planBoard, type ChildPlan } from '../esphome-entity-spec.js'
 import { espIrOverrides } from '../esphome-ir-overrides.js'
 import { planIrServices, type IrServicePlan } from '../esphome-ir-plan.js'
 import { espBoardIdentifiers } from '../esphome-identifiers.js'
+import type { EspLink } from '../esphome-link.js'
 import { espLinkHub } from '../esphome-link-hub.js'
 import { actuatorFeatures, EspActuatorBehavior } from './esp-actuator-behavior.js'
 import { EspEntityFeed } from './esp-entity-feed.js'
@@ -63,6 +68,8 @@ export const espContainerSchema = z.object({
   controls: z.array(espControlSchema).optional(),
   /** What else made the board more than a single control on that connect. */
   otherMainParts: z.array(z.string()).optional(),
+  /** The MAC address of the board those controls were read from; empty when it told none. */
+  macAddress: z.string().optional(),
 })
 
 export type EspContainerConfig = z.infer<typeof espContainerSchema>
@@ -104,7 +111,11 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
     const fold = ctx.deviceMeta.fold
     const applied = fold?.appliedAt !== undefined ? fold : undefined
     const absorbed = cfg.controls?.find((control) => control.key === applied?.primaryChildKey)
-    const role = absorbed === undefined ? undefined : (absorbed.role ?? classRoleOf(absorbed.child))
+    // The core put the role the child had when the form was picked on the row; the stored one is as old
+    // as the last connect.
+    const onRow = z.enum(DeviceRole).safeParse(ctx.deviceMeta.role ?? undefined).data
+    const role =
+      absorbed === undefined ? undefined : (onRow ?? absorbed.role ?? classRoleOf(absorbed.child))
     super(ctx, espContainerSchema, {
       type: applied?.type ?? DeviceType.Container,
       ...(role !== undefined ? { role } : {}),
@@ -138,7 +149,13 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
       applyState: (state) => actuator.applyState(state),
       markOnline: () => this.markOnline(true),
     })
-    const actuator = new EspActuatorBehavior(this, ctx, feed, control.child)
+    const send: EspEntityFeed['send'] = (command) => {
+      if (this.absorbedGone()) {
+        throw new Error(`The control this board became is gone (broker ${this.brokerId})`)
+      }
+      feed.send(command)
+    }
+    const actuator = new EspActuatorBehavior(this, ctx, { send }, control.child)
     actuator.registerCaps()
     feed.attach()
     return feed
@@ -164,10 +181,10 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
   }
 
   /**
-   * The form this board takes by itself: its only control, when nothing else makes it more than that
-   * and moving it opens no way in. Once applied it is the stored one, frozen. A connected board must
-   * still agree with the stored controls; one that is away answers from them, so a boot without the
-   * board does not withdraw a fold the core has not applied yet.
+   * The form this board takes by itself, as far as {@link BOARD_FORM_POLICY} lets it take one. A form
+   * that was applied is the stored one, frozen. A connected board must still agree with the stored
+   * controls; one that is away answers from them, so a boot without the board does not withdraw a fold
+   * the core has not applied yet.
    */
   override getContainerFold(): ContainerFoldDeclaration | null {
     const stored = this.ctx.deviceMeta.fold
@@ -175,10 +192,10 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
       return { type: stored.type, primaryChildKey: stored.primaryChildKey }
     }
     const parts = this.storedParts()
-    if (parts === null || parts.otherMainParts.length > 0) return null
+    if (parts === null) return null
     const live = this.liveParts()
     if (live !== null && !sameParts(parts, live)) return null
-    return automaticControlFold(parts.controls, ESP_CONTROLS)
+    return boardFold(parts, BOARD_FORM_POLICY)
   }
 
   /** The forms the operator may pick (planning#1462): one per control, connected or not. */
@@ -205,7 +222,16 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
       irServices: espIrOverrides.get(this.id),
       stored: this.storedParts()?.controls ?? [],
       absorbedKey: this.foldedKey,
+      sameBoard: this.otherBoard(link) === null,
     })
+  }
+
+  /** Why the board that answers may not be the one the stored controls are of; null when it is. */
+  private otherBoard(link: EspLink): 'mac-unknown' | 'mac-changed' | null {
+    const stored = knownMac(this.config.values.macAddress)
+    const live = knownMac(link.info()?.macAddress)
+    if (stored === null || live === null) return 'mac-unknown'
+    return stored === live ? null : 'mac-changed'
   }
 
   /**
@@ -214,12 +240,23 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
    */
   private async storeParts(): Promise<void> {
     if (this.disposed) return
+    const link = espLinkHub.link(this.brokerId)
     const live = this.liveParts()
-    if (live === null) return
+    if (link === null || live === null) return
+    // Maybe another board: what it lists says nothing of the control this device is.
+    if (this.absorbedGone() && this.otherBoard(link) !== null) {
+      this.sayAbsorbedGone()
+      return
+    }
     try {
-      const next = { ...live, controls: await this.withChildRoles(live.controls) }
+      const macAddress = knownMac(link.info()?.macAddress) ?? ''
+      const next = { ...live, controls: await this.withChildFacts(live.controls) }
       const stored = this.storedParts()
-      const unchanged = stored === null ? next.controls.length === 0 : sameParts(stored, next)
+      const unchanged =
+        stored === null
+          ? next.controls.length === 0
+          : sameParts(stored, next) &&
+            (macAddress === '' || macAddress === this.config.values.macAddress)
       if (this.disposed) return
       if (unchanged) {
         this.sayAbsorbedGone()
@@ -233,7 +270,7 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
           otherMainParts: next.otherMainParts,
         },
       })
-      await this.ctx.devices.applyDerivedSpec(this.id, { config: { ...next } })
+      await this.ctx.devices.applyDerivedSpec(this.id, { config: { ...next, macAddress } })
     } catch (err: unknown) {
       this.ctx.logger.warn('esphome: the controls of the board were not stored', {
         tags: { deviceId: this.id },
@@ -243,11 +280,11 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
   }
 
   /**
-   * The role the operator gave each control's child. It decides whether a cover may be taken by
-   * itself, so a read that fails stores nothing: the next connect asks again. The control the board
-   * became has no child, and keeps the role it was stored with.
+   * The role the operator gave each control's child, and whether the name or the room it has says a way
+   * in. They decide whether a control may be taken by itself, so a read that fails stores nothing: the
+   * next connect asks again. The control the board became has no child, and keeps what was stored.
    */
-  private async withChildRoles(controls: readonly EspControl[]): Promise<readonly EspControl[]> {
+  private async withChildFacts(controls: readonly EspControl[]): Promise<readonly EspControl[]> {
     const children = await this.ctx.devices.getChildren(this.id)
     return Promise.all(
       controls.map(async (control) => {
@@ -256,8 +293,13 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
         const meta = await this.ctx.api.deviceManager.loadMeta.query({ deviceId: child.id })
         if (meta === null) return control
         const role = espControlSchema.shape.role.safeParse(meta.role ?? undefined).data
-        const { role: _stored, ...rest } = control
-        return role === undefined ? rest : { ...rest, role }
+        const { role: _role, wayIn: _wayIn, ...rest } = control
+        const called = [meta.name, meta.location].some((text) => text != null && isWayIn(text))
+        return {
+          ...rest,
+          ...(role === undefined ? {} : { role }),
+          ...(called && control.child.kind !== 'light' ? { wayIn: true as const } : {}),
+        }
       }),
     )
   }
@@ -265,9 +307,11 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
   private sayAbsorbedGone(): void {
     if (this.goneSaid || !this.absorbedGone()) return
     this.goneSaid = true
+    const link = espLinkHub.link(this.brokerId)
+    const reason = (link === null ? null : this.otherBoard(link)) ?? 'not-listed'
     this.ctx.logger.warn('esphome: the control this board became is gone; it stays unavailable', {
       tags: { deviceId: this.id },
-      meta: { brokerId: this.brokerId, primaryChildKey: this.foldedKey },
+      meta: { brokerId: this.brokerId, primaryChildKey: this.foldedKey, reason },
     })
   }
 
@@ -452,8 +496,12 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
     const controls = new Map(
       (this.liveParts()?.controls ?? []).map((control) => [control.child.entityId, control]),
     )
+    const keys = childKeys(link, this.storedParts()?.controls ?? [], this.foldedKey)
     const entityChildren = planBoard(link.entities())
-      .map((plan) => this.childSpec(plan, controls.get(plan.entity?.id)))
+      .map((plan) => {
+        const control = controls.get(plan.entity?.id)
+        return this.childSpec(plan, control?.key ?? keys.get(plan.key) ?? plan.key, control?.role)
+      })
       .filter((spec) => spec.stableIdSuffix !== this.foldedKey)
     const transmitters = planIrServices(link.listServices(), espIrOverrides.get(this.id)).map(
       (plan) => this.irChildSpec(plan),
@@ -504,14 +552,18 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
     }
   }
 
-  /** `control`: the record of a plan that is one of the board's controls; its key outlives a rename. */
-  private childSpec(plan: ChildPlan, control: EspControl | undefined): AccessoryChildSpec {
+  /** `key`: the plan's own, or the one it has had since before a rename. */
+  private childSpec(
+    plan: ChildPlan,
+    key: string,
+    ownRole: DeviceRole | undefined,
+  ): AccessoryChildSpec {
     const config = childConfigFor(plan, this.brokerId)
     // The core fills a role only where there is none, so the operator's own stays.
-    const role = control?.role ?? classRoleOf(config) ?? roleOf(plan.kind)
+    const role = ownRole ?? classRoleOf(config) ?? roleOf(plan.kind)
     const name = plan.name.length > 0 ? plan.name : this.name
     return {
-      stableIdSuffix: control?.key ?? plan.key,
+      stableIdSuffix: key,
       meta: {
         type: deviceTypeOf(plan.kind),
         name,

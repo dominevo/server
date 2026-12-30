@@ -1,60 +1,33 @@
-/** The forms an ESPHome board can take, and the one it takes by itself (planning#1462). */
+/**
+ * The forms an ESPHome board can take (planning#1462). It takes none by itself; the rule for a board
+ * that would is in `esp-board-form-policy.spec.ts`.
+ */
 import {
   type CoverStatus,
+  type DeviceConstructor,
   DeviceRole,
   DeviceType,
   type IDevice,
-  type DeviceConstructor,
   type SwitchStatus,
 } from '@dominevo/types'
 import type { Entity } from 'esphome-client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ESPHomeProviderAddon } from '../addon.js'
 import { EspContainerDevice } from '../devices/esp-container-device.js'
-import { BOARD_STABLE_ID, BoardWorld, decoded } from './board-world.js'
-
-const RELAY: Entity = { type: 'switch', key: 11, name: 'Relay', objectId: 'relay' }
-const SECOND: Entity = { type: 'switch', key: 12, name: 'Pump', objectId: 'pump' }
-const LAMP: Entity = { type: 'light', key: 13, name: 'Lamp', objectId: 'lamp' }
-const SHUTTER: Entity = {
-  type: 'cover',
-  key: 14,
-  name: 'Shutter',
-  objectId: 'shutter',
-  supportsPosition: true,
-  supportsStop: true,
-}
-const GARAGE: Entity = {
-  type: 'cover',
-  key: 15,
-  name: 'Big door',
-  objectId: 'big_door',
-  deviceClass: 'garage',
-}
-/** What a relay board usually lists beside its relay. */
-const REST: readonly Entity[] = [
-  { type: 'switch', key: 21, name: 'Status LED', objectId: 'status_led', entityCategory: 1 },
-  { type: 'sensor', key: 22, name: 'Temp', objectId: 'temp', deviceClass: 'temperature' },
-  { type: 'sensor', key: 23, name: 'Power', objectId: 'power', deviceClass: 'power' },
-  { type: 'binary_sensor', key: 24, name: 'Door', objectId: 'door', deviceClass: 'door' },
-  { type: 'button', key: 25, name: 'Restart', objectId: 'restart' },
-  { type: 'number', key: 26, name: 'Delay', objectId: 'delay' },
-  { type: 'select', key: 27, name: 'Mode', objectId: 'mode' },
-]
-const REST_KEYS = [
-  'switch-status_led',
-  'power-meter',
-  'sensor-temp',
-  'binary_sensor-door',
-  'button-restart',
-  'number-delay',
-  'select-mode',
-]
-const IR_SERVICE = {
-  name: 'send_raw',
-  key: 1,
-  args: [{ name: 'command', type: 'int[]' as const }],
-}
+import {
+  BOARD_STABLE_ID,
+  BoardWorld,
+  coverOfClass,
+  decoded,
+  GARAGE,
+  IR_SERVICE,
+  LAMP,
+  RELAY,
+  REST,
+  REST_KEYS,
+  SECOND,
+  SHUTTER,
+} from './board-world.js'
 
 let world: BoardWorld
 
@@ -84,21 +57,14 @@ function switchOf(w: BoardWorld): SwitchProvider {
 }
 
 describe('which board becomes its control', () => {
-  it('one control: that form, taken by itself; settings, sensors and buttons are not controls', async () => {
+  it('one control: a form to pick, never taken; settings, sensors and buttons are not controls', async () => {
     const w = await board([RELAY, ...REST])
     expect(w.last.forms).toEqual([
       { key: 'switch-relay', type: DeviceType.Switch, label: 'Switch' },
     ])
-    expect(w.last.fold).toEqual({ type: DeviceType.Switch, primaryChildKey: 'switch-relay' })
-    // The register that found the board unread declared nothing, and the board is read once.
-    expect(w.registered.map((r) => r.fold === null)).toEqual([true, false])
-  })
-
-  it.each([
-    [LAMP, 'light-lamp', DeviceType.Light],
-    [SHUTTER, 'cover-shutter', DeviceType.Cover],
-  ] as const)('a lone %o folds too', async (entity, key, type) => {
-    expect((await board([entity])).last.fold).toEqual({ type, primaryChildKey: key })
+    expect(w.registered.map((r) => r.fold)).toEqual([null, null])
+    expect(w.device.type).toBe(DeviceType.Container)
+    expect(w.childKeys).toContain('switch-relay')
   })
 
   it('several controls: each is a form, named, and the board stays a container', async () => {
@@ -128,7 +94,7 @@ describe('which board becomes its control', () => {
     ['gate', DeviceRole.CoverGate],
     ['door', DeviceRole.CoverDoor],
   ])('a cover of class %s asks before it moves, as a child and as the board', async (deviceClass, role) => {
-    const w = await board([{ ...GARAGE, deviceClass }])
+    const w = await board([coverOfClass(deviceClass)])
     const child = w.device.getAccessoryChildren().find((s) => s.stableIdSuffix === 'cover-big_door')
     expect(child?.meta.role).toBe(role)
     await w.applyForm('cover-big_door')
@@ -166,39 +132,46 @@ describe('which board becomes its control', () => {
     expect(w.registered).toEqual([{ fold: null, forms: [] }])
     w.rolesReadable = true
     await w.connect(decoded([SHUTTER]))
-    expect(w.last.fold?.primaryChildKey).toBe('cover-shutter')
-  })
-
-  it('a control this addon cannot show (a climate, a lock) keeps the board a container', async () => {
-    const w = await board([RELAY], { unmapped: ['climate'] })
-    expect(w.last.forms).toHaveLength(1)
-    expect(w.last.fold).toBeNull()
-  })
-
-  it('an infrared board is its transmitter: the light on it is a form, never taken by itself', async () => {
-    const w = await board([LAMP], { services: [IR_SERVICE] })
-    expect(w.last.forms.map((form) => form.key)).toEqual(['light-lamp'])
-    expect(w.last.fold).toBeNull()
-    expect(w.childKeys).toEqual(['light-lamp', 'svc:send_raw'])
+    expect(w.last.forms.map((form) => form.key)).toEqual(['cover-shutter'])
   })
 
   it('an infrared board with no control has no form', async () => {
     expect((await board([], { services: [IR_SERVICE] })).last).toEqual({ fold: null, forms: [] })
   })
+})
 
-  it('a board with sub-devices is several devices: it never folds by itself', async () => {
-    const w = await board([RELAY, { ...LAMP, type: 'light', deviceId: 3 }])
-    expect(w.last.forms).toHaveLength(2)
-    const lone = new BoardWorld()
-    await lone.connect(decoded([{ ...RELAY, type: 'switch', deviceId: 3 }]))
-    await lone.register()
-    expect(lone.last.forms).toHaveLength(1)
-    expect(lone.last.fold).toBeNull()
-    await lone.stop()
+describe('a control whose only name says a way in', () => {
+  const GATE: Entity = { type: 'switch', key: 41, name: 'Gate', objectId: 'gate' }
+
+  it('is offered, by its name, and never taken', async () => {
+    const w = await board([GATE])
+    expect(w.last).toEqual({
+      fold: null,
+      forms: [{ key: 'switch-gate', type: DeviceType.Switch, label: 'Switch' }],
+    })
+  })
+})
+
+describe('a board of sensors with a light on it', () => {
+  it('is offered as a light and suggested as nothing but itself', async () => {
+    const w = await board([LAMP, ...REST])
+    expect(w.last.forms.map((form) => form.key)).toEqual(['light-lamp'])
+    // No fold declared: the automatic form the hub shows is the container.
+    expect(w.registered.every((r) => r.fold === null)).toBe(true)
+    expect(w.device.type).toBe(DeviceType.Container)
   })
 })
 
 describe('a board that is its control', () => {
+  it('has the role the control had when the form was picked, not at the last connect', async () => {
+    const w = await board([SHUTTER])
+    w.childRoles.set('cover-shutter', DeviceRole.CoverGarage)
+    await w.applyForm('cover-shutter')
+    expect(w.device.role).toBe(DeviceRole.CoverGarage)
+    await w.connect(decoded([SHUTTER]))
+    expect(w.device.role).toBe(DeviceRole.CoverGarage)
+  })
+
   it('has the control, drives it and follows it; everything else stays a child', async () => {
     const w = await board([RELAY, ...REST])
     await w.applyForm('switch-relay')
@@ -249,15 +222,6 @@ describe('a board that is its control', () => {
 })
 
 describe('a board offline at boot', () => {
-  it('keeps the rule and the forms of its last list, and changes nothing', async () => {
-    const w = await board([RELAY])
-    w.disconnect()
-    await w.register()
-    expect(w.last.forms).toHaveLength(1)
-    expect(w.last.fold?.primaryChildKey).toBe('switch-relay')
-    expect(w.childKeys).toEqual([])
-  })
-
   it('that never answered says nothing', async () => {
     await world.register()
     expect(world.last).toEqual({ fold: null, forms: [] })
@@ -265,23 +229,6 @@ describe('a board offline at boot', () => {
 })
 
 describe('a firmware update changes the entities', () => {
-  it('a second control before the fold was applied: the rule is withdrawn, both are forms', async () => {
-    const w = await board([RELAY])
-    await w.connect(decoded([RELAY, SECOND]))
-    expect(w.last.fold).toBeNull()
-    expect(w.last.forms).toHaveLength(2)
-  })
-
-  it('a register before the new list was stored declares nothing', async () => {
-    const w = await board([RELAY])
-    const { config } = w
-    await w.connect(decoded([RELAY, SECOND]))
-    w.config = config
-    const before = w.registered.length
-    await w.register()
-    expect(w.registered[before]?.fold).toBeNull()
-  })
-
   it('a second control on a folded board: it stays what it is, the new one is a child and a form', async () => {
     const w = await board([RELAY])
     await w.applyForm('switch-relay')
@@ -290,12 +237,6 @@ describe('a firmware update changes the entities', () => {
     expect(w.childKeys).toEqual(['switch-pump'])
     expect(w.last.fold?.primaryChildKey).toBe('switch-relay')
     expect(w.last.forms.map((form) => form.key).toSorted()).toEqual(['switch-pump', 'switch-relay'])
-  })
-
-  it('back to one control, the board follows the rule again', async () => {
-    const w = await board([RELAY, SECOND])
-    await w.connect(decoded([RELAY]))
-    expect(w.last.fold?.primaryChildKey).toBe('switch-relay')
   })
 
   it('the control it became is gone: unavailable, said once, still its form; back when the entity is', async () => {
@@ -354,5 +295,80 @@ describe('a renamed entity', () => {
     expect(door.device.online).toBe(false)
     expect(door.childKeys).toEqual(['cover-big_door'])
     await door.stop()
+  })
+
+  it.each([
+    ['another MAC address', 'AA:BB:CC:00:00:99', 'mac-changed'],
+    ['no MAC address', '', 'mac-unknown'],
+  ])('is not followed on a board with %s: it drives nothing and says why', async (_what, mac, why) => {
+    const w = await board([RELAY])
+    await w.applyForm('switch-relay')
+    // Asked twice: what the first connect stored must not make the second one agree.
+    await w.connect(decoded([MAIN]), { mac })
+    await w.connect(decoded([MAIN]), { mac })
+    expect(w.device.online).toBe(false)
+    await expect(switchOf(w).setState({ on: true })).rejects.toThrow(/gone/)
+    expect(w.link?.commands).toEqual([])
+    expect(w.logs).toContainEqual(
+      expect.objectContaining({
+        level: 'warn',
+        extras: expect.objectContaining({
+          tags: { deviceId: 7 },
+          meta: expect.objectContaining({ reason: why }),
+        }),
+      }),
+    )
+    // The board it was made of, with its own entity, is that control again.
+    await w.connect(decoded([RELAY]))
+    expect(w.device.online).toBe(true)
+  })
+
+  it('is not followed when the board it was made of never told its MAC address', async () => {
+    const w = await board([RELAY], { mac: '' })
+    await w.applyForm('switch-relay')
+    await w.connect(decoded([MAIN]))
+    expect(w.device.online).toBe(false)
+    await expect(switchOf(w).setState({ on: true })).rejects.toThrow(/gone/)
+  })
+
+  it('is followed when the same board writes its MAC address another way', async () => {
+    const w = await board([RELAY])
+    await w.applyForm('switch-relay')
+    await w.connect(decoded([MAIN]), { mac: 'aabbcc000001' })
+    expect(w.device.online).toBe(true)
+  })
+})
+
+describe('a new entity that has the id a control had before it was renamed', () => {
+  const MAIN: Entity = { type: 'switch', key: 31, name: 'Main relay', objectId: 'main_relay' }
+
+  it.each([
+    ['first', [RELAY, MAIN]],
+    ['last', [MAIN, RELAY]],
+  ])('is a control of its own, listed %s, and the device keeps driving the renamed one', async (_at, list) => {
+    const w = await board([RELAY])
+    await w.applyForm('switch-relay')
+    await w.connect(decoded([MAIN]))
+    await w.connect(decoded(list))
+    await switchOf(w).setState({ on: true })
+    expect(w.link?.commands).toEqual([{ type: 'switch', id: 'switch-main_relay', state: true }])
+    expect(w.childKeys).toEqual(['switch-relay-2'])
+    expect(w.last.forms.map((form) => form.key).toSorted()).toEqual([
+      'switch-relay',
+      'switch-relay-2',
+    ])
+    // The key holds from then on.
+    await w.connect(decoded(list))
+    expect(w.childKeys).toEqual(['switch-relay-2'])
+    const child = w.device.getAccessoryChildren()[0]
+    expect(child?.config).toMatchObject({ entityId: 'switch-relay' })
+  })
+
+  it('a setting with that id is a child of its own too', async () => {
+    const w = await board([RELAY])
+    await w.applyForm('switch-relay')
+    await w.connect(decoded([MAIN]))
+    await w.connect(decoded([MAIN, { ...RELAY, type: 'switch', entityCategory: 1 }]))
+    expect(w.childKeys).toEqual(['switch-relay-2'])
   })
 })

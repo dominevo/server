@@ -29,9 +29,9 @@ Entities the board marks diagnostic or disabled by default, and its status binar
 
 ## One control, one device
 
-A board with a single switch, light or cover becomes that device, and its sensors, buttons and settings stay its children. A board with several stays a container, and Customize > Form lets you make it any one of them, or a container again. A garage, gate or door cover, a board with an infrared transmitter, with sub-devices, or with an entity Dominevo cannot show (climate, lock, fan...) is never changed by itself, only by your pick.
+A board is a container with its switches, lights and covers as devices of their own. Customize > Form lets you make the board one of them, or a container again: its sensors, buttons and settings stay its children. Nothing is changed by itself. The preview lists what moves to the board, and what belongs to the part and is lost, such as the access you gave a person to that part.
 
-Renaming the entity in the YAML keeps the form, unless several controls of the same kind changed at once: then the device is unavailable until the old name is back.
+Renaming the entity in the YAML keeps the form, unless several controls of the same kind changed at once, or the board does not tell the MAC address it had: then the device is unavailable until the old name is back.
 
 ## Behaviour
 
@@ -48,7 +48,7 @@ In the board's ESPHome YAML under `api: encryption: key:`. In the ESPHome dashbo
 ## Known limits
 
 - Light colour and colour temperature are not mapped.
-- Entities of an ESPHome sub-device (firmware 2025.7 and later) are not separated from the board's own; such a board never takes a form by itself.
+- Entities of an ESPHome sub-device (firmware 2025.7 and later) are not separated from the board's own.
 - Firmware older than 2024.4 is untested.
 - A board allows only a few simultaneous API clients (ESP8266 especially); Home Assistant holds one of them.
 - Two controllers can write the same relay; Dominevo follows the state the board reports.

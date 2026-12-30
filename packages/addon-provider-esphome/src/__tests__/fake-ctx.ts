@@ -1,7 +1,7 @@
 import {
   type ContainerFoldRecord,
-  DeviceType,
   type DeviceContext,
+  DeviceType,
   type IDeviceRuntimeState,
   type IScopedLogger,
 } from '@dominevo/types'
@@ -49,6 +49,7 @@ export function makeCtx(
     readonly logs?: LogLine[]
     readonly api?: object
     readonly fold?: ContainerFoldRecord
+    readonly role?: string | null
     readonly stableId?: string
     /** The device manager the container writes its derived config through (default: nothing happens). */
     readonly devices?: object
@@ -74,6 +75,7 @@ export function makeCtx(
       parentDeviceId: null,
       metadata: null,
       ...(options.fold !== undefined ? { fold: options.fold } : {}),
+      ...(options.role != null ? { role: options.role } : {}),
     },
     persistedConfig,
     initialRuntimeState: {},
