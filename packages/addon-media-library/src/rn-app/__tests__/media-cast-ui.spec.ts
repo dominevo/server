@@ -587,15 +587,13 @@ describe('the series page on a computer', () => {
       expect(await view.findByText('Play on Living room TV')).toBeTruthy()
     }))
 
-  it('a phone keeps both in the bar', async () => {
+  it('a phone keeps "Play on" in the bar and the menu in the page', async () => {
     const view = mount([])
     await view.findByText('Harbour Lights')
     await waitFor(() =>
-      expect(fakeHost.header?.actions?.map((a) => a.id)).toEqual([
-        'media-series-cast',
-        'media-series-menu',
-      ]),
+      expect(fakeHost.header?.actions?.map((a) => a.id)).toEqual(['media-series-cast']),
     )
+    expect(view.getByTestId('media-series-menu-button')).toBeTruthy()
     expect(view.queryByTestId('media-series-cast-button')).toBeNull()
   })
 

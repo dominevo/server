@@ -1,12 +1,13 @@
 /**
  * MediaWatchSheet — the watched menu of a series, season, movie or episode: the
  * one or two marks the level offers (`watchActions`), the My list entry and, from the Continue
- * watching row, taking the title out of that row, in the kit's sheet.
+ * watching row, taking the title out of that row, in the kit's sheet. Further entries come as
+ * sections of data, each under its own heading.
  */
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { RADIUS, SPACING } from '../media-tokens.js'
+import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import type { WatchAction } from '../media-watched.js'
 import type { WatchlistMenuEntry } from '../media-watchlist.js'
 import { Icon, MenuRow, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
@@ -14,6 +15,20 @@ import { useMediaT } from '../use-media-t.js'
 
 /** The glyph size of a menu row (the viewer's own row draws 18). */
 const MENU_ICON = 18
+
+export interface MediaMenuEntry {
+  readonly id: string
+  readonly icon: string
+  readonly label: string
+  readonly onPress: () => void
+}
+
+export interface MediaMenuSection {
+  readonly id: string
+  /** Says what the entries under it are about ("Season 2"). */
+  readonly title?: string
+  readonly entries: readonly MediaMenuEntry[]
+}
 
 export interface MediaWatchTarget {
   readonly title: string
@@ -23,6 +38,9 @@ export interface MediaWatchTarget {
   readonly watchlist?: { readonly entry: WatchlistMenuEntry; readonly onPick: () => void }
   /** "Remove from Continue watching", on a tile of that row only. */
   readonly removeContinue?: { readonly onPick: () => void }
+  /** The heading of the marks, when further sections follow. */
+  readonly actionsTitle?: string
+  readonly sections?: readonly MediaMenuSection[]
 }
 
 export interface MediaWatchSheetProps {
@@ -47,6 +65,9 @@ export function MediaWatchSheet({ target, onClose }: MediaWatchSheetProps): Reac
     >
       <View style={styles.body}>
         <SheetHeader title={target?.title ?? ''} onClose={onClose} />
+        {target?.actionsTitle !== undefined ? (
+          <Heading text={target.actionsTitle} color={colors.foregroundMuted} />
+        ) : null}
         {(target?.actions ?? []).map((action) => (
           <MenuRow
             key={action}
@@ -99,8 +120,40 @@ export function MediaWatchSheet({ target, onClose }: MediaWatchSheetProps): Reac
             }}
           />
         ) : null}
+        {(target?.sections ?? []).map((section) => (
+          <View key={section.id} style={styles.section}>
+            {section.title !== undefined ? (
+              <Heading text={section.title} color={colors.foregroundMuted} />
+            ) : null}
+            {section.entries.map((entry) => (
+              <MenuRow
+                key={entry.id}
+                testID={`media-menu-${section.id}-${entry.id}`}
+                leading={<Icon name={entry.icon} size={MENU_ICON} color={colors.foregroundMuted} />}
+                label={entry.label}
+                onPress={() => {
+                  entry.onPress()
+                  onClose()
+                }}
+              />
+            ))}
+          </View>
+        ))}
       </View>
     </SheetModal>
+  )
+}
+
+interface HeadingProps {
+  readonly text: string
+  readonly color: string
+}
+
+function Heading({ text, color }: HeadingProps): React.JSX.Element {
+  return (
+    <Text style={[styles.heading, { color }]} accessibilityRole="header">
+      {text}
+    </Text>
   )
 }
 
@@ -111,4 +164,10 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.md,
   },
   body: { paddingHorizontal: SPACING.xl, gap: SPACING.xs },
+  section: { gap: SPACING.xs },
+  heading: {
+    fontSize: TYPOGRAPHY.size.sm,
+    fontWeight: TYPOGRAPHY.weight.medium,
+    paddingTop: SPACING.md,
+  },
 })

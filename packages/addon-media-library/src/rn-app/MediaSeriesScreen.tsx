@@ -57,15 +57,18 @@ import {
   openingSeason,
   overviewNeedsMore,
   resumingEpisode,
+  seasonLabelKey,
 } from './media-series.js'
-import { episodeThumbPath, markSeason, singleOutcome, watchActions } from './media-watched.js'
+import { episodeThumbPath, singleOutcome, watchActions, type WatchAction } from './media-watched.js'
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
+import { MediaEpisodeSheet } from './components/MediaEpisodeSheet.js'
 import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastRow, MediaCastRowSkeleton } from './components/MediaCastRow.js'
 import { MediaSeriesActions } from './components/MediaSeriesActions.js'
 import { useMediaDevice } from './use-media-device.js'
 import { detailFacts } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
+import type { MediaMenuEntry, MediaMenuSection } from './components/MediaWatchSheet.js'
 import type { MediaItemSummary } from './media-model.js'
 import {
   useContinue,
@@ -134,13 +137,17 @@ export function MediaSeriesScreen({
   const setWatchlisted = useSetWatchlisted()
   const cont = useContinue()
   const resuming = cont.data === undefined ? null : resumingEpisode(cont.data, seriesId)
-  const opening = useMemo(
+  // A mark moves Continue watching, and with it the season the page would open on: the season on
+  // screen is held from the first mark, so nothing is taken from under the person.
+  const [held, setHeld] = useState<number | null>(null)
+  const computedOpening = useMemo(
     () =>
       seasons.data === undefined
         ? null
         : openingSeason(seasons.data, requestedSeason, resuming?.item ?? null),
     [seasons.data, resuming?.item, requestedSeason],
   )
+  const opening = held ?? computedOpening
   const [picked, setPicked] = useState<number | null>(null)
   const season = picked ?? opening
   const episodes = useEpisodes(seriesId, season)
@@ -234,11 +241,46 @@ export function MediaSeriesScreen({
   const seasonRow = (seasons.data ?? []).find((s) => s.seasonNumber === season)
   const seriesWatched = (seasons.data ?? []).reduce((n, s) => n + s.watchedCount, 0)
   const seriesTotal = (seasons.data ?? []).reduce((n, s) => n + s.episodeCount, 0)
+  const holdSeason = (): void => setHeld((now) => now ?? opening)
+  // The pills are drawn before the episodes arrive (they come from the season row), so the header keeps its height when the list lands.
+  const markSeasonNow = (watched: boolean): void => {
+    if (seasonRow === undefined || episodes.data === undefined) return
+    const list = episodes.data
+    holdSeason()
+    watchMenu.apply((w) => watchMenu.markEpisodes(list, w), watched)
+  }
+  const seasonActions =
+    seasonRow === undefined ? [] : watchActions(seasonRow.watchedCount, seasonRow.episodeCount)
+  const markEntry = (action: WatchAction): MediaMenuEntry => ({
+    id: action,
+    icon: action === 'watched' ? 'check' : 'eye-off',
+    label: t(action === 'watched' ? 'media.watch.markWatched' : 'media.watch.markUnwatched'),
+    onPress: () => markSeasonNow(action === 'watched'),
+  })
+  const seasonSection = (): readonly MediaMenuSection[] =>
+    seasonRow === undefined || episodes.data === undefined
+      ? []
+      : [
+          {
+            id: 'season',
+            title: t(seasonLabelKey(seasonRow.seasonNumber), { number: seasonRow.seasonNumber }),
+            entries: seasonActions.map(markEntry),
+          },
+        ]
   const openSeriesMenu = (): void =>
     watchMenu.open({
       title: detail?.title ?? '',
       actions: watchActions(seriesWatched, seriesTotal),
-      run: async (watched) => singleOutcome(await watchMenu.markItem(seriesId, watched)),
+      actionsTitle: t('media.watch.wholeSeries'),
+      extra: seasonSection(),
+      run: async (watched) => {
+        holdSeason()
+        return singleOutcome(
+          await watchMenu.holding(episodes.data ?? [], watched, () =>
+            watchMenu.markItem(seriesId, watched),
+          ),
+        )
+      },
       watchlist:
         detail === undefined || detail === null
           ? null
@@ -248,26 +290,23 @@ export function MediaSeriesScreen({
               on: detail.watchlisted === true,
             },
     })
-  const openEpisodeMenu = (ep: MediaItemSummary): void =>
-    watchMenu.open({
-      title: `${episodeCode(ep)} · ${ep.title}`,
-      actions: watchActions(ep.progress?.watched === true ? 1 : 0, 1),
-      run: async (watched) => singleOutcome(await watchMenu.markItem(ep.id, watched)),
-    })
-  // The pills are drawn before the episodes arrive (they come from the season row), so the header keeps its height when the list lands.
-  const markSeasonNow = (watched: boolean): void => {
-    if (seasonRow === undefined || episodes.data === undefined) return
-    const list = episodes.data
-    watchMenu.apply((w) => markSeason(list, w, watchMenu.markItem), watched)
+  // The row's long press and its menu button open the same sheet; it follows the cached row.
+  const [sheetId, setSheetId] = useState<string | null>(null)
+  const openEpisodeSheet = (ep: MediaItemSummary): void => {
+    haptics.tap()
+    setSheetId(ep.id)
   }
-  const seasonActions =
-    seasonRow === undefined ? [] : watchActions(seasonRow.watchedCount, seasonRow.episodeCount)
+  const sheetEpisode = episodes.data?.find((ep) => ep.id === sheetId) ?? null
+  const markEpisode = (id: string, watched: boolean): void => {
+    holdSeason()
+    watchMenu.apply(async (w) => singleOutcome(await watchMenu.markItem(id, w)), watched)
+  }
   const play = (target: MediaItemSummary): void => {
     haptics.tap()
     nav.open(playPath(target.id))
   }
   const onPlayRow = useLatest(play)
-  const onMenuRow = useLatest(openEpisodeMenu)
+  const onMenuRow = useLatest(openEpisodeSheet)
 
   // The shell's inner bar draws Back and the menu; the hero already carries the title, so the bar is title-less and floats over the hero.
   const onMenu = useLatest(openSeriesMenu)
@@ -326,23 +365,12 @@ export function MediaSeriesScreen({
   const castable = cast.offered && entry !== null
   const castLabel = t('media.cast.playOn')
   const hasDetail = detail !== null
-  const menuLabel = t('media.watch.seriesMenu')
   const actions = useMemo(
     () =>
-      hasDetail && !computer
-        ? [
-            ...(castable
-              ? [{ id: 'media-series-cast', icon: 'cast', label: castLabel, onPress: onCast }]
-              : []),
-            {
-              id: 'media-series-menu',
-              icon: 'more',
-              label: menuLabel,
-              onPress: onMenu,
-            },
-          ]
+      hasDetail && !computer && castable
+        ? [{ id: 'media-series-cast', icon: 'cast', label: castLabel, onPress: onCast }]
         : [],
-    [hasDetail, computer, castable, castLabel, menuLabel, onMenu, onCast],
+    [hasDetail, computer, castable, castLabel, onCast],
   )
   useMediaHeader({ form: 'inner', overlay: true, actions })
   // The file the main button opens: a series has none of its own.
@@ -644,6 +672,7 @@ export function MediaSeriesScreen({
               thumb={urls.resolve(episodeThumbPath(row.episode, detail))}
               headersFor={urls.headersFor}
               size={size}
+              menuLabel={t('media.episode.open')}
             />
           )
         }
@@ -664,6 +693,17 @@ export function MediaSeriesScreen({
           <Icon name="arrow-down" size={22} color={colors.primaryForeground} />
         </Pressable>
       ) : null}
+      <MediaEpisodeSheet
+        episode={sheetEpisode}
+        picture={
+          sheetEpisode === null ? null : urls.resolve(episodeThumbPath(sheetEpisode, detail))
+        }
+        headersFor={urls.headersFor}
+        onClose={() => setSheetId(null)}
+        onPlay={play}
+        onFromStart={(episode) => nav.open(playPath(episode.id, 0))}
+        onMark={markEpisode}
+      />
       <MediaSeriesInfoSheet
         info={
           infoOpen && detail !== undefined && detail !== null

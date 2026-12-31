@@ -327,6 +327,10 @@ capability and holds no state of its own:
   keeps the last write that landed before its own answer, which may never come. A mark on a series
   forgets the position of every other episode, also under an open page, and the cached rows take the
   mark that was asked, except a row newer than it, which the hub keeps too (`media-mark-cache.ts`).
+  A mark reloads nothing: the hub's answer is stamped on the episode's row, its season's watched
+  count and Continue watching, what cannot be derived is re-read behind the page, the row turns a
+  wheel while its mark is on the way (`media-mark-pending.ts`), and of two marks of one item only
+  the latest one's answer is applied. The series page holds the season on screen from the first mark.
 - **A position counts once the picture went on from its start.** A player reports positions that are
   nobody's: an iPhone opens the top of the file, says 0 and only then jumps to the start. Until the
   picture moved on from the place it was asked to be at (`media-player-wait.ts`), a position far from

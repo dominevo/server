@@ -41,7 +41,8 @@ import {
   type StreamingTitle,
 } from './media-model.js'
 import { selectNextEpisode, stampedWrite } from './media-progress.js'
-import { applyParentMark } from './media-mark-cache.js'
+import { applyItemMark, applyParentCounts, applyParentMark } from './media-mark-cache.js'
+import { markPendingOf } from './media-mark-pending.js'
 import {
   createWrittenProgress,
   isOnTv,
@@ -476,14 +477,26 @@ export function useMediaProgressWriter(): MediaProgressWriter {
       updatedAt: number
     }): Promise<MediaProgress | null> =>
       parseProgress(await client().mutate(MEDIA_CAP, 'markWatched', input)),
-    onSuccess: (progress, input) => {
+    onMutate: ({ itemId }) => {
+      const pending = markPendingOf(queryClient)
+      return { turn: pending.turn(itemId), done: pending.hold(itemId) }
+    },
+    onSettled: (_progress, _error, _input, context) => context?.done(),
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: MEDIA_KEY })
+    },
+    onSuccess: (progress, input, context) => {
+      // a later mark of the same item is on its way: its answer is the one that counts
+      if (!markPendingOf(queryClient).isLatest(input.itemId, context.turn)) return
       if (progress === null) {
         void queryClient.invalidateQueries({ queryKey: MEDIA_KEY })
         return
       }
       // A mark on a series answers for one of its episodes; what is cached of the others is not known any more.
-      if (progress.itemId !== input.itemId)
+      if (progress.itemId !== input.itemId) {
         applyParentMark(queryClient, MEDIA_KEY, input, progress.itemId)
+        applyParentCounts(queryClient, MEDIA_KEY, input)
+      } else applyItemMark(queryClient, MEDIA_KEY, progress)
       keepProgress(queryClient, progressKey(progress.itemId), progress)
       // A paged list is not read again page after page for one mark: its tile takes the new
       // progress where it stands, and the list is only noted as old, to be read when next opened.

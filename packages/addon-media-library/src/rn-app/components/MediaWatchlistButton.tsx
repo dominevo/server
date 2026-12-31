@@ -12,12 +12,15 @@ export interface MediaWatchlistButtonProps {
   readonly onToggle: (next: boolean) => void
   /** Take the row's free width (beside "From the beginning"). */
   readonly grow?: boolean
+  /** Narrow sides, for a phone's row of several buttons. */
+  readonly tight?: boolean
 }
 
 export function MediaWatchlistButton({
   on,
   onToggle,
   grow = false,
+  tight = false,
 }: MediaWatchlistButtonProps): React.JSX.Element {
   const t = useMediaT()
   return (
@@ -26,6 +29,7 @@ export function MediaWatchlistButton({
       label={t(on ? 'media.watchlist.in' : 'media.watchlist.add')}
       active={on}
       grow={grow}
+      tight={tight}
       testID="media-watchlist-button"
       onPress={() => onToggle(!on)}
     />

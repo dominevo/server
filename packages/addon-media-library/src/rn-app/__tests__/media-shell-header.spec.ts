@@ -63,7 +63,7 @@ describe('shell header declarations', () => {
     ])
   })
 
-  it('a movie and a series page are overlay inner bars with a menu', async () => {
+  it('a movie page has its menu in an overlay inner bar, a series page has it in the page', async () => {
     mountScreen(createElement(MediaMovieScreen, { movieId: 'm1' }), {
       'mediaLibrary.getItem': movie,
     })
@@ -74,7 +74,7 @@ describe('shell header declarations', () => {
       'mediaLibrary.getItem': series,
       'mediaLibrary.listSeasons': [],
     })
-    await waitFor(() => expect(fakeHost.header?.actions).toHaveLength(1))
+    await waitFor(() => expect(fakeHost.header?.actions).toHaveLength(0))
     expect(fakeHost.header).toMatchObject({ form: 'inner', overlay: true })
   })
 

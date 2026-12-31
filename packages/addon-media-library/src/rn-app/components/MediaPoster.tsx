@@ -7,7 +7,7 @@
 import type { MediaUrls } from '../media-urls.js'
 import { useAuthedSource } from '../use-authed-source.js'
 import React, { useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Image } from 'expo-image'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
@@ -25,6 +25,8 @@ export interface MediaPosterProps {
   readonly caption?: string
   /** Accessible name of a check badge over the picture's top-right corner (the item is watched). */
   readonly watchedLabel?: string
+  /** Accessible name of a wheel over the picture: a change of this item is on its way. */
+  readonly busyLabel?: string
   /** Draws a play button over the picture that calls this (resume). */
   readonly onPlay?: () => void
   /** Accessible name of the play button; required with `onPlay`. */
@@ -44,6 +46,7 @@ export const MediaPoster = React.memo(function MediaPoster({
   badge,
   caption,
   watchedLabel,
+  busyLabel,
   onPlay,
   playLabel,
 }: MediaPosterProps): React.JSX.Element {
@@ -95,6 +98,19 @@ export const MediaPoster = React.memo(function MediaPoster({
           <Text style={[styles.captionText, { color: colors.onPicture }]}>{caption}</Text>
         </View>
       ) : null}
+      {busyLabel !== undefined ? (
+        <View
+          accessible
+          accessibilityLabel={busyLabel}
+          testID="media-poster-busy"
+          style={[StyleSheet.absoluteFill, styles.placeholder]}
+        >
+          <View
+            style={[StyleSheet.absoluteFill, styles.veil, { backgroundColor: colors.mediaBlack }]}
+          />
+          <ActivityIndicator size="small" color={colors.onPicture} />
+        </View>
+      ) : null}
       {onPlay !== undefined ? (
         <Pressable
           accessibilityRole="button"
@@ -124,6 +140,7 @@ export const MediaPoster = React.memo(function MediaPoster({
 const styles = StyleSheet.create({
   box: { borderRadius: RADIUS.xl, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
+  veil: { opacity: 0.55 },
   badge: {
     position: 'absolute',
     top: SPACING.md,

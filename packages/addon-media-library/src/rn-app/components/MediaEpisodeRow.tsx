@@ -9,6 +9,7 @@ import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import type { MediaAbsentEpisode } from '@dominevo/types'
 import { airLabel } from '../media-absent.js'
 import { cardMenuProps } from '../media-card-menu.js'
+import { useMarkPending } from '../media-mark-pending.js'
 import type { MediaItemSummary, MediaSummaryRow } from '../media-model.js'
 import { episodeCode, formatDuration, progressFraction, remainingMs } from '../media-progress.js'
 import { PHONE_EPISODE_ROW, type EpisodeRowSize } from '../media-series.js'
@@ -29,6 +30,8 @@ interface EpisodeRowProps {
   /** The publish date of an album video, shown first in the meta line; an episode has none. */
   readonly date?: string | null
   readonly size?: EpisodeRowSize
+  /** The name of what the row's menu opens (an episode's details; a video's options). */
+  readonly menuLabel?: string
   readonly onPlay: (episode: MediaItemSummary) => void
   readonly onMenu: (episode: MediaItemSummary) => void
 }
@@ -39,9 +42,11 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   headersFor,
   date = null,
   size = PHONE_EPISODE_ROW,
+  menuLabel,
   onPlay,
   onMenu,
 }: EpisodeRowProps): React.JSX.Element {
+  const marking = useMarkPending(episode.id)
   const t = useMediaT()
   const { colors } = useKitTheme()
   const progress = episode.progress
@@ -71,7 +76,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
           disabled={!episode.playable}
           style={[styles.rowMain, { opacity: episode.playable ? 1 : DIMMED }]}
           onPress={() => onPlay(episode)}
-          {...cardMenuProps(() => onMenu(episode), t('media.common.options'))}
+          {...cardMenuProps(() => onMenu(episode), menuLabel ?? t('media.common.options'))}
         >
           <MediaPoster
             uri={thumb}
@@ -80,6 +85,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             height={size.thumb.height}
             {...(overlay.kind === 'progress' ? { progress: overlay.fraction } : {})}
             {...(overlay.kind === 'watched' ? { watchedLabel: t('media.series.watched') } : {})}
+            {...(marking ? { busyLabel: t('media.watch.marking') } : {})}
           />
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, { color: colors.foreground }]} numberOfLines={1}>
@@ -104,7 +110,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('media.watch.episodeMenu')}
+          accessibilityLabel={menuLabel ?? t('media.watch.episodeMenu')}
           hitSlop={SPACING.sm}
           style={styles.menuButton}
           onPress={() => onMenu(episode)}

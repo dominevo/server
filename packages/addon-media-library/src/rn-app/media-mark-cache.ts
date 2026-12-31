@@ -7,7 +7,7 @@
  * of ours that is newer than the mark is kept too, by the hub's own rule.
  */
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
-import type { MediaContinueEntry } from '@dominevo/types'
+import type { MediaContinueEntry, MediaSeason } from '@dominevo/types'
 import type { MediaItemSummary, MediaProgress } from './media-model.js'
 
 /** What the hub was asked: `itemId` is the series or album. */
@@ -64,5 +64,93 @@ export function applyParentMark(
           (item.seriesId !== mark.itemId && item.albumId !== mark.itemId) ||
           (!upNext && outlives(progress, mark)),
       ),
+  )
+}
+
+/** The namespaces whose answers carry no summary row to stamp, or are written elsewhere. */
+const NOT_STAMPED: readonly string[] = ['progress', 'seasons', 'continue']
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+/**
+ * The cached answer with the row of `progress.itemId` given that progress. Reads a row, a list of
+ * rows, a page and pages of them; anything untouched comes back as the SAME reference, so only the
+ * one row that changed is drawn again.
+ */
+export function stampProgress(data: unknown, progress: MediaProgress): unknown {
+  if (Array.isArray(data)) {
+    let changed = false
+    const next = data.map((row: unknown) => {
+      const stamped = stampProgress(row, progress)
+      if (stamped !== row) changed = true
+      return stamped
+    })
+    return changed ? next : data
+  }
+  if (!isRecord(data)) return data
+  if (typeof data.id === 'string' && typeof data.kind === 'string')
+    return data.id === progress.itemId ? { ...data, progress } : data
+  let out: Record<string, unknown> | null = null
+  for (const key of ['items', 'item', 'pages'] as const) {
+    if (!(key in data)) continue
+    const stamped = stampProgress(data[key], progress)
+    if (stamped !== data[key]) out = { ...(out ?? data), [key]: stamped }
+  }
+  return out ?? data
+}
+
+/** The episode's row as the lists held it before the mark, if any list did. */
+function cachedEpisode(
+  client: QueryClient,
+  root: QueryKey,
+  itemId: string,
+): MediaItemSummary | null {
+  for (const [, rows] of client.getQueriesData<readonly MediaItemSummary[]>({
+    queryKey: [...root, 'episodes'],
+  })) {
+    const row = rows?.find((r) => r.id === itemId)
+    if (row !== undefined) return row
+  }
+  return null
+}
+
+/**
+ * What the hub's answer to the mark of ONE item changes in what is cached, without reading
+ * anything again: its rows, its season's watched count and its Continue watching tile. What cannot
+ * be derived (the next episode up) is the caller's to re-read in the background.
+ */
+export function applyItemMark(client: QueryClient, root: QueryKey, progress: MediaProgress): void {
+  const row = cachedEpisode(client, root, progress.itemId)
+  if (row !== null && row.seriesId !== null) {
+    const delta = Number(progress.watched) - Number(row.progress?.watched === true)
+    if (delta !== 0)
+      client.setQueryData<readonly MediaSeason[]>([...root, 'seasons', row.seriesId], (seasons) =>
+        seasons?.map((season) =>
+          season.seasonNumber === row.seasonNumber
+            ? { ...season, watchedCount: season.watchedCount + delta }
+            : season,
+        ),
+      )
+  }
+  client.setQueriesData(
+    {
+      queryKey: root,
+      predicate: (query) => !NOT_STAMPED.includes(String(query.queryKey[root.length])),
+    },
+    (data: unknown) => (data === undefined ? data : stampProgress(data, progress)),
+  )
+  // Watched whole or not begun: either way there is nothing of it to continue.
+  client.setQueriesData<readonly MediaContinueEntry[]>(
+    { queryKey: [...root, 'continue'] },
+    (entries) => entries?.filter(({ item }) => item.id !== progress.itemId),
+  )
+}
+
+/** A mark of a whole series leaves every one of its seasons watched, or none of it. */
+export function applyParentCounts(client: QueryClient, root: QueryKey, mark: ParentMark): void {
+  client.setQueryData<readonly MediaSeason[]>([...root, 'seasons', mark.itemId], (seasons) =>
+    seasons?.map((season) => ({ ...season, watchedCount: mark.watched ? season.episodeCount : 0 })),
   )
 }

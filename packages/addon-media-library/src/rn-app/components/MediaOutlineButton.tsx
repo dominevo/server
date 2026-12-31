@@ -30,6 +30,8 @@ export interface MediaOutlineButtonProps {
   /** What it asked for is on its way. */
   readonly busy?: boolean
   readonly compact?: boolean
+  /** Narrow sides, for a phone's row of several buttons. */
+  readonly tight?: boolean
   readonly testID?: string
 }
 
@@ -45,6 +47,7 @@ export function MediaOutlineButton({
   disabled = false,
   busy = false,
   compact = false,
+  tight = false,
   testID,
 }: MediaOutlineButtonProps): React.JSX.Element {
   const { colors } = useKitTheme()
@@ -62,6 +65,7 @@ export function MediaOutlineButton({
       style={[
         styles.button,
         compact ? styles.compact : null,
+        tight ? styles.tight : null,
         grow ? styles.grow : null,
         disabled ? styles.disabled : null,
         { borderColor: edge },
@@ -97,6 +101,7 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   compact: { height: 36, paddingHorizontal: SPACING.lg, borderRadius: RADIUS.lg },
+  tight: { paddingHorizontal: SPACING.md },
   grow: { flex: 1 },
   disabled: { opacity: 0.45 },
   text: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
