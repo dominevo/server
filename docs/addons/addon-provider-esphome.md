@@ -59,7 +59,9 @@ lost its only control still shows that form, and picking it is refused.
 
 ## A command lost with the connection
 
-A command is a write with no answer. The last one naming an end state (cover position or stop, switch, light, number, select) is kept until the board reports that entity, and sent once more if the link closes first and the board is back within 15 s of the send (`esphome-unheard-commands.ts`). Never repeated: a button press, a service or infrared send, and anything that opens a way in by the rule of the board's form (class, operator role, any name or room of the device or its board). A device row that cannot be read means no resend. Each give-up is a warning with its `reason`.
+A command is a write with no answer. The last one for a cover position, a light or an outlet switch is kept until the board reports that entity (`esphome-unheard-commands.ts`). If the link closes first, the addon waits on the next session for the entity's first state and sends the command once more only when it is at rest and equal to what it was just before the command, within 15 s of the send.
+
+Never repeated: any other switch (it may act like a button), a button, a number, a select, a cover stop, a service or infrared send, an entity of category `config` or `diagnostic`, and anything that opens a way in by the rule of the board's form (class, operator role, any name or room of the device or its board). A device row that cannot be read means no resend. A command refused because the board is away drops everything kept for that board, and so do an edit, a restart or a removal of its entry. Each give-up is a warning with its `reason`.
 
 ## Importing board encryption keys
 

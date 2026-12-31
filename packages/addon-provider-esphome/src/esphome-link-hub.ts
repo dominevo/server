@@ -44,7 +44,7 @@ export class EspLinkHub {
   command(brokerId: string, command: EspCommand, origin: EspCommandOrigin): void {
     const link = this.link(brokerId)
     if (link === null) {
-      this.#unheard.refused(brokerId, command.id)
+      this.#unheard.refused(brokerId)
       throw boardNotConnected(brokerId)
     }
     // Kept before the write: a write that drops the link at once must find it there.

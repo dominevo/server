@@ -455,6 +455,8 @@ export class EspBrokerRegistry {
   async updateEntry(id: string, connection: EspConnection): Promise<void> {
     const session = this.sessions.get(id)
     if (session === undefined) throw new Error(`unknown ESPHome board '${id}'`)
+    // Another address may be another board: what was kept was meant for the one it had.
+    this.shared.hub.forget(id)
     await session.restart(connection)
   }
 
