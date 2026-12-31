@@ -16,6 +16,7 @@ import { useAim } from '../commands/use-aim'
 import { drawnDeviceOf, mapWidget } from '../map/widget'
 import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
+import { AgendaCell } from './AgendaCell'
 import { ClockCell } from './ClockCell'
 import { EventsCell } from './EventsCell'
 import { NoteCell } from './NoteCell'
@@ -150,6 +151,7 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
 
 /** The widgets that have something of their own beside the tiles. */
 const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
+  agenda: AgendaCell,
   'camera-events': EventsCell,
   clock: ClockCell,
   note: NoteCell,

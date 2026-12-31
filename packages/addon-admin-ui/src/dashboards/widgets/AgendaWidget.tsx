@@ -6,7 +6,14 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCalendars, useNextEvents } from '../data/use-calendars'
 import type { WidgetRead } from '../data/widget-read'
-import { type AgendaDay, type AgendaItem, agendaDays, midnight } from '../model/agenda'
+import {
+  type AgendaDay,
+  type AgendaItem,
+  agendaDays,
+  areGone,
+  midnight,
+  unreadOf,
+} from '../model/agenda'
 import { ListTile } from './ListTile'
 import { MissingTile, NotReadLink, TileLink } from './TileCard'
 import { useMinute } from './use-minute'
@@ -73,15 +80,6 @@ function DayList({ day, name, nameOf }: DayListProps): ReactNode {
   )
 }
 
-/** Asked for, and the hub cannot read them now: nothing on them is not "no events". */
-const unreadOf = (
-  calendars: readonly CalendarEntry[],
-  chosen: readonly string[],
-): readonly string[] =>
-  calendars
-    .filter(({ id, readBlocked }) => readBlocked && (chosen.length === 0 || chosen.includes(id)))
-    .map(({ name }) => name)
-
 /** Under the events, or in their place: what is not known, or why there are none. */
 function AgendaNote({ calendars, chosen, empty }: AgendaNoteProps): ReactNode {
   const { t } = useTranslation()
@@ -109,10 +107,13 @@ function AgendaNote({ calendars, chosen, empty }: AgendaNoteProps): ReactNode {
     )
   }
   if (!empty) return null
-  const gone = chosen.length > 0 && !calendars.data.some(({ id }) => chosen.includes(id))
   return (
     <p className="text-sm text-foreground-muted">
-      {t(gone ? 'dashboards.agenda.calendarsGone' : 'dashboards.agenda.none')}
+      {t(
+        areGone(calendars.data, chosen)
+          ? 'dashboards.agenda.calendarsGone'
+          : 'dashboards.agenda.none',
+      )}
     </p>
   )
 }

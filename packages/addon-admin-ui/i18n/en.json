@@ -205,6 +205,16 @@
   "dashboardsApp.weather.sky.hail": "Hail",
   "dashboardsApp.weather.sky.lightning": "Thunderstorm",
   "dashboardsApp.weather.sky.windy": "Windy",
+  "dashboardsApp.agenda.tomorrow": "Tomorrow",
+  "dashboardsApp.agenda.allDay": "All day",
+  "dashboardsApp.agenda.running": "Under way",
+  "dashboardsApp.agenda.none": "Nothing in the next two weeks",
+  "dashboardsApp.agenda.unread": "Not read: {{names}}",
+  "dashboardsApp.agenda.calendarsUnread": "The calendars could not be read.",
+  "dashboardsApp.agenda.calendarsGone": "The calendars chosen here no longer exist",
+  "dashboardsApp.agenda.calendarsRetry": "Calendars not read, try again",
+  "dashboardsApp.agenda.dayAt": "{{day}} {{time}}",
+  "dashboardsApp.agenda.dayAllDay": "{{day}}, all day",
   "dashboardsApp.events.none": "Nothing seen recently",
   "dashboardsApp.events.retry": "Could not be read. Tap to retry"
 }

@@ -11,11 +11,5 @@ export interface SizedWidgetProps extends CoreWidgetProps {
   readonly size: GridSize
 }
 
-/** The text of a setting; anything else stored there reads as not set. */
-export { textSetting } from '../model/widget-name'
-
-/** The texts of a setting that is a list; anything else in it is passed over. */
-export function listSetting(widget: DashboardWidget, key: string): readonly string[] {
-  const value = widget.config[key]
-  return Array.isArray(value) ? value.filter((one) => typeof one === 'string') : []
-}
+/** What a setting holds; anything else stored there reads as not set. */
+export { listSetting, textSetting } from '../model/widget-name'

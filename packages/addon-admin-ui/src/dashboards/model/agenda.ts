@@ -1,5 +1,5 @@
 /** What an agenda lists: what is still to end, day by day on the clock of this screen. Pure. */
-import { type CalendarEvent, calendarEventLocalSpan } from '@dominevo/types'
+import { type CalendarEntry, type CalendarEvent, calendarEventLocalSpan } from '@dominevo/types'
 
 /** How far an agenda looks. */
 export const AGENDA_DAYS = 14
@@ -55,3 +55,16 @@ export function agendaDays(events: readonly CalendarEvent[], now: number): reado
     items: list.filter((one) => one.dayMs === dayMs).map(({ item }) => item),
   }))
 }
+
+/** Asked for, and the hub cannot read them now: nothing on them is not "no events". */
+export const unreadOf = (
+  calendars: readonly CalendarEntry[],
+  chosen: readonly string[],
+): readonly string[] =>
+  calendars
+    .filter(({ id, readBlocked }) => readBlocked && (chosen.length === 0 || chosen.includes(id)))
+    .map(({ name }) => name)
+
+/** Calendars were chosen and none of them is listed. */
+export const areGone = (calendars: readonly CalendarEntry[], chosen: readonly string[]): boolean =>
+  chosen.length > 0 && !calendars.some(({ id }) => chosen.includes(id))

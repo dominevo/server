@@ -205,6 +205,16 @@
   "dashboardsApp.weather.sky.hail": "Grandine",
   "dashboardsApp.weather.sky.lightning": "Temporale",
   "dashboardsApp.weather.sky.windy": "Ventoso",
+  "dashboardsApp.agenda.tomorrow": "Domani",
+  "dashboardsApp.agenda.allDay": "Tutto il giorno",
+  "dashboardsApp.agenda.running": "In corso",
+  "dashboardsApp.agenda.none": "Niente nelle prossime due settimane",
+  "dashboardsApp.agenda.unread": "Non letti: {{names}}",
+  "dashboardsApp.agenda.calendarsUnread": "I calendari non sono stati letti.",
+  "dashboardsApp.agenda.calendarsGone": "I calendari scelti qui non esistono più",
+  "dashboardsApp.agenda.calendarsRetry": "Calendari non letti, riprova",
+  "dashboardsApp.agenda.dayAt": "{{day}} {{time}}",
+  "dashboardsApp.agenda.dayAllDay": "{{day}}, tutto il giorno",
   "dashboardsApp.events.none": "Nessun evento recente",
   "dashboardsApp.events.retry": "Lettura non riuscita. Tocca per riprovare"
 }

@@ -45,6 +45,12 @@ export function textSetting(widget: DashboardWidget, key: string): string | unde
   return typeof value === 'string' && value.trim() !== '' ? value : undefined
 }
 
+/** The texts of a setting that is a list; anything else in it is passed over. */
+export function listSetting(widget: DashboardWidget, key: string): readonly string[] {
+  const value = widget.config[key]
+  return Array.isArray(value) ? value.filter((one) => typeof one === 'string') : []
+}
+
 /** What the app around the dashboards knows of the names. */
 export interface WidgetNameSources {
   readonly addonName: (widgetId: string) => string | undefined
