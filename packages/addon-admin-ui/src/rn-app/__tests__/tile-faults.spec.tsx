@@ -75,6 +75,15 @@ describe('the name of a tile', () => {
   })
 })
 
+describe('a name that is one word', () => {
+  // A phone 360 wide broke a long one in its middle and left one letter on the second line.
+  it('keeps to one line, cut at its end', () => {
+    const name = 'Lampadario'
+    render(<BaseTile data={{ ...state, name, line: 'Off', icon: 'lightbulb', tone: 'neutral' }} />)
+    expect(lines(name)).toBe('1')
+  })
+})
+
 describe('an event button', () => {
   const button = tileOf(1, {
     kind: 'event-emitter',

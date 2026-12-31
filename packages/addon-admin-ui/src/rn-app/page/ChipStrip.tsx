@@ -155,16 +155,26 @@ function ChipView({ chip, onRun, onOpen, onList }: ChipActions & { chip: Chip })
 
 interface ChipStripProps extends ChipActions {
   readonly chips: readonly ChipRead[]
+  /** Nothing is drawn above the line: it takes up the page's own top padding. */
+  readonly atTop: boolean
 }
 
-export function ChipStrip({ chips, ...actions }: ChipStripProps): ReactElement | null {
+export function ChipStrip({ chips, atTop, ...actions }: ChipStripProps): ReactElement | null {
   const { spacing } = useTileLook()
   const drawn = chips.flatMap((chip) => (chip === null || chip === 'wait' ? [] : [chip]))
   // While they are read the line is kept, so that the page does not move under a finger.
   if (drawn.length === 0 && !chips.includes('wait')) return null
   return (
     // Edge to edge: the line scrolls past the sides of the page.
-    <View style={{ height: HEIGHT, marginHorizontal: -spacing.lg, marginBottom: spacing.lg }}>
+    <View
+      testID="chip-line"
+      style={{
+        height: HEIGHT,
+        marginHorizontal: -spacing.lg,
+        marginTop: atTop ? -spacing.lg : 0,
+        marginBottom: spacing.lg,
+      }}
+    >
       <ScrollView
         testID="chip-strip"
         horizontal

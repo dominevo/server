@@ -59,11 +59,14 @@ export function BaseTile({
       numberOfLines={
         stacked
           ? nameLines(data.name, fontScale)
-          : nameLinesIn(data.size, fontScale, {
-              name: typography.size.lg,
-              under: typography.size.sm,
-              gap: spacing.lg,
-            })
+          : // A single word has nowhere to break but its middle: it is cut at its end instead.
+            !/\s/.test(data.name.trim())
+            ? 1
+            : nameLinesIn(data.size, fontScale, {
+                name: typography.size.lg,
+                under: typography.size.sm,
+                gap: spacing.lg,
+              })
       }
       maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
       style={{

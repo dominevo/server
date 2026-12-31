@@ -108,6 +108,12 @@ describe('the background of a page', () => {
     expect(gradient()?.getAttribute('data-style')).toContain('"opacity":0.2')
   })
 
+  it('fades two tints into the plain page at the bottom', async () => {
+    await show('meadow')
+    await waitFor(() => expect(gradient()).not.toBeNull())
+    expect(stops()).toEqual(['success', 'info', 'background'])
+  })
+
   it.each([undefined, 'aurora'])('is none for %s', async (background) => {
     await show(background)
     expect(gradient()).toBeNull()

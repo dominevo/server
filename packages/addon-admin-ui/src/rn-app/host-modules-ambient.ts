@@ -161,7 +161,7 @@ declare module 'expo-linear-gradient' {
   import type { StyleProp, ViewStyle } from 'react-native'
 
   export const LinearGradient: ComponentType<{
-    readonly colors: readonly [string, string]
+    readonly colors: readonly [string, string, ...string[]]
     readonly style?: StyleProp<ViewStyle>
   }>
 }

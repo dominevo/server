@@ -158,6 +158,14 @@ describe('how a chip is drawn', () => {
     expect(glyphColor(one)).toBe(ink)
   })
 
+  // The page's top padding and the names' own left a hole the drawing does not have.
+  it('stands close under the page names', async () => {
+    show([lampOff(1, 'Sofa')], [chip(1)])
+
+    await chipOf(1)
+    expect(styleOf(screen.getByTestId('chip-line'))).toMatchObject({ marginTop: -12 })
+  })
+
   it('is solid for a danger', async () => {
     host.colors = TOKENS
     show([smoke(2)], [chip(2)])

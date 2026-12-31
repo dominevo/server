@@ -173,10 +173,11 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   // Values from before say nothing: "everything closed" may no longer be so.
   const scope = stale ? null : sentenceScope(layout, byId, rooms, tiles.tileOf)
   const empty = widgets.length === 0 ? 'emptyPage' : 'tile.allHidden'
+  const noted = !old && tiles.stale && tiles.connected
   return (
     <View onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}>
-      {!old && tiles.stale && tiles.connected ? <StaleNote onRetry={tiles.reload} /> : null}
-      <ChipStrip chips={chips} onRun={ask} onOpen={openSheet} onList={listDevices} />
+      {noted ? <StaleNote onRetry={tiles.reload} /> : null}
+      <ChipStrip chips={chips} atTop={!noted} onRun={ask} onOpen={openSheet} onList={listDevices} />
       {scope ? <PageSentence scope={scope} tileOf={tiles.tileOf} width={width} /> : null}
       {layout.sections.every((section) => section.widgets.length === 0) ? (
         <Text style={quiet}>{text(`dashboardsApp.${empty}`)}</Text>

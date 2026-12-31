@@ -1,6 +1,6 @@
 /** The page's chosen background behind everything it draws, and what that means for words on it. */
 import type { DashboardBackground } from '@dominevo/types/client'
-import { useKitTheme } from '@dominevo/viewer-kit'
+import { type ColorTokens, useKitTheme } from '@dominevo/viewer-kit'
 import { LinearGradient } from 'expo-linear-gradient'
 import { createContext, type ReactElement, type ReactNode, useContext } from 'react'
 import { View } from 'react-native'
@@ -16,6 +16,17 @@ export function useOnPage(): (color: string) => string {
   const tinted = useContext(TintedContext)
   const { colors, mode } = useKitTheme()
   return (color) => (tinted && mode === 'light' ? colors.foreground : color)
+}
+
+/** Down to the plain page: two tints that stayed to the bottom would colour the whole screen. */
+function stopsOf(
+  preset: DashboardBackground,
+  colors: ColorTokens,
+): readonly [string, string, ...string[]] {
+  const [top, bottom] = PAGE_TINTS[preset]
+  return bottom === 'background'
+    ? [colors[top], colors.background]
+    : [colors[top], colors[bottom], colors.background]
 }
 
 interface PageBackgroundProps {
@@ -39,10 +50,7 @@ export function PageBackground({ preset, children }: PageBackgroundProps): React
             opacity: TINT_STRENGTH[mode],
           }}
         >
-          <LinearGradient
-            colors={[colors[PAGE_TINTS[preset][0]], colors[PAGE_TINTS[preset][1]]]}
-            style={{ flex: 1 }}
-          />
+          <LinearGradient colors={stopsOf(preset, colors)} style={{ flex: 1 }} />
         </View>
       )}
       <TintedContext.Provider value={preset !== null}>{children}</TintedContext.Provider>
