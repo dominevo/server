@@ -142,8 +142,8 @@ export interface MediaSubtitleSheetProps {
   readonly onExternal: (id: string, language: string | null) => void
   readonly onDelay: (ms: number) => void
   readonly onSize: (size: SubtitleSize) => void
-  /** Open the online search (its own sheet); absent where what it finds could not be shown. */
-  readonly onSearchOnline?: (() => void) | undefined
+  /** Open the online search (its own sheet). */
+  readonly onSearchOnline: () => void
   readonly onClose: () => void
 }
 
@@ -224,19 +224,17 @@ export function MediaSubtitleSheet({
             ))}
           </View>
         ) : null}
-        {onSearchOnline === undefined ? null : (
-          <View>
-            {textTracks.length + externalSubtitles.length === 0
-              ? heading(t('media.player.subtitles'))
-              : null}
-            <MenuRow
-              testID="media-subtitle-search-online"
-              label={t('media.player.onlineSearch')}
-              leading={<Icon name="search" size={18} color={colors.foregroundMuted} />}
-              onPress={onSearchOnline}
-            />
-          </View>
-        )}
+        <View>
+          {textTracks.length + externalSubtitles.length === 0
+            ? heading(t('media.player.subtitles'))
+            : null}
+          <MenuRow
+            testID="media-subtitle-search-online"
+            label={t('media.player.onlineSearch')}
+            leading={<Icon name="search" size={18} color={colors.foregroundMuted} />}
+            onPress={onSearchOnline}
+          />
+        </View>
         {externalSubtitles.length > 0 ? (
           <View>
             {heading(t('media.player.subtitleDelay'))}

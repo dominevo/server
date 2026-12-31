@@ -71,6 +71,7 @@ export interface FakeHost {
     onAudioBecomingNoisy?: () => void
     onPictureInPictureStatusChanged?: (data: { isActive: boolean }) => void
     source?: { uri?: string; startPosition?: number }
+    selectedTextTrack?: unknown
     paused?: boolean
     volume?: number
     muted?: boolean

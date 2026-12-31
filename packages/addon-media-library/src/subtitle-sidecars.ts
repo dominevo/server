@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
 import { basename, dirname, extname, join } from 'node:path'
-import type { ExternalSubtitle } from '@dominevo/types'
+import type { ExternalSubtitle, SubtitleFormat } from '@dominevo/types'
 import type { DirListing } from './sidecars.js'
-import type { SubtitleFormat } from './subtitle-convert.js'
 
 /** One subtitle file found next to a video, with the absolute path only the server ever sees. */
 export interface SubtitleSidecar extends Omit<ExternalSubtitle, 'path'> {

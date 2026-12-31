@@ -8,12 +8,14 @@ import { createElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
+import { forgetStartPicks, useStartTracksStore } from '../media-start-tracks.js'
 import { fakeHost, type HubAnswer } from './host-stubs/fake-host.js'
 import { appStateListeners, Platform } from './host-stubs/react-native.js'
 import { mountScreen } from './mount.js'
 
 afterEach(() => {
   cleanup()
+  forgetStartPicks()
   Platform.OS = 'ios'
 })
 
@@ -213,12 +215,6 @@ describe('a file this iPhone never plays as it is', () => {
     await waitFor(() => expect(view.queryByTestId('media-cannot-play')).toBeNull())
   })
 
-  it('does not offer subtitle files an iPhone cannot draw over a stream', async () => {
-    mount(film('mkv'))
-    await waitFor(() => expect(fakeHost.video?.source).toBeDefined())
-    expect(fakeHost.video?.source).not.toHaveProperty('textTracks')
-  })
-
   it('asks with the sound track of the preferred language', async () => {
     mount(film('mkv', [stream(1, 'audio', 'aac', 'eng'), stream(2, 'audio', 'aac', 'ita')]), {
       'mediaLibrary.openStream': opened('s1', { audioStream: 2 }),
@@ -246,6 +242,103 @@ describe('a file this iPhone never plays as it is', () => {
     expect(calls('openStream')[1]?.input).toMatchObject({ audioStream: 2 })
     await pause(50)
     expect(calls('openStream')).toHaveLength(2)
+  })
+})
+
+describe('the subtitles of a stream', () => {
+  const INSIDE = { name: 'Italian', fileId: null, forced: false }
+  const ENGLISH = { name: 'English', fileId: null, forced: false }
+  const BESIDE = { name: 'English (file)', fileId: 'x', forced: false }
+  const LISTED = [
+    { index: 0, title: 'Italian', language: 'it' },
+    { index: 1, title: 'English', language: 'en' },
+    { index: 2, title: 'English (file)', language: 'en' },
+  ]
+  const streaming = (streamId = 's1', subtitles = [INSIDE, ENGLISH, BESIDE]) =>
+    opened(streamId, { subtitles })
+  const loadWith = (textTracks: unknown[]): void =>
+    act(() => fakeHost.video?.onLoad?.({ duration: 6000, audioTracks: [], textTracks }))
+  const chosen = () => fakeHost.video?.selectedTextTrack
+  const play = async (hub: Record<string, HubAnswer> = {}) => {
+    const view = mount(film('mkv'), { 'mediaLibrary.openStream': streaming(), ...hub })
+    await waitFor(() => expect(fakeHost.video?.source).toBeDefined())
+    loadWith(LISTED)
+    return view
+  }
+
+  it('shows the preferred language, and loads no file beside the stream', async () => {
+    await play({ 'mediaLibrary.getPlaybackPrefs': { subtitleLanguage: 'en' } })
+    await waitFor(() => expect(chosen()).toEqual({ type: 'index', value: 1 }))
+    expect(fakeHost.video?.source).not.toHaveProperty('textTracks')
+  })
+
+  it('keeps them off as the series remembers', async () => {
+    await play({ 'mediaLibrary.getPlaybackPrefs': {} })
+    await waitFor(() => expect(chosen()).toEqual({ type: 'disabled' }))
+  })
+
+  it('lists the renditions once each, a file marked as one, with no delay', async () => {
+    const view = await play()
+    fireEvent.click(view.getByLabelText('Subtitle size'))
+    view.getByText('Italian')
+    view.getByText('English')
+    view.getByText('English · File')
+    expect(view.queryByText('Subtitle delay')).toBeNull()
+    fireEvent.click(view.getByText('English · File'))
+    await waitFor(() => expect(chosen()).toEqual({ type: 'index', value: 2 }))
+    expect(calls('openStream')).toHaveLength(1)
+  })
+
+  it('a file picked on the title’s page is its rendition', async () => {
+    useStartTracksStore.getState().pick('m1', { subtitles: { kind: 'file', id: 'x' } })
+    await play()
+    await waitFor(() => expect(chosen()).toEqual({ type: 'index', value: 2 }))
+  })
+
+  it('one found online is in the stream opened again where the picture was', async () => {
+    const found = { name: 'Italian (file)', fileId: 'new', forced: false }
+    const view = await play({
+      'mediaLibrary.openStream': inTurn(
+        streaming('s1', [ENGLISH]),
+        streaming('s2', [ENGLISH, found]),
+      ),
+      'mediaLibrary.searchSubtitles': [
+        { id: 'r7', fileId: 7, language: 'it', release: 'Found.WEB', downloadCount: 1 },
+      ],
+      'mediaLibrary.subtitleQuota': { configured: true, remaining: 5, resetAt: null },
+      'mediaLibrary.fetchSubtitle': {
+        ...{ id: 'new', language: 'it', forced: false, format: 'srt', label: 'it online' },
+        path: '/s/new',
+      },
+    })
+    at(603)
+    at(604)
+    fireEvent.click(view.getByLabelText('Subtitle size'))
+    fireEvent.click(view.getByTestId('media-subtitle-search-online'))
+    fireEvent.click(await view.findByText('Found.WEB'))
+    await waitFor(() => expect(fakeHost.video?.source?.uri).toBe(urlOf('s2')))
+    expect(calls('openStream')[1]?.input).toMatchObject({ positionMs: 604_000 })
+    loadWith([
+      { index: 0, title: 'English', language: 'en' },
+      { index: 1, title: 'Italian (file)', language: 'it' },
+    ])
+    await waitFor(() => expect(chosen()).toEqual({ type: 'index', value: 1 }))
+  })
+
+  it('after the file failed, the tracks of the file are not taken for the stream’s', async () => {
+    const view = mount(film('mp4'), {
+      'mediaLibrary.openStream': streaming(),
+      'mediaLibrary.getPlaybackPrefs': { subtitleLanguage: 'en' },
+    })
+    await waitFor(() => expect(fakeHost.video?.source).toBeDefined())
+    loadWith([{ index: 0, language: 'en' }])
+    await waitFor(() => expect(chosen()).toEqual({ type: 'index', value: 0 }))
+    fail()
+    await waitFor(() => expect(fakeHost.video?.source?.uri).toBe(urlOf('s1')))
+    expect(chosen()).toEqual({ type: 'disabled' })
+    loadWith(LISTED)
+    await waitFor(() => expect(chosen()).toEqual({ type: 'index', value: 1 }))
+    view.getByLabelText('Subtitle size')
   })
 })
 

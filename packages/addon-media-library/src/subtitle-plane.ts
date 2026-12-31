@@ -1,10 +1,9 @@
 import { readFile, stat } from 'node:fs/promises'
 import type { ServerResponse } from 'node:http'
-import type { IScopedLogger } from '@dominevo/types'
+import { type IScopedLogger, MAX_SUBTITLE_OFFSET_MS, toWebVtt } from '@dominevo/types'
 import { isItemId } from './naming.js'
 import type { PersonPlaneHandler } from './plane-access.js'
 import { resolveServable } from './servable.js'
-import { MAX_SUBTITLE_OFFSET_MS, toWebVtt } from './subtitle-convert.js'
 import type { SubtitleSidecar } from './subtitle-sidecars.js'
 
 /** A subtitle file larger than this is not a subtitle. */

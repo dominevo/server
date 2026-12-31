@@ -1,11 +1,15 @@
-import type { ExternalSubtitle } from '@dominevo/types'
+/**
+ * One subtitle text (SRT, ASS, SSA or WebVTT) as WebVTT. The one converter of the hub: the library
+ * answers a file beside a film with it, the converter the renditions of a stream.
+ */
+import type { ExternalSubtitle } from '../capabilities/media-library.cap.js'
 
 export type SubtitleFormat = ExternalSubtitle['format']
 
 /** The delay a client may ask for, either way. */
 export const MAX_SUBTITLE_OFFSET_MS = 600_000
 
-interface Cue {
+export interface SubtitleCue {
   readonly startMs: number
   readonly endMs: number
   readonly text: string
@@ -27,8 +31,8 @@ function clock(
 }
 
 /** SRT and VTT share one cue shape: an optional id line, a timing line, text up to a blank line. */
-function parseTimedText(text: string): Cue[] {
-  const cues: Cue[] = []
+function parseTimedText(text: string): SubtitleCue[] {
+  const cues: SubtitleCue[] = []
   for (const block of text.split(/\n{2,}/)) {
     const lines = block.split('\n')
     const at = lines.findIndex((line) => TIMING.test(line))
@@ -74,10 +78,10 @@ function assText(raw: string): string {
     .trim()
 }
 
-function parseAss(text: string): Cue[] {
+function parseAss(text: string): SubtitleCue[] {
   let inEvents = false
   let columns: string[] = []
-  const cues: Cue[] = []
+  const cues: SubtitleCue[] = []
   for (const line of text.split('\n')) {
     const trimmed = line.trim()
     if (/^\[.*\]$/.test(trimmed)) {
@@ -120,19 +124,28 @@ function stamp(ms: number): string {
   return `${pad(hours, 2)}:${pad(minutes, 2)}:${pad(seconds, 2)}.${pad(total % 1000, 3)}`
 }
 
+/** The cues of one subtitle text, styling dropped. Times are the ones the text states. */
+export function parseSubtitleCues(source: string, format: SubtitleFormat): SubtitleCue[] {
+  const text = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  return format === 'ass' || format === 'ssa' ? parseAss(text) : parseTimedText(text)
+}
+
+/** Cues as a WebVTT document; `header` lines stand right under the signature. */
+export function formatWebVtt(cues: readonly SubtitleCue[], header: readonly string[] = []): string {
+  const out: string[] = ['WEBVTT', ...header, '']
+  for (const cue of cues) out.push(`${stamp(cue.startMs)} --> ${stamp(cue.endMs)}`, cue.text, '')
+  return out.join('\n')
+}
+
 /**
  * One subtitle file as WebVTT, every cue moved by `offsetMs` (negative = earlier). A cue is clamped at 0
  * and dropped when nothing of it is left after the shift.
  */
 export function toWebVtt(source: string, format: SubtitleFormat, offsetMs = 0): string {
-  const text = source.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
-  const cues = format === 'ass' || format === 'ssa' ? parseAss(text) : parseTimedText(text)
-  const out: string[] = ['WEBVTT', '']
-  for (const cue of cues) {
-    const start = Math.max(0, cue.startMs + offsetMs)
-    const end = Math.max(0, cue.endMs + offsetMs)
-    if (end <= start) continue
-    out.push(`${stamp(start)} --> ${stamp(end)}`, cue.text, '')
-  }
-  return out.join('\n')
+  const moved = parseSubtitleCues(source, format).map((cue) => ({
+    ...cue,
+    startMs: Math.max(0, cue.startMs + offsetMs),
+    endMs: Math.max(0, cue.endMs + offsetMs),
+  }))
+  return formatWebVtt(moved.filter((cue) => cue.endMs > cue.startMs))
 }

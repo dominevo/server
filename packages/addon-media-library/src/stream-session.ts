@@ -14,6 +14,7 @@ import type {
 import { groupSegments, type KeyframeIndex, type KeyframeIndexResult } from './keyframe-index.js'
 import type { PlayableFile } from './library-store.js'
 import { decideStream } from './stream-decision.js'
+import { type SubtitleFile, streamSubtitles } from './stream-subtitles.js'
 
 /** A segment is at least this long: short enough to seek, long enough not to flood the hub. */
 export const SEGMENT_SEC = 6
@@ -59,6 +60,8 @@ export interface StreamDeps {
   /** `null`: the file is not there. */
   readonly stat: (path: string) => Promise<FileVersion | null>
   readonly readIndex: (path: string) => Promise<KeyframeIndexResult>
+  /** The subtitle files beside a title `userId` may see; it throws when they cannot be listed. */
+  readonly subtitleFiles: (userId: string, itemId: string) => Promise<readonly SubtitleFile[]>
   /** An enabled account that holds the Media right; it throws when that cannot be read. */
   readonly mayUseMedia: (userId: string) => Promise<boolean>
   readonly transcode: {
@@ -84,6 +87,19 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
     const [oldest] = indexes.keys()
     if (indexes.size > INDEXES_KEPT && oldest !== undefined) indexes.delete(oldest)
     return read
+  }
+
+  /** A list that cannot be read costs the files, never the film. */
+  const filesOf = async (userId: string, itemId: string): Promise<readonly SubtitleFile[]> => {
+    try {
+      return await deps.subtitleFiles(userId, itemId)
+    } catch (error) {
+      logger.warn('the subtitle files of a film could not be listed', {
+        tags: { itemId },
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+      return []
+    }
   }
 
   return {
@@ -135,6 +151,8 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
         index.index.durationSec ?? (row.durationMs === null ? null : row.durationMs / 1000)
       if (durationSec === null) return refused('no-keyframe-index', cause, { index: 'no-length' })
 
+      const subtitles = streamSubtitles(row.streams, await filesOf(caller.userId, itemId))
+
       let started: Awaited<ReturnType<StreamDeps['transcode']['start']>>
       try {
         started = await deps.transcode.start({
@@ -152,6 +170,7 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
             size: version.size,
             mtimeMs: version.mtimeMs,
             cause,
+            ...(subtitles.length === 0 ? {} : { subtitles }),
           },
         })
       } catch (error) {
@@ -172,6 +191,15 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
         cause,
         soundConverted: audio?.convert ?? false,
         audioStream: audio?.stream ?? null,
+        ...(subtitles.length === 0
+          ? {}
+          : {
+              subtitles: subtitles.map(({ name, forced, source }) => ({
+                name,
+                fileId: source.kind === 'file' ? source.id : null,
+                forced,
+              })),
+            }),
       }
     },
 
@@ -187,7 +215,13 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
       const path = await deps.servable(catalogued.path)
       const version = path === null ? null : await deps.stat(path)
       if (path === null || version === null) return { state: 'gone' }
-      return { state: 'visible', path, ...version }
+      const subtitleFiles = await filesOf(userId, itemId)
+      return {
+        state: 'visible',
+        path,
+        ...version,
+        ...(subtitleFiles.length === 0 ? {} : { subtitleFiles: [...subtitleFiles] }),
+      }
     },
   }
 }

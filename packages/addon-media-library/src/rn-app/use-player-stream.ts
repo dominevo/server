@@ -10,28 +10,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCapClient, logger } from '@dominevo/viewer-kit'
 import type { MediaStreamPlayer } from '@dominevo/types'
-import type { MediaItemDetail } from './media-model.js'
 import {
   afterRenew,
   parseStreamAnswer,
   parseStreamState,
-  streamTakesSubtitleFiles,
   type StreamAnswer,
+  type StreamSubtitle,
   type StreamWhy,
 } from './media-stream.js'
-import {
-  externalSubtitlePath,
-  externalTextTrack,
-  type PlayerSource as VideoSource,
-  withExternalTrack,
-} from './media-subtitles.js'
-import { authedSource, type MediaUrls } from './media-urls.js'
+import type { PlayerSource as VideoSource } from './media-subtitles.js'
+import type { MediaUrls } from './media-urls.js'
 import { mintDeviceId } from './media-continuity.js'
 import { loadDeviceId } from './use-playback-device.js'
 import { useForeground } from './use-title-progress.js'
 import { MEDIA_CAP } from './use-media.js'
 
-type ExternalSubtitle = MediaItemDetail['externalSubtitles'][number]
 type OpenStream = Extract<StreamAnswer, { delivery: 'stream' }>
 
 type Phase =
@@ -55,7 +48,6 @@ export interface PlayerStreamInput {
   readonly itemId: string
   /** The player named to the hub; `null` where no stream can be played. */
   readonly player: MediaStreamPlayer | null
-  readonly platform: string
   /** The file is one this device never plays, and the person did not ask to try it. */
   readonly never: boolean
   /** Everything the question depends on has answered. */
@@ -65,8 +57,8 @@ export interface PlayerStreamInput {
   /** The track the file plays when none is asked for. */
   readonly firstSound: number | null
   readonly urls: MediaUrls
-  readonly externalSub: ExternalSubtitle | null
-  readonly delayMs: number
+  /** A stream opened: the subtitle renditions it offers. */
+  readonly onSubtitles: (subtitles: readonly StreamSubtitle[]) => void
   /** Where the picture is, or is to start. */
   readonly positionMs: () => number
   /** A new source comes: keep the place to come back to. */
@@ -87,6 +79,8 @@ export interface PlayerStream {
   readonly failed: () => boolean
   /** The file of the present source loaded. */
   readonly loaded: () => void
+  /** Open the stream anew where the picture is: what it offers changed. */
+  readonly refresh: () => void
   /** End the stream of this device, if one is open. */
   readonly release: () => void
   /** A new attempt by the person: everything may be asked again. */
@@ -168,6 +162,7 @@ export function usePlayerStream(input: PlayerStreamInput): PlayerStream {
     }
     if (answer?.delivery === 'stream') {
       open.current = answer.streamId
+      now.current.onSubtitles(answer.subtitles)
       move({ kind: 'stream', answer, sound: other ?? answer.audioStream })
       return
     }
@@ -281,25 +276,16 @@ export function usePlayerStream(input: PlayerStreamInput): PlayerStream {
     [itemId],
   )
 
-  // A source is built once for a stream and a subtitle choice: an origin elected later must not
-  // restart the picture, and another stream is another source.
-  const { externalSub, delayMs, platform } = input
+  // A source is built once for a stream: an origin elected later must not restart the picture, and
+  // another stream is another source. Its subtitles are renditions of the playlist: no file is
+  // loaded beside it, and the address carries its own proof.
   const source = useMemo((): VideoSource | null => {
     if (phase.kind !== 'stream') return null
-    const { urls } = now.current
-    const address = urls.resolve(phase.answer.url)
+    const address = now.current.urls.resolve(phase.answer.url)
     if (address === null) return null
     const startMs = Math.round(now.current.positionMs())
-    const at = startMs > 0 ? { startPosition: startMs } : {}
-    // The address carries its own proof. The credential travels only so that a subtitle file,
-    // which the player loads with the video's own, can be fetched.
-    if (externalSub === null || !streamTakesSubtitleFiles(platform)) return { uri: address, ...at }
-    const subtitle = urls.resolve(externalSubtitlePath(externalSub.path, delayMs))
-    const base = { ...authedSource(address, urls.headersFor), ...at }
-    return subtitle === null
-      ? base
-      : withExternalTrack(base, externalTextTrack(externalSub, subtitle), urls.headersFor(subtitle))
-  }, [phase, externalSub, delayMs, platform])
+    return { uri: address, ...(startMs > 0 ? { startPosition: startMs } : {}) }
+  }, [phase])
 
   return {
     covers:
@@ -326,6 +312,9 @@ export function usePlayerStream(input: PlayerStreamInput): PlayerStream {
     },
     loaded: () => {
       if (held.current.kind === 'stream') ran.current = true
+    },
+    refresh: () => {
+      if (held.current.kind === 'stream') reopen()
     },
     release,
     reset: () => {

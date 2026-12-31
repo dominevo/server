@@ -1,7 +1,7 @@
 /**
  * media-stream — the pure part of a film played as the hub's stream: whether this player can be
  * given one, the hub's answers read at the boundary, the file's sound tracks (a stream carries one
- * of them), what to do about a stream that is no longer converting, and the words for a refusal.
+ * of them), its subtitle renditions as the player lists them, what to do about a stream that is no longer converting, and the words for a refusal.
  */
 import type {
   MediaConversionSlots,
@@ -27,12 +27,58 @@ export function streamPlayerOf(platform: string): MediaStreamPlayer | null {
   return document.createElement('video').canPlayType(HLS_TYPE) === '' ? null : 'web'
 }
 
+/** One subtitle rendition of a stream, as the hub names it. */
+export interface StreamSubtitle {
+  /** What the player reports as the track's title. */
+  readonly name: string
+  /** The external subtitle of the item it is; `null` for a track inside the film. */
+  readonly fileId: string | null
+  readonly forced: boolean
+}
+
+export interface SubtitleWords {
+  readonly forced: string
+  readonly file: string
+}
+
 /**
- * Whether the player draws a subtitle file over a stream. An iPhone takes none for a segmented
- * stream (and a browser none at all), so none is offered there.
+ * The renditions the player reports, as tracks of the sheet. The player's title is the hub's name
+ * for the rendition: in its place go only what a language does not say.
  */
-export function streamTakesSubtitleFiles(platform: string): boolean {
-  return platform === 'android'
+export function streamTextTracks(
+  reported: readonly PlayerTrack[],
+  renditions: readonly StreamSubtitle[],
+  words: SubtitleWords,
+): readonly PlayerTrack[] {
+  return reported.map((track) => {
+    const rendition = renditions.find(({ name }) => name === track.title)
+    if (rendition === undefined) return track
+    const marks = [
+      rendition.forced ? words.forced : null,
+      rendition.fileId === null ? null : words.file,
+    ].filter((mark) => mark !== null)
+    return { ...track, title: marks.length === 0 ? undefined : marks.join(' · ') }
+  })
+}
+
+/** The number the player gives the rendition of a subtitle file, or `null`. */
+export function trackOfFile(
+  reported: readonly PlayerTrack[],
+  renditions: readonly StreamSubtitle[],
+  fileId: string,
+): number | null {
+  const name = renditions.find((rendition) => rendition.fileId === fileId)?.name
+  return reported.find((track) => track.title === name)?.index ?? null
+}
+
+/** The file whose rendition the player numbers `index`, or `null`. */
+export function fileOfTrack(
+  reported: readonly PlayerTrack[],
+  renditions: readonly StreamSubtitle[],
+  index: number,
+): string | null {
+  const title = reported.find((track) => track.index === index)?.title
+  return renditions.find((rendition) => rendition.name === title)?.fileId ?? null
 }
 
 /** Why the film is not delivered: the hub's refusal, or a running stream stopped for detection. */
@@ -49,6 +95,7 @@ export type StreamAnswer =
       readonly url: string
       readonly renewEveryMs: number
       readonly audioStream: number | null
+      readonly subtitles: readonly StreamSubtitle[]
     }
   | { readonly delivery: 'refused'; readonly why: StreamWhy | null }
 
@@ -86,6 +133,16 @@ function parseSlots(raw: unknown): MediaConversionSlots | null {
   return null
 }
 
+function parseSubtitles(raw: unknown): readonly StreamSubtitle[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((entry: unknown) => {
+    if (!isRecord(entry)) return []
+    const { name, fileId, forced } = entry
+    if (typeof name !== 'string' || typeof forced !== 'boolean') return []
+    return [{ name, forced, fileId: typeof fileId === 'string' ? fileId : null }]
+  })
+}
+
 /** The answer of `openStream`; `null` when the hub gave none that can be read. */
 export function parseStreamAnswer(raw: unknown): StreamAnswer | null {
   if (!isRecord(raw)) return null
@@ -104,6 +161,7 @@ export function parseStreamAnswer(raw: unknown): StreamAnswer | null {
     url,
     renewEveryMs: Math.max(MIN_RENEW_MS, renewEveryMs),
     audioStream: isCount(audioStream) ? audioStream : null,
+    subtitles: parseSubtitles(raw.subtitles),
   }
 }
 

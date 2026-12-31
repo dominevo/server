@@ -74,6 +74,29 @@ export const MediaStreamStateSchema = z.object({
 })
 export type MediaStreamState = z.infer<typeof MediaStreamStateSchema>
 
+/**
+ * One text subtitle the stream offers as a rendition: a track inside the file, or a file beside it
+ * (named by its id; the path comes from `conversionSource`, and only to whom may see the title).
+ */
+export const MediaTranscodeSubtitleSchema = z.object({
+  /** What a player lists it as: readable, and unlike every other of this stream. */
+  name: NonEmptyString,
+  /** A language tag (`it`), `null` when the track says none. */
+  language: z.string().nullable(),
+  forced: z.boolean(),
+  source: z.discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('embedded'),
+      /** The index of the track in the file. */
+      stream: NonNegativeInt,
+      /** `ass`: copied out as it is; `srt`: written as SRT. */
+      format: z.enum(['ass', 'srt']),
+    }),
+    z.object({ kind: z.literal('file'), id: NonEmptyString }),
+  ]),
+})
+export type MediaTranscodeSubtitle = z.infer<typeof MediaTranscodeSubtitleSchema>
+
 /** What to make of the file. Decided by the library; nothing here names a path. */
 export const MediaTranscodePlanSchema = z.object({
   /** The index of the picture in the file, and what it is: it is copied bit for bit. */
@@ -91,6 +114,8 @@ export const MediaTranscodePlanSchema = z.object({
   mtimeMs: NonNegativeInt,
   /** Why the film is not played as it is; for the log. */
   cause: z.string(),
+  /** The text subtitles of the stream; absent or empty: the playlist has none. */
+  subtitles: z.array(MediaTranscodeSubtitleSchema).max(64).optional(),
 })
 export type MediaTranscodePlan = z.infer<typeof MediaTranscodePlanSchema>
 

@@ -4,13 +4,18 @@
  * itself reads accounts and rights at most five seconds late, so those take up to fifteen.
  */
 import type { MediaConversionSource, MediaTranscodePlan } from '@dominevo/types'
+import type { SubtitleFiles } from './subtitle-renditions.js'
 
 export const ANSWER_MAX_AGE_MS = 10_000
 /** An answer that takes longer is no answer. */
 export const ANSWER_TIMEOUT_MS = 5_000
 
 export type AccessVerdict =
-  | { readonly kind: 'allowed'; readonly path: string }
+  | {
+      readonly kind: 'allowed'
+      readonly path: string
+      readonly subtitleFiles: SubtitleFiles
+    }
   | { readonly kind: 'ended'; readonly reason: 'title-hidden' | 'file-changed' }
   /** Nobody could say. Nothing is served, and nothing is ended. */
   | { readonly kind: 'unreadable'; readonly error: string }
@@ -33,7 +38,7 @@ export function verdictOf(
     source.mtimeMs !== version.mtimeMs
   )
     return { kind: 'ended', reason: 'file-changed' }
-  return { kind: 'allowed', path: source.path }
+  return { kind: 'allowed', path: source.path, subtitleFiles: source.subtitleFiles ?? [] }
 }
 
 export function createAccess(deps: AccessDeps): () => Promise<AccessVerdict> {

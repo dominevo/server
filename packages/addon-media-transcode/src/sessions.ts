@@ -17,8 +17,9 @@ import {
 import { type AccessVerdict, createAccess, verdictOf } from './access.js'
 import { AHEAD_SEC, BEHIND_SEC, Conversion, type FilmReader } from './conversion.js'
 import { DISK_LIMIT_BYTES, type DiskSpace, diskRefusalOf } from './disk-budget.js'
-import { buildFilmPlaylist, PLAYLIST_FILE } from './playlist.js'
+import { buildFilmPlaylist, buildMasterPlaylist, PLAYLIST_FILE } from './playlist.js'
 import { SegmentStore } from './segment-store.js'
+import { type SubtitleReader, SubtitleRenditions } from './subtitle-renditions.js'
 
 /**
  * Of the slots, those one person may hold: a device names itself, so one person can look like many
@@ -44,6 +45,7 @@ export interface SessionsDeps {
     readonly userId: string
   }) => Promise<MediaConversionSource>
   readonly read: FilmReader
+  readonly readSubtitles: SubtitleReader
   readonly enabled: () => boolean
   /** Streams that may convert at once. A lower number ends none that is open. */
   readonly maxConversions: () => number
@@ -72,7 +74,10 @@ export class StreamSession {
   /** 192 random bits: the only authority of the public plane. It is written to no log. */
   readonly token = randomBytes(24).toString('base64url')
   readonly tags: Readonly<Record<string, string>>
+  /** What `index.m3u8` answers. */
   readonly playlist: string
+  /** The picture's own playlist when `playlist` is a master; else `null`. */
+  readonly videoPlaylist: string | null
   readonly startedAt: number
   state: MediaStreamState['state'] = 'running'
   heardAt: number
@@ -87,7 +92,13 @@ export class StreamSession {
     now: number,
   ) {
     this.tags = { itemId: input.itemId, sessionId: this.streamId }
-    this.playlist = buildFilmPlaylist(input.plan.segmentStartsSec, input.plan.durationSec)
+    const { segmentStartsSec, durationSec, size, subtitles = [] } = input.plan
+    const picture = buildFilmPlaylist(segmentStartsSec, durationSec)
+    this.videoPlaylist = subtitles.length === 0 ? null : picture
+    this.playlist =
+      subtitles.length === 0
+        ? picture
+        : buildMasterPlaylist(subtitles, Math.max(1, Math.ceil((size * 8) / durationSec)))
     this.startedAt = now
     this.heardAt = now
     this.runningSince = now
@@ -98,6 +109,7 @@ export class StreamSession {
 export interface LiveSession {
   readonly session: StreamSession
   readonly conversion: Conversion
+  readonly subtitles: SubtitleRenditions
 }
 
 export class StreamSessions {
@@ -172,6 +184,7 @@ export class StreamSessions {
         picture: 'copy',
         sound: plan.audioStream === null ? 'none' : plan.convertSound ? 'convert' : 'copy',
         startSec: Math.round(plan.startSec),
+        subtitles: plan.subtitles?.length ?? 0,
         segments: plan.segmentStartsSec.length,
       },
     })
@@ -326,7 +339,18 @@ export class StreamSessions {
       settleMs: deps.settleMs,
       holdMs: deps.holdMs,
     })
-    return { session, conversion }
+    const subtitles = new SubtitleRenditions({
+      tracks: plan.subtitles ?? [],
+      path,
+      videoStream: plan.videoStream,
+      durationSec: plan.durationSec,
+      dir: session.store.dir,
+      read: deps.readSubtitles,
+      logger: deps.logger,
+      tags: session.tags,
+      holdMs: deps.holdMs,
+    })
+    return { session, conversion, subtitles }
   }
 
   private usedBytes(): number {
@@ -374,7 +398,7 @@ export class StreamSessions {
     reason: MediaStreamEndReason,
     detail: Readonly<Record<string, unknown>> = {},
   ): Promise<void> {
-    const { session, conversion } = entry
+    const { session, conversion, subtitles } = entry
     if (!this.live.delete(session.token)) return Promise.resolve()
     session.state = 'ended'
     this.ended.set(session.streamId, { userId: session.input.userId, reason })
@@ -384,7 +408,7 @@ export class StreamSessions {
     const close = async (): Promise<void> => {
       try {
         try {
-          await conversion.close()
+          await Promise.all([conversion.close(), subtitles.close()])
         } finally {
           await session.store.destroy()
         }

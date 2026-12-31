@@ -55,8 +55,6 @@ export interface MediaPlayerSheetStackProps {
   readonly chapters: readonly PlayerChapter[]
   readonly positionMs: number
   readonly onSeek: (ms: number) => void
-  /** Whether a subtitle found online could be shown on this playback. */
-  readonly onlineAvailable: boolean
   /** The language online subtitles are looked for in. */
   readonly onlineLanguage: string
   readonly onOpenSettings: () => void
@@ -110,7 +108,7 @@ export function MediaPlayerSheetStack(props: MediaPlayerSheetStackProps): React.
           onExternal={props.onExternal}
           onDelay={props.onDelay}
           onSize={props.onSubtitleSize}
-          {...(props.onlineAvailable ? { onSearchOnline: () => onOpen('online') } : {})}
+          onSearchOnline={() => onOpen('online')}
           onClose={close}
         />
       )

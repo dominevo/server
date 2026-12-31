@@ -1,7 +1,7 @@
 import { lstat, readdir, rm, rmdir, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { errMsg, type IScopedLogger } from '@dominevo/types'
-import { isSegmentFile } from './segment-store.js'
+import { isStreamFile } from './segment-store.js'
 import { ownFolderIn } from './settings.js'
 
 const SESSION_FOLDER = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
@@ -36,7 +36,7 @@ async function contentsOf(
     const folder = join(dir, session.name)
     folders.push(folder)
     for (const file of await readdir(folder, { withFileTypes: true })) {
-      if (!file.isFile() || !isSegmentFile(file.name))
+      if (!file.isFile() || !isStreamFile(file.name))
         return { notOurs: `it holds "${session.name}/${file.name}"` }
       files.push(join(folder, file.name))
     }

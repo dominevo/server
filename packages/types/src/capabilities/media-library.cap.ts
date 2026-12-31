@@ -1041,6 +1041,14 @@ export const MediaStreamOpenResultSchema = z.discriminatedUnion('delivery', [
     soundConverted: z.boolean(),
     /** The sound track the stream carries, by its index in the file. */
     audioStream: NonNegativeInt.nullable(),
+    /**
+     * The subtitle renditions of the playlist, by the name the player reports; absent when it has
+     * none. `fileId` is the external subtitle of the item a rendition is, `null` for a track inside
+     * the film.
+     */
+    subtitles: z
+      .array(z.object({ name: z.string(), fileId: z.string().nullable(), forced: z.boolean() }))
+      .optional(),
   }),
   z.object({
     delivery: z.literal('refused'),
@@ -1062,6 +1070,18 @@ export const MediaConversionSourceSchema = z.discriminatedUnion('state', [
     path: z.string(),
     size: NonNegativeInt,
     mtimeMs: NonNegativeInt,
+    /** The subtitle files of the title, inside the library's folders; absent: none. */
+    subtitleFiles: z
+      .array(
+        z.object({
+          id: z.string(),
+          path: z.string(),
+          format: z.enum(EXTERNAL_SUBTITLE_FORMATS),
+          language: z.string().nullable(),
+          forced: z.boolean(),
+        }),
+      )
+      .optional(),
   }),
   z.object({ state: z.enum(['hidden', 'gone']) }),
 ])

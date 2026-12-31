@@ -4,7 +4,14 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { MediaStreamState } from '@dominevo/types'
-import { afterRenew, parseStreamAnswer, streamPlayerOf } from '../media-stream.js'
+import {
+  afterRenew,
+  fileOfTrack,
+  parseStreamAnswer,
+  streamPlayerOf,
+  streamTextTracks,
+  trackOfFile,
+} from '../media-stream.js'
 
 const ended = (endReason: MediaStreamState['endReason']): MediaStreamState => ({
   state: 'ended',
@@ -59,5 +66,41 @@ describe('the answer of openStream', () => {
       delivery: 'refused',
       why: null,
     })
+  })
+})
+
+describe('the subtitle renditions of a stream', () => {
+  const renditions = [
+    { name: 'Italian', fileId: null, forced: false },
+    { name: 'Italian (forced)', fileId: null, forced: true },
+    { name: 'Italian (forced, file)', fileId: 'f', forced: true },
+  ]
+  const reported = renditions.map(({ name }, index) => ({ index, title: name, language: 'it' }))
+
+  it('are labelled by language, with what the language does not say', () => {
+    const words = { forced: 'Forced', file: 'File' }
+    expect(streamTextTracks(reported, renditions, words).map((track) => track.title)).toEqual([
+      undefined,
+      'Forced',
+      'Forced · File',
+    ])
+    expect(streamTextTracks([{ index: 0, title: 'Other' }], renditions, words)[0]?.title).toBe(
+      'Other',
+    )
+  })
+
+  it('say which number a file has, and which file a number is', () => {
+    expect(trackOfFile(reported, renditions, 'f')).toBe(2)
+    expect(trackOfFile(reported, renditions, 'absent')).toBeNull()
+    expect(fileOfTrack(reported, renditions, 2)).toBe('f')
+    expect(fileOfTrack(reported, renditions, 0)).toBeNull()
+  })
+
+  it('come with the hub’s answer, and what cannot be read is left out', () => {
+    const answer = parseStreamAnswer({
+      ...{ delivery: 'stream', streamId: 's', url: '/u', renewEveryMs: 100, audioStream: null },
+      subtitles: [renditions[0], { name: 3 }, null],
+    })
+    expect(answer).toMatchObject({ subtitles: [renditions[0]] })
   })
 })

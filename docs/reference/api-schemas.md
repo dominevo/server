@@ -6813,7 +6813,7 @@ Enum: `"watched" \| "in-library" \| "missing" \| "upcoming" \| "undated" \| "not
 
 ### `MediaConversionSourceSchema`
 
-- `{ state: "visible"; path: string; size: number; mtimeMs: number }`
+- `{ state: "visible"; path: string; size: number; mtimeMs: number; subtitleFiles?: ({ id: string; path: string; format: "srt" \| "ass" \| "ssa" \| "vtt"; language: string \| null; forced: boolean })[] }`
 - `{ state: "hidden" \| "gone" }`
 
 ### `MediaEpisodeHitSchema`
@@ -7173,7 +7173,7 @@ Enum: `"new" \| "newEpisodes"`
 ### `MediaStreamOpenResultSchema`
 
 - `{ delivery: "original" }`
-- `{ delivery: "stream"; streamId: string; url: string; renewEveryMs: number; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed"; soundConverted: boolean; audioStream: number \| null }`
+- `{ delivery: "stream"; streamId: string; url: string; renewEveryMs: number; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed"; soundConverted: boolean; audioStream: number \| null; subtitles?: ({ name: string; fileId: string \| null; forced: boolean })[] }`
 - `{ delivery: "refused"; reason: "picture-conversion-needed" \| "not-probed" \| "no-keyframe-index" \| "file-unreadable" \| "unknown-audio-track" \| "converter-unavailable" \| "conversion-off" \| "converter-busy" \| "detection-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed" \| null; slots: MediaConversionSlotsSchema \| null }`
 
 ### `MediaStreamStateSchema`
@@ -7199,6 +7199,7 @@ Enum: `"new" \| "newEpisodes"`
 - `size`: `number`
 - `mtimeMs`: `number`
 - `cause`: `string`
+- `subtitles?`: `({ name: string; language: string \| null; forced: boolean; source: { kind: "embedded"; stream: number; format: "ass" \| "srt" } \| { kind: "file"; id: string } })[]`
 
 ### `MediaTrickplaySchema`
 

@@ -11,6 +11,7 @@ import {
   type MediaStreams,
   type StreamDeps,
 } from '../stream-session.js'
+import type { SubtitleFile } from '../stream-subtitles.js'
 import { recordingLogger, type RecordingLogger } from './helpers.js'
 
 const PATH = '/films/secret-folder/a.mkv'
@@ -38,6 +39,7 @@ interface World {
   stat: { size: number; mtimeMs: number } | null
   index: KeyframeIndexResult
   mayUse: boolean
+  subtitleFiles: SubtitleFile[] | 'unreadable'
   transcoder: 'up' | 'down' | 'busy'
   indexReads: number
   starts: { itemId: string; userId: string; clientId: string; plan: MediaTranscodePlan }[]
@@ -52,6 +54,7 @@ describe('media streams', () => {
     logger = recordingLogger()
     world = {
       ...{ file: fileOf('mkv', 'h264', 'dts'), servable: '/real/a.mkv', mayUse: true },
+      subtitleFiles: [],
       ...{ stat: { size: 1000, mtimeMs: 7 }, transcoder: 'up', indexReads: 0, starts: [] },
       index: { ok: true, index: { timesSec: [0, 3, 7, 14], durationSec: 21, bytesRead: 1 } },
     }
@@ -64,6 +67,10 @@ describe('media streams', () => {
         return world.index
       },
       mayUseMedia: async () => world.mayUse,
+      subtitleFiles: async (userId) => {
+        if (world.subtitleFiles === 'unreadable') throw new Error('EIO')
+        return userId === 'ann' ? world.subtitleFiles : []
+      },
       logger,
       transcode: {
         start: async (input) => {
@@ -177,6 +184,68 @@ describe('media streams', () => {
     expect(
       await streams.renewStream({ streamId: 's1', caller: { userId: 'bob', isAdmin: true } }),
     ).toMatchObject({ state: 'ended' })
+  })
+
+  describe('the subtitles of a stream', () => {
+    const beside: SubtitleFile = {
+      ...{ id: 'f1', path: '/real/secret-folder/a.it.srt', format: 'srt' },
+      ...{ language: 'it', forced: false },
+    }
+    const withTracks = () => {
+      world.file = fileOf('mkv', 'h264', 'aac')
+      const row = world.file.row
+      world.file = {
+        path: PATH,
+        row: { ...row, streams: [...row.streams, streamOf(2, 'subtitle', 'ass')] },
+      }
+      world.subtitleFiles = [beside]
+    }
+
+    it('are planned by name, and answered to the app with what each one is', async () => {
+      withTracks()
+      expect(await open()).toMatchObject({
+        subtitles: [
+          { name: 'Subtitles', fileId: null, forced: false },
+          { name: 'Italian (file)', fileId: 'f1', forced: false },
+        ],
+      })
+      expect(world.starts[0]?.plan.subtitles).toEqual([
+        {
+          ...{ name: 'Subtitles', language: null, forced: false },
+          source: { kind: 'embedded', stream: 2, format: 'ass' },
+        },
+        {
+          ...{ name: 'Italian (file)', language: 'it', forced: false },
+          source: { kind: 'file', id: 'f1' },
+        },
+      ])
+      // The plan and the log carry no path of a subtitle.
+      expect(JSON.stringify([world.starts, logger.lines])).not.toContain('secret-folder')
+    })
+
+    it('a file list that cannot be read costs the files, not the film', async () => {
+      withTracks()
+      world.subtitleFiles = 'unreadable'
+      expect(await open()).toMatchObject({ delivery: 'stream' })
+      expect(world.starts[0]?.plan.subtitles).toHaveLength(1)
+      expect(logger.lines.map((line) => line.message)).toContain(
+        'the subtitle files of a film could not be listed',
+      )
+    })
+
+    it('the converter learns where the files are only for whoever may see the title', async () => {
+      withTracks()
+      expect(await streams.conversionSource({ itemId: 'm', userId: 'ann' })).toMatchObject({
+        subtitleFiles: [beside],
+      })
+      expect(await streams.conversionSource({ itemId: 'm', userId: 'bob' })).toEqual({
+        state: 'hidden',
+      })
+      world.mayUse = false
+      expect(await streams.conversionSource({ itemId: 'm', userId: 'ann' })).toEqual({
+        state: 'hidden',
+      })
+    })
   })
 
   describe('what the converter is told', () => {

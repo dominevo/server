@@ -4,7 +4,11 @@ covers:
   - packages/addon-media-transcode/**
   - packages/addon-media-library/src/stream-session.ts
   - packages/addon-media-library/src/stream-decision.ts
+  - packages/addon-media-library/src/stream-subtitles.ts
+  - packages/types/src/media/subtitle-convert.ts
+  - packages/types/src/ffmpeg/subtitle-extract.ts
   - packages/addon-media-library/src/rn-app/use-player-stream.ts
+  - packages/addon-media-library/src/rn-app/use-player-tracks.ts
   - packages/addon-media-library/src/rn-app/media-stream.ts
   - packages/addon-media-library/src/keyframe-index.ts
   - packages/types/src/capabilities/media-transcode.cap.ts
@@ -12,7 +16,8 @@ applies-to:
   - packages/addon-media-transcode/src/**
   - packages/addon-media-library/src/stream-session.ts
   - packages/addon-media-library/src/stream-decision.ts
-last-verified: 2026-12-26
+  - packages/addon-media-library/src/stream-subtitles.ts
+last-verified: 2026-12-31
 ---
 
 # Films a player cannot take as they are
@@ -33,6 +38,8 @@ the limit and the guard: [D1282](../decisions/adr-1282-film-conversions-are-limi
 | Which stretch is being copied, seeks, waiting | `conversion.ts` (converter) |
 | One ffmpeg child, read at the player's pace | `runner.ts` (converter) |
 | What the player reads | `stream-plane.ts` (converter) |
+| Which subtitles the stream offers, and their names | `stream-subtitles.ts` (library) |
+| The text of a piece of a rendition | `subtitle-renditions.ts`, `subtitle-runner.ts` (converter) |
 
 `original` means: play the file as today. The library never tells the app the path, and the converter
 never judges a person: it asks `conversionSource`, and uses an answer for ten seconds. The library reads
@@ -45,9 +52,42 @@ seconds, a disabled account or a withdrawn right within about fifteen.
 'original'` after the player gave up on a file; a file that plays is never asked about. The playlist
 covers the whole film, so positions on the stream are the film's own. Another sound track is another
 stream. The app renews, closes on leaving or on a hand-over to a TV, and opens again where the picture
-was when a stream ended or sleeps (once, until the new one loads). The stream carries no text: the
-player of an iPhone and of a browser draws no subtitle file over a segmented stream either, so neither
-is offered there. A browser that cannot play a segmented playlist by itself does not ask.
+was when a stream ended or sleeps (once, until the new one loads). A browser that cannot play a
+segmented playlist by itself does not ask.
+
+On a stream the sheet lists the renditions the player reports, a file's among them, and loads nothing
+beside the video. The preferred language, "off", the choice the series remembers, the pick made on the
+title's page and the size apply as for direct play. There is no delay: a rendition cannot be shifted,
+so it is not offered. A subtitle found online while a stream plays is added by opening the stream
+again at the same position. The player library reports no text track in a browser, so none is listed
+there.
+
+## Subtitles
+
+With at least one text subtitle `index.m3u8` is a master: one `EXT-X-MEDIA:TYPE=SUBTITLES` for each
+text track inside the film (ASS, SSA, SubRip, MOV text, WebVTT) and each subtitle file beside it, and
+one `EXT-X-STREAM-INF` for the picture (`video.m3u8`). Without one it is the film's own playlist, as
+before. Each has a name of its own (`Italian`, `Italian (forced)`, `Italian (file)`, `Italian 2`), its
+language, `FORCED` where the track is forced, and no default. Picture subtitles (PGS, VobSub) are not
+text and are not in it.
+
+A rendition (`sub<k>.m3u8`) is the whole film in pieces of one minute, and a piece is made when it is
+asked for. A piece, not one file for the film: a track inside a film is spread over all of it, so the
+whole text would mean reading the whole film a second time, and the player would wait for that. A
+piece reads its minute, and 30 seconds before it for a line that began there, once, for every track
+inside the film (`buildSubtitleExtractArgv`); one child at a time, at low priority, none before the
+first request. The picture's own playlist and segments wait for no text. The text goes through the
+converter the library answers subtitle files with (`toWebVtt`, now in `@dominevo/types`); a file
+beside the film is read once per stream and cut the same way. Times are the film's own, mapped to the
+pictures by `X-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000`.
+
+The pieces stand under the same token as the segments, and every request asks the library again. The
+paths of the subtitle files reach the converter only in `conversionSource`, for a person who may see
+the title, and are in no playlist, name or log line. A piece that cannot be read is empty, with a
+warning (`subtitles not read`), and is read again when asked again.
+
+Two limits come from reading a stretch: a line that began more than 30 seconds before a piece is not
+in it, and a file whose text is written far from its time (not laid out in order) can miss lines.
 
 ## The life of a stream
 
@@ -106,5 +146,5 @@ at the next start.
 
 ## Not built yet
 
-Converting the picture, lower quality, subtitles inside the stream, TVs, files without keyframe
-tables.
+Converting the picture, lower quality, picture subtitles, a delay of a stream's subtitles, TVs, files
+without keyframe tables.

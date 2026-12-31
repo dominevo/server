@@ -17,6 +17,7 @@ import {
   StreamSessions,
 } from '../sessions.js'
 import { createStreamPlaneHandler, HUB_PLANE_BASE } from '../stream-plane.js'
+import { extractSubtitles } from '../subtitle-runner.js'
 import {
   FFMPEG,
   type Film,
@@ -89,6 +90,7 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
         return source()
       },
       read,
+      readSubtitles: (job, signal) => extractSubtitles({ ffmpegPath: FFMPEG }, job, signal),
       enabled: () => enabled,
       maxConversions: () => SLOTS,
       detectionBusy: () => detectionBusy,
@@ -158,6 +160,65 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     fetch(`http://127.0.0.1:${String(port)}${path}`, { method })
   const ends = (): readonly unknown[] =>
     logger.lines.filter((line) => line.message === 'conversion ended').map((l) => l.meta['reason'])
+
+  const withSubtitles = async () => {
+    const path = join(films, 'secret-folder.it.srt')
+    writeFileSync(path, '1\n00:01:05,000 --> 00:01:07,000\nciao\n')
+    source = async () => ({
+      ...visible(film),
+      subtitleFiles: [{ id: 'f1', path, format: 'srt', language: 'it', forced: false }],
+    })
+    const result = await sessions.start({
+      ...{ itemId: 'm', userId: 'ann', clientId: 'phone' },
+      plan: planOf(film, {
+        subtitles: [
+          {
+            ...{ name: 'Italian (file)', language: 'it', forced: false },
+            source: { kind: 'file', id: 'f1' },
+          },
+        ],
+      }),
+    })
+    if (!result.ok) throw new Error(`refused: ${result.reason}`)
+    return { ...result, base: result.url.replace(/index\.m3u8$/, ''), path }
+  }
+
+  it('a film with subtitles is a master, its picture, and a rendition read piece by piece', async () => {
+    const stream = await withSubtitles()
+    const master = await (await fetchIt(stream.url)).text()
+    expect(master).toContain('TYPE=SUBTITLES')
+    expect(master).toContain('URI="sub0.m3u8"')
+    expect(master).toContain('video.m3u8')
+    expect(await (await fetchIt(`${stream.base}video.m3u8`)).text()).toContain('s0.m4s')
+    const playlist = await (await fetchIt(`${stream.base}sub0.m3u8`)).text()
+    expect(playlist).toContain('sub0-3.vtt')
+    const piece = await fetchIt(`${stream.base}sub0-1.vtt`)
+    expect(piece.headers.get('content-type')).toBe('text/vtt; charset=utf-8')
+    expect(piece.headers.get('cache-control')).toBe('private, no-store')
+    expect(await piece.text()).toContain('00:01:05.000 --> 00:01:07.000\nciao')
+    for (const name of ['sub1.m3u8', 'sub1-0.vtt', 'sub0-4.vtt'])
+      expect((await fetchIt(`${stream.base}${name}`)).status).toBe(404)
+    for (const text of [master, playlist]) expect(text).not.toContain('secret-folder')
+    expect(JSON.stringify(logger.lines)).not.toContain('secret-folder')
+
+    await sessions.close({ streamId: stream.streamId, userId: 'ann' })
+    expect((await fetchIt(`${stream.base}sub0-1.vtt`)).status).toBe(404)
+  })
+
+  it('a title hidden takes its subtitles with it', async () => {
+    const stream = await withSubtitles()
+    expect((await fetchIt(`${stream.base}sub0-0.vtt`)).status).toBe(200)
+    source = async () => ({ state: 'hidden' })
+    clock += ANSWER_MAX_AGE_MS + 1
+    expect((await fetchIt(`${stream.base}sub0-1.vtt`)).status).toBe(404)
+  })
+
+  it('without subtitles the playlist is the film itself', async () => {
+    const stream = await opened()
+    expect(await (await fetchIt(stream.url)).text()).toContain('#EXTINF')
+    expect((await fetchIt(`${stream.base}video.m3u8`)).status).toBe(404)
+    expect((await fetchIt(`${stream.base}sub0.m3u8`)).status).toBe(404)
+  })
 
   it('a player reads the playlist, the header and a segment, and none of it may be kept', async () => {
     const stream = await opened()

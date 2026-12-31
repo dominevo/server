@@ -159,6 +159,8 @@ export * from './ffmpeg/encode-defaults.js'
 // bare entry beside the argv builder that produces the bytes it cuts; the plane
 // and the child that own state and a process are under `@dominevo/types/node`.
 export * from './ffmpeg/fmp4-box-splitter.js'
+export * from './ffmpeg/subtitle-extract.js'
+export * from './media/subtitle-convert.js'
 export * from './ffmpeg/hwaccel.js'
 // The notification gif's filter chain — shared by the broker's ring derive and
 // the notification centre's recorded derive (D682), which may not import each other.

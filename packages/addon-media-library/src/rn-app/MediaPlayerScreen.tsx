@@ -70,7 +70,7 @@ import { usePlayerSleep } from './use-player-sleep.js'
 import { usePlayerSource } from './use-player-source.js'
 import { usePlayerStream } from './use-player-stream.js'
 import { useLatest } from './use-latest.js'
-import { fileSoundOf, streamPlayerOf, streamTakesSubtitleFiles } from './media-stream.js'
+import { fileSoundOf, streamPlayerOf } from './media-stream.js'
 import { usePlayerProgress } from './use-player-progress.js'
 import { usePlayerLeave } from './use-player-leave.js'
 import { usePlayerWait } from './use-player-wait.js'
@@ -285,9 +285,8 @@ export function MediaPlayerScreen({
   const chapters = detail?.chapters ?? NO_CHAPTERS
   const intro = detail?.markers.intro ?? null
   const credits = detail?.markers.credits ?? null
-  // Over a stream only a player that draws a subtitle file is offered one.
-  const subtitleFiles = !onStream || streamTakesSubtitleFiles(Platform.OS)
-  const externalSubtitles = subtitleFiles ? (detail?.externalSubtitles ?? NO_EXTERNAL) : NO_EXTERNAL
+  // On a stream a subtitle file is one of its renditions, listed with the others.
+  const externalSubtitles = onStream ? NO_EXTERNAL : (detail?.externalSubtitles ?? NO_EXTERNAL)
   const trickplay = useTrickplay(detail?.trickplay, urls)
   const externalSub = externalSubtitles.find((sub) => sub.id === externalId) ?? null
   const startAt = (): number =>
@@ -300,7 +299,6 @@ export function MediaPlayerScreen({
   const stream = usePlayerStream({
     itemId,
     player: streamPlayer,
-    platform: Platform.OS,
     never,
     ready:
       detail !== null &&
@@ -312,8 +310,7 @@ export function MediaPlayerScreen({
     sound: audio === null ? null : fileSound.fileIndexOf(audio),
     firstSound: fileSound.first,
     urls,
-    externalSub,
-    delayMs,
+    onSubtitles: tracks.setRenditions,
     positionMs: startAt,
     onReopen: () => keepPlace(),
     // The file's own source was already dropped when the question was asked, or never built.
@@ -892,7 +889,12 @@ export function MediaPlayerScreen({
         delayMs={delayMs}
         onAudio={tracks.pickAudio}
         onText={tracks.pickText}
-        onExternal={tracks.pickExternal}
+        onExternal={(id, language) => {
+          tracks.pickExternal(id, language)
+          // The sheet lists no files on a stream: this one was just found, and a stream opened
+          // again carries it.
+          if (onStream) stream.refresh()
+        }}
         onDelay={tracks.changeDelay}
         speed={speed}
         onSpeed={setSpeed}
@@ -904,7 +906,6 @@ export function MediaPlayerScreen({
         chapters={chapters}
         positionMs={positionMs}
         onSeek={seekTo}
-        onlineAvailable={subtitleFiles}
         onlineLanguage={searchLanguage(preferredSubtitle, language)}
         onOpenSettings={() => nav.open(MEDIA_SETTINGS)}
       />

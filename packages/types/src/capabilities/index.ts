@@ -4562,6 +4562,7 @@ export type {
   MediaTranscodePlan,
   MediaTranscodeRefusal,
   MediaTranscodeStartResult,
+  MediaTranscodeSubtitle,
 } from './media-transcode.cap.js'
 export {
   MEDIA_STREAM_END_REASONS,

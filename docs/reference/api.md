@@ -4533,7 +4533,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1116`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1136`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4649,7 +4649,7 @@
 
 ### `media-transcode` → `mediaTranscode.*`
 
-- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:117`
+- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:142`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only`
 - **Archetypes:** internal
 - **Provider interface:** `IMediaTranscodeProvider`

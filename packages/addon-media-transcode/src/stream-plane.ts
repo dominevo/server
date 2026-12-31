@@ -1,5 +1,6 @@
 /**
- * What a player reads: `/<token>/index.m3u8`, `init.mp4` and the segments. Public, because a
+ * What a player reads: `/<token>/index.m3u8`, `init.mp4`, the segments and, for a film with text
+ * subtitles, the picture's playlist and the pieces of each rendition. Public, because a
  * player sends no credential of its own: the token in the path is the authority, it lives in memory
  * and dies with its stream. The path is therefore written to no log.
  *
@@ -9,8 +10,9 @@
 import { type FileHandle, open } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { type DataPlaneHandler, errMsg, type IScopedLogger } from '@dominevo/types'
-import { parseResource } from './playlist.js'
+import { buildSubtitlePlaylist, parseResource, type StreamResource } from './playlist.js'
 import type { LiveSession, StreamSessions } from './sessions.js'
+import type { SubtitleFiles } from './subtitle-renditions.js'
 import { sendBody, sendFile, type SendOutcome } from './write-with-drain.js'
 
 /** Where the hub serves this addon's planes. */
@@ -22,6 +24,7 @@ const RETRY_AFTER_SEC = 2
 
 const PLAYLIST_TYPE = 'application/vnd.apple.mpegurl'
 const VIDEO_TYPE = 'video/mp4'
+const TEXT_TYPE = 'text/vtt; charset=utf-8'
 
 export interface StreamPlaneDeps {
   readonly sessions: StreamSessions
@@ -67,8 +70,14 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
     else logger.debug('stream request answered', { tags: session.tags, meta: { what, outcome } })
   }
 
-  /** Whether the stream may be served now; a refusal was already written when not. */
-  const allowed = async (res: ServerResponse, entry: LiveSession): Promise<boolean> => {
+  /**
+   * Whether the stream may be served now, and then the subtitle files that go with it; `null`: not,
+   * and the refusal is already written.
+   */
+  const allowed = async (
+    res: ServerResponse,
+    entry: LiveSession,
+  ): Promise<SubtitleFiles | null> => {
     const verdict = await sessions.judge(entry)
     if (verdict.kind === 'unreadable') {
       logger.warn('stream not served: the library did not say who may see it', {
@@ -76,11 +85,46 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
         meta: { error: verdict.error },
       })
       await refuse(res, 503, entry, 'access-unreadable')
-      return false
+      return null
     }
-    if (verdict.kind === 'allowed' && entry.session.state !== 'ended') return true
+    if (verdict.kind === 'allowed' && entry.session.state !== 'ended') return verdict.subtitleFiles
     await refuse(res, 404, entry, 'ended')
-    return false
+    return null
+  }
+
+  const servePlaylist = async (
+    res: ServerResponse,
+    entry: LiveSession,
+    text: string | null,
+    head: boolean,
+  ): Promise<void> => {
+    if (text === null) return refuse(res, 404, entry, 'unknown')
+    res.writeHead(200, headers(PLAYLIST_TYPE, Buffer.byteLength(text)))
+    report(entry, await sendBody(res, head ? '' : text, deadlineMs), 'playlist')
+  }
+
+  const subtitlePlaylistOf = ({ session, subtitles }: LiveSession, track: number): string | null =>
+    track < subtitles.count ? buildSubtitlePlaylist(track, session.input.plan.durationSec) : null
+
+  const serveCues = async (
+    res: ServerResponse,
+    entry: LiveSession,
+    { track, piece }: Extract<StreamResource, { kind: 'cues' }>,
+    files: SubtitleFiles,
+    head: boolean,
+    signal: AbortSignal,
+  ): Promise<void> => {
+    const { subtitles } = entry
+    if (track >= subtitles.count || piece >= subtitles.pieces)
+      return refuse(res, 404, entry, 'no-such-piece')
+    const woke = sessions.wake(entry)
+    if (woke !== 'awake') return refuse(res, 503, entry, woke)
+    const text = await subtitles.piece(track, piece, files, signal)
+    if (signal.aborted) return report(entry, 'closed', 'cues')
+    if ((await allowed(res, entry)) === null) return
+    if (text === 'late') return refuse(res, 503, entry, 'late')
+    res.writeHead(200, headers(TEXT_TYPE, Buffer.byteLength(text)))
+    report(entry, await sendBody(res, head ? '' : text, deadlineMs), 'cues')
   }
 
   const serveSegment = async (
@@ -98,7 +142,7 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
     const answer = await conversion.segment(index, signal)
     if (signal.aborted) return report(entry, 'closed', 'segment')
     // It may have been held for longer than an answer about access lasts.
-    if (!(await allowed(res, entry))) return
+    if ((await allowed(res, entry)) === null) return
     if (answer !== 'ready') return refuse(res, 503, entry, answer)
 
     let file: FileHandle
@@ -138,20 +182,24 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
     const leave = (): void => gone.abort()
     res.once('close', leave)
     try {
-      if (!(await allowed(res, entry))) return
+      const files = await allowed(res, entry)
+      if (files === null) return
       const { session, conversion } = entry
       if (resource.kind === 'segment')
         return await serveSegment(res, entry, resource.index, head, gone.signal)
-      if (resource.kind === 'playlist') {
-        res.writeHead(200, headers(PLAYLIST_TYPE, Buffer.byteLength(session.playlist)))
-        report(entry, await sendBody(res, head ? '' : session.playlist, deadlineMs), 'playlist')
-        return
-      }
+      if (resource.kind === 'cues')
+        return await serveCues(res, entry, resource, files, head, gone.signal)
+      if (resource.kind === 'playlist')
+        return await servePlaylist(res, entry, session.playlist, head)
+      if (resource.kind === 'video')
+        return await servePlaylist(res, entry, session.videoPlaylist, head)
+      if (resource.kind === 'subtitle-playlist')
+        return await servePlaylist(res, entry, subtitlePlaylistOf(entry, resource.track), head)
       const woke = sessions.wake(entry)
       if (woke !== 'awake') return await refuse(res, 503, entry, woke)
       const init = await conversion.init(gone.signal)
       if (gone.signal.aborted) return report(entry, 'closed', 'init')
-      if (!(await allowed(res, entry))) return
+      if ((await allowed(res, entry)) === null) return
       if (init === null) return await refuse(res, 503, entry, 'late')
       res.writeHead(200, headers(VIDEO_TYPE, init.length))
       report(entry, await sendBody(res, head ? '' : init, deadlineMs), 'init')

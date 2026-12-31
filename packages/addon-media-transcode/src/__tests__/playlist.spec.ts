@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { buildFilmPlaylist, parseResource } from '../playlist.js'
+import {
+  buildFilmPlaylist,
+  buildMasterPlaylist,
+  buildSubtitlePlaylist,
+  parseResource,
+} from '../playlist.js'
 
 describe('the playlist of a film', () => {
   const text = buildFilmPlaylist([0, 6.006, 14.5], 21)
@@ -30,6 +35,50 @@ describe('the playlist of a film', () => {
     expect(parseResource('init.mp4')).toEqual({ kind: 'init' })
     expect(parseResource('s12.m4s')).toEqual({ kind: 'segment', index: 12 })
     for (const name of ['', 's.m4s', 's01.m4s', 's-1.m4s', 's1.m4s.part', '..', 's1e3.m4s'])
+      expect(parseResource(name)).toBeNull()
+  })
+})
+
+describe('the playlists of a film with subtitles', () => {
+  const embedded = { kind: 'embedded' as const, stream: 2, format: 'ass' as const }
+
+  it('a master names every rendition, none as a default, and the picture once', () => {
+    const master = buildMasterPlaylist(
+      [
+        { name: 'Italian', language: 'it', forced: false, source: embedded },
+        { name: 'Subtitles (forced)', language: null, forced: true, source: embedded },
+      ],
+      4_000_000,
+    )
+    expect(master.split('\n')).toEqual([
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-INDEPENDENT-SEGMENTS',
+      '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="Italian",LANGUAGE="it",DEFAULT=NO,AUTOSELECT=NO,FORCED=NO,URI="sub0.m3u8"',
+      '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="Subtitles (forced)",DEFAULT=NO,AUTOSELECT=NO,FORCED=YES,URI="sub1.m3u8"',
+      '#EXT-X-STREAM-INF:BANDWIDTH=4000000,SUBTITLES="subs",CLOSED-CAPTIONS=NONE',
+      'video.m3u8',
+      '',
+    ])
+  })
+
+  it('a rendition is a whole-film playlist of one-minute pieces', () => {
+    expect(buildSubtitlePlaylist(1, 130.5).split('\n')).toEqual([
+      '#EXTM3U',
+      '#EXT-X-VERSION:7',
+      '#EXT-X-TARGETDURATION:60',
+      '#EXT-X-MEDIA-SEQUENCE:0',
+      '#EXT-X-PLAYLIST-TYPE:VOD',
+      ...['#EXTINF:60.000000,', 'sub1-0.vtt', '#EXTINF:60.000000,', 'sub1-1.vtt'],
+      ...['#EXTINF:10.500000,', 'sub1-2.vtt', '#EXT-X-ENDLIST', ''],
+    ])
+  })
+
+  it('reads back those names', () => {
+    expect(parseResource('video.m3u8')).toEqual({ kind: 'video' })
+    expect(parseResource('sub3.m3u8')).toEqual({ kind: 'subtitle-playlist', track: 3 })
+    expect(parseResource('sub3-12.vtt')).toEqual({ kind: 'cues', track: 3, piece: 12 })
+    for (const name of ['sub.m3u8', 'sub03.m3u8', 'sub3-.vtt', 'sub3.vtt', '../sub0.m3u8'])
       expect(parseResource(name)).toBeNull()
   })
 })

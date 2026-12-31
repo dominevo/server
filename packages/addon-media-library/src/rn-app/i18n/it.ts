@@ -453,6 +453,7 @@ export const IT: MediaCatalog = {
     'media.player.chapters': 'Capitoli',
     'media.player.chapterNumber': 'Capitolo {{number}}',
     'media.player.subtitleFile': 'File',
+    'media.player.subtitleForced': 'Forzati',
     'media.player.subtitleDelay': 'Ritardo sottotitoli',
     'media.player.subtitleDelayEarlier': 'Anticipa i sottotitoli di 0,1 s',
     'media.player.subtitleDelayLater': 'Ritarda i sottotitoli di 0,1 s',

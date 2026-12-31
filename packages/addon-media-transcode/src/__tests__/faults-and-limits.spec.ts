@@ -56,6 +56,7 @@ describe('a disk that refuses, a child that does not die, a person with many dev
     sessions = new StreamSessions({
       source: async () => ({ state: 'visible', path: '/films/a.mkv', size: 1000, mtimeMs: 1 }),
       read: quick,
+      readSubtitles: async () => undefined,
       enabled: () => true,
       maxConversions: () => SLOTS,
       detectionBusy: () => false,

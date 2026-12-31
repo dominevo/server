@@ -34,6 +34,7 @@ import {
   sessionsFolderOf,
 } from './settings.js'
 import { createStreamPlaneHandler, HUB_PLANE_BASE, STREAM_PLANE_PREFIX } from './stream-plane.js'
+import { extractSubtitles } from './subtitle-runner.js'
 
 const PLACES_KEY = 'places'
 
@@ -118,6 +119,7 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
     const sessions = new StreamSessions({
       source: (input) => ctx.api.mediaLibrary.conversionSource.query(input),
       read: (job, signal) => readFilm({ ffmpegPath }, job, signal),
+      readSubtitles: (job, signal) => extractSubtitles({ ffmpegPath }, job, signal),
       enabled: () => this.settings.enabled,
       maxConversions: () => this.settings.maxConversions,
       detectionBusy: () => guard.holding,

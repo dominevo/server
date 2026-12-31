@@ -2,9 +2,15 @@ import { type FileHandle, mkdir, open, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseResource, segmentFile } from './playlist.js'
 
-/** Whether a name is one this store gives: a segment, whole or being written. */
-export const isSegmentFile = (name: string): boolean =>
-  parseResource(name.replace(/\.part$/, ''))?.kind === 'segment'
+/** A stretch of subtitle text while it is read out of the film. */
+const SUBTITLE_SCRATCH = /^c\d+-\d+\.(ass|srt)$/
+
+/**
+ * Whether a name is one a stream writes in its folder: a segment, whole or being written, or
+ * subtitle text on its way.
+ */
+export const isStreamFile = (name: string): boolean =>
+  parseResource(name.replace(/\.part$/, ''))?.kind === 'segment' || SUBTITLE_SCRATCH.test(name)
 
 /**
  * The files of one stream. A segment has its name only once it is whole: it is written under

@@ -99,7 +99,7 @@ export function filmArgs(job: FilmJob): string[] {
   })
 }
 
-function spawnLowest(deps: RunnerDeps, args: readonly string[]): SpawnedFfmpegProcess {
+export function spawnLowest(deps: RunnerDeps, args: readonly string[]): SpawnedFfmpegProcess {
   const spawnFn = deps.spawnFn ?? defaultFfmpegSpawn
   const stdio: ['ignore', 'pipe', 'pipe'] = ['ignore', 'pipe', 'pipe']
   return process.platform === 'win32'

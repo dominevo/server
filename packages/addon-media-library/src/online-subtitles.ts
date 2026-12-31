@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ExternalSubtitle, IScopedLogger } from '@dominevo/types'
+import { type ExternalSubtitle, type IScopedLogger, toWebVtt } from '@dominevo/types'
 import type { OnlineSubtitleSource, SubtitleLookup } from './library-store.js'
 import { subtitlePathOf } from './library-store.js'
 import {
@@ -11,7 +11,6 @@ import {
   type OpenSubtitlesQuota,
   type SubtitleSearchResult,
 } from './opensubtitles.js'
-import { toWebVtt } from './subtitle-convert.js'
 import { discoverSubtitles, type SubtitleSidecar } from './subtitle-sidecars.js'
 
 /** The stand-in video name the one sidecar lister matches fetched files against. */

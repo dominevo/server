@@ -60,6 +60,7 @@ import { createFilePlaneHandler } from './file-plane.js'
 import { createLinkMakers } from './link-makers.js'
 import { readKeyframeIndex } from './keyframe-index.js'
 import { createMediaStreams, fileVersionOf } from './stream-session.js'
+import { servableSubtitleFiles } from './stream-subtitles.js'
 import { createLinkPlaneHandler } from './playback-link-plane.js'
 import { LINK_PLANE_PREFIX } from './playback-link.js'
 import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
@@ -728,6 +729,11 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       servable: async (path) => resolveServable(path, await roots()),
       stat: fileVersionOf,
       readIndex: readKeyframeIndex,
+      subtitleFiles: async (userId, itemId) =>
+        servableSubtitleFiles(await store.subtitleSidecars(userId, itemId), [
+          ...(await roots()),
+          subtitleStore.dir,
+        ]),
       mayUseMedia,
       transcode: {
         start: (input) => ctx.api.mediaTranscode.start.mutate(input),
