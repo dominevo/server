@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2076 of 2091 methods.
+ * Coverage: 2078 of 2094 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -189,6 +189,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "automationControl.enable": "Enable the automation.",
   "automationControl.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "automationControl.trigger": "Fire the automation now, optionally bypassing its conditions.",
+  "automationHost.applyBlocks": "Not apply: tRPC reserves it as a router key.",
   "backup.cancel": "Stop a backup run. Mirrors storage-migration.cancel semantics: id in, { cancelled } out — false when the run is unknown or already terminal. A QUEUED run is removed before it ever starts; the RUNNING run has its tar/upload stream actually aborted, the half-written staging archive is deleted, and the in-flight destination upload is aborted server-side (partial discarded). Destinations that already completed keep their archive.",
   "backup.checkBackupKey": "Does this secret key parse, and which backup key is it? A mutation so the key never travels in a URL. Nothing is stored.",
   "backup.delete": "Delete a backup from a destination.",

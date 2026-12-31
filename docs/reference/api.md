@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**273 capabilities · 2091 methods.**
+**274 capabilities · 2094 methods.**
 
 ## Method index
 
@@ -196,6 +196,8 @@
 | `automationControl.enable` | mutation | admin | automation-control |
 | `automationControl.disable` | mutation | admin | automation-control |
 | `automationControl.trigger` | mutation | admin | automation-control |
+| `automationHost.ping` | query | admin | automation-host |
+| `automationHost.applyBlocks` | mutation | admin | automation-host |
 | `backup.listDestinations` | query | admin | backup |
 | `backup.trigger` | mutation | admin | backup |
 | `backup.listRuns` | query | admin | backup |
@@ -2621,6 +2623,18 @@
 | disable | `automationControl.disable` | mutation | admin | `{ deviceId: number }` | `void` |
 | trigger | `automationControl.trigger` | mutation | admin | `{ deviceId: number; skipCondition?: boolean }` | `void` |
 
+### `automation-host` → `automationHost.*`
+
+- **Source:** `packages/types/src/capabilities/automation-host.cap.ts:74`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `skip`
+- **Archetypes:** internal
+- **Provider interface:** `IAutomationHostProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| ping | `automationHost.ping` | query | admin | `AutomationHostPingInputSchema` | `AutomationHostPingResultSchema` |
+| applyBlocks | `automationHost.applyBlocks` | mutation | admin | `AutomationHostApplyInputSchema` | `AutomationHostApplyResultSchema` |
+
 ### `backup` → `backup.*`
 
 - **Source:** `packages/types/src/capabilities/backup.cap.ts:344`
@@ -3016,7 +3030,7 @@
 
 ### `core-blocks` → `coreBlocks.*`
 
-- **Source:** `packages/types/src/capabilities/core-blocks.cap.ts:464`
+- **Source:** `packages/types/src/capabilities/core-blocks.cap.ts:450`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICoreBlocksProvider`

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2091 method paths across 273 capabilities.
+ * Coverage: 2094 method paths across 274 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -213,6 +213,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'automationControl.enable': { capName: "automation-control", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'automationControl.getStatus': { capName: "automation-control", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'automationControl.trigger': { capName: "automation-control", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'automationHost.applyBlocks': { capName: "automation-host", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'automationHost.ping': { capName: "automation-host", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'backup.cancel': { capName: "backup", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'backup.checkBackupKey': { capName: "backup", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'backup.delete': { capName: "backup", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
@@ -2158,6 +2160,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "audit-source",
   "auth-provider",
   "automation-control",
+  "automation-host",
   "backup",
   "battery",
   "binary",
@@ -2548,6 +2551,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "audit",
   "audit-source",
   "auth-provider",
+  "automation-host",
   "backup",
   "board-key-source",
   "broker",

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1920 shared schemas.**
+**1926 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1491,6 +1491,27 @@ Enum: `"ok" \| "failed" \| "skipped"`
 - `lastError`: `string \| null`
 - `lastChangedAt`: `number`
 
+### `AutomationHostApplyInputSchema`
+
+- `storeLoaded`: `boolean`
+- `blocks`: `HostedAutomationSchema[]`
+- `restartBlockIds`: `string[]`
+- `callerAddonId?`: `string`
+
+### `AutomationHostApplyResultSchema`
+
+- `acted`: `boolean`
+- `blocks`: `HostedAutomationVerdictSchema[]`
+- `runningBlockIds`: `string[]`
+
+### `AutomationHostPingInputSchema`
+
+- `callerAddonId?`: `string`
+
+### `AutomationHostPingResultSchema`
+
+- `instanceId`: `string`
+
 ### `AutomationRunNowRefusalSchema`
 
 Enum: `"not-found" \| "not-an-automation" \| "disabled" \| "not-running"`
@@ -1498,7 +1519,7 @@ Enum: `"not-found" \| "not-an-automation" \| "disabled" \| "not-running"`
 ### `AutomationRunNowResultSchema`
 
 - `{ status: "requested"; requestedAt: number }`
-- `{ status: "refused"; reason: AutomationRunNowRefusalSchema }`
+- `{ status: "refused"; reason: AutomationRunNowRefusalSchema; detail?: string }`
 
 ### `AutoUpdateSettingsSchema`
 
@@ -5269,6 +5290,20 @@ Enum: `"offline" \| "no_answer" \| "not_reported" \| "old"`
 
 - `day?`: `"today" \| "tomorrow"`
 - `place?`: `string`
+
+### `HostedAutomationSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `updatedAt`: `number`
+- `recipe`: `unknown`
+
+### `HostedAutomationVerdictSchema`
+
+- `blockId`: `string`
+- `status`: `"running" \| "failed"`
+- `reason?`: `string`
+- `givenUp?`: `boolean`
 
 ### `HttpsLeafInfoSchema`
 
