@@ -383,8 +383,6 @@ export const EN: MediaCatalog = {
     'media.series.watched': 'Watched',
     'media.series.left': '{{time}} left',
     'media.series.seasonWatched': 'Season {{number}} · {{watched}} of {{total}} watched',
-    'media.series.markSeasonWatched': 'Mark season watched',
-    'media.series.markSeasonUnwatched': 'Mark season unwatched',
     'media.series.next': 'Go to the next episode to watch',
     'media.series.more': 'More',
     'media.series.info': 'About this series',

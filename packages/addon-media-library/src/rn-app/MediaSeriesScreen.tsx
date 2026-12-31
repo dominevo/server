@@ -4,7 +4,8 @@
  * virtualized list of fixed rows with what the caller has watched, the ones the library lacks set
  * among them. The main button resumes the episode in progress; with none it plays the first episode
  * not yet watched. The jump button and a season change land on the first unwatched episode of the
- * season, centred.
+ * season, centred. A mark never moves the season on screen, while the main button follows what is
+ * left to watch, also into the next season.
  */
 import { MediaErrorState } from './MediaErrorState.js'
 import { authedSource } from './media-urls.js'
@@ -138,7 +139,8 @@ export function MediaSeriesScreen({
   const cont = useContinue()
   const resuming = cont.data === undefined ? null : resumingEpisode(cont.data, seriesId)
   // A mark moves Continue watching, and with it the season the page would open on: the season on
-  // screen is held from the first mark, so nothing is taken from under the person.
+  // screen is held from the first mark, so nothing is taken from under the person. What the main
+  // button plays is not held: it follows the computed opening.
   const [held, setHeld] = useState<number | null>(null)
   const computedOpening = useMemo(
     () =>
@@ -147,12 +149,12 @@ export function MediaSeriesScreen({
         : openingSeason(seasons.data, requestedSeason, resuming?.item ?? null),
     [seasons.data, resuming?.item, requestedSeason],
   )
-  const opening = held ?? computedOpening
+  const shownOpening = held ?? computedOpening
   const [picked, setPicked] = useState<number | null>(null)
-  const season = picked ?? opening
+  const season = picked ?? shownOpening
   const episodes = useEpisodes(seriesId, season)
-  const openingEpisodes = useEpisodes(seriesId, opening)
-  const entry = useMemo(
+  const openingEpisodes = useEpisodes(seriesId, computedOpening)
+  const known = useMemo(
     () =>
       resuming !== null
         ? { item: resuming.item, resume: true }
@@ -161,6 +163,11 @@ export function MediaSeriesScreen({
           : selectPlayEntry(openingEpisodes.data),
     [resuming, openingEpisodes.data],
   )
+  // A mark can move the opening to the next season: until its episodes answer, the button keeps
+  // what it had, so no loader takes its place.
+  const lastKnown = useRef(known)
+  if (known !== null) lastKnown.current = known
+  const entry = known ?? (openingEpisodes.isPending ? lastKnown.current : null)
 
   const detail = item.data
   const watchMenu = useWatchMenu()
@@ -173,7 +180,7 @@ export function MediaSeriesScreen({
   // What the library lacks, set among the episodes once those are read. The seasons are read from the season the page opened on, so choosing
   // another does not take one away while its own answer is on the way.
   const lacking = useAbsentEpisodes(seriesId, season)
-  const lackingSeasons = useAbsentEpisodes(seriesId, opening).absent
+  const lackingSeasons = useAbsentEpisodes(seriesId, shownOpening).absent
   const rows = useMemo(
     () => (episodes.data === undefined ? [] : seriesRows(episodes.data, lacking.absent, season)),
     [episodes.data, lacking.absent, season],
@@ -197,11 +204,11 @@ export function MediaSeriesScreen({
   const landOnEpisode = useRef(episodeId)
   useEffect(() => {
     if (landOnEpisode.current === null || landable === undefined || headerHeight === 0) return
-    if (season !== opening) return
+    if (season !== shownOpening) return
     const index = episodeRowIndex(landable, landOnEpisode.current)
     landOnEpisode.current = null
     if (index >= 0) listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true })
-  }, [landable, season, opening, headerHeight])
+  }, [landable, season, shownOpening, headerHeight])
   const getItemLayout = useCallback(
     (_data: readonly SeriesRow[] | null | undefined, index: number) =>
       episodeItemLayout(index, headerHeight, size.height),
@@ -241,8 +248,7 @@ export function MediaSeriesScreen({
   const seasonRow = (seasons.data ?? []).find((s) => s.seasonNumber === season)
   const seriesWatched = (seasons.data ?? []).reduce((n, s) => n + s.watchedCount, 0)
   const seriesTotal = (seasons.data ?? []).reduce((n, s) => n + s.episodeCount, 0)
-  const holdSeason = (): void => setHeld((now) => now ?? opening)
-  // The pills are drawn before the episodes arrive (they come from the season row), so the header keeps its height when the list lands.
+  const holdSeason = (): void => setHeld((now) => now ?? shownOpening)
   const markSeasonNow = (watched: boolean): void => {
     if (seasonRow === undefined || episodes.data === undefined) return
     const list = episodes.data
@@ -451,10 +457,10 @@ export function MediaSeriesScreen({
       ) : null}
     </>
   )
-  // Which episode the button plays is known once the episodes of the season the page opened on are:
-  // the season being looked at says nothing of it.
+  // Which episode the button plays is known once the episodes of the computed opening are: the
+  // season being looked at says nothing of it.
   const actionsWait =
-    entry === null && (seasons.isPending || (opening !== null && openingEpisodes.isPending))
+    entry === null && (seasons.isPending || (computedOpening !== null && openingEpisodes.isPending))
   const buttons = actionsWait ? (
     <MediaSkeleton
       testID="media-series-actions-pending"
@@ -510,33 +516,6 @@ export function MediaSeriesScreen({
       onChoose={chooseSeason}
     />
   )
-  const markSeasonPills =
-    seasonActions.length > 0 ? (
-      <View style={styles.pills}>
-        {seasonActions.map((action) => {
-          const label = t(
-            action === 'watched'
-              ? 'media.series.markSeasonWatched'
-              : 'media.series.markSeasonUnwatched',
-          )
-          return (
-            <Pressable
-              key={action}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              style={[styles.pill, { borderColor: colors.border }]}
-              onPress={() => {
-                haptics.tap()
-                markSeasonNow(action === 'watched')
-              }}
-            >
-              <Text style={[styles.pillText, { color: colors.foreground }]}>{label}</Text>
-            </Pressable>
-          )
-        })}
-      </View>
-    ) : null
-
   const phoneHeader = (
     <>
       <Pressable
@@ -582,7 +561,6 @@ export function MediaSeriesScreen({
             })}
           </Text>
         ) : null}
-        {markSeasonPills}
       </View>
     </>
   )
@@ -608,7 +586,6 @@ export function MediaSeriesScreen({
         {overview}
         {tracks}
         {seasonPicker}
-        {markSeasonPills}
       </View>
     </>
   )
@@ -747,24 +724,6 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
   },
   overview: { fontSize: TYPOGRAPHY.size.md, lineHeight: 20 },
-  pills: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.md,
-    paddingTop: SPACING.md,
-  },
-  pill: {
-    height: 36,
-    paddingHorizontal: SPACING.xl,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillText: {
-    fontSize: TYPOGRAPHY.size.md,
-    fontWeight: TYPOGRAPHY.weight.medium,
-  },
   fab: {
     position: 'absolute',
     right: SPACING.xl,

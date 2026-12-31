@@ -5,7 +5,7 @@
  * choice per section on the device, and still lists on a hub without the browse method.
  */
 import { createElement } from 'react'
-import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MediaBrowseScreen } from '../MediaBrowseScreen.js'
 import { MediaPersonScreen } from '../MediaPersonScreen.js'
@@ -563,12 +563,14 @@ describe('a watched mark', () => {
     )
   }
 
-  it('changes its tile where it stands: the pages already read are not read again', async () => {
-    const hub = hubWith((input) =>
-      input.cursor === 'c2'
+  it('changes its tile at once, and reads the pages again behind the tiles', async () => {
+    let reread = false
+    const hub = hubWith((input) => {
+      if (reread) return new Promise(() => undefined)
+      return input.cursor === 'c2'
         ? pageOf([title('z', 'Zinc')])
-        : pageOf([title('a', 'Amber Road')], { nextCursor: 'c2' }),
-    )
+        : pageOf([title('a', 'Amber Road')], { nextCursor: 'c2' })
+    })
     const view = mountScreen(createElement(Marked), {
       ...hub.answers,
       'mediaLibrary.markWatched': {
@@ -583,15 +585,64 @@ describe('a watched mark', () => {
     fireEvent.click(view.getByText('more'))
     await view.findByText('Zinc: new')
     expect(hub.asked).toHaveLength(2)
+    reread = true
     fireEvent.click(view.getByText('mark'))
     await view.findByText('Zinc: seen')
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    expect(hub.asked).toHaveLength(2)
+    await waitFor(() => expect(hub.asked.length).toBeGreaterThan(2))
     expect(view.getByText('Amber Road: new')).toBeTruthy()
   })
 
+  it('takes the title out of a list filtered on Unwatched, without a loader or a jump', async () => {
+    let answer: () => void = () => undefined
+    let reads = 0
+    const hub = hubWith(() => {
+      reads += 1
+      if (reads === 1) return pageOf([title('a', 'Amber Road'), title('z', 'Zinc')])
+      return new Promise((done) => {
+        answer = () => done(pageOf([title('a', 'Amber Road')]))
+      })
+    })
+    const Marker = (): ReturnType<typeof createElement> => {
+      const writer = useMediaProgressWriter()
+      return createElement('button', { onClick: () => void writer.markWatched('z', true) }, 'mark')
+    }
+    const view = mountScreen(
+      createElement('div', null, movies, createElement(Marker)),
+      {
+        ...hub.answers,
+        'mediaLibrary.markWatched': {
+          itemId: 'z',
+          positionMs: 0,
+          durationMs: 9,
+          updatedAt: 5,
+          watched: true,
+        },
+      },
+      (host) => {
+        host.kitStorage.set(
+          'media-browse/movies',
+          JSON.stringify({ sort: { by: 'title', direction: 'asc' }, states: ['unwatched'] }),
+        )
+      },
+    )
+    await view.findByText('Zinc')
+    listScrolls.length = 0
+    fireEvent.click(view.getByText('mark'))
+    await waitFor(() => expect(reads).toBe(2))
+    expect(view.getByText('Zinc')).toBeTruthy()
+    expect(view.queryByTestId('media-browse-pending')).toBeNull()
+    await act(async () => answer())
+    await waitFor(() => expect(view.queryByText('Zinc')).toBeNull())
+    expect(view.getByText('Amber Road')).toBeTruthy()
+    expect(listScrolls).toHaveLength(0)
+  })
+
   it('shows what the hub kept of the title itself, also when it is not what was asked', async () => {
-    const hub = hubWith(() => pageOf([title('z', 'Zinc')]))
+    // the read behind the tiles never answers: what is shown is what the mark left
+    let reads = 0
+    const hub = hubWith(() =>
+      reads++ === 0 ? pageOf([title('z', 'Zinc')]) : new Promise(() => undefined),
+    )
     const view = mountScreen(createElement(Marked), {
       ...hub.answers,
       // a later mark made elsewhere won: the film stays watched

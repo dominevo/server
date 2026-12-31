@@ -252,7 +252,70 @@ describe('quick marks', () => {
   })
 })
 
+describe('a mark that finishes the season on screen', () => {
+  const second = [
+    episode(1, { id: 'f1', seasonNumber: 2, title: 'Next 1' }),
+    episode(2, { id: 'f2', seasonNumber: 2, title: 'Next 2' }),
+  ]
+  const seasons = (seen: number): readonly Wire[] => [
+    { seasonNumber: 1, episodeCount: 2, watchedCount: seen, posterUrl: null },
+    { seasonNumber: 2, episodeCount: 2, watchedCount: 0, posterUrl: null },
+  ]
+  const first = (seen: boolean): readonly Wire[] => [
+    episode(1, { progress: marked('e1', true) }),
+    episode(2, seen ? { progress: marked('e2', true) } : {}),
+  ]
+
+  /** Marks what is left of season 1, the second season's episodes not answering until asked to. */
+  const finish = async (press: (view: ReturnType<typeof mount>) => Promise<void>) => {
+    let answer: () => void = () => undefined
+    const later = new Promise((done) => {
+      answer = () => done(second)
+    })
+    const view = mount({
+      'mediaLibrary.listSeasons': seasons(1),
+      'mediaLibrary.listEpisodes': (input: Wire) =>
+        input.seasonNumber === 1 ? first(false) : later,
+    })
+    expect(await view.findByText('Play S01E02')).toBeTruthy()
+    fakeHost.hub['mediaLibrary.listSeasons'] = seasons(2)
+    fakeHost.hub['mediaLibrary.listEpisodes'] = (input: Wire) =>
+      input.seasonNumber === 1 ? first(true) : later
+    await press(view)
+    await waitFor(() => expect(row(view, 'e2').textContent).toContain('Watched'))
+    // no loader while the next season is on its way
+    expect(view.queryByTestId('media-series-actions-pending')).toBeNull()
+    expect(view.queryByTestId('media-episodes-pending')).toBeNull()
+    await act(async () => answer())
+    expect(await view.findByText('Play S02E01')).toBeTruthy()
+    // the season on screen stays where the person left it
+    expect(row(view, 'e2')).toBeTruthy()
+    expect(view.queryByTestId('media-episode-f1')).toBeNull()
+  }
+
+  it('after the last episode: Play offers the next season, the list does not move', async () => {
+    await finish(async (view) => {
+      await openSheet(view, 'e2')
+      fireEvent.click(view.getByTestId('media-episode-mark-watched'))
+    })
+  })
+
+  it('after "mark season watched": the same', async () => {
+    await finish(async (view) => {
+      await waitFor(() => expect(row(view, 'e1')).toBeTruthy())
+      fireEvent.click(view.getByTestId('media-series-menu-button'))
+      fireEvent.click(view.getByTestId('media-menu-season-watched'))
+    })
+  })
+})
+
 describe('the one menu of the page', () => {
+  it('is the only place for the marks of a season: no button for them on the page', async () => {
+    const view = mount()
+    await waitFor(() => expect(row(view, 'e1')).toBeTruthy())
+    expect(view.queryByRole('button', { name: /mark season/i })).toBeNull()
+  })
+
   it('holds the marks of the series and of the season shown, and the bar has none', async () => {
     const view = mount()
     await waitFor(() => expect(view.getByTestId('media-series-menu-button')).toBeTruthy())

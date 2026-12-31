@@ -330,7 +330,9 @@ capability and holds no state of its own:
   A mark reloads nothing: the hub's answer is stamped on the episode's row, its season's watched
   count and Continue watching, what cannot be derived is re-read behind the page, the row turns a
   wheel while its mark is on the way (`media-mark-pending.ts`), and of two marks of one item only
-  the latest one's answer is applied. The series page holds the season on screen from the first mark.
+  the latest one's answer is applied. The series page holds the season on screen from the first mark, while its Play
+  button follows what is left to watch, also into the next season (it keeps what it had until
+  that season's episodes answer). The marks of a season are only in the page's one menu.
 - **A position counts once the picture went on from its start.** A player reports positions that are
   nobody's: an iPhone opens the top of the file, says 0 and only then jumps to the start. Until the
   picture moved on from the place it was asked to be at (`media-player-wait.ts`), a position far from
@@ -498,8 +500,9 @@ The app never holds the library: it sends the section, the filters, the sort and
   falls back to the earlier lists and the earlier search, without filters. Only that answer
   does it (`isMissingMethod`): a deadline, a refusal or any other failure is an error on
   screen with a retry, never the older list. The earlier methods remain for an older app.
-- **A watched mark** changes its tile in the pages already read and marks the list as old; it
-  does not read every loaded page again. The counts beside the filters follow at the next read.
+- **A watched mark** changes its tile in the pages already read at once. A list that is mounted
+  then reads its loaded pages again behind the tiles, so a title leaves a filter or moves in the
+  order without a loader; one that is not mounted is only marked as old and read when opened.
 - **The choice per section** (filters and sort) is kept on the device, in the app's per-hub,
   per-person storage; the list waits for it, so it does not load once unfiltered and again.
 

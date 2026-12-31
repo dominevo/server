@@ -498,8 +498,8 @@ export function useMediaProgressWriter(): MediaProgressWriter {
         applyParentCounts(queryClient, MEDIA_KEY, input)
       } else applyItemMark(queryClient, MEDIA_KEY, progress)
       keepProgress(queryClient, progressKey(progress.itemId), progress)
-      // A paged list is not read again page after page for one mark: its tile takes the new
-      // progress where it stands, and the list is only noted as old, to be read when next opened.
+      // A list takes the new progress on its tile at once; what only the hub can say (whether the
+      // title still passes the filter, where it now sorts) comes with the re-read below.
       // One episode that was kept as watched does not make a series marked not watched a watched one.
       const tile =
         progress.itemId === input.itemId
@@ -510,11 +510,9 @@ export function useMediaProgressWriter(): MediaProgressWriter {
           ? data
           : { ...data, pages: [...withProgress(data.pages, input.itemId, tile)] },
       )
-      void queryClient.invalidateQueries({ queryKey: BROWSE_KEY, refetchType: 'none' })
-      void queryClient.invalidateQueries({
-        queryKey: MEDIA_KEY,
-        predicate: (query) => query.queryKey[MEDIA_KEY.length] !== BROWSE_SEGMENT,
-      })
+      // What is on screen reads again behind what it shows, the loaded pages of a list included;
+      // what is not on screen is only noted as old, and read when next opened.
+      void queryClient.invalidateQueries({ queryKey: MEDIA_KEY })
     },
   })
   const written = useMemo(createWrittenProgress, [])
