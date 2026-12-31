@@ -161,5 +161,18 @@
   "dashboardsApp.room.turnOn": "Accendi tutte le luci",
   "dashboardsApp.room.turnOff": "Spegni tutte le luci",
   "dashboardsApp.room.blinds": "Tapparelle",
-  "dashboardsApp.room.openPage": "Apri {{title}}"
+  "dashboardsApp.room.openPage": "Apri {{title}}",
+  "dashboardsApp.sentence.readings": "{{temperature}} e {{humidity}} di umidità.",
+  "dashboardsApp.sentence.temperature": "{{value}}.",
+  "dashboardsApp.sentence.humidity": "Umidità {{value}}.",
+  "dashboardsApp.sentence.closed": "Tutto chiuso.",
+  "dashboardsApp.sentence.lockOne": "{{name}}: {{state}}.",
+  "dashboardsApp.sentence.locks_one": "{{count}} serratura non chiusa.",
+  "dashboardsApp.sentence.locks_other": "{{count}} serrature non chiuse.",
+  "dashboardsApp.sentence.alarm": "Allarme: {{state}}.",
+  "dashboardsApp.sentence.lights_one": "{{count}} luce accesa.",
+  "dashboardsApp.sentence.lights_other": "{{count}} luci accese.",
+  "dashboardsApp.sentence.openOne": "Aperto: {{name}}.",
+  "dashboardsApp.sentence.open_one": "{{count}} apertura aperta.",
+  "dashboardsApp.sentence.open_other": "{{count}} aperture aperte."
 }

@@ -20,7 +20,8 @@ const READINGS: Readonly<Record<string, SectionFactKind>> = {
 /** Writes a number the way the language of the page does. */
 export type WriteNumber = (value: number) => string
 
-function reading(tile: DeviceTile, write: WriteNumber): SectionFact | null {
+/** What a device says of how it is: a sensor, or a thermostat that measures. */
+export function readingOf(tile: DeviceTile, write: WriteNumber): SectionFact | null {
   const kind = tile.kind === 'sensor-measurement' ? READINGS[tile.role] : undefined
   if (kind) return { kind, text: tile.value?.text ?? tile.stateText.text }
   const measured = tile.thermal?.current ?? null
@@ -50,7 +51,7 @@ export function sectionFacts(
     (a, b) => Number(b.kind === 'sensor-measurement') - Number(a.kind === 'sensor-measurement'),
   )
   const all = [
-    ...sensorsFirst.map((tile) => reading(tile, write)),
+    ...sensorsFirst.map((tile) => readingOf(tile, write)),
     lightsOn(known),
     presence(known),
   ].filter((fact) => fact !== null)

@@ -161,5 +161,18 @@
   "dashboardsApp.room.turnOn": "Turn all lights on",
   "dashboardsApp.room.turnOff": "Turn all lights off",
   "dashboardsApp.room.blinds": "Blinds",
-  "dashboardsApp.room.openPage": "Open {{title}}"
+  "dashboardsApp.room.openPage": "Open {{title}}",
+  "dashboardsApp.sentence.readings": "{{temperature}} with {{humidity}} humidity.",
+  "dashboardsApp.sentence.temperature": "{{value}}.",
+  "dashboardsApp.sentence.humidity": "Humidity {{value}}.",
+  "dashboardsApp.sentence.closed": "Everything closed.",
+  "dashboardsApp.sentence.lockOne": "{{name}}: {{state}}.",
+  "dashboardsApp.sentence.locks_one": "{{count}} lock not locked.",
+  "dashboardsApp.sentence.locks_other": "{{count}} locks not locked.",
+  "dashboardsApp.sentence.alarm": "Alarm: {{state}}.",
+  "dashboardsApp.sentence.lights_one": "{{count}} light on.",
+  "dashboardsApp.sentence.lights_other": "{{count}} lights on.",
+  "dashboardsApp.sentence.openOne": "Open: {{name}}.",
+  "dashboardsApp.sentence.open_one": "{{count}} opening is open.",
+  "dashboardsApp.sentence.open_other": "{{count}} openings are open."
 }

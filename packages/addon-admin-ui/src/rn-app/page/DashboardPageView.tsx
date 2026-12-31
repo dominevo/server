@@ -34,7 +34,9 @@ import { useSignedInId } from '../use-signed-in'
 import { useWords } from '../words'
 import { type CellDevice, PageCell } from './PageCell'
 import { PageGrid } from './PageGrid'
+import { PageSentence } from './PageSentence'
 import { type ShadesChoice, ShadesSheet } from './ShadesSheet'
+import { sentenceScope } from './sentence-scope'
 import { useReadBefore } from './use-return'
 
 const NO_ROOM = { status: 'nothing' } as const
@@ -161,10 +163,13 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   )
 
   const quiet = { color: colors.foregroundMuted, fontSize: typography.size.md }
+  // Values from before say nothing: "everything closed" may no longer be so.
+  const scope = stale ? null : sentenceScope(layout, byId, rooms, tiles.tileOf)
   const empty = widgets.length === 0 ? 'emptyPage' : 'tile.allHidden'
   return (
     <View onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}>
       {!old && tiles.stale && tiles.connected ? <StaleNote onRetry={tiles.reload} /> : null}
+      {scope ? <PageSentence scope={scope} tileOf={tiles.tileOf} width={width} /> : null}
       {layout.sections.every((section) => section.widgets.length === 0) ? (
         <Text style={quiet}>{text(`dashboardsApp.${empty}`)}</Text>
       ) : (
