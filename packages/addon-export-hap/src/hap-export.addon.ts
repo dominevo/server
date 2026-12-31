@@ -153,6 +153,8 @@ import {
 } from './mappers/index.js'
 import { accessoryUuidFor } from './mappers/kind.js'
 import { MediaPlayerNotBoundError } from './mappers/television-accessory.js'
+import { NoExportableCapabilityError } from './mappers/generic-accessory.js'
+import { BootAttachWait } from './boot-attach-wait.js'
 import {
   type AccessoryShape,
   accessoryShapeKey,
@@ -522,6 +524,17 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
    * nothing") is only honest if it can name which refusal fired (D571).
    */
   private readonly hksvBuilds = new HksvBuildOutcomes()
+  /** The devices that had nothing to build from at the start: warned about only if they stay so. */
+  private readonly bootAttachWait = new BootAttachWait({
+    wanted: (instanceId, deviceId) => {
+      const inst = this.bridges.get(instanceId)
+      return inst !== undefined && !inst.stopped && inst.findEntry(deviceId) !== null
+    },
+    warn: (deviceId, message, meta) =>
+      this.ctx.logger.withTags({ deviceId }).warn(message, { meta: { ...meta } }),
+    info: (deviceId, message, meta) =>
+      this.ctx.logger.withTags({ deviceId }).info(message, { meta: { ...meta } }),
+  })
   /** Television state written while the entry was still being built (`<instance>:<device>`). */
   private readonly pendingTelevision = new Map<string, TelevisionSettings>()
   /** The clip byte + still routes. `null` until `onInitialize` has served them. */
@@ -644,6 +657,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       // The bridges go down with the process, and otherwise only when the operator deletes,
       // disables or regenerates one: an unpublish drops the pairing the operator entered a code for.
       this.announce?.stop()
+      this.bootAttachWait.dispose()
       await this.enqueue(async () => {
         for (const id of Array.from(this.bridges.keys())) await this.stopInstance(id)
       })
@@ -1028,10 +1042,21 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       // `attachMapper` records and persists the shape the accessory was built from.
       await this.attachMapper(inst, entry)
     } catch (err) {
+      const deviceId = Number.parseInt(entry.deviceId, 10)
       if (err instanceof MediaPlayerNotBoundError) {
         log.info(
           'export-hap: not attached at boot — no media-player binding yet, the reconcile attaches it when the caps arrive',
         )
+        this.bootAttachWait.defer(inst.id, deviceId, 'no media-player binding')
+        return
+      }
+      if (err instanceof NoExportableCapabilityError) {
+        // The same wait as above: the device's capabilities are bound after this addon starts.
+        log.info(
+          'export-hap: not attached at boot — no exportable capability bound yet, the reconcile attaches it when the caps arrive',
+          { meta: { reason: err.reason } },
+        )
+        this.bootAttachWait.defer(inst.id, deviceId, err.reason)
         return
       }
       log.warn('export-hap: failed to re-attach mapper on boot', {
@@ -1984,6 +2009,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     }
     await this.endIfStopped(inst, entry, mapper)
     inst.publishFailed.delete(entry.deviceId)
+    this.bootAttachWait.attached(inst.id, Number.parseInt(entry.deviceId, 10))
     await this.recordBuiltShape(inst, entry, mapper.builtFrom)
     // `childAccessoryUuids` is now vestigial — kept on the persisted
     // shape so old entries from Round 2 (when children were

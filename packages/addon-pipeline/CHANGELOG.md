@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The hub log says how far detection results stand behind the live picture of a camera somebody watches on the hub's live protocol (`media stream value offset`, per camera and node).
+### Changed
+
+- Recorder and decoder log lines that repeated without change are said once: a camera planned for another location, an SDP parameter-set parse that fails on every dial, and adopted hours (one warning per camera and pass with the totals)
 
 ## [0.1.53] - 2026-12-31
 

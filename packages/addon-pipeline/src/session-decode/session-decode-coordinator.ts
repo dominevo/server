@@ -39,6 +39,7 @@ import type { IScopedLogger } from '@dominevo/types'
 import type { DecodeOutcome } from './decode-outcome.js'
 import type { WorkerLeaseKnobs } from './native-lease-knobs.js'
 import type { SessionHwaccelOffer } from './session-hwaccel.js'
+import { runnerSpsParseEpisodes, type SpsParseEpisodes } from './sps-parse-episode.js'
 import type {
   FrameImage,
   FrameImageOptions,
@@ -230,6 +231,11 @@ export interface SessionDecodeCoordinatorDeps {
   /** Forks one decode-worker child per `generateVideoFrames()` call. */
   fork: (source: VideoFrameSource) => ForkedChildLike
   /**
+   * Where each camera's SDP-extradata parse episode is kept across workers. Default: the one
+   * of this process, shared by every coordinator, so a camera's next session continues it.
+   */
+  spsParse?: SpsParseEpisodes
+  /**
    * The native-lease knobs for the session that is about to start, resolved
    * fresh at each `generateVideoFrames()` call.
    *
@@ -336,6 +342,8 @@ interface SessionHooks {
   readonly onPreRollSettled?: (summary: WorkerPreRollSettled) => void
   readonly onWorkerExit?: () => void
   readonly onDecodeOutcome?: (outcome: DecodeOutcome, deviceId: number) => void
+  /** Where a dial's SDP-extradata parse is remembered across this camera's workers. */
+  readonly spsParse: SpsParseEpisodes
 }
 
 /** Extracted `frame` branch of {@link WorkerReply} — reused for the pull-outcome union. */
@@ -852,6 +860,9 @@ class SessionDecodeSession {
       case 'sourceData':
         this.sourceDataReceived = true
         return
+      case 'spsParse':
+        this.hooks.spsParse.record(this.deviceId, raw.outcome, this.logger)
+        return
       case 'hardwareFailed':
         // A node fault whether or not frames had come before: the worker's own
         // `ended` closes the pull, so this reports the outcome and nothing else.
@@ -1268,6 +1279,7 @@ export function createSessionDecodeCoordinator(
           ...(deps.onPreRollSettled ? { onPreRollSettled: deps.onPreRollSettled } : {}),
           ...(deps.onWorkerExit ? { onWorkerExit: deps.onWorkerExit } : {}),
           ...(deps.onDecodeOutcome ? { onDecodeOutcome: deps.onDecodeOutcome } : {}),
+          spsParse: deps.spsParse ?? runnerSpsParseEpisodes,
         },
       )
       session.start(source, opts, deps.lease(), deps.hwaccel())

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A device whose capabilities are bound after HomeKit starts is no longer a warning at every start: it is a warning only if it is still not attached two minutes later, and its late attach is said
+
 ## [0.1.23] - 2026-12-30
 
 ### Changed

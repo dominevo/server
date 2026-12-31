@@ -293,9 +293,10 @@ export class HourAdoptionSweeper {
       if (outcome.created) tally.hoursCreated += 1
       byDevice.set(candidate.deviceId, tally)
       if (outcome.added > 0) {
-        // Footage that was on the array and invisible to every reader until
-        // now. Per camera, because that is the only way this is ever asked.
-        this.deps.logger.warn(
+        // The hour's detail. The news is said once per camera when the pass
+        // ends (`report`): a pass adopts hundreds of hours, one line each
+        // buried the line that says how much footage was missing.
+        this.deps.logger.debug(
           'recorder: adopted segments the durable hour row did not name — this hour was under-reported to every reader',
           {
             tags: { deviceId: candidate.deviceId },
@@ -419,7 +420,10 @@ export class HourAdoptionSweeper {
   private report(report: HourAdoptionSweepReport): void {
     for (const device of report.byDevice) {
       if (device.segmentsAdded === 0 && device.hoursCreated === 0) continue
-      this.deps.logger.info('recorder: hour adoption — camera summary', {
+      // Footage that was on the array and invisible to every reader until now is a
+      // warning, once per camera and pass, with how much; the hours are at debug.
+      const level = device.segmentsAdded > 0 ? 'warn' : 'info'
+      this.deps.logger[level]('recorder: hour adoption — camera summary', {
         tags: { deviceId: device.deviceId },
         meta: {
           locationId: report.locationId,

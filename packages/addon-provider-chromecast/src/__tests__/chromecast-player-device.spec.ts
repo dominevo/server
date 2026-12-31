@@ -674,6 +674,37 @@ describe('ChromecastPlayerDevice', () => {
     expect(r.slice()?.lastChangedAt).toBe(NOW + OFFLINE_AFTER_GONE_MS)
   })
 
+  it('a receiver that stays away is said once and stamped off once, and its return is said', async () => {
+    const r = rig()
+    r.failOpens.value = true
+    await r.device.onActivate()
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS)
+    const stampedAt = r.slice()?.lastChangedAt
+    expect(stampedAt).toBe(NOW + OFFLINE_AFTER_GONE_MS)
+    // Ten more minutes of failed dials: the same absence, nothing new to say or to stamp.
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS * 10)
+    expect(r.opened.length).toBeGreaterThan(8)
+    expect(r.logs.filter((l) => l.msg.includes('gone for a minute'))).toHaveLength(1)
+    expect(r.slice()?.lastChangedAt).toBe(stampedAt)
+    expect(r.logs.some((l) => l.msg.includes('answers again'))).toBe(false)
+
+    r.failOpens.value = false
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS)
+    r.links.at(-1)?.emit(snapshot({}))
+    const back = r.logs.filter((l) => l.msg.includes('answers again'))
+    expect(back).toHaveLength(1)
+    expect(back[0]?.opts).toMatchObject({
+      tags: { deviceId: r.device.id },
+      meta: { awayMs: expect.any(Number) },
+    })
+
+    // A second absence is a new episode: said again, once.
+    r.failOpens.value = true
+    r.links.at(-1)?.drop()
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS * 5)
+    expect(r.logs.filter((l) => l.msg.includes('gone for a minute'))).toHaveLength(2)
+  })
+
   it('a device disabled from the start is read as off, not as waiting', async () => {
     const r = rig(CONFIG, true)
     await r.device.onActivate()

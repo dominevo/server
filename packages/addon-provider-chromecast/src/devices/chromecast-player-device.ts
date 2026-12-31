@@ -137,6 +137,12 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   private appRunning = false
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private offTimer: ReturnType<typeof setTimeout> | null = null
+  /**
+   * When the receiver was read as off for being away, or null while it answers. One absence is
+   * one line and one stamp: the failed dials that follow change nothing, and the first answer
+   * after it says the receiver is back.
+   */
+  private awaySinceMs: number | null = null
   private failures = 0
   private removed = false
   /** Operator switch: starts from the construction-time flag, then follows enable/disable events. */
@@ -352,6 +358,10 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
         this.failures = 0
         this.clearOffTimer()
         this.markOnline(true)
+        if (this.awaySinceMs !== null) {
+          this.log('info', 'cast receiver answers again', { awayMs: Date.now() - this.awaySinceMs })
+          this.awaySinceMs = null
+        }
       }
       this.applySnapshot(s)
     })
@@ -384,11 +394,14 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   }
 
   private armOffTimer(): void {
-    if (this.offTimer !== null || this.removed) return
+    // Already read as off for this absence: a later failed dial is the same absence.
+    if (this.offTimer !== null || this.removed || this.awaySinceMs !== null) return
     this.offTimer = setTimeout(() => {
       this.offTimer = null
+      const at = Date.now()
+      this.awaySinceMs = at
       this.log('warn', 'cast receiver gone for a minute, reading as off')
-      this.runtimeState.setCapState('media-player', { ...COLD_STATUS, lastChangedAt: Date.now() })
+      this.runtimeState.setCapState('media-player', { ...COLD_STATUS, lastChangedAt: at })
       this.markOnline(false)
     }, OFFLINE_AFTER_GONE_MS)
   }

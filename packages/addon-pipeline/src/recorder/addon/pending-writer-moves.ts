@@ -73,6 +73,33 @@ export function pendingWriterMoves(
   return out.toSorted((a, b) => a.deviceId - b.deviceId || a.profile.localeCompare(b.profile))
 }
 
+/** A live writer the pass planned and found where the plan wants it. */
+export interface WriterOnPlan {
+  readonly deviceId: number
+  readonly profile: CamProfile
+  readonly location: string
+}
+
+/**
+ * Every live writer the pass planned that already writes to its planned location.
+ *
+ * The other half of {@link pendingWriterMoves}: a writer absent from BOTH lists was not judged
+ * by this pass (no plan for its key), which says nothing about whether its move is still due.
+ */
+export function writersOnPlan(
+  writers: readonly ActiveWriterDir[],
+  planned: ReadonlyMap<string, string>,
+  locations: readonly RecordingsLocation[],
+): readonly WriterOnPlan[] {
+  const out: WriterOnPlan[] = []
+  for (const writer of writers) {
+    const plannedFor = planned.get(`${String(writer.deviceId)}:${writer.profile}`)
+    if (plannedFor === undefined || locationOf(writer.outDir, locations) !== plannedFor) continue
+    out.push({ deviceId: writer.deviceId, profile: writer.profile, location: plannedFor })
+  }
+  return out
+}
+
 /** A stable signature of a pending set, so the report is latched on WHAT is
  *  pending rather than repeated every 30 s tick. */
 export function pendingMovesSignature(moves: readonly PendingWriterMove[]): string {

@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.262.
+### Changed
+
+- A runner that stays unreachable is reported once by the load census, again when its state changes or it answers, not every few seconds
 
 ## [0.1.283] - 2026-12-31
 

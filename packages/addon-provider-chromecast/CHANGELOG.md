@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A cast receiver that stays away is logged and marked off once, not every minute, and its return is logged
+
 ## [0.1.8] - 2026-12-26
 
 ### Changed

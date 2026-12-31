@@ -1089,7 +1089,8 @@ export class SegmentHourLedger implements FootageArchive {
       if (held === undefined) {
         if (walked.segments === 0) return { created: false, added: 0, sealedNow: false }
         await this.ledger.put(hourRowOf(identity, { ...walked, sealed: true }))
-        this.logger.info(
+        // Debug: the caller counts this hour (`created`) and says the total once per pass.
+        this.logger.debug(
           'recorder: adopted a closed hour the disk listing rebuilt and the ledger never held',
           {
             tags: { deviceId },

@@ -169,7 +169,8 @@ import {
   type RecordingOpsLogState,
   recordingOpsLogState,
 } from './ops-log-store.js'
-import { pendingMovesSignature, pendingWriterMoves } from './pending-writer-moves.js'
+import { PendingMoveLog } from './pending-move-log.js'
+import { pendingMovesSignature, pendingWriterMoves, writersOnPlan } from './pending-writer-moves.js'
 import { type PeriodicPassHandle, startPeriodicPass } from './periodic-pass.js'
 import { PlacementAlertPublisher, WriterRestartAlerts } from './placement-alerts.js'
 import { demoteWritableAliasConflicts } from './placement-guard.js'
@@ -528,6 +529,8 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
    * tick. `null` ⇒ nothing pending (or nothing measured yet).
    */
   private pendingWriterMoves: string | null = null
+  /** What the log has said about each pending move: one episode per camera and profile. */
+  private pendingMoveLog: PendingMoveLog | null = null
   /**
    * The calendar rungs — which days, which hours, and a day's exact ranges.
    *
@@ -3150,31 +3153,21 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
    * the very day the operator added a disk to relieve pressure. So the honest
    * behaviour is to say it, name the cameras, and let the operator decide.
    *
-   * Latched on WHAT is pending: a line per 30 s tick would be its own defect.
+   * The alert is latched on WHAT is pending, and the log on each camera
+   * ({@link PendingMoveLog}): a line per 30 s tick would be its own defect.
    */
   private reportPendingWriterMoves(planned: ReadonlyMap<string, string>): void {
     const controller = this.controller
     if (!controller) return
-    const moves = pendingWriterMoves(controller.activeWriterDirs(), planned, this.resolvedLocations)
+    const writers = controller.activeWriterDirs()
+    const moves = pendingWriterMoves(writers, planned, this.resolvedLocations)
+    // The log is per camera: the set changes from pass to pass without a camera changing.
+    this.pendingMoveLog ??= new PendingMoveLog(this.ctx.logger)
+    this.pendingMoveLog.report(moves, writersOnPlan(writers, planned, this.resolvedLocations))
     const signature = pendingMovesSignature(moves)
     if (signature === this.pendingWriterMoves) return
     this.pendingWriterMoves = signature
     this.writerRestartAlerts().update(moves)
-    if (moves.length === 0) return
-    for (const move of moves) {
-      this.ctx.logger.warn(
-        'recorder placement: this camera is PLANNED for another location and its writer will not move until it next attaches',
-        {
-          tags: { deviceId: move.deviceId },
-          meta: {
-            profile: move.profile,
-            writingTo: move.writingTo,
-            plannedFor: move.plannedFor,
-            hint: 'a continuously-recording camera never re-attaches on its own — toggle its recording switch, or restart the recorder, to apply the plan (each costs one gap on that camera)',
-          },
-        },
-      )
-    }
   }
 
   /**

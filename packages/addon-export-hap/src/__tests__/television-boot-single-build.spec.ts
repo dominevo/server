@@ -15,6 +15,8 @@ import type { ExposedConfigEntry } from '../hap-export-records.js'
 import { ExportHapAddon } from '../hap-export.addon.js'
 import { HAP_DEFAULT_INSTANCE_ID } from '../hap-instance-kinds.js'
 import { accessoryUuidFor } from '../mappers/kind.js'
+import { BOOT_ATTACH_GRACE_MS } from '../boot-attach-wait.js'
+import { NoExportableCapabilityError } from '../mappers/generic-accessory.js'
 import { MediaPlayerNotBoundError } from '../mappers/television-accessory.js'
 import type { DeviceMapper } from '../mappers/types.js'
 
@@ -41,6 +43,8 @@ function recorder(sink: Line[], tags: LogTags = {}): IScopedLogger {
 class TestAddon extends ExportHapAddon {
   features: string[] = []
   bindings: string[] = []
+  /** What an unbound device throws at build: the television's error, or the generic one. */
+  unbound: 'television' | 'generic' = 'television'
   builds: { features: string[] }[] = []
   lines: Line[] = []
   private handlers = new Map<EventCategory, (e: SystemEvent) => void>()
@@ -101,7 +105,11 @@ class TestAddon extends ExportHapAddon {
     inst: BridgeInstance,
     entry: ExposedConfigEntry,
   ): Promise<DeviceMapper> {
-    if (this.bindings.length === 0) throw new MediaPlayerNotBoundError(TV)
+    if (this.bindings.length === 0) {
+      throw this.unbound === 'television'
+        ? new MediaPlayerNotBoundError(TV)
+        : new NoExportableCapabilityError(TV, 'bound: device-transitions')
+    }
     this.builds.push({ features: [...this.features] })
     const uuid = accessoryUuidFor('television', TV, inst.id)
     return {
@@ -157,6 +165,46 @@ describe('a composed television is published once, with its full shape', () => {
     expect(addon.lines.some((l) => l.level === 'warn')).toBe(false)
     const info = addon.lines.find((l) => l.msg.includes('no media-player binding yet'))
     expect(info?.tags).toEqual({ deviceId: TV })
+  })
+
+  it('a device with no exportable capability bound yet is INFO at boot, with the device tag, not WARN', async () => {
+    addon.unbound = 'generic'
+    await addon.boot()
+    expect(addon.lines.some((l) => l.level === 'warn')).toBe(false)
+    const info = addon.lines.find((l) => l.msg.includes('no exportable capability bound yet'))
+    expect(info?.tags).toEqual({ deviceId: TV })
+  })
+
+  it('a device attached soon after the boot is never a warning', async () => {
+    addon.unbound = 'generic'
+    await addon.boot()
+    addon.bindings = ['media-player']
+    addon.features = ['media-player-input']
+    addon.emit(EventCategory.DeviceBindingsChanged)
+    await settle()
+    expect(addon.builds).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(BOOT_ATTACH_GRACE_MS * 2)
+    expect(addon.lines.filter((l) => l.level === 'warn')).toEqual([])
+  })
+
+  it('a device that stays unattached is warned about once, and its late attach is said', async () => {
+    addon.unbound = 'generic'
+    await addon.boot()
+    await vi.advanceTimersByTimeAsync(BOOT_ATTACH_GRACE_MS * 3)
+    const warns = addon.lines.filter((l) => l.level === 'warn')
+    expect(warns.map((l) => l.msg)).toEqual([
+      'export-hap: still not attached since the start — nothing to build it from',
+    ])
+    expect(warns[0]?.tags).toEqual({ deviceId: TV })
+
+    addon.bindings = ['media-player']
+    addon.features = ['media-player-input']
+    addon.emit(EventCategory.DeviceBindingsChanged)
+    await settle()
+    const late = addon.lines.filter((l) => l.msg.includes('attached after all'))
+    expect(late).toHaveLength(1)
+    expect(late[0]).toMatchObject({ level: 'info', tags: { deviceId: TV } })
+    expect(addon.lines.filter((l) => l.level === 'warn')).toHaveLength(1)
   })
 
   it('bindings arriving with empty features publish nothing; the features then build once, in full', async () => {

@@ -323,6 +323,13 @@ export type WorkerReply =
    * counts it as a decode failure of the node.
    */
   | { readonly kind: 'hardwareFailed'; readonly rebuilds: number }
+  /**
+   * What parsing the SDP extradata of one dial gave. Sent after every dial that tried it,
+   * unsolicited and settle-free. A worker lives for one session, so it cannot know whether the
+   * camera failed the same way on the dial before: the coordinator's process keeps that, per
+   * camera, and decides what is news ({@link SpsParseReport} → `SpsParseEpisodes`).
+   */
+  | { readonly kind: 'spsParse'; readonly outcome: SpsParseReport }
   | { readonly kind: 'error'; readonly message: string; readonly frameId?: number }
   /**
    * Sent ONCE, unsolicited, when the worker has booted and tried to load its
@@ -358,6 +365,17 @@ export type WorkerReply =
       readonly level: WorkerLogLevel
       readonly message: string
     }
+
+/** One dial's SDP-extradata parse: it worked, or it failed with libav's negative status. */
+export type SpsParseReport =
+  | { readonly status: 'parsed' }
+  | { readonly status: 'failed'; readonly code: number }
+
+function isSpsParseReport(value: unknown): value is SpsParseReport {
+  if (!isRecord(value)) return false
+  if (value.status === 'parsed') return true
+  return value.status === 'failed' && isFiniteNumber(value.code)
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -505,6 +523,8 @@ export function isWorkerReply(value: unknown): value is WorkerReply {
       return true
     case 'hardwareFailed':
       return isFiniteNumber(value.rebuilds)
+    case 'spsParse':
+      return isSpsParseReport(value.outcome)
     case 'ready':
       return typeof value.warm === 'boolean'
     case 'error':

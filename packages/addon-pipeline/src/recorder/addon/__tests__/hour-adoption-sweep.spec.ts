@@ -41,6 +41,33 @@ function silent(): IScopedLogger {
   return logger
 }
 
+interface SaidLine {
+  readonly level: 'debug' | 'info' | 'warn' | 'error'
+  readonly message: string
+  readonly deviceId: unknown
+  readonly meta: Record<string, unknown> | undefined
+}
+
+function recording(said: SaidLine[]): IScopedLogger {
+  const at =
+    (level: SaidLine['level']) =>
+    (
+      message: string,
+      extras?: { tags?: { deviceId?: unknown }; meta?: Record<string, unknown> },
+    ) => {
+      said.push({ level, message, deviceId: extras?.tags?.deviceId, meta: extras?.meta })
+    }
+  const logger: IScopedLogger = {
+    debug: at('debug'),
+    info: at('info'),
+    warn: at('warn'),
+    error: at('error'),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
 function active(): RecordingsLocation {
   return recordingsLocationOfMode({ id: LOCATION, type: 'recordingsLow', root: ROOT }, 'active')
 }
@@ -175,6 +202,38 @@ describe('the add-only sweep adopts hours it finds on the array', () => {
 
     expect(report.hoursAdopted).toBe(0)
     expect(report.hoursRefusedByLedger).toBe(2)
+  })
+})
+
+describe('what a pass says', () => {
+  it('one warning per camera with the totals; the hours are detail at debug', async () => {
+    const said: SaidLine[] = []
+    const { deps } = harness(tree(oneDay()), { logger: recording(said) })
+    await new HourAdoptionSweeper(deps).sweep({ locationId: LOCATION })
+
+    const warns = said.filter((line) => line.level === 'warn')
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).toMatchObject({
+      message: 'recorder: hour adoption — camera summary',
+      deviceId: DEVICE,
+      meta: { locationId: LOCATION, hoursAdopted: 2, segmentsAdded: 6, hoursCreated: 2 },
+    })
+    const hours = said.filter((line) => line.message.includes('adopted segments'))
+    expect(hours.map((line) => line.level)).toEqual(['debug', 'debug'])
+    expect(hours.every((line) => line.deviceId === DEVICE)).toBe(true)
+  })
+
+  it('a pass that added nothing warns about nothing', async () => {
+    const said: SaidLine[] = []
+    const { deps } = harness(tree(oneDay()), {
+      logger: recording(said),
+      ledger: () => ({
+        adoptWalkedHour: async () => ({ created: false, added: 0, sealedNow: false }),
+      }),
+    })
+    await new HourAdoptionSweeper(deps).sweep({ locationId: LOCATION })
+    expect(said.filter((line) => line.level === 'warn')).toEqual([])
+    expect(said.some((line) => line.message === 'recorder: hour adoption pass complete')).toBe(true)
   })
 })
 

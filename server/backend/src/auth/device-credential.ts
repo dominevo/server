@@ -235,10 +235,18 @@ export function createDeviceCredentialProvider(
     async revokeDeviceTokens(input) {
       requirePersonalDevices(input, 'revokeDeviceTokens', deps.logger)
       const revoked = await deps.tokens.revokeForDevice(input.deviceId)
-      deps.logger?.info('device credentials revoked', {
-        tags: { deviceId: input.deviceId },
-        meta: { revoked },
-      })
+      // Asked for every deleted device by the removal reconcile, at each start and every six
+      // hours, long after the credential went: only a call that revoked something is news.
+      if (revoked > 0) {
+        deps.logger?.info('device credentials revoked', {
+          tags: { deviceId: input.deviceId },
+          meta: { revoked },
+        })
+      } else {
+        deps.logger?.debug('device credentials: none to revoke', {
+          tags: { deviceId: input.deviceId },
+        })
+      }
       return { revoked }
     },
   }

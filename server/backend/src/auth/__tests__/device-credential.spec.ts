@@ -12,7 +12,12 @@
  *   - build the scopes without `intersectScopes` for a person → the person's token keeps
  *     `snapshot` and `pipeline-analytics` it does not hold.
  */
-import { DEVICE_EXTENSION_SCOPE, type GrantItem, type UserScope } from '@dominevo/types'
+import {
+  DEVICE_EXTENSION_SCOPE,
+  type GrantItem,
+  type IScopedLogger,
+  type UserScope,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { authorizeAddonBearer } from '../addon-route-auth.js'
 import {
@@ -464,5 +469,34 @@ describe('revokeDeviceTokens', () => {
     })
     const live = (await tokens.list('alice')).filter((t) => t.revokedAt === null)
     expect(live.map((t) => t.deviceBinding)).toEqual([32])
+  })
+
+  it('says a revocation that revoked something; one that found nothing is debug', async () => {
+    const said: Array<{ level: string; message: string; opts: unknown }> = []
+    const at = (level: string) => (message: string, opts?: unknown) => {
+      said.push({ level, message, opts })
+    }
+    const logger: IScopedLogger = {
+      debug: at('debug'),
+      info: at('info'),
+      warn: at('warn'),
+      error: at('error'),
+      child: () => logger,
+      withTags: () => logger,
+    }
+    const { provider } = await setup({ alice: ADMIN }, logger)
+    await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'alice' })
+    await provider.revokeDeviceTokens({ ...STAMP, deviceId: DEVICE })
+    // The removal reconcile asks again for every deleted device, at each start and every six
+    // hours: nothing is left to revoke, and nothing is news.
+    for (let i = 0; i < 5; i += 1) await provider.revokeDeviceTokens({ ...STAMP, deviceId: DEVICE })
+    await provider.revokeDeviceTokens({ ...STAMP, deviceId: 999 })
+
+    const revoked = said.filter((line) => line.message.startsWith('device credentials revoked'))
+    expect(revoked.map((line) => line.level)).toEqual(['info'])
+    expect(revoked[0]?.opts).toEqual({ tags: { deviceId: DEVICE }, meta: { revoked: 1 } })
+    const nothing = said.filter((line) => line.message === 'device credentials: none to revoke')
+    expect(nothing.map((line) => line.level)).toEqual(Array<string>(6).fill('debug'))
+    expect(nothing.at(-1)?.opts).toEqual({ tags: { deviceId: 999 } })
   })
 })

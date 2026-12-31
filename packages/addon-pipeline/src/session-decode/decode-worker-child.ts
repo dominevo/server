@@ -92,7 +92,6 @@ import {
 import { FatalLineLimiter, listenToLibavErrors } from './libav-error-tap.js'
 import { inputCloseAfterLoop, releaseFrameAfterStop } from './decode-loop-policy.js'
 import { openPullDemuxer } from './pull-demuxer-open.js'
-import { SpsParseEpisode } from './sps-parse-episode.js'
 import { partitionSceneTile, planFrameCuts, selectRetainedTile } from './scene-tile.js'
 import { cutSubjectTiles, type RawSubjectTile } from './subject-tile-cut.js'
 import { describeToBufferMiss } from './to-buffer-miss.js'
@@ -1080,9 +1079,6 @@ export class DecodeWorkerChild {
    * brief pre-`start` window (e.g. a malformed first message).
    */
   private deviceId: number | null = null
-  private readonly spsParseEpisode = new SpsParseEpisode((line, level) =>
-    this.emitStderr(line, level),
-  )
   /**
    * Dials this worker has made. Part of {@link consumerTag} so two attaches on
    * the same camera are two identities on the broker's side — a re-dial after a
@@ -2737,7 +2733,10 @@ export class DecodeWorkerChild {
       forceStreamInfoProbe: FORCE_STREAM_INFO_PROBE,
       note: (message) => this.emitStderr(message),
     })
-    this.spsParseEpisode.record(opened.spsParse)
+    // Reported, not judged: whether this is news depends on the dials of earlier workers.
+    if (opened.spsParse.status !== 'not-attempted') {
+      this.send({ kind: 'spsParse', outcome: opened.spsParse })
+    }
     const demuxer = opened.demuxer
     if (this.stopped) {
       this.native.run('demuxer', () => demuxer[Symbol.dispose]?.())

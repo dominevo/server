@@ -43,6 +43,21 @@ export interface GenericAccessoryInput {
   readonly options: CameraMapperOptions
 }
 
+/**
+ * The device has no capability bound that HomeKit can carry. At a start that is a device whose
+ * capabilities are not bound yet; when the operator exposes it, it is a refusal.
+ */
+export class NoExportableCapabilityError extends Error {
+  constructor(
+    deviceId: number,
+    /** What is bound instead, in words (`bound: …`). */
+    readonly reason: string,
+  ) {
+    super(`export-hap: device ${deviceId} carries no capability HomeKit can export (${reason})`)
+    this.name = 'NoExportableCapabilityError'
+  }
+}
+
 export async function buildGenericAccessory(input: GenericAccessoryInput): Promise<DeviceMapper> {
   const { ctx, deviceId, displayName, options } = input
   const numericId = Number.parseInt(deviceId, 10)
@@ -56,10 +71,7 @@ export async function buildGenericAccessory(input: GenericAccessoryInput): Promi
   const capNames = exportable.capNames
   const rows = rowsForCaps(capNames)
   if (rows.length === 0) {
-    throw new Error(
-      `export-hap: device ${numericId} carries no capability HomeKit can export ` +
-        `(${noExportableCapsReason(exportable)})`,
-    )
+    throw new NoExportableCapabilityError(numericId, noExportableCapsReason(exportable))
   }
 
   const { type: deviceType, role } = await resolveDeviceKind(proxy)

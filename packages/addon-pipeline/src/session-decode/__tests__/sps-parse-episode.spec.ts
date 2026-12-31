@@ -1,35 +1,151 @@
-import { describe, expect, it } from 'vitest'
-import { SpsParseEpisode } from '../sps-parse-episode.js'
+import type { IScopedLogger } from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  createSessionDecodeCoordinator,
+  type ForkedChildLike,
+} from '../session-decode-coordinator.js'
+import { SpsParseEpisodes } from '../sps-parse-episode.js'
+import type { VideoFrameSource } from '../video-frame-generator.js'
+import { isWorkerReply, type WorkerReply } from '../worker-protocol.js'
+import { testLease } from './test-lease-knobs.js'
 
-describe('SpsParseEpisode', () => {
+interface Said {
+  readonly level: 'debug' | 'info' | 'warn' | 'error'
+  readonly message: string
+  readonly deviceId: unknown
+  readonly meta: Record<string, unknown> | undefined
+}
+
+function recording(said: Said[]): IScopedLogger {
+  const at =
+    (level: Said['level']) =>
+    (
+      message: string,
+      extras?: { tags?: { deviceId?: unknown }; meta?: Record<string, unknown> },
+    ) => {
+      said.push({ level, message, deviceId: extras?.tags?.deviceId, meta: extras?.meta })
+    }
+  const logger: IScopedLogger = {
+    debug: at('debug'),
+    info: at('info'),
+    warn: at('warn'),
+    error: at('error'),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
+describe('SpsParseEpisodes', () => {
   it('warns at the first failure, debugs the repeats, says info when it parses again', () => {
-    const lines: Array<{ line: string; level: string | undefined }> = []
-    const episode = new SpsParseEpisode((line, level) => lines.push({ line, level }))
-    episode.record({ status: 'parsed' })
-    episode.record({ status: 'not-attempted' })
-    expect(lines).toEqual([])
-    episode.record({ status: 'failed', code: -22 })
-    episode.record({ status: 'failed', code: -22 })
-    episode.record({ status: 'failed', code: -22 })
-    expect(lines.map((l) => l.level)).toEqual(['warn', 'debug', 'debug'])
-    expect(lines[0]?.line).toContain('SPS parse from SDP extradata failed (-22)')
-    episode.record({ status: 'failed', code: -1 })
-    expect(lines.at(-1)?.level).toBe('warn')
-    episode.record({ status: 'parsed' })
-    expect(lines.at(-1)?.level).toBe('info')
-    episode.record({ status: 'parsed' })
-    expect(lines).toHaveLength(5)
+    const said: Said[] = []
+    const logger = recording(said)
+    const episodes = new SpsParseEpisodes()
+    episodes.record(7, { status: 'parsed' }, logger)
+    expect(said).toEqual([])
+    episodes.record(7, { status: 'failed', code: -22 }, logger)
+    episodes.record(7, { status: 'failed', code: -22 }, logger)
+    episodes.record(7, { status: 'failed', code: -22 }, logger)
+    expect(said.map((l) => l.level)).toEqual(['warn', 'debug', 'debug'])
+    expect(said[0]?.message).toContain('SPS parse from SDP extradata failed (-22)')
+    expect(said.every((l) => l.deviceId === 7)).toBe(true)
+    episodes.record(7, { status: 'failed', code: -1 }, logger)
+    expect(said.at(-1)?.level).toBe('warn')
+    episodes.record(7, { status: 'parsed' }, logger)
+    expect(said.at(-1)).toMatchObject({ level: 'info', deviceId: 7, meta: { failedDials: 4 } })
+    episodes.record(7, { status: 'parsed' }, logger)
+    expect(said).toHaveLength(5)
+  })
+
+  it('each camera has its own episode', () => {
+    const said: Said[] = []
+    const logger = recording(said)
+    const episodes = new SpsParseEpisodes()
+    episodes.record(7, { status: 'failed', code: -38 }, logger)
+    episodes.record(8, { status: 'failed', code: -38 }, logger)
+    episodes.record(7, { status: 'failed', code: -38 }, logger)
+    expect(said.map((l) => [l.level, l.deviceId])).toEqual([
+      ['warn', 7],
+      ['warn', 8],
+      ['debug', 7],
+    ])
   })
 
   it('says a long failure again, with how long and how many dials', () => {
     let t = 0
-    const lines: Array<{ line: string; level: string | undefined }> = []
-    const episode = new SpsParseEpisode((line, level) => lines.push({ line, level }), () => t)
-    episode.record({ status: 'failed', code: -22 })
+    const said: Said[] = []
+    const logger = recording(said)
+    const episodes = new SpsParseEpisodes(() => t)
+    episodes.record(7, { status: 'failed', code: -22 }, logger)
     t = 6 * 60 * 60 * 1000
-    episode.record({ status: 'failed', code: -22 })
-    expect(lines.map((l) => l.level)).toEqual(['warn', 'warn'])
-    expect(lines[1]?.line).toContain('still failing after 360 min, 2 dials')
+    episodes.record(7, { status: 'failed', code: -22 }, logger)
+    expect(said.map((l) => l.level)).toEqual(['warn', 'warn'])
+    expect(said[1]?.meta).toEqual({ stillFailingForMs: t, dials: 2 })
   })
 })
 
+describe('the SPS parse of a camera across decode workers', () => {
+  const source: VideoFrameSource = { restreamUrl: 'rtsp://cam/7', deviceId: 7, codec: 'h264' }
+
+  interface FakeChild {
+    readonly child: ForkedChildLike
+    emit(reply: WorkerReply): void
+  }
+
+  function fakeChild(): FakeChild {
+    const handlers: Array<(m: unknown) => void> = []
+    const child: ForkedChildLike = {
+      send: () => undefined,
+      on: (ev, cb) => {
+        if (ev === 'message') handlers.push(cb)
+      },
+      kill: vi.fn(),
+    }
+    return { child, emit: (reply) => handlers.forEach((h) => h(reply)) }
+  }
+
+  /** One decode session: a new worker that dials once, reports its parse, yields a frame, ends. */
+  async function session(
+    said: Said[],
+    spsParse: SpsParseEpisodes,
+    outcome: Extract<WorkerReply, { kind: 'spsParse' }>['outcome'],
+  ): Promise<void> {
+    const fake = fakeChild()
+    const coordinator = createSessionDecodeCoordinator({
+      fork: () => fake.child,
+      lease: testLease,
+      hwaccel: () => null,
+      logger: recording(said),
+      spsParse,
+    })
+    const frames = coordinator.generateVideoFrames(source, { fps: 10, format: 'rgb' })
+    const next = frames.next()
+    fake.emit({ kind: 'spsParse', outcome })
+    fake.emit({ kind: 'frame', frameId: 1, timestamp: 1, width: 64, height: 36, format: 'rgb' })
+    await next
+    await frames.return()
+  }
+
+  it('twenty sessions that fail the same way are one warning, and the recovery is said once', async () => {
+    const said: Said[] = []
+    const spsParse = new SpsParseEpisodes()
+    for (let i = 0; i < 20; i += 1) await session(said, spsParse, { status: 'failed', code: -38 })
+    const lines = (): Said[] =>
+      said.filter((l) => l.message.includes('SPS parse from SDP extradata'))
+    expect(lines().map((l) => l.level)).toEqual(['warn', ...Array<string>(19).fill('debug')])
+    expect(lines().every((l) => l.deviceId === 7)).toBe(true)
+
+    await session(said, spsParse, { status: 'parsed' })
+    await session(said, spsParse, { status: 'parsed' })
+    expect(lines().at(-1)).toMatchObject({ level: 'info', meta: { failedDials: 20, was: '-38' } })
+    expect(lines()).toHaveLength(21)
+  })
+
+  it('the report is a valid worker reply; a malformed one is refused', () => {
+    expect(isWorkerReply({ kind: 'spsParse', outcome: { status: 'parsed' } })).toBe(true)
+    expect(isWorkerReply({ kind: 'spsParse', outcome: { status: 'failed', code: -38 } })).toBe(true)
+    expect(isWorkerReply({ kind: 'spsParse', outcome: { status: 'failed' } })).toBe(false)
+    expect(isWorkerReply({ kind: 'spsParse', outcome: { status: 'not-attempted' } })).toBe(false)
+    expect(isWorkerReply({ kind: 'spsParse' })).toBe(false)
+  })
+})

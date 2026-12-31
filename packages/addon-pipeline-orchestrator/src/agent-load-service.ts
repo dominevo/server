@@ -16,7 +16,7 @@
  * `if (!api) throw`), so this is not an observable behavior change.
  */
 import type { AddonApi, AgentLoadSummary, RunnerLocalLoad } from '@dominevo/types'
-import { errMsg, type IScopedLogger, nodePin } from '@dominevo/types'
+import { EpisodeTracker, errMsg, type IScopedLogger, nodePin } from '@dominevo/types'
 import type { RunnerLoadAnswer } from './camera-sensors/motion-slice-gate.js'
 import { attributeDefaultPoolSessions } from './default-pool-attribution.js'
 import { type RunnerCensusEntry, raceBudget } from './dispatch-timing.js'
@@ -67,6 +67,13 @@ export class AgentLoadService {
    * NEVER the `platform-probe` singleton (whose pin answers with hub hardware).
    */
   private readonly decodeHwaccelByNode = new Map<string, string | null>()
+
+  /**
+   * A runner that stays unreachable is skipped by every census, every few seconds. That is one
+   * episode per runner: said at warn when it starts, when its outcome changes and again after
+   * {@link EPISODE_RENOTIFY_MS}; the passes in between are debug; the first answer ends it.
+   */
+  private readonly skippedRunners = new EpisodeTracker<string>()
 
   constructor(private readonly deps: AgentLoadServiceDeps) {}
 
@@ -134,17 +141,33 @@ export class AgentLoadService {
     const entries = await Promise.all(nodeIds.map((nodeId) => this.censusNode(nodeId, budgetMs)))
     const loads = entries.flatMap((e) => (e.load === null ? [] : [e.load]))
     const skipped = entries.filter((e) => e.load === null).map((e) => e.nodeId)
+    // First the runners that answer again: their episode ends, and that is said.
+    for (const e of entries) {
+      if (e.load === null) continue
+      const ended = this.skippedRunners.end(e.nodeId)
+      if (ended === null) continue
+      this.deps.logger.info('agent load census: a skipped runner answers again', {
+        tags: { nodeId: e.nodeId },
+        meta: { was: ended.reason, skippedForMs: ended.durationMs },
+      })
+    }
     if (skipped.length > 0) {
       // A node skipped from balancing is a branch that drops work: the hub
-      // writes `info` and up, so this cannot live at `debug`.
+      // writes `info` and up, so the start of it cannot live at `debug`. The
+      // same runner skipped for the same reason on the next pass is not news.
+      const news = entries.flatMap((e) => {
+        if (e.load !== null) return []
+        const step = this.skippedRunners.observe(e.nodeId, e.outcome)
+        return step.kind === 'repeat' ? [] : [e.nodeId]
+      })
       const nodes: LoadCensusReport = Object.fromEntries(
         entries.map((e) => [
           e.nodeId,
           { ms: e.ms, outcome: e.outcome, ...(e.error === undefined ? {} : { error: e.error }) },
         ]),
       )
-      this.deps.logger.warn('agent load census skipped a runner', {
-        meta: { budgetMs, skipped, nodes },
+      this.deps.logger[news.length > 0 ? 'warn' : 'debug']('agent load census skipped a runner', {
+        meta: { budgetMs, skipped, news, nodes },
       })
     }
 

@@ -83,7 +83,10 @@ stale. The latency line carries `balanceLoadStale`, and a stale balance logs
 And the load census asks every runner **in parallel**, each under the per-node
 budget, so the census costs the slowest node and never the sum; a census that
 skipped a node reports it at WARN with every node's cost and outcome
-(`agent load census skipped a runner`).
+(`agent load census skipped a runner`). A runner that stays skipped for the
+same reason is one episode: WARN when it starts, when its outcome changes and
+again after six hours, DEBUG on the passes in between, and INFO when the runner
+answers again.
 
 ## Consequences
 

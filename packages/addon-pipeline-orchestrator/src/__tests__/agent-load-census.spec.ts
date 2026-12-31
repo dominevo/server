@@ -144,6 +144,54 @@ describe('D441 — the agent-load census is parallel and reports what it skipped
     expect(nodes['hub']).toEqual({ ms: 10, outcome: 'reported' })
   })
 
+  it('a runner that stays away is one warning, not one per pass; its return is said once', async () => {
+    const lines: LogLine[] = []
+    const refuses: NodeAnswer = () => Promise.reject(new Error('agent unreachable'))
+    const nodes: Record<string, NodeAnswer> = { 'agent-a': refuses, hub: answersAfter('hub', 1) }
+    const svc = makeService(nodes, lines)
+    const pass = async (): Promise<void> => {
+      const pending = svc.collectAgentLoad()
+      await vi.advanceTimersByTimeAsync(5_000)
+      await pending
+    }
+    const skips = (): LogLine[] =>
+      lines.filter((l) => l.message === 'agent load census skipped a runner')
+
+    for (let i = 0; i < 12; i += 1) await pass()
+    expect(skips().map((l) => l.level)).toEqual(['warn', ...Array<string>(11).fill('debug')])
+    expect(skips()[0]?.meta['news']).toEqual(['agent-a'])
+
+    // A second runner going away while the first is still away is news of its own.
+    nodes['agent-b'] = refuses
+    await pass()
+    expect(skips().at(-1)?.level).toBe('warn')
+    expect(skips().at(-1)?.meta['news']).toEqual(['agent-b'])
+    expect(skips().at(-1)?.meta['skipped']).toEqual(['agent-a', 'agent-b'])
+
+    // The outcome changing (refused, now wedged) is said again.
+    nodes['agent-a'] = never
+    await pass()
+    expect(skips().at(-1)?.level).toBe('warn')
+    expect(skips().at(-1)?.meta['news']).toEqual(['agent-a'])
+
+    nodes['agent-a'] = answersAfter('agent-a', 1)
+    await pass()
+    await pass()
+    const back = lines.filter(
+      (l) => l.message === 'agent load census: a skipped runner answers again',
+    )
+    expect(back).toHaveLength(1)
+    expect(back[0]?.level).toBe('info')
+    expect(back[0]?.meta['was']).toBe('budget-exceeded')
+    expect(back[0]?.meta['skippedForMs']).toBe(14 * 5_000)
+
+    // Away again later: a new episode, a new warning.
+    nodes['agent-a'] = refuses
+    await pass()
+    expect(skips().at(-1)?.meta['news']).toEqual(['agent-a'])
+    expect(skips().at(-1)?.level).toBe('warn')
+  })
+
   it('a runner whose read REJECTS is skipped and reported as failed, with the error', async () => {
     const lines: LogLine[] = []
     const svc = makeService(
