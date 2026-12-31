@@ -38,6 +38,17 @@ export async function asProtectedTier(ctx: McpContext): Promise<McpContext> {
   return { ...ctx, hub: async () => demoted }
 }
 
+/** The same hub, gate and calls, seen by another connection. */
+export async function signedInAs(
+  ctx: McpContext,
+  over: { readonly server?: string; readonly username?: string },
+): Promise<McpContext> {
+  const outcome = await ctx.hub()
+  if (!outcome.ok) throw new Error('no session')
+  const other: ConnectOutcome = { ok: true, connection: { ...outcome.connection, ...over } }
+  return { ...ctx, hub: async () => other }
+}
+
 export const ADDRESSES = {
   roles: { appConnections: { resolved: ['https://hub.example.test'] } },
 }

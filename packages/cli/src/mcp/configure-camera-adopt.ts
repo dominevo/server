@@ -21,6 +21,7 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
+  confirmationCaller,
   runGated,
   type DryRunOutcome,
   type GatedResult,
@@ -1222,6 +1223,7 @@ export async function adoptCameras(
     adoptCameraSpec(connection.client, dropDoor(ctx, connection)),
     args,
     confirmToken,
+    confirmationCaller(connection),
   )
 }
 

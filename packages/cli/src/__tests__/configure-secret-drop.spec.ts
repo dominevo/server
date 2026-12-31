@@ -32,7 +32,7 @@ import {
   openerFor,
   parseDrop,
 } from '../mcp/secret-drop.js'
-import { dryRunOf } from './configure-fixtures.js'
+import { dryRunOf, signedInAs } from './configure-fixtures.js'
 import { fakeHub, type FakeHub } from './ops-fake-hub.js'
 
 const SECRET = 'https://hooks.example.test/in/AbC123-the-value'
@@ -246,6 +246,18 @@ describe('configure_secret_apply', () => {
     expect(await applySecret(r.ctx, { dropId: drop.dropId }, undefined)).toMatchObject({
       status: 'refused',
     })
+  })
+
+  it('a confirmation works only for the login that saw the preview', async () => {
+    const r = await rig()
+    const drop = await requested(r)
+    await paste(drop.path, SECRET)
+    const anna = await signedInAs(r.ctx, { username: 'anna' })
+    const dry = dryRunOf(await applySecret(anna, { dropId: drop.dropId }, undefined))
+    const bruno = await signedInAs(r.ctx, { username: 'bruno' })
+    const out = await applySecret(bruno, { dropId: drop.dropId }, dry.token)
+    expect(out).toMatchObject({ status: 'refused' })
+    expect(r.hub.calls.filter((c) => c.method === 'POST')).toEqual([])
   })
 
   it('treats the unchanged template as empty and keeps the file so the user can still paste', async () => {

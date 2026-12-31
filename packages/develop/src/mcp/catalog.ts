@@ -106,6 +106,8 @@ export async function runCatalogTool(
   tool: McpToolEntry,
   args: unknown,
   confirmToken: string | undefined,
+  /** Who calls: the hub and the login a write's confirmation belongs to. */
+  caller?: string,
 ): Promise<CatalogCallResult> {
   if (isSecretBearing(tool.path)) {
     return {
@@ -144,6 +146,7 @@ export async function runCatalogTool(
       },
       input,
       confirmToken,
+      caller,
     )
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err)

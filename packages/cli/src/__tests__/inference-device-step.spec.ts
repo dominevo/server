@@ -13,8 +13,10 @@ describe('disabledDeviceSteps', () => {
       },
     ])
     expect(steps).toHaveLength(1)
-    expect(steps[0]).toContain('agentNodeId: "hub"')
-    expect(steps[0]).toContain('"cpu"')
+    expect(steps[0]).toContain(
+      'configure_node_detection with { nodeId: "hub", devices: { "cpu": true } }',
+    )
+    expect(steps[0]).not.toContain('setAgentInferenceDevices')
   })
 
   it('says nothing for a node with an enabled available device or none available', () => {

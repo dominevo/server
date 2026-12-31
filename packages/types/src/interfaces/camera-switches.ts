@@ -400,8 +400,8 @@ export const CAMERA_SWITCH_CATALOG: Readonly<Record<CameraSwitchId, CameraSwitch
     // wrong means an operator un-blanks a bedroom believing they blanked it.
     costWhenOff:
       'On: the zones you drew on this camera are blacked out by the camera itself — live view, ' +
-      'playback, exports and detection all see the black boxes, and nothing behind them was ever ' +
-      'recorded. Off: the camera captures the whole frame, and your zones are kept for when you ' +
+      'playback, exports and detection all see the black boxes, and nothing behind them is recorded ' +
+      'while the mask is on. Off: the camera captures the whole frame, and your zones are kept for when you ' +
       'turn it back on.',
     authority: { kind: 'camera-mask', capName: PRIVACY_MASK_CAP_NAME },
     // Inverted polarity — see the file header. OFF here is the ordinary state

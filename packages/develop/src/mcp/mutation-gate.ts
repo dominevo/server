@@ -62,12 +62,23 @@ export function digestArgs(tool: string, args: unknown): string {
 }
 
 export type ConfirmDecision =
-  | { readonly ok: true }
+  /** `basisDigest`: the digest of the state the preview rested on, when it stated one. */
+  | { readonly ok: true; readonly basisDigest?: string }
   | { readonly ok: false; readonly reason: string }
+
+/** What a token is bound to besides the tool and the arguments. */
+export interface TokenBinding {
+  /** Who previewed: the hub and the login. */
+  readonly caller?: string
+  /** {@link DryRunOutcome.basis} of the preview. */
+  readonly basis?: unknown
+}
 
 interface Outstanding {
   readonly tool: string
   readonly digest: string
+  readonly caller?: string
+  readonly basisDigest?: string
   readonly expiresAt: number
 }
 
@@ -126,7 +137,7 @@ export class MutationGate {
   }
 
   /** Issue the token of a dry run. Throws when mutations are disabled. */
-  issue(tool: string, args: unknown): IssuedToken {
+  issue(tool: string, args: unknown, binding: TokenBinding = {}): IssuedToken {
     if (!this.enabled) throw new Error(MUTATIONS_DISABLED_REASON)
     this.sweep()
     while (this.outstanding.size >= MAX_OUTSTANDING_TOKENS) {
@@ -140,13 +151,15 @@ export class MutationGate {
     this.outstanding.set(confirmToken, {
       tool,
       digest: digestArgs(tool, args),
+      ...(binding.caller === undefined ? {} : { caller: binding.caller }),
+      ...(binding.basis === undefined ? {} : { basisDigest: digestArgs(tool, binding.basis) }),
       expiresAt,
     })
     return { confirmToken, expiresAt, ttlMs: this.ttlMs }
   }
 
   /** Check and CONSUME a presented token. */
-  confirm(tool: string, args: unknown, token: string): ConfirmDecision {
+  confirm(tool: string, args: unknown, token: string, caller?: string): ConfirmDecision {
     if (!this.enabled) return { ok: false, reason: MUTATIONS_DISABLED_REASON }
     const found = this.outstanding.get(token)
     this.outstanding.delete(token)
@@ -182,7 +195,17 @@ export class MutationGate {
           'the arguments differ from the dry run this confirm_token was issued for — token burned; call the tool again for a fresh dry run',
       }
     }
-    return { ok: true }
+    if (found.caller !== caller) {
+      return {
+        ok: false,
+        reason:
+          'confirm_token was issued to another login or hub — call the tool again for a fresh dry run',
+      }
+    }
+    return {
+      ok: true,
+      ...(found.basisDigest === undefined ? {} : { basisDigest: found.basisDigest }),
+    }
   }
 
   private rememberEviction(token: string): void {
@@ -207,18 +230,43 @@ export interface DryRunOutcome {
   readonly describe: unknown
   /** False when there is nothing to confirm (the preflight refused). */
   readonly confirmable: boolean
+  /**
+   * The state the preview rests on. When given, the dry run is read again at the
+   * confirmation and a different basis is refused; a spec that reads again in
+   * `execute` compares that read too ({@link ConfirmedPreview}). Leave out what
+   * moves by itself.
+   */
+  readonly basis?: unknown
 }
+
+/** What `execute` can hold the state it writes from against. */
+export interface ConfirmedPreview {
+  /** Throws {@link StateChangedError} when `basis` is not the one the preview rested on. */
+  readonly requireUnchanged: (basis: unknown, current: unknown) => void
+}
+
+/** Thrown by `execute` before any write: the call is refused and `current` is shown. */
+export class StateChangedError extends Error {
+  constructor(readonly current: unknown) {
+    super('the state changed since the preview')
+    this.name = 'StateChangedError'
+  }
+}
+
+const STATE_CHANGED_REASON =
+  'the state changed since the preview, so nothing was applied — `current` is what it looks like now; call the tool again without confirm_token for a fresh dry run'
 
 export interface GatedToolSpec<A> {
   readonly tool: string
   /** Read-only. Must never call the mutating method. */
   readonly dryRun: (args: A) => Promise<DryRunOutcome>
   /** The one place the mutation happens. */
-  readonly execute: (args: A) => Promise<unknown>
+  readonly execute: (args: A, preview?: ConfirmedPreview) => Promise<unknown>
 }
 
 export type GatedResult =
-  | { readonly status: 'refused'; readonly reason: string }
+  /** `current`: a fresh description, when the state moved since the preview. */
+  | { readonly status: 'refused'; readonly reason: string; readonly current?: unknown }
   | {
       readonly status: 'dry-run'
       readonly confirm_token?: string
@@ -237,6 +285,8 @@ export async function runGated<A>(
   spec: GatedToolSpec<A>,
   args: A,
   confirmToken: string | undefined,
+  /** Who calls: the hub and the login. The token then works for nobody else. */
+  caller?: string,
 ): Promise<GatedResult> {
   const { tool } = spec
   if (!gate.enabled) {
@@ -253,7 +303,10 @@ export async function runGated<A>(
         next: 'Nothing to confirm: the preflight refused this plan. Fix what it names and dry-run again.',
       }
     }
-    const issued = gate.issue(tool, args)
+    const issued = gate.issue(tool, args, {
+      ...(caller === undefined ? {} : { caller }),
+      ...(outcome.basis === undefined ? {} : { basis: outcome.basis }),
+    })
     gate.record(tool, 'dry-run', args, 'token issued')
     const expiresAtIso = new Date(issued.expiresAt).toISOString()
     const minutes = Math.max(1, Math.round(issued.ttlMs / 60_000))
@@ -265,17 +318,34 @@ export async function runGated<A>(
       next: `Nothing was changed. To execute, call ${tool} again with the SAME arguments and confirm_token. The token is single-use and expires in ${minutes} minute${minutes === 1 ? '' : 's'} (at ${expiresAtIso}).`,
     }
   }
-  const decision = gate.confirm(tool, args, confirmToken)
+  const decision = gate.confirm(tool, args, confirmToken, caller)
   if (!decision.ok) {
     gate.record(tool, 'refused', args, decision.reason)
     return { status: 'refused', reason: decision.reason }
   }
+  if (decision.basisDigest !== undefined) {
+    const again = await spec.dryRun(args)
+    if (!again.confirmable || digestArgs(tool, again.basis) !== decision.basisDigest) {
+      gate.record(tool, 'refused', args, STATE_CHANGED_REASON)
+      return { status: 'refused', reason: STATE_CHANGED_REASON, current: again.describe }
+    }
+  }
   gate.record(tool, 'execute', args, 'confirmed — executing')
+  const preview: ConfirmedPreview = {
+    requireUnchanged(basis, current) {
+      if (decision.basisDigest === undefined) return
+      if (digestArgs(tool, basis) !== decision.basisDigest) throw new StateChangedError(current)
+    },
+  }
   try {
-    const result = await spec.execute(args)
+    const result = await spec.execute(args, preview)
     gate.record(tool, 'executed', args, 'ok')
     return { status: 'executed', result }
   } catch (err) {
+    if (err instanceof StateChangedError) {
+      gate.record(tool, 'refused', args, STATE_CHANGED_REASON)
+      return { status: 'refused', reason: STATE_CHANGED_REASON, current: err.current }
+    }
     const message = err instanceof Error ? err.message : String(err)
     gate.record(tool, 'failed', args, message)
     throw err

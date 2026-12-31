@@ -14,6 +14,7 @@ import {
   type NodeBenchmarkPreflight,
 } from '@dominevo/types'
 import {
+  confirmationCaller,
   runGated,
   type DryRunOutcome,
   type GatedResult,
@@ -170,5 +171,6 @@ export async function supportNodeBenchmarkStart(
       reason: outcome.connection.adminHint ?? 'this credential is not admin-scoped',
     }
   }
-  return runGated(ctx.gate, nodeBenchmarkStartSpec(outcome.connection.client), args, confirmToken)
+  const spec = nodeBenchmarkStartSpec(outcome.connection.client)
+  return runGated(ctx.gate, spec, args, confirmToken, confirmationCaller(outcome.connection))
 }

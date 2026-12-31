@@ -7,6 +7,8 @@ import { registerAutomationTools } from './configure-automations.js'
 import { registerCalibrateTools } from './configure-calibrate.js'
 import { registerZonesAlarmTools } from './configure-zones-alarm.js'
 import { registerBackupTools } from './configure-backups.js'
+import { registerCameraFunctionsTool } from './configure-camera-functions.js'
+import { registerNodeDetectionTool } from './configure-node-detection.js'
 import { registerNetworkTools } from './configure-network.js'
 import { registerUserTools } from './configure-users.js'
 import { registerNetworkAddressTools } from './network-addresses.js'
@@ -19,6 +21,8 @@ export function registerConfigureP3bTools(server: McpServer, ctx: McpContext): v
   registerAutomationTools(server, ctx)
   registerNcRuleTools(server, ctx)
   registerCalibrateTools(server, ctx)
+  registerNodeDetectionTool(server, ctx)
+  registerCameraFunctionsTool(server, ctx)
   registerExportTools(server, ctx)
   registerNetworkTools(server, ctx)
   registerBackupTools(server, ctx)

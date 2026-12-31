@@ -5,8 +5,17 @@
  * through an existing cap method with its own Zod schema; this file adds no
  * path of its own.
  */
-import { runGated, type GatedResult, type GatedToolSpec, type HubClient } from '@dominevo/develop'
+import {
+  confirmationCaller,
+  HubHttpError,
+  HubRpcError,
+  runGated,
+  type GatedResult,
+  type GatedToolSpec,
+  type HubClient,
+} from '@dominevo/develop'
 import { z } from 'zod'
+import { safeMessage } from './api-tools.js'
 import type { McpContext } from './context.js'
 import { resolveLinkBase } from './link-base.js'
 import {
@@ -42,7 +51,77 @@ export async function adminGated<A>(
       reason: outcome.connection.adminHint ?? 'this credential is not admin-scoped',
     }
   }
-  return runGated(ctx.gate, makeSpec(outcome.connection.client), args, confirmToken)
+  const { connection } = outcome
+  return runGated(
+    ctx.gate,
+    makeSpec(connection.client),
+    args,
+    confirmToken,
+    confirmationCaller(connection),
+  )
+}
+
+/** No answer came back: the hub may or may not have applied the write. */
+const NO_ANSWER = /timed? ?out|timeout|socket hang up/i
+/** Socket errors after which the request may already have reached the hub. */
+const LOST_CODES: ReadonlySet<unknown> = new Set(['ECONNRESET', 'ECONNABORTED', 'EPIPE'])
+
+/** A status that does not say what became of the write: a timeout, or a server or gateway error. */
+const saysNothing = (status: number): boolean => status === 408 || status >= 500
+
+function gotNoAnswer(err: unknown): boolean {
+  // A success status with no envelope is an answer that did not arrive whole.
+  if (err instanceof HubHttpError) return saysNothing(err.status) || err.status < 300
+  if (err instanceof HubRpcError) return saysNothing(err.status) || NO_ANSWER.test(err.message)
+  if (!(err instanceof Error)) return false
+  return NO_ANSWER.test(err.message) || LOST_CODES.has(Reflect.get(err, 'code'))
+}
+
+export interface FailedWrite {
+  /** What was being switched. */
+  readonly what: string
+  readonly applied: readonly string[]
+  readonly notAttempted: readonly string[]
+}
+
+/** The error of a multi-write change that stopped part way, saying what is and is not known. */
+export function failedWrite(tool: string, step: FailedWrite, err: unknown): Error {
+  const why = safeMessage(err)
+  const head = gotNoAnswer(err)
+    ? `${step.what}: not confirmed, read it again (call ${tool} without a change): ${why}`
+    : `${step.what} was not switched: ${why}`
+  const rest = `already applied: ${step.applied.join(', ') || 'nothing'}; not attempted: ${step.notAttempted.join(', ') || 'nothing'}`
+  return new Error(`${head} (${rest})`, { cause: err })
+}
+
+/** Who calls a tool whose hub session is optional; undefined without a session. */
+export async function callerOf(ctx: McpContext): Promise<string | undefined> {
+  const outcome = await ctx.hub()
+  return outcome.ok ? confirmationCaller(outcome.connection) : undefined
+}
+
+/**
+ * The hub of a tool that is for administrators only, reads included; anyone else gets a refusal
+ * that says so, before any read.
+ */
+export async function administratorHub(
+  ctx: McpContext,
+  tool: string,
+): Promise<
+  | { readonly ok: true; readonly client: HubClient }
+  | { readonly ok: false; readonly result: NoSessionResult | RefusedResult }
+> {
+  const outcome = await ctx.hub()
+  if (!outcome.ok) return { ok: false, result: noSessionResult(outcome) }
+  const { client, tier, adminHint } = outcome.connection
+  if (tier === 'admin') return { ok: true, client }
+  return {
+    ok: false,
+    result: {
+      status: 'refused',
+      reason: `${tool} is for administrators only, and this login is not an administrator.${adminHint === null ? '' : ` ${adminHint}`}`,
+    },
+  }
 }
 
 const CameraListSchema = z.array(

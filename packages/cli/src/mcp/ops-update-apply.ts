@@ -12,6 +12,7 @@
  * is bounded; an expiring timer is a failure to report, never a loop.
  */
 import {
+  confirmationCaller,
   runGated,
   type DryRunOutcome,
   type GatedResult,
@@ -476,5 +477,6 @@ export async function opsUpdateApply(
     updateApplySpec(outcome.connection.client, ctx, deps),
     args,
     confirmToken,
+    confirmationCaller(outcome.connection),
   )
 }

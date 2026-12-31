@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A confirmation of a change, hub catalog tools included, works only for the hub and the saved login that saw its preview, and a tool can refuse to apply when the state changed since; refused calls that switch devices and camera functions name the tool to use
+
 ## [0.1.32] - 2026-12-31
 
 ### Changed

@@ -178,6 +178,7 @@ export {
   type HubConnectOptions,
   type HubConnection,
   type NoSessionOutcome,
+  confirmationCaller,
 } from './mcp/hub-connection.js'
 export {
   catalogueDescriptionGaps,
@@ -241,6 +242,9 @@ export {
   type GatedToolSpec,
   type IssuedToken,
   type MutationGateOptions,
+  type TokenBinding,
+  StateChangedError,
+  type ConfirmedPreview,
 } from './mcp/mutation-gate.js'
 // Hub payload slices and the per-track audit rules, shared by `dominevo mcp`
 // (ops toolset) and the private operator MCP.

@@ -24,6 +24,7 @@ import {
   type HardwareInfo,
 } from '@dominevo/types'
 import {
+  confirmationCaller,
   runGated,
   type DryRunOutcome,
   type GatedResult,
@@ -585,7 +586,8 @@ export async function supportBenchmarkRun(
       reason: outcome.connection.adminHint ?? 'this credential is not admin-scoped',
     }
   }
-  return runGated(ctx.gate, benchmarkRunSpec(outcome.connection.client, deps), args, confirmToken)
+  const spec = benchmarkRunSpec(outcome.connection.client, deps)
+  return runGated(ctx.gate, spec, args, confirmToken, confirmationCaller(outcome.connection))
 }
 
 // ---------------------------------------------------------------------------

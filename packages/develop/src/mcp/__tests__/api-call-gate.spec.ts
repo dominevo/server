@@ -30,6 +30,13 @@ const MUTATIONS: readonly string[] = [
   'deviceManager.adoptionRefresh',
   'deviceManager.adoptionRefreshCandidates',
   'integrations.createExportInstance',
+  'pipelineOrchestrator.setAgentInferenceDevices',
+  'pipelineOrchestrator.setAgentCapabilities',
+  'deviceManager.setWrapperActive',
+  'deviceManager.setDisabled',
+  'privacyMask.setMask',
+  'privacyMask.setAudioEnabled',
+  'streamBroker.setDeviceAudioMute',
 ]
 
 const INDEX = catalogueIndex(
@@ -303,6 +310,20 @@ describe('checkApiCall', () => {
     const d = checkApiCall(INDEX, 'tags.ensureTag', { name: 'rtsp://u:hunter2@h/x' }, 'admin')
     expect(d).toMatchObject({ allowed: false })
     expect(JSON.stringify(d)).not.toContain('hunter2')
+  })
+
+  it.each([
+    ['pipelineOrchestrator.setAgentInferenceDevices', 'configure_node_detection'],
+    ['pipelineOrchestrator.setAgentCapabilities', 'configure_node_detection'],
+    ['deviceManager.setWrapperActive', 'configure_camera_functions'],
+    ['deviceManager.setDisabled', 'configure_camera_functions'],
+    ['privacyMask.setMask', 'configure_camera_functions'],
+    ['privacyMask.setAudioEnabled', 'configure_camera_functions'],
+    ['streamBroker.setDeviceAudioMute', 'configure_camera_functions'],
+  ])('%s stays operator-only for the generic call, and says which tool to use', (path, tool) => {
+    const decision = checkApiCall(INDEX, path, {}, 'admin')
+    expect(decision).toMatchObject({ allowed: false, owner: tool })
+    expect(JSON.stringify(decision)).toContain('operator-only')
   })
 
   it('names the curated tool, or says operator-only', () => {

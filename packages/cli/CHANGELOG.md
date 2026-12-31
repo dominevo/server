@@ -10,6 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The API catalogue knows the three methods that correct a wrong film or series match.
+### Changed
+
+- Two new assistant tools for administrators: switch a node's inference devices and detection role, and switch a camera's functions, each with a preview before anything changes
+- A confirmation of an assistant's change or draft works only for the login and the hub that saw its preview
+- Switching detection and camera functions is refused when the previewed state changed, warns first when the privacy mask comes off, and says when a write was not confirmed
+- The privacy mask warning names only what will get the picture, and error messages from the hub are shown with credentials redacted
+- Detection is not left without a detecting device unless that is asked for by name, also for a node whose devices are not usable at the moment
 
 ## [0.1.125] - 2026-12-31
 

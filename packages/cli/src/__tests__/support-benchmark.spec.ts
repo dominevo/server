@@ -141,8 +141,8 @@ describe('support_benchmark_run', () => {
     expect(dryRunOf(dry).token).toBeUndefined()
     expect(JSON.stringify(dry)).toContain('not enabled')
     // The refusal names the exact step, not "enable it in the admin UI".
-    expect(JSON.stringify(dry)).toContain('setAgentInferenceDevices')
-    expect(JSON.stringify(dry)).toContain('agentNodeId')
+    expect(JSON.stringify(dry)).toContain('configure_node_detection')
+    expect(JSON.stringify(dry)).toContain('devices')
   })
 
   it('dry run refuses while a node benchmark is running', async () => {

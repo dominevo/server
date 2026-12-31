@@ -38,6 +38,27 @@ export const DESTRUCTIVE_NAME =
  * else (an account, a broker) is the admin UI's: naming one tool for all of it misled.
  */
 export const CURATED_REASONS: ReadonlyMap<string, string> = new Map([
+  // These calls stay operator-only as they are; the tool changes the part a person asks for.
+  [
+    'pipelineOrchestrator.setAgentInferenceDevices',
+    'pipelineOrchestrator.setAgentInferenceDevices is operator-only: it replaces the whole device map of a node. Use configure_node_detection to switch inference devices on or off, which previews it and asks for a confirmation.',
+  ],
+  [
+    'pipelineOrchestrator.setAgentCapabilities',
+    'pipelineOrchestrator.setAgentCapabilities is operator-only. Use configure_node_detection to switch the detection role of a node, which previews it and asks for a confirmation; the audio and ingest roles are set in the admin UI.',
+  ],
+  ...(
+    [
+      ['deviceManager.setWrapperActive', 'binds any wrapper to any device'],
+      ['deviceManager.setDisabled', 'switches any device off'],
+      ['privacyMask.setMask', 'also draws the zones'],
+      ['privacyMask.setAudioEnabled', 'has no preview'],
+      ['streamBroker.setDeviceAudioMute', 'has no preview'],
+    ] as const
+  ).map(([path, why]): [string, string] => [
+    path,
+    `${path} is operator-only: it ${why}. Use configure_camera_functions to switch a function of a camera on or off, which previews it and asks for a confirmation.`,
+  ]),
   [
     'integrationInstances.createInstance',
     'integrationInstances.createInstance has curated tools by kind: configure_create_exporter creates an export instance (Alexa, Google Home, ONVIF, HomeKit) and configure_notification_target_upsert a notification target. Any other instance (an account, a broker, an integration) is created in the admin UI, which also handles its secrets and its sign-in.',
@@ -65,7 +86,9 @@ export const CURATED_OWNERS: ReadonlyMap<string, string> = new Map([
   ['deviceManager.discoverProvider', 'configure_camera_add'],
   ['deviceManager.probeStreams', 'configure_camera_probe'],
   ['deviceManager.testCreationField', 'configure_camera_probe'],
+  ['deviceManager.setDisabled', 'configure_camera_functions'],
   ['deviceManager.setName', 'configure_rename_device'],
+  ['deviceManager.setWrapperActive', 'configure_camera_functions'],
   ['deviceManager.adoptionAdoptPicked', 'configure_adopt_devices'],
   ['deviceManager.placeDeviceInArea', 'configure_place_device'],
   ['deviceManager.placeAreaUnder', 'configure_place_area'],
@@ -87,9 +110,14 @@ export const CURATED_OWNERS: ReadonlyMap<string, string> = new Map([
   ['pipelineExecutor.downloadModel', 'support_benchmark_run'],
   ['pipelineExecutor.rearmInferenceDevice', 'support_benchmark_run'],
   ['pipelineOrchestrator.applyAutoTune', 'configure_setup_pipeline'],
+  ['pipelineOrchestrator.setAgentCapabilities', 'configure_node_detection'],
+  ['pipelineOrchestrator.setAgentInferenceDevices', 'configure_node_detection'],
   ['pipelineOrchestrator.startNodeBenchmark', 'support_node_benchmark_start'],
+  ['privacyMask.setAudioEnabled', 'configure_camera_functions'],
+  ['privacyMask.setMask', 'configure_camera_functions'],
   ['recordingArchive.setDeviceConfig', 'configure_setup_recording'],
   ['streamBroker.assignProfile', 'configure_setup_streams'],
+  ['streamBroker.setDeviceAudioMute', 'configure_camera_functions'],
   ['streamBroker.unassignProfile', 'configure_setup_streams'],
   ['zones.addZone', 'configure_zone_upsert'],
   ['zones.updateZone', 'configure_zone_upsert'],

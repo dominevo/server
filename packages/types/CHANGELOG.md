@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - media-library gains getMatch, listMatchCandidates and setMatch (administrators only).
+### Changed
+
+- The privacy mask's description says that nothing behind its zones is recorded while the mask is on
 
 ## [0.1.198] - 2026-12-31
 

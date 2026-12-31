@@ -16,6 +16,7 @@
  *    a credential is treated as secret too (defence in depth, never the rule).
  */
 import {
+  confirmationCaller,
   runGated,
   type GatedResult,
   type GatedToolSpec,
@@ -50,7 +51,8 @@ export async function runGatedAdmin<A>(
       reason: outcome.connection.adminHint ?? 'this credential is not admin-scoped',
     }
   }
-  return runGated(ctx.gate, makeSpec(outcome.connection.client), args, confirmToken)
+  const caller = confirmationCaller(outcome.connection)
+  return runGated(ctx.gate, makeSpec(outcome.connection.client), args, confirmToken, caller)
 }
 
 /** An admin-only READ: no session -> say so; not admin -> refuse; else `body`. */

@@ -53,12 +53,22 @@ export interface HubConnection {
   /** Why the tier could not be confirmed with the hub (then `tier` is not a verdict); absent otherwise. */
   readonly tierLookupFailure?: string
   readonly loginCommand: string
+  /** The login of the saved session in use; absent or null when none is recorded. */
+  readonly username?: string | null
   /**
    * Who this connection acts as, stated to the caller so a reused saved
    * session is never silent: "using saved session <user>@<hub>, scope <x>".
    * Null when no saved session is recorded for the hub.
    */
   readonly actingAs?: string | null
+}
+
+/**
+ * Who a confirmation belongs to: the hub address and the user name of the saved
+ * login. The gate refuses a token presented by another one.
+ */
+export function confirmationCaller(connection: Pick<HubConnection, 'server' | 'username'>): string {
+  return `${connection.server} ${connection.username ?? ''}`
 }
 
 /** "using saved session <user>@<host>, scope <x>", or null when the credential is not a saved session. */
@@ -124,6 +134,7 @@ export async function connectHub(options: HubConnectOptions): Promise<HubConnect
         }
       : {}),
   })
+  const saved = loadSession(hub.url, dir)
   const adminHint = credentials.tier === 'admin' ? null : adminCredentialHint(loginCommand)
   return {
     server: hub.url,
@@ -137,7 +148,8 @@ export async function connectHub(options: HubConnectOptions): Promise<HubConnect
       ? { tierLookupFailure: credentials.tierLookupFailure }
       : {}),
     loginCommand,
-    actingAs: describeSavedSession(credentials.source, loadSession(hub.url, dir), hub.url),
+    username: credentials.source === 'session' ? (saved?.username ?? null) : null,
+    actingAs: describeSavedSession(credentials.source, saved, hub.url),
   }
 }
 

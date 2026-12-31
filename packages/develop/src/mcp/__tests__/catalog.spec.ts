@@ -239,6 +239,17 @@ describe('runCatalogTool', () => {
     expect(out).toMatchObject({ status: 'executed' })
   })
 
+  it('a token issued to one login does not work for another', async () => {
+    const fake = client(() => ({ id: 7 }))
+    const g = gate()
+    const args = { deviceId: 7, name: 'Door' }
+    await runCatalogTool(g, fake.client, WRITE, args, undefined, 'hub anna')
+    fake.calls.length = 0
+    const out = await runCatalogTool(g, fake.client, WRITE, args, 'cfm_fixed', 'hub bruno')
+    expect(out).toMatchObject({ status: 'refused' })
+    expect(fake.calls).toEqual([])
+  })
+
   it('different arguments with the token are refused and nothing is sent', async () => {
     const fake = client(() => ({ id: 7 }))
     const g = gate()

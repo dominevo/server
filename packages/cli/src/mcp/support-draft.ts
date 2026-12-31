@@ -24,6 +24,7 @@ import {
   type MutationGate,
 } from '@dominevo/develop'
 import { z } from 'zod'
+import { callerOf } from './configure-common.js'
 import type { McpContext } from './context.js'
 import { readQuery, reasonOf, type Read } from './ops-hub.js'
 import {
@@ -522,7 +523,7 @@ export async function supportDraftIssue(
   args: DraftArgs,
   confirmToken: string | undefined,
 ): Promise<GatedResult> {
-  return runGated(ctx.gate, issueSpec({ ctx, deps }), args, confirmToken)
+  return runGated(ctx.gate, issueSpec({ ctx, deps }), args, confirmToken, await callerOf(ctx))
 }
 
 export async function supportDraftPr(
@@ -530,5 +531,5 @@ export async function supportDraftPr(
   args: DraftArgs,
   confirmToken: string | undefined,
 ): Promise<GatedResult> {
-  return runGated(ctx.gate, prSpec(ctx), args, confirmToken)
+  return runGated(ctx.gate, prSpec(ctx), args, confirmToken, await callerOf(ctx))
 }

@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MUTATIONS_DISABLED_REASON } from '@dominevo/develop'
 import { z } from 'zod'
+import { callerOf } from './configure-common.js'
 import type { McpContext } from './context.js'
 import { parseSince } from './debug-logs.js'
 import { withHub, type NoSessionResult, type RefusedResult } from './ops-hub.js'
@@ -254,7 +255,12 @@ export async function reportIssue(
       return buildIssueDraft(ctx, connection.client, args, now)
     })
     if ('status' in outcome) return outcome
-    const issued = gate.issue(REPORT_ISSUE_TOOL, { args, textSha: outcome.textSha })
+    const caller = await callerOf(ctx)
+    const issued = gate.issue(
+      REPORT_ISSUE_TOOL,
+      { args, textSha: outcome.textSha },
+      caller === undefined ? {} : { caller },
+    )
     const byToken = previewed.get(gate) ?? new Map<string, IssueDraft>()
     byToken.set(issued.confirmToken, outcome)
     previewed.set(gate, byToken)
@@ -286,6 +292,7 @@ export async function reportIssue(
     REPORT_ISSUE_TOOL,
     { args, textSha: draft?.textSha ?? '' },
     confirmToken,
+    await callerOf(ctx),
   )
   if (!decision.ok || draft === undefined) {
     const reason = decision.ok

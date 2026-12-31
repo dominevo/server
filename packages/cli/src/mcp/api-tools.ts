@@ -11,6 +11,7 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
+  confirmationCaller,
   catalogueIndex,
   checkApiCall,
   classifyMutation,
@@ -348,7 +349,8 @@ export async function apiCall(
   const ec: EffectContext = { client, now: ctx.now ?? Date.now }
   if (!shownEffects.has(ctx.gate)) shownEffects.set(ctx.gate, new Map())
   try {
-    return await runGated(ctx.gate, callSpec(ec, ctx.gate, method), args, confirmToken)
+    const caller = confirmationCaller(outcome.connection)
+    return await runGated(ctx.gate, callSpec(ec, ctx.gate, method), args, confirmToken, caller)
   } catch (err) {
     return { status: 'failed', method: args.path, reason: safeMessage(err) }
   }

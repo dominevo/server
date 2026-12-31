@@ -388,6 +388,12 @@ describe('deriveCameraSwitches', () => {
     expect(line).toContain('blacked out')
   })
 
+  it('the mask cost line limits what is not recorded to the time the mask is on', () => {
+    const line = CAMERA_SWITCH_CATALOG['privacy-mask'].costWhenOff
+    expect(line).toContain('nothing behind them is recorded while the mask is on')
+    expect(line).not.toContain('ever')
+  })
+
   // ── 3. an unreadable source is never a control ──────────────────────
 
   it.each([

@@ -13,6 +13,7 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
+  confirmationCaller,
   runGated,
   type DryRunOutcome,
   type GatedResult,
@@ -438,7 +439,8 @@ export async function configureCameraProbe(
     }
     if (args.deviceId !== undefined) return probeStreams(connection.client, args.deviceId)
     if (args.manual !== undefined && (args.secretDrops ?? []).length > 0) {
-      return runGated(ctx.gate, manualProbeSpec(ctx, connection), args, confirmToken)
+      const caller = confirmationCaller(connection)
+      return runGated(ctx.gate, manualProbeSpec(ctx, connection), args, confirmToken, caller)
     }
     const prepared = await prepare(ctx, connection, args)
     if ('status' in prepared) return prepared

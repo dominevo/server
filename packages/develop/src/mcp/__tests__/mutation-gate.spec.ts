@@ -237,3 +237,91 @@ describe('canonicalJson / output', () => {
     expect(body).not.toContain('zzz-secret-value-1')
   })
 })
+
+describe('runGated — what a token is bound to besides the arguments', () => {
+  /** A spec whose preview rests on `state.on`, which a test may move. */
+  function watching(state: { on: boolean; possible?: boolean }) {
+    const executed: unknown[] = []
+    const spec: GatedToolSpec<{ a: number }> = {
+      tool: 'demo_tool',
+      dryRun: async () => ({
+        confirmable: state.possible !== false,
+        describe: { from: state.on },
+        basis: { on: state.on },
+      }),
+      execute: async (args) => {
+        executed.push(args)
+        return { done: true }
+      },
+    }
+    return { spec, executed }
+  }
+
+  it('applies when the state is still the previewed one', async () => {
+    const h = harness()
+    const w = watching({ on: true })
+    await runGated(h.gate, w.spec, { a: 1 }, undefined)
+    expect((await runGated(h.gate, w.spec, { a: 1 }, 'cfm_test1')).status).toBe('executed')
+  })
+
+  it('refuses, burns the token and shows the new state when it moved in between', async () => {
+    const h = harness()
+    const state = { on: true }
+    const w = watching(state)
+    await runGated(h.gate, w.spec, { a: 1 }, undefined)
+    state.on = false
+    const out = await runGated(h.gate, w.spec, { a: 1 }, 'cfm_test1')
+    expect(out).toMatchObject({ status: 'refused', current: { from: false } })
+    expect(JSON.stringify(out)).toContain('changed since the preview')
+    expect(w.executed).toHaveLength(0)
+    state.on = true
+    expect((await runGated(h.gate, w.spec, { a: 1 }, 'cfm_test1')).status).toBe('refused')
+    expect(w.executed).toHaveLength(0)
+  })
+
+  it('refuses when the preflight no longer allows the plan', async () => {
+    const h = harness()
+    const state: { on: boolean; possible?: boolean } = { on: true }
+    const w = watching(state)
+    await runGated(h.gate, w.spec, { a: 1 }, undefined)
+    state.possible = false
+    expect((await runGated(h.gate, w.spec, { a: 1 }, 'cfm_test1')).status).toBe('refused')
+    expect(w.executed).toHaveLength(0)
+  })
+
+  it('lets the write compare the state it is built on with the previewed one', async () => {
+    const h = harness()
+    const written: boolean[] = []
+    let reads = 0
+    const spec: GatedToolSpec<{ a: number }> = {
+      tool: 'demo_tool',
+      dryRun: async () => ({ confirmable: true, describe: {}, basis: { on: true } }),
+      execute: async (_args, preview) => {
+        const on = ++reads > 1
+        preview?.requireUnchanged({ on }, { from: on })
+        written.push(on)
+        return null
+      },
+    }
+    await runGated(h.gate, spec, { a: 1 }, undefined)
+    const out = await runGated(h.gate, spec, { a: 1 }, 'cfm_test1')
+    expect(out).toMatchObject({ status: 'refused', current: { from: false } })
+    expect(written).toEqual([])
+  })
+
+  it('a token issued to one login does not work for another', async () => {
+    const h = harness()
+    await runGated(h.gate, h.spec, { a: 1 }, undefined, 'hub-a anna')
+    const out = await runGated(h.gate, h.spec, { a: 1 }, 'cfm_test1', 'hub-a bruno')
+    expect(out).toMatchObject({ status: 'refused' })
+    expect(JSON.stringify(out)).toContain('another login')
+    expect(h.executed).toHaveLength(0)
+  })
+
+  it('the same login keeps its token', async () => {
+    const h = harness()
+    await runGated(h.gate, h.spec, { a: 1 }, undefined, 'hub-a anna')
+    const out = await runGated(h.gate, h.spec, { a: 1 }, 'cfm_test1', 'hub-a anna')
+    expect(out.status).toBe('executed')
+  })
+})

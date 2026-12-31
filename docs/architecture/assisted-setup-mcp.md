@@ -1,6 +1,6 @@
 ---
 title: Assisted setup and troubleshooting with the public MCP (user guide)
-last-verified: 2026-12-27
+last-verified: 2026-12-29
 applies-to:
   - packages/cli/src/mcp/setup-register.ts
   - packages/cli/src/mcp/debug-report.ts
@@ -19,10 +19,15 @@ covers:
   - packages/cli/src/commands/host-check.ts
   - packages/cli/src/mcp/debug-*.ts
   - packages/cli/src/mcp/client-logs.ts
+  - packages/cli/src/mcp/configure-node-detection.ts
+  - packages/cli/src/mcp/node-detection-plan.ts
+  - packages/cli/src/mcp/configure-camera-functions.ts
+  - packages/cli/src/mcp/camera-function-authorities.ts
   - packages/cli/src/mcp/report-*.ts
   - packages/cli/src/api-catalogue/**
   - packages/develop/src/mcp/api-catalogue.ts
   - packages/develop/src/mcp/api-call-gate.ts
+  - packages/develop/src/mcp/mutation-gate.ts
   - packages/develop/src/mcp/api-call-policy.ts
   - packages/develop/src/mcp/secret-heuristics.ts
 ---
@@ -44,6 +49,19 @@ with the SAME arguments and the token, acts. A different argument, an expired
 token (5 minutes) or a reused token is refused and a fresh first call is needed.
 The server must run with `--allow-mutations`. A credential that is not admin-scoped
 is refused before any read or write.
+
+A token also belongs to who previewed: the hub address and the user name of the saved
+login (`confirmationCaller`). A call from another login or to another hub is refused. This
+holds for every two-step tool that works on a hub, the hub's own catalog tools and
+`report_issue` included. The support drafts also work without a session: a draft previewed
+with none is confirmed only with none.
+
+A tool can state the state its preview rests on (`DryRunOutcome.basis`): then the state is
+read again at the confirmation, and a difference is refused with what it looks like now,
+instead of applying a change nobody previewed. `execute` compares the read it writes from
+in the same way (`ConfirmedPreview.requireUnchanged`), so a change that lands between the
+first check and the write is refused too. Only `configure_node_detection` and
+`configure_camera_functions` state one.
 
 A read that failed is `null` (or `lines: null`) with its reason in `unavailable`,
 never `0` or an empty list (D393).
@@ -113,7 +131,9 @@ method callable). The classes:
   snoozes and mutes, automation enable/disable, tags, places, device aliases, UI layout
   state), runs through the confirm token. The preview shows the WHOLE input the token
   binds; an input too long to show whole is refused.
-- `curated:<tool>`: a public tool already owns it; the refusal names it.
+- `curated:<tool>`: a public tool already owns it; the refusal names it. The methods behind
+  `configure_node_detection` and `configure_camera_functions` are here too: the generic call
+  is refused as operator-only, because it writes with no preview of the consequence.
 - `operator-only`: the admin UI or CLI.
 - `blocked`: never, whatever the token: physical actuation, credentials and accounts,
   remote code, certificates and the mesh, storage and footage, software lifecycle.
@@ -185,6 +205,20 @@ after you said yes is it confirmed.
 Not offered to an assistant: removing devices, releasing an adoption, deleting an
 instance, deleting an area, unlinking an account. Each write is a narrow method on its
 capability, and the hub enforces that method's rules (what it accepts, what it refuses), so a client cannot widen the tool. The wait for your yes is not enforced there: the confirmation token lives in the MCP process (`packages/develop/src/mcp/mutation-gate.ts`), so it holds for a client that goes through that process.
+
+### Switching detection and camera functions (`configure`, administrators only)
+
+Both tools read when they get only the id, and write in two steps. Their token is bound to
+the state they previewed.
+
+| Tool | Input | What it does and refuses |
+| --- | --- | --- |
+| `configure_node_detection` | `nodeId`, `devices` (device key to on/off), `detect` (the detection role), `allowNoDetection` | Switches inference devices of a node on or off, and its detection role. The preview shows the state before and after and names the cameras that lose detection or move. `setAgentInferenceDevices` replaces the whole map, so the stored map is read again and only the asked keys change: models, weights and limits stay. It refuses to leave the cluster with no detecting device unless `allowNoDetection` is true. When a device or the role goes off the other nodes are read, and one counts as detecting only if the hub's verdict says so: not if it did not answer, and not for a device that is off, even when the same call switches it on. The node being changed is taken as possibly detecting while its role is on and it has a device switched on (usable, reported or not) or an available CPU to fall back on. A change of the detection role, of a device, or of the cameras that would leave the node asks for a new preview. A write that got no answer is reported as not confirmed, with what was not attempted. |
+| `configure_camera_functions` | `deviceId`, `functions` (function id to on/off) | Switches the functions of a camera (the camera itself, detection, privacy mask, audio, audio analysis, event saving, recording, notifications). Each write goes to the authority the function names (D62); the tool stores nothing. The preview says in words what stops, recording first of all. A function the camera does not have, or whose state could not be read, refuses the whole call with the reason. A preview that takes the privacy mask off starts with what becomes visible and recorded, and recording switched on for a camera that is off promises nothing until the camera is on. The recording schedule is part of the previewed state. A write that got no answer is reported as not confirmed, and the functions not attempted are listed. |
+
+A present state that cannot be read is said, and nothing is applied: it is never taken as
+"none" or "off". If a change of several writes stops half way, the answer names what was
+already applied.
 
 ### Reading and applying a setup area (`ops` reads, `configure` applies)
 

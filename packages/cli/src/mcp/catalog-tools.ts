@@ -14,6 +14,7 @@ import { McpServer, type RegisteredTool } from '@modelcontextprotocol/sdk/server
 import { z } from 'zod'
 import {
   loadMcpCatalog,
+  confirmationCaller,
   runCatalogTool,
   type CatalogCallResult,
   type NoSessionOutcome,
@@ -117,7 +118,14 @@ export function registerCatalogTools(
     if (!outcome.ok) return text(noSessionResult(outcome))
     const { input, confirmToken } = splitToken(args)
     return resultText(
-      await runCatalogTool(ctx.gate, outcome.connection.client, tool, input, confirmToken),
+      await runCatalogTool(
+        ctx.gate,
+        outcome.connection.client,
+        tool,
+        input,
+        confirmToken,
+        confirmationCaller(outcome.connection),
+      ),
     )
   }
 

@@ -3,9 +3,11 @@
  * one is disabled (planning#1031). Benchmark, Auto tune and the setup tools
  * all say it the same way, so an operator is never left with "changes nothing".
  *
- * `setAgentInferenceDevices` is operator-only here: the MCP names the call, it
- * does not make it.
+ * The step is a tool of this server: it previews the change and asks for a
+ * confirmation. The generic call of the method stays refused.
  */
+export const NODE_DETECTION_TOOL = 'configure_node_detection'
+
 export interface DeviceStepFacts {
   readonly deviceKey: string
   readonly available: boolean
@@ -17,9 +19,9 @@ export interface NodeDeviceStepFacts {
   readonly devices: readonly DeviceStepFacts[]
 }
 
-/** The step to enable `deviceKey` on `nodeId`: the exact call and the UI place. */
+/** The step to enable `deviceKey` on `nodeId`: the tool to call and the UI place. */
 export function enableDeviceStep(nodeId: string, deviceKey: string): string {
-  return `enable ${deviceKey} on node ${nodeId}: switch it on in the node's inference devices in the admin UI, or an operator calls pipelineOrchestrator.setAgentInferenceDevices with { agentNodeId: "${nodeId}", inferenceDevices: { "${deviceKey}": { enabled: true } } } (the map is written wholesale: keep the node's other entries)`
+  return `enable ${deviceKey} on node ${nodeId}: call ${NODE_DETECTION_TOOL} with { nodeId: "${nodeId}", devices: { "${deviceKey}": true } } (it previews first; administrators only), or switch it on in the node's inference devices in the admin UI`
 }
 
 /**

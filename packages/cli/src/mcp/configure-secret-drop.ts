@@ -14,6 +14,7 @@
  * read it and send it with the creation write.
  */
 import {
+  confirmationCaller,
   HubHttpError,
   HubRpcError,
   runGated,
@@ -347,6 +348,7 @@ export async function applySecret(
     applySpec(connection.client, store, drop, drop.target),
     args,
     confirmToken,
+    confirmationCaller(connection),
   )
 }
 

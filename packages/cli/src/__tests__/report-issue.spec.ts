@@ -12,7 +12,7 @@ import {
 } from '../mcp/report-issue.js'
 import { RECIPES, REPORT_KINDS } from '../mcp/report-recipes.js'
 import type { ProcessResult, SupportDeps } from '../mcp/support-deps.js'
-import { dryRunOf, gatedHub } from './configure-fixtures.js'
+import { dryRunOf, gatedHub, signedInAs } from './configure-fixtures.js'
 import { clusterStatusAnswer } from './ops-fake-hub.js'
 
 const NOW = Date.parse('2026-11-03T12:00:00Z')
@@ -156,6 +156,19 @@ function dry(result: unknown): {
 const ok = (r: ReportResult | { status: string }): void => {
   expect(r.status).toBe('dry-run')
 }
+
+describe('report_issue: who may confirm', () => {
+  it('a confirmation works only for the login that read the draft', async () => {
+    const { ctx } = ctxOf()
+    const gh = fakeGh()
+    const anna = await signedInAs(ctx, { username: 'anna' })
+    const d = dry(await reportIssue(anna, gh.deps, ARGS, undefined, NOW))
+    const bruno = await signedInAs(ctx, { username: 'bruno' })
+    const out = await reportIssue(bruno, gh.deps, ARGS, d.token, NOW)
+    expect(out).toMatchObject({ status: 'refused' })
+    expect(gh.calls).toEqual([])
+  })
+})
 
 describe('report_issue: the draft', () => {
   it('scrubs every string and reports the counts', async () => {
