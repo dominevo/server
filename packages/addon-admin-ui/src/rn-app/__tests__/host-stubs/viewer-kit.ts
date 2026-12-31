@@ -56,6 +56,8 @@ interface FakeHost {
   /** The devices whose page the app asked for, and what the viewer says of the asking. */
   opened: number[]
   openAnswer: 'opened' | 'pending' | 'unavailable'
+  /** What a camera's picture says of itself. */
+  pictureState: 'still' | 'live'
   notices: string[]
 }
 
@@ -78,6 +80,7 @@ const fresh = (): FakeHost => ({
   widths: new Map(),
   opened: [],
   openAnswer: 'opened',
+  pictureState: 'still',
   notices: [],
 })
 
@@ -276,7 +279,16 @@ export function SegmentedControl(props: {
   )
 }
 
-export function KitCameraPicture(props: { deviceId: number; live: string; playing?: boolean }) {
+export function KitCameraPicture(props: {
+  deviceId: number
+  live: string
+  playing?: boolean
+  onStatusChange?: (status: { state: string }) => void
+}) {
+  const said = props.onStatusChange
+  useEffect(() => {
+    if (host.pictureState !== 'still') said?.({ state: host.pictureState })
+  }, [said])
   return createElement('div', {
     'data-testid': 'picture',
     'data-live': props.live,

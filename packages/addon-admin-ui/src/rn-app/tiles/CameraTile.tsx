@@ -36,8 +36,8 @@ export function CameraTile({ data, onPress, onLongPress }: CameraTileProps): Rea
   const label = labelOf(data.name, word, data.statusWord)
   // A tap may wake a camera: not from who may only look.
   const tappable = !blind && data.live !== 'never' && data.readOnly !== true
-  // Where a tap plays nothing, it does what the page gives it.
-  const press = tappable ? () => setPlaying(true) : onPress
+  // Where a tap plays nothing, or the picture plays already, it does what the page gives it.
+  const press = tappable && state !== 'live' ? () => setPlaying(true) : onPress
   return (
     <TileBox size={data.size}>
       {blind ? null : (

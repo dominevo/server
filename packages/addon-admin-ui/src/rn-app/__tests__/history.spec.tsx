@@ -9,8 +9,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { lampDetail } from '../../dashboards/__fixtures__/details'
 import { lampOn, lockLocked } from '../../dashboards/__fixtures__/tiles'
 import { button, open, pause } from './command-screen'
-import { change, host, resetHost } from './host-stubs/viewer-kit'
-import { servePage } from './page-hub'
+import { change, fireDeviceChange, host, resetHost } from './host-stubs/viewer-kit'
+import { type PageHub, servePage } from './page-hub'
 
 const DAY = 24 * 60 * 60_000
 const AWAY = 'The hub is not connected: the history is read when it is back'
@@ -59,8 +59,10 @@ function answer(input: unknown): unknown {
 
 const asked: { key: string; span: number }[] = []
 
+let hub: PageHub
+
 function serve(tile: DeviceTile = lampOn(1)): void {
-  servePage([tile])
+  hub = servePage([tile])
   host.answers.set('deviceTiles.getDetail', () => ({
     unchanged: false,
     revision: 'r',
@@ -271,8 +273,63 @@ describe('the last openings of a lock', () => {
     const shown = await openHistory('Front door')
     await within(shown).findByText('Opened by Robin')
     within(shown).getByText('Unlock sent by alex')
+    within(shown).getByText(
+      "Last 2 records. A request and the lock's report of it are listed separately.",
+    )
     expect(within(shown).getAllByTestId('opening')).toHaveLength(2)
     expect(within(shown).queryByText('This device keeps no readings to chart')).toBeNull()
+  })
+
+  const sent = (method: string, outcome: string) =>
+    row({
+      outcome,
+      actor: { kind: 'user', userId: 'u', username: 'alex', credential: 'session' },
+      command: { commandId: method, method, args: {}, requestedAt: 1 },
+    })
+
+  const lockHistory = async (rows: readonly object[], nextCursor: string | null = null) => {
+    serve(lockLocked(1, 'Front door'))
+    host.answers.set('deviceHistory.listSeries', () => [])
+    host.answers.set('deviceTransitions.listTransitions', () => ({
+      transitions: rows,
+      nextCursor,
+    }))
+    const shown = await openHistory('Front door')
+    await within(shown).findByText('Latest records')
+    await pause(100)
+    return shown
+  }
+
+  it('says a latch release in words of its own', async () => {
+    const shown = await lockHistory([sent('open', 'ok')])
+    within(shown).getByText('Latch release sent by alex')
+    expect(within(shown).queryByText(/^Unlock sent/)).toBeNull()
+  })
+
+  it('leaves out an unlock and a release that did not go through', async () => {
+    const shown = await lockHistory([sent('unlock', 'failed'), sent('open', 'failed')])
+    within(shown).getByText('No openings recorded')
+    expect(within(shown).queryAllByTestId('opening')).toHaveLength(0)
+  })
+
+  it('does not say there was none where older records were not read', async () => {
+    const shown = await lockHistory([row({ to: 'locked', from: 'unlocked' })], 'older')
+    within(shown).getByText('No openings among the latest records')
+  })
+
+  it('shows the last five records, and reads them again when the lock changes', async () => {
+    const rows = Array.from({ length: 7 }, () => row({}))
+    const shown = await lockHistory([row({})])
+    expect(within(shown).getAllByTestId('opening')).toHaveLength(1)
+    host.answers.set('deviceTransitions.listTransitions', () => ({
+      transitions: rows,
+      nextCursor: null,
+    }))
+    hub.tiles.set(1, { ...lockLocked(1, 'Front door'), at: 2 })
+    fireDeviceChange(1)
+    await waitFor(() => expect(within(shown).getAllByTestId('opening')).toHaveLength(5), {
+      timeout: 3_000,
+    })
   })
 
   it('leaves the section out where the hub keeps no such history', async () => {
@@ -280,7 +337,7 @@ describe('the last openings of a lock', () => {
     host.answers.set('deviceHistory.listSeries', () => [])
     const shown = await openHistory('Front door')
     await pause(150)
-    expect(within(shown).queryByText('Last openings')).toBeNull()
+    expect(within(shown).queryByText('Latest records')).toBeNull()
   })
 
   it('is not asked for another kind of device, nor while closed', async () => {

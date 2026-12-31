@@ -5,7 +5,7 @@
  */
 import type { DeviceHistorySeriesInfo, DeviceTile } from '@dominevo/types'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
-import { type ReactElement, useState } from 'react'
+import type { ReactElement } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useDashboardHost, useHubConnected } from '../../dashboards/data/host'
 import { useSeriesList } from '../../dashboards/data/use-series'
@@ -21,17 +21,25 @@ import { type Period, useChart } from './use-history'
 
 const CHEVRON = 18
 
+/** What was chosen in it. Kept by the sheet: a question takes it away, and it comes back as it was. */
+export interface HistoryView {
+  readonly open: boolean
+  readonly period: Period
+  /** The reading; `null` = the one the tile says. */
+  readonly chosen: string | null
+}
+
+export const CLOSED_HISTORY: HistoryView = { open: false, period: 'day', chosen: null }
+
 interface SheetHistoryProps {
   /** The device the tile stands for. */
   readonly deviceId: number
   readonly tile: DeviceTile
-  readonly open: boolean
-  readonly onToggle: () => void
+  readonly view: HistoryView
+  readonly onView: (view: HistoryView) => void
 }
 
-interface ReadingsProps {
-  readonly deviceId: number
-  readonly tile: DeviceTile
+interface ReadingsProps extends SheetHistoryProps {
   readonly series: readonly DeviceHistorySeriesInfo[]
 }
 
@@ -62,11 +70,10 @@ function Reading({ deviceId, info, period }: ReadingProps): ReactElement {
   )
 }
 
-function Readings({ deviceId, tile, series }: ReadingsProps): ReactElement | null {
+function Readings({ deviceId, tile, view, onView, series }: ReadingsProps): ReactElement | null {
   const text = useWords()
   const { language } = useDashboardHost()
-  const [period, setPeriod] = useState<Period>('day')
-  const [chosen, setChosen] = useState<string | null>(null)
+  const { period, chosen } = view
   // The reading the tile says, until another is chosen.
   const key = chosen ?? chartedReadingOf(tile, language).shown?.key
   const info = series.find((one) => one.key === key) ?? series[0]
@@ -79,14 +86,14 @@ function Readings({ deviceId, tile, series }: ReadingsProps): ReactElement | nul
           { value: 'week', label: text('dashboardsApp.history.week') },
         ]}
         value={period}
-        onChange={setPeriod}
+        onChange={(next) => onView({ ...view, period: next })}
         size="sm"
       />
       {series.length > 1 ? (
         <SegmentedControl
           options={series.map((one) => ({ value: one.key, label: one.displayName }))}
           value={info.key}
-          onChange={setChosen}
+          onChange={(next) => onView({ ...view, chosen: next })}
           size="sm"
         />
       ) : (
@@ -97,7 +104,8 @@ function Readings({ deviceId, tile, series }: ReadingsProps): ReactElement | nul
   )
 }
 
-function Opened({ deviceId, tile }: Pick<SheetHistoryProps, 'deviceId' | 'tile'>): ReactElement {
+function Opened(props: SheetHistoryProps): ReactElement {
+  const { deviceId, tile } = props
   const { spacing } = useKitTheme()
   const text = useWords()
   const { language } = useDashboardHost()
@@ -109,17 +117,18 @@ function Opened({ deviceId, tile }: Pick<SheetHistoryProps, 'deviceId' | 'tile'>
       {series === undefined ? (
         <Unread error={error} onRetry={() => void refetch()} />
       ) : series.length > 0 ? (
-        <Readings deviceId={deviceId} tile={tile} series={series} />
+        <Readings {...props} series={series} />
       ) : lock ? null : (
         <Quiet>{text('dashboardsApp.history.none')}</Quiet>
       )}
-      {lock ? <LockOpenings deviceId={deviceId} language={language} /> : null}
+      {lock ? <LockOpenings deviceId={deviceId} tile={tile} language={language} /> : null}
     </View>
   )
 }
 
 export function SheetHistory(props: SheetHistoryProps): ReactElement {
-  const { deviceId, tile, open, onToggle } = props
+  const { view, onView } = props
+  const { open } = view
   const { colors, spacing, typography } = useKitTheme()
   const text = useWords()
   const title = text('dashboardsApp.sheet.history')
@@ -129,7 +138,7 @@ export function SheetHistory(props: SheetHistoryProps): ReactElement {
         accessibilityRole="button"
         accessibilityLabel={title}
         accessibilityState={{ expanded: open }}
-        onPress={onToggle}
+        onPress={() => onView({ ...view, open: !open })}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -152,7 +161,7 @@ export function SheetHistory(props: SheetHistoryProps): ReactElement {
           color={colors.foregroundMuted}
         />
       </Pressable>
-      {open ? <Opened deviceId={deviceId} tile={tile} /> : null}
+      {open ? <Opened {...props} /> : null}
     </View>
   )
 }

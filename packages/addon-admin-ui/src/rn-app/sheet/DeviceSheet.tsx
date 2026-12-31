@@ -14,7 +14,7 @@ import { AlarmSheet } from '../alarm/AlarmSheet'
 import { CommandNotes, QuestionBody, useQuestionTitle } from '../commands/CommandSurface'
 import { onlyLooked } from '../commands/offered'
 import type { Commander } from '../commands/use-commander'
-import { SheetHistory } from '../history/SheetHistory'
+import { CLOSED_HISTORY, SheetHistory } from '../history/SheetHistory'
 import { Button, KitCameraPicture } from '../kit-parts'
 import { DeviceRemote } from '../remote/DeviceRemote'
 import { useOpenCamera } from '../use-open-camera'
@@ -59,7 +59,7 @@ function SheetContent(props: ContentProps): ReactElement {
   const openCamera = useOpenCamera()
   const read = useDetail(deviceId, tile, connected)
   // Kept here: a question takes the body away, and it comes back as it was.
-  const [history, setHistory] = useState(false)
+  const [history, setHistory] = useState(CLOSED_HISTORY)
   const waiting = commander.outcomes.get(deviceId)?.status
   const gone = tile.state === 'offline'
   const context: ControlsContext = {
@@ -187,8 +187,8 @@ function SheetContent(props: ContentProps): ReactElement {
               <SheetHistory
                 deviceId={drawnDevice(tile, deviceId)}
                 tile={tile}
-                open={history}
-                onToggle={() => setHistory((shown) => !shown)}
+                view={history}
+                onView={setHistory}
               />
             )}
           </ScrollView>

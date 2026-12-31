@@ -7,10 +7,10 @@ import {
 } from '@dominevo/types'
 import { useCapClient } from '@dominevo/viewer-kit'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
 import { useDashboardHost } from '../../dashboards/data/host'
 import { drawnDevice } from '../../dashboards/model/containers'
 import { PERSON } from '../native-host'
+import { useReadAgain } from '../read-again'
 
 export interface DetailAnswered {
   /** `null`: not read yet, or not there for this person. */
@@ -38,12 +38,7 @@ export function useDetail(deviceId: number, tile: DeviceTile, connected: boolean
     },
   })
   const { refetch } = read
-  const shown = useRef(tile)
-  useEffect(() => {
-    if (shown.current === tile) return
-    shown.current = tile
-    if (connected) void refetch()
-  }, [tile, connected, refetch])
+  useReadAgain(tile, connected, refetch)
   const detail = read.data ?? null
   const status = read.data !== undefined ? 'ok' : read.isError ? 'failed' : 'pending'
   return { detail, status, retry: () => void refetch() }

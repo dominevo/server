@@ -37,6 +37,25 @@ describe('the page of a camera', () => {
     expect(playing()).toBe('true')
   })
 
+  it('is opened by a tap on a picture that already plays by itself', async () => {
+    host.pictureState = 'live'
+    serve('auto')
+    open()
+    fireEvent.click(await button(NAME))
+    await pause()
+    expect(host.opened).toEqual([2])
+    expect(playing()).toBe('false')
+  })
+
+  it('says to try again while the viewer is not ready', async () => {
+    host.openAnswer = 'pending'
+    serve()
+    open()
+    fireEvent.click(await button(NAME))
+    await pause()
+    expect(host.notices).toEqual(['Not yet: try again in a moment'])
+  })
+
   it('is opened by a tap on a small tile', async () => {
     serve('never', { w: 1, h: 1 })
     open()

@@ -2,12 +2,17 @@
  * The reads of "Chart and details": asked only while it is open, one per device, reading and period,
  * and kept for a while.
  */
-import { type DeviceHistorySeriesInfo, deviceTransitionsCapability } from '@dominevo/types'
+import {
+  type DeviceHistorySeriesInfo,
+  type DeviceTile,
+  deviceTransitionsCapability,
+} from '@dominevo/types'
 import { useCapClient } from '@dominevo/viewer-kit'
 import { useQuery } from '@tanstack/react-query'
 import { useDashboardHost, useHubConnected } from '../../dashboards/data/host'
 import { DAY_MS, readSeries } from '../../dashboards/data/use-series'
 import { PERSON } from '../native-host'
+import { useReadAgain } from '../read-again'
 import { type Chart, chartOf } from './chart'
 
 export const PERIODS = {
@@ -20,6 +25,8 @@ const KEPT_MS = 5 * 60_000
 const READ_DEADLINE_MS = 20_000
 const ROWS = 50
 const SHOWN = 5
+/** What somebody sends to a lock that opens it: the bolt, or the latch. */
+const OPENS: readonly string[] = ['unlock', 'open']
 
 export interface ChartRead {
   readonly from: number
@@ -46,16 +53,16 @@ export function useChart(deviceId: number, info: DeviceHistorySeriesInfo, period
 }
 
 /**
- * The last times a lock was opened: what the lock reported, and the unlocks somebody sent. `null` =
- * this hub keeps no such history.
+ * The latest records of a lock's openings: what the lock reported, and the unlocks and latch
+ * releases somebody sent. One opening may be two records; they are not paired by their times.
+ * `null` = this hub keeps no such history.
  */
-export function useOpenings(deviceId: number) {
+export function useOpenings(deviceId: number, tile: DeviceTile) {
   const client = useCapClient()
   const connected = useHubConnected()
-  return useQuery({
+  const read = useQuery({
     queryKey: ['dashboards', PERSON, 'openings', deviceId],
     enabled: connected,
-    staleTime: 60_000,
     queryFn: async () => {
       const answer = await client.query(
         'deviceTransitions',
@@ -68,9 +75,11 @@ export function useOpenings(deviceId: number) {
       const openings = page.transitions.filter(
         ({ actor, field, to, command, outcome }) =>
           (actor.kind === 'device' && field === 'state' && to === 'unlocked') ||
-          (command?.method === 'unlock' && outcome === 'ok'),
+          (command !== undefined && OPENS.includes(command.method) && outcome === 'ok'),
       )
       return { openings: openings.slice(0, SHOWN), more: page.nextCursor !== null }
     },
   })
+  useReadAgain(tile, connected, read.refetch)
+  return read
 }

@@ -1,5 +1,5 @@
-/** The last openings of a lock: who, where the hub says it, and when. */
-import type { DeviceTransition } from '@dominevo/types'
+/** The latest records of a lock's openings: who, where the hub says it, and when. */
+import type { DeviceTile, DeviceTransition } from '@dominevo/types'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
 import { Text, View } from 'react-native'
@@ -9,6 +9,7 @@ import { useOpenings } from './use-history'
 
 interface LockOpeningsProps {
   readonly deviceId: number
+  readonly tile: DeviceTile
   readonly language: string
 }
 
@@ -26,7 +27,8 @@ function useSaid(): (one: DeviceTransition) => string {
   return ({ actor, command }) => {
     if (command !== undefined) {
       const who = actor.kind === 'user' ? actor.username : text('dashboardsApp.openings.automation')
-      return text('dashboardsApp.openings.sent', { who })
+      const kind = command.method === 'open' ? 'released' : 'sent'
+      return text(`dashboardsApp.openings.${kind}`, { who })
     }
     const principal = actor.kind === 'device' ? actor.principal : undefined
     const ref = principal?.userRef
@@ -37,11 +39,11 @@ function useSaid(): (one: DeviceTransition) => string {
   }
 }
 
-export function LockOpenings({ deviceId, language }: LockOpeningsProps): ReactElement | null {
+export function LockOpenings({ deviceId, tile, language }: LockOpeningsProps): ReactElement | null {
   const { colors, spacing, typography } = useKitTheme()
   const text = useWords()
   const said = useSaid()
-  const { data, error, refetch } = useOpenings(deviceId)
+  const { data, error, refetch } = useOpenings(deviceId, tile)
   // This hub keeps no such history: there is nothing to speak of.
   if (data === null) return null
   return (
@@ -61,20 +63,25 @@ export function LockOpenings({ deviceId, language }: LockOpeningsProps): ReactEl
       ) : data.openings.length === 0 ? (
         <Quiet>{text(`dashboardsApp.openings.${data.more ? 'noneRecent' : 'none'}`)}</Quiet>
       ) : (
-        data.openings.map((one) => (
-          <View
-            key={one.id}
-            testID="opening"
-            style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}
-          >
-            <Text style={{ color: colors.foreground, fontSize: typography.size.sm, flexShrink: 1 }}>
-              {said(one)}
-            </Text>
-            <Text style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}>
-              {new Intl.DateTimeFormat(language, WHEN).format(one.at)}
-            </Text>
-          </View>
-        ))
+        <>
+          <Quiet>{text('dashboardsApp.openings.shown', { count: data.openings.length })}</Quiet>
+          {data.openings.map((one) => (
+            <View
+              key={one.id}
+              testID="opening"
+              style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}
+            >
+              <Text
+                style={{ color: colors.foreground, fontSize: typography.size.sm, flexShrink: 1 }}
+              >
+                {said(one)}
+              </Text>
+              <Text style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}>
+                {new Intl.DateTimeFormat(language, WHEN).format(one.at)}
+              </Text>
+            </View>
+          ))}
+        </>
       )}
     </View>
   )
