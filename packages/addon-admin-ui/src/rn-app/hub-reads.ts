@@ -112,6 +112,12 @@ export function createHubReads(client: KitCapClient): DashboardHubReads {
   }
 }
 
+/** The batched read of values, for what a tile does not carry: the battery of a chip. */
+export function createValueReads(client: KitCapClient) {
+  const { readValues } = deviceTilesCapability.methods
+  return read(client, 'deviceTiles', 'readValues', readValues.output)
+}
+
 /** The person's own preferences of one namespace, as stored. */
 export function createPreferenceReads(client: KitCapClient) {
   const got = read(client, 'preferences', 'get', PreferencesGetOutputSchema)

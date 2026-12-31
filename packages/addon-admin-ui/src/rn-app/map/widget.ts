@@ -46,7 +46,7 @@ export function toldDevicesOf(widget: MapContext['widget']): readonly number[] {
 }
 
 /** A door or a window left open asks to be seen, as a lock left unlocked does. */
-function alerted(tile: DeviceTile): DeviceTile {
+export function alerted(tile: DeviceTile): DeviceTile {
   const open = tile.role === 'contact' && tile.state === 'open' && tile.tone !== 'danger'
   return open ? { ...tile, tone: 'warning' } : tile
 }

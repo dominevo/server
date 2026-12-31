@@ -1,4 +1,4 @@
-/** The blinds of a room: one is chosen, and its sheet moves it. */
+/** Several devices behind one press, as the blinds of a room: one is chosen, and its sheet opens. */
 import { Icon, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
@@ -13,11 +13,11 @@ const CIRCLE = 40
 const CHEVRON = 20
 const MAX_SHARE = 0.75
 
-export interface ShadesChoice {
-  /** The room's. */
-  readonly name: string
-  readonly deviceIds: readonly number[]
-}
+/** The blinds are of a room; anything else comes with its own title. */
+export type ShadesChoice = { readonly deviceIds: readonly number[] } & (
+  | { readonly room: string }
+  | { readonly title: string }
+)
 
 interface ShadesSheetProps {
   readonly choice: ShadesChoice
@@ -32,7 +32,8 @@ export function ShadesSheet(props: ShadesSheetProps): ReactElement {
   const text = useWords()
   const { language } = useDashboardHost()
   const { height } = useWindowDimensions()
-  const title = `${text('dashboardsApp.room.blinds')}, ${choice.name}`
+  const title =
+    'title' in choice ? choice.title : `${text('dashboardsApp.room.blinds')}, ${choice.room}`
   return (
     <SheetModal
       visible

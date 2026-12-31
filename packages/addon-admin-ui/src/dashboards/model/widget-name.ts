@@ -5,6 +5,7 @@ import {
   type DashboardBreakpoint,
   type DashboardPage,
   type DashboardWidget,
+  dashboardChipsOf,
   secondDeviceOf,
 } from '@dominevo/types/client'
 import { layoutFor } from './derive'
@@ -77,15 +78,18 @@ export function widgetNameOf(widget: DashboardWidget, sources: WidgetNameSources
   return (device === undefined ? undefined : sources.deviceName(device)) ?? sources.device
 }
 
-/** The devices the hub is asked about: a core widget from a newer hub is not drawn, and asks nothing. */
-export const devicesOf = (page: DashboardPage): readonly number[] =>
-  page.sections
-    .flatMap((section) => section.widgets)
-    .flatMap((widget) => {
-      if (widget.source !== 'addon' && coreDevicesOf(widget) === null) return []
-      const second = secondDeviceOf(widget)
-      return second === undefined ? widget.devices : [...widget.devices, second]
-    })
+/** A core widget from a newer hub is not drawn, and asks nothing. */
+function devicesOfWidget(widget: DashboardWidget): readonly number[] {
+  if (widget.source !== 'addon' && coreDevicesOf(widget) === null) return []
+  const second = secondDeviceOf(widget)
+  return second === undefined ? widget.devices : [...widget.devices, second]
+}
+
+/** The devices the hub is asked about: those of the widgets and of the chips. */
+export const devicesOf = (page: DashboardPage): readonly number[] => [
+  ...page.sections.flatMap((section) => section.widgets).flatMap(devicesOfWidget),
+  ...dashboardChipsOf(page).flatMap((chip) => chip.devices),
+]
 
 /**
  * The widgets of a page as `breakpoint` places them: section by section, then within each. What the

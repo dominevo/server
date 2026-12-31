@@ -6,6 +6,7 @@ import { type ReactNode, useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePageTilesContext, useTile } from '../data/page-tiles'
 import type { AutoRow } from '../data/pressed-rows'
+import { batteryTone } from '../model/battery'
 import { mainAction } from '../model/tile-controls'
 import { numberText } from './number-text'
 import { PressTarget, usePress } from './press'
@@ -33,13 +34,8 @@ interface RowProps {
   readonly onPress: (sent: boolean) => void
 }
 
-/** As the card of a device draws them. */
-const LOW_BATTERY_PERCENT = 20
-const EMPTY_BATTERY_PERCENT = 10
-
 function numberTone(kind: RuleKind, value: number): keyof typeof TONE_FILL {
-  if (kind !== 'battery' || value >= LOW_BATTERY_PERCENT) return 'muted'
-  return value < EMPTY_BATTERY_PERCENT ? 'danger' : 'warning'
+  return kind === 'battery' ? batteryTone(value) : 'muted'
 }
 
 interface RunButtonProps {

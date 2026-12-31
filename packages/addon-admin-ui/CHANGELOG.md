@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Phone dashboards: a thermostat, a lock, a device with buttons, a player and an alarm have their commands on the tile in the control style
 - Phone dashboards: a one-row alarm always says its name and state, and old values, missing devices, partial agendas and an unknown temperature unit are no longer shown as certain
 - On the phone, a one-cell tile shows its state and a number on one line, from its own reading or from a second device (planning#1696).
+- On the phone, a dashboard page shows its quick chips: one line of devices, batteries and people at home, pressed with the same questions as tiles (planning#1697).
 
 ## [0.1.225] - 2026-12-31
 

@@ -38,7 +38,10 @@ export const nameOf = ({ widget }: MapContext, tile: DeviceTile): string =>
   textSetting(widget, 'title') ?? tile.name
 
 /** The words of the hub for its state; its reading where it has one and is not off. */
-export function lineOf({ text, language }: MapContext, tile: DeviceTile): string {
+export function lineOf(
+  { text, language }: Pick<MapContext, 'text' | 'language'>,
+  tile: DeviceTile,
+): string {
   if (tile.state === 'offline') return tile.stateText.text || text('dashboardsApp.tile.offline')
   if (tile.state === 'unknown') return text('dashboardsApp.tile.unknown')
   // An event button only ever "listens", and its tile holds no press to tell of.
@@ -54,11 +57,8 @@ export const iconOf = ({ widget }: MapContext, tile: DeviceTile): string => {
 }
 
 /** The colour of the hub, filled where it says the device is lit. */
-export function toneOfTile({ widget }: MapContext, tile: DeviceTile): TileTone {
+export function toneOfHub(tile: DeviceTile): TileTone {
   const lit = tile.lit === true && tile.tone !== 'muted'
-  const resting = !lit && tile.tone !== 'danger' && tile.tone !== 'warning'
-  const accent = resting ? widget.look?.accent : undefined
-  if (accent !== undefined) return accent === 'primary' ? 'accentDim' : accent
   switch (tile.tone) {
     case 'muted':
       return 'neutral'
@@ -67,4 +67,13 @@ export function toneOfTile({ widget }: MapContext, tile: DeviceTile): TileTone {
     default:
       return tile.tone
   }
+}
+
+/** The same, or the accent the widget chose while its device is at rest. */
+export function toneOfTile({ widget }: MapContext, tile: DeviceTile): TileTone {
+  const lit = tile.lit === true && tile.tone !== 'muted'
+  const resting = !lit && tile.tone !== 'danger' && tile.tone !== 'warning'
+  const accent = resting ? widget.look?.accent : undefined
+  if (accent === undefined) return toneOfHub(tile)
+  return accent === 'primary' ? 'accentDim' : accent
 }

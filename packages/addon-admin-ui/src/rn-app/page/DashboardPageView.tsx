@@ -32,11 +32,13 @@ import { DeviceSheet } from '../sheet/DeviceSheet'
 import { useChildIds, useSheetChildren } from '../sheet/use-sheet-children'
 import { useSignedInId } from '../use-signed-in'
 import { useWords } from '../words'
+import { ChipStrip } from './ChipStrip'
 import { type CellDevice, PageCell } from './PageCell'
 import { PageGrid } from './PageGrid'
 import { PageSentence } from './PageSentence'
 import { type ShadesChoice, ShadesSheet } from './ShadesSheet'
 import { sentenceScope } from './sentence-scope'
+import { useChips } from './use-chips'
 import { useReadBefore } from './use-return'
 
 const NO_ROOM = { status: 'nothing' } as const
@@ -125,9 +127,14 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   const goTo = useCallback((pageId: string) => turn.current(pageId), [])
   const [shades, setShades] = useState<ShadesChoice | null>(null)
   const listShades = useCallback(
-    (name: string, deviceIds: readonly number[]) => setShades({ name, deviceIds }),
+    (room: string, deviceIds: readonly number[]) => setShades({ room, deviceIds }),
     [],
   )
+  const listDevices = useCallback(
+    (title: string, deviceIds: readonly number[]) => setShades({ title, deviceIds }),
+    [],
+  )
+  const chips = useChips(page, tiles, stale, outcomes)
 
   const renderWidget = useCallback(
     (id: string, w: number, h: number): ReactNode => {
@@ -169,6 +176,7 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   return (
     <View onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}>
       {!old && tiles.stale && tiles.connected ? <StaleNote onRetry={tiles.reload} /> : null}
+      <ChipStrip chips={chips} onRun={ask} onOpen={openSheet} onList={listDevices} />
       {scope ? <PageSentence scope={scope} tileOf={tiles.tileOf} width={width} /> : null}
       {layout.sections.every((section) => section.widgets.length === 0) ? (
         <Text style={quiet}>{text(`dashboardsApp.${empty}`)}</Text>

@@ -1,6 +1,6 @@
 /** A hub with one dashboard of one page, whose widgets and device tiles a spec sets. */
 import type { DeviceTile, TileContainer } from '@dominevo/types'
-import type { DashboardPage, DashboardWidget } from '@dominevo/types/client'
+import type { DashboardChip, DashboardPage, DashboardWidget } from '@dominevo/types/client'
 import { at, pos, widget } from '../../dashboards/__fixtures__/documents'
 import { host } from './host-stubs/viewer-kit'
 
@@ -10,6 +10,8 @@ export interface PageHub {
   more: readonly DashboardWidget[]
   readonly tiles: Map<number, DeviceTile>
   containers: readonly TileContainer[]
+  /** The chips of the first page. */
+  chips: readonly DashboardChip[]
   /** The devices of the one room there is. */
   room: readonly number[]
   /** The ids every `getTiles` asked for. */
@@ -28,9 +30,11 @@ const pageOf = (
   { w, h }: Cells,
   id = 'pageone1',
   title = 'Home',
+  chips: readonly DashboardChip[] = [],
 ): DashboardPage => ({
   id,
   title,
+  ...(chips.length > 0 && { chips: [...chips] }),
   sections: [{ id: `section${id}`, title: '', widgets: [...widgets] }],
   layouts: {
     phone: {
@@ -68,11 +72,12 @@ export function servePage(
     widgets: widgets ?? tiles.map((one) => deviceWidget(one.authority)),
     more: [],
     containers: [],
+    chips: [],
     room: [],
     asked: [],
   }
   const pages = (): readonly DashboardPage[] => [
-    pageOf(hub.widgets, cells),
+    pageOf(hub.widgets, cells, 'pageone1', 'Home', hub.chips),
     ...(hub.more.length === 0 ? [] : [pageOf(hub.more, cells, 'pagetwo2', 'Upstairs')]),
   ]
   const summary = (id: string, title: string) => ({
