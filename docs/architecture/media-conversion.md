@@ -4,6 +4,8 @@ covers:
   - packages/addon-media-transcode/**
   - packages/addon-media-library/src/stream-session.ts
   - packages/addon-media-library/src/stream-decision.ts
+  - packages/addon-media-library/src/rn-app/use-player-stream.ts
+  - packages/addon-media-library/src/rn-app/media-stream.ts
   - packages/addon-media-library/src/keyframe-index.ts
   - packages/types/src/capabilities/media-transcode.cap.ts
 applies-to:
@@ -36,6 +38,16 @@ the limit and the guard: [D1282](../decisions/adr-1282-film-conversions-are-limi
 never judges a person: it asks `conversionSource`, and uses an answer for ten seconds. The library reads
 accounts and the Media right at most five seconds late, so a title hidden stops a film within ten
 seconds, a disabled account or a withdrawn right within about fifteen.
+
+## The app
+
+`use-player-stream.ts` asks by itself for a file the device never plays, and once with `failed:
+'original'` after the player gave up on a file; a file that plays is never asked about. The playlist
+covers the whole film, so positions on the stream are the film's own. Another sound track is another
+stream. The app renews, closes on leaving or on a hand-over to a TV, and opens again where the picture
+was when a stream ended or sleeps (once, until the new one loads). The stream carries no text: the
+player of an iPhone and of a browser draws no subtitle file over a segmented stream either, so neither
+is offered there. A browser that cannot play a segmented playlist by itself does not ask.
 
 ## The life of a stream
 
