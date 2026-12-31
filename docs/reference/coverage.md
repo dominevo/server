@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**324 units · 13158 source files · 313 units claimed by at least one document (13117 files).**
+**324 units · 13164 source files · 313 units claimed by at least one document (13123 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ it never describes how the thing works, and it is never re-verified.
 | `server/backend/src/api` | 142 | `api-surface` | `architecture/authentication.md`, `decisions/adr-0892-one-token-format-permissions-are-scopes-and-one-verifier-and-one-matcher-decide-every-request.md`, `decisions/adr-0895-there-is-one-token-and-no-other-bearer-format-a-share-link-is-a-token-and-only-a-login-session-becomes-a-session.md`, +103 more, 9 ADRs | 2026-12-30 |
 | `packages/addon-admin-ui/src/rn-app` | 125 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-29 |
 | `packages/addon-pipeline/src/recorder` | 120 | `recorder` | `decisions/adr-0228-recording-write-stays-in-recorder-scrub-stays-on-the-live-webrtc-session.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +79 more, 10 ADRs | 2026-12-30 |
-| `packages/addon-media-library` | 110 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `architecture/media-cast.md` _(covers)_, +10 more | 2026-12-26 |
+| `packages/addon-media-library` | 116 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `architecture/media-cast.md` _(covers)_, +10 more | 2026-12-26 |
 | `packages/addon-ai/src/rn-app` | 109 | `ai` | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +1 more | 2026-08-28 |
 | `packages/addon-net-tools/src/rn-app` | 109 | — | `architecture/native-apps.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, +1 more | 2026-12-28 |
 | `packages/addon-core-apps/src/apps` | 104 | — | `architecture/native-apps.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1215-core-apps-addon.md` | 2026-12-28 |

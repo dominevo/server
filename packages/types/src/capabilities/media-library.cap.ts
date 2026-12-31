@@ -1497,9 +1497,12 @@ export const mediaLibraryCapability = {
     ),
     /**
      * Choose the title a film or a series is matched to; `null` goes back to the automatic match. The
-     * choice wins over every other source and survives a rescan. The item keeps its id. Its title, year,
-     * plot, pictures, rating and collection are read again at once; until then its age is not known.
-     * Refused like `getMatch`, and with `tmdb-not-configured` or `tmdb-not-found`.
+     * choice wins over every other source and survives a rescan. The item keeps its id. The title, year,
+     * plot, picture addresses and rating of this item (of a series, its episodes too) are read before the
+     * answer; pictures are fetched when first asked for, and the collection of a film follows the next
+     * time collections are read. When a source does not answer the answer is `pending`, its age is not
+     * known, and a later scan completes it. A choice is dropped when the item's own source comes to name
+     * another title. Refused like `getMatch`, and with `tmdb-not-configured` or `tmdb-not-found`.
      */
     setMatch: method(
       z.object({ itemId: z.string().min(1), tmdbId: z.number().int().positive().nullable() }),

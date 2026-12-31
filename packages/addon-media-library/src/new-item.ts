@@ -32,6 +32,7 @@ export function newItem(
     publishedAt: null,
     matchSource: null,
     matchRev: null,
+    sourceSays: null,
     addedHint: null,
     titlePlaceholder: false,
     ...base,

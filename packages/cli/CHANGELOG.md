@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The API catalogue knows the three methods that correct a wrong film or series match.
+
 ## [0.1.125] - 2026-12-31
 
 ### Changed

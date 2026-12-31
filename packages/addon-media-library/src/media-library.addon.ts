@@ -613,6 +613,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         now: () => Date.now(),
         trickplayDir: join(ctx.dataDir, TRICKPLAY_CACHE_DIR),
         onlineSubtitlesDir: join(ctx.dataDir, ONLINE_SUBTITLES_DIR),
+        gate: matchGate,
       })
       if (result.started)
         return {
@@ -796,7 +797,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         arrFollowImportPreview: async () => startArrFollow('preview'),
         arrFollowImportRun: async () => startArrFollow('run'),
         arrFollowImportStatus: async () => arrFollowImports.status(),
-        ...createPinActions(db, audit),
+        ...createPinActions({ db, audit, gate: matchGate, logger }),
       },
     }
   }

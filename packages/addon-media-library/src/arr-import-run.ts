@@ -23,12 +23,15 @@ import {
   NO_STATE,
   type StateCounts,
 } from './arr-import-state.js'
-import { parseRows, queryAll, type LibraryDb } from './db.js'
+import { loadChosen } from './chosen-store.js'
+import { namesAnother } from './chosen-source.js'
+import { parseRows, queryAll, queryAllIn, type LibraryDb } from './db.js'
+import type { MatchGate } from './match-gate.js'
 import { FOLDER } from './folder-items.js'
 import type { LibraryStore } from './library-store.js'
 import { onlineSubtitleFolderName } from './online-subtitles.js'
 import { keepStoredMatch } from './chosen-items.js'
-import { ITEMS, ItemRowSchema, type ItemRow } from './rows.js'
+import { ITEMS, ItemRowSchema, type ChosenMatchRow, type ItemRow } from './rows.js'
 import { folderOf as trickplayFolderOf } from './trickplay.js'
 
 /** Pairs handled per round: one read of the state per collection, then a copy and a delete per pair. */
@@ -41,6 +44,7 @@ export interface ArrImportDeps {
   readonly now: () => number
   readonly trickplayDir: string
   readonly onlineSubtitlesDir: string
+  readonly gate: MatchGate
 }
 
 type DirMove = 'renamed' | 'skipped' | 'none'
@@ -168,12 +172,61 @@ async function settleEmptyEpisodes(
   return { kept: kept.length, deleted: dropped.length }
 }
 
+/**
+ * The pair and the choices as they are NOW: the plan was read before, and a person may have chosen a
+ * title since. A choice made about another title than the arr row holds is left behind.
+ */
+async function freshPair(
+  deps: ArrImportDeps,
+  planned: ArrPair,
+  states: ReadonlyMap<string, ItemState>,
+): Promise<{ readonly pair: ArrPair; readonly states: ReadonlyMap<string, ItemState> }> {
+  const warn = (message: string): void =>
+    deps.logger.warn('arr import: row skipped', { meta: { message } })
+  const ids = [planned.arr, planned.target, ...planned.emptyEpisodes].map((row) => row.id)
+  const rows = new Map(
+    parseRows(ItemRowSchema, await queryAllIn(deps.db, ITEMS, 'id', 'id', ids), warn).map((row) => [
+      row.id,
+      row,
+    ]),
+  )
+  const latest = (row: ItemRow): ItemRow => rows.get(row.id) ?? row
+  const arr = { ...planned.arr, ...latest(planned.arr) }
+  const target = latest(planned.target)
+  const chosen = await loadChosen(deps.db, warn)
+  const own = (id: string): readonly ChosenMatchRow[] => {
+    const row = chosen.get(id)
+    return row === undefined ? [] : [row]
+  }
+  const moving = own(arr.id).filter((choice) => {
+    const was = choice.sourceSays ?? null
+    const now = arr.sourceSays ?? null
+    if (was === null || now === null || !namesAnother(was, now)) return true
+    deps.logger.warn('arr import: chosen title dropped, its source now names another title', {
+      tags: { itemId: arr.id },
+      meta: { reason: 'source-names-another', was: was.title, now: now.title },
+    })
+    return false
+  })
+  // It is about the target from here on, and about what the target's files say.
+  const moved = moving.map((choice) => ({ ...choice, sourceSays: target.sourceSays ?? null }))
+  return {
+    pair: { arr, target, emptyEpisodes: planned.emptyEpisodes.map(latest) },
+    states: new Map([
+      ...states,
+      [arr.id, { ...(states.get(arr.id) ?? NO_STATE), chosen: moved }],
+      [target.id, { ...(states.get(target.id) ?? NO_STATE), chosen: own(target.id) }],
+    ]),
+  }
+}
+
 async function movePair(
   deps: ArrImportDeps,
-  pair: ArrPair,
-  states: ReadonlyMap<string, ItemState>,
+  planned: ArrPair,
+  loaded: ReadonlyMap<string, ItemState>,
   dry: boolean,
 ): Promise<PairOutcome> {
+  const { pair, states } = await freshPair(deps, planned, loaded)
   const { arr, target } = pair
   const counts = await copyState(
     deps,
@@ -190,6 +243,8 @@ async function movePair(
   const chose = (states.get(arr.id)?.chosen.length ?? 0) > 0
   const moves = chose && (states.get(target.id)?.chosen.length ?? 0) === 0
   await deps.db.upsertMany(ITEMS, ['id'], [moves ? keepStoredMatch(merged, arr) : { ...merged }])
+  // A scan reading meanwhile did not know the choice had moved here.
+  if (moves) deps.gate.noteWritten([target.id])
   const trickplay = await moveDir(
     deps,
     deps.trickplayDir,
@@ -275,7 +330,8 @@ export async function runArrImport(
     )
     for (const pair of chunk) {
       try {
-        const moved = await movePair(deps, pair, states, dry)
+        // One check-and-write with whoever else writes a match.
+        const moved = await deps.gate.exclusive(() => movePair(deps, pair, states, dry))
         tally.stores = {
           progress: addCounts(tally.stores.progress, moved.counts.progress),
           watchlist: addCounts(tally.stores.watchlist, moved.counts.watchlist),

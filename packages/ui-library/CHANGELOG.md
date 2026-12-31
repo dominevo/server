@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Client hooks for reading and correcting a wrong film or series match.
+
 ## [0.1.147] - 2026-12-31
 
 ### Changed

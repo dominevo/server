@@ -8,6 +8,7 @@ import { arrSourcesOn } from '../arr-import.js'
 import type { LibraryDb } from '../db.js'
 import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
+import { MatchGate } from '../match-gate.js'
 import { onlineSubtitleFolderName } from '../online-subtitles.js'
 import {
   CHOSEN_MATCHES,
@@ -202,6 +203,7 @@ describe('Sonarr/Radarr import', () => {
     now: () => (clock += 1),
     trickplayDir: join(dir, 'trickplay'),
     onlineSubtitlesDir: join(dir, 'online-subtitles'),
+    gate: new MatchGate(),
     ...over,
   })
 
@@ -442,6 +444,79 @@ describe('Sonarr/Radarr import', () => {
     const store = new LibraryStore(real.db, logger)
     expect(await store.getItem('anybody', 'folder:s:show')).toBeNull()
     expect(await store.getItem('anybody', 'folder:m:a')).not.toBeNull()
+  })
+
+  it('does not write back the match a choice replaced while it was running', async () => {
+    let changed = false
+    const change = async () => {
+      if (changed) return
+      changed = true
+      const [target] = await real.db.query(ITEMS, { where: { id: 'folder:m:a' } })
+      await real.db.upsertMany(ITEMS, ['id'], [{ ...target, tmdbId: 500, title: 'Quiet Orchard' }])
+      await real.db.upsertMany(CHOSEN_MATCHES, ['itemId'], [chosen('folder:m:a', 500)])
+    }
+    // The choice lands once the import has read its rows and before it writes them.
+    const db = new Proxy(real.db, {
+      get(inner, key) {
+        if (key !== 'query') return Reflect.get(inner, key).bind?.(inner) ?? Reflect.get(inner, key)
+        return async (...args: Parameters<LibraryDb['query']>) => {
+          const rows = await inner.query(...args)
+          if (args[0] === MARKERS) await change()
+          return rows
+        }
+      },
+    })
+    await runArrImport(deps({ db }), 'run')
+
+    expect(await real.db.query(ITEMS, { where: { id: 'folder:m:a' } })).toMatchObject([
+      { tmdbId: 500, title: 'Quiet Orchard' },
+    ])
+  })
+
+  it('makes a choice asked while a pair is being moved wait for it', async () => {
+    const gate = new MatchGate()
+    let asked: Promise<void> | null = null
+    const change = () =>
+      gate.exclusive(async () => {
+        const [target] = await real.db.query(ITEMS, { where: { id: 'folder:m:a' } })
+        await real.db.upsertMany(ITEMS, ['id'], [{ ...target, tmdbId: 500 }])
+      })
+    const db = new Proxy(real.db, {
+      get(inner, key) {
+        if (key !== 'query') return Reflect.get(inner, key).bind?.(inner) ?? Reflect.get(inner, key)
+        return async (...args: Parameters<LibraryDb['query']>) => {
+          const rows = await inner.query(...args)
+          // The read of every choice is the one made inside the move of a pair.
+          if (args[0] === CHOSEN_MATCHES && args[1]?.whereIn === undefined && asked === null) {
+            asked = change()
+            await new Promise((done) => setTimeout(done, 30))
+          }
+          return rows
+        }
+      },
+    })
+    await runArrImport(deps({ db, gate }), 'run')
+    await asked
+
+    expect(asked).not.toBeNull()
+    expect(await real.db.query(ITEMS, { where: { id: 'folder:m:a' } })).toMatchObject([
+      { tmdbId: 500 },
+    ])
+  })
+
+  it('leaves behind a choice made about another title than the arr row holds', async () => {
+    const says = (tmdbId: number) => ({ tmdbId, tvdbId: null, title: 'x', year: null })
+    const [listed] = await real.db.query(ITEMS, { where: { id: 'arr-movies:m:1' } })
+    await real.db.upsertMany(ITEMS, ['id'], [{ ...listed, sourceSays: says(2) }])
+    await real.db.upsertMany(
+      CHOSEN_MATCHES,
+      ['itemId'],
+      [{ ...chosen('arr-movies:m:1', 500), sourceSays: says(1) }],
+    )
+
+    await runArrImport(deps(), 'run')
+
+    expect(await ids(CHOSEN_MATCHES, 'itemId')).toEqual([])
   })
 
   it('a second run moves nothing', async () => {

@@ -138,7 +138,24 @@ function fakeTmdb(): Tmdb {
   return state
 }
 
+/** The film as the library manager lists it under number 7. */
+export interface ManagerFilm {
+  readonly id: number
+  readonly title: string
+  readonly year: number
+  readonly tmdbId?: number
+}
+
+export const HARBOR: ManagerFilm = { id: 7, title: 'Wrong Harbor', year: 2019, tmdbId: WRONG_FILM }
+export const OTHER_ROW: ManagerFilm = { id: 8, title: 'Delta', year: 2018 }
+
 export interface World {
+  /** What the manager lists now. */
+  films: readonly ManagerFilm[]
+  /** Added to the clock of the library, ms. */
+  later: number
+  /** The hub stops and starts again: a new gate and new scan deps over the same store. */
+  restart(): void
   readonly real: RealDb
   readonly store: LibraryStore
   readonly logger: RecordingLogger
@@ -154,7 +171,7 @@ export interface World {
   scan(): Promise<void>
   /** A service as a freshly started addon builds it. */
   service(): MatchService
-  scanDeps: ScanDeps
+  readonly scanDeps: ScanDeps
   close(): void
 }
 
@@ -185,34 +202,36 @@ export async function openWorld(disk: Partial<ScanDeps> = {}): Promise<World> {
     },
     episodes: async () => [],
   }
-  const answers = arrAnswers({
-    movies: [
-      {
-        id: 7,
-        title: 'Wrong Harbor',
-        year: 2019,
-        tmdbId: WRONG_FILM,
-        imdbId: 'tt77',
+  const state = { arrDown: false, sources: SOURCES, films: [HARBOR], later: 0 }
+  const answers = (films: readonly ManagerFilm[]): ArrFetch =>
+    arrAnswers({
+      movies: films.map((film) => ({
+        ...film,
+        ...(film.tmdbId === WRONG_FILM ? { imdbId: 'tt77' } : {}),
         added: '2024-03-01T00:00:00Z',
-        images: [{ coverType: 'poster', url: '/MediaCover/7/poster.jpg' }],
+        images: [{ coverType: 'poster', url: `/MediaCover/${film.id}/poster.jpg` }],
         movieFile: { path: '/movies/Gamma (2019)/gamma.mkv' },
-      },
-    ],
-  })
-  const state = { arrDown: false, sources: SOURCES }
+      })),
+    })
   const arrFetch: ArrFetch = async (url, key) => {
     if (state.arrDown) throw new Error('arr is down')
-    return answers(url, key)
+    return answers(state.films)(url, key)
   }
-  const gate = new MatchGate()
-  const scanDeps: ScanDeps = {
-    ...scanRig(real.db, logger, arrFetch).deps,
-    createTmdb: () => tmdb.provider,
-    providers: [second],
-    audit,
-    matchGate: gate,
-    ...disk,
+  const rig = scanRig(real.db, logger, arrFetch).deps
+  const boot = () => {
+    const gate = new MatchGate()
+    const scanDeps: ScanDeps = {
+      ...rig,
+      now: () => rig.now() + state.later,
+      createTmdb: () => tmdb.provider,
+      providers: [second],
+      audit,
+      matchGate: gate,
+      ...disk,
+    }
+    return { gate, scanDeps }
   }
+  let running = boot()
   const followed = new Set<number>()
   const searches: World['searches'] = []
   const client: TmdbClient = {
@@ -232,7 +251,24 @@ export async function openWorld(disk: Partial<ScanDeps> = {}): Promise<World> {
     secondAsked,
     followed,
     searches,
-    scanDeps,
+    get scanDeps() {
+      return running.scanDeps
+    },
+    get films() {
+      return state.films
+    },
+    set films(value) {
+      state.films = [...value]
+    },
+    get later() {
+      return state.later
+    },
+    set later(value) {
+      state.later = value
+    },
+    restart: () => {
+      running = boot()
+    },
     search: async () => ({ results: [] }),
     get arrDown() {
       return state.arrDown
@@ -247,12 +283,12 @@ export async function openWorld(disk: Partial<ScanDeps> = {}): Promise<World> {
       state.sources = value
     },
     scan: async () => {
-      await scanLibrary(scanDeps, state.sources)
+      await scanLibrary(running.scanDeps, state.sources)
     },
     service: () =>
       new MatchService({
-        scan: scanDeps,
-        gate,
+        scan: running.scanDeps,
+        gate: running.gate,
         sources: async () => state.sources,
         store,
         follows: {

@@ -7,10 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.198] - 2026-12-31
 ### Added
 
 - media-library gains getMatch, listMatchCandidates and setMatch (administrators only).
+
+## [0.1.198] - 2026-12-31
 
 ### Changed
 

@@ -312,7 +312,8 @@ export function createImagePlaneHandler(
     }
     // Asked for THIS person before the shared load: one who may not see the item never joins the
     // load of one who may.
-    const sources = await shared(lookups, `${itemId}:${which}:${userId}`, () =>
+    // By the whole address: a new picture address never joins the lookup of the old one.
+    const sources = await shared(lookups, `${req.url ?? ''}:${userId}`, () =>
       deps.source(itemId, which, userId),
     )
     if (sources.length === 0) return end(res, 404)

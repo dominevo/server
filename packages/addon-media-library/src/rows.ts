@@ -34,6 +34,15 @@ export const MOVIE_FACTS = 'media-library:movie-facts'
 /** The title a person chose for a film or a series, by item id. */
 export const CHOSEN_MATCHES = 'media-library:chosen-matches'
 
+/** What a source said an item was, before anything was looked up: a choice is made about that. */
+export const SourceSaysSchema = z.object({
+  tmdbId: z.number().int().nullable(),
+  tvdbId: z.number().int().nullable(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+})
+export type SourceSays = z.infer<typeof SourceSaysSchema>
+
 /** Item row: one series, movie, episode, album or video of the catalogue. */
 export const ItemRowSchema = z.object({
   id: z.string(),
@@ -78,6 +87,8 @@ export const ItemRowSchema = z.object({
   matchSource: MediaMatchSourceSchema.nullish(),
   /** Set when a person changes the match: the picture paths carry it, so no cached picture is served again. */
   matchRev: z.number().int().nullish(),
+  /** Series and movies: what the source said at the last scan; absent on a row written before it was kept. */
+  sourceSays: SourceSaysSchema.nullish(),
 })
 export type ItemRow = z.infer<typeof ItemRowSchema>
 
@@ -87,6 +98,10 @@ export const ChosenMatchRowSchema = z.object({
   tmdbId: z.number().int().positive(),
   chosenBy: z.string(),
   chosenAt: z.number().int(),
+  /** What the source said the item was when it was chosen; absent until a scan has said. */
+  sourceSays: SourceSaysSchema.nullish(),
+  /** Since when the library no longer holds the item; `null` while it does. */
+  goneAt: z.number().int().nullish(),
 })
 export type ChosenMatchRow = z.infer<typeof ChosenMatchRowSchema>
 
@@ -416,6 +431,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('seenAt', true),
       text('matchSource'),
       int('matchRev'),
+      { name: 'sourceSays', type: 'JSON' },
     ],
     indexes: [
       // Recently added: topLevel = 1 ORDER BY recentAt DESC LIMIT n. (A new name: an index of an old
@@ -458,6 +474,8 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('tmdbId', true),
       text('chosenBy', true),
       int('chosenAt', true),
+      { name: 'sourceSays', type: 'JSON' },
+      int('goneAt'),
     ],
   },
   PERSON_NAMES_DECLARATION,

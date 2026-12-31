@@ -8,7 +8,7 @@ import {
 } from './arr-client.js'
 import type { AuditWriter } from './audit-ledger.js'
 import { chosenIdOf, withoutMatch } from './chosen-items.js'
-import { chosenIds, loadChosen } from './chosen-store.js'
+import { ageChoices, type ChoiceDeps, saidBy, settleChoices } from './chosen-source.js'
 import { type DbData, type LibraryDb, queryAll } from './db.js'
 import { MatchGate } from './match-gate.js'
 import { writeItems } from './match-write.js'
@@ -300,9 +300,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   // Both taken before anything is read: a choice made from here on is newer than what this scan knows.
   const gate = deps.matchGate ?? new MatchGate()
   const mark = gate.ticket()
-  const chosen = chosenIds(
-    await loadChosen(db, (message) => logger.warn(`dropped an unreadable choice: ${message}`)),
-  )
+  const choices: ChoiceDeps = { db, gate, logger, now: deps.now }
 
   const existingItems = new Map<string, ItemRow>()
   for (const raw of await queryAll(db, ITEMS, 'id')) {
@@ -486,6 +484,9 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     }
   }
   const language = (await deps.language?.()) ?? 'en'
+  const said = saidBy(harvests.flatMap((entry) => entry.items))
+  const { chosen, blanked } = await gate.exclusive(() => settleChoices(choices, said))
+  for (const blank of blanked) existingItems.set(blank.id, blank)
   const unnamed: string[] = []
   /** Chosen items TMDB did not answer for: what is stored for them stays. */
   const missed = new Set<string>()
@@ -594,6 +595,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         seenAt: startedAt,
         matchSource: fields.matchSource ?? null,
         matchRev: previous?.matchRev ?? null,
+        sourceSays: said.get(item.id) ?? null,
       })
     }
   }
@@ -649,7 +651,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   if (appeared.length > 0) await deps.onFilesExpected?.(appeared)
 
   stampRecentAt(writes, existingItems)
-  await writeItems(db, gate, mark, missed, writes)
+  await writeItems(choices, said, mark, missed, writes)
   deps.onInserted?.(inserted)
 
   // Files: ONE probe per changed file, keyed by path + size + mtime.
@@ -764,6 +766,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       meta: { sourceId: entry.sourceId, removed: stale.length },
     })
   }
+
+  await ageChoices(choices)
 
   outcome.items = seenIds.size
   deps.onRead?.({ folders, unread: [...unread] })

@@ -35,6 +35,11 @@ export class MatchGate {
     for (const id of itemIds) this.written.set(id, at)
   }
 
+  /** What was stored for these rows no longer protects them from a scan's answer. */
+  release(itemIds: readonly string[]): void {
+    for (const id of itemIds) this.written.delete(id)
+  }
+
   /** A choice asked after `ticket` is already stored. */
   choiceAfter(itemId: string, ticket: number): boolean {
     return (this.choices.get(itemId) ?? 0) > ticket

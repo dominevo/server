@@ -20,9 +20,10 @@ import {
 } from './follow-service.js'
 import type { LibraryStore } from './library-store.js'
 import type { MetadataProvider } from './metadata.js'
-import { type RefreshDeps, refreshMatch } from './match-refresh.js'
-import { ITEMS, type ItemRow } from './rows.js'
+import { type RefreshDeps, refreshMatch, sourceSaysNow } from './match-refresh.js'
+import { ITEMS, type ItemRow, type SourceSays } from './rows.js'
 import { type TmdbClient, tmdbImage, tmdbYearOf } from './tmdb.js'
+import { maySee } from './visibility.js'
 
 export type MatchErrorCode =
   | 'unknown-item'
@@ -105,7 +106,8 @@ export class MatchService {
     const ticket = this.deps.gate.ticket()
     const { row, kind } = await this.matchable(itemId, caller.userId)
     const answered = tmdbId === null || (await this.verify(itemId, kind, tmdbId))
-    const stored = await this.storeChoice(itemId, kind, tmdbId, caller.userId, ticket)
+    const said = tmdbId === null ? null : (row.sourceSays ?? (await this.saidNow(row)))
+    const stored = await this.storeChoice(itemId, kind, tmdbId, caller.userId, ticket, said)
     let applied = false
     if (stored !== null && answered) {
       try {
@@ -163,6 +165,7 @@ export class MatchService {
     tmdbId: number | null,
     userId: string,
     ticket: number,
+    said: SourceSays | null,
   ): Promise<{ readonly item: ItemRow; readonly episodes: readonly ItemRow[] } | null> {
     const { gate, store, scan } = this.deps
     return gate.exclusive(async () => {
@@ -175,7 +178,15 @@ export class MatchService {
       await scan.db.transact([
         tmdbId === null
           ? chosenRemoval(id)
-          : chosenWrite({ itemId: id, kind, tmdbId, chosenBy: userId, chosenAt: at }),
+          : chosenWrite({
+              itemId: id,
+              kind,
+              tmdbId,
+              chosenBy: userId,
+              chosenAt: at,
+              sourceSays: item.sourceSays ?? said,
+              goneAt: null,
+            }),
         { op: 'upsertMany', collection: ITEMS, conflict: ['id'], rows },
       ])
       gate.noteChoice(
@@ -194,7 +205,8 @@ export class MatchService {
     const row =
       userId === null
         ? (await this.deps.store.queryItems({ where: { id: itemId }, limit: 1 }))[0]
-        : await this.deps.store.itemRow(userId, itemId)
+        : ((await this.deps.store.itemRow(userId, itemId)) ??
+          (await this.pendingRow(userId, itemId)))
     if (row === undefined) throw new MatchError('unknown-item', `no item ${itemId}`)
     if (row.kind !== 'movie' && row.kind !== 'series') {
       const what =
@@ -202,6 +214,28 @@ export class MatchService {
       throw new MatchError('not-a-film-or-series', `${itemId} is ${what}`)
     }
     return { row, kind: row.kind }
+  }
+
+  /**
+   * A title whose chosen match is not read yet has no age, so a person with a limit does not see it.
+   * For the three match methods only, an administrator still does, to read or undo the choice.
+   * What was hidden from them by hand stays hidden.
+   */
+  private async pendingRow(userId: string, itemId: string): Promise<ItemRow | undefined> {
+    const [row] = await this.deps.store.queryItems({ where: { id: itemId }, limit: 1 })
+    if (row === undefined || (row.details ?? null) !== null) return undefined
+    const chosen = await loadChosen(this.deps.scan.db, (message) =>
+      this.deps.scan.logger.warn(`dropped an unreadable choice: ${message}`),
+    )
+    if (!chosen.has(itemId)) return undefined
+    const rule = await this.deps.store.ruleFor(userId)
+    const judged = { id: row.id, parentId: row.parentId, age: null }
+    return maySee({ ...rule, maxAge: null }, judged) ? row : undefined
+  }
+
+  private async saidNow(row: ItemRow): Promise<SourceSays | null> {
+    const episodes = await this.deps.store.queryAllItems({ where: { parentId: row.id } })
+    return sourceSaysNow(this.deps, row, episodes)
   }
 
   private async matchOf(row: ItemRow): Promise<MediaMatch> {

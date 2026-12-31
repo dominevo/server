@@ -5,6 +5,7 @@
 import { fetchArrMovies, fetchArrSeries } from './arr-client.js'
 import { loadChosen, chosenIds } from './chosen-store.js'
 import { withMatchOf } from './chosen-items.js'
+import { sourceSaysOf } from './chosen-source.js'
 import { type DbData, parseRows, queryAllIn } from './db.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
 import { FOLDER, folderItemsPinned } from './folder-items.js'
@@ -14,7 +15,7 @@ import type { MatchGate } from './match-gate.js'
 import { itemId } from './naming.js'
 import { type NewItem, newItem } from './new-item.js'
 import { loadPins, type PinnedIds } from './pins.js'
-import { ITEMS, ItemRowSchema, type ItemRow } from './rows.js'
+import { ITEMS, ItemRowSchema, type ItemRow, type SourceSays } from './rows.js'
 import { ARR_MOVIES, ARR_SERIES, movieItems, onlineProviders, seriesItems } from './scanner.js'
 import type { ScanDeps } from './scanner.js'
 import type { ResolvedSources } from './settings.js'
@@ -97,6 +98,25 @@ async function harvest(
   }
   const found = own(items)
   return found === null ? null : { items: found, folderPins: pins, manual }
+}
+
+/** What the item's own source names it now; `null` when the source cannot say. */
+export async function sourceSaysNow(
+  deps: RefreshDeps,
+  item: ItemRow,
+  episodes: readonly ItemRow[],
+): Promise<SourceSays | null> {
+  try {
+    const read = await harvest(deps, await deps.sources(), item, episodes)
+    const found = read?.items.find((entry) => entry.id === item.id)
+    return found === undefined ? null : sourceSaysOf(found)
+  } catch (error) {
+    deps.scan.logger.warn('source not asked: the next scan says what the choice was about', {
+      tags: { itemId: item.id },
+      meta: { error: error instanceof Error ? error.message : String(error) },
+    })
+    return null
+  }
 }
 
 /** `true` when the match asked for was read whole and stored. */

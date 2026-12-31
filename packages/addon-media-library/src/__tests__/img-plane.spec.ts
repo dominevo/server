@@ -7,6 +7,7 @@ import type { ImageSource } from '../image-source.js'
 import {
   type ImagePlaneDeps,
   coverUrl,
+  createImageLoader,
   createImagePlaneHandler,
   httpImageFetch,
   httpRemoteFetch,
@@ -288,6 +289,50 @@ describe('image plane', () => {
     expect(logger.lines.some((line) => line.message.includes('cached image is not an image'))).toBe(
       true,
     )
+  })
+
+  it('serves the new picture to a request made while the old address is still looked up', async () => {
+    let lookups = 0
+    let release: () => void = () => undefined
+    const held = new Promise<void>((done) => (release = done))
+    const address = await serve({
+      ...makeDeps(),
+      source: async () => {
+        lookups += 1
+        if (lookups > 1) return [{ kind: 'remote', url: REMOTE_OK }]
+        await held
+        return [{ kind: 'arr', path: '/MediaCover/1/poster.jpg', sourceId: 'arr-series' }]
+      },
+    })
+    const old = fetch(`${address}/arr-series%3As%3A1/poster`)
+    while (lookups === 0) await new Promise((done) => setTimeout(done, 5))
+    const fresh = fetch(`${address}/arr-series%3As%3A1/poster?v=2`)
+    await new Promise((done) => setTimeout(done, 50))
+    release()
+    await Promise.all([old, fresh])
+
+    expect(remoteFetched).toEqual([REMOTE_OK])
+  })
+
+  it('does not join the load of another source of the same picture', async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<void>((done) => (release = done))
+    const load = createImageLoader({
+      ...makeDeps(),
+      fetchRemote: async (url) => {
+        if (url === REMOTE_BAD) {
+          await held
+          return JPEG
+        }
+        return FRAME
+      },
+    })
+    const old = load('arr-series:s:1', 'poster', [{ kind: 'remote', url: REMOTE_BAD }])
+    const fresh = load('arr-series:s:1', 'poster', [{ kind: 'remote', url: REMOTE_OK }])
+    release()
+
+    expect((await fresh)?.bytes).toEqual(FRAME)
+    expect((await old)?.bytes).toEqual(JPEG)
   })
 })
 

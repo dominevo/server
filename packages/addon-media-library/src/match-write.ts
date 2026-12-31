@@ -1,21 +1,24 @@
 import { keepStoredMatch } from './chosen-items.js'
-import { type DbData, type LibraryDb, parseRows, queryAllIn } from './db.js'
-import type { MatchGate } from './match-gate.js'
-import { ITEMS, ItemRowSchema } from './rows.js'
+import { type ChoiceDeps, settleChoices } from './chosen-source.js'
+import { type DbData, parseRows, queryAllIn } from './db.js'
+import { ITEMS, ItemRowSchema, type SourceSays } from './rows.js'
 
 /**
  * Stores the scan's items. A row whose match changed after `mark`, or whose chosen title was not read,
  * keeps the match stored for it.
  */
 export async function writeItems(
-  db: LibraryDb,
-  gate: MatchGate,
+  choices: ChoiceDeps,
+  said: ReadonlyMap<string, SourceSays>,
   mark: number,
   missed: ReadonlySet<string>,
   writes: readonly DbData[],
 ): Promise<void> {
   if (writes.length === 0) return
+  const { db, gate } = choices
   await gate.exclusive(async () => {
+    // A choice made while this scan was reading is held against what the scan read.
+    await settleChoices(choices, said)
     const idOf = (write: DbData, key: 'id' | 'parentId'): string => String(write[key] ?? '')
     const changed = (write: DbData): boolean =>
       gate.writtenSince(idOf(write, 'id'), mark) || gate.writtenSince(idOf(write, 'parentId'), mark)

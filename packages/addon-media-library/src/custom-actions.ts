@@ -98,6 +98,8 @@ export const mediaLibraryActions = defineCustomActions({
       path: z.string(),
       pinned: z.boolean(),
       reason: PinRefusalReasonSchema.nullable(),
+      /** How many titles chosen by hand this pin replaced. */
+      replaced: z.number().int(),
     }),
     { kind: 'mutation', auth: 'admin' },
   ),

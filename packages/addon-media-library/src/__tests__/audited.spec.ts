@@ -3,6 +3,7 @@ import { type AuditEvent, type AuditWriter } from '../audit-ledger.js'
 import { FollowService } from '../follow-service.js'
 import { idleCollections } from './collection-world.js'
 import { LibraryStore } from '../library-store.js'
+import { MatchGate } from '../match-gate.js'
 import { createPinActions } from '../pin-actions.js'
 import { audited, createMediaLibraryProvider } from '../provider.js'
 import { ScanController } from '../scan-controller.js'
@@ -129,14 +130,19 @@ describe('the audit rows of the wrapped actions, over the real store', () => {
 
   it('pin and clear: ok rows with the subject, and a pin that was REFUSED is skipped with the refusal', async () => {
     const audit = recordingAudit()
-    const actions = createPinActions(real.db, audit)
+    const actions = createPinActions({
+      db: real.db,
+      audit,
+      gate: new MatchGate(),
+      logger: recordingLogger(),
+    })
     const pinned = await actions.setPinnedMatch({
       path: '/mnt/tv/Alpha',
       kind: 'series',
       tvdbId: 1,
       tmdbId: null,
     })
-    expect(pinned).toEqual({ path: '/mnt/tv/Alpha', pinned: true, reason: null })
+    expect(pinned).toEqual({ path: '/mnt/tv/Alpha', pinned: true, reason: null, replaced: 0 })
     const refused = await actions.setPinnedMatch({
       path: '/mnt/movies/Gamma (2019)',
       kind: 'movie',
@@ -147,6 +153,7 @@ describe('the audit rows of the wrapped actions, over the real store', () => {
       path: '/mnt/movies/Gamma (2019)',
       pinned: false,
       reason: 'movie-pin-needs-file',
+      replaced: 0,
     })
     expect(await actions.clearPinnedMatch({ path: '/mnt/tv/Alpha' })).toEqual({
       path: '/mnt/tv/Alpha',

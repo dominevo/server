@@ -64,11 +64,63 @@ describe('correcting a film or a series matched to the wrong title', () => {
 
   it('keeps the choice through a rescan and a restart', async () => {
     await set(FILM, RIGHT_FILM)
+    world.restart()
     await world.scan()
 
     expect(await row(FILM)).toMatchObject({ tmdbId: RIGHT_FILM, title: 'Quiet Orchard' })
     expect(await world.service().getMatch(FILM, 'admin')).toMatchObject({ source: 'chosen' })
     expect(world.secondAsked.map((ids) => ids.imdbId)).not.toContain('tt77')
+  })
+
+  it('completes a change that was pending when the hub restarted', async () => {
+    world.tmdb.down = true
+    expect((await set(FILM, RIGHT_FILM)).status).toBe('pending')
+
+    world.restart()
+    world.tmdb.down = false
+    await world.scan()
+
+    expect(await row(FILM)).toMatchObject({ tmdbId: RIGHT_FILM, title: 'Quiet Orchard' })
+    expect(await world.service().getMatch(FILM, 'admin')).toMatchObject({ source: 'chosen' })
+  })
+
+  it('drops a choice whose check of the title answers after a later choice was stored', async () => {
+    const check = world.tmdb.hold(RIGHT_FILM)
+    const slow = set(FILM, RIGHT_FILM)
+    await check.asked
+
+    await set(FILM, OTHER_FILM)
+    check.release()
+    const answer = await slow
+
+    expect(answer.match).toMatchObject({ tmdbId: OTHER_FILM })
+    expect(await row(FILM)).toMatchObject({ tmdbId: OTHER_FILM, title: 'Paper Lantern' })
+    expect(world.audit.events.at(-1)).toMatchObject({ outcome: 'skipped', reason: 'superseded' })
+  })
+
+  it('lets an administrator with an age limit read and undo a choice that is still pending', async () => {
+    await world.store.ageLimits.set('admin', { maxAge: 12, showUnrated: false })
+    world.tmdb.down = true
+    await set(FILM, RIGHT_FILM)
+
+    // Everywhere else the rule of the person holds: its age is not known.
+    expect(await world.store.getItem('admin', FILM)).toBeNull()
+    expect(await world.service().getMatch(FILM, 'admin')).toMatchObject({ source: 'chosen' })
+    expect(await world.service().candidates({ itemId: FILM }, 'admin')).toEqual([])
+    await set(FILM, null)
+    expect(await row(FILM)).toMatchObject({ tmdbId: WRONG_FILM })
+  })
+
+  it('keeps the person rule once the chosen title is read, and for what was hidden by hand', async () => {
+    await world.store.ageLimits.set('admin', { maxAge: 12, showUnrated: false })
+    await set(FILM, RIGHT_FILM)
+    await expect(world.service().getMatch(FILM, 'admin')).rejects.toThrow(/^unknown-item:/)
+    await expect(set(FILM, null)).rejects.toThrow(/^unknown-item:/)
+
+    world.tmdb.down = true
+    await set(SERIES, RIGHT_SERIES).catch(() => undefined)
+    await world.store.addBlocks([{ userId: 'admin', itemId: SERIES, blockedAt: 1 }])
+    await expect(world.service().getMatch(SERIES, 'admin')).rejects.toThrow(/^unknown-item:/)
   })
 
   it('re-reads a series and its episodes, and leaves progress where it was', async () => {
