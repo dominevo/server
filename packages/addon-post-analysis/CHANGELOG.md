@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A tracked frame says when its picture was decoded and which node analysed it, so a live view can place it on the picture it belongs to.
+
 ## [0.1.131] - 2026-12-31
 
 ### Changed
 
 - An unreachable device notifies each person once: the device fault or the device-offline notice, not both; history shows the one left out.
 - A notification about a sensor or lock linked to no camera no longer offers a live view of the sensor itself
-- A tracked frame says when its picture was decoded and which node analysed it, so a live view can place it on the picture it belongs to.
 
 ## [0.1.130] - 2026-12-31
 

@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Subtitle renditions in the media stream contract; the WebVTT converter is shared
+- The tracked-frame event has two optional fields: when its picture was decoded and which node analysed it.
+
 ## [0.1.202] - 2026-12-31
 
 ### Changed
 
 - A device fault can declare that it only says the device is not reachable; a notification can name no-camera as the reason it has no live view
-- Subtitle renditions in the media stream contract; the WebVTT converter is shared
-- The tracked-frame event has two optional fields: when its picture was decoded and which node analysed it.
 
 ## [0.1.201] - 2026-12-31
 

@@ -57,6 +57,14 @@ and sends a clear to the driver as `''` while the door removes the stored
 value. A device secret still inline keeps the driver's plaintext, and its eye
 only toggles visibility.
 
+**Amended 2026-12-31 (the app):** the app's settings forms follow the same
+rule. An administrator sees that a secret is stored and may reveal it with the
+eye, through the same audited call (`keychain-admin.reveal`). The app keeps the
+revealed value only in the open field: it is never cached, stored or logged, and
+it is masked again when the page closes or the app goes to the background. The
+eye is offered only to a signed-in administrator, and the hub decides that on
+every call.
+
 This amends D780: its goal ("the mask never reaches the save") holds more
 strongly, because the plaintext never reaches the browser either. D780's two
 specs now assert that the view round-trips and the value never does.

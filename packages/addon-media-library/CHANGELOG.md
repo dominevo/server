@@ -7,14 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Media app: a film or episode the phone cannot open because of its file format or sound now plays anyway, converted by the home server while you watch (needs the media converter addon).
+- A film played as the hub's stream now has its subtitles (in the file and beside it), chosen as for direct play
+
 ## [0.1.69] - 2026-12-31
 
 ### Changed
 
 - Media app: marking an episode watched no longer reloads the series page; the page has one menu beside its buttons; holding an episode (or its menu button) opens a sheet with its whole description and file details. The two season buttons under the season are gone (the menu has them), Play moves on to the next season when one is finished, and an open list filtered or sorted by watched follows the mark.
 - Media: the series and film information sheet is now the same as the episode detail, and detail and cast sheets are only as tall as their content, clear of the status bar
-- Media app: a film or episode the phone cannot open because of its file format or sound now plays anyway, converted by the home server while you watch (needs the media converter addon).
-- A film played as the hub's stream now has its subtitles (in the file and beside it), chosen as for direct play
 
 ## [0.1.68] - 2026-12-31
 
