@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { alarmHome, alarmOff, dimmerOn } from '../../__fixtures__/controls'
 import { lockLocked, lockUnknown } from '../../__fixtures__/tiles'
-import { askingFirst } from '../asks-first'
+import { askingFirst } from '../../model/asks-first'
 import type { TileAsk } from '../use-tile-commands'
 
 const ask = (over: Partial<TileAsk> = {}): TileAsk => ({

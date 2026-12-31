@@ -24,7 +24,7 @@ import { type PageTiles, PageTilesContext, type TileRead } from '../../data/page
 import { cardScaleOf } from '../../model/card-scales'
 import type { GridSize } from '../../model/layout'
 import { ownSubjectOf, scaleOf } from '../../model/style-sizes'
-import { widgetSubjectOf } from '../../widgets/style/style-subject'
+import { widgetSubjectOf } from '../../model/style-subject'
 import type { ScaleOfTile } from '../../widgets/style/use-widget-scale'
 import { AddDeviceDialog } from '../AddDeviceDialog'
 import { previewGeometry } from '../StylePreview'

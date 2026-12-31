@@ -15,7 +15,7 @@ import {
   type StyleSubject,
   stylesOf,
 } from '../model/style-sizes'
-import { chosenSubjectOf, widgetInStyle } from '../widgets/style/style-subject'
+import { chosenSubjectOf, widgetInStyle } from '../model/style-subject'
 import type { ScaleOfTile } from '../widgets/style/use-widget-scale'
 import type { StyleChoice } from './StyleField'
 

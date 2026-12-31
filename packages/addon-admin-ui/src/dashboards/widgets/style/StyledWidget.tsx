@@ -14,6 +14,7 @@ import {
   ownSubjectOf,
   type StyleSubject,
 } from '../../model/style-sizes'
+import { drawnSubjectOf, widgetSubjectOf } from '../../model/style-subject'
 import { mainAction, unitsOf } from '../../model/tile-controls'
 import { CameraWidget } from '../CameraWidget'
 import { WholeCard } from '../DeviceCardWidget'
@@ -44,7 +45,6 @@ import { RoomForm } from './RoomForm'
 import { RoomLightsForm } from './RoomLightsForm'
 import { SimpleTile } from './SimpleTile'
 import { simpleTextsOf } from './simple-texts'
-import { drawnSubjectOf, widgetSubjectOf } from './style-subject'
 import { WeatherForm } from './WeatherForm'
 import { WholeButton } from './WholeButton'
 

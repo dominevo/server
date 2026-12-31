@@ -19,7 +19,7 @@ import { sendNow } from '../admin/send-now'
 import { callFailureOf } from '../data/call-failure'
 import { hubCodeOf } from '../data/read-errors'
 import { useDeviceStatus } from '../data/use-device-status'
-import { MODES, type Mode, modesOf, OFF } from '../widgets/large/alarm-modes'
+import { MODES, type Mode, modesOf, OFF } from '../model/alarm-modes'
 import type { CommandEffects } from '../widgets/use-tile-commands'
 import { callProblem } from './call-problem'
 

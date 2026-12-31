@@ -7,6 +7,7 @@ import { useAuth } from '../../../contexts/auth-context'
 import type { PageTiles, TileRead } from '../../data/page-tiles'
 import { NOT_READY_RETRY } from '../../data/read-errors'
 import { deviceStatusKey } from '../../data/use-device-status'
+import { modesOf } from '../../model/alarm-modes'
 import { cardScaleOf } from '../../model/card-scales'
 import { drawnDevice } from '../../model/containers'
 import type { StyleScale } from '../../model/size-scale'
@@ -17,8 +18,7 @@ import {
   scaleOf,
   sizesOfStyle,
 } from '../../model/style-sizes'
-import { modesOf } from '../large/alarm-modes'
-import { styleSubjectOf } from './style-subject'
+import { styleSubjectOf } from '../../model/style-subject'
 
 const ALARM_CAP = 'alarm-panel'
 

@@ -15,6 +15,7 @@ const PACKAGES = new Set([
   '@dominevo/types/client',
   '@tanstack/react-query',
   'react',
+  'zod',
 ])
 
 const withoutComments = (source: string): string =>

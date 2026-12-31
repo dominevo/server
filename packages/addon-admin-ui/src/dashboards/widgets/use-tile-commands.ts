@@ -1,19 +1,21 @@
 /** Runs what a person pressed on a tile, through the hub and with the authority the tile names. */
 import { isCommandOutcomeUnknownError, isHubNotConnectedError } from '@dominevo/sdk'
-import {
-  type DeviceTile,
-  type TileConfirm,
-  type TileRunRefusal,
-  type TileRunResult,
-} from '@dominevo/types'
+import type { DeviceTile, TileRunResult } from '@dominevo/types'
 import { heroLang, useConfirm, useTrpcClient } from '@dominevo/ui-library'
 import type { TFunction } from 'i18next'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { sendNow } from '../admin/send-now'
 import { usePageTilesContext } from '../data/page-tiles'
+import { askingFirst, isGuarded } from '../model/asks-first'
 import type { TileAsk } from '../model/tile-ask'
-import { askingFirst, isGuarded } from './asks-first'
+import {
+  CONFIRM_KEY,
+  commandInput,
+  REFUSAL_KEY,
+  STEP_WAIT_MS,
+  steppedTo,
+} from '../model/tile-command'
 import { WidgetTapsContext } from './Tap'
 
 const PROBLEM_SHOWN_MS = 6_000
@@ -32,53 +34,18 @@ export interface TileCommands {
   readonly openDevice: () => void
 }
 
-const REFUSALS: Readonly<Record<TileRunRefusal, string>> = {
-  'not-linked': 'dashboards.tile.refused.noAccess',
-  'no-access': 'dashboards.tile.refused.noAccess',
-  'phone-locked': 'dashboards.tile.refused.phoneLocked',
-  stale: 'dashboards.tile.refused.stale',
-  'invalid-value': 'dashboards.tile.refused.invalidValue',
-  unavailable: 'dashboards.tile.refused.unavailable',
-  'outside-schedule': 'dashboards.tile.refused.outsideSchedule',
-  'changed-meanwhile': 'dashboards.tile.refused.changedMeanwhile',
-  'open-devices': 'dashboards.tile.refused.openDevices',
-}
-
-const CONFIRMS: Readonly<Record<TileConfirm | 'action', string>> = {
-  action: 'dashboards.tile.confirm.action',
-  unlock: 'dashboards.tile.confirm.unlock',
-  disarm: 'dashboards.tile.confirm.disarm',
-  'garage-open': 'dashboards.tile.confirm.garageOpen',
-  'garage-close': 'dashboards.tile.confirm.garageClose',
-  siren: 'dashboards.tile.confirm.siren',
-}
-
 /** Sends one command to one tile. */
 export function useSendTo(): (tile: DeviceTile, ask: TileAsk) => Promise<TileRunResult> {
   const client = useTrpcClient()
   const locale = heroLang(useTranslation().i18n.language)
   return useCallback(
-    (tile, { command, value }) => {
-      const { choiceFrom, ref, authority } = tile
-      const common = { locale, ...(choiceFrom !== undefined && { choiceFrom }) }
-      if (command.via === 'run') {
-        const input = {
-          ...common,
-          deviceId: authority,
-          ref,
-          action: command.action,
-          ...(value !== undefined && { value }),
-        }
-        return sendNow((signal) => client.deviceTiles.run.mutate(input, { signal }))
-      }
-      const given = value ?? command.operand
-      const input = {
-        ...common,
-        deviceId: ref.kind === 'device' ? ref.deviceId : authority,
-        controlId: command.control,
-        ...(given !== undefined && { value: given }),
-      }
-      return sendNow((signal) => client.deviceTiles.runControl.mutate(input, { signal }))
+    (tile, ask) => {
+      const sent = commandInput(tile, ask, locale)
+      return sendNow((signal) =>
+        sent.method === 'run'
+          ? client.deviceTiles.run.mutate(sent.input, { signal })
+          : client.deviceTiles.runControl.mutate(sent.input, { signal }),
+      )
     },
     [client, locale],
   )
@@ -102,7 +69,7 @@ export function useProblem(): Problem {
 
 /** `null` when it ran, else what to tell the person. */
 export function refusalText(result: TileRunResult, t: TFunction): string | null {
-  return result.status === 'ok' ? null : t(REFUSALS[result.reason])
+  return result.status === 'ok' ? null : t(`dashboards.tile.${REFUSAL_KEY[result.reason]}`)
 }
 
 /** What to tell the person of a command nobody answered as asked. */
@@ -190,7 +157,10 @@ export function useCommands(tile: DeviceTile, effects: CommandEffects): TileComm
         return refused === null
       }
       return confirm({
-        title: t(CONFIRMS[asked.confirm], { name: tile.name, action: asked.label }),
+        title: t(`dashboards.tile.${CONFIRM_KEY[asked.confirm]}`, {
+          name: tile.name,
+          action: asked.label,
+        }),
         message: t('dashboards.tile.confirm.now', { state: tile.stateText.text }),
         confirmLabel: asked.label,
         // The press that opened it is often the first of two.
@@ -214,8 +184,6 @@ export interface SteppedValue {
   readonly value: number | null
   readonly step: (by: number) => void
 }
-
-const STEP_WAIT_MS = 400
 
 export function useSteppedValue(
   reported: number | null,
@@ -248,7 +216,7 @@ export function useSteppedValue(
     (by: number) => {
       const from = waiting.current ?? value
       if (from === null) return
-      const next = Math.min(max, Math.max(min, Math.round((from + by) * 100) / 100))
+      const next = steppedTo(from, by, min, max)
       waiting.current = next
       setAsked(next)
       if (timer.current !== null) clearTimeout(timer.current)
