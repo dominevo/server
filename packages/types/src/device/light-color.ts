@@ -3,6 +3,7 @@
  * hero's page parts. The colours are DATA sent to the device, never theme colours.
  */
 import type { ColorStatus } from '../capabilities/color.cap.js'
+import type { TileText } from './tile/tile-schema.js'
 
 export interface LightRgb {
   readonly r: number
@@ -28,6 +29,43 @@ export const LIGHT_PALETTE: readonly LightRgb[] = [
 
 const clampByte = (n: number): number => Math.max(0, Math.min(255, Math.round(n)))
 
+/** The whites and the hues offered as one-press actions of a detail, by the id of the action. */
+export const LIGHT_WHITE_PRESET_MIRED = {
+  'color.warm': 370,
+  'color.neutral': 250,
+  'color.cool': 154,
+} as const
+
+export const LIGHT_HUE_PRESET_DEGREES = {
+  'color.red': 0,
+  'color.amber': 40,
+  'color.green': 120,
+  'color.cyan': 180,
+  'color.blue': 240,
+  'color.purple': 280,
+} as const
+
+const WHITE_OF: ReadonlyMap<string, number> = new Map(Object.entries(LIGHT_WHITE_PRESET_MIRED))
+const HUE_OF: ReadonlyMap<string, number> = new Map(Object.entries(LIGHT_HUE_PRESET_DEGREES))
+
+/** The colour a preset action is drawn with; `null` for an action that is not a preset. */
+export function lightPresetRgb(id: string): LightRgb | null {
+  const mired = WHITE_OF.get(id)
+  if (mired !== undefined) return kelvinRgb(miredToKelvin(mired))
+  const hue = HUE_OF.get(id)
+  return hue === undefined ? null : hsvRgb(hue, 100, 100)
+}
+
+/** The preset the colour row of a detail says the light is in; `null` when it is in none. */
+export function lightPresetShown(said: TileText, id: string): boolean {
+  const hue = HUE_OF.get(id)
+  if (hue !== undefined) {
+    return said.key.endsWith('actuators.color.hsv') && Number(said.params['h']) === hue
+  }
+  const mired = WHITE_OF.get(id)
+  return mired !== undefined && said.text === `${miredToKelvin(mired)} K`
+}
+
 /** A white temperature drawn as a colour, warm to cold. */
 export function kelvinRgb(kelvin: number): LightRgb {
   const f = Math.max(
@@ -43,7 +81,11 @@ export function hsvRgb(h: number, s: number, v: number): LightRgb {
   const val = v / 100
   const k = (n: number): number => (n + h / 60) % 6
   const f = (n: number): number => val - val * sat * Math.max(0, Math.min(k(n), 4 - k(n), 1))
-  return { r: clampByte(f(5) * 255), g: clampByte(f(3) * 255), b: clampByte(f(1) * 255) }
+  return {
+    r: clampByte(f(5) * 255),
+    g: clampByte(f(3) * 255),
+    b: clampByte(f(1) * 255),
+  }
 }
 
 /** Mireds (the cap's unit) to kelvin, and back. */

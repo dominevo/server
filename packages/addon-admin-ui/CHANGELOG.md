@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Phone dashboards: a command and what came of it survive a change of page, failures stay pinned on screen, a double tap cannot confirm a lock, and values from before the app was away are shown as old
 - Dashboards on the phone: a long press on a tile opens a sheet with the device's controls (brightness, choices, switches, buttons).
 - Dashboards on the phone: a long press also opens the sheet from a blind, a lamp of a room, an alarm and a camera; the sheet asks its questions inside itself
+- The phone's device sheet writes numbers as your language does, draws a lamp's colours as dots and has a visible handle.
 
 ## [0.1.222] - 2026-12-30
 

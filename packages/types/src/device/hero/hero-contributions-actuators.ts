@@ -11,6 +11,7 @@ import { HumidifierStatusSchema } from '../../capabilities/humidifier.cap.js'
 import { ValveStatusSchema } from '../../capabilities/valve.cap.js'
 import { coverAsksBeforeMoving } from '../cover-asks.js'
 import { DeviceFeature } from '../device-type.js'
+import { LIGHT_HUE_PRESET_DEGREES, LIGHT_WHITE_PRESET_MIRED } from '../light-color.js'
 import {
   action,
   asAction,
@@ -91,29 +92,53 @@ const WHITE_PRESETS = [
     id: 'color.warm',
     label: heroPhrase('actuators.color.warm', 'Warm white'),
     icon: 'sun',
-    mired: 370,
+    mired: LIGHT_WHITE_PRESET_MIRED['color.warm'],
   },
   {
     id: 'color.neutral',
     label: heroPhrase('actuators.color.neutral', 'Neutral white'),
     icon: 'lightbulb',
-    mired: 250,
+    mired: LIGHT_WHITE_PRESET_MIRED['color.neutral'],
   },
   {
     id: 'color.cool',
     label: heroPhrase('actuators.color.cool', 'Cool white'),
     icon: 'snowflake',
-    mired: 154,
+    mired: LIGHT_WHITE_PRESET_MIRED['color.cool'],
   },
 ] as const
 
 const HUE_PRESETS = [
-  { id: 'color.red', label: heroPhrase('actuators.color.red', 'Red'), hue: 0 },
-  { id: 'color.amber', label: heroPhrase('actuators.color.amber', 'Amber'), hue: 40 },
-  { id: 'color.green', label: heroPhrase('actuators.color.green', 'Green'), hue: 120 },
-  { id: 'color.cyan', label: heroPhrase('actuators.color.cyan', 'Cyan'), hue: 180 },
-  { id: 'color.blue', label: heroPhrase('actuators.color.blue', 'Blue'), hue: 240 },
-  { id: 'color.purple', label: heroPhrase('actuators.color.purple', 'Purple'), hue: 280 },
+  {
+    id: 'color.red',
+    label: heroPhrase('actuators.color.red', 'Red'),
+    hue: LIGHT_HUE_PRESET_DEGREES['color.red'],
+  },
+  {
+    id: 'color.amber',
+    label: heroPhrase('actuators.color.amber', 'Amber'),
+    hue: LIGHT_HUE_PRESET_DEGREES['color.amber'],
+  },
+  {
+    id: 'color.green',
+    label: heroPhrase('actuators.color.green', 'Green'),
+    hue: LIGHT_HUE_PRESET_DEGREES['color.green'],
+  },
+  {
+    id: 'color.cyan',
+    label: heroPhrase('actuators.color.cyan', 'Cyan'),
+    hue: LIGHT_HUE_PRESET_DEGREES['color.cyan'],
+  },
+  {
+    id: 'color.blue',
+    label: heroPhrase('actuators.color.blue', 'Blue'),
+    hue: LIGHT_HUE_PRESET_DEGREES['color.blue'],
+  },
+  {
+    id: 'color.purple',
+    label: heroPhrase('actuators.color.purple', 'Purple'),
+    hue: LIGHT_HUE_PRESET_DEGREES['color.purple'],
+  },
 ] as const
 
 function colorControls(
@@ -162,7 +187,9 @@ const colorContribution = contribution('color', ColorStatusSchema, (slice, ctx) 
       const c = `RGB ${slice.rgb.r}, ${slice.rgb.g}, ${slice.rgb.b}`
       words = heroValue(c)
     } else if (slice.mode === 'hsv' && slice.hsv !== undefined) {
-      words = heroPhrase('actuators.color.hsv', 'Hue {h}°', { h: String(Math.round(slice.hsv.h)) })
+      words = heroPhrase('actuators.color.hsv', 'Hue {h}°', {
+        h: String(Math.round(slice.hsv.h)),
+      })
     }
   }
   return {

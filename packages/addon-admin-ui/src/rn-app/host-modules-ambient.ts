@@ -45,6 +45,7 @@ declare module 'react-native' {
     readonly borderTopLeftRadius?: number
     readonly borderTopRightRadius?: number
     readonly borderBottomWidth?: number
+    readonly borderWidth?: number
     readonly borderColor?: string
     readonly pointerEvents?: 'none' | 'auto' | 'box-none' | 'box-only'
     readonly aspectRatio?: number

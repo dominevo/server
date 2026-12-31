@@ -2,6 +2,8 @@
 import { Icon, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useDashboardHost } from '../../dashboards/data/host'
+import { localNumbers } from '../../dashboards/model/tenths'
 import { CONFIRM_KEY } from '../../dashboards/model/tile-command'
 import { Button } from '../kit-parts'
 import { IconCircle } from '../tiles/IconCircle'
@@ -122,6 +124,7 @@ export function useQuestionTitle(commander: Commander): string {
 export function QuestionBody({ commander }: SurfaceProps): ReactElement | null {
   const { colors, spacing, typography } = useKitTheme()
   const text = useWords()
+  const { language } = useDashboardHost()
   const { question, dismiss, confirm } = commander
   if (!question) return null
   return (
@@ -133,7 +136,9 @@ export function QuestionBody({ commander }: SurfaceProps): ReactElement | null {
           paddingVertical: spacing.lg,
         }}
       >
-        {text('dashboardsApp.command.confirm.now', { state: question.state })}
+        {text('dashboardsApp.command.confirm.now', {
+          state: localNumbers(question.state, language),
+        })}
       </Text>
       <View style={{ gap: spacing.md }}>
         <Button label={question.ask.label} kind="danger" size="lg" onPress={confirm} />

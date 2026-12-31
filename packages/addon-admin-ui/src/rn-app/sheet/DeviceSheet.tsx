@@ -10,6 +10,7 @@ import { useDashboardHost } from '../../dashboards/data/host'
 import { drawnDevice } from '../../dashboards/model/containers'
 import { askOfAction } from '../../dashboards/model/detail-asks'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
+import { localNumbers } from '../../dashboards/model/tenths'
 import { mainAction } from '../../dashboards/model/tile-controls'
 import { CommandNotes, QuestionBody, useQuestionTitle } from '../commands/CommandSurface'
 import { onlyLooked } from '../commands/offered'
@@ -88,10 +89,13 @@ function Body({ detail, context }: BodyProps): ReactElement {
       controls.some((one) => one.id === offered?.id) &&
       controls.filter((one) => one.kind === 'action').length > 1,
   )
+  const written = (one: string): string => localNumbers(one, context.language)
   const readings = [
     ...detail.facts.map((one) => one.text.text),
     ...detail.badges.map((one) => one.label.text),
-  ].filter((one) => one !== context.tile.value?.text)
+  ]
+    .filter((one) => one !== context.tile.value?.text)
+    .map(written)
   const tall =
     context.tile.kind === 'light'
       ? detail.rows.flatMap((row) => row.controls).find((one) => one.kind === 'slider')?.id
@@ -110,12 +114,12 @@ function Body({ detail, context }: BodyProps): ReactElement {
       {readings.length === 0 ? null : <Text style={quiet}>{readings.join(' · ')}</Text>}
       {detail.rows.map((row) => {
         const said = [row.label?.text, row.status?.text, ...row.pills.map((one) => one.text.text)]
-        const heading = said.filter(Boolean).join(' · ')
+        const heading = written(said.filter(Boolean).join(' · '))
         const controls = looked ? [] : row.controls.filter((one) => inSet || one.id !== offered?.id)
         return (
           <View key={row.id} style={{ gap: spacing.sm }}>
             {heading === '' ? null : <Text style={quiet}>{heading}</Text>}
-            <SheetRow controls={controls} tall={tall} context={context} />
+            <SheetRow controls={controls} tall={tall} status={row.status} context={context} />
           </View>
         )
       })}
@@ -176,9 +180,9 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
     waiting: waiting === 'running',
     ask: (ask) => commander.ask(deviceId, ask),
   }
-  const state = [tile.stateText.text, tile.value?.text ?? ''].filter(
-    (one) => one !== '' && one !== '—',
-  )
+  const state = [tile.stateText.text, tile.value?.text ?? '']
+    .filter((one) => one !== '' && one !== '—')
+    .map((one) => localNumbers(one, language))
   const said = { color: colors.foregroundMuted, fontSize: typography.size.md }
   const old = !connected || stale
   // Asked inside this sheet: a second modal over a modal is one iOS can refuse or leave unseen.
@@ -208,7 +212,7 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
           alignSelf: 'center',
           marginBottom: spacing.md,
           borderRadius: radius.pill,
-          backgroundColor: colors.border,
+          backgroundColor: colors.foregroundDisabled,
         }}
       />
       <SheetHeader
@@ -236,7 +240,7 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
               ...said,
               color: colors.foreground,
               fontWeight: typography.weight.bold,
-              paddingTop: spacing.md,
+              paddingTop: spacing.lg,
             }}
           >
             {title}

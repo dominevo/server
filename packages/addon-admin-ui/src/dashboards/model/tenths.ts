@@ -25,3 +25,11 @@ export function rewritten(text: string, language: string): string {
   if (number === undefined || unit === undefined) return text
   return withUnit(Number(number.replace(',', '.')), unit, language)
 }
+
+/** A decimal number with a unit after it: "20.5 °C" inside a sentence. A version has none. */
+const DECIMAL_WITH_UNIT =
+  /(?<![\d.,])-?\d+\.\d+(?=\s?(?:°|%|(?:[kKM]?Wh?|V|A|hPa|mbar|bar|lx|ppm|dB|L|m³|km\/h|m\/s|mm|K)(?!\p{L})))/gu
+
+/** A sentence of the hub with its measures written as `tenths` writes them. */
+export const localNumbers = (text: string, language: string): string =>
+  text.replace(DECIMAL_WITH_UNIT, (number) => tenths(Number(number), language))
