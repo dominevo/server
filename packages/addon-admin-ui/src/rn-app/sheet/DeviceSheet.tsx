@@ -12,6 +12,7 @@ import { askOfAction } from '../../dashboards/model/detail-asks'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { localNumbers } from '../../dashboards/model/tenths'
 import { mainAction } from '../../dashboards/model/tile-controls'
+import { AlarmSheet } from '../alarm/AlarmSheet'
 import { CommandNotes, QuestionBody, useQuestionTitle } from '../commands/CommandSurface'
 import { onlyLooked } from '../commands/offered'
 import type { Commander } from '../commands/use-commander'
@@ -187,6 +188,8 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
   const old = !connected || stale
   // Asked inside this sheet: a second modal over a modal is one iOS can refuse or leave unseen.
   const asking = commander.question?.deviceId === deviceId
+  // An alarm is its modes and its code pad, not the controls of its detail.
+  const alarm = tile.kind === 'alarm'
   const title = useQuestionTitle(commander)
   const back = asking ? commander.dismiss : onClose
   return (
@@ -218,7 +221,7 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
       <SheetHeader
         title={tile.name}
         actions={
-          read.detail && !asking ? (
+          read.detail && !asking && !alarm ? (
             <PowerButton detail={read.detail} context={context} />
           ) : undefined
         }
@@ -260,7 +263,15 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
                 />
               </View>
             ) : null}
-            {read.detail ? (
+            {alarm ? (
+              <AlarmSheet
+                deviceId={deviceId}
+                tile={tile}
+                connected={connected}
+                disabled={!connected || stale || gone}
+                commander={commander}
+              />
+            ) : read.detail ? (
               <Body detail={read.detail} context={context} />
             ) : (
               <>

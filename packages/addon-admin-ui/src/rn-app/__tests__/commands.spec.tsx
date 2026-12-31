@@ -170,14 +170,13 @@ describe('a lock, a garage, an alarm', () => {
     expect(sent()).toEqual([])
   })
 
-  it('leaves an alarm that wants a code to the web page', async () => {
+  it('opens the sheet of an alarm that wants a code, and sends nothing', async () => {
     servePage([alarmWithCode(1)])
     open()
 
     await press('Alarm')
 
-    await said('Opens on the web page')
-    expect(dialog()).toBeNull()
+    await screen.findByRole('dialog', { name: 'Alarm' })
     expect(sent()).toEqual([])
   })
 

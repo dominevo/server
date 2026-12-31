@@ -99,5 +99,21 @@
   "dashboardsApp.sheet.unavailable": "Not available.",
   "dashboardsApp.sheet.old": "These values are old: nothing is sent.",
   "dashboardsApp.sheet.on": "on",
-  "dashboardsApp.sheet.off": "off"
+  "dashboardsApp.sheet.off": "off",
+  "dashboardsApp.command.refused.unreachable": "The alarm cannot be reached: nothing was done",
+  "dashboardsApp.command.refused.alarmCode": "Refused: check the code",
+  "dashboardsApp.command.outcomeUnknownCode": "We do not know if it worked: look at the state, then check the code",
+  "dashboardsApp.alarm.mode.disarmed": "Off",
+  "dashboardsApp.alarm.mode.home": "Home",
+  "dashboardsApp.alarm.mode.night": "Night",
+  "dashboardsApp.alarm.mode.away": "Away",
+  "dashboardsApp.alarm.mode.vacation": "Vacation",
+  "dashboardsApp.alarm.mode.custom_bypass": "Custom",
+  "dashboardsApp.alarm.arm": "Arm · {{mode}}",
+  "dashboardsApp.alarm.disarm": "Disarm",
+  "dashboardsApp.alarm.codeToArm": "Code to arm: {{mode}}",
+  "dashboardsApp.alarm.codeToDisarm": "Code to disarm",
+  "dashboardsApp.alarm.code": "Code",
+  "dashboardsApp.alarm.erase": "Delete",
+  "dashboardsApp.alarm.sending": "Sending…"
 }

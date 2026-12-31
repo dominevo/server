@@ -99,5 +99,21 @@
   "dashboardsApp.sheet.unavailable": "Non disponibile.",
   "dashboardsApp.sheet.old": "Questi valori sono vecchi: non viene inviato nulla.",
   "dashboardsApp.sheet.on": "acceso",
-  "dashboardsApp.sheet.off": "spento"
+  "dashboardsApp.sheet.off": "spento",
+  "dashboardsApp.command.refused.unreachable": "L'allarme non è raggiungibile: non è stato fatto nulla",
+  "dashboardsApp.command.refused.alarmCode": "Rifiutato: controlla il codice",
+  "dashboardsApp.command.outcomeUnknownCode": "Non sappiamo se è riuscito: guarda lo stato, poi controlla il codice",
+  "dashboardsApp.alarm.mode.disarmed": "Spento",
+  "dashboardsApp.alarm.mode.home": "In casa",
+  "dashboardsApp.alarm.mode.night": "Notte",
+  "dashboardsApp.alarm.mode.away": "Fuori casa",
+  "dashboardsApp.alarm.mode.vacation": "Vacanza",
+  "dashboardsApp.alarm.mode.custom_bypass": "Personalizzato",
+  "dashboardsApp.alarm.arm": "Inserisci · {{mode}}",
+  "dashboardsApp.alarm.disarm": "Disinserisci",
+  "dashboardsApp.alarm.codeToArm": "Codice per inserire: {{mode}}",
+  "dashboardsApp.alarm.codeToDisarm": "Codice per disinserire",
+  "dashboardsApp.alarm.code": "Codice",
+  "dashboardsApp.alarm.erase": "Cancella",
+  "dashboardsApp.alarm.sending": "Invio in corso…"
 }

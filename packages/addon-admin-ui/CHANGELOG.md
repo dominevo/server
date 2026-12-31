@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards on the phone: a long press on a tile opens a sheet with the device's controls (brightness, choices, switches, buttons).
 - Dashboards on the phone: a long press also opens the sheet from a blind, a lamp of a room, an alarm and a camera; the sheet asks its questions inside itself
 - The phone's device sheet writes numbers as your language does, draws a lamp's colours as dots and has a visible handle.
+- The phone's device sheet of an alarm chooses its mode, asks before it, and takes the panel's code on a keypad of its own (needs a viewer with host API 37).
 
 ## [0.1.222] - 2026-12-30
 

@@ -2,6 +2,7 @@
 import type { DeviceTile } from '@dominevo/types'
 import type { PageTiles } from '../../dashboards/data/page-tiles'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
+import type { AlarmOrder } from './send'
 
 export interface Outcome {
   readonly status: 'running' | 'failed' | 'unsure'
@@ -14,6 +15,8 @@ export interface Outcome {
   readonly before: string
   /** What the tile of the answer said; `null` while the answer is awaited. */
   readonly answered: string | null
+  /** It cannot be sent again from its line: what it needs is not kept. */
+  readonly noRetry?: true
 }
 
 export interface Question {
@@ -27,6 +30,8 @@ export interface Question {
   readonly signature: string
   /** A monotonic time: a yes given right after it is not one. */
   readonly openedAt: number
+  /** The yes goes to the alarm panel itself, not to the tile. */
+  readonly alarm?: AlarmOrder
 }
 
 /** The page on screen, which is where a command can be taken from. */

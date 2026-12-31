@@ -53,7 +53,7 @@ export function handlersFor(drawn: Drawn, reach: Reach): TileHandlers {
   return { ...commands, onLongPress, openLabel, ...(pressOpens && { onPress: onLongPress }) }
 }
 
-function commandsFor(drawn: Drawn, { deviceId, tileOf, ask, step }: Reach): TileHandlers {
+function commandsFor(drawn: Drawn, { deviceId, tileOf, ask, step, open }: Reach): TileHandlers {
   const tileNow = (id: number): DeviceTile | null => {
     const read = tileOf(id)
     return read.status === 'ok' && !onlyLooked(read.tile) ? read.tile : null
@@ -72,7 +72,9 @@ function commandsFor(drawn: Drawn, { deviceId, tileOf, ask, step }: Reach): Tile
   if (!tile) return {}
   const sent = (given: TileAsk | null): (() => void) | undefined =>
     given ? () => ask(deviceId, given) : undefined
-  const onPress = sent(mainAsk(tile))
+  // A panel that wants a code is chosen in its sheet, where the pad is.
+  const coded = tile.kind === 'alarm' && tile.primary?.needsInput === true
+  const onPress = coded ? () => open(deviceId) : sent(mainAsk(tile))
   switch (drawn.kind) {
     case 'base':
     case 'blinds':
@@ -91,7 +93,9 @@ function commandsFor(drawn: Drawn, { deviceId, tileOf, ask, step }: Reach): Tile
     case 'alarm':
       return {
         onAsk: (press) => {
-          if (press.kind === 'choose') sent(modeAsk(tile, press.id))?.()
+          if (press.kind !== 'choose') return
+          if (coded) return open(deviceId)
+          sent(modeAsk(tile, press.id))?.()
         },
       }
     default:

@@ -6,8 +6,9 @@ import { act, fireEvent, type RenderResult, render, screen, within } from '@test
 import App from '../index'
 import { host } from './host-stubs/viewer-kit'
 
-export function open(): RenderResult {
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+export function open(
+  queries = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+): RenderResult {
   return render(
     <QueryClientProvider client={queries}>
       <App />

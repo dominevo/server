@@ -32,7 +32,7 @@ interface NoteProps extends SurfaceProps {
 function CommandNote({ commander, deviceId, outcome }: NoteProps): ReactElement {
   const { colors, spacing, typography, radius } = useKitTheme()
   const text = useWords()
-  const { name, icon, status, reason, ask } = outcome
+  const { name, icon, status, reason, ask, noRetry } = outcome
   const unsure = status === 'unsure'
   const onWeb = reason === 'dashboardsApp.tile.onWeb'
   return (
@@ -67,7 +67,7 @@ function CommandNote({ commander, deviceId, outcome }: NoteProps): ReactElement 
           {reason === null ? '' : text(wholeKey(reason))}
         </Text>
       </View>
-      {onWeb ? null : (
+      {onWeb || (noRetry && !unsure) ? null : (
         <Button
           label={text(`dashboardsApp.command.${unsure ? 'check' : 'retry'}`)}
           kind="secondary"

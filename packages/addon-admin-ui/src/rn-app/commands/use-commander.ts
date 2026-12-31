@@ -9,11 +9,13 @@ import { REQUEST_SETTLE_MS } from '@dominevo/ui-library/headless'
 import { logger, useCapClient, useKitFrameActive } from '@dominevo/viewer-kit'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDashboardHost } from '../../dashboards/data/host'
+import { OFF } from '../../dashboards/model/alarm-modes'
+import { drawnDevice } from '../../dashboards/model/containers'
 import { askingFirst } from '../../dashboards/model/asks-first'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { createHubReads } from '../hub-reads'
 import { type Outcome, type Question, type ShownPage, signatureOf } from './outcome'
-import { send } from './send'
+import { type AlarmOrder, type Sending, type Sent, send, sendAlarm } from './send'
 
 /** A device that has not moved by then is shown as the hub has it. */
 export const RUNNING_BOUND_MS = 15_000
@@ -22,6 +24,10 @@ export interface Commander {
   readonly outcomes: ReadonlyMap<number, Outcome>
   readonly question: Question | null
   readonly ask: (deviceId: number, ask: TileAsk) => void
+  /** A mode of an alarm no command of its tile brings to: asked, then sent to the panel. */
+  readonly askAlarm: (deviceId: number, order: AlarmOrder) => void
+  /** Sent to the panel at once: the code typed for it was the yes. The code is not kept. */
+  readonly sendCode: (deviceId: number, order: AlarmOrder, code: string) => void
   readonly confirm: () => void
   readonly dismiss: () => void
   /** The same command again, asked again where it was asked. */
@@ -33,6 +39,17 @@ export interface Commander {
   readonly show: (page: ShownPage) => void
   readonly leave: (pageId: string) => void
 }
+
+/** What the line of an alarm's command is about: its words, and nothing of what was typed. */
+const askOfOrder = ({ mode, label }: AlarmOrder): TileAsk => ({
+  command: { via: 'control', control: `alarm.${mode}` },
+  label,
+  confirm: mode === OFF ? 'disarm' : 'action',
+})
+
+/** A command of an alarm is not sent again from its line. */
+const onceOf = (ask: TileAsk): Pick<Outcome, 'noRetry'> =>
+  ask.command.via === 'control' && ask.command.control.startsWith('alarm.') ? { noRetry: true } : {}
 
 const notSent = (deviceId: number, reason: string): void =>
   logger.info('dashboards', 'command not sent', { tags: { deviceId }, reason })
@@ -73,13 +90,27 @@ export function useCommander(): Commander {
     (deviceId: number, who: Pick<Outcome, 'name' | 'icon' | 'ask'>, reason: string) => {
       notSent(deviceId, reason)
       const { name, icon, ask } = who
-      mark(deviceId, { status: 'failed', name, icon, ask, reason, before: '', answered: null })
+      mark(deviceId, {
+        status: 'failed',
+        name,
+        icon,
+        ask,
+        reason,
+        before: '',
+        answered: null,
+        ...onceOf(ask),
+      })
     },
     [mark],
   )
 
   const run = useCallback(
-    async (deviceId: number, tile: DeviceTile, ask: TileAsk): Promise<void> => {
+    async (
+      deviceId: number,
+      tile: DeviceTile,
+      ask: TileAsk,
+      deliver: (sending: Sending) => Promise<Sent> = (sending) => send(sending, tile, ask),
+    ): Promise<void> => {
       const { name, icon } = tile
       const before = signatureOf(tile)
       const running: Outcome = {
@@ -90,10 +121,11 @@ export function useCommander(): Commander {
         reason: null,
         before,
         answered: null,
+        ...onceOf(ask),
       }
       flying.current.add(deviceId)
       mark(deviceId, running)
-      const sent = await send({ client, locale: language, signal: stop.current.signal }, tile, ask)
+      const sent = await deliver({ client, locale: language, signal: stop.current.signal })
       flying.current.delete(deviceId)
       if (stop.current.signal.aborted) return
       // The answer goes into the page on screen; into values from before, never.
@@ -112,7 +144,8 @@ export function useCommander(): Commander {
         return
       }
       if (sent.kind === 'unknown') {
-        return mark(deviceId, { ...running, status: 'unsure', reason: 'outcomeUnknown' })
+        const reason = sent.reason ?? 'outcomeUnknown'
+        return mark(deviceId, { ...running, status: 'unsure', reason })
       }
       const reason = sent.kind === 'refused' ? sent.reason : 'notConnected'
       mark(deviceId, { ...running, status: 'failed', reason })
@@ -126,43 +159,94 @@ export function useCommander(): Commander {
     setQuestion(next)
   }, [])
 
-  const ask = useCallback(
-    (deviceId: number, given: TileAsk) => {
+  /** The device as a command may be taken for now; `null` when it may not, which is said. */
+  const takenFor = useCallback(
+    (deviceId: number, given: TileAsk): { pageId: string; tile: DeviceTile } | null => {
       const before = known.current.get(deviceId)
       // On its way, or nobody knows its end: the tile and the pinned line say so already.
-      if (flying.current.has(deviceId) || before?.status === 'running')
-        return notSent(deviceId, 'running')
-      if (before?.status === 'unsure') return notSent(deviceId, 'unsure')
-      if (asked.current) return notSent(deviceId, 'question open')
+      if (flying.current.has(deviceId) || before?.status === 'running') {
+        notSent(deviceId, 'running')
+        return null
+      }
+      if (before?.status === 'unsure' || asked.current) {
+        notSent(deviceId, before?.status === 'unsure' ? 'unsure' : 'question open')
+        return null
+      }
       const page = shown.current
       const read = page?.tiles.tileOf(deviceId)
       if (!page || read?.status !== 'ok') {
         const who = { name: before?.name ?? given.label, icon: before?.icon ?? '', ask: given }
-        return refuse(deviceId, who, 'elsewhere')
+        refuse(deviceId, who, 'elsewhere')
+        return null
       }
       const { tile } = read
-      const no = (reason: string): void =>
-        refuse(deviceId, { name: tile.name, icon: tile.icon, ask: given }, reason)
-      if (!page.tiles.connected) return no('notConnected')
-      if (page.tiles.stale) return no('old')
-      // A code is typed on the pad of the web page: the app neither takes nor keeps one.
-      if (given.needsInput === true) return no('dashboardsApp.tile.onWeb')
-      const guarded = askingFirst(tile, given)
-      const confirm = guarded.confirm ?? (tile.guarded ? 'action' : null)
-      if (!confirm) return void run(deviceId, tile, guarded)
+      const away = !page.tiles.connected ? 'notConnected' : page.tiles.stale ? 'old' : null
+      if (away) {
+        refuse(deviceId, { name: tile.name, icon: tile.icon, ask: given }, away)
+        return null
+      }
+      return { pageId: page.pageId, tile }
+    },
+    [refuse],
+  )
+
+  const put = useCallback(
+    (
+      deviceId: number,
+      { pageId, tile }: { pageId: string; tile: DeviceTile },
+      asking: Pick<Question, 'ask' | 'confirm' | 'alarm'>,
+    ) => {
       mark(deviceId, null)
       open({
         deviceId,
-        pageId: page.pageId,
-        ask: guarded,
-        confirm,
+        pageId,
+        ...asking,
         name: tile.name,
         state: tile.stateText.text,
         signature: signatureOf(tile),
         openedAt: performance.now(),
       })
     },
-    [mark, refuse, run, open],
+    [mark, open],
+  )
+
+  const ask = useCallback(
+    (deviceId: number, given: TileAsk) => {
+      const taken = takenFor(deviceId, given)
+      if (!taken) return
+      const { tile } = taken
+      // A code is typed on the pad of a sheet, never carried by a command of a tile.
+      if (given.needsInput === true) {
+        const who = { name: tile.name, icon: tile.icon, ask: given }
+        return refuse(deviceId, who, 'dashboardsApp.tile.onWeb')
+      }
+      const guarded = askingFirst(tile, given)
+      const confirm = guarded.confirm ?? (tile.guarded ? 'action' : null)
+      if (!confirm) return void run(deviceId, tile, guarded)
+      put(deviceId, taken, { ask: guarded, confirm })
+    },
+    [takenFor, refuse, run, put],
+  )
+
+  const askAlarm = useCallback(
+    (deviceId: number, order: AlarmOrder) => {
+      const given = askOfOrder(order)
+      const taken = takenFor(deviceId, given)
+      if (taken)
+        put(deviceId, taken, { ask: given, confirm: given.confirm ?? 'action', alarm: order })
+    },
+    [takenFor, put],
+  )
+
+  const sendCode = useCallback(
+    (deviceId: number, order: AlarmOrder, code: string) => {
+      const given = askOfOrder(order)
+      const taken = takenFor(deviceId, given)
+      if (!taken) return
+      const drawn = drawnDevice(taken.tile, deviceId)
+      void run(deviceId, taken.tile, given, (sending) => sendAlarm(sending, drawn, order, code))
+    },
+    [takenFor, run],
   )
 
   const dismiss = useCallback(() => open(null), [open])
@@ -187,13 +271,16 @@ export function useCommander(): Commander {
     if (!tiles.connected) return no('notConnected')
     if (tiles.stale) return no('old')
     if (signatureOf(tile) !== given.signature) return no('refused.stale')
-    void run(deviceId, tile, given.ask)
+    const order = given.alarm
+    if (!order) return void run(deviceId, tile, given.ask)
+    const drawn = drawnDevice(tile, deviceId)
+    void run(deviceId, tile, given.ask, (sending) => sendAlarm(sending, drawn, order, null))
   }, [dismiss, refuse, run])
 
   const retry = useCallback(
     (deviceId: number) => {
       const before = known.current.get(deviceId)
-      if (before?.status === 'failed') ask(deviceId, before.ask)
+      if (before?.status === 'failed' && !before.noRetry) ask(deviceId, before.ask)
     },
     [ask],
   )
@@ -252,5 +339,18 @@ export function useCommander(): Commander {
     if (!active) dismiss()
   }, [active, question, dismiss])
 
-  return { outcomes, question, ask, confirm, dismiss, retry, check, forget, show, leave }
+  return {
+    outcomes,
+    question,
+    ask,
+    askAlarm,
+    sendCode,
+    confirm,
+    dismiss,
+    retry,
+    check,
+    forget,
+    show,
+    leave,
+  }
 }

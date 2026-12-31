@@ -1,15 +1,15 @@
 /** The modes of an alarm in a grid. A choice is never sent from here: it is always asked. */
 import type { ReactElement } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
+import { AlarmModeButton } from './AlarmModeButton'
 import { useTileLook } from './look'
-import { openerActions, TitleRow } from './parts'
+import { TitleRow } from './parts'
 import { isBlind, labelOf, mayCommand } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileState } from './types'
 
 const COLUMNS = 3
-const MODE_HEIGHT = 44
 
 export interface AlarmModeData {
   /** The tile offers nothing that brings the panel there. */
@@ -37,54 +37,20 @@ const rowsOf = <T,>(items: readonly T[]): readonly (readonly T[])[] =>
   )
 
 export function AlarmTile({ data, onAsk, onLongPress, openLabel }: AlarmTileProps): ReactElement {
-  const { colors, radius, spacing, typography } = useTileLook()
+  const { colors, spacing } = useTileLook()
   const mode = (one: AlarmModeData): ReactElement => {
     const current = one.current && !isBlind(data)
     const choose = !current && one.fixed !== true && mayCommand(data) && onAsk
     return (
-      <Pressable
+      <AlarmModeButton
         key={one.id}
-        accessibilityRole="button"
-        accessibilityLabel={labelOf(one.label, data.statusWord)}
-        accessibilityState={{ selected: current, disabled: !choose }}
-        disabled={!choose}
+        label={one.label}
+        spoken={labelOf(one.label, data.statusWord)}
+        current={current}
         onPress={choose ? () => onAsk({ kind: 'choose', id: one.id }) : undefined}
         onLongPress={onLongPress}
-        {...openerActions(onLongPress, openLabel)}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          height: MODE_HEIGHT,
-          borderRadius: radius.xl,
-          overflow: 'hidden',
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: spacing.sm,
-          opacity: current || choose ? 1 : 0.5,
-        }}
-      >
-        <View
-          style={{
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            bottom: 0,
-            left: 0,
-            backgroundColor: current ? colors.success : colors.surfaceHover,
-            opacity: current ? 0.24 : 1,
-          }}
-        />
-        <Text
-          numberOfLines={1}
-          style={{
-            color: current ? colors.success : colors.foreground,
-            fontSize: typography.size.sm,
-            fontWeight: typography.weight.bold,
-          }}
-        >
-          {one.label}
-        </Text>
-      </Pressable>
+        openLabel={openLabel}
+      />
     )
   }
   return (
