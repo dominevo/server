@@ -1,5 +1,6 @@
 /** The tile of a device, by what the hub offers on it and by the room the widget gives it. */
 import type { DeviceTile, NowPlayingView } from '@dominevo/types'
+import { onlyLooked } from '../commands/offered'
 import { alarmTile, locked } from './alarm'
 import { cameraTile } from './camera'
 import { climateTile } from './climate'
@@ -8,13 +9,24 @@ import type { Drawn } from './drawn'
 import { blindsTile, levelOf, sliderTile } from './level'
 import { mediaTile, transportOf } from './media'
 import { baseTile } from './plain'
+import { remoteTile } from './remote'
 import { sensorTile } from './sensor'
+
+const REMOTE_CELLS = 4
 
 /** What is read of a device beside its tile. */
 export interface Beside {
   readonly trend: DayTrend | null
   readonly playing?: NowPlayingView | null
 }
+
+/** Four by four of a player whose remote may be used: the keys are on the page. */
+const hasRemoteRoom = ({ size }: MapContext, tile: DeviceTile): boolean =>
+  size.w >= REMOTE_CELLS &&
+  size.h >= REMOTE_CELLS &&
+  tile.remote === true &&
+  tile.state !== 'offline' &&
+  !onlyLooked(tile)
 
 export function deviceTile(context: MapContext, tile: DeviceTile, beside: Beside): Drawn {
   const { trend, playing = null } = beside
@@ -28,6 +40,7 @@ export function deviceTile(context: MapContext, tile: DeviceTile, beside: Beside
     return wrong ? sensorTile(context, tile, null) : baseTile(context, tile)
   }
   if (tile.thermal) return climateTile(context, tile, tile.thermal)
+  if (hasRemoteRoom(context, tile)) return remoteTile(context, tile)
   if (w >= 2 && tile.kind === 'media' && transportOf(tile).length > 0) {
     return mediaTile(context, tile, playing)
   }

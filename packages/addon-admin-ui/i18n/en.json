@@ -94,6 +94,7 @@
   "dashboardsApp.command.old": "Not sent: the state shown is old",
   "dashboardsApp.command.elsewhere": "Not sent: open its page to try again",
   "dashboardsApp.sheet.open": "Details",
+  "dashboardsApp.sheet.openRemote": "Open the remote",
   "dashboardsApp.sheet.reading": "Reading…",
   "dashboardsApp.sheet.failed": "Could not be read.",
   "dashboardsApp.sheet.unavailable": "Not available.",

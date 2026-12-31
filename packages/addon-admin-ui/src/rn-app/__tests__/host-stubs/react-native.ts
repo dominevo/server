@@ -1,5 +1,6 @@
 /** Stands for the host's `react-native` in the specs: DOM elements, enough to read and press the screens. */
-import { createElement, type ReactElement, type ReactNode } from 'react'
+import { createElement, type ReactElement, type ReactNode, useEffect } from 'react'
+import { host } from './viewer-kit'
 
 interface Props {
   readonly children?: ReactNode
@@ -25,6 +26,14 @@ const element =
     const { children, testID, onPress, onLongPress, style } = props
     const handlers = Object.fromEntries(POINTER.map((name) => [name, Reflect.get(props, name)]))
     const box = flatten(style)
+    // There is no layout here: a box says the height a spec gave its test id.
+    const height = testID === undefined ? undefined : host.heights.get(testID)
+    const onLayout: unknown = Reflect.get(props, 'onLayout')
+    useEffect(() => {
+      if (height !== undefined && typeof onLayout === 'function') {
+        onLayout({ nativeEvent: { layout: { width: 0, height } } })
+      }
+    }, [height])
     return createElement(
       tag,
       {

@@ -10,6 +10,7 @@ import { ClimateTile } from '../tiles/ClimateTile'
 import { LightsTile } from '../tiles/LightsTile'
 import { LockTile } from '../tiles/LockTile'
 import { MediaTile } from '../tiles/MediaTile'
+import { RemoteTile } from '../tiles/RemoteTile'
 import { SliderTile } from '../tiles/SliderTile'
 import { ValueTile } from '../tiles/ValueTile'
 
@@ -41,6 +42,8 @@ export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
       return <AlarmTile data={drawn.data} {...hold} onAsk={onAsk} />
     case 'media':
       return <MediaTile data={drawn.data} {...hold} onButton={onButton} />
+    case 'remote':
+      return <RemoteTile data={drawn.data} {...hold} />
     case 'camera':
       // Another camera in the same place starts as a still.
       return <CameraTile key={drawn.data.deviceId} data={drawn.data} onLongPress={onLongPress} />
