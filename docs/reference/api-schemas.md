@@ -3603,6 +3603,7 @@ Enum: `"request-census"`
 - `firstSeen`: `number`
 - `lastSeen`: `number`
 - `positions`: `({ x: number; y: number; timestamp: number; bbox: BoundingBoxSchema; source?: "frame" \| "recovery"; score?: number })[]`
+- `observations?`: `number`
 - `snapshots`: `({ timestamp: number; position: { x: number; y: number; timestamp: number; bbox: BoundingBoxSchema; source?: "frame" \| "recovery"; score?: number }; mediaId: number })[]`
 - `zonesVisited`: `string[]`
 - `zoneNames?`: `string[]`
@@ -12789,6 +12790,7 @@ Enum: `"full" \| "slim"`
 - `firstSeen`: `number`
 - `lastSeen`: `number`
 - `positions`: `({ x: number; y: number; timestamp: number; bbox: BoundingBoxSchema; source?: "frame" \| "recovery"; score?: number })[]`
+- `observations?`: `number`
 - `snapshots`: `({ timestamp: number; position: { x: number; y: number; timestamp: number; bbox: BoundingBoxSchema; source?: "frame" \| "recovery"; score?: number }; mediaId: number })[]`
 - `zonesVisited`: `string[]`
 - `zoneNames?`: `string[]`

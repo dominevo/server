@@ -19,6 +19,7 @@ interface FakeAnalytics {
   listTracks: ReturnType<typeof vi.fn>
   listDiscardedTracks: ReturnType<typeof vi.fn>
   labelDiscardedTrack: ReturnType<typeof vi.fn>
+  getTrack: ReturnType<typeof vi.fn>
 }
 
 const fake: { analytics: FakeAnalytics } = {
@@ -27,6 +28,7 @@ const fake: { analytics: FakeAnalytics } = {
     listTracks: vi.fn(),
     listDiscardedTracks: vi.fn(),
     labelDiscardedTrack: vi.fn(),
+    getTrack: vi.fn(),
   },
 }
 
@@ -82,6 +84,7 @@ beforeEach(() => {
   fake.analytics.listTracks.mockReset().mockResolvedValue([])
   fake.analytics.listDiscardedTracks.mockReset().mockResolvedValue([DISCARD])
   fake.analytics.labelDiscardedTrack.mockReset().mockResolvedValue(DISCARD)
+  fake.analytics.getTrack.mockReset().mockResolvedValue(null)
 })
 
 describe('TracksTab unconfirmed tracks', () => {
@@ -139,5 +142,44 @@ describe('TracksTab unconfirmed tracks', () => {
     expect(screen.queryByText('No completed tracks yet')).not.toBeInTheDocument()
     answer([])
     expect(await screen.findByText('No completed tracks yet')).toBeInTheDocument()
+  })
+})
+
+describe('TracksTab kept tracks are listed light (planning#1742)', () => {
+  const listed: Track = { ...track('k1', 1_700_000_000_000), observations: 7 }
+  const full: Track = {
+    ...listed,
+    positions: [
+      { x: 0.125, y: 0.5, timestamp: 1_700_000_000_000, bbox: { x: 1, y: 2, w: 3, h: 4 } },
+    ],
+  }
+
+  beforeEach(() => {
+    fake.analytics.listTracks.mockResolvedValue([listed])
+    fake.analytics.listDiscardedTracks.mockResolvedValue([])
+  })
+
+  it('asks for the slim list and counts the points without reading them', async () => {
+    renderTab()
+    expect(await screen.findByText('7 pts')).toBeInTheDocument()
+    expect(fake.analytics.listTracks).toHaveBeenCalledWith({ limit: 20, projection: 'slim' })
+    expect(fake.analytics.getTrack).not.toHaveBeenCalled()
+  })
+
+  it('reads the points of the one row that is opened', async () => {
+    fake.analytics.getTrack.mockResolvedValue(full)
+    renderTab()
+    fireEvent.click(await screen.findByText('7 pts'))
+    expect(await screen.findByText('0.125')).toBeInTheDocument()
+    expect(fake.analytics.getTrack).toHaveBeenCalledWith({ trackId: 'k1' })
+  })
+
+  it('says the points could not be read, not that there are none', async () => {
+    fake.analytics.getTrack.mockRejectedValue(new Error('down'))
+    renderTab()
+    fireEvent.click(await screen.findByText('7 pts'))
+    expect(
+      await screen.findByText('The points of this track could not be read'),
+    ).toBeInTheDocument()
   })
 })

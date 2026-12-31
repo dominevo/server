@@ -5506,7 +5506,8 @@
         "labelledWasReal": "Labelled: it was real",
         "labelledCorrect": "Labelled: correct discard",
         "labelFailed": "The label was not saved"
-      }
+      },
+      "pointsFailed": "The points of this track could not be read"
     },
     "floatingPanels": {
       "repl": "REPL",

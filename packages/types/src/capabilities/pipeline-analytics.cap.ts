@@ -649,6 +649,11 @@ const TrackSchema = z.object({
   lastSeen: z.number(),
   /** Frame-rate position history (subject to maxPositionHistory cap). */
   positions: z.array(TrackPositionSchema).readonly(),
+  /**
+   * How many points the stored trajectory holds, so a `slim` list (empty `positions`) can
+   * still say it. Absent ⇒ not known (a slim read of an older row), never zero.
+   */
+  observations: z.number().int().nonnegative().optional(),
   /** Periodic snapshots at snapshotIntervalMs cadence — DEBUG media, produced
    *  only while `MediaSettings.debugMediaEnabled` is on for the camera (D299;
    *  the retired `saveThumbnails` used to gate this and the rolling

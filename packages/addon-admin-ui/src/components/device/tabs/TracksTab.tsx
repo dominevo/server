@@ -1,10 +1,7 @@
 import type { DiscardLabel, Track } from '@dominevo/types'
 import {
   Button,
-  DataTable,
   ErrorBox,
-  formatLocaleDateTime,
-  formatLocaleFixed,
   formatNumeric,
   Skeleton,
   Switch,
@@ -21,10 +18,11 @@ import {
   Footprints,
   MapPin,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { DiscardBadge, DiscardLabelActions, DiscardScoreLine } from './DiscardedTrackParts'
 import { TrackNotifications } from './TrackNotifications'
+import { formatTimestamp, KeptTrackPositions, PositionsTable } from './TrackPositions'
 import {
   discardedQuery,
   HISTORICAL_LIMIT,
@@ -61,16 +59,6 @@ function formatDuration(startTime: number): string {
   if (minutes < 60) return `${minutes}m ${seconds % 60}s`
   const hours = Math.floor(minutes / 60)
   return `${hours}h ${minutes % 60}m`
-}
-
-function formatTimestamp(ts: number): string {
-  return formatLocaleDateTime(ts, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
 }
 
 function formatDistance(distance: number): string {
@@ -153,10 +141,6 @@ function ActiveTrackCard({ track }: { readonly track: Track }) {
   )
 }
 
-function PositionCell({ children }: { readonly children: ReactNode }) {
-  return <span className="font-mono text-caption text-foreground-subtle">{children}</span>
-}
-
 function useLabelDiscard(deviceId: number, trackId: string) {
   const system = useSystem()
   const dev = useDeviceProxy(system.trpcClient, deviceId)
@@ -217,6 +201,13 @@ function HistoricalTrackRow({
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const track = model.track
+  // A kept row is listed slim: its points are not on it, the stored count is. A row with no
+  // stored count and no points says nothing rather than zero.
+  const carried = track.positions.length
+  const pointCount =
+    model.kind === 'discarded'
+      ? carried
+      : (track.observations ?? (carried > 0 ? carried : undefined))
 
   return (
     <div className={model.kind === 'discarded' ? 'opacity-80' : undefined}>
@@ -245,7 +236,9 @@ function HistoricalTrackRow({
         </div>
         <div className="flex items-center gap-3 text-caption text-foreground-subtle flex-shrink-0">
           <span>{formatDistance(track.totalDistance)}</span>
-          <span>{t('device.tracksTab.points', { count: track.positions.length })}</span>
+          {pointCount !== undefined && (
+            <span>{t('device.tracksTab.points', { count: pointCount })}</span>
+          )}
         </div>
       </Button>
 
@@ -274,38 +267,11 @@ function HistoricalTrackRow({
               ))}
             </div>
           )}
-          <DataTable
-            rows={track.positions}
-            maxBodyHeight="max-h-48"
-            minWidthPx={320}
-            className="bg-surface-hover/30"
-            columns={[
-              {
-                mobile: 'hidden',
-                key: 'index',
-                header: '#',
-                render: (_pos, idx) => <PositionCell>{idx + 1}</PositionCell>,
-              },
-              {
-                mobile: 'keep',
-                key: 'x',
-                header: 'X',
-                render: (pos) => <PositionCell>{formatLocaleFixed(pos.x, 3)}</PositionCell>,
-              },
-              {
-                mobile: 'keep',
-                key: 'y',
-                header: 'Y',
-                render: (pos) => <PositionCell>{formatLocaleFixed(pos.y, 3)}</PositionCell>,
-              },
-              {
-                mobile: 'primary',
-                key: 'time',
-                header: t('device.tracksTab.time', 'Time'),
-                render: (pos) => <PositionCell>{formatTimestamp(pos.timestamp)}</PositionCell>,
-              },
-            ]}
-          />
+          {model.kind === 'discarded' ? (
+            <PositionsTable positions={track.positions} />
+          ) : (
+            <KeptTrackPositions deviceId={deviceId} trackId={track.trackId} />
+          )}
         </div>
       )}
     </div>
@@ -341,7 +307,8 @@ export function TracksTab({
     isPending: historicalPending,
   } = useQuery({
     queryKey: ['device', deviceId, 'pipelineAnalytics.listTracks', 20],
-    queryFn: () => dev?.pipelineAnalytics?.listTracks({ limit: HISTORICAL_LIMIT }) ?? [],
+    queryFn: () =>
+      dev?.pipelineAnalytics?.listTracks({ limit: HISTORICAL_LIMIT, projection: 'slim' }) ?? [],
     enabled: !!dev && !!deviceId,
     retry: false,
   })

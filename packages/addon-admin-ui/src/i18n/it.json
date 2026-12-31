@@ -5585,7 +5585,8 @@
         "labelledWasReal": "Etichetta: era vero",
         "labelledCorrect": "Etichetta: scarto corretto",
         "labelFailed": "Etichetta non salvata"
-      }
+      },
+      "pointsFailed": "Impossibile leggere i punti di questa traccia"
     },
     "floatingPanels": {
       "repl": "REPL",

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Administrators get a second, beta Dashboard app drawn by the phone itself: it shows your dashboards with live tiles; weather, calendar and other widgets without a tile open on the web page (needs a viewer with host API 37).
 - The dashboards app on the phone (beta) now sends commands: lights, switches, scenes, sliders, thermostat steps, player buttons; locks, doors, garages and alarms ask first, and a command that did not run or may not have is said so.
 - Phone dashboards: a command and what came of it survive a change of page, failures stay pinned on screen, a double tap cannot confirm a lock, and values from before the app was away are shown as old
+- The device Tracks tab loads much less data: a track's points are read when its row is opened.
 
 ## [0.1.222] - 2026-12-30
 
