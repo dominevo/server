@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A lamp's preset colours and whites have one declaration, which also says what colour each is drawn with.
+
 ## [0.1.196] - 2026-12-31
 
 ### Changed
 
 - A track answer declares how many points its trajectory holds, so a light track list can show it; a live track and, in a light list, an older one omit it.
-- A lamp's preset colours and whites have one declaration, which also says what colour each is drawn with.
 
 ## [0.1.195] - 2026-12-31
 
