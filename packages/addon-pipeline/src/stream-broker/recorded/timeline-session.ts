@@ -1,14 +1,38 @@
 import type { CamProfile, ClipWake } from '@dominevo/types'
-import type { ClipAudioReport, ClipIncompleteReport } from './clip-stream-feeder.js'
-import { serializeServerMessage, type ControlMessage } from './control-protocol'
-import type { FeederState, LocateResult, ScrubMapHint, ScrubTierMiss } from './recorded-feeder'
 import type {
   RecordedFeederProbe,
   RecordedFeederSnapshot,
 } from '../webrtc/recorded-pli-followup.js'
+import type { ClipAudioReport, ClipIncompleteReport } from './clip-stream-feeder.js'
+import { type ControlMessage, serializeServerMessage } from './control-protocol'
 import { gapReachable, profileSearchOrder } from './playback-profile-fallback.js'
+import type { FeederState, LocateResult, ScrubMapHint, ScrubTierMiss } from './recorded-feeder'
 
 /** Options forwarded to the feeder's seek — see `SeekOptions` on the feeder. */
+export interface ScrubTierMissOptions {
+  /** The device cannot play the quality of the drag there. */
+  readonly isUnplayable?: boolean
+}
+
+/** Where the quality of a drag has no footage, as its lookup said. */
+interface Hole {
+  readonly fromMs: number | null
+  readonly toMs: number | null
+}
+
+/** A drag that goes on in another quality than the one that was asked for. */
+interface Fallback {
+  readonly requested: string
+  readonly dragId: string | undefined
+  readonly hole: Hole
+}
+
+/** True while the quality of the drag has nothing to show at `epochMs`. */
+const isInHole = ({ fromMs, toMs }: Hole, epochMs: number): boolean =>
+  (fromMs === null || epochMs >= fromMs) &&
+  (toMs === null || epochMs < toMs) &&
+  !gapReachable({ nearestEdgeMs: toMs, prevEndMs: fromMs }, epochMs)
+
 export interface TimelineSeekOptions {
   readonly travelFromMs?: number | null
   /** The scrub gesture this seek commits — see `SeekOptions.dragId` on the
@@ -134,6 +158,12 @@ export interface TimelineSessionDeps {
   readonly deviceId: number
   /** Physical live tier selected for this adaptive session. */
   readonly initialLiveProfile?: 'high' | 'mid' | 'low'
+  /**
+   * Whether a drag may go on in this higher quality where its own has no footage. Absent: it may.
+   * A host that chooses the quality by the link says no until the link proved room for it
+   * (planning#1368); the last picture is held then.
+   */
+  mayStepUp?(profile: string): boolean
   /**
    * Whether the client behind this session may be shown recorded media of this camera. Asked for
    * the camera a message plays, not for the one the session was opened on: a clip names its own.
@@ -322,11 +352,12 @@ export class TimelineSession {
         // options object entirely when there is nothing to carry keeps this
         // call identical (same argument shape) to a client that never sends
         // one, which existing callers and tests depend on.
-        if (msg.dragId !== undefined) {
-          await this.playAt(msg.epoch, this.requestedProfile, { dragId: msg.dragId })
-        } else {
-          await this.playAt(msg.epoch, this.requestedProfile)
-        }
+        await this.playAt(
+          msg.epoch,
+          this.requestedProfile,
+          msg.dragId === undefined ? undefined : { dragId: msg.dragId },
+          true,
+        )
         break
       }
       case 'scrubStart': {
@@ -346,6 +377,7 @@ export class TimelineSession {
           msg.m !== undefined && msg.v !== undefined
             ? { mode: msg.m, velocityPxPerS: msg.v }
             : undefined
+        this.backFromFallback(msg.epoch)
         if (this.mode === 'recorded') this.feeder?.scrubTo(msg.epoch, hint)
         break
       }
@@ -390,6 +422,7 @@ export class TimelineSession {
         // bypassed through this side door; a genuine profile change (and only
         // that) still rebuilds.
         this.requestedProfile = msg.profile
+        this.fallback = null
         if (msg.profile === this.profile) break
         this.profile = msg.profile
         if (this.mode === 'recorded') this.enterRecorded()
@@ -702,11 +735,13 @@ export class TimelineSession {
     epochMs: number,
     requestedProfile: string,
     opts?: TimelineSeekOptions,
+    isRelease = false,
   ): Promise<void> {
     this.deps.session.takeVideoWireRtpTs?.()
     this.lastSeekEpochMs = epochMs
     const turn = (this.pointerTurn += 1)
-    const profile = await this.resolveProfile(requestedProfile, epochMs)
+    this.fallback = null
+    const profile = await this.resolveProfile(requestedProfile, epochMs, isRelease)
     if (this.deps.newestPositionWins === true && turn !== this.pointerTurn) return
     this.reportServedProfile(profile, requestedProfile)
     const profileChanged = profile !== this.profile
@@ -756,7 +791,11 @@ export class TimelineSession {
    *    ladder to re-confirm a pin the caller already holds is latency the
    *    operator feels as a slow commit.
    */
-  private async resolveProfile(requested: string, epochMs: number): Promise<string> {
+  private async resolveProfile(
+    requested: string,
+    epochMs: number,
+    isRelease = false,
+  ): Promise<string> {
     const locate = this.deps.locate
     if (!locate) return requested
     let withFootage: string | null = null
@@ -771,6 +810,9 @@ export class TimelineSession {
       try {
         loc = await locate({ deviceId: this.deps.deviceId, profile, epochMs })
       } catch {
+        // The release of a drag stays on the quality of the drag: the reader asks again, and a
+        // lookup that failed is no reason for a heavier one (planning#1368).
+        if (isRelease && profile === requested && requested === this.profile) return requested
         continue
       }
       if (loc.kind === 'segment') return profile
@@ -788,6 +830,9 @@ export class TimelineSession {
     }
     return withFootage ?? requested
   }
+
+  /** Where the drag went on in another quality than its own, and why that ends. */
+  private fallback: Fallback | null = null
 
   /** Counts what moves the pointer: a seek, a drag, the way back to live. */
   private pointerTurn = 0
@@ -815,15 +860,21 @@ export class TimelineSession {
    * calls this once per drag). A recording with no footage on ANY tier here
    * resolves to the current one: that is a true gap and nothing changes.
    */
-  async handleScrubTierMiss(miss: ScrubTierMiss): Promise<void> {
+  async handleScrubTierMiss(
+    miss: ScrubTierMiss,
+    options: ScrubTierMissOptions = {},
+  ): Promise<void> {
     if (this.clip || this.mode !== 'recorded') return
     const stale = this.feeder
     const requested = this.requestedProfile
     const turn = this.pointerTurn
-    const served = await this.resolveProfile(requested, miss.epochMs)
+    const instead = await this.insteadOf(requested, miss.epochMs, options.isUnplayable === true)
+    if (instead === null) return
     if (this.deps.newestPositionWins === true && turn !== this.pointerTurn) return
     // The drag ended, or another feeder took over, while the locate ran.
     if (this.feeder !== stale || this.mode !== 'recorded') return
+    const { served, hole } = instead
+    this.fallback = { requested, dragId: miss.dragId, hole }
     if (served === this.profile) return
     this.deps.onLog?.('scrub-feeder:profile-degraded', {
       deviceId: this.deps.deviceId,
@@ -838,6 +889,44 @@ export class TimelineSession {
     const feeder = this.enterRecorded()
     feeder.beginScrub(miss.dragId)
     feeder.scrubTo(miss.epochMs)
+  }
+
+  /**
+   * The quality a drag goes on in where its own has a hole, or `null`: it stays. It stays when its
+   * own has footage after all or could not be asked (a lookup that fails says nothing about the
+   * footage, D49), and when the host gives no room for a higher one (planning#1368).
+   * A quality the device cannot play is left without asking for room: nothing of it could be held.
+   */
+  private async insteadOf(
+    requested: string,
+    epochMs: number,
+    isUnplayable: boolean,
+  ): Promise<{ readonly served: string; readonly hole: Hole } | null> {
+    const locate = this.deps.locate
+    if (!locate) return null
+    const look = (profile: string): Promise<LocateResult | null> =>
+      locate({ deviceId: this.deps.deviceId, profile, epochMs }).catch(() => null)
+    const own = await look(requested)
+    if (own === null || own.kind === 'segment' || gapReachable(own, epochMs)) return null
+    for (const served of profileSearchOrder(requested).slice(1)) {
+      if (!isUnplayable && this.deps.mayStepUp?.(served) === false) continue
+      const place = await look(served)
+      if (place === null) continue
+      if (place.kind === 'gap' && !gapReachable(place, epochMs)) continue
+      return { served, hole: { fromMs: own.prevEndMs ?? null, toMs: own.nearestEdgeMs } }
+    }
+    return null
+  }
+
+  /** A position outside the hole goes back to the quality of the drag (planning#1368). */
+  private backFromFallback(epochMs: number): void {
+    const { fallback } = this
+    if (fallback === null || this.mode !== 'recorded' || isInHole(fallback.hole, epochMs)) return
+    this.fallback = null
+    if (this.profile === fallback.requested) return
+    this.reportServedProfile(fallback.requested, fallback.requested)
+    this.profile = fallback.requested
+    this.enterRecorded().beginScrub(fallback.dragId)
   }
 
   /** The (served, requested) pair last told to the client, or null. */
@@ -863,6 +952,7 @@ export class TimelineSession {
 
   private goLive(): void {
     this.pointerTurn += 1
+    this.fallback = null
     this.clip = null
     this.feeder?.dispose()
     this.feeder = null

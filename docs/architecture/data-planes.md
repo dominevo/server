@@ -905,7 +905,10 @@ says which steps a camera has and opens them. It starts on the lowest quality.
   streams need by then; after that the link is measured again. A stream needs the most of what it shows and of the quality it
   stands at or goes to, so streams that open together do not all count on the same room. Once the link fell behind, only the waits of the
   ladder lead up again, however often the page seeks. A measurement that ends while the pointer is moving changes nothing:
-  under a finger the quality stays the smallest one. A quality that was not recorded there, cannot be read or cannot be played
+  under a finger the quality stays the smallest one. Where that one has no footage under the finger, a better one takes its
+  place only when the link proved room for it as for a step up, else the last picture is held; the next position that the
+  smallest one has goes back to it. A lookup that failed changes nothing, also for the release of the drag.
+  A quality that was not recorded there, cannot be read or cannot be played
   is passed over. A change of quality of the player itself waits while a `resume`, a `setRate` or a step is not answered yet, and none
   follows the end of the footage. The page is told as with live pictures: `auto { step, why }` on `opened` and `profile`, `codec-unasked` included.
   There is no 360-line step, and a filed clip has one quality.

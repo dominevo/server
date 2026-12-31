@@ -337,3 +337,37 @@ describe('a quality that is left out', () => {
     ])
   })
 })
+
+describe('a drag where the small quality has a hole (planning#1368)', () => {
+  const HOLED = [
+    footage('high', 8_000),
+    footage('low', 1_000, { to: T0 + 900_000 }),
+    footage('low', 1_000, { from: T0 + 1_800_000 }),
+  ]
+  const HOLE = T0 + 1_200_000
+
+  async function dragIntoTheHole(path: typeof FAST) {
+    const rig = open({ path }, HOLED)
+    await rig.run(5_000)
+    rig.ask({ t: 'scrubStart', ...STREAM, dragId: 'd1' })
+    rig.ask({ t: 'scrubTo', ...STREAM, atMs: AT + 2_000 })
+    await rig.run(1_000)
+    const readBefore = rig.recorder.reads.length
+    rig.ask({ t: 'scrubTo', ...STREAM, atMs: HOLE })
+    await rig.run(2_000)
+    return { rig, read: rig.recorder.reads.slice(readBefore).map(({ profile }) => profile) }
+  }
+
+  it('holds the last picture on a link that has proved no room for more', async () => {
+    const { rig, read } = await dragIntoTheHole(SHORT)
+
+    expect(read).not.toContain('high')
+    expect(rig.said('gap')).toHaveLength(1)
+  })
+
+  it('goes on in the better one on a link that has', async () => {
+    const { read } = await dragIntoTheHole(FAST)
+
+    expect(read).toContain('high')
+  })
+})

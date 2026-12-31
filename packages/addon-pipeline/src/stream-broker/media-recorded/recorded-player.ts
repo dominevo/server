@@ -1,4 +1,5 @@
 import type { CamProfile, MediaAccept, MediaQuality } from '@dominevo/types'
+import { isTile } from '../media-session/auto-rule.js'
 import {
   numbered,
   type OpenRefusal,
@@ -19,8 +20,7 @@ import {
 import type { RecordedAccess, RecordedReading } from '../recorded/recorded-reading.js'
 import type { ScrubFragmentCache } from '../recorded/scrub-fragment-cache.js'
 import { readFragmentSound } from '../recorded/segment-sound.js'
-import { TimelineSession } from '../recorded/timeline-session.js'
-import { isTile } from '../media-session/auto-rule.js'
+import { type ScrubTierMissOptions, TimelineSession } from '../recorded/timeline-session.js'
 import { AutoQuality } from './auto-quality.js'
 import { Climb, type Warmed } from './climb.js'
 import { PositionPace } from './position-pace.js'
@@ -239,6 +239,7 @@ export class TimelinePlayer implements RecordedPlayer {
       mayPlay: () => true,
       newestPositionWins: true,
       locate: (args) => this.locatePlayable(args),
+      mayStepUp: (to) => this.auto === null || (isProfile(to) && this.auto.hasRoomFor(to)),
       makeFeeder: (quality) => this.makeFeeder(quality),
       onLog: from.onLog,
     })
@@ -885,9 +886,9 @@ export class TimelinePlayer implements RecordedPlayer {
     this.answer('scrubTo', FAILED, reason, asked?.cmd)
   }
 
-  private async searchTier(miss: ScrubTierMiss): Promise<void> {
+  private async searchTier(miss: ScrubTierMiss, options?: ScrubTierMissOptions): Promise<void> {
     try {
-      await this.timeline.handleScrubTierMiss(miss)
+      await this.timeline.handleScrubTierMiss(miss, options)
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err)
       this.from.onLog('scrub-feeder: tier fallback failed', { epochMs: miss.epochMs, error })
@@ -930,7 +931,7 @@ export class TimelinePlayer implements RecordedPlayer {
     this.codecs.refuse(reader.profile, atMs, refusal)
     if (isKnown) return this.refuseAttempt(refusal, 'no quality can be played')
     if (drag !== null) {
-      void this.searchTier({ epochMs: atMs, dragId: drag.id }).then(() => {
+      void this.searchTier({ epochMs: atMs, dragId: drag.id }, { isUnplayable: true }).then(() => {
         // Still the same reader: there is no other quality here.
         if (this.reader === reader && this.drag === drag && !this.closed) {
           this.refuseAttempt(refusal, 'no quality can be played')

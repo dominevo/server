@@ -8,8 +8,8 @@
  * against a recording that has `high` footage only.
  */
 import { describe, expect, it, vi } from 'vitest'
+import { type LocateResult, RecordedFeeder } from '../recorded-feeder.js'
 import { TimelineSession } from '../timeline-session.js'
-import { RecordedFeeder, type LocateResult } from '../recorded-feeder.js'
 
 const flush = () => new Promise<void>((r) => setTimeout(r, 15))
 
@@ -137,5 +137,113 @@ describe('scrub tier fallback (planning#852)', () => {
     await empty.handleScrubTierMiss({ epochMs: 6500, dragId: 'd1' })
     expect(built).toBe(1)
     empty.dispose()
+  })
+})
+
+/** `high` everywhere, `low` with a hole from 10 s to 400 s (planning#1368). */
+function holedRig(options: { mayStepUp?: () => boolean; lowFails?: () => boolean } = {}) {
+  const built: string[] = []
+  const pushed: string[] = []
+  const locate = async (args: { profile: string; epochMs: number }): Promise<LocateResult> => {
+    const { profile, epochMs } = args
+    if (profile === 'low' && options.lowFails?.() === true) throw new Error('segment read timeout')
+    if (profile === 'low' && epochMs >= 10_000 && epochMs < 400_000) {
+      return { kind: 'gap', nearestEdgeMs: 400_000, prevEndMs: 10_000 }
+    }
+    if (profile === 'mid') return { kind: 'gap', nearestEdgeMs: null, prevEndMs: null }
+    return { kind: 'segment', startMs: Math.floor(epochMs / 1000) * 1000, durMs: 1000, bytes: 3 }
+  }
+  const ts: TimelineSession = new TimelineSession({
+    mayPlay: () => true,
+    session: {
+      setLiveFeedGate: () => {},
+      pushRecordedAccessUnit: () => {},
+      requestKeyframe: () => {},
+      sendControl: () => {},
+      takeVideoWireRtpTs: () => undefined,
+    },
+    deviceId: 3629,
+    locate,
+    ...(options.mayStepUp === undefined ? {} : { mayStepUp: options.mayStepUp }),
+    makeFeeder: (profile) => {
+      built.push(profile)
+      return new RecordedFeeder({
+        deviceId: 3629,
+        profile,
+        locate,
+        readBytes: vi.fn(async () => new Uint8Array([1, 2, 3])),
+        demux: vi.fn(async () => [AU(0, true), AU(40), AU(80)]),
+        sink: { pushAccessUnit: () => pushed.push(profile) },
+        onState: () => {},
+        onPosition: () => {},
+        onScrubTierMiss: (miss) => void ts.handleScrubTierMiss(miss),
+      })
+    },
+  })
+  const drag = async (epoch: number): Promise<void> => {
+    await ts.handleControl({ t: 'scrubTo', epoch })
+    await flush()
+    ts.handleControl({ t: 'scrubAck' })
+    await flush()
+  }
+  const start = async (): Promise<void> => {
+    await ts.handleControl({ t: 'setProfile', profile: 'low' })
+    await ts.handleControl({ t: 'scrubStart', dragId: 'd1' })
+  }
+  return { ts, built, pushed, drag, start }
+}
+
+describe('what a miss on the quality of a drag leads to (planning#1368)', () => {
+  it('goes back to it at the next position that it has', async () => {
+    const r = holedRig()
+    await r.start()
+    await r.drag(200_000)
+    expect(r.built).toEqual(['low', 'high'])
+
+    await r.drag(500_000)
+
+    expect(r.built).toEqual(['low', 'high', 'low'])
+    expect(r.pushed.at(-1)).toBe('low')
+    r.ts.dispose()
+  })
+
+  it('does not leave it for a lookup that failed', async () => {
+    let lookups = 0
+    // The drag's own lookup finds a hole; the one that looks for another quality times out.
+    const r = holedRig({ lowFails: () => (lookups += 1) > 1 })
+    await r.start()
+    await r.drag(200_000)
+
+    expect(r.built).toEqual(['low'])
+    r.ts.dispose()
+  })
+
+  it('holds where a higher quality has no room, and asks again after a position it has', async () => {
+    let hasRoom = false
+    const r = holedRig({ mayStepUp: () => hasRoom })
+    await r.start()
+    await r.drag(200_000)
+    expect(r.built).toEqual(['low'])
+    expect(r.pushed).toEqual([])
+
+    await r.drag(5_000)
+    hasRoom = true
+    await r.drag(200_000)
+
+    expect(r.built).toEqual(['low', 'high'])
+    r.ts.dispose()
+  })
+
+  it('keeps the release of a drag on it when its lookup fails', async () => {
+    let fails = false
+    const r = holedRig({ lowFails: () => fails })
+    await r.start()
+    await r.drag(5_000)
+    fails = true
+    await r.ts.handleControl({ t: 'scrubCommit', epoch: 500_000, dragId: 'd1' })
+    await flush()
+
+    expect(r.built).toEqual(['low'])
+    r.ts.dispose()
   })
 })

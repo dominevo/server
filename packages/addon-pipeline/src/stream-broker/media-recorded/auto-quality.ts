@@ -115,6 +115,16 @@ export class AutoQuality {
     return this.weightNow(this.moving ?? this.wanted) ?? 0
   }
 
+  /**
+   * Whether the link proved room for this quality, as the ladder asks before it goes up. Nothing is
+   * measured for it: a drag that finds no room holds its picture.
+   */
+  hasRoomFor(tier: CamProfile): boolean {
+    if (this.isOverCeiling(tier)) return false
+    const { proof } = this
+    return (proof.isFresh && this.isProven(tier)) || (proof.takeMeasured() && this.isProven(tier))
+  }
+
   /** What the page is told while this quality is shown. */
   stateOf(step: CamProfile): MediaAutoState {
     if (this.askAbout !== null) return { step, why: 'codec-unasked', codec: this.askAbout }

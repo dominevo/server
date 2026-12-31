@@ -12,9 +12,9 @@ import {
   scrubWarmFillByteBudget,
   scrubWholeSegmentCeilingBytes,
 } from './scrub-read-budget'
-import type { SoundShape } from './segment-sound.js'
 import type { AccessUnit } from './segment-demux'
 import { repairSegmentPts } from './segment-pts-repair.js'
+import type { SoundShape } from './segment-sound.js'
 
 /**
  * recorded-feeder — orchestrates a playback cursor for one (deviceId, profile).
@@ -1070,6 +1070,8 @@ export class RecordedFeeder {
   private scrubDemuxMark: DemuxPathCounts | null = null
   /** Once-per-drag guard: a dead-zone drag ticks fast; one line says it all. */
   private scrubNoFootageLogged = false
+  /** The host was told of this miss; a position that has footage ends it. */
+  private scrubMissTold = false
   /** Once-per-drag guard for the zero-credit park (every pointer move parks). */
   private scrubParkLogged = false
   /** Sampling clocks for the two per-tick lines that survive. */
@@ -1872,6 +1874,7 @@ export class RecordedFeeder {
     this.scrubPrefetched = new Set()
     this.scrubCursor = null
     this.scrubNoFootageLogged = false
+    this.scrubMissTold = false
     this.scrubParkLogged = false
     this.scrubDeadlineLogged = false
     this.scrubOversizeLogged = false
@@ -2871,8 +2874,8 @@ export class RecordedFeeder {
                 epochMs: target,
               })
             }
-            this.deps.onScrubTierMiss?.({ epochMs: target, dragId: this.scrubDragId })
           }
+          this.tellScrubMiss(target)
           this.deps.onScrubNoFootage?.(target, loc.nearestEdgeMs)
           return null
         }
@@ -2896,8 +2899,8 @@ export class RecordedFeeder {
               dragId: this.scrubDragId,
               epochMs: target,
             })
-            this.deps.onScrubTierMiss?.({ epochMs: target, dragId: this.scrubDragId })
           }
+          this.tellScrubMiss(target)
           this.deps.onScrubNoFootage?.(target, null)
           return null
         }
@@ -2909,6 +2912,7 @@ export class RecordedFeeder {
         loc = snapped
         effTarget = decision.snapMs
       }
+      this.scrubMissTold = false
       // A snapped target — or one another resolution already landed — may hit
       // a fragment that IS already warm.
       const warm = this.scrubCache.covering(this.deps.profile, effTarget)
@@ -2951,6 +2955,13 @@ export class RecordedFeeder {
       if (this.scrubResolvesInFlight === 0) this.scrubTickReadInFlight = false
       if (this.scrubResolve?.target === target) this.scrubResolve = null
     }
+  }
+
+  /** Once for each run of positions without footage: another quality may have them. */
+  private tellScrubMiss(epochMs: number): void {
+    if (this.scrubMissTold) return
+    this.scrubMissTold = true
+    this.deps.onScrubTierMiss?.({ epochMs, dragId: this.scrubDragId })
   }
 
   /**
@@ -4194,6 +4205,7 @@ export class RecordedFeeder {
     this.scrubPrevTarget = null
     this.scrubCursor = null
     this.scrubNoFootageLogged = false
+    this.scrubMissTold = false
     this.scrubParkLogged = false
     this.scrubDeadlineLogged = false
     this.scrubOversizeLogged = false
