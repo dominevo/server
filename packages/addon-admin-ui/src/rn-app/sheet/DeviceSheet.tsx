@@ -9,15 +9,15 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-na
 import { useDashboardHost } from '../../dashboards/data/host'
 import { drawnDevice } from '../../dashboards/model/containers'
 import { askOfAction } from '../../dashboards/model/detail-asks'
-import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { localNumbers } from '../../dashboards/model/tenths'
+import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { mainAction } from '../../dashboards/model/tile-controls'
 import { AlarmSheet } from '../alarm/AlarmSheet'
 import { CommandNotes, QuestionBody, useQuestionTitle } from '../commands/CommandSurface'
 import { onlyLooked } from '../commands/offered'
 import type { Commander } from '../commands/use-commander'
-import { DeviceRemote } from '../remote/DeviceRemote'
 import { Button, KitCameraPicture } from '../kit-parts'
+import { DeviceRemote } from '../remote/DeviceRemote'
 import { TOUCH } from '../tiles/parts'
 import { useWords } from '../words'
 import type { ControlsContext } from './SheetControls'
@@ -187,8 +187,10 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
     .map((one) => localNumbers(one, language))
   const said = { color: colors.foregroundMuted, fontSize: typography.size.md }
   const old = !connected || stale
-  // Asked inside this sheet: a second modal over a modal is one iOS can refuse or leave unseen.
-  const asking = commander.question?.deviceId === deviceId
+  // Asked inside this sheet, whatever device it is about: a second modal over a modal is one iOS
+  // can refuse or leave unseen, and a question drawn nowhere holds every other command.
+  const { question } = commander
+  const asking = question !== null
   // An alarm is its modes and its code pad, not the controls of its detail.
   const alarm = tile.kind === 'alarm'
   const title = useQuestionTitle(commander)
@@ -221,7 +223,7 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
         }}
       />
       <SheetHeader
-        title={tile.name}
+        title={question?.name ?? tile.name}
         actions={
           read.detail && !asking && !alarm ? (
             <PowerButton detail={read.detail} context={context} />

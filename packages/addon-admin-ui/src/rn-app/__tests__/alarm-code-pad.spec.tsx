@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlarmCodePad } from '../alarm/AlarmCodePad'
+import { fireAppState } from './host-stubs/react-native'
 import { change, resetHost } from './host-stubs/viewer-kit'
 
 const sent = vi.fn<(code: string) => void>()
@@ -67,11 +68,12 @@ describe('the code pad', () => {
     expect(dots()).toBe(0)
   })
 
-  it('is empty when drawn anew, as for another person or server', () => {
-    const shown = render(pad())
-    type('73')
-    shown.unmount()
+  it('is emptied when the app switcher covers the app, before it is in the background', () => {
     render(pad())
+    type('73')
+    act(() => fireAppState('inactive'))
     expect(dots()).toBe(0)
+    fireEvent.click(key('Disarm'))
+    expect(sent).not.toHaveBeenCalled()
   })
 })

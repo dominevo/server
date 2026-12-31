@@ -25,9 +25,10 @@ export function SheetLevel(props: SheetLevelProps): ReactElement {
   const { label, value, min, max, step, tall, disabled, waiting, words, onSet } = props
   const { colors, spacing, typography } = useKitTheme()
   const [sent, setSent] = useState<number | null>(null)
+  // `sent` is in the list so that a command dropped without running is let go of too.
   useEffect(() => {
     if (!waiting) setSent(null)
-  }, [waiting, value])
+  }, [waiting, value, sent])
   const held = sent ?? value
   const drag = useKitValueDrag({
     value: held,
@@ -39,8 +40,8 @@ export function SheetLevel(props: SheetLevelProps): ReactElement {
     valueText: words(held),
     disabled,
     onCommit: (next) => {
-      setSent(next)
       onSet(next)
+      setSent(next)
     },
   })
   const part = `${(drag.fraction ?? 0) * 100}%` as const

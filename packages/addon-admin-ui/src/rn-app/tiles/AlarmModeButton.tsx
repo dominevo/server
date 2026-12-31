@@ -20,12 +20,14 @@ interface AlarmModeButtonProps {
 export function AlarmModeButton(props: AlarmModeButtonProps): ReactElement {
   const { label, spoken, current, onPress, onLongPress, openLabel } = props
   const { colors, radius, spacing, typography } = useTileLook()
+  // A mode that cannot be chosen is still held to open the sheet: a disabled box takes no hold.
+  const dead = !onPress && !onLongPress
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={spoken}
-      accessibilityState={{ selected: current, disabled: !onPress }}
-      disabled={!onPress}
+      accessibilityState={{ selected: current, disabled: dead }}
+      disabled={dead}
       onPress={onPress}
       onLongPress={onLongPress}
       {...openerActions(onLongPress, openLabel)}

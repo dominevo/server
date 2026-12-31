@@ -37,6 +37,7 @@ import { useReturn } from './page/use-return'
 import { StaleNote } from './StaleNote'
 import { Loading, StateView } from './StateViews'
 import { readStateOf } from './screen-state'
+import { CoveredContext } from './tiles/covered'
 import { useWords } from './words'
 
 type Reads = ReturnType<typeof createDashboardReads>
@@ -165,21 +166,25 @@ function Dashboards(): ReactElement {
       {stale ? <StaleNote onRetry={retry} /> : null}
       {chosen ? (
         <>
-          <OpenDashboard
-            key={chosen.id}
-            summary={chosen}
-            read={open}
-            reads={reads}
-            page={pages[chosen.id]}
-            onPage={(pageId) =>
-              pagePlace.set(keptPages({ ...pages, [chosen.id]: pageId }, dashboards))
-            }
-            onOpenDashboards={() => setChoosing(true)}
-            since={since}
-            commander={commander}
-            sheet={sheet}
-            onSheet={setSheet}
-          />
+          <CoveredContext.Provider
+            value={sheet !== null || choosing || commander.question !== null}
+          >
+            <OpenDashboard
+              key={chosen.id}
+              summary={chosen}
+              read={open}
+              reads={reads}
+              page={pages[chosen.id]}
+              onPage={(pageId) =>
+                pagePlace.set(keptPages({ ...pages, [chosen.id]: pageId }, dashboards))
+              }
+              onOpenDashboards={() => setChoosing(true)}
+              since={since}
+              commander={commander}
+              sheet={sheet}
+              onSheet={setSheet}
+            />
+          </CoveredContext.Provider>
           {/* Over an open sheet the sheet itself asks. */}
           {sheet === null ? <CommandQuestion commander={commander} /> : null}
           <DashboardsSheet

@@ -117,6 +117,9 @@ declare module 'react-native' {
   export const StyleSheet: {
     create<T extends Readonly<Record<string, ViewStyle | TextStyle>>>(styles: T): T
   }
+  export const AppState: {
+    addEventListener(type: 'change', listener: (state: string) => void): { remove(): void }
+  }
   export function useWindowDimensions(): {
     readonly width: number
     readonly height: number

@@ -10,8 +10,8 @@ import { logger, useCapClient, useKitFrameActive } from '@dominevo/viewer-kit'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDashboardHost } from '../../dashboards/data/host'
 import { OFF } from '../../dashboards/model/alarm-modes'
-import { drawnDevice } from '../../dashboards/model/containers'
 import { askingFirst } from '../../dashboards/model/asks-first'
+import { drawnDevice } from '../../dashboards/model/containers'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { createHubReads } from '../hub-reads'
 import { type Outcome, type Question, type ShownPage, signatureOf } from './outcome'
@@ -26,8 +26,11 @@ export interface Commander {
   readonly ask: (deviceId: number, ask: TileAsk) => void
   /** A mode of an alarm no command of its tile brings to: asked, then sent to the panel. */
   readonly askAlarm: (deviceId: number, order: AlarmOrder) => void
-  /** Sent to the panel at once: the code typed for it was the yes. The code is not kept. */
-  readonly sendCode: (deviceId: number, order: AlarmOrder, code: string) => void
+  /**
+   * Sent to the panel at once: the code typed for it was the yes. The code is not kept. `signature`
+   * is what the tile said when the pad opened: another one since, and nothing is sent.
+   */
+  readonly sendCode: (deviceId: number, order: AlarmOrder, code: string, signature: string) => void
   readonly confirm: () => void
   readonly dismiss: () => void
   /** The same command again, asked again where it was asked. */
@@ -239,14 +242,18 @@ export function useCommander(): Commander {
   )
 
   const sendCode = useCallback(
-    (deviceId: number, order: AlarmOrder, code: string) => {
+    (deviceId: number, order: AlarmOrder, code: string, signature: string) => {
       const given = askOfOrder(order)
       const taken = takenFor(deviceId, given)
       if (!taken) return
+      if (signatureOf(taken.tile) !== signature) {
+        const { name, icon } = taken.tile
+        return refuse(deviceId, { name, icon, ask: given }, 'refused.stale')
+      }
       const drawn = drawnDevice(taken.tile, deviceId)
       void run(deviceId, taken.tile, given, (sending) => sendAlarm(sending, drawn, order, code))
     },
-    [takenFor, run],
+    [takenFor, refuse, run],
   )
 
   const dismiss = useCallback(() => open(null), [open])

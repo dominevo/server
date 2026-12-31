@@ -5,7 +5,7 @@
  */
 import { Icon, useKitFrameActive, useKitTheme } from '@dominevo/viewer-kit'
 import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { AppState, Pressable, Text, View } from 'react-native'
 import { Button } from '../kit-parts'
 import { useWords } from '../words'
 
@@ -48,6 +48,13 @@ export function AlarmCodePad(props: AlarmCodePadProps): ReactElement {
   useEffect(() => {
     if (!active || off) set('')
   }, [active, off, set])
+  // The app switcher takes its picture while the app is only `inactive`, not yet in the background.
+  useEffect(() => {
+    const left = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') set('')
+    })
+    return () => left.remove()
+  }, [set])
 
   const submit = (): void => {
     const entered = code.current

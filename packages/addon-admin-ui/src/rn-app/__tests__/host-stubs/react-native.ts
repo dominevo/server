@@ -68,6 +68,20 @@ export const Image = ({ source }: { source: { uri: string } }): ReactElement =>
   createElement('img', { src: source.uri, alt: '', 'data-testid': 'image', 'data-uri': source.uri })
 export const ActivityIndicator = (): ReactElement => createElement('div', { role: 'progressbar' })
 export const StyleSheet = { create: <T>(styles: T): T => styles }
+const appStateListeners = new Set<(state: string) => void>()
+
+export const AppState = {
+  addEventListener: (_type: 'change', listener: (state: string) => void) => {
+    appStateListeners.add(listener)
+    return { remove: () => void appStateListeners.delete(listener) }
+  },
+}
+
+/** What iOS says of the app: `active`, `inactive` or `background`. */
+export function fireAppState(state: string): void {
+  for (const listener of appStateListeners) listener(state)
+}
+
 export const useWindowDimensions = (): { width: number; height: number; fontScale: number } => ({
   width: 390,
   height: 844,

@@ -6,9 +6,10 @@ import type { DeviceTile } from '@dominevo/types'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { type ReactElement, useEffect, useState } from 'react'
 import { View } from 'react-native'
-import { drawnDevice } from '../../dashboards/model/containers'
 import { MODES, type Mode, modesOf, OFF, ownAction } from '../../dashboards/model/alarm-modes'
+import { drawnDevice } from '../../dashboards/model/containers'
 import { modeAsk, onlyLooked } from '../commands/offered'
+import { signatureOf } from '../commands/outcome'
 import type { AlarmOrder } from '../commands/send'
 import type { Commander } from '../commands/use-commander'
 import { AlarmModeButton } from '../tiles/AlarmModeButton'
@@ -29,6 +30,8 @@ interface AlarmSheetProps {
 
 interface Typing {
   readonly mode: Mode
+  /** What the tile said when the pad opened: the code is the yes to that. */
+  readonly signature: string
   /** A code was given to the commander, and its end is not known here yet. */
   readonly sent: boolean
 }
@@ -42,6 +45,11 @@ export function AlarmSheet(props: AlarmSheetProps): ReactElement {
   const status = useAlarmStatus(drawnDevice(tile, deviceId), tile, connected)
   const { current, shown } = modesOf(tile, status)
   const [typing, setTyping] = useState<Typing | null>(null)
+  // The permission taken away closes an open pad, and its code with it.
+  const looked = onlyLooked(tile)
+  useEffect(() => {
+    if (looked) setTyping(null)
+  }, [looked])
   const said = commander.outcomes.get(deviceId)
   const outcome = said?.status
   // On its way: the panel has not answered it yet.
@@ -70,8 +78,8 @@ export function AlarmSheet(props: AlarmSheetProps): ReactElement {
         : text('dashboardsApp.alarm.arm', { mode: name(mode) }),
   })
   const choice = (mode: Mode): (() => void) | undefined => {
-    if (mode === current || disabled || busy || onlyLooked(tile)) return undefined
-    if (wantsCode) return () => setTyping({ mode, sent: false })
+    if (mode === current || disabled || busy || looked) return undefined
+    if (wantsCode) return () => setTyping({ mode, signature: signatureOf(tile), sent: false })
     if (ownAction(mode, tile)) {
       const ask = modeAsk(tile, mode)
       return ask ? () => commander.ask(deviceId, ask) : undefined
@@ -81,7 +89,7 @@ export function AlarmSheet(props: AlarmSheetProps): ReactElement {
   }
 
   if (typing) {
-    const { mode } = typing
+    const { mode, signature } = typing
     return (
       <AlarmCodePad
         key={mode}
@@ -94,8 +102,9 @@ export function AlarmSheet(props: AlarmSheetProps): ReactElement {
         sending={typing.sent && sending}
         disabled={disabled || busy}
         onSubmit={(code) => {
-          setTyping({ mode, sent: true })
-          commander.sendCode(deviceId, orderOf(mode), code)
+          // A panel that changed since the pad opened is looked at again: nothing is sent.
+          setTyping(signature === signatureOf(tile) ? { mode, signature, sent: true } : null)
+          commander.sendCode(deviceId, orderOf(mode), code, signature)
         }}
         onCancel={() => setTyping(null)}
         onWithout={

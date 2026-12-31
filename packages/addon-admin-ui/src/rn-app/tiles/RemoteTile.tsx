@@ -7,6 +7,7 @@ import { type ReactElement, useState } from 'react'
 import { type LayoutChangeEvent, Pressable, Text, View } from 'react-native'
 import { Button } from '../kit-parts'
 import { DeviceRemote } from '../remote/DeviceRemote'
+import { useCovered } from './covered'
 import { useTileLook } from './look'
 import { openerActions, TitleRow, TOUCH } from './parts'
 import { labelOf } from './rules'
@@ -28,6 +29,8 @@ export function RemoteTile({ data, onLongPress, openLabel }: RemoteTileProps): R
   const { colors, spacing, typography } = useTileLook()
   const [room, setRoom] = useState<number | null>(null)
   const [keys, setKeys] = useState<number | null>(null)
+  // Under a sheet or a question the keys go: a held one ends, and the tile keeps its size.
+  const covered = useCovered()
   const tooTall = room !== null && keys !== null && keys > room
   return (
     <TileBox size={data.size}>
@@ -70,7 +73,7 @@ export function RemoteTile({ data, onLongPress, openLabel }: RemoteTileProps): R
         ) : null}
         {tooTall ? (
           onLongPress && <Button label={data.openWords} kind="secondary" onPress={onLongPress} />
-        ) : (
+        ) : covered ? null : (
           <View testID="remote-keys" onLayout={(event) => setKeys(heightOf(event))}>
             <DeviceRemote deviceId={data.deviceId} off={data.stale === true} />
           </View>

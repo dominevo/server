@@ -7,10 +7,10 @@ import type { DeviceTile } from '@dominevo/types'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { detailOf } from '../../dashboards/__fixtures__/details'
-import { playerPlaying } from '../../dashboards/__fixtures__/tiles'
+import { lockLocked, playerPlaying } from '../../dashboards/__fixtures__/tiles'
 import { button, dialog, open, pause } from './command-screen'
 import { change, host, resetHost, STUB_REPEAT_MS } from './host-stubs/viewer-kit'
-import { againWidget, type Cells, type PageHub, servePage } from './page-hub'
+import { againWidget, type Cells, deviceWidget, type PageHub, servePage } from './page-hub'
 
 const BIG: Cells = { w: 4, h: 4 }
 const SMALL: Cells = { w: 2, h: 1 }
@@ -142,5 +142,35 @@ describe('the remote on a tile of four by four', () => {
     await screen.findByRole('dialog', { name: 'TV' }, { timeout: 3_000 })
     // The one of the sheet, which scrolls; none is left cut in the tile.
     expect(pads()).toHaveLength(1)
+  })
+
+  it('takes its pad away under a sheet and a question, and ends a held key', async () => {
+    const hub = serve(tv(), BIG)
+    hub.tiles.set(2, lockLocked(2, 'Front door'))
+    hub.widgets = [...hub.widgets, deviceWidget(2)]
+    open()
+    await pad()
+    await hold()
+    fireEvent.click(await button('Front door'))
+    await screen.findByRole('dialog', { name: 'Unlock Front door?' })
+    expect(pads()).toHaveLength(0)
+    await stopped()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await pad()
+    await hold()
+    await openSheet()
+    // Only the sheet's own, which is inside the dialog.
+    expect(pads()).toHaveLength(1)
+    expect(dialog()?.contains(pads()[0] ?? null)).toBe(true)
+    await stopped()
+  })
+
+  it('takes its pad away under the choice of dashboards', async () => {
+    serve(tv(), BIG)
+    open()
+    await pad()
+    fireEvent.click(screen.getByRole('tab', { name: /opens your dashboards/ }))
+    await screen.findByRole('dialog')
+    expect(pads()).toHaveLength(0)
   })
 })
