@@ -286,7 +286,9 @@ requires nothing from a local `node_modules`.
 **The inlined `@dominevo/types` is tree-shaken** ([D1074](../decisions/adr-1074-the-types-package-is-tree-shaken-into-addon-bundles-and-three-guards-not-the-heap-budget-hold-it.md),
 amends [D15](../decisions/adr-0015.md) and [D28](../decisions/adr-0028.md)). `packages/types`
 also emits `dist/esm/` (one file per module, reached through the `module` export
-condition by a bundler; Node and vitest keep the bundled files), declares `"sideEffects": false`, and a
+condition by a bundler; Node and vitest keep the bundled files; written by
+`packages/types/vite.esm.config.ts`, the `client` entry included, so a phone app bundle
+carries one copy of what it takes from the barrel and from `/client`), declares `"sideEffects": false`, and a
 build plugin (`tools/build/pure-initializers.ts`) marks every top-level
 `const X = call(...)` `/* @__PURE__ */`, never a bare statement (those build the event
 taxonomy). An addon keeps only the types code it reaches. Three guards hold it, on the

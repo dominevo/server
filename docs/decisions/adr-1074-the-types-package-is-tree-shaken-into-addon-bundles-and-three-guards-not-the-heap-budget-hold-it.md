@@ -95,3 +95,7 @@ listed in `sideEffects` instead of the flag being dropped.
   names alive. Addon code must therefore never rely on a getter's side effect from a bare
   property read. `scripts/__tests__/addon-treeshake.spec.ts` pins the option (2026-12-04,
   planning#916).
+- `packages/types/src/__tests__/exports-module-condition.spec.ts`: an export with `import` has
+  `module` too, pointing at a file `vite.esm.config.ts` writes, or is named with its reason.
+  `./client` had none: the flat client file was bundled beside the per-file barrel in every
+  app that imported both (planning#1696).
