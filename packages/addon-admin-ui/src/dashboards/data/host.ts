@@ -7,6 +7,7 @@
  */
 import type { System } from '@dominevo/sdk'
 import { createContext, useContext, useSyncExternalStore } from 'react'
+import type { Sighting } from '../model/sightings'
 import type { HubConnection } from './send-over'
 
 type Client = System['trpcClient']
@@ -20,7 +21,13 @@ export interface DashboardHubReads {
   readonly places: Pick<Client['places'], 'list'>
   readonly deviceManager: Pick<Client['deviceManager'], 'listAll'>
   readonly calendarsRead: Pick<Client['calendarsRead'], 'listCalendars' | 'listEvents'>
-  readonly pipelineAnalytics: Pick<Client['pipelineAnalytics'], 'listRecentTracks'>
+  readonly pipelineAnalytics: {
+    readonly listRecentTracks: {
+      readonly query: (
+        input: Parameters<Client['pipelineAnalytics']['listRecentTracks']['query']>[0],
+      ) => Promise<{ readonly tracks: readonly Sighting[] }>
+    }
+  }
   readonly weatherForecast: Pick<Client['weatherForecast'], 'getForecast' | 'listPlaces'>
   readonly addons: Pick<Client['addons'], 'list'>
   readonly deviceHistory: Pick<Client['deviceHistory'], 'listSeries' | 'query'>

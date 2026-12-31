@@ -29,10 +29,11 @@
 import type { MediaOwnerType } from '@dominevo/types'
 import { isEventOwnerType } from '@dominevo/types'
 import { useEffect, useState } from 'react'
+import { EVENT_MEDIA_ROUTE } from './event-media-route'
 import { hubPath } from './mount'
 
 /** The hub-ROOT route, for composing on an explicit origin (a public tunnel). */
-export const EVENT_MEDIA_ROUTE = '/addon/pipeline-analytics/event-media' // hub-path-ok: composed on an explicit origin by buildMediaUrl
+export { EVENT_MEDIA_ROUTE }
 /** The same-origin path under this page's mount, for fetch and <img>. */
 export const EVENT_MEDIA_BASE = hubPath(EVENT_MEDIA_ROUTE)
 const ADMIN_TOKEN_STORAGE_KEY = 'dominevo_admin_token'

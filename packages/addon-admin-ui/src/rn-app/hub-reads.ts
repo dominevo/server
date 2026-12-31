@@ -15,9 +15,24 @@ import {
 // The one list of the device manager, without its capability (planning#1696).
 import { DeviceInfoListSchema } from '@dominevo/types/client'
 import { type KitCapClient, logger } from '@dominevo/viewer-kit'
-import type { z } from 'zod'
+import { z } from 'zod'
 import type { DashboardHubReads } from '../dashboards/data/host'
 import type { DashboardsPort } from '../dashboards/data/port'
+
+/** Only what the app tells of a track: the capability's own schema is far larger than that. */
+const SightingsSchema = z.object({
+  tracks: z.array(
+    z.object({
+      trackId: z.string(),
+      deviceId: z.number(),
+      className: z.string(),
+      label: z.string().optional(),
+      subLabel: z.string().optional(),
+      lastSeen: z.number(),
+      active: z.boolean(),
+    }),
+  ),
+})
 
 /** A read the hub never answers errors instead of hanging. */
 const READ_DEADLINE_MS = 20_000
@@ -82,13 +97,7 @@ export function createHubReads(client: KitCapClient): DashboardHubReads {
       listEvents: read(client, 'calendarsRead', 'listEvents', calendars.listEvents.output),
     },
     pipelineAnalytics: {
-      // The app draws no camera events: it carries no schema to read them with.
-      listRecentTracks: {
-        query: () =>
-          Promise.reject(
-            new Error('No procedure found on path "pipelineAnalytics.listRecentTracks"'),
-          ),
-      },
+      listRecentTracks: read(client, 'pipelineAnalytics', 'listRecentTracks', SightingsSchema),
     },
     weatherForecast: {
       getForecast: read(client, 'weatherForecast', 'getForecast', weather.getForecast.output),

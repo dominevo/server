@@ -174,5 +174,7 @@
   "dashboardsApp.sentence.lights_other": "{{count}} lights on.",
   "dashboardsApp.sentence.openOne": "Open: {{name}}.",
   "dashboardsApp.sentence.open_one": "{{count}} opening is open.",
-  "dashboardsApp.sentence.open_other": "{{count}} openings are open."
+  "dashboardsApp.sentence.open_other": "{{count}} openings are open.",
+  "dashboardsApp.events.none": "Nothing seen recently",
+  "dashboardsApp.events.retry": "Could not be read. Tap to retry"
 }

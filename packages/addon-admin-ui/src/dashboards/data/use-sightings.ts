@@ -1,10 +1,10 @@
 /** The last things some cameras saw. */
-import type { RecentTracksPage } from '@dominevo/types'
+import type { Sighting } from '../model/sightings'
 import { useDashboardHost } from './host'
 import { SAFETY_READ_MS } from './safety-read'
 import { useWidgetRead, type WidgetRead } from './widget-read'
 
-export type Sighting = RecentTracksPage['tracks'][number]
+export type { Sighting }
 
 const SIGHTINGS = 12
 

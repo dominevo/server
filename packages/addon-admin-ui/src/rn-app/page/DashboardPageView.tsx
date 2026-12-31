@@ -25,7 +25,7 @@ import { layoutFor } from '../../dashboards/model/derive'
 import { conditionsOf, hiddenOn, shownLayout, widgetsOf } from '../../dashboards/model/visibility'
 import { devicesOf } from '../../dashboards/model/widget-name'
 import type { Commander } from '../commands/use-commander'
-import { drawnDeviceOf } from '../map/widget'
+import { drawnDeviceOf, toldDevicesOf } from '../map/widget'
 import { PERSON } from '../native-host'
 import { StaleNote } from '../StaleNote'
 import { DeviceSheet } from '../sheet/DeviceSheet'
@@ -136,8 +136,7 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
       const roomId = roomIdOf(widget)
       const room = roomId === undefined ? NO_ROOM : rooms.readOf(roomId)
       const deviceId = drawnDeviceOf({ widget })
-      const ids =
-        room.status === 'ok' ? room.room.deviceIds : deviceId === undefined ? [] : [deviceId]
+      const ids = room.status === 'ok' ? room.room.deviceIds : toldDevicesOf(widget)
       const devices = ids.map((one): CellDevice => ({ deviceId: one, read: tiles.tileOf(one) }))
       const command = deviceId === undefined ? undefined : outcomes.get(deviceId)?.status
       const running = ids.filter((one) => outcomes.get(one)?.status === 'running').join(',')

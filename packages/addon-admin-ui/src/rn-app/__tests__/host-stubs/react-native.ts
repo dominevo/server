@@ -66,8 +66,21 @@ export const View = element('div')
 export const Text = element('span')
 export const Pressable = element('button')
 export const ScrollView = element('div')
-export const Image = ({ source }: { source: { uri: string } }): ReactElement =>
-  createElement('img', { src: source.uri, alt: '', 'data-testid': 'image', 'data-uri': source.uri })
+export const Image = ({
+  source,
+  onError,
+}: {
+  source: { uri: string; headers?: Readonly<Record<string, string>> }
+  onError?: () => void
+}): ReactElement =>
+  createElement('img', {
+    src: source.uri,
+    alt: '',
+    'data-testid': 'image',
+    'data-uri': source.uri,
+    'data-headers': JSON.stringify(source.headers),
+    onError,
+  })
 export const ActivityIndicator = (): ReactElement => createElement('div', { role: 'progressbar' })
 export const StyleSheet = { create: <T>(styles: T): T => styles }
 const appStateListeners = new Set<(state: string) => void>()

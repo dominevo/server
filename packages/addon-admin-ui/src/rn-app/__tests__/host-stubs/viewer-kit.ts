@@ -166,7 +166,9 @@ export function fireDeviceChange(...ids: number[]): void {
 }
 export const useHubUrl = () => (path: string) =>
   path.startsWith('/') ? `https://hub.test${path}` : path
-export const useAuthHeaders = () => (): Record<string, string> | undefined => undefined
+export const useAuthHeaders = () => (): Record<string, string> | undefined => ({
+  Authorization: 'Bearer test',
+})
 export const useKitLanguage = () => ({ preference: host.language, resolved: host.language })
 
 export function useKitCatalog(catalogs: Record<string, Record<string, string>>) {

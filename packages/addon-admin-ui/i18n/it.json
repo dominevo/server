@@ -174,5 +174,7 @@
   "dashboardsApp.sentence.lights_other": "{{count}} luci accese.",
   "dashboardsApp.sentence.openOne": "Aperto: {{name}}.",
   "dashboardsApp.sentence.open_one": "{{count}} apertura aperta.",
-  "dashboardsApp.sentence.open_other": "{{count}} aperture aperte."
+  "dashboardsApp.sentence.open_other": "{{count}} aperture aperte.",
+  "dashboardsApp.events.none": "Nessun evento recente",
+  "dashboardsApp.events.retry": "Lettura non riuscita. Tocca per riprovare"
 }

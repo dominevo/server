@@ -6,9 +6,9 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mediaOwnerPath, useAuthedImage } from '../../lib/authed-media'
 import { vocabLocale } from '../../pages/build/flow/command-vocab'
-import { type PageTiles, usePageTilesContext } from '../data/page-tiles'
+import { usePageTilesContext } from '../data/page-tiles'
 import { type Sighting, useSightings } from '../data/use-sightings'
-import { midnight } from '../model/agenda'
+import { camerasOf, momentOf } from '../model/sightings'
 import { ListTile } from './ListTile'
 import { MissingTile, NotReadLink } from './TileCard'
 import { useMinute } from './use-minute'
@@ -24,14 +24,6 @@ function Picture({ trackId }: Pick<Sighting, 'trackId'>): ReactNode {
       {failed && <ScanEye className="size-4.5" aria-hidden />}
     </span>
   )
-}
-
-/** The time of today, and the day of any other. */
-function momentOf(ms: number, now: number, language: string): string {
-  const time = { hour: '2-digit', minute: '2-digit' } as const
-  const day = { day: 'numeric', month: 'short' } as const
-  const options = ms >= midnight(now) ? time : day
-  return new Intl.DateTimeFormat(language, options).format(ms)
 }
 
 interface SightingRowProps {
@@ -61,23 +53,6 @@ function SightingRow({ sighting, camera, now }: SightingRowProps): ReactNode {
       </time>
     </li>
   )
-}
-
-type Cameras =
-  | { readonly status: 'pending' | 'failed' | 'gone' }
-  | { readonly status: 'ok'; readonly names: ReadonlyMap<number, string> }
-
-/** The ones this person may see, known only when the hub answered for all of them. */
-function camerasOf(ids: readonly number[], tileOf: PageTiles['tileOf']): Cameras {
-  const reads = ids.map((id) => ({ id, read: tileOf(id) }))
-  const missing = (['pending', 'failed'] as const).find((status) =>
-    reads.some(({ read }) => read.status === status),
-  )
-  if (missing) return { status: missing }
-  const names = new Map(
-    reads.flatMap(({ id, read }) => (read.status === 'ok' ? [[id, read.tile.name] as const] : [])),
-  )
-  return names.size === 0 ? { status: 'gone' } : { status: 'ok', names }
 }
 
 export function CameraEventsWidget({ widget }: CoreWidgetProps): ReactNode {
