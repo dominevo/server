@@ -5,7 +5,8 @@
  * same rule, so a `people` chip loses only those ids. In a breakpoint this version
  * does not know the position is left behind; the reader ignores one that names nothing.
  *
- * A device that is only read goes too. In a computed value its place stays, without a device: a sum
+ * A device that is only read goes too. The second device of a tile goes from its field and the
+ * widget stays. In a computed value its place stays, without a device: a sum
  * then has no value and its card says why, where a sum of the others would be a believable wrong
  * number. A condition that reads it goes whole, also the part on other devices: nobody can read the
  * device any more, and a condition that cannot be read shows the widget (`judge-conditions`). What is
@@ -21,6 +22,7 @@ import {
   type DashboardWidget,
   DashboardBreakpointSchema,
   type PageLayout,
+  secondFieldOf,
 } from '@dominevo/types'
 
 const isGone = (input: unknown, gone: ReadonlySet<number>): input is object =>
@@ -49,6 +51,13 @@ function withoutCondition(widget: DashboardWidget, gone: ReadonlySet<number>): D
   return Object.keys(rest).length === 0 ? others : { ...widget, visible: rest }
 }
 
+function withoutSecond(widget: DashboardWidget, gone: ReadonlySet<number>): DashboardWidget {
+  const device = secondFieldOf(widget)
+  if (device === undefined || !gone.has(device)) return widget
+  const { second: _gone, ...others } = widget
+  return others
+}
+
 function withoutDevices(
   widget: DashboardWidget,
   gone: ReadonlySet<number>,
@@ -57,7 +66,8 @@ function withoutDevices(
   const opensNone = devices.length === 0 && widget.devices.length > 0
   // A computed value is made of its readings; the device it opens is only where a tap goes.
   if (opensNone && autoWidgetReadings(widget).length === 0) return null
-  return withoutCondition(withoutInputs({ ...widget, devices }, gone), gone)
+  const kept = withoutSecond({ ...widget, devices }, gone)
+  return withoutCondition(withoutInputs(kept, gone), gone)
 }
 
 /** A chip left with no device goes, whatever its source. One that never named a device stays. */

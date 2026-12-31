@@ -11,6 +11,7 @@ import {
   type DashboardPage,
   type DashboardWidget,
   devicesOfDashboard,
+  secondFieldOf,
   newAutoWidgets,
   PageLayoutSchema,
   unreadableAutoWidgets,
@@ -168,7 +169,11 @@ function rightsRefusal(
 /** The widget with the devices the person sees; none when it had some and loses them all. */
 function visibleWidget(person: FakePerson, widget: DashboardWidget): readonly DashboardWidget[] {
   const devices = widget.devices.filter((device) => person.reach?.has(device))
-  return devices.length === 0 && widget.devices.length > 0 ? [] : [{ ...widget, devices }]
+  if (devices.length === 0 && widget.devices.length > 0) return []
+  const second = secondFieldOf(widget)
+  if (second === undefined || person.reach?.has(second)) return [{ ...widget, devices }]
+  const { second: _hidden, ...others } = widget
+  return [{ ...others, devices }]
 }
 
 /** The chip with the devices the person sees; none when it had some and loses them all. */

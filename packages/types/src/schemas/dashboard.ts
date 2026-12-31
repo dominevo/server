@@ -18,6 +18,7 @@ import { type DashboardBreakpoint, DashboardBreakpointSchema } from './dashboard
 import { DashboardIdSchema, deviceListProblems, isCell } from './dashboard-common.js'
 import { placementProblems } from './dashboard-placement.js'
 import { countRaw, heaviestRawPageId } from './dashboard-raw.js'
+import { secondDeviceOf } from './dashboard-second.js'
 import {
   conditionDevices,
   conditionReadings,
@@ -193,6 +194,8 @@ const DashboardWidgetShape = z.object({
   /** The only place that gives access to a device: never derived from `config` or `visible`. */
   devices: z.array(z.number()),
   config: z.record(z.string(), z.unknown()),
+  /** `{ device }`, read by `secondDeviceOf`: another device the widget only reads. */
+  second: z.unknown().optional(),
   look: DashboardWidgetLookSchema.optional(),
   /** What a tap opens; absent = what the widget does on its own. */
   tap: DashboardWidgetTapSchema.optional(),
@@ -398,7 +401,7 @@ const MOST_ENTRIES: number = (() => {
   return pages + pages * chipsPerPage + placed * (1 + DashboardBreakpointSchema.options.length)
 })()
 const MOST_DEVICES: number =
-  DASHBOARD_BOUNDS.widgets * DASHBOARD_BOUNDS.devicesPerWidget +
+  DASHBOARD_BOUNDS.widgets * (DASHBOARD_BOUNDS.devicesPerWidget + 1) +
   DASHBOARD_BOUNDS.pages * DASHBOARD_BOUNDS.chipsPerPage * DASHBOARD_CHIP_BOUNDS.devices
 
 /** A key that is written takes four bytes or more, so only members left out can reach this. */
@@ -505,6 +508,9 @@ function joinUses(a: DashboardDeviceUse, b: DashboardDeviceUse): DashboardDevice
   }
 }
 
+const secondsIn = (pages: readonly DashboardPage[]): readonly number[] =>
+  widgetsOf(pages).flatMap((widget) => secondDeviceOf(widget) ?? [])
+
 /** Every device the dashboard names, with the most any of its widgets or chips opens on it. */
 export function devicesOfDashboard(
   content: DashboardContent,
@@ -513,6 +519,7 @@ export function devicesOfDashboard(
   const named = [
     ...widgetsOf(content.pages).map((widget) => ({ devices: widget.devices, use: useOf(widget) })),
     ...chipsIn(content.pages).map((chip) => ({ devices: chip.devices, use: useOfChip(chip) })),
+    ...secondsIn(content.pages).map((device) => ({ devices: [device], use: VIEW_ONLY })),
   ]
   for (const { devices, use } of named) {
     for (const device of devices) {

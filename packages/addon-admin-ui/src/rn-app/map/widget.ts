@@ -1,5 +1,6 @@
 /** A widget of a page as the tile it is drawn with. */
 import type { DeviceTile, NowPlayingView } from '@dominevo/types'
+import { secondDeviceOf } from '@dominevo/types/client'
 import type { TileRead } from '../../dashboards/data/page-tiles'
 import type { RoomRead } from '../../dashboards/data/rooms'
 import { coreDevicesOf } from '../../dashboards/model/widget-name'
@@ -9,6 +10,7 @@ import { deviceTile } from './device'
 import type { Drawn } from './drawn'
 import { lightsTile } from './lights'
 import { missingTile, webTile } from './plain'
+import { withReading } from './reading'
 import { roomTile } from './room'
 import { sensorTile } from './sensor'
 
@@ -38,7 +40,9 @@ const READS_ITS_OWN = new Set(['camera-events'])
 export function toldDevicesOf(widget: MapContext['widget']): readonly number[] {
   if (widget.source === 'core' && READS_ITS_OWN.has(widget.widgetId)) return widget.devices
   const one = drawnDeviceOf({ widget })
-  return one === undefined ? [] : [one]
+  if (one === undefined) return []
+  const second = secondDeviceOf(widget)
+  return second === undefined ? [one] : [one, second]
 }
 
 /** A door or a window left open asks to be seen, as a lock left unlocked does. */
@@ -63,5 +67,6 @@ export function mapWidget(context: MapContext, reads: WidgetReads): Drawn {
   const tile = alerted(read.tile)
   if (widget.widgetId === 'camera') return cameraTile(context, tile)
   if (widget.widgetId === 'sensor-chart') return sensorTile(context, tile, reads.trend)
-  return deviceTile(context, tile, reads)
+  const drawn = deviceTile(context, tile, reads)
+  return widget.widgetId === 'device-tile' ? withReading(drawn, context, tile, reads.tileOf) : drawn
 }

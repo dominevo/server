@@ -5,6 +5,7 @@ import { IconCircle } from './IconCircle'
 import { useTileLook, warnLook } from './look'
 import { nameLinesIn } from './name-lines'
 import { CornerMark, hasTrail, openerActions, Trailing } from './parts'
+import { CELL_TEXT_SCALE, ReadingLine, type TileSideReading } from './ReadingLine'
 import { commandOf, labelOf, toneOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileData } from './types'
@@ -12,8 +13,6 @@ import type { TileActions, TileData } from './types'
 const STACK_ICON = 34
 const ROW_ICON = 40
 const NAME_LINE = 14
-/** One cell is too narrow for larger words than this; the label says them all. */
-const CELL_TEXT_SCALE = 1.3
 /** A longer word does not fit the line of one cell, and would break in its middle. */
 const CELL_WORD = 9
 
@@ -27,6 +26,8 @@ function nameLines(name: string, fontScale: number): 1 | 2 {
 export interface BaseTileData extends TileData {
   /** The whole tile takes the colour of its tone. */
   readonly solid?: boolean
+  /** One cell: the state and a number beside it, instead of the line where both fit. */
+  readonly reading?: TileSideReading
   readonly retryLabel?: string
 }
 
@@ -75,8 +76,9 @@ export function BaseTile({
       {data.name}
     </Text>
   )
+  const reading = stacked ? data.reading : undefined
   // A device with nothing to say of its state has no line for it.
-  const line =
+  const plain =
     data.line === '' ? null : (
       <Text
         testID={marked}
@@ -91,6 +93,13 @@ export function BaseTile({
         {data.line}
       </Text>
     )
+  const line = reading ? (
+    <ReadingLine reading={reading} quiet={quiet} ink={ink}>
+      {plain}
+    </ReadingLine>
+  ) : (
+    plain
+  )
   return (
     <TileBox size={data.size} wash={solid ? warn : undefined}>
       <View
@@ -103,7 +112,11 @@ export function BaseTile({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={labelOf(data.name, data.line, data.statusWord)}
+          accessibilityLabel={labelOf(
+            data.name,
+            ...(reading ? [reading.state, reading.value] : [data.line]),
+            data.statusWord,
+          )}
           accessibilityState={{ disabled: !press && !onLongPress }}
           onPress={press}
           onLongPress={onLongPress}

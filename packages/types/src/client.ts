@@ -539,6 +539,7 @@ export {
   dashboardChipsOf,
   type DashboardDrawnChip,
 } from './schemas/dashboard-chips.js'
+export { secondDeviceOf, secondFieldOf } from './schemas/dashboard-second.js'
 export {
   AUTO_LIST_BOUNDS,
   type AutoListSort,

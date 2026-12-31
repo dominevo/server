@@ -47,6 +47,7 @@ export interface WidgetSpec {
   readonly visible?: DashboardWidget['visible']
   readonly config?: DashboardWidget['config']
   readonly look?: DashboardWidget['look']
+  readonly second?: DashboardWidget['second']
 }
 
 /** One page, one section, every widget placed on phone and desktop, and in an unknown breakpoint. */
@@ -73,6 +74,7 @@ export function doc(title: string, widgets: readonly WidgetSpec[]): DashboardCon
               futureKey: w.id,
               ...(w.visible === undefined ? {} : { visible: w.visible }),
               ...(w.look === undefined ? {} : { look: w.look }),
+              ...(w.second === undefined ? {} : { second: w.second }),
             })),
           },
         ],

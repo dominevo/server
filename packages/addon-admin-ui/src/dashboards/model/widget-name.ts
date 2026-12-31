@@ -5,6 +5,7 @@ import {
   type DashboardBreakpoint,
   type DashboardPage,
   type DashboardWidget,
+  secondDeviceOf,
 } from '@dominevo/types/client'
 import { layoutFor } from './derive'
 import { readingOrder } from './layout'
@@ -80,9 +81,11 @@ export function widgetNameOf(widget: DashboardWidget, sources: WidgetNameSources
 export const devicesOf = (page: DashboardPage): readonly number[] =>
   page.sections
     .flatMap((section) => section.widgets)
-    .flatMap((widget) =>
-      widget.source === 'addon' || coreDevicesOf(widget) !== null ? widget.devices : [],
-    )
+    .flatMap((widget) => {
+      if (widget.source !== 'addon' && coreDevicesOf(widget) === null) return []
+      const second = secondDeviceOf(widget)
+      return second === undefined ? widget.devices : [...widget.devices, second]
+    })
 
 /**
  * The widgets of a page as `breakpoint` places them: section by section, then within each. What the

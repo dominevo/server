@@ -77,6 +77,7 @@ declare module 'react-native' {
     readonly onAccessibilityAction?: (event: AccessibilityActionEvent) => void
   }
   export interface TextProps {
+    readonly onLayout?: (event: LayoutChangeEvent) => void
     readonly style?: StyleProp<TextStyle>
     readonly numberOfLines?: number
     readonly maxFontSizeMultiplier?: number

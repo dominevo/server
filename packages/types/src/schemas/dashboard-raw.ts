@@ -55,9 +55,8 @@ export function countRaw(content: unknown, breakpoints: readonly string[]): RawC
   const items = placed.reduce<number>((sum, pos) => sum + listIn(pos, 'widgets').length, 0)
   return {
     entries: pages.length + sections.length + widgets.length + chips.length + placed.length + items,
-    devices: [...widgets, ...chips].reduce<number>(
-      (sum, one) => sum + listIn(one, 'devices').length,
-      0,
-    ),
+    devices:
+      [...widgets, ...chips].reduce<number>((sum, one) => sum + listIn(one, 'devices').length, 0) +
+      widgets.filter((one) => typeof member(member(one, 'second'), 'device') === 'number').length,
   }
 }
