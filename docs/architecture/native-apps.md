@@ -569,6 +569,9 @@ runs that source. There is no second copy. Why each step exists:
   block scoping, which made esbuild's re-export getters all read the last key. A spec keeps
   this honest on both builds.
 - **Two files, one source**: native and web differ only by the host's `react-native` mapping.
+- **`--zod-english-only` when a plugin asks for it**: every language of zod comes with `z`, about
+  280 KB. With the flag only English is bundled, and `z.locales.<other>` finds nothing. The
+  dashboards app of the admin UI passes it.
 - **`build.json` beside them**: the host modules the bundle needs, and `hostApi` when the entry module
   writes it as a plain number.
 - **A dependency is taken by its `module` export**: a package that ships a per-file build beside

@@ -29,8 +29,17 @@ process.stdout.write(JSON.stringify(RN_PLUGIN_HOST_MODULES))`
   return Array.isArray(listed) ? listed.filter((id): id is string => typeof id === 'string') : []
 }
 
+/** The flags the package's own build passes: the bundle judged here is the one that ships. */
+const FLAGS: readonly string[] =
+  /build-rn-plugin\.ts src\/rn-app\/index\.tsx dist\/rn-app((?: --[\w-]+)*)/
+    .exec(readFileSync(join(root, 'packages', 'addon-admin-ui', 'package.json'), 'utf8'))?.[1]
+    ?.trim()
+    .split(' ')
+    .filter((flag) => flag !== '') ?? []
+
 function build(entry: string, into: string): void {
-  execFileSync(process.execPath, [TSX, join(root, 'scripts', 'build-rn-plugin.ts'), entry, into], {
+  const builder = join(root, 'scripts', 'build-rn-plugin.ts')
+  execFileSync(process.execPath, [TSX, builder, entry, into, ...FLAGS], {
     cwd: root,
     stdio: 'pipe',
   })
@@ -65,6 +74,16 @@ describe.each(TARGETS)('the %s bundle', (target) => {
     const code = source(target)
     for (const name of ['deviceManagerCapability', 'pipelineAnalyticsCapability']) {
       expect(code, name).not.toContain(name)
+    }
+  })
+
+  // The app speaks to the hub and reads no message of zod's: its other languages were a fifth of it.
+  it('carries no language of zod but English', () => {
+    const code = source(target)
+    expect(code).toContain('en_default')
+    // Not `it_default`: that is the app's own Italian catalogue.
+    for (const other of ['he_default', 'ru_default', 'fr_default']) {
+      expect(code, other).not.toContain(other)
     }
   })
 

@@ -8,6 +8,7 @@ const ENTRY = join(__dirname, 'fixtures', 'entry.tsx')
 const NO_REACT_ENTRY = join(__dirname, 'fixtures', 'no-react-import.tsx')
 const LAZY_ENTRY = join(__dirname, 'fixtures', 'lazy-entry.ts')
 const WEBVIEW_ENTRY = join(__dirname, 'fixtures', 'webview-entry.ts')
+const ZOD_ENTRY = join(__dirname, 'fixtures', 'zod-entry.ts')
 
 describe('buildRnPlugin', () => {
   let outDir = ''
@@ -22,6 +23,22 @@ describe('buildRnPlugin', () => {
     expect(readFileSync(join(outDir, 'index.native.js'), 'utf8')).toBe(
       readFileSync(join(outDir, 'index.web.js'), 'utf8'),
     )
+  })
+
+  it('keeps every language of zod unless the build asks for English only', async () => {
+    const built = async (name: string, zodEnglishOnly: boolean): Promise<string> => {
+      const into = join(outDir, name)
+      await buildRnPlugin({ entry: ZOD_ENTRY, outDir: into, zodEnglishOnly })
+      return readFileSync(join(into, 'index.native.js'), 'utf8')
+    }
+    const whole = await built('zod-whole', false)
+    const english = await built('zod-english', true)
+    expect(whole).toContain('he_default')
+    expect(english).toContain('en_default')
+    for (const other of ['he_default', 'ru_default', 'it_default']) {
+      expect(english, other).not.toContain(other)
+    }
+    expect(english.length).toBeLessThan(whole.length - 100_000)
   })
 
   it('writes what the bundle asks of its host beside it, a module loaded on demand left out', async () => {
@@ -184,8 +201,14 @@ describe('buildRnPlugin', () => {
       )
       await buildRnPlugin({ entry, outDir: out })
       const mod: { exports: { drawn?: readonly unknown[] } } = { exports: {} }
-      new Function('require', 'module', 'exports', readFileSync(join(out, 'index.native.js'), 'utf8'))(
-        (id: string): unknown => (id === 'react-native-svg' ? { Svg: 'host Svg', Path: 'host Path' } : {}),
+      new Function(
+        'require',
+        'module',
+        'exports',
+        readFileSync(join(out, 'index.native.js'), 'utf8'),
+      )(
+        (id: string): unknown =>
+          id === 'react-native-svg' ? { Svg: 'host Svg', Path: 'host Path' } : {},
         mod,
         mod.exports,
       )

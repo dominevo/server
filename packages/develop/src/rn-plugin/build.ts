@@ -11,7 +11,7 @@
  * external in both; the web host maps it to react-native-web. `build.json` beside them says what the
  * bundles ask of their host: `readAppEntry` of `@dominevo/types/node` puts it in the app's entry.
  *
- *   dominevo-develop build-rn-plugin <entry> <outDir>
+ *   dominevo-develop build-rn-plugin <entry> <outDir> [--zod-english-only]
  */
 
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { transformSync } from '@babel/core'
 import type { AppBuildManifest } from '@dominevo/types/node'
-import { build, type Metafile } from 'esbuild'
+import { build, type Metafile, type Plugin } from 'esbuild'
 
 /**
  * Babel resolves a plugin NAME from the directory being built, not from this package: an addon repo that
@@ -74,11 +74,31 @@ export interface BuildRnPluginInput {
   readonly entry: string
   /** Where `index.native.js` and `index.web.js` are written. */
   readonly outDir: string
+  /**
+   * Leaves out every language of zod but English: about 280 KB of a bundle that imports `z`. For a
+   * plugin that never asks `z.locales` for another one; asking would then find nothing.
+   */
+  readonly zodEnglishOnly?: boolean
 }
 
 export interface RnPluginOutput {
   readonly file: string
   readonly bytes: number
+}
+
+/** zod's index of its languages, which `z.locales` is. */
+const ZOD_LOCALES_INDEX = /[\\/]zod[\\/]v4[\\/]locales[\\/]index\.js$/
+
+/** Answers that index with English alone. */
+const zodEnglishPlugin: Plugin = {
+  name: 'zod-english-only',
+  setup(b) {
+    b.onLoad({ filter: ZOD_LOCALES_INDEX }, (args) => ({
+      contents: 'export { default as en } from "./en.js"',
+      loader: 'js',
+      resolveDir: dirname(args.path),
+    }))
+  },
 }
 
 /** Every host module and any subpath of it (`react-native/Libraries/...`). */
@@ -180,6 +200,7 @@ export async function buildRnPlugin(input: BuildRnPluginInput): Promise<readonly
       inject: [REACT_SHIM],
       external: [...RN_PLUGIN_HOST_MODULES, ...RN_PLUGIN_HOST_MODULES.map((id) => `${id}/*`)],
       plugins: [
+        ...(input.zodEnglishOnly === true ? [zodEnglishPlugin] : []),
         {
           name: 'text-assets',
           setup(b) {

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -28,6 +28,20 @@ describe('runBuildRnPlugin', () => {
       expect(code).toBe(0)
       expect(existsSync(join(outDir, 'index.native.js'))).toBe(true)
       expect(out.lines.join('')).toMatch(/index\.web\.js \d+ bytes/)
+    } finally {
+      rmSync(outDir, { recursive: true, force: true })
+    }
+  })
+
+  it('takes --zod-english-only after the two paths, and refuses a flag it does not know', async () => {
+    const outDir = mkdtempSync(join(tmpdir(), 'rn-cli-zod-'))
+    try {
+      const entry = join(__dirname, 'fixtures', 'zod-entry.ts')
+      expect(await runBuildRnPlugin([entry, outDir, '--zod-english-only'], sink(), sink())).toBe(0)
+      expect(readFileSync(join(outDir, 'index.native.js'), 'utf8')).not.toContain('ru_default')
+      const err = sink()
+      expect(await runBuildRnPlugin([entry, outDir, '--zod-english'], sink(), err)).toBe(2)
+      expect(err.lines.join('')).toContain(BUILD_RN_PLUGIN_USAGE)
     } finally {
       rmSync(outDir, { recursive: true, force: true })
     }

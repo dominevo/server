@@ -134,7 +134,8 @@ npm test              # builds the plugin and evaluates it against a fake host
 ```
 
 `dominevo-develop build-rn-plugin <entry> <outDir>` (also
-`dominevo develop build-rn-plugin`) is the one build: cjs, classic JSX with an
+`dominevo develop build-rn-plugin`, `--zod-english-only` to leave zod's other
+languages out) is the one build: cjs, classic JSX with an
 injected `React`, `import()` lowered, `let`/`const` lowered, host ids left as
 `require`. Native and web are the same bytes.
 
