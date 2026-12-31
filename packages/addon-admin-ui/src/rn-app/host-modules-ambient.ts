@@ -96,6 +96,8 @@ declare module 'react-native' {
   export interface ScrollViewProps extends ViewProps {
     readonly horizontal?: boolean
     readonly scrollEnabled?: boolean
+    /** A list inside the page: it scrolls on its own on Android too. */
+    readonly nestedScrollEnabled?: boolean
     readonly showsHorizontalScrollIndicator?: boolean
     readonly contentContainerStyle?: StyleProp<ViewStyle>
   }

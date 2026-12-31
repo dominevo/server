@@ -4,20 +4,21 @@ import { useDashboardHost } from '../../dashboards/data/host'
 import type { TileRead } from '../../dashboards/data/page-tiles'
 import { useSightings } from '../../dashboards/data/use-sightings'
 import { camerasOf } from '../../dashboards/model/sightings'
-import { useMinute } from '../../dashboards/widgets/use-minute'
 import { eventsDrawn } from '../map/events'
 import { EventsTile } from '../tiles/EventsTile'
 import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
 import type { PageCellProps } from './PageCell'
+import { pageTapOf } from './page-tap'
 import { TileView } from './TileView'
+import { useSeenMinute } from './use-seen-minute'
 
 export function EventsCell(props: PageCellProps): ReactElement {
-  const { widget, w, h, devices, stale, tapTitle, onPage } = props
+  const { widget, w, h, devices, stale } = props
   const text = useWords()
   const { language } = useDashboardHost()
   const openCamera = useOpenCamera()
-  const now = useMinute()
+  const now = useSeenMinute()
   const tileOf = useCallback(
     (id: number): TileRead =>
       devices.find((one) => one.deviceId === id)?.read ?? { status: 'pending' },
@@ -29,9 +30,7 @@ export function EventsCell(props: PageCellProps): ReactElement {
     { widget, size: { w, h }, text, language, stale },
     { cameras, seen, now },
   )
-  const tap = widget.tap?.kind === 'page' ? widget.tap.pageId : undefined
-  const page = tap === undefined || tapTitle === undefined ? undefined : () => onPage(tap)
-  const press = drawn.retry ?? page
+  const press = drawn.retry ?? pageTapOf(props)
   if (drawn.kind === 'card') {
     return <EventsTile data={drawn.data} onPress={press} onCamera={openCamera} />
   }

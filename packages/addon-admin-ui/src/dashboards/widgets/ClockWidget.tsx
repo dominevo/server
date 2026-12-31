@@ -1,21 +1,9 @@
 /** The time, to be read from across the room, and the date. */
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatsIn } from '../model/clock'
 import { useMinute } from './use-minute'
 import { type CoreWidgetProps, textSetting } from './widget-props'
-
-type FormatOf = (options: Intl.DateTimeFormatOptions) => Intl.DateTimeFormat
-
-/** A zone this browser does not know reads as the one of the screen. */
-function formatsIn(language: string, timeZone: string | undefined): FormatOf {
-  return (options) => {
-    try {
-      return new Intl.DateTimeFormat(language, { ...options, timeZone })
-    } catch {
-      return new Intl.DateTimeFormat(language, options)
-    }
-  }
-}
 
 export function ClockWidget({ widget }: CoreWidgetProps): ReactNode {
   const { i18n } = useTranslation()

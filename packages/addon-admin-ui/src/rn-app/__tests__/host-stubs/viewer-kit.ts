@@ -31,6 +31,8 @@ interface FakeHost {
   status: 'connected' | 'connecting' | 'offline'
   frameActive: boolean
   language: 'en' | 'it'
+  /** The tag the phone writes its dates with; the language where a spec says none. */
+  dateLocale: string | null
   /** The theme: a spec that looks at a colour names the tokens it wants to see. */
   mode: 'dark' | 'light'
   colors: Readonly<Record<string, string>>
@@ -69,6 +71,7 @@ const fresh = (): FakeHost => ({
   status: 'connected',
   frameActive: true,
   language: 'en',
+  dateLocale: null,
   mode: 'dark',
   colors: {},
   answers: new Map(),
@@ -170,6 +173,8 @@ export const useAuthHeaders = () => (): Record<string, string> | undefined => ({
   Authorization: 'Bearer test',
 })
 export const useKitLanguage = () => ({ preference: host.language, resolved: host.language })
+
+export const useDateLocale = (): string => host.dateLocale ?? host.language
 
 export function useKitCatalog(catalogs: Record<string, Record<string, string>>) {
   const texts = catalogs[host.language] ?? catalogs['en'] ?? {}

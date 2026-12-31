@@ -16,7 +16,9 @@ import { useAim } from '../commands/use-aim'
 import { drawnDeviceOf, mapWidget } from '../map/widget'
 import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
+import { ClockCell } from './ClockCell'
 import { EventsCell } from './EventsCell'
+import { NoteCell } from './NoteCell'
 import { TileView } from './TileView'
 import { useDayTrend } from './use-day-trend'
 import { usePlaying } from './use-playing'
@@ -145,11 +147,17 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
     return other?.deviceId === one.deviceId && sameRead(one.read, other.read)
   })
 
-/** The widgets that read something of their own beside the tiles. */
+/** The widgets that have something of their own beside the tiles. */
+const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
+  'camera-events': EventsCell,
+  clock: ClockCell,
+  note: NoteCell,
+}
+
 function AnyCell(props: PageCellProps): ReactElement {
   const { source, widgetId } = props.widget
-  if (source === 'core' && widgetId === 'camera-events') return <EventsCell {...props} />
-  return <Cell {...props} />
+  const Own = source === 'core' ? OWN[widgetId] : undefined
+  return Own ? <Own {...props} /> : <Cell {...props} />
 }
 
 export const PageCell = memo(AnyCell, same)

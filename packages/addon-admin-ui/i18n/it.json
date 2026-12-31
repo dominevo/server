@@ -175,6 +175,8 @@
   "dashboardsApp.sentence.openOne": "Aperto: {{name}}.",
   "dashboardsApp.sentence.open_one": "{{count}} apertura aperta.",
   "dashboardsApp.sentence.open_other": "{{count}} aperture aperte.",
+  "dashboardsApp.clock.title": "Ora",
+  "dashboardsApp.note.empty": "Ancora niente di scritto",
   "dashboardsApp.events.none": "Nessun evento recente",
   "dashboardsApp.events.retry": "Lettura non riuscita. Tocca per riprovare"
 }
