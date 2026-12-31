@@ -28,12 +28,13 @@ const element =
     const box = flatten(style)
     // There is no layout here: a box says the height a spec gave its test id.
     const height = testID === undefined ? undefined : host.heights.get(testID)
+    const width = testID === undefined ? undefined : host.widths.get(testID)
     const onLayout: unknown = Reflect.get(props, 'onLayout')
     useEffect(() => {
-      if (height !== undefined && typeof onLayout === 'function') {
-        onLayout({ nativeEvent: { layout: { width: 0, height } } })
+      if ((height !== undefined || width !== undefined) && typeof onLayout === 'function') {
+        onLayout({ nativeEvent: { layout: { width: width ?? 0, height: height ?? 0 } } })
       }
-    }, [height])
+    }, [height, width])
     return createElement(
       tag,
       {
@@ -51,6 +52,7 @@ const element =
         'aria-label': props.accessibilityLabel,
         'aria-selected': props.accessibilityState?.selected,
         'aria-disabled': props.accessibilityState?.disabled,
+        'aria-expanded': Reflect.get(Object(props.accessibilityState), 'expanded'),
         disabled: props.disabled,
         onClick: onPress,
         onContextMenu: onLongPress,

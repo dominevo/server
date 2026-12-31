@@ -19,4 +19,5 @@ export const useKitDeviceChanges = part(kit.useKitDeviceChanges, 'useKitDeviceCh
 export const useKitValueDrag = part(kit.useKitValueDrag, 'useKitValueDrag')
 export const Button = part(kit.Button, 'Button')
 export const KitRemotePad = part(kit.KitRemotePad, 'KitRemotePad')
+export const SegmentedControl = part(kit.SegmentedControl, 'SegmentedControl')
 export const KitCameraPicture = part(kit.KitCameraPicture, 'KitCameraPicture')

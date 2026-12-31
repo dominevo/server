@@ -51,6 +51,8 @@ interface FakeHost {
   keys: string[]
   /** The height a box with this test id says it has. */
   heights: Map<string, number>
+  /** The width a box with this test id says it has. */
+  widths: Map<string, number>
 }
 
 const fresh = (): FakeHost => ({
@@ -69,6 +71,7 @@ const fresh = (): FakeHost => ({
   deviceListeners: new Set(),
   keys: [],
   heights: new Map(),
+  widths: new Map(),
 })
 
 export let host: FakeHost = fresh()
@@ -234,7 +237,33 @@ export function EmptyState(props: {
 export const Icon = ({ name }: { name: string }): ReactElement =>
   createElement('i', { 'data-icon': name })
 
-export const Sparkline = (): ReactElement => createElement('div', { 'data-testid': 'sparkline' })
+export const Sparkline = (props: { samples?: readonly (number | null)[] }): ReactElement =>
+  createElement('div', {
+    'data-testid': 'sparkline',
+    'data-samples': JSON.stringify(props.samples ?? []),
+  })
+
+export function SegmentedControl(props: {
+  options: readonly { value: string; label: string }[]
+  value: string
+  onChange: (value: string) => void
+}): ReactElement {
+  return createElement(
+    'div',
+    null,
+    ...props.options.map((one) =>
+      createElement(
+        'button',
+        {
+          key: one.value,
+          'aria-pressed': one.value === props.value,
+          onClick: () => props.onChange(one.value),
+        },
+        one.label,
+      ),
+    ),
+  )
+}
 
 export function KitCameraPicture(props: { deviceId: number; live: string; playing?: boolean }) {
   return createElement('div', {

@@ -4,7 +4,7 @@
  */
 import type { DetailControl, DeviceDetail, DeviceTile, TileRowAction } from '@dominevo/types'
 import { Icon, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
-import type { ReactElement } from 'react'
+import { type ReactElement, useState } from 'react'
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { useDashboardHost } from '../../dashboards/data/host'
 import { drawnDevice } from '../../dashboards/model/containers'
@@ -16,6 +16,7 @@ import { AlarmSheet } from '../alarm/AlarmSheet'
 import { CommandNotes, QuestionBody, useQuestionTitle } from '../commands/CommandSurface'
 import { onlyLooked } from '../commands/offered'
 import type { Commander } from '../commands/use-commander'
+import { SheetHistory } from '../history/SheetHistory'
 import { Button, KitCameraPicture } from '../kit-parts'
 import { DeviceRemote } from '../remote/DeviceRemote'
 import { TOUCH } from '../tiles/parts'
@@ -173,6 +174,8 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
   const { language } = useDashboardHost()
   const { height } = useWindowDimensions()
   const read = useDetail(deviceId, tile, connected)
+  // Kept here: a question takes the body away, and it comes back as it was.
+  const [history, setHistory] = useState(false)
   const waiting = commander.outcomes.get(deviceId)?.status
   const gone = tile.state === 'offline'
   const context: ControlsContext = {
@@ -295,6 +298,14 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
                   />
                 ) : null}
               </>
+            )}
+            {alarm || tile.kind === 'camera' ? null : (
+              <SheetHistory
+                deviceId={drawnDevice(tile, deviceId)}
+                tile={tile}
+                open={history}
+                onToggle={() => setHistory((shown) => !shown)}
+              />
             )}
           </ScrollView>
         </>

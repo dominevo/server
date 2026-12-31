@@ -66,7 +66,11 @@ declare module 'react-native' {
     readonly accessibilityRole?: 'tab' | 'button' | 'header' | 'text' | 'image' | 'adjustable'
     readonly accessibilityLiveRegion?: 'polite'
     readonly accessibilityLabel?: string
-    readonly accessibilityState?: { readonly selected?: boolean; readonly disabled?: boolean }
+    readonly accessibilityState?: {
+      readonly selected?: boolean
+      readonly disabled?: boolean
+      readonly expanded?: boolean
+    }
     readonly onLayout?: (event: LayoutChangeEvent) => void
     readonly accessibilityActions?: readonly { readonly name: string; readonly label: string }[]
     readonly onAccessibilityAction?: (event: AccessibilityActionEvent) => void
@@ -79,8 +83,12 @@ declare module 'react-native' {
     readonly testID?: string
     readonly children?: ReactNode
   }
+  export interface PressEvent {
+    /** From the left edge of what was touched. */
+    readonly nativeEvent: { readonly locationX?: number; readonly offsetX?: number }
+  }
   export interface PressableProps extends ViewProps {
-    readonly onPress?: () => void
+    readonly onPress?: (event?: PressEvent) => void
     readonly onLongPress?: () => void
     readonly disabled?: boolean
     readonly hitSlop?: number
