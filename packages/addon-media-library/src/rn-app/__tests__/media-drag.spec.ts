@@ -59,7 +59,8 @@ const bar = () => {
   const pan = fakeHost.panResponders.at(-1)
   return {
     pan,
-    touch: (x: number) => act(() => pan?.onPanResponderGrant?.({ nativeEvent: { locationX: x } })),
+    touch: (x: number) =>
+      act(() => pan?.onPanResponderGrant?.({ nativeEvent: { locationX: x, locationY: 0 } })),
     drag: (dx: number) => act(() => pan?.onPanResponderMove?.({}, { dx, dy: 0 })),
     release: () => act(() => pan?.onPanResponderRelease?.({}, { dx: 0, dy: 0 })),
     lose: () => act(() => pan?.onPanResponderTerminate?.()),
@@ -274,6 +275,13 @@ describe('the volume swipe over the picture', () => {
         enabled: true,
         onSingle: () => undefined,
         onSeek: () => undefined,
+        insets: { top: 0, right: 0 },
+        brightness: {
+          enabled: false,
+          begin: () => undefined,
+          move: () => undefined,
+          end: () => undefined,
+        },
       })
       level = g.volume
       return createElement('div', {
@@ -282,7 +290,7 @@ describe('the volume swipe over the picture', () => {
     }
     render(createElement(Probe))
     const pan = fakeHost.panResponders.at(-1)
-    act(() => pan?.onPanResponderGrant?.({ nativeEvent: { locationX: 390 } }))
+    act(() => pan?.onPanResponderGrant?.({ nativeEvent: { locationX: 390, locationY: 400 } }))
     await act(async () => pan?.onPanResponderMove?.({}, { dx: 0, dy: -100 }))
     act(() => pan?.onPanResponderMove?.({}, { dx: 0, dy: -120 }))
     expect(level).not.toBeNull()

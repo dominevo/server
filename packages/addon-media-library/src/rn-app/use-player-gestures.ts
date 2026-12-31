@@ -1,15 +1,18 @@
 /**
  * use-player-gestures — the player's touch layer: a tap toggles the controls, a
- * double tap on the left / right third seeks, a vertical swipe on the right
- * half moves the device volume. The decisions are pure (`media-player-gestures`);
- * this hook only wires them to a PanResponder.
+ * double tap on the left / right third seeks, a vertical swipe at the right
+ * edge moves the device volume, a sideways one at the top centre the screen
+ * brightness. The decisions are pure (`media-player-gestures`); this hook only
+ * wires them to a PanResponder.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PanResponder, type GestureResponderHandlers, type LayoutChangeEvent } from 'react-native'
 import {
+  brightnessSpan,
   createTapResolver,
-  isVolumeGesture,
   type SeekDirection,
+  type SwipeKind,
+  swipeKind,
   volumeAfterDrag,
 } from './media-player-gestures.js'
 import { readVolume, volumeSwipeAvailable, writeVolume } from './media-volume.js'
@@ -26,6 +29,14 @@ export interface PlayerGesturesOptions {
   readonly onSeek: (direction: SeekDirection) => void
   /** With a pointer: a double click (then no tap seeks). */
   readonly onDouble?: (() => void) | undefined
+  /** The safe-area insets the zones are measured from. */
+  readonly insets: { readonly top: number; readonly right: number }
+  readonly brightness: {
+    readonly enabled: boolean
+    readonly begin: () => void
+    readonly move: (share: number) => void
+    readonly end: () => void
+  }
 }
 
 export interface PlayerGestures {
@@ -45,9 +56,11 @@ export function usePlayerGestures({
   onSingle,
   onSeek,
   onDouble,
+  insets,
+  brightness,
 }: PlayerGesturesOptions): PlayerGestures {
-  const latest = useRef({ enabled, onSingle, onSeek, onDouble })
-  latest.current = { enabled, onSingle, onSeek, onDouble }
+  const latest = useRef({ enabled, onSingle, onSeek, onDouble, insets, brightness })
+  latest.current = { enabled, onSingle, onSeek, onDouble, insets, brightness }
   const pointer = onDouble !== undefined
   const size = useRef({ width: 0, height: 0 })
   const [volume, setVolume] = useState<number | null>(null)
@@ -76,32 +89,54 @@ export function usePlayerGestures({
 
   const responder = useMemo(() => {
     let startX = 0
-    let swiping = false
+    let startY = 0
+    let swiping: SwipeKind | null = null
     let base: number | null = null
     return PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.enabled,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (e) => {
         startX = e.nativeEvent.locationX
-        swiping = false
+        startY = e.nativeEvent.locationY
+        swiping = null
         base = null
       },
       onPanResponderMove: (_e, g) => {
-        if (!swiping) {
-          if (!volumeSwipeAvailable() || !isVolumeGesture(startX, size.current.width, g.dx, g.dy))
-            return
-          swiping = true
-          void readVolume().then((level) => {
-            base = level
+        if (swiping === null) {
+          swiping = swipeKind({
+            startX,
+            startY,
+            width: size.current.width,
+            dx: g.dx,
+            dy: g.dy,
+            insetTop: latest.current.insets.top,
+            insetRight: latest.current.insets.right,
+            volume: volumeSwipeAvailable(),
+            brightness: latest.current.brightness.enabled,
           })
+          if (swiping === 'brightness') latest.current.brightness.begin()
+          if (swiping === 'volume') {
+            if (hideTimer.current !== null) clearTimeout(hideTimer.current)
+            void readVolume().then((level) => {
+              base = level
+            })
+          }
         }
-        if (base === null) return
+        if (swiping === 'brightness') {
+          latest.current.brightness.move(g.dx / brightnessSpan(size.current.width))
+          return
+        }
+        if (swiping === null || base === null) return
         const level = volumeAfterDrag(base, g.dy, size.current.height)
         writeVolume(level)
         setVolume(level)
       },
       onPanResponderRelease: (_e, g) => {
-        if (swiping) {
+        if (swiping === 'brightness') {
+          latest.current.brightness.end()
+          return
+        }
+        if (swiping === 'volume') {
           if (hideTimer.current !== null) clearTimeout(hideTimer.current)
           hideTimer.current = setTimeout(() => setVolume(null), VOLUME_HINT_MS)
           return
@@ -109,12 +144,12 @@ export function usePlayerGestures({
         if (Math.abs(g.dx) < TAP_SLOP_PX && Math.abs(g.dy) < TAP_SLOP_PX)
           resolver.tap(startX, size.current.width)
       },
-      // The system took the finger: the level reached stays, the hint does not.
+      // The system took the finger: the level reached stays, the volume bar does not.
       onPanResponderTerminate: () => {
-        if (!swiping) return
-        swiping = false
+        if (swiping === 'brightness') latest.current.brightness.end()
+        if (swiping === 'volume') setVolume(null)
+        swiping = null
         base = null
-        setVolume(null)
       },
     })
   }, [resolver])

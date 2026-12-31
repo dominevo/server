@@ -34,9 +34,15 @@ describe('media plugin bundle', () => {
     expect(ids.length).toBeGreaterThan(0)
     for (const id of ids) {
       expect(id).toMatch(
-        /^(react|react-native|react-native-video|react-native-volume-manager|expo-image|expo-linear-gradient|expo-screen-orientation|react-native-safe-area-context|@tanstack\/react-query|@react-navigation\/[a-z-]+|@react-native-async-storage\/async-storage|@dominevo\/viewer-kit)(\/.*)?$/,
+        /^(react|react-native|react-native-video|react-native-volume-manager|expo-image|expo-linear-gradient|expo-screen-orientation|dominevo-media-device|react-native-safe-area-context|@tanstack\/react-query|@react-navigation\/[a-z-]+|@react-native-async-storage\/async-storage|@dominevo\/viewer-kit)(\/.*)?$/,
       )
     }
+  })
+
+  it('does not need the device module to open: an app without it runs the rest', () => {
+    const manifest: unknown = JSON.parse(readFileSync(join(out, 'build.json'), 'utf8'))
+    expect(JSON.stringify(manifest)).not.toContain('dominevo-media-device')
+    expect(native()).toContain('require("dominevo-media-device")')
   })
 
   it('bundles no zod and declares hostApi 13', () => {

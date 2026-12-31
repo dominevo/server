@@ -411,6 +411,8 @@ declare module 'react-native-video' {
     readonly onAudioTracks?: (data: OnAudioTracksData) => void
     readonly onTextTracks?: (data: OnTextTracksData) => void
     readonly onEnd?: () => void
+    /** The headphones went away and the sound would come out of the speaker. */
+    readonly onAudioBecomingNoisy?: () => void
     /** The picture waits for data (`true`) or has enough to go on. A platform may not report the first load. */
     readonly onBuffer?: (data: { readonly isBuffering: boolean }) => void
     readonly onError?: (error: unknown) => void
@@ -422,6 +424,22 @@ declare module 'react-native-video' {
 declare module 'react-native-volume-manager' {
   export function getVolume(): Promise<{ readonly volume: number }>
   export function setVolume(level: number, options?: { readonly showUI?: boolean }): Promise<void>
+}
+
+/** The app's own module, absent from an older app (`media-device.ts` loads it on demand). */
+declare module 'dominevo-media-device' {
+  /** The screen brightness, 0..1. */
+  export function getBrightness(): Promise<number>
+  export function setBrightness(value: number): Promise<void>
+  /** Gives the screen back the level it had. */
+  export function restoreBrightness(): Promise<void>
+  export interface OutputChange {
+    readonly connected: boolean
+    readonly kind: 'wired' | 'bluetooth' | 'other'
+  }
+  export function addOutputListener(listener: (change: OutputChange) => void): {
+    readonly remove: () => void
+  }
 }
 
 declare module '@react-native-async-storage/async-storage' {

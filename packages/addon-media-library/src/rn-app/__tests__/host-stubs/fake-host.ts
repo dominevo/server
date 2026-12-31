@@ -26,7 +26,9 @@ export interface NavCall {
 
 /** The callbacks of one gesture recogniser, as the screen gave them. */
 export interface PanConfig {
-  readonly onPanResponderGrant?: (e: { nativeEvent: { locationX: number } }) => void
+  readonly onPanResponderGrant?: (e: {
+    nativeEvent: { locationX: number; locationY: number }
+  }) => void
   readonly onPanResponderMove?: (e: unknown, g: { dx: number; dy: number }) => void
   readonly onPanResponderRelease?: (e: unknown, g: { dx: number; dy: number }) => void
   readonly onPanResponderTerminate?: () => void
@@ -66,6 +68,7 @@ export interface FakeHost {
     onProgress?: (data: { currentTime: number }) => void
     onEnd?: () => void
     onBuffer?: (data: { isBuffering: boolean }) => void
+    onAudioBecomingNoisy?: () => void
     source?: { uri?: string; startPosition?: number }
     paused?: boolean
     volume?: number

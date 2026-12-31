@@ -77,7 +77,7 @@ interface PluginModule {
 }
 
 /** The viewer's `evaluatePlugin`: the source is a function body over the host's `require`. */
-function evaluate(source: string, storage: object): PluginModule['exports'] {
+function evaluate(source: string, storage: object, extra: object = {}): PluginModule['exports'] {
   const modules: Readonly<Record<string, unknown>> = {
     react: React,
     '@tanstack/react-query': ReactQuery,
@@ -92,6 +92,7 @@ function evaluate(source: string, storage: object): PluginModule['exports'] {
     '@react-navigation/native-stack': bundled(stackShowing('Play', { id: 'm1' })),
     '@dominevo/viewer-kit': bundled(ViewerKit),
     [STORAGE]: bundled({ default: storage }),
+    ...extra,
   }
   const hostRequire = (id: string): unknown => {
     if (!(id in modules)) throw new Error(`module ${id} is not provided by this app`)
@@ -130,6 +131,22 @@ describe.each(['native', 'web'])('the %s bundle on the host', (target) => {
     await waitFor(() => expect(getItem).toHaveBeenCalledWith(MEDIA_DEVICE_STORAGE_KEY))
     await waitFor(() => expect(kept.get(MEDIA_DEVICE_STORAGE_KEY)).toBeTruthy())
     await waitFor(() => expect(fakeHost.videosOpen).toBe(1))
+  })
+
+  // The other runs hand over no `dominevo-media-device`, as an older app does: the player still opens.
+  it.runIf(target === 'native')('uses the device module of an app that has one', async () => {
+    const addOutputListener = vi.fn(() => ({ remove: () => undefined }))
+    const App = evaluate(
+      source(),
+      { getItem: async () => null, setItem: async () => undefined },
+      { 'dominevo-media-device': bundled({ addOutputListener }) },
+    ).default
+    if (App === undefined) throw new Error('the bundle has no default component')
+    mountScreen(React.createElement(App, { appId: 'media', initialPath: '/play/m1' }), {
+      'mediaLibrary.getItem': MOVIE,
+      'mediaLibrary.getProgress': null,
+    })
+    await waitFor(() => expect(addOutputListener).toHaveBeenCalled())
   })
 
   it('takes the default of no host module as Node would: that is the whole module', () => {

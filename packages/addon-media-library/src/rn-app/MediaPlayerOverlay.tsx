@@ -38,6 +38,8 @@ export interface MediaPlayerOverlayProps {
   /** What follows the trio at the left of a computer's row (the next episode, the volume). */
   readonly leading?: React.ReactNode
   readonly seek: PlayerSeekBarProps
+  /** The picture has a swipe under the top bar: only the bar's buttons take the finger. */
+  readonly topPassTouches: boolean
 }
 
 export function MediaPlayerOverlay({
@@ -52,6 +54,7 @@ export function MediaPlayerOverlay({
   transport,
   leading,
   seek,
+  topPassTouches,
 }: MediaPlayerOverlayProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const clear = withAlpha(colors.mediaBlack, 0)
@@ -85,6 +88,7 @@ export function MediaPlayerOverlay({
         resolution={resolution}
         onClose={onClose}
         actions={topActions}
+        passTouches={topPassTouches}
       />
 
       {computer ? <View style={styles.fill} pointerEvents="none" /> : transport}

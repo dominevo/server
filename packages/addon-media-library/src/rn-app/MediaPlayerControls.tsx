@@ -226,15 +226,23 @@ export function SeekHint({ hint }: SeekHintProps): React.JSX.Element | null {
 export interface VolumeHintProps {
   /** 0..1 while a swipe is showing, else null. */
   readonly level: number | null
+  /** The safe-area inset at the right, which the bar stays clear of. */
+  readonly insetRight: number
 }
 
-export function VolumeHint({ level }: VolumeHintProps): React.JSX.Element | null {
+export function VolumeHint({ level, insetRight }: VolumeHintProps): React.JSX.Element | null {
   const { colors } = useKitTheme()
   if (level === null) return null
   return (
     <View
       pointerEvents="none"
-      style={[styles.volume, { backgroundColor: withAlpha(colors.mediaBlack, 0.55) }]}
+      style={[
+        styles.volume,
+        {
+          right: Math.max(insetRight, SPACING.xl),
+          backgroundColor: withAlpha(colors.mediaBlack, 0.55),
+        },
+      ]}
     >
       <Icon name="volume-2" size={20} color={colors.onPicture} />
       <View style={[styles.volumeTrack, { backgroundColor: withAlpha(colors.onPicture, 0.25) }]}>
@@ -327,7 +335,6 @@ const styles = StyleSheet.create({
   },
   volume: {
     position: 'absolute',
-    right: SPACING.xl,
     top: '30%',
     height: '40%',
     width: 40,

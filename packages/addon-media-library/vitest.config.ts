@@ -13,6 +13,7 @@ export default defineConfig({
       'react-native-video': stub('react-native-video'),
       'react-native-volume-manager': stub('react-native-volume-manager'),
       'react-native': stub('react-native'),
+      'dominevo-media-device': stub('dominevo-media-device'),
       '@dominevo/viewer-kit': stub('viewer-kit'),
       'expo-image': stub('expo-image'),
       'expo-linear-gradient': stub('expo-linear-gradient'),

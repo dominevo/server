@@ -31,6 +31,8 @@ export interface PlayerTopBarProps {
   readonly onClose: () => void
   /** The bar's buttons, left to right (play on a TV, tracks, picture in picture). */
   readonly actions: readonly PlayerAction[]
+  /** A touch on the bar beside its buttons reaches the picture under it. */
+  readonly passTouches?: boolean
 }
 
 export function PlayerTopBar({
@@ -41,11 +43,15 @@ export function PlayerTopBar({
   resolution,
   onClose,
   actions,
+  passTouches = false,
 }: PlayerTopBarProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
   return (
-    <View style={[styles.top, { paddingTop, paddingHorizontal }]}>
+    <View
+      style={[styles.top, { paddingTop, paddingHorizontal }]}
+      pointerEvents={passTouches ? 'box-none' : 'auto'}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('media.player.close')}
@@ -54,7 +60,7 @@ export function PlayerTopBar({
       >
         <Icon name="chevron-left" size={22} color={colors.onPicture} />
       </Pressable>
-      <View style={styles.titles}>
+      <View style={styles.titles} pointerEvents={passTouches ? 'none' : 'auto'}>
         <Text style={[styles.title, { color: colors.onPicture }]} numberOfLines={1}>
           {title}
         </Text>
@@ -65,7 +71,11 @@ export function PlayerTopBar({
         ) : null}
       </View>
       {resolution === null ? null : (
-        <View style={[styles.badge, { borderColor: colors.onPicture }]} testID="media-player-badge">
+        <View
+          style={[styles.badge, { borderColor: colors.onPicture }]}
+          pointerEvents={passTouches ? 'none' : 'auto'}
+          testID="media-player-badge"
+        >
           <Text style={[styles.badgeText, { color: colors.onPicture }]}>{resolution}</Text>
         </View>
       )}

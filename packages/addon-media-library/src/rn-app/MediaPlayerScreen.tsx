@@ -5,7 +5,8 @@
  * picture, writes progress while playing (and on pause and exit) and marks the
  * item watched at the end, then offers the next episode in a card during the
  * credits. Touch: a tap toggles the controls, a double tap on a side third seeks 10 s,
- * a vertical swipe on the right half is the volume; the bottom row has speed, lock,
+ * a vertical swipe at the right edge is the volume, a sideways one at the top centre the
+ * brightness; headphones taken off pause it; the bottom row has speed, lock,
  * subtitle size and the next episode.
  */
 import { MediaPlayerRefusal, playerRefusal } from './MediaPlayerRefusal.js'
@@ -80,6 +81,9 @@ import {
   shouldAskStillWatching,
 } from './media-next-episode.js'
 import { usePlayerGestures } from './use-player-gestures.js'
+import { usePlayerBrightness } from './use-player-brightness.js'
+import { usePlayerHeadphones } from './use-player-headphones.js'
+import { MediaPlayerPill } from './MediaPlayerPill.js'
 import { episodeThumbPath } from './media-watched.js'
 import { MEDIA_SETTINGS, playPath } from './media-routes.js'
 import {
@@ -226,12 +230,28 @@ export function MediaPlayerScreen({
     touched()
   }, [touched])
 
-  // A clock sleep timer pauses the picture once, when it runs out.
   const showControls = controls.show
+  const headphones = usePlayerHeadphones({
+    itemId,
+    paused,
+    ended,
+    elsewhere: sentToTv,
+    onPause: () => {
+      flush()
+      setPaused(true)
+      showControls()
+    },
+    onResume: () => setPaused(false),
+  })
+  const forgetHeadphones = headphones.forget
+  const brightness = usePlayerBrightness({ elsewhere: sentToTv })
+
+  // A clock sleep timer pauses the picture once, when it runs out.
   const sleeper = usePlayerSleep({
     itemId,
     positionMs,
     onDue: () => {
+      forgetHeadphones()
       flush()
       setPaused(true)
       showControls()
@@ -298,6 +318,7 @@ export function MediaPlayerScreen({
   const goNext = useCallback(
     (auto: boolean): void => {
       if (nextEpisode === null) return
+      forgetHeadphones()
       flush()
       // Leaving in the credits counts as watched; the end of the file already marked it.
       const { positionMs: at, durationMs: length, arrived } = latest.current
@@ -307,7 +328,7 @@ export function MediaPlayerScreen({
       handOverSleep(nextEpisode.id)
       nav.replace(playPath(nextEpisode.id))
     },
-    [nextEpisode, ended, itemId, flush, nav, writer, handOverSleep],
+    [nextEpisode, ended, itemId, flush, nav, writer, handOverSleep, forgetHeadphones],
   )
 
   // The end of the file opens the next episode, unless the person closed the card or "Still watching?" asks first.
@@ -359,11 +380,12 @@ export function MediaPlayerScreen({
     (ms: number, byPerson = true): void => {
       // Before the file loaded there is nowhere to jump: the player would do it after its own start.
       if (!picture.isLoaded()) return
+      if (byPerson) forgetHeadphones()
       videoRef.current?.seek(ms / 1000)
       picture.sought(ms)
       sentTo(ms, byPerson)
     },
-    [picture, sentTo],
+    [picture, sentTo, forgetHeadphones],
   )
 
   const { onAudioTracks, onTextTracks } = tracks
@@ -447,6 +469,7 @@ export function MediaPlayerScreen({
 
   const togglePause = (): void => {
     haptics.tap()
+    forgetHeadphones()
     if (ended) {
       setEnded(false)
       endHandled.current = false
@@ -527,6 +550,8 @@ export function MediaPlayerScreen({
       )
     },
     onDouble: wide ? desktop.toggleFullscreen : undefined,
+    insets,
+    brightness,
   })
 
   const openCast = (): void => cast.open({ itemId, title: detail?.title ?? '' })
@@ -652,6 +677,7 @@ export function MediaPlayerScreen({
           onProgress={onProgress}
           onBuffer={wait.onBuffer}
           onEnd={onEnd}
+          onAudioBecomingNoisy={headphones.disconnected}
           onError={(e: unknown) => {
             logger.warn('media', 'playback failed', {
               itemId,
@@ -669,7 +695,7 @@ export function MediaPlayerScreen({
         {...gestures.handlers}
       />
       <SeekHint hint={gestures.seekHint} />
-      <VolumeHint level={gestures.volume} />
+      <VolumeHint level={gestures.volume} insetRight={insets.right} />
 
       {locked ? (
         <UnlockLayer top={insets.top + SPACING.md} onUnlock={() => setLocked(false)} />
@@ -686,6 +712,7 @@ export function MediaPlayerScreen({
           topActions={topActions}
           bottomActions={bottomActions}
           transport={transport}
+          topPassTouches={brightness.enabled}
           leading={
             <>
               {rows.leadingNext ? <PlayerActionButton action={draw('next')} /> : null}
@@ -712,6 +739,13 @@ export function MediaPlayerScreen({
       ) : null}
 
       <MediaPlayerWaiting visible={wait.waiting} />
+
+      <MediaPlayerPill
+        brightness={brightness.level}
+        headphones={headphones.notice}
+        insetTop={insets.top}
+        belowBar={controlsShown && !locked}
+      />
 
       <MediaPlayerPrompts
         insets={insets}

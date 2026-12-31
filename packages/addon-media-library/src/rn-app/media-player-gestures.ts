@@ -1,13 +1,13 @@
 /**
  * media-player-gestures — the pure part of the player's touch layer: which
  * third of the screen a tap landed in, how a single tap is told apart from a
- * double tap, and how a vertical swipe on the right half becomes a volume.
+ * double tap, and which drag is the volume or the brightness.
  */
 
 /** A second tap inside this window makes a double tap; a single tap waits this long. */
 export const DOUBLE_TAP_MS = 280
-/** A vertical move shorter than this is a tap, not a volume swipe. */
-export const VOLUME_SLOP_PX = 8
+/** A move shorter than this is a tap, not a swipe. */
+export const SWIPE_SLOP_PX = 8
 
 export type TapZone = 'left' | 'centre' | 'right'
 
@@ -110,18 +110,69 @@ export function createTapResolver({
   }
 }
 
-/** A swipe is a volume swipe when it began on the right half and moves mostly up or down. */
-export function isVolumeGesture(startX: number, width: number, dx: number, dy: number): boolean {
-  return (
-    width > 0 &&
-    startX >= width / 2 &&
-    Math.abs(dy) >= VOLUME_SLOP_PX &&
-    Math.abs(dy) > Math.abs(dx)
+/** The volume swipe starts within this much of the right edge, plus the safe-area inset. */
+export const VOLUME_EDGE_PX = 66
+/** The share of the width, centred, where a brightness swipe starts. */
+export const BRIGHTNESS_ZONE_SHARE = 0.46
+/** The brightness zone reaches this far below the safe area. */
+export const BRIGHTNESS_ZONE_HEIGHT_PX = 50
+
+export type SwipeKind = 'volume' | 'brightness'
+
+export interface SwipeStart {
+  readonly startX: number
+  readonly startY: number
+  /** The width of the surface. */
+  readonly width: number
+  readonly dx: number
+  readonly dy: number
+  /** The safe-area insets at the top and at the right. */
+  readonly insetTop: number
+  readonly insetRight: number
+  /** Which swipes exist now: a swipe that is not offered is no swipe at all. */
+  readonly volume: boolean
+  readonly brightness: boolean
+}
+
+/** The width of the brightness zone, which is also the drag that covers the whole range. */
+export function brightnessSpan(width: number): number {
+  return width * BRIGHTNESS_ZONE_SHARE
+}
+
+/**
+ * Which swipe a drag is, decided by where it began and which way it moves; `null` while it is
+ * neither. A sideways drag from the top centre is the brightness, a vertical one from the right
+ * edge is the volume.
+ */
+export function swipeKind(start: SwipeStart): SwipeKind | null {
+  const { startX, startY, width, dx, dy } = start
+  if (width <= 0) return null
+  const across = Math.abs(dx)
+  const along = Math.abs(dy)
+  if (
+    start.brightness &&
+    across >= SWIPE_SLOP_PX &&
+    across > along &&
+    Math.abs(startX - width / 2) <= brightnessSpan(width) / 2 &&
+    startY <= start.insetTop + BRIGHTNESS_ZONE_HEIGHT_PX
   )
+    return 'brightness'
+  if (
+    start.volume &&
+    along >= SWIPE_SLOP_PX &&
+    along > across &&
+    startX >= width - VOLUME_EDGE_PX - start.insetRight
+  )
+    return 'volume'
+  return null
 }
 
 /** The level after dragging `dy` px (negative is up) over a surface `height` px tall: the full height is the full range. */
 export function volumeAfterDrag(start: number, dy: number, height: number): number {
   if (height <= 0) return start
-  return Math.min(1, Math.max(0, start - dy / height))
+  return clampLevel(start - dy / height)
+}
+
+export function clampLevel(level: number): number {
+  return Math.min(1, Math.max(0, level))
 }

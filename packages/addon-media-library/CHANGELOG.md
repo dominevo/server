@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The player: the volume swipe is at the right edge only; a sideways swipe at the top centre sets the screen brightness (needs a newer app); headphones taken off pause the video and, put back within ten minutes, start it again (starting again needs a newer app).
+
 ## [0.1.65] - 2026-12-29
 
 ### Changed

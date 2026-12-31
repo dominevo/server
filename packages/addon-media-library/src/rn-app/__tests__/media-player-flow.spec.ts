@@ -410,7 +410,7 @@ describe('the controls over the picture', () => {
   it('stay for as long as a finger holds the seek bar, then fade', async () => {
     const view = await mount()
     const seek = fakeHost.panResponders.at(-1)
-    act(() => seek?.onPanResponderGrant?.({ nativeEvent: { locationX: 10 } }))
+    act(() => seek?.onPanResponderGrant?.({ nativeEvent: { locationX: 10, locationY: 0 } }))
     wait(CONTROLS_HIDE_MS * 3)
     expect(view.queryByTestId('media-player-overlay')).not.toBeNull()
     act(() => seek?.onPanResponderRelease?.({}, { dx: 0, dy: 0 }))
