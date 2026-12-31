@@ -5,7 +5,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { MediaTranscodeSubtitle } from '@dominevo/types'
 import { readFilm } from '../runner.js'
 import { extractSubtitles } from '../subtitle-runner.js'
-import { type SubtitleReader, SubtitleRenditions } from '../subtitle-renditions.js'
+import {
+  type SubtitleFiles,
+  type SubtitleReader,
+  SubtitleRenditions,
+} from '../subtitle-renditions.js'
 import {
   FFMPEG,
   ffmpeg,
@@ -14,6 +18,7 @@ import {
   type RecordingLogger,
   recordingLogger,
   type Film,
+  until,
 } from './fixtures.js'
 
 const never = new AbortController().signal
@@ -115,9 +120,9 @@ describe('the subtitle renditions of a stream, with the real ffmpeg', REAL_FFMPE
     renditions: SubtitleRenditions,
     track: number,
     piece: number,
-    files: Parameters<SubtitleRenditions['piece']>[2] = [],
+    files: SubtitleFiles = [],
   ): Promise<string> => {
-    const answer = await renditions.piece(track, piece, files, never)
+    const answer = await renditions.piece(track, piece, async () => files, never)
     if (answer === 'late') throw new Error('late')
     return answer
   }
@@ -190,18 +195,99 @@ describe('the subtitle renditions of a stream, with the real ffmpeg', REAL_FFMPE
     await renditions.close()
   })
 
-  it('a read that fails costs that minute, says so, and is tried again', async () => {
-    let fail = true
+  it('a read that fails once is tried again within the same request', async () => {
+    let failures = 1
     const renditions = make({
       read: async (job, signal) => {
+        if (failures-- > 0) throw new Error('EIO')
+        await extractSubtitles({ ffmpegPath: FFMPEG }, job, signal)
+      },
+    })
+    expect(served(await body(renditions, 0, 0))).toHaveProperty('first')
+    expect(logger.lines.filter((line) => line.level === 'warn')).toEqual([])
+    await renditions.close()
+  })
+
+  it('a read that fails twice costs that minute, says so, and is read again later', async () => {
+    let fail = true
+    let tries = 0
+    const renditions = make({
+      read: async (job, signal) => {
+        tries += 1
         if (fail) throw new Error('EIO')
         await extractSubtitles({ ffmpegPath: FFMPEG }, job, signal)
       },
     })
     expect(served(await body(renditions, 0, 0))).toEqual({})
+    expect(tries).toBe(2)
     expect(logger.lines.filter((line) => line.level === 'warn')).toHaveLength(1)
     fail = false
     expect(served(await body(renditions, 0, 0))).toHaveProperty('first')
+    await renditions.close()
+  })
+
+  it('a file that cannot be read is logged by its code and its number, never its path', async () => {
+    const path = join(dir, 'secret-folder', 'private name.srt')
+    const files = [{ id: 'c', path, format: 'srt' as const, language: null, forced: false }]
+    const renditions = make()
+    expect(served(await body(renditions, 2, 0, files))).toEqual({})
+    const warned = logger.lines.filter((line) => line.level === 'warn')
+    expect(warned.map((line) => line.meta)).toEqual([{ track: 2, piece: 0, code: 'ENOENT' }])
+    expect(JSON.stringify(logger.lines)).not.toMatch(/secret-folder|private name/)
+    await renditions.close()
+  })
+
+  /** A reader that waits to be let go, and says which minute each read was. */
+  const gated = () => {
+    const started: number[] = []
+    const open: (() => void)[] = []
+    const read: SubtitleReader = async (job) => {
+      started.push(job.toSec)
+      await new Promise<void>((resolve) => open.push(resolve))
+      for (const { outputPath } of job.tracks) writeFileSync(outputPath, '')
+    }
+    const release = async (): Promise<void> => {
+      await until(() => open.length > 0, 'a read began')
+      open.shift()?.()
+    }
+    return { started, read, release }
+  }
+  const long = (read: SubtitleReader): SubtitleRenditions =>
+    new SubtitleRenditions({
+      ...{ tracks, path: film.path, videoStream: 0, durationSec: 3_600 },
+      ...{ dir: join(dir, 'queue'), logger, tags: {}, read },
+    })
+  const ask = (renditions: SubtitleRenditions, piece: number, signal: AbortSignal = never) =>
+    renditions.piece(0, piece, async () => [], signal)
+
+  it('reads the newest minute wanted first, and keeps only a few waiting', async () => {
+    const { started, read, release } = gated()
+    const renditions = long(read)
+    const answers = [0, 1, 2, 3, 4, 5, 6].map((piece) => ask(renditions, piece))
+    // Asked again: still one read, and it is the newest wanted now.
+    const again = ask(renditions, 3)
+    // Two minutes past the bound are given up: the player asks again.
+    expect(await Promise.all([answers[1], answers[2]])).toEqual(['late', 'late'])
+    for (let i = 0; i < 5; i += 1) await release()
+    expect(await again).toMatch(/^WEBVTT/)
+    expect(started).toEqual([60, 240, 420, 360, 300].map(Math.round))
+    await renditions.close()
+  })
+
+  it('does not read for a request that has gone, nor for a stream that sleeps', async () => {
+    const { started, read, release } = gated()
+    const renditions = long(read)
+    const first = ask(renditions, 0)
+    const gone = new AbortController()
+    const left = ask(renditions, 1, gone.signal)
+    const slept = ask(renditions, 2)
+    gone.abort()
+    expect(await left).toBe('late')
+    renditions.sleep()
+    expect(await slept).toBe('late')
+    await release()
+    expect(await first).toMatch(/^WEBVTT/)
+    expect(started).toEqual([60])
     await renditions.close()
   })
 
@@ -218,7 +304,7 @@ describe('the subtitle renditions of a stream, with the real ffmpeg', REAL_FFMPE
           })
         }),
     })
-    expect(await renditions.piece(0, 0, [], never)).toBe('late')
+    expect(await renditions.piece(0, 0, async () => [], never)).toBe('late')
     await renditions.close()
     expect(aborted).toBe(true)
     expect(existsSync(join(dir, 'slow')) ? readdirSync(join(dir, 'slow')) : []).toEqual([])

@@ -70,7 +70,7 @@ export interface FakeHost {
     onBuffer?: (data: { isBuffering: boolean }) => void
     onAudioBecomingNoisy?: () => void
     onPictureInPictureStatusChanged?: (data: { isActive: boolean }) => void
-    source?: { uri?: string; startPosition?: number }
+    source?: { uri?: string; startPosition?: number; textTracks?: readonly unknown[] }
     selectedTextTrack?: unknown
     paused?: boolean
     volume?: number

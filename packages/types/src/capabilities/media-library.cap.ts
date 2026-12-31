@@ -1082,6 +1082,8 @@ export const MediaConversionSourceSchema = z.discriminatedUnion('state', [
         }),
       )
       .optional(),
+    /** The subtitle files could not be listed: not "none", ask again. */
+    subtitleFilesUnknown: z.literal(true).optional(),
   }),
   z.object({ state: z.enum(['hidden', 'gone']) }),
 ])

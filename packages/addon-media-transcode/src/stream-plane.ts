@@ -11,6 +11,7 @@ import { type FileHandle, open } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { type DataPlaneHandler, errMsg, type IScopedLogger } from '@dominevo/types'
 import { buildSubtitlePlaylist, parseResource, type StreamResource } from './playlist.js'
+import type { AccessVerdict } from './access.js'
 import type { LiveSession, StreamSessions } from './sessions.js'
 import type { SubtitleFiles } from './subtitle-renditions.js'
 import { sendBody, sendFile, type SendOutcome } from './write-with-drain.js'
@@ -39,6 +40,16 @@ const headers = (type: string, bytes: number): Record<string, string> => ({
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
 })
+
+type Allowed = Extract<AccessVerdict, { kind: 'allowed' }>
+
+/** The list of the subtitle files could not be read: not the same as no files. */
+class SubtitleListUnread extends Error {
+  constructor() {
+    super('the subtitle files could not be listed')
+    this.name = 'SubtitleListUnread'
+  }
+}
 
 export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandler {
   const { sessions, logger } = deps
@@ -71,13 +82,10 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
   }
 
   /**
-   * Whether the stream may be served now, and then the subtitle files that go with it; `null`: not,
-   * and the refusal is already written.
+   * Whether the stream may be served now, and then what the library said of it; `null`: not, and the
+   * refusal is already written.
    */
-  const allowed = async (
-    res: ServerResponse,
-    entry: LiveSession,
-  ): Promise<SubtitleFiles | null> => {
+  const allowed = async (res: ServerResponse, entry: LiveSession): Promise<Allowed | null> => {
     const verdict = await sessions.judge(entry)
     if (verdict.kind === 'unreadable') {
       logger.warn('stream not served: the library did not say who may see it', {
@@ -87,7 +95,7 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
       await refuse(res, 503, entry, 'access-unreadable')
       return null
     }
-    if (verdict.kind === 'allowed' && entry.session.state !== 'ended') return verdict.subtitleFiles
+    if (verdict.kind === 'allowed' && entry.session.state !== 'ended') return verdict
     await refuse(res, 404, entry, 'ended')
     return null
   }
@@ -110,7 +118,7 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
     res: ServerResponse,
     entry: LiveSession,
     { track, piece }: Extract<StreamResource, { kind: 'cues' }>,
-    files: SubtitleFiles,
+    access: Allowed,
     head: boolean,
     signal: AbortSignal,
   ): Promise<void> => {
@@ -119,6 +127,13 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
       return refuse(res, 404, entry, 'no-such-piece')
     const woke = sessions.wake(entry)
     if (woke !== 'awake') return refuse(res, 503, entry, woke)
+    // A list that failed is asked of the library again, for each try.
+    const files = async (): Promise<SubtitleFiles> => {
+      if (access.subtitleFiles !== null) return access.subtitleFiles
+      const again = await sessions.judge(entry)
+      if (again.kind === 'allowed' && again.subtitleFiles !== null) return again.subtitleFiles
+      throw new SubtitleListUnread()
+    }
     const text = await subtitles.piece(track, piece, files, signal)
     if (signal.aborted) return report(entry, 'closed', 'cues')
     if ((await allowed(res, entry)) === null) return
@@ -182,13 +197,13 @@ export function createStreamPlaneHandler(deps: StreamPlaneDeps): DataPlaneHandle
     const leave = (): void => gone.abort()
     res.once('close', leave)
     try {
-      const files = await allowed(res, entry)
-      if (files === null) return
+      const access = await allowed(res, entry)
+      if (access === null) return
       const { session, conversion } = entry
       if (resource.kind === 'segment')
         return await serveSegment(res, entry, resource.index, head, gone.signal)
       if (resource.kind === 'cues')
-        return await serveCues(res, entry, resource, files, head, gone.signal)
+        return await serveCues(res, entry, resource, access, head, gone.signal)
       if (resource.kind === 'playlist')
         return await servePlaylist(res, entry, session.playlist, head)
       if (resource.kind === 'video')

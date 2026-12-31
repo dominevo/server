@@ -68,7 +68,10 @@ describe('media streams', () => {
       },
       mayUseMedia: async () => world.mayUse,
       subtitleFiles: async (userId) => {
-        if (world.subtitleFiles === 'unreadable') throw new Error('EIO')
+        if (world.subtitleFiles === 'unreadable')
+          throw Object.assign(new Error("EACCES: scandir '/films/secret-folder'"), {
+            code: 'EACCES',
+          })
         return userId === 'ann' ? world.subtitleFiles : []
       },
       logger,
@@ -233,6 +236,20 @@ describe('media streams', () => {
       )
     })
 
+    it('a list that failed is said to be unknown, not empty, and no path is logged', async () => {
+      withTracks()
+      world.subtitleFiles = 'unreadable'
+      expect(await streams.conversionSource({ itemId: 'm', userId: 'ann' })).toMatchObject({
+        state: 'visible',
+        subtitleFilesUnknown: true,
+      })
+      expect(logger.lines.map((line) => line.message)).toContain(
+        'the subtitle files of a film could not be listed',
+      )
+      expect(JSON.stringify(logger.lines)).not.toContain('secret-folder')
+      expect(JSON.stringify(logger.lines)).toContain('EACCES')
+    })
+
     it('the converter learns where the files are only for whoever may see the title', async () => {
       withTracks()
       expect(await streams.conversionSource({ itemId: 'm', userId: 'ann' })).toMatchObject({
@@ -245,6 +262,31 @@ describe('media streams', () => {
       expect(await streams.conversionSource({ itemId: 'm', userId: 'ann' })).toEqual({
         state: 'hidden',
       })
+    })
+  })
+
+  describe('what the plan says of the picture', () => {
+    const planWith = async (more: Partial<LibraryStream>) => {
+      world.file = fileOf('mkv', 'hevc', 'aac')
+      const { row } = world.file
+      const [picture, ...others] = row.streams
+      if (picture === undefined) throw new Error('no picture')
+      world.file = { path: PATH, row: { ...row, streams: [{ ...picture, ...more }, ...others] } }
+      await streams.openStream({ itemId: 'm', clientId: 'phone-0001', player: 'ios', caller: ANN })
+      return world.starts.at(-1)?.plan
+    }
+
+    it('its size and range, only when the probe read them', async () => {
+      const hdr = await planWith({ width: 3840, height: 2160, bitDepth: 10, hdr: 'hdr10' })
+      expect(hdr).toMatchObject({ resolution: { width: 3840, height: 2160 }, videoRange: 'PQ' })
+      expect(await planWith({ bitDepth: 8 })).toMatchObject({ videoRange: 'SDR' })
+      expect(await planWith({ bitDepth: 10, hdr: 'hlg' })).toMatchObject({ videoRange: 'HLG' })
+      // Ten bits with no transfer named, and Dolby Vision, whose base may be any of the three.
+      for (const unknown of [{ bitDepth: 10 }, { bitDepth: 10, hdr: 'dolby-vision' as const }]) {
+        const plan = await planWith(unknown)
+        expect(plan).not.toHaveProperty('videoRange')
+        expect(plan).not.toHaveProperty('resolution')
+      }
     })
   })
 

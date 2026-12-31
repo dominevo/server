@@ -9,7 +9,6 @@
 import { mkdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
-  errMsg,
   formatWebVtt,
   type IScopedLogger,
   type MediaConversionSource,
@@ -21,12 +20,15 @@ import {
   type SubtitleFormat,
 } from '@dominevo/types'
 import { pieceCount, SUBTITLE_PIECE_SEC } from './playlist.js'
+import { NewestFirstReads, ReadDropped } from './subtitle-reads.js'
 
 /** A line shown at the start of a piece may have been written this long before it. */
 export const SUBTITLE_LOOKBACK_SEC = 30
 /** A subtitle text larger than this is not a subtitle. */
 const MAX_TEXT_BYTES = 5 * 1024 * 1024
 const HOLD_MS = 20_000
+/** Minutes that wait to be read, at most: a player reads a few ahead, not the film. */
+export const MAX_WAITING_READS = 4
 /** The times of a WebVTT are those of the pictures: both count from the start of the film. */
 const TIMESTAMP_MAP = 'X-TIMESTAMP-MAP=MPEGTS:0,LOCAL:00:00:00.000'
 
@@ -58,12 +60,19 @@ async function cuesOf(path: string, format: SubtitleFormat): Promise<readonly Su
   return parseSubtitleCues(await readFile(path, 'utf8'), format)
 }
 
+/** What a failure is, without what it was about: a message of the disk carries the full path. */
+const errorCode = (error: unknown): string => {
+  if (!(error instanceof Error)) return 'unknown'
+  return 'code' in error && typeof error.code === 'string' ? error.code : error.name
+}
+
 export class SubtitleRenditions {
-  private readonly minutes = new Map<number, Promise<Minute>>()
+  private readonly minutes = new NewestFirstReads<Minute>(
+    (piece) => this.readMinute(piece),
+    MAX_WAITING_READS,
+  )
   private readonly files = new Map<string, Promise<readonly SubtitleCue[]>>()
   private readonly abort = new AbortController()
-  /** Reads, one after the other. It never rejects. */
-  private work: Promise<void> = Promise.resolve()
 
   constructor(private readonly deps: SubtitleRenditionsDeps) {}
 
@@ -76,32 +85,45 @@ export class SubtitleRenditions {
   }
 
   /**
-   * One piece of one rendition, as WebVTT; `late`: not read yet, ask again. A text that cannot be
-   * read is an empty piece: a player that asks for ever would hold the picture back.
+   * One piece of one rendition, as WebVTT; `late`: not read, ask again. A read that fails is tried
+   * once more; then the piece is empty, because a player that asks for ever would hold the picture
+   * back. `files` is asked for each try, and throws when they cannot be listed.
    */
   async piece(
     track: number,
     piece: number,
-    files: SubtitleFiles,
+    files: () => Promise<SubtitleFiles>,
     signal: AbortSignal,
   ): Promise<string | 'late'> {
     const source = this.deps.tracks[track]?.source
     if (source === undefined || this.abort.signal.aborted) return 'late'
-    const reading =
+    // Aborted once this request has its answer: a read only it waited for is given up.
+    const answered = new AbortController()
+    const attempt = async (): Promise<readonly SubtitleCue[]> =>
       source.kind === 'file'
-        ? this.fileCues(source.id, files)
-        : this.minute(piece).then((read) => read.get(source.stream) ?? [])
-    const cues = await this.within(
-      reading.catch((error: unknown) => {
-        if (!this.abort.signal.aborted)
-          this.deps.logger.warn('subtitles not read: the player gets none for this minute', {
-            tags: this.deps.tags,
-            meta: { track, piece, error: errMsg(error) },
-          })
+        ? this.fileCues(source.id, await files())
+        : ((await this.minutes.get(piece, answered.signal)).get(source.stream) ?? [])
+    const givenUp = (error: unknown): boolean =>
+      error instanceof ReadDropped || this.abort.signal.aborted
+    const reading = attempt()
+      .catch((error: unknown) => {
+        if (givenUp(error)) throw error
+        return attempt()
+      })
+      .catch((error: unknown) => {
+        if (givenUp(error)) return null
+        this.deps.logger.warn('subtitles not read: the player gets none for this minute', {
+          tags: this.deps.tags,
+          meta: { track, piece, code: errorCode(error) },
+        })
         return []
-      }),
-      signal,
-    )
+      })
+    let cues: readonly SubtitleCue[] | null
+    try {
+      cues = await this.within(reading, signal)
+    } finally {
+      answered.abort()
+    }
     if (cues === null) return 'late'
     const fromMs = piece * SUBTITLE_PIECE_SEC * 1000
     const toMs = fromMs + SUBTITLE_PIECE_SEC * 1000
@@ -111,10 +133,16 @@ export class SubtitleRenditions {
     )
   }
 
+  /** The stream sleeps: what waits to be read is given up. */
+  sleep(): void {
+    this.minutes.drop()
+  }
+
   /** End the child and wait until it is gone: nothing is read after this. */
   async close(): Promise<void> {
     this.abort.abort()
-    await this.work
+    this.minutes.drop()
+    await this.minutes.idle()
   }
 
   private async fileCues(id: string, files: SubtitleFiles): Promise<readonly SubtitleCue[]> {
@@ -128,21 +156,6 @@ export class SubtitleRenditions {
       cues.catch(() => this.files.delete(id))
     }
     return cues
-  }
-
-  private minute(piece: number): Promise<Minute> {
-    let held = this.minutes.get(piece)
-    if (held === undefined) {
-      held = this.work.then(() => this.readMinute(piece))
-      this.minutes.set(piece, held)
-      this.work = held.then(
-        () => undefined,
-        () => {
-          this.minutes.delete(piece)
-        },
-      )
-    }
-    return held
   }
 
   private async readMinute(piece: number): Promise<Minute> {

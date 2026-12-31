@@ -114,6 +114,12 @@ export const MediaTranscodePlanSchema = z.object({
   mtimeMs: NonNegativeInt,
   /** Why the film is not played as it is; for the log. */
   cause: z.string(),
+  /** The size of the picture, as the probe read it; absent when not known. */
+  resolution: z
+    .object({ width: z.number().int().positive(), height: z.number().int().positive() })
+    .optional(),
+  /** The transfer of the picture; absent when not known for certain. */
+  videoRange: z.enum(['SDR', 'PQ', 'HLG']).optional(),
   /** The text subtitles of the stream; absent or empty: the playlist has none. */
   subtitles: z.array(MediaTranscodeSubtitleSchema).max(64).optional(),
 })

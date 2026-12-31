@@ -197,11 +197,14 @@ export function MediaPlayerScreen({
   const [fellBackId, setFellBackId] = useState<string | null>(null)
   const onStream = never || fellBackId === itemId
   const fileSound = useMemo(() => fileSoundOf(item.data?.file), [item.data?.file])
+  // A browser lists no rendition of a stream: there the subtitle files stay beside the video.
+  const filesBeside = Platform.OS === 'web'
   const tracks = usePlayerTracks({
     itemId,
     seriesId: item.data === undefined ? undefined : (item.data?.seriesId ?? null),
     positionMs: reachedMs,
     fileSound: onStream ? fileSound.tracks : null,
+    filesBeside,
   })
   const { audioTracks, textTracks, audio, text, externalId, delayMs, reloadAt } = tracks
 
@@ -285,8 +288,9 @@ export function MediaPlayerScreen({
   const chapters = detail?.chapters ?? NO_CHAPTERS
   const intro = detail?.markers.intro ?? null
   const credits = detail?.markers.credits ?? null
-  // On a stream a subtitle file is one of its renditions, listed with the others.
-  const externalSubtitles = onStream ? NO_EXTERNAL : (detail?.externalSubtitles ?? NO_EXTERNAL)
+  // On a stream a subtitle file is one of its renditions, listed with the others, but in a browser.
+  const externalSubtitles =
+    onStream && !filesBeside ? NO_EXTERNAL : (detail?.externalSubtitles ?? NO_EXTERNAL)
   const trickplay = useTrickplay(detail?.trickplay, urls)
   const externalSub = externalSubtitles.find((sub) => sub.id === externalId) ?? null
   const startAt = (): number =>
@@ -329,8 +333,9 @@ export function MediaPlayerScreen({
     startAt,
     externalSub,
     delayMs,
+    stream: stream.covers ? stream.source : undefined,
   })
-  const source = stream.covers ? (sentToTv ? null : stream.source) : playback.source
+  const source = stream.covers && sentToTv ? null : playback.source
   const loadFailed =
     item.isError || (item.isSuccess && (detail === null || detail.playPath === null))
   // Why there is no picture to control, if so: only leaving is a key's to do then.
@@ -650,7 +655,9 @@ export function MediaPlayerScreen({
           file={file}
           // A stream that failed is a plain failure: the file's format was dealt with.
           verdict={refusal === 'failed' && never ? PLAYS : verdict}
-          why={stream.why}
+          // A file that plays on this device and failed is told as it failed: the hub having no
+          // stream of it just then is not why.
+          why={refusal === 'failed' && verdict.verdict !== 'cannot' ? null : stream.why}
           onCast={cast.offered && detail !== undefined && detail !== null ? openCast : null}
           onRetry={retry}
           onTryAnyway={() => setTryAnyway(true)}
@@ -893,7 +900,7 @@ export function MediaPlayerScreen({
           tracks.pickExternal(id, language)
           // The sheet lists no files on a stream: this one was just found, and a stream opened
           // again carries it.
-          if (onStream) stream.refresh()
+          if (onStream && !filesBeside) stream.refresh()
         }}
         onDelay={tracks.changeDelay}
         speed={speed}

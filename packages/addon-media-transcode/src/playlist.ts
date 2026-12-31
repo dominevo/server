@@ -3,7 +3,7 @@
  * with its real length, and the end is marked. So the player shows the film's own length and its
  * positions are the file's own times. A segment that does not exist yet is made when it is asked for.
  */
-import type { MediaTranscodeSubtitle } from '@dominevo/types'
+import type { MediaTranscodePlan, MediaTranscodeSubtitle } from '@dominevo/types'
 
 export const PLAYLIST_FILE = 'index.m3u8'
 /** The picture's own playlist, when `index.m3u8` is a master that names it and the subtitles. */
@@ -67,7 +67,16 @@ export function buildFilmPlaylist(startsSec: readonly number[], durationSec: num
 export function buildMasterPlaylist(
   subtitles: readonly MediaTranscodeSubtitle[],
   bandwidth: number,
+  { resolution, videoRange }: Pick<MediaTranscodePlan, 'resolution' | 'videoRange'> = {},
 ): string {
+  // Only what is known for certain: a wrong attribute keeps a player from a film it could play.
+  const picture = [
+    `BANDWIDTH=${String(bandwidth)}`,
+    ...(resolution === undefined
+      ? []
+      : [`RESOLUTION=${String(resolution.width)}x${String(resolution.height)}`]),
+    ...(videoRange === undefined ? [] : [`VIDEO-RANGE=${videoRange}`]),
+  ]
   return [
     '#EXTM3U',
     '#EXT-X-VERSION:7',
@@ -84,7 +93,7 @@ export function buildMasterPlaylist(
         `URI="${subtitlePlaylistFile(track)}"`,
       ].join(','),
     ),
-    `#EXT-X-STREAM-INF:BANDWIDTH=${String(bandwidth)},SUBTITLES="subs",CLOSED-CAPTIONS=NONE`,
+    `#EXT-X-STREAM-INF:${picture.join(',')},SUBTITLES="subs",CLOSED-CAPTIONS=NONE`,
     VIDEO_PLAYLIST_FILE,
     '',
   ].join('\n')

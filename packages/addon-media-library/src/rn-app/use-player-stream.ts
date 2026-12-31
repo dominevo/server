@@ -103,7 +103,9 @@ export function usePlayerStream(input: PlayerStreamInput): PlayerStream {
   const reopened = useRef(false)
   /** The stream asked for last has loaded in the player. */
   const ran = useRef(false)
-  const renewing = useRef(false)
+  /** The question a renewal is in flight for, and the one whose stream the player gave up on. */
+  const renewing = useRef<number | null>(null)
+  const errored = useRef<number | null>(null)
 
   const move = (next: Phase): void => {
     held.current = next
@@ -185,19 +187,20 @@ export function usePlayerStream(input: PlayerStreamInput): PlayerStream {
     now.current.onGiveUp()
   }
 
-  /** `errored`: the player gave the stream up, so one that is still converting is a failure. */
-  const look = async (errored: boolean): Promise<void> => {
+  /** A stream the player gave up on and that is still converting is a failure. */
+  const look = async (): Promise<void> => {
     const current = held.current
-    if (current.kind !== 'stream' || renewing.current) return
-    const { streamId } = current.answer
     const mine = turn.current
-    renewing.current = true
+    // A renewal under way answers for an error too: it reads `errored` when it lands.
+    if (current.kind !== 'stream' || renewing.current === mine) return
+    const { streamId } = current.answer
+    renewing.current = mine
     try {
       const state = parseStreamState(await client.mutate(MEDIA_CAP, 'renewStream', { streamId }))
       if (mine !== turn.current) return
       const next = state === null ? 'keep' : afterRenew(state)
       if (next === 'keep') {
-        if (errored) giveUp()
+        if (errored.current === mine) giveUp()
         return
       }
       logger.warn('media', 'stream no longer converting', {
@@ -227,9 +230,9 @@ export function usePlayerStream(input: PlayerStreamInput): PlayerStream {
         itemId: now.current.itemId,
         error: String(error),
       })
-      if (errored && mine === turn.current) giveUp()
+      if (errored.current === mine && mine === turn.current) giveUp()
     } finally {
-      renewing.current = false
+      if (renewing.current === mine) renewing.current = null
     }
   }
 
@@ -251,7 +254,7 @@ export function usePlayerStream(input: PlayerStreamInput): PlayerStream {
   lookRef.current = look
   useEffect(() => {
     if (renewEveryMs === null) return
-    const timer = setInterval(() => void lookRef.current(false), renewEveryMs)
+    const timer = setInterval(() => void lookRef.current(), renewEveryMs)
     return () => clearInterval(timer)
   }, [streamId, renewEveryMs])
 
@@ -259,7 +262,7 @@ export function usePlayerStream(input: PlayerStreamInput): PlayerStream {
   const foreground = useForeground()
   const wasForeground = useRef(foreground)
   useEffect(() => {
-    if (foreground && !wasForeground.current) void lookRef.current(false)
+    if (foreground && !wasForeground.current) void lookRef.current()
     wasForeground.current = foreground
   }, [foreground])
 
@@ -277,14 +280,12 @@ export function usePlayerStream(input: PlayerStreamInput): PlayerStream {
   )
 
   // A source is built once for a stream: an origin elected later must not restart the picture, and
-  // another stream is another source. Its subtitles are renditions of the playlist: no file is
-  // loaded beside it, and the address carries its own proof.
+  // another stream is another source. The address carries its own proof. Where it starts, and a
+  // subtitle file beside it, are `usePlayerSource`'s.
   const source = useMemo((): VideoSource | null => {
     if (phase.kind !== 'stream') return null
     const address = now.current.urls.resolve(phase.answer.url)
-    if (address === null) return null
-    const startMs = Math.round(now.current.positionMs())
-    return { uri: address, ...(startMs > 0 ? { startPosition: startMs } : {}) }
+    return address === null ? null : { uri: address }
   }, [phase])
 
   return {
@@ -302,7 +303,8 @@ export function usePlayerStream(input: PlayerStreamInput): PlayerStream {
       const current = held.current
       if (current.kind === 'asking') return true
       if (current.kind === 'stream') {
-        void look(true)
+        errored.current = turn.current
+        void look()
         return true
       }
       if (current.kind !== 'file' || player === null || asked.current) return false

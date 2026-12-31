@@ -3,7 +3,8 @@
  * the pair shown (what was picked on the title's page, else the preferred languages, until the
  * person picks here), the external subtitle file and its delay. A change that reloads the source
  * notes where to be again once it has loaded. On the hub's stream every subtitle, a file's too, is a
- * rendition the player lists: nothing is loaded beside it and nothing is delayed.
+ * rendition the player lists: nothing is loaded beside it and nothing is delayed. A browser lists no
+ * rendition, so there a file is loaded beside the stream as beside the film.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { OnAudioTracksData, OnTextTracksData } from 'react-native-video'
@@ -41,6 +42,8 @@ export interface PlayerTracksInput {
    * the player reports is not the file. Keep the same list while nothing changes.
    */
   readonly fileSound?: readonly PlayerTrack[] | null
+  /** The subtitle files are loaded beside the video even on a stream: in a browser. */
+  readonly filesBeside?: boolean
 }
 
 /** A mutable cell: the position to return to after a reload, or `null`. */
@@ -90,6 +93,7 @@ export function usePlayerTracks({
   seriesId,
   positionMs,
   fileSound = null,
+  filesBeside = false,
 }: PlayerTracksInput): PlayerTracks {
   const hydrated = useMediaPrefsStore((s) => s.hydrated)
   const prefs = usePlaybackPrefs().values
@@ -107,6 +111,8 @@ export function usePlayerTracks({
   const [renditions, setRenditions] = useState<readonly StreamSubtitle[]>(NO_RENDITIONS)
   const audioTracks = fileSound ?? playerAudio
   const onStream = fileSound !== null
+  /** A subtitle file is one of the stream's renditions: nothing is loaded beside the video. */
+  const fileIsRendition = onStream && !filesBeside
   const streamed = useRef(onStream)
   streamed.current = onStream
   const reported = playerText.onStream === onStream ? playerText.tracks : NO_TRACKS
@@ -166,23 +172,24 @@ export function usePlayerTracks({
       preferredAudio,
       preferredSubtitle,
     })
+    // Until a pick here, the page's pick lies over the preferences.
+    const start = withStartPick(choice, startPickOf(itemId), audioTracks, textTracks)
+    // A file picked on the page is, on such a stream, one of its renditions.
+    const startText =
+      fileIsRendition && start.externalId !== null
+        ? (renditionOf(start.externalId) ?? choice.text)
+        : start.text
     if (picked.current) {
       const pick = pickedSubtitle.current
-      if (pick === null) setText(choice.text)
+      // No subtitles picked here yet: a pick of sound is not one, the page's still holds.
+      if (pick === null) setText(startText)
       else if (pick.kind === 'off') setText(null)
       else if (pick.kind === 'file') setText(renditionOf(pick.id))
       else setText(findTrack(textTracks, pick.track))
       return
     }
-    // Until a pick here, the page's pick lies over the preferences.
-    const start = withStartPick(choice, startPickOf(itemId), audioTracks, textTracks)
     setAudio(start.audio)
-    // A file picked on the page is, on a stream, one of its renditions.
-    setText(
-      onStream && start.externalId !== null
-        ? (renditionOf(start.externalId) ?? choice.text)
-        : start.text,
-    )
+    setText(startText)
     if (ready) setSettled(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run on the inputs; the current choice is what it replaces
   }, [ready, seriesLanguage, audioTracks, textTracks, preferredAudio, preferredSubtitle])
@@ -201,7 +208,7 @@ export function usePlayerTracks({
     const pick = subtitlePickToRemember(textTracks, index)
     if (pick !== null) series.remember(pick)
     // A rendition of a stream is chosen in the player: the source stays.
-    if (!onStream)
+    if (!fileIsRendition)
       reloadAt.current = reloadPositionFor(
         { externalId, delayMs },
         { externalId: null, delayMs },
@@ -223,7 +230,7 @@ export function usePlayerTracks({
     const pick = externalSubtitlePickToRemember(language)
     if (pick !== null) series.remember(pick)
     pickedSubtitle.current = { kind: 'file', id }
-    if (onStream) setText(renditionOf(id))
+    if (fileIsRendition) setText(renditionOf(id))
     else {
       reloadAt.current = reloadPositionFor(
         { externalId, delayMs },
@@ -248,7 +255,7 @@ export function usePlayerTracks({
     textTracks,
     audio,
     text,
-    externalId: onStream ? null : externalId,
+    externalId: fileIsRendition ? null : externalId,
     delayMs,
     reloadAt,
     settled,

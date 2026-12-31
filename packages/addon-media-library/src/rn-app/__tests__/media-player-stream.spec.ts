@@ -5,7 +5,7 @@
  * after a long pause. A file that plays is never asked about.
  */
 import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
 import { forgetStartPicks, useStartTracksStore } from '../media-start-tracks.js'
@@ -325,6 +325,26 @@ describe('the subtitles of a stream', () => {
     await waitFor(() => expect(chosen()).toEqual({ type: 'index', value: 1 }))
   })
 
+  it('a pick of sound keeps the subtitles chosen on the title’s page', async () => {
+    useStartTracksStore.getState().pick('m1', { subtitles: { kind: 'off' } })
+    const two = [stream(1, 'audio', 'aac', 'eng'), stream(2, 'audio', 'aac', 'ita')]
+    const view = mount(film('mkv', two), {
+      'mediaLibrary.openStream': inTurn(streaming('s1'), streaming('s2')),
+      'mediaLibrary.getPlaybackPrefs': { subtitleLanguage: 'en' },
+    })
+    await waitFor(() => expect(fakeHost.video?.source).toBeDefined())
+    loadWith(LISTED)
+    await waitFor(() => expect(chosen()).toEqual({ type: 'disabled' }))
+    fireEvent.click(view.getByLabelText('Audio & subtitles'))
+    // The first of the two: the sound track; the other is the subtitles'.
+    fireEvent.click(view.getAllByText('Italian')[0] ?? document.body)
+    await waitFor(() => expect(fakeHost.video?.source?.uri).toBe(urlOf('s2')))
+    expect(calls('openStream')[1]?.input).toMatchObject({ audioStream: 2 })
+    loadWith(LISTED)
+    await pause(30)
+    expect(chosen()).toEqual({ type: 'disabled' })
+  })
+
   it('after the file failed, the tracks of the file are not taken for the stream’s', async () => {
     const view = mount(film('mp4'), {
       'mediaLibrary.openStream': streaming(),
@@ -339,6 +359,49 @@ describe('the subtitles of a stream', () => {
     loadWith(LISTED)
     await waitFor(() => expect(chosen()).toEqual({ type: 'index', value: 1 }))
     view.getByLabelText('Subtitle size')
+  })
+})
+
+describe('the subtitle files of a stream in a browser', () => {
+  const canPlay = HTMLMediaElement.prototype.canPlayType
+  beforeEach(() => {
+    Platform.OS = 'web'
+    HTMLMediaElement.prototype.canPlayType = () => 'maybe'
+  })
+  afterEach(() => {
+    HTMLMediaElement.prototype.canPlayType = canPlay
+  })
+
+  it('are loaded beside it as on direct play, at the positions of the film', async () => {
+    useStartTracksStore.getState().pick('m1', { subtitles: { kind: 'file', id: 'x' } })
+    // A page on another origin than the hub reads its files by signed links.
+    const view = mount(film('avi'), {
+      'mediaLibrary.getPlaybackLinks': {
+        video: '/l/v',
+        subtitles: { x: '/l/s/x' },
+        expiresAt: Date.now() + 3_600_000,
+      },
+    })
+    await waitFor(() => expect(fakeHost.video?.source?.uri).toBe(urlOf('s1')))
+    await waitFor(() =>
+      expect(fakeHost.video?.source?.textTracks).toEqual([
+        expect.objectContaining({ uri: 'https://hub.example/l/s/x' }),
+      ]),
+    )
+    expect(fakeHost.video?.source?.startPosition).toBe(600_000)
+    expect(fakeHost.video?.selectedTextTrack).toMatchObject({ value: 'dominevo-ext:x' })
+    load()
+    at(603)
+    at(604)
+    fireEvent.click(view.getByLabelText('Subtitle size'))
+    fireEvent.click(view.getByLabelText('Show subtitles 0.1 s later'))
+    await waitFor(() =>
+      expect(fakeHost.video?.source?.textTracks).toEqual([
+        expect.objectContaining({ uri: 'https://hub.example/l/s/x?offsetMs=100' }),
+      ]),
+    )
+    expect(fakeHost.video?.source?.startPosition).toBe(604_000)
+    expect(calls('openStream')).toHaveLength(1)
   })
 })
 
@@ -384,6 +447,37 @@ describe('a file that was tried as it is and failed', () => {
     await view.findByText('Could not play this')
     expect(calls('openStream')).toHaveLength(1)
     expect(fakeHost.videoSources).toEqual(['https://hub.example/m/1'])
+  })
+})
+
+describe('a player error while the stream is being renewed', () => {
+  it('ends on the failure page once the renewal says it converts', async () => {
+    let answer: (state: unknown) => void = () => undefined
+    const view = mount(film('mkv'), {
+      'mediaLibrary.renewStream': () => new Promise((resolve) => (answer = resolve)),
+    })
+    await waitFor(() => expect(calls('renewStream')).toHaveLength(1))
+    fail()
+    act(() => answer(RUNNING))
+    await view.findByText('Could not play this')
+    await waitFor(() => expect(calls('closeStream')).toHaveLength(1))
+  })
+})
+
+describe('a file that plays directly and stops for no fault of its own', () => {
+  it.each([
+    'converter-unavailable',
+    'conversion-off',
+    'converter-busy',
+  ])('tells the failure, not the converter: %s', async (reason) => {
+    const view = mount(film('mp4'), {
+      'mediaLibrary.openStream': refused(reason),
+    })
+    await waitFor(() => expect(fakeHost.video?.source).toBeDefined())
+    load()
+    fail()
+    await view.findByText('Could not play this')
+    expect(view.queryByText(/convert/i)).toBeNull()
   })
 })
 

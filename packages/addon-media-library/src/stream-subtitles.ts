@@ -48,10 +48,12 @@ interface Wanted {
   readonly source: MediaTranscodeSubtitle['source']
 }
 
-/** `it` for `ita`, `de` for `ger`; `null` for anything that is not a language. */
+/** `it` for `ita` or `it-sub`, `de` for `de-ger`; `null` for anything that names no language. */
 function languageTag(code: string | null): string | null {
-  if (code === null || !/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/i.test(code)) return null
-  const tag = new Intl.Locale(code).language
+  // The language subtag alone: what a file writes after it may make no tag at all, which throws.
+  const [base = ''] = code?.split(/[-_]/) ?? []
+  if (!/^[a-z]{2,3}$/i.test(base)) return null
+  const tag = new Intl.Locale(base).language
   return tag === 'und' ? null : tag
 }
 

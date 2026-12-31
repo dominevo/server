@@ -183,6 +183,23 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     return { ...result, base: result.url.replace(/index\.m3u8$/, ''), path }
   }
 
+  it('a list of files that failed is asked again, never kept as no files', async () => {
+    const stream = await withSubtitles()
+    const good = await source()
+    if (good.state !== 'visible') throw new Error('not visible')
+    let failures = 1
+    source = async () => {
+      if (failures-- <= 0) return good
+      const { subtitleFiles: _unlisted, ...rest } = good
+      return { ...rest, subtitleFilesUnknown: true }
+    }
+    clock += ANSWER_MAX_AGE_MS + 1
+    const before = asked
+    const piece = await fetchIt(`${stream.base}sub0-1.vtt`)
+    expect(await piece.text()).toContain('ciao')
+    expect(asked).toBeGreaterThan(before + 1)
+  })
+
   it('a film with subtitles is a master, its picture, and a rendition read piece by piece', async () => {
     const stream = await withSubtitles()
     const master = await (await fetchIt(stream.url)).text()

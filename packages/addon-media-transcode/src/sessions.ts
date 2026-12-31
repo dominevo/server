@@ -98,7 +98,11 @@ export class StreamSession {
     this.playlist =
       subtitles.length === 0
         ? picture
-        : buildMasterPlaylist(subtitles, Math.max(1, Math.ceil((size * 8) / durationSec)))
+        : buildMasterPlaylist(
+            subtitles,
+            Math.max(1, Math.ceil((size * 8) / durationSec)),
+            input.plan,
+          )
     this.startedAt = now
     this.heardAt = now
     this.runningSince = now
@@ -298,6 +302,7 @@ export class StreamSessions {
         session.state = 'sleeping'
         session.sleptAt = now
         this.deps.logger.info('conversion asleep: nobody asks for it', { tags: session.tags })
+        entry.subtitles.sleep()
         await conversion.stop()
         try {
           if (session.state === 'sleeping') await session.store.prune(() => false)

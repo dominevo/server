@@ -6813,7 +6813,7 @@ Enum: `"watched" \| "in-library" \| "missing" \| "upcoming" \| "undated" \| "not
 
 ### `MediaConversionSourceSchema`
 
-- `{ state: "visible"; path: string; size: number; mtimeMs: number; subtitleFiles?: ({ id: string; path: string; format: "srt" \| "ass" \| "ssa" \| "vtt"; language: string \| null; forced: boolean })[] }`
+- `{ state: "visible"; path: string; size: number; mtimeMs: number; subtitleFiles?: ({ id: string; path: string; format: "srt" \| "ass" \| "ssa" \| "vtt"; language: string \| null; forced: boolean })[]; subtitleFilesUnknown?: true }`
 - `{ state: "hidden" \| "gone" }`
 
 ### `MediaEpisodeHitSchema`
@@ -7199,6 +7199,8 @@ Enum: `"new" \| "newEpisodes"`
 - `size`: `number`
 - `mtimeMs`: `number`
 - `cause`: `string`
+- `resolution?`: `{ width: number; height: number }`
+- `videoRange?`: `"SDR" \| "PQ" \| "HLG"`
 - `subtitles?`: `({ name: string; language: string \| null; forced: boolean; source: { kind: "embedded"; stream: number; format: "ass" \| "srt" } \| { kind: "file"; id: string } })[]`
 
 ### `MediaTrickplaySchema`

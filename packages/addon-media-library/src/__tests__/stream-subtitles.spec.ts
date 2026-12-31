@@ -85,6 +85,18 @@ describe('the subtitle renditions of a stream', () => {
     expect(made).toMatchObject({ name: 'Subtitles (file)', language: null })
   })
 
+  it('never fails on a tag a file invented: its base language, or none', () => {
+    const tags = ['en-sdh', 'eng-sdh', 'it-sub', 'de-ger', 'pt_br', 'english-sdh', '-', '']
+    const made = streamSubtitles(
+      tags.map((language, i) => track(i + 2, 'subrip', { language })),
+      [{ id: 'a', language: 'en-sdh', forced: false }],
+    )
+    expect(made.map((one) => one.language)).toEqual([
+      ...['en', 'en', 'it', 'de', 'pt', null, null, null],
+      'en',
+    ])
+  })
+
   it('offers a bounded number', () => {
     const many = Array.from({ length: 100 }, (_, i) => track(i + 2, 'subrip'))
     expect(streamSubtitles(many, [])).toHaveLength(MAX_SUBTITLE_RENDITIONS)

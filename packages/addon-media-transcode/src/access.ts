@@ -14,7 +14,8 @@ export type AccessVerdict =
   | {
       readonly kind: 'allowed'
       readonly path: string
-      readonly subtitleFiles: SubtitleFiles
+      /** `null`: the library could not list them; that is not "none". */
+      readonly subtitleFiles: SubtitleFiles | null
     }
   | { readonly kind: 'ended'; readonly reason: 'title-hidden' | 'file-changed' }
   /** Nobody could say. Nothing is served, and nothing is ended. */
@@ -38,7 +39,8 @@ export function verdictOf(
     source.mtimeMs !== version.mtimeMs
   )
     return { kind: 'ended', reason: 'file-changed' }
-  return { kind: 'allowed', path: source.path, subtitleFiles: source.subtitleFiles ?? [] }
+  const subtitleFiles = source.subtitleFilesUnknown === true ? null : (source.subtitleFiles ?? [])
+  return { kind: 'allowed', path: source.path, subtitleFiles }
 }
 
 export function createAccess(deps: AccessDeps): () => Promise<AccessVerdict> {
@@ -60,7 +62,8 @@ export function createAccess(deps: AccessDeps): () => Promise<AccessVerdict> {
         }),
       ])
       const verdict = verdictOf(source, deps.version)
-      held = { at, verdict }
+      // A list that failed is asked again by the next request, not served as none for ten seconds.
+      if (verdict.kind !== 'allowed' || verdict.subtitleFiles !== null) held = { at, verdict }
       return verdict
     } catch (error) {
       return { kind: 'unreadable', error: error instanceof Error ? error.message : String(error) }

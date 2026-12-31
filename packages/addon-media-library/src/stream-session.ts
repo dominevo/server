@@ -7,9 +7,11 @@ import type {
   AddonApi,
   IMediaLibraryProvider,
   IScopedLogger,
+  LibraryStream,
   MediaConversionSlots,
   MediaStreamCause,
   MediaStreamRefusal,
+  MediaTranscodePlan,
 } from '@dominevo/types'
 import { groupSegments, type KeyframeIndex, type KeyframeIndexResult } from './keyframe-index.js'
 import type { PlayableFile } from './library-store.js'
@@ -72,6 +74,34 @@ export interface StreamDeps {
   readonly logger: IScopedLogger
 }
 
+const errorCode = (error: unknown): string => {
+  if (!(error instanceof Error)) return 'unknown'
+  return 'code' in error && typeof error.code === 'string' ? error.code : error.name
+}
+
+/**
+ * What a player may be told of the picture: only what the probe read. No transfer named is SDR for
+ * eight bits; for more bits, and for Dolby Vision, it is not known.
+ */
+function pictureFacts(
+  picture: LibraryStream | undefined,
+): Pick<MediaTranscodePlan, 'resolution' | 'videoRange'> {
+  if (picture === undefined) return {}
+  const { width, height, bitDepth, hdr } = picture
+  const videoRange =
+    hdr === 'hdr10'
+      ? 'PQ'
+      : hdr === 'hlg'
+        ? 'HLG'
+        : hdr === null && bitDepth === 8
+          ? 'SDR'
+          : undefined
+  return {
+    ...(width === null || height === null ? {} : { resolution: { width, height } }),
+    ...(videoRange === undefined ? {} : { videoRange }),
+  }
+}
+
 export function createMediaStreams(deps: StreamDeps): MediaStreams {
   const { logger } = deps
   const indexes = new Map<string, KeyframeIndex>()
@@ -89,16 +119,20 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
     return read
   }
 
-  /** A list that cannot be read costs the files, never the film. */
-  const filesOf = async (userId: string, itemId: string): Promise<readonly SubtitleFile[]> => {
+  /** A list that cannot be read costs the files, never the film; `null`: it was not read. */
+  const filesOf = async (
+    userId: string,
+    itemId: string,
+  ): Promise<readonly SubtitleFile[] | null> => {
     try {
       return await deps.subtitleFiles(userId, itemId)
     } catch (error) {
       logger.warn('the subtitle files of a film could not be listed', {
         tags: { itemId },
-        meta: { error: error instanceof Error ? error.message : String(error) },
+        // The code alone: the message of a disk carries the full path.
+        meta: { code: errorCode(error) },
       })
-      return []
+      return null
     }
   }
 
@@ -151,7 +185,7 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
         index.index.durationSec ?? (row.durationMs === null ? null : row.durationMs / 1000)
       if (durationSec === null) return refused('no-keyframe-index', cause, { index: 'no-length' })
 
-      const subtitles = streamSubtitles(row.streams, await filesOf(caller.userId, itemId))
+      const subtitles = streamSubtitles(row.streams, (await filesOf(caller.userId, itemId)) ?? [])
 
       let started: Awaited<ReturnType<StreamDeps['transcode']['start']>>
       try {
@@ -170,6 +204,7 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
             size: version.size,
             mtimeMs: version.mtimeMs,
             cause,
+            ...pictureFacts(row.streams.find((stream) => stream.index === video.stream)),
             ...(subtitles.length === 0 ? {} : { subtitles }),
           },
         })
@@ -220,7 +255,10 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
         state: 'visible',
         path,
         ...version,
-        ...(subtitleFiles.length === 0 ? {} : { subtitleFiles: [...subtitleFiles] }),
+        ...(subtitleFiles === null ? { subtitleFilesUnknown: true as const } : {}),
+        ...(subtitleFiles === null || subtitleFiles.length === 0
+          ? {}
+          : { subtitleFiles: [...subtitleFiles] }),
       }
     },
   }

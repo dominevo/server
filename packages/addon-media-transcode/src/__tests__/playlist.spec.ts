@@ -62,6 +62,20 @@ describe('the playlists of a film with subtitles', () => {
     ])
   })
 
+  it('the master says the size and the range of the picture when they are known', () => {
+    const one = [{ name: 'Italian', language: 'it', forced: false, source: embedded }]
+    const line = (facts: Parameters<typeof buildMasterPlaylist>[2]): string | undefined =>
+      buildMasterPlaylist(one, 4_000_000, facts)
+        .split('\n')
+        .find((l) => l.startsWith('#EXT-X-STREAM-INF'))
+    expect(line({ resolution: { width: 3840, height: 2160 }, videoRange: 'PQ' })).toBe(
+      '#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=3840x2160,VIDEO-RANGE=PQ,SUBTITLES="subs",CLOSED-CAPTIONS=NONE',
+    )
+    expect(line({ videoRange: 'SDR' })).toBe(
+      '#EXT-X-STREAM-INF:BANDWIDTH=4000000,VIDEO-RANGE=SDR,SUBTITLES="subs",CLOSED-CAPTIONS=NONE',
+    )
+  })
+
   it('a rendition is a whole-film playlist of one-minute pieces', () => {
     expect(buildSubtitlePlaylist(1, 130.5).split('\n')).toEqual([
       '#EXTM3U',
