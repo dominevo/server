@@ -77,7 +77,7 @@ describe('the entry of the media protocol', () => {
       import: './dist/media-protocol.mjs',
       require: './dist/media-protocol.js',
     })
-    expect(text('vite.config.ts')).toContain("'media-protocol': 'src/media-protocol/index.ts'")
+    expect(text('build-entries.ts')).toContain("'media-protocol': 'src/media-protocol/index.ts'")
   })
 })
 
