@@ -107,34 +107,25 @@ export function CommandNotes({ commander }: SurfaceProps): ReactElement | null {
   )
 }
 
-/** Two wide buttons that name the device and what will be done to it. */
-export function CommandQuestion({ commander }: SurfaceProps): ReactElement | null {
-  const { colors, spacing, typography, radius } = useKitTheme()
+/** What the question is about, in the device's and the action's own words. */
+export function useQuestionTitle(commander: Commander): string {
   const text = useWords()
-  const { question, dismiss, confirm } = commander
-  if (!question) return null
-  const title = text(`dashboardsApp.command.${CONFIRM_KEY[question.confirm]}`, {
+  const { question } = commander
+  if (!question) return ''
+  return text(`dashboardsApp.command.${CONFIRM_KEY[question.confirm]}`, {
     name: question.name,
     action: question.ask.label,
   })
+}
+
+/** What it is now, then two wide buttons: what will be done, and nothing. */
+export function QuestionBody({ commander }: SurfaceProps): ReactElement | null {
+  const { colors, spacing, typography } = useKitTheme()
+  const text = useWords()
+  const { question, dismiss, confirm } = commander
+  if (!question) return null
   return (
-    <SheetModal
-      visible
-      onClose={dismiss}
-      dialogLabel={title}
-      backdropLabel={text('dashboardsApp.command.cancel')}
-      sheetStyle={{
-        backgroundColor: colors.surface,
-        borderTopLeftRadius: radius.xl,
-        borderTopRightRadius: radius.xl,
-        padding: spacing.xl,
-      }}
-    >
-      <SheetHeader
-        title={title}
-        onClose={dismiss}
-        closeLabel={text('dashboardsApp.command.close')}
-      />
+    <>
       <Text
         style={{
           color: colors.foregroundMuted,
@@ -153,6 +144,36 @@ export function CommandQuestion({ commander }: SurfaceProps): ReactElement | nul
           onPress={dismiss}
         />
       </View>
+    </>
+  )
+}
+
+/** The question in a sheet of its own, where no sheet of a device is open. */
+export function CommandQuestion({ commander }: SurfaceProps): ReactElement | null {
+  const { colors, spacing, radius } = useKitTheme()
+  const text = useWords()
+  const title = useQuestionTitle(commander)
+  const { question, dismiss } = commander
+  if (!question) return null
+  return (
+    <SheetModal
+      visible
+      onClose={dismiss}
+      dialogLabel={title}
+      backdropLabel={text('dashboardsApp.command.cancel')}
+      sheetStyle={{
+        backgroundColor: colors.surface,
+        borderTopLeftRadius: radius.xl,
+        borderTopRightRadius: radius.xl,
+        padding: spacing.xl,
+      }}
+    >
+      <SheetHeader
+        title={title}
+        onClose={dismiss}
+        closeLabel={text('dashboardsApp.command.close')}
+      />
+      <QuestionBody commander={commander} />
     </SheetModal>
   )
 }

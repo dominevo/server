@@ -11,7 +11,7 @@ import { drawnDevice } from '../../dashboards/model/containers'
 import { askOfAction } from '../../dashboards/model/detail-asks'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { mainAction } from '../../dashboards/model/tile-controls'
-import { CommandNotes, CommandQuestion } from '../commands/CommandSurface'
+import { CommandNotes, QuestionBody, useQuestionTitle } from '../commands/CommandSurface'
 import { onlyLooked } from '../commands/offered'
 import type { Commander } from '../commands/use-commander'
 import { Button, KitCameraPicture } from '../kit-parts'
@@ -47,7 +47,8 @@ interface BodyProps {
 
 /** A power is a round button by the name, as a switch is; anything else is a wide button. */
 const isPower = (main: TileRowAction): boolean =>
-  main.command.via === 'run' && (main.command.action === 'turnOn' || main.command.action === 'turnOff')
+  main.command.via === 'run' &&
+  (main.command.action === 'turnOn' || main.command.action === 'turnOff')
 
 /**
  * The control that offers the main button's words: it is drawn as that button, not twice. One of a
@@ -56,7 +57,9 @@ const isPower = (main: TileRowAction): boolean =>
 function offeredMain(detail: DeviceDetail, main: TileRowAction | null): ActionControl | undefined {
   return detail.rows
     .flatMap((row) => row.controls)
-    .find((one): one is ActionControl => one.kind === 'action' && one.label.text === main?.label.text)
+    .find(
+      (one): one is ActionControl => one.kind === 'action' && one.label.text === main?.label.text,
+    )
 }
 
 const askOfMain = (
@@ -178,11 +181,15 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
   )
   const said = { color: colors.foregroundMuted, fontSize: typography.size.md }
   const old = !connected || stale
+  // Asked inside this sheet: a second modal over a modal is one iOS can refuse or leave unseen.
+  const asking = commander.question?.deviceId === deviceId
+  const title = useQuestionTitle(commander)
+  const back = asking ? commander.dismiss : onClose
   return (
     <SheetModal
       visible
-      onClose={onClose}
-      dialogLabel={tile.name}
+      onClose={back}
+      dialogLabel={asking ? title : tile.name}
       backdropLabel={text('dashboardsApp.command.close')}
       sheetStyle={{
         maxHeight: height * HEIGHT,
@@ -207,49 +214,69 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
       <SheetHeader
         title={tile.name}
         actions={
-          read.detail ? <PowerButton detail={read.detail} context={context} /> : undefined
+          read.detail && !asking ? (
+            <PowerButton detail={read.detail} context={context} />
+          ) : undefined
         }
-        onClose={onClose}
+        onClose={back}
         closeLabel={text('dashboardsApp.command.close')}
       />
-      <Text style={said}>{[...new Set(state)].join(' · ')}</Text>
+      {asking ? null : <Text style={said}>{[...new Set(state)].join(' · ')}</Text>}
       {old ? (
         <Text accessibilityRole="alert" style={{ ...said, color: colors.warning }}>
           {text('dashboardsApp.sheet.old')}
         </Text>
       ) : null}
       <CommandNotes commander={commander} />
-      {/* scroll-inset-ok: inside a sheet, which covers the bottom bar */}
-      <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingTop: spacing.lg }}>
-        {tile.kind === 'camera' ? (
-          <View style={{ aspectRatio: 16 / 9, borderRadius: radius.tile, overflow: 'hidden' }}>
-            <KitCameraPicture
-              deviceId={drawnDevice(tile, deviceId)}
-              live="never"
-              accessibilityLabel={tile.name}
-            />
-          </View>
-        ) : null}
-        {read.detail ? (
-          <Body detail={read.detail} context={context} />
-        ) : (
-          <>
-            <Text style={said}>
-              {text(
-                `dashboardsApp.sheet.${read.status === 'pending' ? 'reading' : read.status === 'failed' ? 'failed' : 'unavailable'}`,
-              )}
-            </Text>
-            {read.status === 'failed' ? (
-              <Button
-                label={text('dashboardsApp.command.retry')}
-                kind="secondary"
-                onPress={read.retry}
-              />
+      {asking ? (
+        <>
+          <Text
+            accessibilityRole="header"
+            style={{
+              ...said,
+              color: colors.foreground,
+              fontWeight: typography.weight.bold,
+              paddingTop: spacing.md,
+            }}
+          >
+            {title}
+          </Text>
+          <QuestionBody commander={commander} />
+        </>
+      ) : (
+        <>
+          {/* scroll-inset-ok: inside a sheet, which covers the bottom bar */}
+          <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingTop: spacing.lg }}>
+            {tile.kind === 'camera' ? (
+              <View style={{ aspectRatio: 16 / 9, borderRadius: radius.tile, overflow: 'hidden' }}>
+                <KitCameraPicture
+                  deviceId={drawnDevice(tile, deviceId)}
+                  live="never"
+                  accessibilityLabel={tile.name}
+                />
+              </View>
             ) : null}
-          </>
-        )}
-      </ScrollView>
-      <CommandQuestion commander={commander} />
+            {read.detail ? (
+              <Body detail={read.detail} context={context} />
+            ) : (
+              <>
+                <Text style={said}>
+                  {text(
+                    `dashboardsApp.sheet.${read.status === 'pending' ? 'reading' : read.status === 'failed' ? 'failed' : 'unavailable'}`,
+                  )}
+                </Text>
+                {read.status === 'failed' ? (
+                  <Button
+                    label={text('dashboardsApp.command.retry')}
+                    kind="secondary"
+                    onPress={read.retry}
+                  />
+                ) : null}
+              </>
+            )}
+          </ScrollView>
+        </>
+      )}
     </SheetModal>
   )
 }

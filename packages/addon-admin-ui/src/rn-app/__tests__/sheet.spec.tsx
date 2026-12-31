@@ -4,7 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { lampDetail, lampViewOnly, lockDetail } from '../../dashboards/__fixtures__/details'
 import { lampOn, lockLocked } from '../../dashboards/__fixtures__/tiles'
-import { answers, button, dialog, ok, open, pause, press } from './command-screen'
+import { answers, button, dialog, ok, open, pause, press, yes, yesNow } from './command-screen'
 import { change, fireDeviceChange, host, resetHost } from './host-stubs/viewer-kit'
 import { type PageHub, servePage } from './page-hub'
 
@@ -78,12 +78,48 @@ describe('the sheet of a device', () => {
     open()
     await hold(detail.tile.name)
     const shown = await sheet(detail.tile.name)
-    const [first] = await within(shown).findAllByRole('button', { name: /unlock|open/i })
+    const [first] = await within(shown).findAllByRole('button', { name: 'Unlock' })
     if (!first) throw new Error('the lock offers nothing')
     fireEvent.click(first)
     await pause()
-    expect(screen.getAllByRole('dialog').length).toBe(2)
+    // One modal: the question takes the place of the controls, in the sheet that is open.
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    within(shown).getByRole('button', { name: 'Cancel' })
     expect(host.sent).toHaveLength(0)
+  })
+
+  it('takes no yes given at once, and one given after reading', async () => {
+    const detail = lockDetail(1)
+    const hub = serveLamp(detail)
+    hub.tiles.set(1, lockLocked(1))
+    open()
+    await hold(detail.tile.name)
+    const shown = await sheet(detail.tile.name)
+    fireEvent.click(await within(shown).findByRole('button', { name: 'Unlock' }))
+    yesNow('Unlock')
+    await pause()
+    expect(host.sent).toHaveLength(0)
+    await yes('Unlock')
+    await pause()
+    expect(host.sent).toHaveLength(1)
+  })
+
+  it('goes back to the controls when the question is left, and forgets it', async () => {
+    const detail = lockDetail(1)
+    const hub = serveLamp(detail)
+    hub.tiles.set(1, lockLocked(1))
+    open()
+    await hold(detail.tile.name)
+    const shown = await sheet(detail.tile.name)
+    fireEvent.click(await within(shown).findByRole('button', { name: 'Unlock' }))
+    fireEvent.click(await within(shown).findByRole('button', { name: 'Cancel' }))
+    await within(shown).findByRole('button', { name: 'Unlock' })
+    change({ frameActive: false })
+    await waitFor(() => expect(dialog()).toBeNull())
+    change({ frameActive: true })
+    await pause(100)
+    expect(dialog()).toBeNull()
+    expect(host.attempts).toHaveLength(0)
   })
 
   it('closes when the device goes', async () => {

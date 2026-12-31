@@ -1,15 +1,7 @@
 // @vitest-environment jsdom
 /** Each thing that keeps a sheet from sending or from staying, proved on its own. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Profiler } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { detailOf, lampDetail, slider } from '../../dashboards/__fixtures__/details'
@@ -25,8 +17,7 @@ const sheet = (name: string): Promise<HTMLElement> =>
 const hold = async (name: string): Promise<void> => {
   fireEvent.contextMenu(await button(name))
 }
-const gone = (): Promise<void> =>
-  waitFor(() => expect(dialog()).toBeNull(), { timeout: 3_000 })
+const gone = (): Promise<void> => waitFor(() => expect(dialog()).toBeNull(), { timeout: 3_000 })
 
 const serveLamp = (detail = lampDetail(1)): PageHub => {
   const hub = servePage([detail.tile, lampOn(2, 'Shelf')])
