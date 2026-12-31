@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.265] - 2026-12-31
+
 ### Changed
 
 - A test notification with camera media attaches it only when the phone's owner may see that camera; four hub and administrator methods are declared as administrator-only.

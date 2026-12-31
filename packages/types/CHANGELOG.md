@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.195] - 2026-12-31
+
 ### Changed
 
 - Phone apps of addons are smaller: the client entry of the types package is taken file by file, not as one large copy

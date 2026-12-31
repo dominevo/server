@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.223] - 2026-12-31
+
 ### Changed
 
 - Administrators get a second, beta Dashboard app drawn by the phone itself: it shows your dashboards with live tiles; weather, calendar and other widgets without a tile open on the web page (needs a viewer with host API 37).
