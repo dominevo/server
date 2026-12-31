@@ -308,6 +308,23 @@ describe('a recording the device cannot play', () => {
   })
 })
 
+describe('a moment that only has to be asked about', () => {
+  it('says codec-unasked and names that codec, though the wanted quality was refused', async () => {
+    const rig = new RecordedRig([
+      { profile: 'high', ...span, ...H265 },
+      { profile: 'low', ...span, ...HIGH_PROFILE },
+    ])
+    const no = ['hvc1.1.6.L120.90', stringOf({ codec: 'h265', set: H265_SET })]
+    rig.openAt(AT, { profile: 'high', accept: { ...openLive(1, CAMERA).accept, no } })
+    await rig.run(600)
+
+    expect(rig.said('refused')).toMatchObject([
+      { command: 'open', reason: 'codec-unasked', codec: stringOf(h264('640028')) },
+    ])
+    expect(rig.page.media).toEqual([])
+  })
+})
+
 describe('the right to the camera', () => {
   const judged = (): {
     lost: Set<MediaReachKind>

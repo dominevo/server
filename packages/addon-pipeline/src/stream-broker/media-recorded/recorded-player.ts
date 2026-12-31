@@ -929,7 +929,9 @@ export class TimelinePlayer implements RecordedPlayer {
     const isKnown = attempt.refused.has(reader.profile)
     attempt.refused.set(reader.profile, refusal)
     this.codecs.refuse(reader.profile, atMs, refusal)
-    if (isKnown) return this.refuseAttempt(refusal, 'no quality can be played')
+    if (isKnown) {
+      return this.refuseAttempt(this.refusalOf(attempt) ?? refusal, 'no quality can be played')
+    }
     if (drag !== null) {
       void this.searchTier({ epochMs: atMs, dragId: drag.id }, { isUnplayable: true }).then(() => {
         // Still the same reader: there is no other quality here.
@@ -948,11 +950,14 @@ export class TimelinePlayer implements RecordedPlayer {
     this.send({ t: 'playRecorded', deviceId, epoch, profile: next })
   }
 
-  /** The quality that was asked for says it best, then one that only has to be asked about. */
+  /**
+   * One that only has to be asked about comes first, the wanted quality before the others: the page
+   * can answer it. Else what was said of the wanted quality.
+   */
   private refusalOf({ refused }: Attempt): CodecRefusal | null {
-    const all = [...refused.values()]
-    const unasked = all.find(({ reason }) => reason === 'codec-unasked')
-    return refused.get(this.wanted) ?? unasked ?? all[0] ?? null
+    const wanted = refused.get(this.wanted)
+    const all = [...(wanted === undefined ? [] : [wanted]), ...refused.values()]
+    return all.find(({ reason }) => reason === 'codec-unasked') ?? all[0] ?? null
   }
 
   private refuseAttempt({ reason, codec }: CodecRefusal, detail: string): void {
