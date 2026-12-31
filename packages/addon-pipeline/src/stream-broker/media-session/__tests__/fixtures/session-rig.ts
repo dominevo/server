@@ -10,7 +10,7 @@ import { NotRewrittenLog } from '../../not-rewritten-log.js'
 import type { RecordedViewer } from '../../recorded-source.js'
 import type { TalkDesk } from '../../stream-talks.js'
 import type { StreamGate } from '../../stream-gate.js'
-import type { ValueFeed } from '../../value-feed.js'
+import type { StreamValueSources } from '../../stream-values.js'
 import {
   DataChannelModel,
   type ModelCarrier,
@@ -88,7 +88,7 @@ export class SessionRig {
       /** `false`: the page did not introduce itself. */
       readonly hello?: boolean
       /** The values of cameras. Absent: none are placed on a stream. */
-      readonly values?: ValueFeed
+      readonly values?: StreamValueSources
     } = {},
   ) {
     this.logger = specLogger()

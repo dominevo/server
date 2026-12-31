@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**324 units · 13227 source files · 313 units claimed by at least one document (13186 files).**
+**324 units · 13231 source files · 313 units claimed by at least one document (13190 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/ui-library/src/composites` | 792 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +72 more, 4 ADRs | 2026-12-29 |
 | `packages/addon-post-analysis/src/pipeline-analytics` | 524 | `post-analysis`, `recognition` | `architecture/post-analysis.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +179 more, 27 ADRs | 2026-12-30 |
 | `packages/addon-post-analysis/src/notification-center` | 410 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +132 more, 27 ADRs | 2026-12-30 |
-| `packages/addon-pipeline/src/stream-broker` | 368 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +84 more, 21 ADRs | 2026-12-30 |
+| `packages/addon-pipeline/src/stream-broker` | 372 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +85 more, 21 ADRs | 2026-12-30 |
 | `packages/types/src/capabilities` | 334 | `capabilities`, `cloud-training`, `secrets` | `architecture/capabilities.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +327 more, 43 ADRs | 2026-12-30 |
 | `packages/addon-admin-ui/src/dashboards` | 289 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +5 more | 2026-12-29 |
 | `packages/addon-admin-ui/src/pages` | 282 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +57 more, 8 ADRs | 2026-12-30 |

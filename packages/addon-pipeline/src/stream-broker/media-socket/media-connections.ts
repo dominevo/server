@@ -15,8 +15,8 @@ import {
   MediaSession,
   NotRewrittenLog,
   type RecordedViewer,
+  type StreamValueSources,
   type TalkDesk,
-  type ValueFeed,
 } from '../media-session/index.js'
 import {
   type MediaSocketSettings,
@@ -51,7 +51,7 @@ export interface MediaConnectionsDeps {
   /** The talk sessions of who is asking. Absent: nobody talks here. */
   readonly talkFor?: (caller: MediaConnectionCaller) => TalkDesk | undefined
   /** The values of cameras, one feed for every connection. Absent: none are placed on a stream. */
-  readonly values?: ValueFeed
+  readonly values?: StreamValueSources
 }
 
 export type NoPlace = 'person' | 'hub'

@@ -1,5 +1,6 @@
 /** One subscription to the tracked frames of the bus, held only while a stream asks. */
 import { describe, expect, it, vi } from 'vitest'
+import { VALUE_FEED_LINE_EVERY_MS } from '../limits.js'
 import { BusValueFeed, type TrackedFrameMoment } from '../value-feed.js'
 import { TrackedFrameBus } from './fixtures/tracked-frame-bus.js'
 
@@ -7,11 +8,14 @@ function feed() {
   let now = 0
   const source = new TrackedFrameBus()
   const info = vi.fn()
-  const made = new BusValueFeed({ eventBus: source.bus, logger: { info }, now: () => now })
+  const warn = vi.fn()
+  const made = new BusValueFeed({ eventBus: source.bus, logger: { info, warn }, now: () => now })
   return {
     source,
     info,
+    warn,
     feed: made,
+    costs: (): readonly unknown[] => info.mock.calls.map(([, extras]) => extras?.meta),
     pass(ms: number): void {
       now += ms
     },
@@ -92,8 +96,8 @@ describe('the feed of tracked frames', () => {
     expect(stays.heard).toHaveLength(1)
   })
 
-  it('says what the subscription cost when it ends: what came, and what of it was for a watched camera', () => {
-    const { source, feed: made, info, pass } = feed()
+  it('says what the subscription cost when the first one ends: what came, and what of it was for a watched camera', () => {
+    const { source, feed: made, info, costs, pass } = feed()
     const leave = made.watchTrackedFrames(104, () => {})
 
     for (let frame = 0; frame < 6; frame += 1) source.tracked(frame < 2 ? 104 : 200 + frame)
@@ -101,9 +105,104 @@ describe('the feed of tracked frames', () => {
     pass(4_200)
     leave()
 
-    expect(info).toHaveBeenCalledTimes(1)
-    expect(info).toHaveBeenCalledWith('media value feed closed', {
-      meta: { openMs: 4_200, delivered: 6, used: 2 },
+    expect(info.mock.calls[0]?.[0]).toBe('media value feed closed')
+    expect(costs()).toEqual([{ subscriptions: 1, openMs: 4_200, delivered: 6, used: 2 }])
+  })
+
+  it('a page that opens and closes writes no line each time: the sums, every ten minutes at most', () => {
+    const { source, feed: made, costs, pass } = feed()
+    const view = (): void => {
+      const leave = made.watchTrackedFrames(104, () => {})
+      source.tracked(104)
+      source.tracked(105)
+      pass(1_000)
+      leave()
+      pass(1_000)
+    }
+
+    for (let views = 0; views < 400; views += 1) view()
+
+    // The first at once; then 299 more subscriptions in the 10 minutes after it, and the rest.
+    expect(costs()).toEqual([
+      { subscriptions: 1, openMs: 1_000, delivered: 2, used: 1 },
+      { subscriptions: 300, openMs: 300_000, delivered: 600, used: 300 },
+    ])
+    pass(VALUE_FEED_LINE_EVERY_MS)
+    view()
+    expect(costs()[2]).toEqual({ subscriptions: 100, openMs: 100_000, delivered: 200, used: 100 })
+  })
+
+  it('a stream whose listener throws does not cost the others their frames, and is said once', () => {
+    const { source, feed: made, warn } = feed()
+    const good = heardBy()
+    made.watchTrackedFrames(104, () => {
+      throw new Error('broken stream')
     })
+    made.watchTrackedFrames(104, good.listen)
+
+    expect(() => source.tracked(104)).not.toThrow()
+    source.tracked(104)
+
+    expect(good.heard).toHaveLength(2)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith('media value feed failed', {
+      meta: { step: 'listener', error: 'broken stream' },
+    })
+  })
+
+  it('a bus that refuses the subscription costs the stream nothing: no throw, one line, and the next stream asks again', () => {
+    const info = vi.fn()
+    const warn = vi.fn()
+    const source = new TrackedFrameBus()
+    let refuses = true
+    const made = new BusValueFeed({
+      eventBus: {
+        subscribe: (...args: Parameters<typeof source.bus.subscribe>) => {
+          if (refuses) throw new Error('bus is down')
+          return source.bus.subscribe(...args)
+        },
+      },
+      logger: { info, warn },
+    })
+    const first = heardBy()
+
+    const leave = made.watchTrackedFrames(104, first.listen)
+    made.watchTrackedFrames(105, () => {})
+    expect(made.isOpen).toBe(false)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith('media value feed failed', {
+      meta: { step: 'subscribe', error: 'bus is down' },
+    })
+
+    refuses = false
+    made.watchTrackedFrames(106, () => {})
+    source.tracked(104)
+    expect(first.heard).toHaveLength(1)
+    expect(() => leave()).not.toThrow()
+  })
+
+  it('a bus that throws when the subscription is given back is said once, and the feed opens again', () => {
+    const info = vi.fn()
+    const warn = vi.fn()
+    let subscribed = 0
+    const made = new BusValueFeed({
+      eventBus: {
+        subscribe: () => {
+          subscribed += 1
+          return () => {
+            throw new Error('already gone')
+          }
+        },
+      },
+      logger: { info, warn },
+    })
+
+    expect(() => made.watchTrackedFrames(104, () => {})()).not.toThrow()
+    expect(() => made.watchTrackedFrames(104, () => {})()).not.toThrow()
+
+    expect(made.isOpen).toBe(false)
+    expect(subscribed).toBe(2)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]?.[1]?.meta).toEqual({ step: 'unsubscribe', error: 'already gone' })
   })
 })

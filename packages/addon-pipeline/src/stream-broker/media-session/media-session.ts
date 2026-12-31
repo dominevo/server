@@ -53,7 +53,7 @@ import { SoundStream } from './sound-stream.js'
 import { reachKindOfStart, reachOfCommand, type StreamGate } from './stream-gate.js'
 import { StreamLine } from './stream-line.js'
 import { isTalkCommand, StreamTalks, type TalkDesk, type TalkEndCause } from './stream-talks.js'
-import type { ValueFeed } from './value-feed.js'
+import type { StreamValueSources } from './stream-values.js'
 import {
   type LivePart,
   type LivePlace,
@@ -80,7 +80,7 @@ export interface MediaSessionDeps {
   /** One for all sessions: a camera is named once, however many watch it. */
   readonly notRewritten: NotRewrittenLog
   /** One for all sessions: the values of cameras. Absent: none are placed on a stream. */
-  readonly values?: ValueFeed
+  readonly values?: StreamValueSources
   readonly clock?: SessionClock
 }
 

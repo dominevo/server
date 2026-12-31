@@ -9,6 +9,7 @@ applies-to:
   - packages/addon-pipeline/src/stream-broker/media-session/value-feed.ts
   - packages/addon-pipeline/src/stream-broker/media-session/stream-values.ts
   - packages/addon-pipeline/src/stream-broker/media-session/value-offsets.ts
+  - packages/addon-pipeline/src/stream-broker/media-session/value-offset-log.ts
 ---
 
 ## Context
@@ -41,21 +42,29 @@ marked as such. A value whose moment lies after the newest picture is held to th
 whose moment lies before the run is placed at the start of the run.
 
 The broker subscribes to tracked frames once for all its streams, only while a live stream that
-has begun a run is open, and leaves a frame of a camera nobody watches before reading anything
-else of it.
+has begun a run is open. Of a frame it reads the camera first; a frame of a camera nobody watches
+is counted and left there, and `capturedAt` and `runnerNodeId` are read only for a camera that is
+watched.
+
+Pictures never depend on values. A subscription that is refused, one that cannot be given back,
+and a stream that cannot take a frame are each written once, and the pictures, the other streams
+and the other viewers go on.
 
 ## Consequences
 
 - The placement is as good as three things nothing here can see: the decode delay, the difference
   between the wall clocks of two nodes, and how much later a camera sends the stream that is
-  analysed than the one that is watched. They are measured instead: one log line per stream and
-  node, `media stream value offset`, says how far the values stood behind the pictures
-  (`behindMedianMs`) and how far the placement is from the start-of-run formula
-  (`sinceRunMedianMs`). A steady offset is written once.
+  analysed than the one that is watched. They are measured instead: `media stream value offset`,
+  per camera and node, says how far the values stood behind the pictures (`behindMedianMs`) and
+  how far the placement is from the start-of-run formula (`sinceRunMedianMs`). What was written
+  of a camera and node is remembered for the process, not for the stream: an unchanged offset is
+  written once however often the camera is opened, a moving one once a minute at most, and none
+  of these lines counts against what a connection may write.
 - The clock of the pictures follows a camera whose clock runs otherwise only after it is 100 ms
   off, so a placement can be off by that much on such a camera.
 - While a live stream is open, the tracked frames of every camera reach the broker's process.
-  `media value feed closed` says how many came and how many were for a watched camera.
+  `media value feed closed` says how many came and how many were for a watched camera, as sums
+  over the subscriptions since its last line, every ten minutes at most.
 - A producer that wants its values placed has to say `capturedAt`. One that cannot is shown at
   the newest picture, which is what the page did before.
 
@@ -63,7 +72,10 @@ else of it.
 
 `value-clock.spec.ts` (the formula at the start of a run, a camera that runs slow for an hour,
 held, start of run, no moment), `stream-values.spec.ts` (the line over a whole session, the
-subscription from the first run to the end of the stream, a second run, and that the page is sent
-nothing else), `value-feed.spec.ts`, `value-offsets.spec.ts`, and
+subscription from the first run to the end of the stream, a second run, that the page is sent
+nothing else, that a feed which throws costs no picture, and that the lines use none of the
+connection's), `stream-values-socket.spec.ts` (the same through the plane as it is served, on
+both carriers), `value-feed.spec.ts`, `value-offsets.spec.ts`, `value-offset-log.spec.ts`, and
 `frame-tracked-presence.spec.ts` (the event carries the capture time of the payload and leaves an
-unknown one out).
+unknown one out). The bus is a required input of `serveMediaSocket`, so leaving it out does not
+compile.

@@ -91,5 +91,11 @@ export const VALUE_OFFSET_WINDOW_MS = 30_000
 /** A window whose median is this near the one last said is not said again. */
 export const VALUE_OFFSET_MOVED_MS = 50
 
+/** A camera and node whose offset keeps moving is said this often at most. */
+export const VALUE_OFFSET_LINE_EVERY_MS = 60_000
+
+/** What the subscription to the values cost is said this often at most, as sums. */
+export const VALUE_FEED_LINE_EVERY_MS = 600_000
+
 /** A page introduces itself at once. A connection that did not by then is ended. */
 export const HELLO_MAX_MS = 10_000

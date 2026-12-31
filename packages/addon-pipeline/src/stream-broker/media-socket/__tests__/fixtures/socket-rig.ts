@@ -36,6 +36,7 @@ import {
   LOW,
   SyntheticCamera,
 } from '../../../media-session/__tests__/fixtures/synthetic-camera.js'
+import { TrackedFrameBus } from '../../../media-session/__tests__/fixtures/tracked-frame-bus.js'
 import type { MediaCarrierKind } from '../../../media-session/index.js'
 import type { TalkForStreams } from '../../../talk/talk-desk.js'
 import { WEBRTC_FALLBACK_PROFILE } from '../../../webrtc/webrtc-fallback-profile.js'
@@ -202,6 +203,8 @@ export class SocketRig {
   readonly attributions: unknown[] = []
   readonly sources: MediaLiveSources
   readonly sounds = new FakeSounds()
+  /** The bus the plane hears tracked frames on. */
+  readonly tracked = new TrackedFrameBus()
   settings: MediaSocketSettings = MEDIA_SOCKET_DEFAULTS
   word: LiveProtocolDefault = 'hub'
   counts: (() => ViewerCounts) | null = null
@@ -272,6 +275,7 @@ export class SocketRig {
       },
       settings: () => this.settings,
       liveProtocolDefault: () => this.word,
+      eventBus: this.tracked.bus,
       ...(this.recordings === undefined ? {} : { recordings: this.recordings }),
       ...(this.clips === undefined ? {} : { clips: this.clips }),
       ...(this.talk === undefined ? {} : { talk: this.talk }),

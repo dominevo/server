@@ -26,9 +26,8 @@ import { SoundLine } from './sound-line.js'
 import { StandStill, type StandStillReason } from './stand-still.js'
 import { StreamLine } from './stream-line.js'
 import { StreamSound } from './stream-sound.js'
-import { StreamValues } from './stream-values.js'
+import { type StreamValueSources, StreamValues } from './stream-values.js'
 import type { PlacedPicture } from './stream-timeline.js'
-import type { ValueFeed } from './value-feed.js'
 import { type VideoUnit, VideoUnits } from './video-units.js'
 
 export interface LiveStreamContext {
@@ -55,7 +54,7 @@ export interface LiveStreamContext {
   /** The number of the command that its first run answers. */
   readonly answers?: number
   /** The values of cameras. Absent: none are placed on this stream. */
-  readonly values?: ValueFeed
+  readonly values?: StreamValueSources
 }
 
 /** What the queue and the ledger need to know of a picture besides its bytes. */
@@ -165,11 +164,11 @@ export class LiveStream implements MediaStream {
         ? null
         : new StreamSound({ clock, sound, pictures: this.pictures, line: this.soundLine })
     this.delivery = new DeliveryRecord((at) => context.meter.hasArrived(at), this.openedAt)
-    const { stream, deviceId, logger, values: feed } = context
+    const { stream, deviceId, values: sources } = context
     this.values =
-      feed === undefined
+      sources === undefined
         ? null
-        : new StreamValues({ stream, deviceId, clock, logger, feed, pictures: this.pictures })
+        : new StreamValues({ stream, deviceId, clock, sources, pictures: this.pictures })
   }
 
   get liveState(): 'loading' | 'live' {

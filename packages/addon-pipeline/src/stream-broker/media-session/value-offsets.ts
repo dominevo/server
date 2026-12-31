@@ -1,18 +1,19 @@
-import { VALUE_OFFSET_MOVED_MS, VALUE_OFFSET_WINDOW_MS } from './limits.js'
-import type { SessionLog } from './line-budget.js'
+import { VALUE_OFFSET_WINDOW_MS } from './limits.js'
 import type { SessionClock } from './session-clock.js'
 import type { ValuePlace } from './value-clock.js'
+import type { ValueOffsetLog } from './value-offset-log.js'
 
 export interface ValueOffsetsContext {
   readonly stream: number
   readonly deviceId: number
-  readonly clock: Pick<SessionClock, 'now'>
-  readonly logger: Pick<SessionLog, 'info'>
+  readonly clock: Pick<SessionClock, 'now' | 'after'>
+  readonly log: ValueOffsetLog
 }
 
-/** What came from one node since its last line, or since the stream opened. */
+/** What came from one node since its window began. */
 interface NodeWindow {
   readonly startedAt: number
+  readonly run: number
   readonly behindMs: readonly number[]
   readonly sinceRunMs: readonly number[]
   readonly unstamped: number
@@ -20,23 +21,11 @@ interface NodeWindow {
   readonly ahead: number
   /** Values whose own moment lay before the run. */
   readonly beforeRun: number
-}
-
-/** What a line said. `null` median: no value of the window said its moment. */
-interface Said {
-  readonly medianMs: number | null
+  /** Ends the wait for its end. */
+  readonly cancel: () => void
 }
 
 const UNKNOWN_NODE = 'unknown'
-
-const emptyWindow = (startedAt: number): NodeWindow => ({
-  startedAt,
-  behindMs: [],
-  sinceRunMs: [],
-  unstamped: 0,
-  ahead: 0,
-  beforeRun: 0,
-})
 
 /** `null` for none: a median of nothing is not 0. */
 export function medianOf(values: readonly number[]): number | null {
@@ -47,20 +36,15 @@ export function medianOf(values: readonly number[]): number | null {
   return sorted.length % 2 === 1 ? upper : Math.round(((sorted[middle - 1] ?? upper) + upper) / 2)
 }
 
-const hasMoved = (said: Said | undefined, medianMs: number | null): boolean => {
-  if (said === undefined) return true
-  if (said.medianMs === null || medianMs === null) return said.medianMs !== medianMs
-  return Math.abs(said.medianMs - medianMs) >= VALUE_OFFSET_MOVED_MS
-}
-
 /**
  * How far the values of a live stream are behind its pictures, per node that computed them
- * (planning#1769). One line for the first window of a node, then one only when its median moved,
- * and what was gathered last when the stream closes: a steady offset is said once.
+ * (planning#1769). A window begins with a value and ends {@link VALUE_OFFSET_WINDOW_MS} later by
+ * the clock, whether more values came or not, or earlier with its run or its stream: detections
+ * that are hours apart are never one window. Whether a window is written is the
+ * {@link ValueOffsetLog}'s to say.
  */
 export class ValueOffsets {
   private readonly windows = new Map<string, NodeWindow>()
-  private readonly said = new Map<string, Said>()
   private run = 0
 
   constructor(private readonly context: ValueOffsetsContext) {}
@@ -73,23 +57,16 @@ export class ValueOffsets {
 
   note(place: ValuePlace, runnerNodeId: string | undefined): void {
     const node = runnerNodeId ?? UNKNOWN_NODE
-    const now = this.context.clock.now()
-    const window = this.windows.get(node) ?? emptyWindow(now)
+    const window = this.windows.get(node) ?? this.open(node)
     const { behindMs, sinceRunMs } = place
-    const next: NodeWindow = {
+    this.windows.set(node, {
       ...window,
       behindMs: behindMs === null ? window.behindMs : [...window.behindMs, behindMs],
       sinceRunMs: sinceRunMs === null ? window.sinceRunMs : [...window.sinceRunMs, sinceRunMs],
       unstamped: window.unstamped + (place.by === 'unstamped' ? 1 : 0),
       ahead: window.ahead + (place.by === 'held' ? 1 : 0),
       beforeRun: window.beforeRun + (place.by === 'run-start' ? 1 : 0),
-    }
-    if (now - next.startedAt < VALUE_OFFSET_WINDOW_MS) {
-      this.windows.set(node, next)
-      return
-    }
-    this.windows.delete(node)
-    this.say(node, next, now)
+    })
   }
 
   /** The stream is over. */
@@ -97,33 +74,45 @@ export class ValueOffsets {
     this.flush()
   }
 
-  private flush(): void {
-    const now = this.context.clock.now()
-    for (const [node, window] of this.windows) this.say(node, window, now)
-    this.windows.clear()
+  private open(node: string): NodeWindow {
+    const { clock } = this.context
+    return {
+      startedAt: clock.now(),
+      run: this.run,
+      behindMs: [],
+      sinceRunMs: [],
+      unstamped: 0,
+      ahead: 0,
+      beforeRun: 0,
+      cancel: clock.after(VALUE_OFFSET_WINDOW_MS, () => this.end(node)),
+    }
   }
 
-  private say(node: string, window: NodeWindow, now: number): void {
-    const medianMs = medianOf(window.behindMs)
-    if (!hasMoved(this.said.get(node), medianMs)) return
-    this.said.set(node, { medianMs })
-    const { stream, deviceId, logger } = this.context
-    logger.info('media stream value offset', {
-      tags: { deviceId },
-      meta: {
-        stream,
-        run: this.run,
-        runnerNodeId: node,
-        values: window.behindMs.length + window.unstamped,
-        windowMs: Math.round(now - window.startedAt),
-        behindMedianMs: medianMs,
-        behindMinMs: window.behindMs.length === 0 ? null : Math.min(...window.behindMs),
-        behindMaxMs: window.behindMs.length === 0 ? null : Math.max(...window.behindMs),
-        sinceRunMedianMs: medianOf(window.sinceRunMs),
-        ahead: window.ahead,
-        beforeRun: window.beforeRun,
-        unstamped: window.unstamped,
-      },
+  private flush(): void {
+    for (const node of this.windows.keys()) this.end(node)
+  }
+
+  private end(node: string): void {
+    const window = this.windows.get(node)
+    if (window === undefined) return
+    this.windows.delete(node)
+    window.cancel()
+    const { stream, deviceId, clock, log } = this.context
+    const stamped = window.behindMs.length > 0
+    log.note({
+      deviceId,
+      stream,
+      run: window.run,
+      runnerNodeId: node,
+      values: window.behindMs.length + window.unstamped,
+      windowMs: Math.round(clock.now() - window.startedAt),
+      behindMedianMs: medianOf(window.behindMs),
+      behindMinMs: stamped ? Math.min(...window.behindMs) : null,
+      behindMaxMs: stamped ? Math.max(...window.behindMs) : null,
+      sinceRunMedianMs: medianOf(window.sinceRunMs),
+      ahead: window.ahead,
+      beforeRun: window.beforeRun,
+      unstamped: window.unstamped,
     })
   }
 }

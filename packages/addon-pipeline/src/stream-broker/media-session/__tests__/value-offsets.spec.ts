@@ -1,8 +1,10 @@
-/** The line that says how far the values of a stream are behind its pictures. */
+/** The windows the offsets of a stream are gathered in. */
 import { describe, expect, it, vi } from 'vitest'
 import { VALUE_OFFSET_WINDOW_MS } from '../limits.js'
 import type { ValuePlace } from '../value-clock.js'
+import { type OffsetWindow, ValueOffsetLog } from '../value-offset-log.js'
 import { medianOf, ValueOffsets } from '../value-offsets.js'
+import { FakeClock } from './fixtures/fake-clock.js'
 
 const behind = (behindMs: number, sinceRunMs = 0): ValuePlace => ({
   timeMs: 0,
@@ -13,34 +15,16 @@ const behind = (behindMs: number, sinceRunMs = 0): ValuePlace => ({
 const UNSTAMPED: ValuePlace = { timeMs: 0, by: 'unstamped', behindMs: null, sinceRunMs: null }
 
 function offsets() {
-  let now = 0
-  const info = vi.fn()
-  const made = new ValueOffsets({
-    stream: 3,
-    deviceId: 104,
-    clock: { now: () => now },
-    logger: { info },
+  const clock = new FakeClock()
+  const windows: OffsetWindow[] = []
+  const log = new ValueOffsetLog({ info: vi.fn(), warn: vi.fn() })
+  vi.spyOn(log, 'note').mockImplementation((window) => {
+    windows.push(window)
+    return true
   })
+  const made = new ValueOffsets({ stream: 3, deviceId: 104, clock, log })
   made.begin(1)
-  const lines = (): readonly Record<string, unknown>[] =>
-    info.mock.calls.map(([, extras]) => ({ ...extras?.meta }))
-  return {
-    offsets: made,
-    info,
-    lines,
-    /** A whole window: a value every 100 ms, 301 of them, the last of which ends it. */
-    window(place: (index: number) => ValuePlace, node?: string): void {
-      const startedAt = now
-      for (let index = 0, full = false; !full; index += 1) {
-        made.note(place(index), node)
-        full = now - startedAt >= VALUE_OFFSET_WINDOW_MS
-        now += 100
-      }
-    },
-    pass(ms: number): void {
-      now += ms
-    },
-  }
+  return { offsets: made, clock, windows }
 }
 
 describe('the median', () => {
@@ -51,21 +35,22 @@ describe('the median', () => {
   })
 })
 
-describe('the offsets of the values of a stream', () => {
-  it('says the first window of a node in one line, with the camera as a tag', () => {
-    const rig = offsets()
+describe('the windows of the offsets of a stream', () => {
+  it('hands over a window 30 s after its first value, with all that came in it', () => {
+    const { offsets: made, clock, windows } = offsets()
 
-    rig.window((index) => behind(180 + (index % 5) * 10, -4), 'agent-7')
+    for (let index = 0; index < 300; index += 1) {
+      made.note(behind(180 + (index % 5) * 10, -4), 'agent-7')
+      clock.advance(100)
+    }
 
-    expect(rig.info).toHaveBeenCalledTimes(1)
-    expect(rig.info.mock.calls[0]?.[0]).toBe('media stream value offset')
-    expect(rig.info.mock.calls[0]?.[1]?.tags).toEqual({ deviceId: 104 })
-    expect(rig.lines()).toEqual([
+    expect(windows).toEqual([
       {
+        deviceId: 104,
         stream: 3,
         run: 1,
         runnerNodeId: 'agent-7',
-        values: 301,
+        values: 300,
         windowMs: VALUE_OFFSET_WINDOW_MS,
         behindMedianMs: 200,
         behindMinMs: 180,
@@ -78,84 +63,97 @@ describe('the offsets of the values of a stream', () => {
     ])
   })
 
-  it('does not say a steady offset again, and says one that moved', () => {
-    const rig = offsets()
+  it('ends a window by the clock when no value follows: detections hours apart are two windows', () => {
+    const { offsets: made, clock, windows } = offsets()
 
-    rig.window(() => behind(200), 'hub')
-    rig.window(() => behind(230), 'hub')
-    rig.window(() => behind(215), 'hub')
-    expect(rig.lines().map((line) => line['behindMedianMs'])).toEqual([200])
+    made.note(behind(120), 'hub')
+    clock.advance(3 * 3_600_000)
+    expect(windows).toMatchObject([
+      { values: 1, windowMs: VALUE_OFFSET_WINDOW_MS, behindMedianMs: 120 },
+    ])
 
-    rig.window(() => behind(260), 'hub')
-    expect(rig.lines().map((line) => line['behindMedianMs'])).toEqual([200, 260])
-  })
-
-  it('keeps two nodes apart', () => {
-    const rig = offsets()
-
-    rig.window(() => behind(120))
-    rig.offsets.note(behind(400), 'agent-7')
-    rig.offsets.close()
+    made.note(behind(900), 'hub')
+    clock.advance(VALUE_OFFSET_WINDOW_MS)
 
     expect(
-      rig.lines().map((line) => [line['runnerNodeId'], line['behindMedianMs'], line['values']]),
+      windows.map((window) => [window.values, window.windowMs, window.behindMedianMs]),
     ).toEqual([
-      ['unknown', 120, 301],
-      ['agent-7', 400, 1],
+      [1, VALUE_OFFSET_WINDOW_MS, 120],
+      [1, VALUE_OFFSET_WINDOW_MS, 900],
     ])
   })
 
-  it('says what was gathered when the stream closes before a window is full, once', () => {
-    const rig = offsets()
-    rig.offsets.note(behind(150), 'hub')
-    rig.pass(900)
-    rig.offsets.note(behind(-20), 'hub')
-    rig.pass(100)
+  it('keeps two nodes apart, each with a window of its own', () => {
+    const { offsets: made, clock, windows } = offsets()
 
-    rig.offsets.close()
-    rig.offsets.close()
+    made.note(behind(120), undefined)
+    clock.advance(10_000)
+    made.note(behind(400), 'agent-7')
+    clock.advance(20_000)
+    expect(windows.map((window) => window.runnerNodeId)).toEqual(['unknown'])
+    clock.advance(10_000)
 
-    expect(rig.lines()).toMatchObject([
+    expect(windows.map((window) => [window.runnerNodeId, window.behindMedianMs])).toEqual([
+      ['unknown', 120],
+      ['agent-7', 400],
+    ])
+  })
+
+  it('hands over what was gathered when the stream closes, with its real length, and leaves no timer', () => {
+    const { offsets: made, clock, windows } = offsets()
+    made.note(behind(150), 'hub')
+    clock.advance(900)
+    made.note(behind(-20), 'hub')
+    clock.advance(100)
+
+    made.close()
+    made.close()
+    clock.advance(VALUE_OFFSET_WINDOW_MS)
+
+    expect(windows).toMatchObject([
       { values: 2, windowMs: 1_000, behindMedianMs: 65, behindMinMs: -20, ahead: 1 },
     ])
+    expect(clock.pending).toBe(0)
   })
 
-  it('says null, never 0, for values that gave no moment, and says it when they begin to', () => {
-    const rig = offsets()
+  it('says null, never 0, for values that gave no moment', () => {
+    const { offsets: made, windows } = offsets()
 
-    rig.window(() => UNSTAMPED, 'hub')
-    rig.window(() => UNSTAMPED, 'hub')
-    rig.window(() => behind(0), 'hub')
+    made.note(UNSTAMPED, 'hub')
+    made.note(UNSTAMPED, 'hub')
+    made.close()
 
-    expect(
-      rig.lines().map((line) => [line['behindMedianMs'], line['unstamped'], line['values']]),
-    ).toEqual([
-      [null, 301, 301],
-      [0, 0, 301],
+    expect(windows).toMatchObject([
+      {
+        values: 2,
+        unstamped: 2,
+        behindMedianMs: null,
+        behindMinMs: null,
+        behindMaxMs: null,
+        sinceRunMedianMs: null,
+      },
     ])
-    expect(rig.lines()[0]).toMatchObject({ behindMinMs: null, behindMaxMs: null })
-    expect(rig.lines()[0]?.['sinceRunMedianMs']).toBeNull()
   })
 
   it('ends the window of a run when the next one begins, under the number of the run it was gathered in', () => {
-    const rig = offsets()
-    rig.offsets.note(behind(100), 'hub')
+    const { offsets: made, windows } = offsets()
+    made.note(behind(100), 'hub')
 
-    rig.offsets.begin(2)
-    rig.offsets.note(behind(400), 'hub')
-    rig.offsets.close()
+    made.begin(2)
+    made.note(behind(400), 'hub')
+    made.close()
 
-    expect(rig.lines().map((line) => [line['run'], line['behindMedianMs']])).toEqual([
+    expect(windows.map((window) => [window.run, window.behindMedianMs])).toEqual([
       [1, 100],
       [2, 400],
     ])
   })
 
-  it('writes nothing for a stream that saw no value', () => {
-    const rig = offsets()
+  it('hands over nothing for a stream that saw no value', () => {
+    const { offsets: made, windows } = offsets()
 
-    rig.offsets.close()
+    made.close()
 
-    expect(rig.info).not.toHaveBeenCalled()
+    expect(windows).toEqual([])
   })
 })

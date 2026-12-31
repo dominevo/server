@@ -4,17 +4,21 @@
  */
 import { describe, expect, it } from 'vitest'
 import { specLogger } from '../../__tests__/fixtures/gop-stream.js'
-import { BusValueFeed } from '../value-feed.js'
-import { HOME, linesOf, SessionRig } from './fixtures/session-rig.js'
+import { busValueSources, type StreamValueSources } from '../stream-values.js'
+import { ValueOffsetLog } from '../value-offset-log.js'
+import { LINES_AT_ONCE, VALUE_OFFSET_LINE_EVERY_MS } from '../limits.js'
+import { HOME, linesOf, openLive, SessionRig } from './fixtures/session-rig.js'
 import { LOW, SyntheticCamera } from './fixtures/synthetic-camera.js'
 import { TrackedFrameBus } from './fixtures/tracked-frame-bus.js'
 
 const OFFSET_LINE = 'media stream value offset'
 
+/** The values of a process: a bus, and a log that is not the log of any connection. */
 function values() {
   const source = new TrackedFrameBus()
   const logger = specLogger()
-  return { source, logger, feed: new BusValueFeed({ eventBus: source.bus, logger }) }
+  const sources = busValueSources({ eventBus: source.bus, logger })
+  return { source, logger, sources, offsets: () => linesOf(logger, OFFSET_LINE) }
 }
 
 const numberOf = (value: unknown): number => (typeof value === 'number' ? value : Number.NaN)
@@ -37,14 +41,14 @@ async function watch(
 
 describe('the values of a live stream', () => {
   it('says in one line, when the stream ends, how far the tracked frames stood behind its pictures', async () => {
-    const { source, feed } = values()
-    const rig = new SessionRig('web-socket', HOME, { values: feed })
+    const { source, sources, offsets } = values()
+    const rig = new SessionRig('web-socket', HOME, { values: sources })
 
     await watch(rig, source)
-    expect(rig.lines(OFFSET_LINE)).toEqual([])
+    expect(offsets()).toEqual([])
     rig.session.close('normal')
 
-    const lines = rig.lines(OFFSET_LINE)
+    const lines = offsets()
     expect(lines).toHaveLength(1)
     const [{ deviceId, meta }] = [lines[0]!]
     expect(deviceId).toBe(104)
@@ -66,8 +70,8 @@ describe('the values of a live stream', () => {
   })
 
   it('subscribes when the first run of a stream begins and gives the subscription back when it ends', async () => {
-    const { source, feed, logger } = values()
-    const rig = new SessionRig('web-socket', HOME, { values: feed })
+    const { source, sources, logger } = values()
+    const rig = new SessionRig('web-socket', HOME, { values: sources })
     expect(source.held).toBe(0)
 
     await watch(rig, source)
@@ -81,8 +85,8 @@ describe('the values of a live stream', () => {
   })
 
   it('subscribes to nothing for a stream that shows no picture yet', async () => {
-    const { source, feed } = values()
-    const rig = new SessionRig('web-socket', HOME, { values: feed, runs: false })
+    const { source, sources } = values()
+    const rig = new SessionRig('web-socket', HOME, { values: sources, runs: false })
 
     await rig.open(1, 104, new SyntheticCamera(rig.clock, LOW))
     await rig.run(1_000)
@@ -92,9 +96,9 @@ describe('the values of a live stream', () => {
   })
 
   it('shares one subscription between two connections', async () => {
-    const { source, feed } = values()
-    const first = new SessionRig('web-socket', HOME, { values: feed })
-    const second = new SessionRig('data-channel', HOME, { values: feed })
+    const { source, sources } = values()
+    const first = new SessionRig('web-socket', HOME, { values: sources })
+    const second = new SessionRig('data-channel', HOME, { values: sources })
 
     await watch(first, source)
     await watch(second, null)
@@ -107,8 +111,12 @@ describe('the values of a live stream', () => {
   })
 
   it('measures a new run by its own clock, and says the one before under its own number', async () => {
-    const { source, feed } = values()
-    const rig = new SessionRig('web-socket', HOME, { values: feed })
+    const source = new TrackedFrameBus()
+    const logger = specLogger()
+    const time = { now: (): number => 0 }
+    const sources = busValueSources({ eventBus: source.bus, logger, now: () => time.now() })
+    const rig = new SessionRig('web-socket', HOME, { values: sources })
+    time.now = () => rig.clock.now()
     const camera = new SyntheticCamera(rig.clock, LOW, 10)
     await rig.open(1, 104, camera)
     await rig.run(500)
@@ -116,25 +124,23 @@ describe('the values of a live stream', () => {
 
     // The source is dialed again: other pictures, another clock, and frames that come later.
     camera.restart()
-    await rig.run(500)
+    await rig.run(VALUE_OFFSET_LINE_EVERY_MS, 20)
     expect(rig.said('run').map(({ run }) => run)).toEqual([1, 2])
     source.tracked(104, { capturedAt: rig.clock.wallNow() - 600, runnerNodeId: 'hub' })
     rig.session.close('normal')
 
-    const lines = rig.lines(OFFSET_LINE).map(({ meta }) => meta)
+    const lines = linesOf(logger, OFFSET_LINE).map(({ meta }) => meta)
     expect(lines.map((meta) => [meta['run'], meta['values']])).toEqual([
       [1, 1],
       [2, 1],
     ])
     expect(numberOf(lines[0]?.['behindMedianMs'])).toBeLessThanOrEqual(100)
-    // Older than the run it arrives in.
-    expect(lines[1]).toMatchObject({ beforeRun: 1 })
     expect(numberOf(lines[1]?.['behindMedianMs'])).toBeGreaterThan(500)
   })
 
   it('sends the page nothing it was not sent before', async () => {
-    const { source, feed } = values()
-    const withValues = new SessionRig('web-socket', HOME, { values: feed })
+    const { source, sources } = values()
+    const withValues = new SessionRig('web-socket', HOME, { values: sources })
     const without = new SessionRig('web-socket', HOME)
 
     await watch(withValues, source)
@@ -146,12 +152,96 @@ describe('the values of a live stream', () => {
     )
   })
 
-  it('writes no offset line and holds no subscription without a feed', async () => {
+  it('writes no offset line without the values of a process', async () => {
     const rig = new SessionRig('web-socket', HOME)
 
     await watch(rig, null)
     rig.session.close('normal')
 
     expect(rig.lines(OFFSET_LINE)).toEqual([])
+  })
+
+  it('does not say an unchanged offset again when the camera is opened again, on this connection or another', async () => {
+    const { source, sources, offsets } = values()
+
+    for (const carrier of ['web-socket', 'data-channel', 'web-socket'] as const) {
+      const rig = new SessionRig(carrier, HOME, { values: sources })
+      await watch(rig, source)
+      rig.session.close('normal')
+    }
+
+    expect(offsets()).toHaveLength(1)
+  })
+
+  it('writes its lines outside what the connection may write: a page that used its lines up still gets them, and they use none up', async () => {
+    const { source, sources, offsets } = values()
+    const rig = new SessionRig('web-socket', HOME, { values: sources, streams: 1 })
+    await rig.open(1, 104, new SyntheticCamera(rig.clock, LOW, 10))
+    // A page that asks for more than it may have: every refusal is a line, until none is left.
+    for (let stream = 2; stream < 2 + LINES_AT_ONCE + 20; stream += 1) {
+      rig.page.say(openLive(stream, 105))
+    }
+    await rig.run(100)
+    const refusedBefore = rig.lines('media stream refused').length
+    expect(refusedBefore).toBeLessThan(LINES_AT_ONCE + 20)
+
+    source.tracked(104, { capturedAt: rig.clock.wallNow() - 200, runnerNodeId: 'hub' })
+    rig.session.close('normal')
+
+    expect(offsets()).toHaveLength(1)
+    expect(rig.lines(OFFSET_LINE)).toEqual([])
+  })
+
+  it('a feed that throws when it is asked costs no picture: the stream runs, and it is said once', async () => {
+    const logger = specLogger()
+    const sources: StreamValueSources = {
+      feed: {
+        watchTrackedFrames: () => {
+          throw new Error('no feed')
+        },
+      },
+      offsetLog: new ValueOffsetLog(logger),
+    }
+    const rig = new SessionRig('web-socket', HOME, { values: sources })
+    const camera = new SyntheticCamera(rig.clock, LOW, 10)
+
+    await rig.open(1, 104, camera)
+    await rig.run(500)
+    camera.restart()
+    await rig.run(500)
+
+    expect(rig.page.refusals).toEqual([])
+    expect(rig.said('ended')).toEqual([])
+    expect(rig.said('run').map(({ run }) => run)).toEqual([1, 2])
+    expect(rig.page.units(1).length).toBeGreaterThan(20)
+    expect(
+      linesOf(logger, 'media stream values: placing failed, the stream goes on without'),
+    ).toEqual([
+      { message: expect.any(String), deviceId: 104, meta: { stream: 1, error: 'no feed' } },
+    ])
+  })
+
+  it('a feed that throws when it is left does not keep the stream from ending as it should', async () => {
+    const logger = specLogger()
+    const sources: StreamValueSources = {
+      feed: {
+        watchTrackedFrames: () => () => {
+          throw new Error('already left')
+        },
+      },
+      offsetLog: new ValueOffsetLog(logger),
+    }
+    const rig = new SessionRig('web-socket', HOME, { values: sources })
+    const camera = new SyntheticCamera(rig.clock, LOW, 10)
+    await rig.open(1, 104, camera)
+    await rig.run(200)
+
+    expect(() => rig.session.close('normal')).not.toThrow()
+
+    expect(camera.closed).toBe(true)
+    expect(rig.lines('media stream ended')).toMatchObject([{ deviceId: 104 }])
+    expect(
+      linesOf(logger, 'media stream values: placing failed, the stream goes on without'),
+    ).toHaveLength(1)
   })
 })
