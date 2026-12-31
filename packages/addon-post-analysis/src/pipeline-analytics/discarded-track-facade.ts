@@ -34,7 +34,7 @@ import { stampZoneNames } from './zone-name-stamp.js'
 
 export interface DiscardedTrackFacadeDeps {
   readonly store: () => DiscardedTrackStore | null
-  readonly mediaStore: () => Pick<MediaStore, 'listInfoByOwner' | 'deleteForOwner'> | null
+  readonly mediaStore: () => Pick<MediaStore, 'listInfoByOwner'> | null
   readonly eventMediaPathPrefix: () => string
   readonly zoneCatalogue: () => ZoneCatalogueCache | null
   readonly now: () => number
@@ -183,7 +183,10 @@ export class DiscardedTrackFacade {
     }
   }
 
-  /** The label is saved first: what happens to the picture never takes it back. */
+  /**
+   * The label is saved first: what happens to the picture never takes it back. A label
+   * deletes no record: the caps are the sweep's and the recorder's.
+   */
   private async applyLabel(input: {
     deviceId: number
     trackId: string
@@ -194,16 +197,7 @@ export class DiscardedTrackFacade {
     if (store === null) return null
     const saved = await store.setLabel(deviceId, trackId, label, this.deps.now())
     if (saved === null) return null
-    const retrainPicture = await this.movePicture(saved, label)
-    const removed = await store.trim(deviceId)
-    if (removed.length > 0) {
-      await this.deps.mediaStore()?.deleteForOwner(DISCARDED_TRACK_OWNER_KIND, removed)
-      this.deps.logger.info('discarded tracks over the per-camera cap removed', {
-        tags: { deviceId },
-        meta: { removed: removed.length },
-      })
-    }
-    return { ...saved, retrainPicture }
+    return { ...saved, retrainPicture: await this.movePicture(saved, label) }
   }
 
   private async movePicture(

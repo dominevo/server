@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**273 capabilities · 2090 methods.**
+**273 capabilities · 2091 methods.**
 
 ## Method index
 
@@ -1341,7 +1341,8 @@
 | `pipelineAnalytics.listRecentDiscardedTracks` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.getDiscardedTrack` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.listTrackNotifications` | query | admin | pipeline-analytics |
-| `pipelineAnalytics.getDiscardLabelCensus` | query | admin | pipeline-analytics |
+| `pipelineAnalytics.getDiscardReport` | query | admin | pipeline-analytics |
+| `pipelineAnalytics.listDiscardLabelQueue` | query | admin | pipeline-analytics |
 | `pipelineAnalytics.listDiscardedTrackMedia` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.labelDiscardedTrack` | mutation | admin | pipeline-analytics |
 | `pipelineAnalytics.clearTracks` | mutation | admin | pipeline-analytics |
@@ -5386,7 +5387,7 @@
 
 ### `pipeline-analytics` → `pipelineAnalytics.*`
 
-- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:3065`
+- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:3126`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `IPipelineAnalyticsProvider`
@@ -5405,9 +5406,10 @@
 | listRecentDiscardedTracks | `pipelineAnalytics.listRecentDiscardedTracks` | query | protected | `{ deviceIds: number[]; since?: number; until?: number; limit?: number = 200; cursor?: string; classes?: string[]; zone?: TrackZoneFilterSchema; notifiedOnly?: boolean }` | `{ tracks: DiscardedTrackSchema[]; nextCursor: string \| null }` |
 | getDiscardedTrack | `pipelineAnalytics.getDiscardedTrack` | query | protected | `{ deviceId: number; trackId: string }` | `DiscardedTrackSchema \| null` |
 | listTrackNotifications | `pipelineAnalytics.listTrackNotifications` | query | admin | `{ deviceId: number; trackId: string }` | `TrackNotificationsResultSchema` |
-| getDiscardLabelCensus | `pipelineAnalytics.getDiscardLabelCensus` | query | admin | `{}` | `DiscardLabelCensusRowSchema[]` |
+| getDiscardReport | `pipelineAnalytics.getDiscardReport` | query | admin | `{ deviceId?: number }` | `DiscardReportRowSchema[]` |
+| listDiscardLabelQueue | `pipelineAnalytics.listDiscardLabelQueue` | query | admin | `{ deviceId?: number; limit: number }` | `DiscardedTrackSchema[]` |
 | listDiscardedTrackMedia | `pipelineAnalytics.listDiscardedTrackMedia` | query | protected | `{ trackId: string; deviceId: number }` | `MediaFileInfoSchema[]` |
-| labelDiscardedTrack | `pipelineAnalytics.labelDiscardedTrack` | mutation | admin | `{ deviceId: number; trackId: string; label: DiscardLabelSchema \| null }` | `DiscardedTrackSchema \| null` |
+| labelDiscardedTrack | `pipelineAnalytics.labelDiscardedTrack` | mutation | admin | `{ deviceId: number; trackId: string; label: DiscardLabelSchema \| null }` | `LabelledDiscardedTrackSchema \| null` |
 | clearTracks | `pipelineAnalytics.clearTracks` | mutation | admin | `{ deviceId: number }` | `void` |
 | getMotionEvents | `pipelineAnalytics.getMotionEvents` | query | protected | `{ deviceId: number; since?: number; until?: number; limit?: number = 1000; projection?: "full" \| "slim" }` | `MotionEventSchema[]` |
 | getObjectEvents | `pipelineAnalytics.getObjectEvents` | query | protected | `{ deviceId: number; since?: number; until?: number; limit?: number = 1000; projection?: "full" \| "slim"; classFilter?: string }` | `ObjectEventSchema[]` |

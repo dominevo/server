@@ -48,9 +48,19 @@ function round(value: number): number {
  * The CONFIGURED bar at or under which this discard would have been confirmed, `null` when no bar
  * would: its score, less whatever its cell had raised the bar by.
  */
-export function admittingBar(track: DiscardedTrack): number | null {
-  const { reason, bestScore, barRaisedBy } = track.discard
+export function admittingBar(track: DiscardedTrack, barInForce: number | undefined): number | null {
+  const { reason, bestScore, barRaisedBy, appliedMinConfidence } = track.discard
   if (!DISCARD_BAR_MEASURED_REASONS.has(reason) || bestScore === undefined) return null
+  // A record stored before the raise was recorded, that faced more than the bar in force: how
+  // much of that was a phantom cell is unknown, so no bar is claimed to admit it.
+  if (
+    barRaisedBy === undefined &&
+    barInForce !== undefined &&
+    appliedMinConfidence !== undefined &&
+    round(appliedMinConfidence) > barInForce
+  ) {
+    return null
+  }
   return round(bestScore - (barRaisedBy ?? 0))
 }
 
@@ -74,18 +84,19 @@ export function proposeBar(
 ): DiscardBarProposal {
   if (gate === null) return { kind: 'cannot-measure' }
   if (!gate.enabled) return { kind: 'keep', reason: 'gate-off' }
+  // Said before asking for labels: none of them could lead anywhere.
+  const bars = candidateBars(gate.minConfidence)
+  if (bars.length === 0) return { kind: 'keep', reason: 'bar-at-floor' }
   const samples: Sample[] = []
   for (const track of tracks) {
     const { label } = track.discard
-    const score = admittingBar(track)
+    const score = admittingBar(track, gate.minConfidence)
     if (label === undefined || score === null || score >= gate.minConfidence) continue
     samples.push({ score, real: label === 'was-real' })
   }
   if (samples.length < DISCARD_PROPOSAL_MIN_LABELS) {
     return { kind: 'needs-labels', missing: DISCARD_PROPOSAL_MIN_LABELS - samples.length }
   }
-  const bars = candidateBars(gate.minConfidence)
-  if (bars.length === 0) return { kind: 'keep', reason: 'bar-at-floor' }
   const realTotal = samples.filter((s) => s.real).length
   const wrongTotal = samples.length - realTotal
   const outcomes = bars.map((bar) => {

@@ -74,7 +74,8 @@ function verdictOf(
     ...(offer.appliedMinConfidence !== undefined
       ? { appliedMinConfidence: offer.appliedMinConfidence }
       : {}),
-    ...(offer.barRaisedBy !== undefined ? { barRaisedBy: offer.barRaisedBy } : {}),
+    // 0 when not raised: absent means a record stored before the raise was recorded.
+    ...(offer.appliedMinConfidence !== undefined ? { barRaisedBy: offer.barRaisedBy ?? 0 } : {}),
     ...(offer.pictureBox !== undefined && offer.keyFrame !== null
       ? { pictureBox: offer.pictureBox }
       : {}),
@@ -170,7 +171,9 @@ export class DiscardedTrackRecorder {
         return
       }
       // A label was given on the picture and score it has: a later repeat changes neither.
-      const replace = decision.replaceKeyFrame && existing.discard.label === undefined
+      // Nor does a repeat with no picture: score, reason, picture and box belong together.
+      const replace =
+        decision.replaceKeyFrame && existing.discard.label === undefined && offer.keyFrame !== null
       const { barRaisedBy: _raised, pictureBox: _box, ...held } = existing.discard
       const next: DiscardedTrack = {
         ...existing,

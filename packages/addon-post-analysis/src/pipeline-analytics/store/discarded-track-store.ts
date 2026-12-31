@@ -65,11 +65,23 @@ export function followsTrackWindow(track: DiscardedTrack): boolean {
   return track.discard.notified || track.discard.label === 'was-real'
 }
 
-export class DiscardedTrackStore {
-  private constructor(private readonly kind: RecordKindHandle<DiscardedTrack>) {}
+/** Told the `was-real` records that left, so the pictures they put in the retraining set stay. */
+export type RealDiscardsRemoved = (tracks: readonly DiscardedTrack[]) => Promise<void>
 
-  static of(records: Pick<RecordsAccess, 'kind'>): DiscardedTrackStore {
-    return new DiscardedTrackStore(records.kind(pipelineAnalyticsRecordKinds['discarded-tracks']))
+export class DiscardedTrackStore {
+  private constructor(
+    private readonly kind: RecordKindHandle<DiscardedTrack>,
+    private readonly onRealRemoved?: RealDiscardsRemoved,
+  ) {}
+
+  static of(
+    records: Pick<RecordsAccess, 'kind'>,
+    onRealRemoved?: RealDiscardsRemoved,
+  ): DiscardedTrackStore {
+    return new DiscardedTrackStore(
+      records.kind(pipelineAnalyticsRecordKinds['discarded-tracks']),
+      onRealRemoved,
+    )
   }
 
   async put(track: DiscardedTrack): Promise<void> {
@@ -154,8 +166,8 @@ export class DiscardedTrackStore {
   }
 
   /**
-   * Age out one camera's records on the two windows. Returns the trackIds that
-   * left, so their media can follow.
+   * Age out one camera's records on the two windows, then hold it to its caps.
+   * Returns the trackIds that left, so their media can follow.
    */
   async sweep(input: DiscardedSweepInput): Promise<readonly string[]> {
     const expired: DiscardedTrack[] = []
@@ -167,7 +179,8 @@ export class DiscardedTrackStore {
           : Math.min(window, input.labelledCutoffMs)
       if (cutoff !== null && track.lastSeen < cutoff) expired.push(track)
     })
-    return this.remove(expired)
+    const aged = await this.remove(expired)
+    return [...aged, ...(await this.trim(input.deviceId))]
   }
 
   /**
@@ -217,6 +230,8 @@ export class DiscardedTrackStore {
   private async remove(tracks: readonly DiscardedTrack[]): Promise<readonly string[]> {
     if (tracks.length === 0) return []
     await this.kind.deleteMany(tracks.map((t) => discardedRecordId(t.deviceId, t.trackId)))
+    const real = tracks.filter((t) => t.discard.label === 'was-real')
+    if (real.length > 0) await this.onRealRemoved?.(real)
     return tracks.map((t) => t.trackId)
   }
 

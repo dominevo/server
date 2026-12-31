@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2090 method paths across 273 capabilities.
+ * Coverage: 2091 method paths across 273 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1369,7 +1369,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.getDeviceLiveContribution': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'pipelineAnalytics.getDeviceSettingsContribution': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'pipelineAnalytics.getDiscardedTrack': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
-  'pipelineAnalytics.getDiscardLabelCensus': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "feature", featureId: "analytics.retrain", adminGate: true } as const,
+  'pipelineAnalytics.getDiscardReport': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "feature", featureId: "analytics.retrain", adminGate: true } as const,
   'pipelineAnalytics.getEventDensity': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'pipelineAnalytics.getEventDensityBatch': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'pipelineAnalytics.getEventMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
@@ -1402,6 +1402,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.listBirthDecisions': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'pipelineAnalytics.listDiscardedTrackMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'pipelineAnalytics.listDiscardedTracks': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
+  'pipelineAnalytics.listDiscardLabelQueue': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "feature", featureId: "analytics.retrain", adminGate: true } as const,
   'pipelineAnalytics.listEventKinds': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'pipelineAnalytics.listEventKindsBatch': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'pipelineAnalytics.listEventMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,

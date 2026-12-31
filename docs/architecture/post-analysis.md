@@ -2479,8 +2479,9 @@ historical feed, the vector index or a track cascade.
   A far-below score, a reason that measured nothing (the undecided family), or
   no measurement leaves no record. Repeats of the same class in the same frame
   cell within 10 minutes are ONE record: `collapsedCount` goes up, `lastSeen`
-  extends, and the key frame is replaced only by a higher score, never once the
-  record is labelled. A notified
+  extends, and the key frame is replaced only by a higher score that brought a key
+  frame, never once the record is labelled, so score, reason, picture and box
+  always belong together. A notified
   record never collapses. Every decision — kept, collapsed, not kept — is a log
   line with the reason (D391).
 - **Media** goes through the media store with owner kind `discarded-track`
@@ -2494,8 +2495,9 @@ historical feed, the vector index or a track cascade.
   `resolveRetentionCutoffs` as `discardedCutoffMs`. A LABELLED record, either
   label, is kept at least 90 days whatever its window, because the threshold
   report counts labels. Non-notified records are capped per camera, oldest out:
-  300 unlabelled and, separately, 200 labelled. A camera whose follow floor is
-  unreadable is skipped, like its tracks. Removing a camera deletes its rows and
+  300 unlabelled and, separately, 200 labelled, applied by the retention sweep
+  and by a new discard. A label change deletes no record. A camera whose follow
+  floor is unreadable is skipped, like its tracks. Removing a camera deletes its rows and
   pictures through the `device-removal-hook`.
 - **API** (`pipeline-analytics`): `listDiscardedTracks`,
   `listRecentDiscardedTracks` (the feed's cursor and `tracks` page key, so the
@@ -2518,11 +2520,14 @@ historical feed, the vector index or a track cascade.
   `bestScore >= bar` whether or not the detector's floor refused the box, D925),
   with a score under the bar in force, so a label given under a higher bar does
   not distort it. A phantom cell's raise (`discard.barRaisedBy`) is taken off the
-  score first. Under 20 counted labels: `needs-labels`. Candidates are steps of
+  score first. A record stored before the raise was recorded (no `barRaisedBy`)
+  that faced more than the bar in force is not counted. A bar with no lower step
+  left is `bar-at-floor` before anything else. Under 20 counted labels:
+  `needs-labels`. Candidates are steps of
   0.05 down to 0.25; the one recovering the most real subjects while admitting at
   most one wrong for every four real wins, the higher bar on a tie; none, or fewer
-  than 3 real recovered, is `keep` with its reason (`gate-off`, `bar-at-floor`,
-  `too-few-real`, `too-many-wrong`). Applying it is the ordinary per-camera
+  than 3 real recovered, is `keep` with its reason (`too-few-real`,
+  `too-many-wrong`; `gate-off` and `bar-at-floor` are answered first). Applying it is the ordinary per-camera
   settings write of `confirmationGateMinConfidence`.
 - **The labelling queue** (`listDiscardLabelQueue`, at most 20): unlabelled
   discards that still have a picture, nearest under the bar first, then the rest
@@ -2531,7 +2536,9 @@ historical feed, the vector index or a track cascade.
   frame, which is the CROP the gate judged, is copied into the retrain frame
   store once per track, with `discard.pictureBox` as a proposed box. Changing or
   clearing the label removes it unless it was claimed by hand (selected again,
-  boxed, marked complete or put in a collection). A crop picture gets no
+  boxed, marked complete or put in a collection). A record that is removed (cap,
+  window, camera removal) leaves its copy in the set for good. A copy whose box
+  did not land is completed by the next label. A crop picture gets no
   camera-frame neighbour boxes and no zone crop. `labelDiscardedTrack` saves the
   label first and answers `retrainPicture`. A label never promotes a discard to a
   track. The admin Tracks tab lists discards behind a "Show unconfirmed" switch

@@ -656,6 +656,9 @@ describe('confirmBirths — per-candidate spawn bar', () => {
     })
     expect(raised[0]?.verdict).toBe('suppressed')
     expect(raised[0]?.appliedMinConfidence).toBeCloseTo(0.8, 9)
+    // How far above the configured bar: the discard report takes it back off the score.
+    expect(raised[0]?.barRaisedBy).toBeCloseTo(0.4, 9)
+    expect(ordinary[0]?.barRaisedBy).toBeUndefined()
   })
 
   it('a genuinely strong re-detection still gets through a raised bar', async () => {

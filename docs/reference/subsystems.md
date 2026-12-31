@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**32 subsystems · 13169 source files · 2702 file(s) in no subsystem.**
+**32 subsystems · 13172 source files · 2702 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -31,7 +31,7 @@ commits. A generated page may not.
 | Decode and the data planes | 91 | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +33 more, 7 ADRs | 2026-10-13 | ⚠️ |
 | Detection execution and inference | 152 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md`, `architecture/data-planes.md` _(covers)_, +66 more, 5 ADRs | 2026-12-22 | ✅ |
 | Pipeline orchestration and placement | 232 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md` _(covers)_, `architecture/data-planes.md`, +118 more, 27 ADRs | 2026-12-29 | ✅ |
-| Post-analysis — tracking, the confirmation gate and media | 552 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +184 more, 29 ADRs | 2026-12-30 | ✅ |
+| Post-analysis — tracking, the confirmation gate and media | 555 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +184 more, 29 ADRs | 2026-12-30 | ✅ |
 | Face, plate and embedding recognition | 51 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +27 more, 4 ADRs | 2026-11-12 | ⚠️ |
 | Notification Center — rules, outbox, occupancy, timelapse | 534 | `architecture/notifications.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, +152 more, 27 ADRs | 2026-12-30 | ✅ |
 | Recorder, scrub and recorded playback | 154 | `decisions/adr-0228-recording-write-stays-in-recorder-scrub-stays-on-the-live-webrtc-session.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-25-reference-scrub-teardown-and-plan.md` _(covers)_, +97 more, 19 ADRs | 2026-12-30 | ⚠️ |
@@ -136,7 +136,7 @@ Everything that happens after the pipeline emits a frame: tracks, the confirmati
 
 - **Owner doc**: `docs/architecture/post-analysis.md`
 - **Code**: `packages/addon-post-analysis/src/pipeline-analytics/**`, `packages/addon-post-analysis/src/shared/**`, `packages/addon-post-analysis/src/durable/**`, `packages/addon-post-analysis/src/_analytics-schemas/**`, `packages/addon-post-analysis/python/**`, `packages/types/src/media/**`
-- **Files**: 552 (546 claimed by some document)
+- **Files**: 555 (549 claimed by some document)
 - **Uncovered**: `packages/addon-post-analysis/python` (6)
 
 ### ⚠️ Face, plate and embedding recognition

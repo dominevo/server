@@ -78,7 +78,7 @@ export async function buildDiscardLabelQueue(
       if (track.discard.label !== undefined) continue
       // With the settings unreadable, the bar the birth faced is the only one known.
       const bar = gate?.minConfidence ?? track.discard.appliedMinConfidence
-      const score = admittingBar(track)
+      const score = admittingBar(track, bar)
       const under = bar !== undefined && score !== null && score < bar ? bar - score : null
       entries.push({ track, under })
     }

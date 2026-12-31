@@ -16,6 +16,7 @@ import type {
   SettingsStoreClient,
 } from '@dominevo/types'
 import PipelineAnalyticsAddon from '../index.js'
+import { type FakeRecords, makeAnalyticsRecords } from './fake-records.js'
 import {
   type FakeDeviceManager,
   type FakeEventBus,
@@ -35,7 +36,6 @@ import {
   makeFakeStorageProvider,
   tracklessEventRows,
 } from './test-helpers.js'
-import { makeAnalyticsRecords, type FakeRecords } from './fake-records.js'
 
 export interface LogLine {
   readonly level: 'debug' | 'info' | 'warn' | 'error'
@@ -113,6 +113,8 @@ export interface BootAnalyticsOptions {
    * collections.
    */
   readonly deviceSettings?: Record<string, unknown>
+  /** While it answers true, `ctx.settings.readDeviceStore` throws. */
+  readonly deviceStoreFails?: () => boolean
   /** An executor for the confirmation gate's re-detection. Omitted ⇒ absent. */
   readonly pipelineExecutor?: FakePipelineExecutor
   /** How the fake node answers PARK orders and parcel reads (D422). */
@@ -227,6 +229,7 @@ export async function bootAnalytics(
         return { kind: 'value' as const, value: { ...addonStore } }
       },
       async readDeviceStore(id: number) {
+        if (options.deviceStoreFails?.() === true) throw new Error('device store unreachable')
         return { ...deviceStore.get(id) }
       },
       async listDeviceStoreIds() {

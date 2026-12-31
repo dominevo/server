@@ -1235,7 +1235,7 @@ import { ENRICHMENT_CAPTURE_STALE_MS } from './media/capture-timing.js'
 import { FrameMediaCapture } from './media/frame-media-capture.js'
 import { SemanticBestShot } from './media/semantic-best-shot.js'
 import { SnapshotTargetPlanner } from './media/snapshot-targets.js'
-import { DiscardPicture } from './retrain/discard-picture.js'
+import { DiscardPicture, releaseDiscardPictures } from './retrain/discard-picture.js'
 import { DiscardedTrackStore } from './store/discarded-track-store.js'
 import {
   DISCARDED_TRACK_OWNER_KIND,
@@ -3757,7 +3757,9 @@ export default class PipelineAnalyticsAddon
     })
 
     // Discarded tracks (planning#1377): a retracted birth kept for review.
-    this.discardedTrackStore = DiscardedTrackStore.of(this.requireRecords())
+    this.discardedTrackStore = DiscardedTrackStore.of(this.requireRecords(), (removed) =>
+      releaseDiscardPictures(this.discardPicture(), removed, this.ctx.logger),
+    )
 
     // Ground-truth marks for the tracking bench (D681) — track relations and
     // purity, kept as provenance past track retention. Hub only, like the

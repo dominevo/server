@@ -3,10 +3,10 @@
  * (planning#1377), over the real record store and the real retrain frame store.
  */
 import type { DiscardedTrack, MediaFileRef } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DISCARD_MAX_PER_DEVICE } from '../birth/discard-reduction.js'
 import { DiscardedTrackFacade } from '../discarded-track-facade.js'
-import { DiscardPicture } from '../retrain/discard-picture.js'
+import { DiscardPicture, releaseDiscardPictures } from '../retrain/discard-picture.js'
 import { RetrainAnnotationStore } from '../retrain/retrain-annotation-store.js'
 import { RetrainFrameStore } from '../retrain/retrain-frame-store.js'
 import { RetrainService } from '../retrain/retrain-service.js'
@@ -63,8 +63,13 @@ function record(
 
 async function harness() {
   const { world, ledgers } = await makeAnalyticsWorld()
-  const store = DiscardedTrackStore.of(world.records)
   const logger = makeSilentLogger()
+  const collected = new Set<string>()
+  const failing = { box: false, remove: false }
+  let picture: DiscardPicture | null = null
+  const store = DiscardedTrackStore.of(world.records, (removed) =>
+    releaseDiscardPictures(picture, removed, logger),
+  )
   const noPicture = new Set<string>()
   const unreadable = new Set<number>()
   const gates = new Map<number, { enabled: boolean; minConfidence: number }>()
@@ -123,21 +128,38 @@ async function harness() {
       subjectBoxes: async () => [],
     },
   })
+  picture = new DiscardPicture({
+    frames: {
+      listByTrack: (trackId) => frames.listByTrack(trackId),
+      copyFrame: (input) => frames.copyFrame(input),
+      claimByHand: (frameId) => frames.claimByHand(frameId),
+      mergeVerdictSubject: async (frameId, subject) => {
+        if (failing.box) throw new Error('row write failed')
+        return frames.mergeVerdictSubject(frameId, subject)
+      },
+    },
+    annotations,
+    memberships: {
+      collectionsOf: async (ids) =>
+        new Map(ids.filter((id) => collected.has(id)).map((id) => [id, ['c1']])),
+    },
+    retrain: {
+      removeFrame: async (frame) => {
+        if (failing.remove) throw new Error('delete failed')
+        return retrain.removeFrame(frame)
+      },
+    },
+    media: { listInfoByOwner },
+    logger,
+    now: () => NOW,
+  })
   const facade = new DiscardedTrackFacade({
     store: () => store,
-    mediaStore: () => ({ listInfoByOwner, deleteForOwner: async () => 0 }),
+    mediaStore: () => ({ listInfoByOwner }),
     eventMediaPathPrefix: () => '',
     zoneCatalogue: () => null,
     now: () => NOW,
-    picture: () =>
-      new DiscardPicture({
-        frames,
-        annotations,
-        retrain,
-        media: { listInfoByOwner },
-        logger,
-        now: () => NOW,
-      }),
+    picture: () => picture,
     gateSettings: async (deviceId) => {
       if (unreadable.has(deviceId)) throw new Error('store unreachable')
       return gates.get(deviceId) ?? { enabled: true, minConfidence: 0.4 }
@@ -146,7 +168,25 @@ async function harness() {
   })
   const label = (trackId: string, value: 'was-real' | 'correct-discard' | null) =>
     facade.labelDiscardedTrack({ deviceId: CAMERA, trackId, label: value })
-  return { store, facade, frames, retrain, label, noPicture, unreadable, gates }
+  const copyOf = async (trackId: string) => {
+    const [copy] = await frames.listByTrack(trackId)
+    if (copy === undefined) throw new Error(`no copy of ${trackId}`)
+    return copy
+  }
+  return {
+    store,
+    facade,
+    frames,
+    retrain,
+    label,
+    noPicture,
+    unreadable,
+    gates,
+    collected,
+    failing,
+    copyOf,
+    logger,
+  }
 }
 
 describe('it was real', () => {
@@ -196,6 +236,69 @@ describe('it was real', () => {
     expect(await h.frames.listByTrack('t1')).toHaveLength(1)
   })
 
+  it.each([
+    [
+      'boxed',
+      async (h: Awaited<ReturnType<typeof harness>>, frameId: string) => {
+        await h.retrain.saveAnnotations({
+          deviceId: CAMERA,
+          frameId,
+          annotations: [
+            {
+              bbox: { x: 0.2, y: 0.2, w: 0.4, h: 0.4 },
+              macroClass: 'person',
+              kind: 'subject',
+              source: 'operator',
+            },
+          ],
+        })
+      },
+    ],
+    [
+      'marked complete',
+      async (h: Awaited<ReturnType<typeof harness>>, frameId: string) => {
+        await h.frames.setComplete(frameId, true)
+      },
+    ],
+    [
+      'put in a collection',
+      async (h: Awaited<ReturnType<typeof harness>>, frameId: string) => {
+        h.collected.add(frameId)
+      },
+    ],
+  ])('leaves a frame %s by hand', async (_name, work) => {
+    const h = await harness()
+    await h.store.put(record('t1'))
+    await h.label('t1', 'was-real')
+    await work(h, (await h.copyOf('t1')).frameId)
+    expect((await h.label('t1', null))?.retrainPicture).toBe('kept-by-hand')
+    expect(await h.frames.listByTrack('t1')).toHaveLength(1)
+  })
+
+  it('completes on a retry a copy whose box did not land', async () => {
+    const h = await harness()
+    await h.store.put(record('t1'))
+    h.failing.box = true
+    expect((await h.label('t1', 'was-real'))?.retrainPicture).toBe('unavailable')
+    h.failing.box = false
+    expect((await h.label('t1', 'was-real'))?.retrainPicture).toBe('already-there')
+    expect((await h.copyOf('t1')).verdictSubjects).toHaveLength(1)
+  })
+
+  it('saves the label and says so when the clean-up fails, without rejecting', async () => {
+    const h = await harness()
+    await h.store.put(record('t1'))
+    await h.label('t1', 'was-real')
+    const warn = vi.spyOn(h.logger, 'warn')
+    h.failing.remove = true
+    expect((await h.label('t1', null))?.retrainPicture).toBe('none')
+    expect((await h.store.get(CAMERA, 't1'))?.discard.label).toBeUndefined()
+    expect(warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ tags: { deviceId: CAMERA } }),
+    )
+  })
+
   it('saves the label when the picture is gone, and says so', async () => {
     const h = await harness()
     await h.store.put(record('t1'))
@@ -216,6 +319,45 @@ describe('it was real', () => {
     expect(second?.retrainPicture).toBe('removed')
     expect((await h.store.get(CAMERA, 't1'))?.discard.label).toBe('correct-discard')
     expect(await h.frames.listByTrack('t1')).toEqual([])
+  })
+})
+
+describe('labelling deletes nothing', () => {
+  it('keeps an old record cleared while the unlabelled are at their cap', async () => {
+    const h = await harness()
+    await h.store.put(record('old', { label: 'correct-discard' }, CAMERA, NOW - DAY))
+    for (let i = 0; i < DISCARD_MAX_PER_DEVICE; i += 1) {
+      await h.store.put(record(`p${i}`, {}, CAMERA, NOW + i))
+    }
+    expect(await h.label('old', null)).not.toBeNull()
+    expect(await h.store.get(CAMERA, 'old')).not.toBeNull()
+  })
+
+  it('keeps an old record labelled while 200 newer ones are labelled', async () => {
+    const h = await harness()
+    await h.store.put(record('old', {}, CAMERA, NOW - DAY))
+    for (let i = 0; i < DISCARD_LABELLED_MAX_PER_DEVICE; i += 1) {
+      await h.store.put(record(`l${i}`, { label: 'correct-discard' }, CAMERA, NOW + i))
+    }
+    expect((await h.label('old', 'was-real'))?.retrainPicture).toBe('added')
+    expect(await h.store.get(CAMERA, 'old')).not.toBeNull()
+  })
+
+  it('leaves the retraining copy in the set for good when the cap removes its record', async () => {
+    const h = await harness()
+    await h.store.put(record('old', {}, CAMERA, NOW - DAY))
+    await h.label('old', 'was-real')
+    for (let i = 0; i < DISCARD_LABELLED_MAX_PER_DEVICE; i += 1) {
+      await h.store.put(record(`l${i}`, { label: 'correct-discard' }, CAMERA, NOW + i))
+    }
+    const removed = await h.store.sweep({
+      deviceId: CAMERA,
+      trackCutoffMs: null,
+      discardedCutoffMs: null,
+      labelledCutoffMs: 0,
+    })
+    expect(removed).toEqual(['old'])
+    expect((await h.copyOf('old')).heldByLabel).toBeUndefined()
   })
 })
 

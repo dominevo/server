@@ -877,7 +877,8 @@ const DiscardInfoSchema = z.object({
   pictureBox: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
   /**
    * How much the bar this birth faced was raised above the camera's configured one (a phantom
-   * cell). Absent when it was not: the threshold report subtracts it from `bestScore`.
+   * cell), `0` when it was not; the threshold report subtracts it from `bestScore`. Absent on a
+   * record stored before it was recorded.
    */
   barRaisedBy: z.number().optional(),
 })

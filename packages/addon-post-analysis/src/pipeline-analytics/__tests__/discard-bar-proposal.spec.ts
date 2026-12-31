@@ -58,7 +58,9 @@ describe('proposeBar', () => {
       ...rows(5, 'was-real', { reason: 'incompatible-class', bestScore: 0.3 }),
       ...rows(5, 'was-real', { reason: 'no-crop', bestScore: undefined }),
       // Labelled under a higher bar: admitted today, so it says nothing about lowering.
-      ...rows(5, 'was-real', { bestScore: 0.45, appliedMinConfidence: 0.6 }),
+      ...rows(5, 'was-real', { bestScore: 0.45, appliedMinConfidence: 0.6, barRaisedBy: 0 }),
+      // Stored before the raise was recorded, and faced more than the bar in force.
+      ...rows(5, 'was-real', { bestScore: 0.36, appliedMinConfidence: 0.6 }),
       row({}),
     ]
     expect(proposeBar(uncounted, GATE)).toEqual({ kind: 'needs-labels', missing: 20 })
@@ -114,6 +116,18 @@ describe('proposeBar', () => {
       barRaisedBy: 0.2,
     })
     expect(proposeBar(labelled, GATE)).toMatchObject({ kind: 'lower', bar: 0.35 })
+  })
+
+  it('counts a discard taken under a higher configured bar that no cell had raised', () => {
+    const labelled = rows(20, 'was-real', { appliedMinConfidence: 0.6, barRaisedBy: 0 })
+    expect(proposeBar(labelled, GATE)).toMatchObject({ kind: 'lower', bar: 0.35 })
+  })
+
+  it('says the bar is at the floor before asking for labels', () => {
+    expect(proposeBar([], { enabled: true, minConfidence: 0.25 })).toEqual({
+      kind: 'keep',
+      reason: 'bar-at-floor',
+    })
   })
 
   it('says the gate is off, and that it cannot measure without the settings', () => {

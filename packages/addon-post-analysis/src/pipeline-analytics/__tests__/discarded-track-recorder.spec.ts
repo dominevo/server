@@ -404,6 +404,26 @@ describe('DiscardedTrackStore retention', () => {
   })
 })
 
+describe('DiscardedTrackRecorder and a repeat with no key frame', () => {
+  it('counts it and keeps the score, reason, picture and box that belong together', async () => {
+    const h = await harness()
+    const box = { x: 0.2, y: 0.2, w: 0.5, h: 0.5 }
+    h.recorder.offer(offer('t1', { pictureBox: box }))
+    await h.recorder.idle()
+    h.recorder.offer(
+      offer('t2', { bestScore: 0.38, reason: 'below-detector-floor', keyFrame: null }),
+    )
+    await h.recorder.idle()
+    expect((await h.store.get(DEVICE, 't1'))?.discard).toMatchObject({
+      collapsedCount: 2,
+      bestScore: 0.3,
+      reason: 'scored-below-threshold',
+      pictureBox: box,
+      barRaisedBy: 0,
+    })
+  })
+})
+
 describe('DiscardedTrackRecorder and a labelled record', () => {
   it('counts a repeat on it and changes neither its score nor its picture', async () => {
     const h = await harness()

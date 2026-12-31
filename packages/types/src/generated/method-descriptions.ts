@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2075 of 2090 methods.
+ * Coverage: 2076 of 2091 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1334,7 +1334,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.getDeviceLiveContribution": "The live controls and readouts this capability contributes to a device's detail page; null when none.",
   "pipelineAnalytics.getDeviceSettingsContribution": "The settings form this capability contributes to a device's Config tab, with current values; null when none.",
   "pipelineAnalytics.getDiscardedTrack": "One discarded track; null when unknown or when it belongs to another camera.",
-  "pipelineAnalytics.getDiscardLabelCensus": "Per camera: how many discarded tracks the operator labelled was-real (the gate's false negatives), correct-discard, or left unlabelled. Cluster-wide by design (no deviceId): the retrain census reads every camera in one call.",
+  "pipelineAnalytics.getDiscardReport": "Per camera with discards (or the one asked for): the counts, the bar in force, whether the gate is on, the proposal to lower the bar and the score distribution. Never writes: apply a bar with deviceManager.updateDeviceField on confirmationGateMinConfidence.",
   "pipelineAnalytics.getEventDensity": "Event counts per time bucket for a camera between two timestamps, for activity charts.",
   "pipelineAnalytics.getEventDensityBatch": "The same histogram, for a SET of cameras, in one round trip.",
   "pipelineAnalytics.getEventMedia": "The media an EVENT owns.",
@@ -1362,11 +1362,12 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.getTrackReviewTriage": "Rank the recent tracks of the enabled cameras by how likely their class is wrong (label/class mismatch, weak label score, confusable label, very short, tiny or static subject, class changed), and sample a random control group of non-suspects for the miss-rate check. Each row carries the camera name and inTraining (the collections that already hold a frame of the track); suspects already in the retrain corpus are skipped unless excludeInTraining: false. A track that scores zero is NOT \"correct\". Reads one camera at a time over the last hours (default 72; above 336 or not positive is refused), up to 20000 tracks or 60 s: when a bound hits, warning says the result is PARTIAL (the oldest tracks unread). few-observations is not evaluated here (slim rows carry no positions; see signalsNotEvaluated). A corpus that could not be read is training.read: false: nothing is marked or skipped and inTraining: null means unknown.",
   "pipelineAnalytics.getTrainingExportSummary": "The CHEAP QUESTION, asked before any media moves: how big is the dataset the marked (markForTrain) tracks would produce?",
   "pipelineAnalytics.getTrainingExportUrl": "Where to download the dataset archive.",
-  "pipelineAnalytics.labelDiscardedTrack": "\"It was real\" / \"Correct discard\" on ONE discarded track; label: null clears it. A was-real record leaves with the track retention, not the discarded one. Never promotes the record to a track. Answers the updated record, null when the track is unknown.",
+  "pipelineAnalytics.labelDiscardedTrack": "\"It was real\" / \"Correct discard\" on ONE discarded track; label: null clears it. \"It was real\" also adds the picture to the retraining set, once per track; any other value takes it out again unless it was worked on by hand. A labelled record is kept 90 days. Never promotes the record to a track. Answers the updated record and what happened to the picture, null when the track is unknown.",
   "pipelineAnalytics.listArchivedDebugNotes": "The archived debug notes, newest first — the corpus of what operators have asked to be checked, across tracks that no longer exist.",
   "pipelineAnalytics.listBirthDecisions": "Birth decisions — one row per resolved confirmation-gate verdict.",
   "pipelineAnalytics.listDiscardedTrackMedia": "What media a discarded track HAS (keyFrame, keyFrameSmall), without any of it.",
   "pipelineAnalytics.listDiscardedTracks": "Discarded tracks of a camera, newest first — listTracks' filters plus notifiedOnly. Persisted rows only.",
+  "pipelineAnalytics.listDiscardLabelQueue": "The next unlabelled discards that still have a picture, for one camera or all: the ones nearest under the bar in force first, then the rest newest first. No bytes: the picture is read through listDiscardedTrackMedia.",
   "pipelineAnalytics.listEventKinds": "Every event kind the device can produce: built-ins (motion + audio), detection classes actually observed for the device (from the track history), and sensor kinds contributed by LINKED devices (resolved via device-manager.getLinkedDevices, mapped through EVENT_KIND_BY_CAP).",
   "pipelineAnalytics.listEventKindsBatch": "The same answer for many cameras in ONE call.",
   "pipelineAnalytics.listEventMedia": "What media an EVENT has, without any of it — the twin getEventMedia never had.",

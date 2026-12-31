@@ -16,9 +16,9 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { CONFIRMATION_CROP_MAX_WIDTH } from '../index.js'
 import { type Booted, bootAnalytics } from './boot-analytics.js'
 import {
+  FAKE_SESSION_ROOT,
   type FakeNativeCropRequest,
   type FakeRedetectResult,
-  FAKE_SESSION_ROOT,
   makeFakePipelineExecutor,
 } from './test-helpers.js'
 
@@ -110,9 +110,24 @@ function isConfirmationCropRequest(request: FakeNativeCropRequest): boolean {
   return request.maxWidth === CONFIRMATION_CROP_MAX_WIDTH
 }
 
+/** The crop a detection carries from the runner: confirm-only, and the picture that is kept. */
+function carried(detection: ObjectDetection): ObjectDetection {
+  const { x, y, width, height } = detection.bbox
+  return {
+    ...detection,
+    birthEvidence: {
+      jpegBase64: cropJpegBase64,
+      rect: { x, y, width, height },
+      tier: 'analysis',
+    },
+  }
+}
+
 async function runPhantom(
   score: number,
   source?: PipelineInferenceResultPayload['source'],
+  detection: ObjectDetection = PHANTOM,
+  deviceStoreFails?: () => boolean,
 ): Promise<Booted> {
   const { executor } = makeFakePipelineExecutor(() => redetect(score))
   const booted = await bootAnalytics(
@@ -121,12 +136,15 @@ async function runPhantom(
       if (!isConfirmationCropRequest(request)) return null
       return { jpeg: cropJpegBase64, width: 320, height: 320, tier: 'native' as const }
     },
-    { pipelineExecutor: executor },
+    {
+      pipelineExecutor: executor,
+      ...(deviceStoreFails !== undefined ? { deviceStoreFails } : {}),
+    },
   )
   for (let i = 0; i < 8; i += 1) {
     emitInference(
       booted.bus.bus,
-      buildFrame(1_000 + i * 100, [{ ...PHANTOM, id: `a${i}` }]),
+      buildFrame(1_000 + i * 100, [{ ...detection, id: `a${i}` }]),
       source,
     )
     await flush(5)
@@ -171,6 +189,34 @@ describe('discarded tracks, end to end', () => {
     expect(fetched?.trackId).toBe(row?.trackId)
     // A retracted birth never reaches the historical feed.
     expect(await booted.addon.listTracks({ deviceId: DEVICE_ID })).toEqual([])
+  }, 30_000)
+
+  // The box is 300,300 90x70 in 640x480. The judged crop is the context window (360 px square
+  // at 165,120); the carried one is the box + 15%.
+  it('puts the box inside the judged window when the picture is the judged crop', async () => {
+    booted = await runPhantom(0.3)
+    const [row] = await booted.addon.listDiscardedTracks({ deviceId: DEVICE_ID })
+    expect(row?.discard.pictureBox).toEqual({ x: 0.375, y: 0.5, w: 0.25, h: 0.1944 })
+  }, 30_000)
+
+  it('puts the box inside the carried window when the picture is the carried crop', async () => {
+    booted = await runPhantom(0.3, undefined, carried(PHANTOM))
+    const [row] = await booted.addon.listDiscardedTracks({ deviceId: DEVICE_ID })
+    expect(row?.discard.pictureBox).toEqual({ x: 0.1154, y: 0.1154, w: 0.7692, h: 0.7692 })
+  }, 30_000)
+
+  it('cannot measure a camera whose settings read fails, whatever the runtime still holds', async () => {
+    let failing = false
+    booted = await runPhantom(0.3, undefined, PHANTOM, () => failing)
+    const [measured] = await booted.addon.getDiscardReport({ deviceId: DEVICE_ID })
+    expect(measured).toMatchObject({ bar: 0.4, gateEnabled: true })
+    failing = true
+    const [row] = await booted.addon.getDiscardReport({ deviceId: DEVICE_ID })
+    expect(row).toMatchObject({
+      bar: null,
+      gateEnabled: null,
+      proposal: { kind: 'cannot-measure' },
+    })
   }, 30_000)
 
   it('leaves no record for a suppression far below the bar that nobody was told about', async () => {
