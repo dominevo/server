@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The headless entry exports the settle time of a confirm, for the phone apps
+
 ## [0.1.145] - 2026-12-30
 
 ### Changed
@@ -18,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Client code regenerated for the doorbell call pass and the live protocol of a phone.
-- The headless entry exports the settle time of a confirm, for the phone apps
 
 ## [0.1.143] - 2026-12-30
 
