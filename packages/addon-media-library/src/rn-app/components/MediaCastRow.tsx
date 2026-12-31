@@ -8,7 +8,7 @@ import React, { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Image } from 'expo-image'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from '../media-tokens.js'
+import { LONG_SHEET_SHARE, RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { castInitials, castRowVisible } from '../media-watchlist.js'
 import type { MediaCastMember, MediaItemDetails } from '../media-model.js'
 import { SheetHeader, SheetModal, haptics, useKitTheme } from '@dominevo/viewer-kit'
@@ -183,6 +183,7 @@ function MediaCastSheet({
   const t = useMediaT()
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
+  const { height } = useWindowDimensions()
   return (
     <SheetModal
       visible={visible}
@@ -192,6 +193,7 @@ function MediaCastSheet({
         styles.sheet,
         {
           backgroundColor: colors.backgroundElevated,
+          maxHeight: Math.round(height * LONG_SHEET_SHARE),
           paddingBottom: insets.bottom + SPACING.lg,
         },
       ]}

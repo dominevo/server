@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * The detail sheet of a series, a film and an episode: one layout, as tall as what it says (the kit
- * caps it under the status bar), never a height of its own.
+ * The detail sheet of a series, a film and an episode: one layout, as tall as what it says and never
+ * taller than its share of the window: the page behind it stays in sight.
  */
 import { createElement } from 'react'
 import { cleanup, fireEvent, waitFor, within } from '@testing-library/react'
@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MediaMovieScreen } from '../MediaMovieScreen.js'
 import { MediaSeriesScreen } from '../MediaSeriesScreen.js'
 import { DEFAULT_MEDIA_PREFS, useMediaPrefsStore } from '../media-prefs-store.js'
+import { LONG_SHEET_SHARE } from '../media-tokens.js'
 import type { HubAnswer } from './host-stubs/fake-host.js'
+import { windowSize } from './host-stubs/react-native.js'
 import { mountScreen } from './mount.js'
 
 type Wire = Readonly<Record<string, unknown>>
@@ -96,10 +98,14 @@ const openInfo = async (view: View, label: string): Promise<HTMLElement> => {
   return view.getByTestId('media-series-info-sheet')
 }
 
-const expectNoHeightOfItsOwn = (sheet: HTMLElement): void => {
+const expectCappedNotFixed = (sheet: HTMLElement): void => {
   const style = sheet.getAttribute('data-sheet-style') ?? ''
   expect(style).toContain('paddingBottom')
-  expect(style).not.toMatch(/"(height|maxHeight)"/)
+  expect(style).not.toContain('"height"')
+  const cap = Number(/"maxHeight":(\d+)/.exec(style)?.[1])
+  const windowHeight = windowSize.height
+  expect(cap).toBe(Math.round(windowHeight * LONG_SHEET_SHARE))
+  expect(cap).toBeLessThanOrEqual(windowHeight * 0.9)
 }
 
 beforeEach(() => {
@@ -123,8 +129,8 @@ describe('the series information sheet', () => {
     expect(facts.textContent).not.toContain('12+')
   })
 
-  it('has no height of its own', async () => {
-    expectNoHeightOfItsOwn(await openInfo(series(), 'About this series'))
+  it('is capped to its share of the window', async () => {
+    expectCappedNotFixed(await openInfo(series(), 'About this series'))
   })
 
   it('says that the details could not be read', async () => {
@@ -139,10 +145,10 @@ describe('the series information sheet', () => {
 })
 
 describe('the film information sheet', () => {
-  it('is the same layout, with no height of its own', async () => {
+  it('is the same layout, capped to its share of the window', async () => {
     const view = film()
     const sheet = await openInfo(view, 'About this movie')
-    expectNoHeightOfItsOwn(sheet)
+    expectCappedNotFixed(sheet)
     const body = within(sheet).getByTestId('media-detail-body')
     expect(within(body).getByTestId('media-detail-picture')).toBeTruthy()
     expect(body.textContent).toContain(movie.overview)
@@ -152,7 +158,7 @@ describe('the film information sheet', () => {
 })
 
 describe('the episode sheet and the cast sheet', () => {
-  it('the episode sheet is that layout too, with no height of its own', async () => {
+  it('the episode sheet is that layout too, capped to its share of the window', async () => {
     const view = series()
     await waitFor(() => expect(view.getByTestId('media-episode-e1')).toBeTruthy())
     fireEvent.click(
@@ -161,13 +167,13 @@ describe('the episode sheet and the cast sheet', () => {
         .querySelector('[aria-label="Episode details and options"]')!,
     )
     const sheet = view.getByTestId('media-episode-sheet')
-    expectNoHeightOfItsOwn(sheet)
+    expectCappedNotFixed(sheet)
     expect(within(sheet).getByTestId('media-detail-body')).toBeTruthy()
   })
 
-  it('the full cast has no height of its own', async () => {
+  it('the full cast leaves the page in sight too', async () => {
     const view = film()
     fireEvent.click(await view.findByLabelText('Full cast'))
-    expectNoHeightOfItsOwn(view.getByTestId('media-cast-sheet'))
+    expectCappedNotFixed(view.getByTestId('media-cast-sheet'))
   })
 })

@@ -24,6 +24,9 @@ export const TYPOGRAPHY: KitTheme['typography'] = {
 /** The page gutter. */
 export const SCREEN_GUTTER = SPACING.xl
 
+/** The share of the window a long sheet may take: the page it was opened from stays in sight. */
+export const LONG_SHEET_SHARE = 0.85
+
 /** Spread into a Text style so digits keep a constant advance width (a ticking clock does not jitter). */
 export const TABULAR = { fontVariant: ['tabular-nums'] } as const
 

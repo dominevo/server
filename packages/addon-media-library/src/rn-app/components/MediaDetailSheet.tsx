@@ -1,14 +1,14 @@
 /**
  * MediaDetailSheet — the one layout of a detail sheet (an episode, a series, a film): the header,
  * the picture, the whole title, the meta line, what can be done, the whole description, a read that
- * failed and the facts in their boxes. The sheet is as tall as what it says: it sets no height of
- * its own, the kit's frame caps it under the status bar and the body scrolls inside.
+ * failed and the facts in their boxes. The sheet is as tall as what it says up to a share of the
+ * window: the page it was opened from stays in sight above it and the body scrolls inside.
  */
 import React from 'react'
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
-import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
+import { LONG_SHEET_SHARE, RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import type { MediaUrls } from '../media-urls.js'
 import { useMediaT } from '../use-media-t.js'
 import { MediaFactsBox, MediaFactsBoxSkeleton, type MediaFact } from './MediaFactsBox.js'
@@ -35,6 +35,7 @@ export function MediaDetailSheet({
 }: MediaDetailSheetProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
+  const { height } = useWindowDimensions()
   return (
     <SheetModal
       visible={visible}
@@ -44,6 +45,7 @@ export function MediaDetailSheet({
         styles.sheet,
         {
           backgroundColor: colors.backgroundElevated,
+          maxHeight: Math.round(height * LONG_SHEET_SHARE),
           paddingBottom: insets.bottom + SPACING.lg,
         },
       ]}
