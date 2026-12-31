@@ -1,4 +1,5 @@
 /** What a view says of its sound: whether it is heard, why not, and how it went. */
+import { NO_TALLY, type SoundTally } from '../sink'
 
 /**
  * `muted`: none is asked for. `waiting`: it is on its way. `heard`: it comes out of the element.
@@ -10,7 +11,7 @@
 export type SoundState = 'muted' | 'waiting' | 'heard' | 'blocked' | 'silent' | 'failed' | 'ended'
 
 /** From one unmuting to the next: enough for one line in the log. */
-export interface SoundReport {
+export interface SoundReport extends SoundTally {
   /** From the start of the view. `null`: sound was never asked for. */
   readonly askedMs: number | null
   /** From then to the first sound. `null`: there was none. */
@@ -55,4 +56,5 @@ export const NO_SOUND_YET: SoundReport = {
   heardAfterMs: null,
   offsetMs: null,
   restarts: 0,
+  ...NO_TALLY,
 }

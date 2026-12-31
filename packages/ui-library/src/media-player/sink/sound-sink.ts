@@ -22,6 +22,7 @@ import {
   StartLead,
   steerSound,
 } from './sound-steering'
+import { SoundStalls, type SoundTally } from './sound-tally'
 import type { PicturePart } from './timeline'
 
 const TICK_MS = 100
@@ -65,6 +66,7 @@ export class SoundSink {
   private readonly fixer = new FrameFixer()
   private readonly lead = new StartLead()
   private readonly limit = new RestartLimit()
+  private readonly stalls = new SoundStalls()
   private readonly means: SoundMeans
   private readonly tick: ReturnType<typeof setInterval>
   private run: SoundRun
@@ -112,6 +114,10 @@ export class SoundSink {
     return this.restartCount
   }
 
+  get tally(): SoundTally {
+    return this.stalls.tally
+  }
+
   knows(part: PicturePart): boolean {
     return this.frames.has(part)
   }
@@ -126,7 +132,9 @@ export class SoundSink {
 
   frame(part: PicturePart, timeMs: number, payload: Uint8Array): void {
     if (this.isOver) return
+    const before = this.frames.newest(part)
     const frame = this.frames.take(part, timeMs, payload)
+    if (before !== undefined && frame !== null && isHoleBetween(before, frame)) this.stalls.holed()
     // Another one waits until its picture is on the screen.
     if (frame !== null && frame.series === this.run.series) this.add(frame)
   }
@@ -198,8 +206,14 @@ export class SoundSink {
   private add(frame: SoundFrame): void {
     const fate = this.fixer.fateOf(frameMsOf(frame))
     if (fate === 'left-out') this.run.timeline?.leaveOut()
-    else if (fate === 'twice') this.run.addTwice(frame)
-    else this.run.add(frame)
+    else if (fate === 'twice') this.run.addTwice(frame, this.wantedMsOf(frame.part))
+    else this.run.add(frame, this.wantedMsOf(frame.part))
+  }
+
+  /** Where the sound of that part belongs now. */
+  private wantedMsOf(part: PicturePart): number | undefined {
+    const moment = this.pictureNow()
+    return moment?.part === part ? moment.timeMs - this.delay.behindMs : undefined
   }
 
   private follow(): void {
@@ -207,11 +221,12 @@ export class SoundSink {
     this.listens()
     const moment = this.pictureNow()
     // It is being moved: what plays goes on until it is known where to.
-    if (moment === null || this.isRefused) return
+    if (moment === null || this.isRefused) return this.stalls.excuses()
     const stoodMs = this.stoodMs(moment)
     if (stoodMs >= STANDING_MS) return this.stopsWithIt()
     // Whether it goes on is not known: the sound is not measured against it.
     if (stoodMs > TICK_MS / 2) return this.fixer.sees(null)
+    this.stalls.sees(this.movedAt === this.now(), this.now())
     const { part, timeMs } = moment
     this.measures(moment)
     const wantedMs = timeMs - this.delay.behindMs
@@ -258,7 +273,8 @@ export class SoundSink {
     if (!this.isPlaying) return this.fixer.sees(null)
     this.offMs = Math.round(offMs - this.delay.behindMs)
     const nextOffMs = (audio.currentTime - timeline.nextAt(wantedMs)) * 1000
-    this.fixer.sees(means === 'frames' ? nextOffMs : null)
+    // A playhead that stands is not brought on by leaving frames out: what follows a hole would go.
+    this.fixer.sees(means === 'frames' && this.movedAt === this.now() ? nextOffMs : null)
   }
 
   private restart(moment: PictureMoment, wantedMs: number): void {
@@ -279,7 +295,7 @@ export class SoundSink {
     this.isOfRecording = isRecorded === true
     this.hasBegun = false
     this.run.start(first)
-    for (const frame of this.frames.from(first)) this.run.add(frame)
+    for (const frame of this.frames.from(first)) this.run.add(frame, this.wantedMsOf(part))
   }
 
   /** So far ahead of that moment a start can be: one frame is needed there. */
@@ -291,6 +307,7 @@ export class SoundSink {
 
   /** The picture stands: its sound is over, and starts again with it. */
   private stopsWithIt(): void {
+    this.stalls.excuses()
     if (this.run.series === null) return
     this.reopen()
   }
@@ -334,4 +351,10 @@ export class SoundSink {
     } else if (!this.isPlaying) this.movedAt = null
     if (wasPlaying !== (this.movedAt !== null)) this.events.heard(!wasPlaying)
   }
+}
+
+/** A frame that should be between the two is not there. */
+function isHoleBetween(before: SoundFrame, frame: SoundFrame): boolean {
+  const frameMs = frameMsOf(frame)
+  return before.series === frame.series && frame.timeMs - before.timeMs > frameMs * 1.75
 }

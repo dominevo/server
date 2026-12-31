@@ -9,3 +9,4 @@ export {
 } from './audio-track'
 export { type CodecRecord, codecRecordOf, videoMimeOf } from './codec-record'
 export { type VideoSample, videoFragment, videoInitSegment } from './video-track'
+export { silentFrameOf } from './aac-silence'

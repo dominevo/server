@@ -7,13 +7,16 @@
 import type { AudioConfig } from '@dominevo/types/media-protocol'
 import { RetryPace, STEADY_MS } from '../connection'
 import {
+  addTallies,
   makeSoundContext,
   type MediaSourceChoice,
   type PictureMoment,
   type PicturePart,
   type SoundContext,
+  NO_TALLY,
   type SoundLimit,
   SoundSink,
+  type SoundTally,
 } from '../sink'
 import { onTouches } from './next-touch'
 import { SoundLoans } from './sound-loans'
@@ -66,6 +69,8 @@ export class ViewSound {
   private isBlocked = false
   private heardSince: number | null = null
   private report: SoundReport = NO_SOUND_YET
+  /** Of the sinks before the one that is there, since the last unmuting. */
+  private tallied: SoundTally = NO_TALLY
   private said: Omit<SoundNews, 'report'> | null = null
   private touches: AbortController | null = null
   private hasBegun = false
@@ -179,6 +184,7 @@ export class ViewSound {
 
   private starts(): void {
     this.report = { ...NO_SOUND_YET, askedMs: this.input.sinceStart() }
+    this.tallied = NO_TALLY
     this.pace.reset()
     // The element first, in the touch that asked for it.
     this.makeSink()
@@ -228,6 +234,7 @@ export class ViewSound {
   private dropSink(): void {
     this.measured()
     const { sink } = this
+    if (sink !== null) this.tallied = addTallies(this.tallied, sink.tally)
     this.sink = null
     this.limits = new WeakMap()
     this.isHeard = false
@@ -280,9 +287,10 @@ export class ViewSound {
 
   private measured(): void {
     if (this.sink === null) return
-    const { offsetMs, restarts } = this.sink
+    const { offsetMs, restarts, tally } = this.sink
     this.report = {
       ...this.report,
+      ...addTallies(this.tallied, tally),
       offsetMs: offsetMs ?? this.report.offsetMs,
       restarts: Math.max(restarts, this.report.restarts),
     }

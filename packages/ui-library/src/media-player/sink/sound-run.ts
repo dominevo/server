@@ -1,5 +1,5 @@
 /** One media source of sound, from the moment it is given to the element until the next one is. */
-import { audioFragment } from '../fmp4'
+import { audioFragment, silentFrameOf } from '../fmp4'
 import { AppendQueue } from './append-queue'
 import { giveSource } from './element-source'
 import type { MediaSourceChoice } from './media-source'
@@ -50,12 +50,15 @@ export class SoundRun {
     this.queue.push({ mime: series.mime, data: series.init })
   }
 
-  add({ timeMs, payload }: SoundFrame): void {
-    if (this.placed !== null) this.append(this.placed.timeline.place(timeMs), payload)
+  /** @param pictureMs what the picture is at now, when that is of the same stream. */
+  add({ timeMs, payload }: SoundFrame, pictureMs?: number): void {
+    if (this.placed === null) return
+    this.fills(timeMs, pictureMs)
+    this.append(this.placed.timeline.place(timeMs), payload)
   }
 
-  addTwice(frame: SoundFrame): void {
-    this.add(frame)
+  addTwice(frame: SoundFrame, pictureMs?: number): void {
+    this.add(frame, pictureMs)
     if (this.placed !== null) this.append(this.placed.timeline.again(), frame.payload)
   }
 
@@ -71,6 +74,17 @@ export class SoundRun {
     this.listeners.abort()
     this.queue.close()
     this.takeBack()
+  }
+
+  private fills(timeMs: number, pictureMs: number | undefined): void {
+    if (this.placed === null) return
+    const { series, timeline } = this.placed
+    const silence = silentFrameOf(series.framing)
+    if (silence === null) return
+    // The element has so much to play before it gets to what follows.
+    const aheadMs = Math.max(0, timeline.endS - this.audio.currentTime) * 1000
+    const fromMs = pictureMs === undefined ? undefined : pictureMs + aheadMs
+    for (const at of timeline.fill(timeMs, fromMs)) this.append(at, silence)
   }
 
   private append(atSamples: number, payload: Uint8Array): void {

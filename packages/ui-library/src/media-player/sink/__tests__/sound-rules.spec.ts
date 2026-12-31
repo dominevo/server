@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aacFramingOf } from '../../fmp4'
+import { aacFramingOf, silentFrameOf } from '../../fmp4'
 import {
   BEHIND_MAX_MS,
   FrameFixer,
@@ -12,11 +12,14 @@ import { SoundTimeline } from '../sound-timeline'
 
 const HOUR_MS = 3_600_000
 
+/** Low complexity, one channel. */
+const MONO = { objectType: 2, channelConfiguration: 1 }
+
 describe('where a frame of sound goes', () => {
   it.each([
     8_000, 16_000, 44_100, 48_000,
   ])('at %i Hz an hour of frames has no hole from whole milliseconds', (sampleRate) => {
-    const timeline = new SoundTimeline({ sampleRate, samplesPerFrame: 1024 }, 5_000)
+    const timeline = new SoundTimeline({ ...MONO, sampleRate, samplesPerFrame: 1024 }, 5_000)
     const frames = Math.floor((HOUR_MS * sampleRate) / 1024 / 1000)
     let holes = 0
     for (let index = 0; index < frames; index += 1) {
@@ -28,7 +31,7 @@ describe('where a frame of sound goes', () => {
     expect(timeline.at(HOUR_MS)).toBeCloseTo((HOUR_MS - 5_000) / 1000, 6)
   })
 
-  const framing = { sampleRate: 16_000, samplesPerFrame: 1024 }
+  const framing = { ...MONO, sampleRate: 16_000, samplesPerFrame: 1024 }
   const begun = (): SoundTimeline => {
     const timeline = new SoundTimeline(framing, 1_000)
     timeline.place(1_000)
@@ -84,7 +87,7 @@ describe('how long a frame is', () => {
     ['a decoder that makes up the upper half', [0x2b, 0x92, 0x08, 0], 22_050, 1024],
     ['short frames', [0x14, 0x0c], 16_000, 960],
   ])('%s', (_name, config, sampleRate, samplesPerFrame) => {
-    expect(aacFramingOf(Uint8Array.from(config))).toEqual({ sampleRate, samplesPerFrame })
+    expect(aacFramingOf(Uint8Array.from(config))).toMatchObject({ sampleRate, samplesPerFrame })
   })
 
   it('is not guessed from a config that is cut or names no rate', () => {
@@ -189,5 +192,19 @@ describe('keeping the sound at the picture', () => {
       delay.note(at, at >= 1_500 && at < 2_000 ? -300 : 200)
       expect(delay.wishMs(at)).toBeNull()
     }
+  })
+})
+
+describe('the frame a hole is filled with', () => {
+  it.each<[string, number[], string | null]>([
+    ['one channel', [0x14, 0x08], '00000007'],
+    ['two', [0x11, 0x90], '2000000000000e'],
+    ['one, under an extension', [0x2c, 0x0a, 0x88], '00000007'],
+    ['a layout with no number', [0x14, 0x00], null],
+  ])('%s', (_name, config, hex) => {
+    const framing = aacFramingOf(Uint8Array.from(config))
+    const frame = framing === null ? null : silentFrameOf(framing)
+    const said = frame === null ? null : Array.from(frame, (b) => b.toString(16).padStart(2, '0'))
+    expect(said?.join('') ?? null).toBe(hex)
   })
 })

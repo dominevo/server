@@ -6,3 +6,4 @@ export { makeSoundContext, type SoundContext, type SoundOutlet } from './sound-c
 export { SoundTap } from './sound-tap'
 export { DecoderAnswers, findMediaSource, type MediaSourceChoice } from './media-source'
 export type { StandingPicture } from './stalls'
+export { addTallies, NO_TALLY, type SoundTally } from './sound-tally'

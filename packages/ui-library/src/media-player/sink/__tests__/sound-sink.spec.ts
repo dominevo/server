@@ -30,6 +30,8 @@ interface Room {
   /** Sound is sent up to so far beyond the picture. */
   aheadMs: number
   sends: boolean
+  /** The frames of this stretch of the stream never come. */
+  lost: readonly [fromMs: number, toMs: number]
   readonly runs: (ms: number, each?: () => void) => Promise<void>
   /** Sound against the picture, by the frame that is heard. */
   readonly offMs: () => number
@@ -64,6 +66,7 @@ function room(options: RoomOptions = {}): Room {
     moves: true,
     aheadMs: 300,
     sends: true,
+    lost: [0, 0],
     sink: new SoundSink(speaker.audio, choice, () => made.picture, events),
     runs: async (ms, each) => {
       for (let passed = 0; passed < ms; passed += STEP_MS) {
@@ -73,7 +76,9 @@ function room(options: RoomOptions = {}): Room {
         }
         const upTo = (made.picture?.timeMs ?? 0) + made.aheadMs
         for (; (sent + 1) * samples <= upTo; sent += 1) {
-          if (made.sends) made.sink.frame(part, Math.round(sent * samples), marked(sent))
+          const [from, to] = made.lost
+          const isLost = sent * samples >= from && sent * samples < to
+          if (made.sends && !isLost) made.sink.frame(part, Math.round(sent * samples), marked(sent))
         }
         speaker.passes(STEP_MS)
         await vi.advanceTimersByTimeAsync(STEP_MS)
@@ -386,6 +391,82 @@ describe.each<Api>(['managed', 'plain'])('the sound of a picture (%s source)', (
     await made.runs(60_000)
     const buffered = made.speaker.source()?.buffer?.buffered
     expect((buffered?.end(0) ?? 0) - (buffered?.start(0) ?? 0)).toBeLessThan(25)
+  })
+})
+
+/** How long the playhead did not move, in the steps of a run. */
+const quietOf = (made: Room): { readonly each: () => void; readonly ms: () => number } => {
+  let last = made.speaker.audio.currentTime
+  let quiet = 0
+  return {
+    each: () => {
+      quiet += made.speaker.audio.currentTime === last ? STEP_MS : 0
+      last = made.speaker.audio.currentTime
+    },
+    ms: () => quiet,
+  }
+}
+
+describe.each<Api>(['managed', 'plain'])('a hole in the sound that comes (%s source)', (api) => {
+  it.each([
+    200, 640, 4_000,
+  ])('of %i ms, far ahead of the picture: it plays through, at its picture', async (holeMs) => {
+    const made = room({ api })
+    made.aheadMs = 6_000
+    made.lost = [8_000, 8_000 + holeMs]
+    await made.runs(1_000)
+    const quiet = quietOf(made)
+    await made.runs(7_000 + holeMs + 1_000, quiet.each)
+    expect(quiet.ms()).toBe(0)
+    expect(Math.abs(made.offMs())).toBeLessThan(130)
+    expect(made.sink.restarts).toBe(0)
+  })
+
+  it.each([
+    200, 640, 4_000,
+  ])('of %i ms that the element stands at: what follows is heard at its picture', async (holeMs) => {
+    const made = room({ api })
+    made.lost = [3_000, 3_000 + holeMs]
+    // The picture is at 1 000 and moves with the run: past the hole, and a little more.
+    await made.runs(2_000 + holeMs + 300)
+    expect(Math.abs(made.offMs())).toBeLessThan(130)
+    expect(made.sink.restarts).toBe(0)
+  })
+})
+
+describe('how the sound stood', () => {
+  /** A layout of channels with no silent frame here: the hole stays. */
+  const unfillable: AudioConfig = { ...aac(16_000), specificConfig: Uint8Array.of(0x14, 0x00) }
+
+  it('counts the hole, the stall at it and how long it was, and the restart out of it', async () => {
+    const made = room({ config: unfillable })
+    await made.runs(1_000)
+    expect(made.sink.tally).toEqual({ stalls: 0, stalledMs: 0, longestStallMs: 0, holes: 0 })
+    made.lost = [3_000, 5_000]
+    await made.runs(6_000)
+    const { stalls, stalledMs, longestStallMs, holes } = made.sink.tally
+    expect({ stalls, holes }).toEqual({ stalls: 1, holes: 1 })
+    expect(longestStallMs).toBeGreaterThan(1_500)
+    expect(longestStallMs).toBeLessThan(3_000)
+    expect(stalledMs).toBe(longestStallMs)
+    expect(made.sink.restarts).toBe(1)
+  })
+
+  it('counts a frame that was lost and closed up', async () => {
+    const made = room()
+    made.lost = [3_000, 3_060]
+    await made.runs(5_000)
+    expect(made.sink.tally).toMatchObject({ stalls: 0, holes: 1 })
+  })
+
+  it('counts no stall while the picture stands: the sound stops on purpose', async () => {
+    const made = room()
+    await made.runs(2_000)
+    made.moves = false
+    await made.runs(3_000)
+    made.moves = true
+    await made.runs(2_000)
+    expect(made.sink.tally).toEqual({ stalls: 0, stalledMs: 0, longestStallMs: 0, holes: 0 })
   })
 })
 

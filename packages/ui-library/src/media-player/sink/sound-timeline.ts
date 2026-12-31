@@ -1,7 +1,8 @@
 /**
  * Where the frames of one source of sound go in its media, which starts at 0 with the first of them.
  * Frames that follow each other are placed by counting samples: their times are whole milliseconds,
- * or worse, and a hole of a rounded one would stop the playhead. What was lost leaves a hole.
+ * or worse, and a hole of a rounded one would stop the playhead. What was lost is filled with
+ * silence (`fill`), because the playhead would stand at a hole.
  */
 import type { AacFraming } from '../fmp4'
 
@@ -9,6 +10,8 @@ import type { AacFraming } from '../fmp4'
 const REMEMBERED = 100
 /** Up to here a frame is only badly timed. The hub corrects its own times from there on. */
 const BADLY_TIMED_MS = 100
+/** A longer hole is not filled: the sound starts again at the picture behind it. */
+const FILL_MAX_MS = 10_000
 
 /** The time of the stream and that of the media run together within one. */
 interface Piece {
@@ -32,6 +35,27 @@ export class SoundTimeline {
 
   get frameMs(): number {
     return this.msOf(this.framing.samplesPerFrame)
+  }
+
+  /** Where the media ends, in media seconds. */
+  get endS(): number {
+    return this.msOf(this.last.start + this.last.length) / 1000
+  }
+
+  /**
+   * Before a frame that leaves a hole, at which an element would stand: the silence that keeps it
+   * going. Only from `fromMs` on, the moment of the stream the picture is at when the element gets
+   * there: what the picture has passed would make everything after it late.
+   * @returns where each silent frame starts, in samples; the frame itself is placed after them.
+   */
+  fill(timeMs: number, fromMs: number = Number.NEGATIVE_INFINITY): readonly number[] {
+    if (timeMs - this.endMs <= BADLY_TIMED_MS) return []
+    const ms = timeMs - Math.max(this.endMs, fromMs)
+    if (ms > FILL_MAX_MS) return []
+    const count = Math.max(0, Math.round(ms / this.frameMs))
+    const { samplesPerFrame } = this.framing
+    const start = this.join(timeMs - count * this.frameMs, count * samplesPerFrame)
+    return Array.from({ length: count }, (_, at) => start + at * samplesPerFrame)
   }
 
   /** @returns where the frame starts, in samples. */

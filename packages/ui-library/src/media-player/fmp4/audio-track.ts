@@ -20,6 +20,9 @@ export interface AacFraming {
   /** Of the core: what a frame is counted in. */
   readonly sampleRate: number
   readonly samplesPerFrame: number
+  /** Of the core, too. */
+  readonly objectType: number
+  readonly channelConfiguration: number
 }
 
 /** How long a frame is, from the config itself. `null`: this is no config a frame can be counted by. */
@@ -40,14 +43,16 @@ export function aacFramingOf(specificConfig: Uint8Array): AacFraming | null {
   }
   const type = takeType()
   const sampleRate = takeRate()
-  take(4)
+  const channelConfiguration = take(4)
+  let objectType = type
   if (WITH_EXTENSION.has(type)) {
     takeRate()
-    takeType()
+    objectType = takeType()
   }
   const isShort = take(1) === 1
   if (sampleRate === undefined || !(sampleRate > 0) || at > bits.length) return null
-  return { sampleRate, samplesPerFrame: isShort ? SHORT_FRAME_SAMPLES : FRAME_SAMPLES }
+  const samplesPerFrame = isShort ? SHORT_FRAME_SAMPLES : FRAME_SAMPLES
+  return { sampleRate, samplesPerFrame, objectType, channelConfiguration }
 }
 
 /** Length in the form of four bytes, as every reader takes it. */

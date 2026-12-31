@@ -115,6 +115,20 @@ describe('a muted view', () => {
   })
 })
 
+describe('the report of the sound', () => {
+  it('counts the holes of every element since the last unmuting, and starts again with the next', async () => {
+    const { view, goesOn, last } = await begun()
+    view.session.setMuted(false)
+    await goesOn(3_000)
+    // Nothing between the sound that came and this.
+    view.hub.last().sound(1, 64 * 200)
+    view.session.setMuted(true)
+    expect(last()?.report).toMatchObject({ holes: 1, stalls: 0 })
+    view.session.setMuted(false)
+    expect(last()?.report).toMatchObject({ holes: 0, stalls: 0 })
+  })
+})
+
 describe('unmuting', () => {
   it('asks the hub, is heard, and says after how long and how far from the picture', async () => {
     const { view, speaker, goesOn, states, last, said } = await begun()
