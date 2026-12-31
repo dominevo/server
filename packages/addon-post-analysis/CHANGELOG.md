@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.131] - 2026-12-31
+
 ### Changed
 
 - An unreachable device notifies each person once: the device fault or the device-offline notice, not both; history shows the one left out.
