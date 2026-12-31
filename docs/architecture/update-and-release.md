@@ -1556,8 +1556,9 @@ input (`package.json`, lockfile, `tsconfig*`, `nx.json`, `.github/**`,
 `scripts/ci/**`, generated files, `*.cap.ts`, `docs/reference/**`) and the
 rebase is clean; the log names both sets and the files checked. That sha is a
 rebased combination no run tested, accepted because the sets are disjoint, and
-its CI does not re-run. Otherwise it fails with "main moved" and the reason. A
-ui-library test shard is one job (`tests (ui-library)`); the `guards` job
+its CI does not re-run. Otherwise it fails with "main moved" and the reason. The
+ui-library tests are two jobs (`tests (ui-library-1)`, `tests (ui-library-2)`),
+post-analysis is tested in the `core` job, and a run stays at 20 jobs; the `guards` job
 builds every dist for the D28 guards, and `typecheck` emits declarations only
 (planning#1327).
 A push by
