@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Administrators can correct a wrong film or series match through the media library API.
+### Changed
+
+- Fixed: after a hub restart, a feature added to a device whose target was not ready yet no longer waits for every composed device to be declared, and composed devices are declared several at a time.
 
 ## [0.1.268] - 2026-12-31
 

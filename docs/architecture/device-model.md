@@ -803,6 +803,12 @@ runner (a group of one) for every declarative composition. Existing devices are 
   source device GONE (two index reads agreed) is fatal: `null` where the schema
   allows it, else the device goes offline; the block goes `failed` naming the
   source, and stays so until the operator edits or restarts it.
+- **Boot order of one apply.** Blocks on existing devices come up before the
+  composer declares its own rows, which it does at most four at a time. A block
+  that waits for its target is planned again while that declaration is pending:
+  on the target's `device.bindings-changed`, and, while the target has no
+  resolved id, on a bounded re-check. A live block that is built again logs
+  `composition rebuilt` with the reason.
 - **No polling, no timers waiting for a source.** Sources are read once to
   hydrate; events do the rest, and the reconcile for a dropped event is the
   source's own (re)registration. A time window arms one deadline, and every

@@ -90,7 +90,7 @@ import {
   type ComposerDevicePorts,
 } from './composed-device-set.js'
 import { composedNameAuthority, type RememberedCompositionName } from './composed-name.js'
-import { applyPhases } from './composer-apply-phases.js'
+import { type ApplyPhases, applyPhases } from './composer-apply-phases.js'
 import { ApplyWaits, waitingResult } from './composer-apply-waits.js'
 import { ComposerBootTiming } from './composer-boot-timing.js'
 import { ComposerGrafts } from './composer-grafts.js'
@@ -123,6 +123,7 @@ import type {
   DeadlineTimer,
 } from './composition-runtime.js'
 import type { ConfirmedSeed } from './confirmed-seed.js'
+import { DeclarationReplan, type ReplanPorts, type Schedule } from './declaration-replan.js'
 import {
   type ComposerClaimsApi,
   type ComposerGraftPorts,
@@ -144,6 +145,7 @@ import {
   type ReadPulseHistory,
   resolvePulseSeeds,
 } from './pulse-seed-resolve.js'
+import { rebuildReasons } from './rebuild-reason.js'
 import type {
   SourceBindingsChangeReason,
   SourceTracker,
@@ -210,6 +212,8 @@ export interface ComposerDeps {
   readonly grafts?: ComposerGraftPorts
   readonly now: () => number
   readonly newTimer: () => DeadlineTimer
+  /** How a re-check of an unresolved target is timed; a real timer when absent. */
+  readonly schedule?: Schedule
   /**
    * Member capabilities and the command that reaches one member. Absent in
    * tests that predate actuator groups: those compositions still aggregate,
@@ -326,9 +330,12 @@ export class Composer {
   private unsynced: ReadonlySet<CompositionRuntime> = new Set()
 
   private readonly boot: ComposerBootTiming
+  /** Waiting blocks planned again while the own rows are declared. */
+  private readonly replan: DeclarationReplan
 
   constructor(private readonly deps: ComposerDeps) {
     this.boot = new ComposerBootTiming(deps.logger, deps.now)
+    this.replan = new DeclarationReplan(deps.logger, deps.schedule)
     this.composed = new ComposedDeviceSet({
       logger: deps.logger,
       declare: this.boot.timedOnce(
@@ -440,6 +447,7 @@ export class Composer {
     this.dispatch(
       await this.deps.tracker.onBindingsChanged(data.deviceId, data.capName, data.reason),
     )
+    this.replan.note(data.deviceId)
     await this.chained(() => this.actuators?.onMemberBindings(data.deviceId))
     await this.chained(() => this.replanWaitingOn(data.deviceId))
     await this.syncBoundFeatures(
@@ -636,6 +644,8 @@ export class Composer {
     )
     // Blocks on existing devices come up first: declaring the own rows is slow.
     const phases = applyPhases(planned, this.live, releasing)
+    // Heard from here: a target may bind while the early blocks come up.
+    if (phases !== null && claimsWait === null) this.replan.open()
     const early =
       phases === null
         ? NOTHING_BROUGHT_UP
@@ -649,13 +659,11 @@ export class Composer {
             alreadyReset: new Set(),
             sync: true,
           })
-    const rebuildErrors = await this.composed.rebuildShapes(planned, (blockId) => {
-      const previous = this.live.get(blockId)
-      return previous === undefined
-        ? undefined
-        : { device: previous.device, shape: previous.planned.shape }
-    })
-    await this.composed.reconcile(gate.integrationId, declarations, planned)
+    const declaring = this.declareOwnRows(gate.integrationId, declarations, planned)
+    if (phases !== null && claimsWait === null) {
+      await this.replan.during(declaring, this.replanPorts(input.blocks, phases, declarations))
+    }
+    const rebuildErrors = await declaring
     const late = await this.bringUp({
       planned: phases?.deferred ?? planned,
       declarations,
@@ -700,6 +708,58 @@ export class Composer {
       blocks: planned.map((p) => this.verdict(p.block.id)),
       acted: true,
       unreleasedClaims,
+    }
+  }
+
+  private async declareOwnRows(
+    integrationId: string,
+    declarations: readonly DeviceDeclaration[],
+    planned: readonly PlannedBlock[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const rebuildErrors = await this.composed.rebuildShapes(planned, (blockId) => {
+      const previous = this.live.get(blockId)
+      return previous === undefined
+        ? undefined
+        : { device: previous.device, shape: previous.planned.shape }
+    })
+    await this.composed.reconcile(integrationId, declarations, planned)
+    return rebuildErrors
+  }
+
+  /** How the waiting early blocks are planned and brought up while the own rows are declared. */
+  private replanPorts(
+    blocks: readonly ComposerBlock[],
+    phases: ApplyPhases,
+    declarations: readonly DeviceDeclaration[],
+  ): ReplanPorts {
+    const early = new Set(phases.early.map((p) => p.block.id))
+    return {
+      waiting: () =>
+        blocks.flatMap((block) => {
+          const target = this.live.get(block.id)?.planned.target
+          return early.has(block.id) && target?.kind === 'existing' && target.waiting !== null
+            ? [{ block, deviceId: target.deviceId }]
+            : []
+        }),
+      plan: (block) => this.plan(block, new Set(), null),
+      bringUp: async (planned) => {
+        for (const p of planned) {
+          const previous = this.live.get(p.block.id)?.planned
+          logPlanTransition(this.deps.logger, previous, p, this.tagsOf(p.block.id))
+          logUnwiredMethods(this.deps.logger, previous, p, this.tagsOf(p.block.id))
+        }
+        const ids = new Set(planned.map((p) => p.block.id))
+        await this.bringUp({
+          planned,
+          declarations,
+          restart: new Set(),
+          rebuildErrors: new Map(),
+          kept: new Set([...this.live.keys()].filter((id) => !ids.has(id))),
+          releasing: [],
+          alreadyReset: new Set(),
+          sync: true,
+        })
+      },
     }
   }
 
@@ -926,6 +986,18 @@ export class Composer {
           enabled: p.block.enabled,
           settled: p.problems.length === 0,
         })
+      if (previous !== undefined && (previous.runtime !== null || runtime !== null)) {
+        this.deps.logger.info('composition rebuilt', {
+          tags:
+            p.target.kind === 'existing' && p.target.deviceId !== null
+              ? { deviceId: p.target.deviceId }
+              : this.tagsOf(p.block.id),
+          meta: {
+            blockId: p.block.id,
+            reasons: rebuildReasons(previous, p, restart.has(p.block.id)),
+          },
+        })
+      }
       halt(previous?.runtime ?? null)
       if (runtime !== null) fresh.add(runtime)
       next.set(p.block.id, {
