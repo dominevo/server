@@ -57,6 +57,25 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
     expect(rig.runs()).toHaveLength(1)
   })
 
+  it('sends the decoder config before the first picture of every run', async () => {
+    const rig = new RecordedRig(HOUR, { carrier })
+    rig.openAt(AT)
+    await rig.run(300)
+    rig.ask({ t: 'seek', stream: 1, atMs: AT + 60_000 })
+    // Replaced before a picture of it left, or right after: a page drops what it had of it.
+    rig.ask({ t: 'seek', stream: 1, atMs: AT + 120_000 })
+    await rig.run(400)
+    rig.ask({ t: 'seek', stream: 1, atMs: AT + 180_000 })
+    await rig.run(400)
+
+    const video = rig.page.media.filter(({ header }) => header.kind.startsWith('video-'))
+    const runs = [...new Set(video.map(({ header }) => header.run))]
+    expect(runs.length).toBeGreaterThanOrEqual(3)
+    expect(runs.map((run) => video.find(({ header }) => header.run === run)?.header.kind)).toEqual(
+      runs.map(() => 'video-config'),
+    )
+  })
+
   it('goes from live to a recording and back, on the same id', async () => {
     const rig = new RecordedRig(HOUR, { carrier })
     const camera = new SyntheticCamera(rig.clock, LOW, 5)

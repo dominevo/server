@@ -19,11 +19,15 @@ interface WrittenPicture {
   readonly messages: readonly Uint8Array[]
 }
 
-/** Writes the pictures of one stream in the order they leave, each config before its first picture. */
+/**
+ * Writes the pictures of one stream in the order they leave. The config goes before the first picture
+ * of every run, and before the first one it changed for: a page that drops a run that was replaced
+ * drops its config with it.
+ */
 export class PictureWriter {
   private epoch = 0
-  /** The config that left last. One that was given up with its picture has to leave again. */
-  private configSent: Uint8Array | null = null
+  /** The config that left last, and the run it left in. */
+  private sent: { readonly config: Uint8Array; readonly run: number } | null = null
 
   constructor(private readonly stream: number) {}
 
@@ -52,8 +56,8 @@ export class PictureWriter {
     timeMs: number,
     next: NextNumber,
   ): readonly Uint8Array[] {
-    if (unit.config === this.configSent) return []
-    this.configSent = unit.config
+    if (this.sent?.run === run && this.sent.config === unit.config) return []
+    this.sent = { config: unit.config, run }
     this.epoch += 1
     const { stream, epoch } = this
     const header = { kind: 'video-config', stream, seq: next(), timeMs, epoch, run } as const
