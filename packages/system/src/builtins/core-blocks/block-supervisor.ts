@@ -35,6 +35,7 @@ import {
   type UnreleasedClaim,
 } from '@dominevo/types'
 import { isUntouchedLink } from './automation-template-instances.js'
+import { awaitBoth } from './await-both.js'
 import {
   type BuildStamp,
   blockSourceHash,
@@ -430,10 +431,10 @@ export class BlockSupervisor {
       }
       queued.push({ blockId: block.id, link: isUntouchedLink(block), restart: stale })
     }
-    await this.runQueue(queued)
-
-    // 4. Compositions: the whole set, every pass (idempotent), to the composer.
-    await this.convergeCompositions(snapshots)
+    // 4. Compositions: the whole set, every pass (idempotent), to the composer. Sent beside
+    //    the queue, never behind it: a launch queue takes over a minute at boot. The runners
+    //    that had to go are stopped above, ahead of both.
+    await awaitBoth(this.convergeCompositions(snapshots), this.runQueue(queued))
   }
 
   /** The links first, {@link LINK_LAUNCH_LANES} at a time; then the rest, one after another. */

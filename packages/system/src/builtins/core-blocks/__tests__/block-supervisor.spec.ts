@@ -11,7 +11,6 @@
  * where it lives (`crash-supervisor.spec.ts`, `block-runner-e2e.spec.ts`).
  */
 
-import { blockCompilerStamp } from '../compile-block.js'
 import * as fs from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -34,9 +33,10 @@ import {
   BlockSupervisor,
   type ComposerPort,
 } from '../block-supervisor.js'
+import { blockCompilerStamp } from '../compile-block.js'
 import { CoreBlockStore } from '../core-block-store.js'
-import { coreBlockRecordsHarness, recordingLogger } from './fixtures.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
+import { coreBlockRecordsHarness, recordingLogger } from './fixtures.js'
 
 const { logger, lines: logLines } = recordingLogger()
 
@@ -904,5 +904,76 @@ describe('launch — a build on disk that is still good', () => {
     await makeSupervisor({ compileFails: 'bad' }).converge()
     expect(host.spawned).toEqual([])
     expect(store.statusWrites.at(-1)?.status).toBe('failed')
+  })
+})
+
+describe('planning#1763: compositions do not wait for the launch queue', () => {
+  const code = () => makeBlock({ id: 'b1' })
+  const tick = async (): Promise<void> => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 50))
+  }
+
+  it('the composer receives its apply while a launch never ends', async () => {
+    const composer = new FakeComposer()
+    host.spawn = () => new Promise<void>(() => undefined)
+    store.setBlocks([code(), composition()])
+    void makeSupervisor({ composer }).converge()
+
+    await vi.waitFor(() => expect(composer.applied).toHaveLength(1))
+  })
+
+  it('the code blocks start while an apply never ends', async () => {
+    const composer = new FakeComposer()
+    composer.apply = () => new Promise<ComposerApplyResult>(() => undefined)
+    store.setBlocks([code(), composition()])
+    void makeSupervisor({ composer }).converge()
+
+    await vi.waitFor(() => expect(host.spawned).toHaveLength(1))
+  })
+
+  it('a block turned into a composition has its runner stopped before it is applied', async () => {
+    const composer = new FakeComposer()
+    host.runners = [{ name: blockAddonId('c1'), state: 'running' }]
+    let stoppedAtApply: readonly string[] = []
+    composer.answer = () => {
+      stoppedAtApply = [...host.stopped]
+      return { blocks: [], acted: true }
+    }
+    store.setBlocks([composition()])
+    await makeSupervisor({ composer }).converge()
+
+    expect(stoppedAtApply).toEqual([blockAddonId('c1')])
+  })
+
+  it('a failing composition half is logged only after the launches ended', async () => {
+    let release = (): void => undefined
+    const spawn = host.spawn.bind(host)
+    host.spawn = async (input) => {
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      await spawn(input)
+    }
+    const setStatus = store.setStatus.bind(store)
+    store.setStatus = async (blockId, status, error) => {
+      if (blockId === 'c1') throw new Error('status write refused')
+      await setStatus(blockId, status, error)
+    }
+    store.setBlocks([code(), composition()])
+    let done = false
+    const pass = makeSupervisor({ composer: null })
+      .converge()
+      .then(() => {
+        done = true
+      })
+    await tick()
+    expect(done).toBe(false)
+    release()
+    await pass
+
+    expect(host.spawned).toHaveLength(1)
+    expect(logLines).toContainEqual(
+      expect.objectContaining({ message: 'core-blocks converge failed' }),
+    )
   })
 })
