@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Live video over a secure WebSocket is always available: the setting that switched it on is gone, and the app's choice decides. The hub also tells an app which protocol suits this setup: WebRTC if a TURN server is configured, its own live protocol if none is.
 - Live video over one connection (off by default): the sound no longer drops out for a few seconds when the picture moves to a better quality, and automatic quality no longer changes it while a recording is being dragged
+- A drag or a release on older footage no longer finds nothing in a quality that was still being listed from disk.
 
 ## [0.1.52] - 2026-12-30
 

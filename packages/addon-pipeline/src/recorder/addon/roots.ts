@@ -582,109 +582,125 @@ export async function hydrateWindowFromStorage(
     }
   }
 
-  for (const [root, aliases] of aliasesByRoot(locations)) {
-    const deviceDir = path.join(root, String(deviceId))
-    let profiles: string[]
-    try {
-      // Whitelist to the canonical profiles: the camera dir also hosts
-      // non-profile artifacts (`events/`, and the `strips/` trees the retired
-      // filmstrip tier left behind), which have no hour tree worth probing.
-      profiles = (await fs.readdir(deviceDir)).filter(
-        (e) => e === 'high' || e === 'mid' || e === 'low',
-      )
-    } catch (err: unknown) {
-      // ENOENT = no footage for this device on this location — not an error.
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        logger.warn('recorder: hydrateWindow profile listing failed', {
+  const endWalk = index.readingHours(
+    deviceId,
+    [...hoursToRead].filter((h) => index.hydrationOf(deviceId, h, h + HOUR_MS) !== 'hydrated'),
+  )
+  let isRead = false
+  try {
+    for (const [root, aliases] of aliasesByRoot(locations)) {
+      const deviceDir = path.join(root, String(deviceId))
+      let profiles: string[]
+      try {
+        // Whitelist to the canonical profiles: the camera dir also hosts
+        // non-profile artifacts (`events/`, and the `strips/` trees the retired
+        // filmstrip tier left behind), which have no hour tree worth probing.
+        profiles = (await fs.readdir(deviceDir)).filter(
+          (e) => e === 'high' || e === 'mid' || e === 'low',
+        )
+      } catch (err: unknown) {
+        // ENOENT = no footage for this device on this location — not an error.
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+          logger.warn('recorder: hydrateWindow profile listing failed', {
+            tags: { deviceId },
+            meta: { locationIds: aliases.map((location) => location.id), error: errMsg(err) },
+          })
+        }
+        continue
+      }
+
+      const first = Math.floor(fromMs / HOUR_MS) * HOUR_MS
+      const reuseBefore = index.hydrateReuseStats()
+      let hoursRead = 0
+      let repaired = 0
+      // Segments the array held that the hour's durable account did not — footage
+      // that was invisible to every reader until this walk.
+      let forgottenSegments = 0
+      let forgottenHours = 0
+      // Closed hours this walk SEALED: their account is now a listing's, so the
+      // adoption sweep leaves them alone.
+      let sealed = 0
+      for (let hour = first; hour < toMs; hour += HOUR_MS) {
+        // A CLOSED hour ALREADY WALKED IN THIS PROCESS is not re-read: the past
+        // is immutable. The decision was taken before the first root (above), so
+        // one root's marker never skips another root's directory. The LIVE hour
+        // is always re-read: that read recovers a tail the previous process
+        // finalized and never persisted.
+        if (!hoursToRead.has(hour)) continue
+        for (const profile of profiles) {
+          const rel = hourDirRelPath(deviceId, profile, hour)
+          let files: string[]
+          try {
+            files = await fs.readdir(path.join(root, rel))
+          } catch {
+            // A missing hour dir is the common case (recorder off, or that profile
+            // not recorded then) — it is data, not a failure.
+            continue
+          }
+          hoursRead += 1
+          const locationId = locationForHydratedProfile(aliases, profile).id
+          const relPaths = files.filter((f) => f.endsWith('.m4s')).map((f) => `${rel}/${f}`)
+          index.hydrateHour(deviceId, locationId, hour, relPaths)
+
+          // The reader repairs the durable account it just rebuilt
+          // (`docs/design/2026-08-29-reference-nvr-recording-model.md` §4.2),
+          // and SEALS it. Only for a CLOSED hour — a live hour's directory races
+          // its writer, so a listing of it is a lower bound. The difference
+          // between what the row accounted for and what the array holds is
+          // counted per camera.
+          if (ledger === undefined || relPaths.length === 0 || hour + HOUR_MS > Date.now()) continue
+          const outcome = await ledger.adoptWalkedHour(
+            deviceId,
+            profile,
+            locationId,
+            hour,
+            relPaths,
+          )
+          if (outcome === null) continue
+          if (outcome.created) repaired += 1
+          else if (outcome.added > 0) {
+            forgottenSegments += outcome.added
+            forgottenHours += 1
+          }
+          if (outcome.sealedNow) sealed += 1
+        }
+      }
+      // Mark the SPAN walked even where no hour dir existed: we looked, and the
+      // absence is now a known gap rather than an unknown one.
+      index.markHydrated(deviceId, fromMs, toMs)
+      // Its OWN line, before the `hoursRead === 0` exit and unconditional on it:
+      // footage that was invisible to every reader is not a detail of a
+      // bookkeeping line, and a verified walk that found nothing missing must be
+      // distinguishable from one that never ran. `warn`, because a short account
+      // is a camera whose archive was under-reported until now.
+      if (verify || forgottenSegments > 0) {
+        const message = 'recorder: verified the hour ledger against the array'
+        const entry = {
           tags: { deviceId },
-          meta: { locationIds: aliases.map((location) => location.id), error: errMsg(err) },
-        })
-      }
-      continue
-    }
-
-    const first = Math.floor(fromMs / HOUR_MS) * HOUR_MS
-    const reuseBefore = index.hydrateReuseStats()
-    let hoursRead = 0
-    let repaired = 0
-    // Segments the array held that the hour's durable account did not — footage
-    // that was invisible to every reader until this walk.
-    let forgottenSegments = 0
-    let forgottenHours = 0
-    // Closed hours this walk SEALED: their account is now a listing's, so the
-    // adoption sweep leaves them alone.
-    let sealed = 0
-    for (let hour = first; hour < toMs; hour += HOUR_MS) {
-      // A CLOSED hour ALREADY WALKED IN THIS PROCESS is not re-read: the past
-      // is immutable. The decision was taken before the first root (above), so
-      // one root's marker never skips another root's directory. The LIVE hour
-      // is always re-read: that read recovers a tail the previous process
-      // finalized and never persisted.
-      if (!hoursToRead.has(hour)) continue
-      for (const profile of profiles) {
-        const rel = hourDirRelPath(deviceId, profile, hour)
-        let files: string[]
-        try {
-          files = await fs.readdir(path.join(root, rel))
-        } catch {
-          // A missing hour dir is the common case (recorder off, or that profile
-          // not recorded then) — it is data, not a failure.
-          continue
+          meta: { root, hoursRead, forgottenSegments, forgottenHours, sealed, verify },
         }
-        hoursRead += 1
-        const locationId = locationForHydratedProfile(aliases, profile).id
-        const relPaths = files.filter((f) => f.endsWith('.m4s')).map((f) => `${rel}/${f}`)
-        index.hydrateHour(deviceId, locationId, hour, relPaths)
-
-        // The reader repairs the durable account it just rebuilt
-        // (`docs/design/2026-08-29-reference-nvr-recording-model.md` §4.2),
-        // and SEALS it. Only for a CLOSED hour — a live hour's directory races
-        // its writer, so a listing of it is a lower bound. The difference
-        // between what the row accounted for and what the array holds is
-        // counted per camera.
-        if (ledger === undefined || relPaths.length === 0 || hour + HOUR_MS > Date.now()) continue
-        const outcome = await ledger.adoptWalkedHour(deviceId, profile, locationId, hour, relPaths)
-        if (outcome === null) continue
-        if (outcome.created) repaired += 1
-        else if (outcome.added > 0) {
-          forgottenSegments += outcome.added
-          forgottenHours += 1
-        }
-        if (outcome.sealedNow) sealed += 1
+        if (forgottenSegments > 0) logger.warn(message, entry)
+        else logger.info(message, entry)
       }
-    }
-    // Mark the SPAN walked even where no hour dir existed: we looked, and the
-    // absence is now a known gap rather than an unknown one.
-    index.markHydrated(deviceId, fromMs, toMs)
-    // Its OWN line, before the `hoursRead === 0` exit and unconditional on it:
-    // footage that was invisible to every reader is not a detail of a
-    // bookkeeping line, and a verified walk that found nothing missing must be
-    // distinguishable from one that never ran. `warn`, because a short account
-    // is a camera whose archive was under-reported until now.
-    if (verify || forgottenSegments > 0) {
-      const message = 'recorder: verified the hour ledger against the array'
-      const entry = {
+      if (hoursRead === 0) continue
+      const reuseAfter = index.hydrateReuseStats()
+      const reused = reuseAfter.rowsReused - reuseBefore.rowsReused
+      const allocated = reuseAfter.rowsAllocated - reuseBefore.rowsAllocated
+      // This is the hydrate path that actually runs on this deployment — the
+      // full-archive walk is skipped (`reason=on-demand-windows`). An hour a
+      // previous read already walked must come back as `reused`; every
+      // `allocated` row here is a path string retained a SECOND time for the
+      // segment's whole life.
+      logger.info('recorder: hydrated a window from one recordings root', {
         tags: { deviceId },
-        meta: { root, hoursRead, forgottenSegments, forgottenHours, sealed, verify },
-      }
-      if (forgottenSegments > 0) logger.warn(message, entry)
-      else logger.info(message, entry)
+        // `repaired` is how many closed hours the ledger had never accounted for
+        // at all. `sealed` is how many closed hours this walk vouched for, so the
+        // adoption sweep never lists them again.
+        meta: { root, hoursRead, repaired, sealed, reused, allocated },
+      })
     }
-    if (hoursRead === 0) continue
-    const reuseAfter = index.hydrateReuseStats()
-    const reused = reuseAfter.rowsReused - reuseBefore.rowsReused
-    const allocated = reuseAfter.rowsAllocated - reuseBefore.rowsAllocated
-    // This is the hydrate path that actually runs on this deployment — the
-    // full-archive walk is skipped (`reason=on-demand-windows`). An hour a
-    // previous read already walked must come back as `reused`; every
-    // `allocated` row here is a path string retained a SECOND time for the
-    // segment's whole life.
-    logger.info('recorder: hydrated a window from one recordings root', {
-      tags: { deviceId },
-      // `repaired` is how many closed hours the ledger had never accounted for
-      // at all. `sealed` is how many closed hours this walk vouched for, so the
-      // adoption sweep never lists them again.
-      meta: { root, hoursRead, repaired, sealed, reused, allocated },
-    })
+    isRead = true
+  } finally {
+    endWalk(isRead)
   }
 }

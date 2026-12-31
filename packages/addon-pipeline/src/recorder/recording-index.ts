@@ -264,6 +264,8 @@ export class RecordingIndex {
    * index can never truthfully claim it, so it is gone.
    */
   private readonly walked = new Map<number, Map<number, number>>()
+  /** `deviceId → hourStartMs → walks` that are reading it now. */
+  private readonly walking = new Map<number, Map<number, number>>()
   /** Monotonic "somebody asked" counter. Only ever compared, never read out. */
   private useTick = 0
   /** `null` until {@link armResidency}. An unarmed index never evicts. */
@@ -490,14 +492,36 @@ export class RecordingIndex {
   hydrationOf(deviceId: number, fromMs: number, toMs: number): HydrationState {
     const w = this.walked.get(deviceId)
     if (w === undefined) return 'unknown'
+    const walking = this.walking.get(deviceId)
     let seen = 0
     let total = 0
     for (const h of hourBuckets(fromMs, toMs)) {
       total++
-      if (w.has(h)) seen++
+      if (w.has(h) && walking?.has(h) !== true) seen++
     }
     if (total === 0 || seen === total) return 'hydrated'
     return seen === 0 ? 'unknown' : 'partial'
+  }
+
+  /**
+   * Hours that a walk is reading now. Such an hour is not walked, however far the walk has come:
+   * it lists one quality and one root after the other, and a reader in between would be told that
+   * the ones still to come hold nothing (planning#1368). Ends with the call that is returned; a walk
+   * that did not read them leaves them unwalked.
+   * @residency mutation
+   */
+  readingHours(deviceId: number, hours: readonly number[]): (isRead: boolean) => void {
+    const walking = this.walking.get(deviceId) ?? new Map<number, number>()
+    this.walking.set(deviceId, walking)
+    for (const h of hours) walking.set(h, (walking.get(h) ?? 0) + 1)
+    return (isRead) => {
+      for (const h of hours) {
+        const left = (walking.get(h) ?? 1) - 1
+        if (left > 0) walking.set(h, left)
+        else walking.delete(h)
+        if (!isRead) this.walked.get(deviceId)?.delete(h)
+      }
+    }
   }
 
   /** Record that `[fromMs, toMs)` has been walked, whatever it contained. @residency mutation */
