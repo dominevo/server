@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.127] - 2026-12-31
+
 ### Changed
 
 - Discarded tracks: the threshold report and the labelling queue are served by the hub, replacing the label census.

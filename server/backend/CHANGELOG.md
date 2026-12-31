@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.270] - 2026-12-31
+
 ### Changed
 
 - Fixed: after a hub restart, a feature added to a device whose target was not ready yet no longer waits for every composed device to be declared, and composed devices are declared several at a time.

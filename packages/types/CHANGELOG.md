@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.200] - 2026-12-31
+
 ### Added
 
 - A film's or series' match also says the name of its file or folder.
 - A device declarer may bring its declarations up several at a time.
+
 ### Changed
 
 - Discarded tracks: getDiscardReport and listDiscardLabelQueue replace getDiscardLabelCensus; labelDiscardedTrack also answers what happened to the retraining picture.
