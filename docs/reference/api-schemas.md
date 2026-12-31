@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1931 shared schemas.**
+**1942 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6680,6 +6680,42 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 - `people`: `MediaPersonAgeLimitSchema[]`
 - `unrated`: `MediaTitleCountsSchema`
 
+### `MediaBinEmptySchema`
+
+- `removed`: `number`
+- `removedBytes`: `number`
+- `failed`: `number`
+
+### `MediaBinListSchema`
+
+- `keepDays`: `number`
+- `totalBytes`: `number`
+- `entries`: `({ id: string; itemId: string; title: string; kind: "series" \| "movie"; files: number; bytes: number; binnedAt: number \| null; daysLeft: number \| null })[]`
+
+### `MediaBinMoveSchema`
+
+- `entryId`: `string \| null`
+- `moved`: `number`
+- `movedBytes`: `number`
+- `results`: `MediaFileOutcomeSchema[]`
+- `stoppedFetching`: `boolean`
+
+### `MediaBinPreviewSchema`
+
+- `files`: `({ id: string; name: string; bytes: number; quality: string \| null; codec: string \| null; container: string \| null; seasonNumber: number \| null; episodeNumbers: number[]; duplicate: boolean; state: MediaFileStateSchema; extras: ({ name: string; bytes: number })[] })[]`
+- `totalBytes`: `number`
+- `followed`: `boolean`
+- `refetchedEpisodes`: `({ seasonNumber: number; episodeNumber: number })[]`
+- `refetchedMovie`: `boolean`
+- `stopFetching`: `MediaStopFetchingSchema`
+- `sharedManager`: `boolean`
+- `keepDays`: `number`
+
+### `MediaBinRestoreSchema`
+
+- `restored`: `number`
+- `results`: `MediaFileOutcomeSchema[]`
+
 ### `MediaBrowseFacetsSchema`
 
 - `states`: `({ value: MediaWatchStateSchema; count: number })[]`
@@ -6868,6 +6904,16 @@ Enum: `"watched" \| "in-library" \| "missing" \| "upcoming" \| "undated" \| "not
 
 Enum: `"crop" \| "thumbnail" \| "snapshot" \| "firstFrame" \| "lastFrame" \| "fullFrame" \| "fullFrameBoxed" \| "faceCrop" \| "plateCrop" \| "keyFrame" \| "keyFrameSmall" \| "thumbnailSmall" \| "confirmationCrop" \| "debugCrop" \| "sceneFrame" \| "lastSceneFrame"`
 
+### `MediaFileOutcomeSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `refusal`: `MediaFileRefusalSchema \| null`
+
+### `MediaFileRefusalSchema`
+
+Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "missing" \| "unreadable" \| "not-a-file" \| "outside-library" \| "bin-unusable" \| "target-exists" \| "move-failed"`
+
 ### `MediaFileSchema`
 
 - `mediaId`: `number`
@@ -6876,6 +6922,10 @@ Enum: `"crop" \| "thumbnail" \| "snapshot" \| "firstFrame" \| "lastFrame" \| "fu
 - `timestamp`: `number`
 - `url`: `string`
 - `base64`: `string`
+
+### `MediaFileStateSchema`
+
+Enum: `"free" \| "playing" \| "converting" \| "incoming"`
 
 ### `MediaIntroSkipModeSchema`
 
@@ -7170,6 +7220,10 @@ Enum: `"new" \| "newEpisodes"`
 - `name`: `string`
 - `kind`: `"channel" \| "app" \| "input"`
 
+### `MediaStopFetchingSchema`
+
+Enum: `"possible" \| "not-needed" \| "unavailable"`
+
 ### `MediaStreamOpenResultSchema`
 
 - `{ delivery: "original" }`
@@ -7186,6 +7240,33 @@ Enum: `"new" \| "newEpisodes"`
 
 - `movies`: `number`
 - `series`: `number`
+
+### `MediaTitleFileSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `bytes`: `number`
+- `quality`: `string \| null`
+- `codec`: `string \| null`
+- `container`: `string \| null`
+- `seasonNumber`: `number \| null`
+- `episodeNumbers`: `number[]`
+- `duplicate`: `boolean`
+- `state`: `MediaFileStateSchema`
+
+### `MediaTitleFilesSchema`
+
+- `itemId`: `string`
+- `title`: `string`
+- `kind`: `"series" \| "movie"`
+- `followed`: `boolean`
+- `sharedManager`: `boolean`
+- `folders`: `({ path: string; freeBytes: number \| null })[]`
+- `totalBytes`: `number`
+- `fileCount`: `number`
+- `seasons`: `({ seasonNumber: number \| null; bytes: number; files: MediaTitleFileSchema[] })[]`
+- `extras`: `{ count: number; bytes: number }`
+- `keepDays`: `number`
 
 ### `MediaTranscodePlanSchema`
 

@@ -11338,6 +11338,78 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.refreshCollection(methodInput as any)
       }),
+    getTitleFiles: adminProcedure
+      .input(mediaLibraryCapability.methods.getTitleFiles.input.loose())
+      .output(mediaLibraryCapability.methods.getTitleFiles.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getTitleFiles(methodInput as any)
+      }),
+    previewFileBin: adminProcedure
+      .input(mediaLibraryCapability.methods.previewFileBin.input.loose())
+      .output(mediaLibraryCapability.methods.previewFileBin.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.previewFileBin(methodInput as any)
+      }),
+    binFiles: adminProcedure
+      .input(mediaLibraryCapability.methods.binFiles.input.loose())
+      .output(mediaLibraryCapability.methods.binFiles.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.binFiles(methodInput as any)
+      }),
+    listBin: adminProcedure
+      .input(mediaLibraryCapability.methods.listBin.input.loose())
+      .output(mediaLibraryCapability.methods.listBin.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listBin(methodInput as any)
+      }),
+    restoreBinEntry: adminProcedure
+      .input(mediaLibraryCapability.methods.restoreBinEntry.input.loose())
+      .output(mediaLibraryCapability.methods.restoreBinEntry.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.restoreBinEntry(methodInput as any)
+      }),
+    emptyBin: adminProcedure
+      .input(mediaLibraryCapability.methods.emptyBin.input.loose())
+      .output(mediaLibraryCapability.methods.emptyBin.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.emptyBin(methodInput as any)
+      }),
+    setBinKeepDays: adminProcedure
+      .input(mediaLibraryCapability.methods.setBinKeepDays.input.loose())
+      .output(mediaLibraryCapability.methods.setBinKeepDays.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setBinKeepDays(methodInput as any)
+      }),
+    listFileHistory: adminProcedure
+      .input(mediaLibraryCapability.methods.listFileHistory.input.loose())
+      .output(mediaLibraryCapability.methods.listFileHistory.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listFileHistory(methodInput as any)
+      }),
     rescanPath: adminProcedure
       .input(mediaLibraryCapability.methods.rescanPath.input.loose())
       .output(mediaLibraryCapability.methods.rescanPath.output)

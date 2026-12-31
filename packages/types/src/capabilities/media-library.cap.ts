@@ -6,6 +6,16 @@ import {
   MediaStreamStateSchema,
   MediaTranscodeRefusalSchema,
 } from './media-transcode.cap.js'
+import {
+  MediaBinEmptySchema,
+  MediaBinKeepDaysSchema,
+  MediaBinListSchema,
+  MediaBinMoveSchema,
+  MediaBinPreviewSchema,
+  MediaBinRestoreSchema,
+  MediaFileHistorySchema,
+  MediaTitleFilesSchema,
+} from './media-library-files.js'
 
 /**
  * `media-library` — the catalogue of the self-hosted media stack (D1120) and each
@@ -1734,6 +1744,72 @@ export const mediaLibraryCapability = {
       z.object({ collectionId: z.number().int().positive() }),
       MediaCollectionSchema,
       { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /**
+     * The files of a film or a series: folder, free space, sizes and what each file is doing. Refused
+     * with `unknown-item` (also one hidden from the caller) or `not-a-film-or-series`. This and every
+     * method of the bin is refused with `forbidden` unless an administrator signed in themselves.
+     */
+    getTitleFiles: method(z.object({ itemId: z.string().min(1) }), MediaTitleFilesSchema, {
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
+    /** Read-only: what moving these files (all of the title's without `fileIds`) to the bin would do. */
+    previewFileBin: method(
+      z.object({
+        itemId: z.string().min(1),
+        fileIds: z.array(z.string().min(1)).min(1).optional(),
+      }),
+      MediaBinPreviewSchema,
+      { auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /**
+     * Move files of a title (all without `fileIds`) to the bin of their library folder. A file that
+     * cannot be moved stays and is answered with its reason; the others go on. `stopFetching` also
+     * stops following the film or the series, and is refused with `stop-fetching-unavailable`, moving
+     * nothing, when the preview answers `unavailable`.
+     */
+    binFiles: method(
+      z.object({
+        itemId: z.string().min(1),
+        fileIds: z.array(z.string().min(1)).min(1).optional(),
+        stopFetching: z.boolean(),
+      }),
+      MediaBinMoveSchema,
+      { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /** What the bin holds, newest first. */
+    listBin: method(z.object({}), MediaBinListSchema, {
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
+    /** Put the files of one bin entry back; a file whose place is taken stays in the bin. */
+    restoreBinEntry: method(z.object({ entryId: z.string().min(1) }), MediaBinRestoreSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
+    /** Delete for good what one entry holds, or the whole bin without `entryId`. */
+    emptyBin: method(z.object({ entryId: z.string().min(1).optional() }), MediaBinEmptySchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
+    /** How many days a file stays in the bin, applied to what is in it already too. */
+    setBinKeepDays: method(
+      z.object({ days: MediaBinKeepDaysSchema }),
+      z.object({ keepDays: z.number().int() }),
+      { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /** Who moved, restored or deleted what, newest first. */
+    listFileHistory: method(
+      z.object({ limit: z.number().int().min(1).max(100).optional() }),
+      MediaFileHistorySchema,
+      { auth: 'admin', role: 'admin', caller: 'required' },
     ),
     /**
      * Pick up new files under a path: it must lie inside a configured library folder (`path-outside-library`

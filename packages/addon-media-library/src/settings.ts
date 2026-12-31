@@ -1,4 +1,9 @@
-import type { ConfigUISchema } from '@dominevo/types'
+import {
+  type ConfigUISchema,
+  MEDIA_BIN_KEEP_DAYS_DEFAULT,
+  MEDIA_BIN_KEEP_DAYS_MAX,
+  MediaBinKeepDaysSchema,
+} from '@dominevo/types'
 import { z } from 'zod'
 
 /** The capability that owns the cluster-scoped settings (D986). */
@@ -148,6 +153,8 @@ export const MediaLibrarySettingsSchema = z.object({
   /** Plain folders of arbitrary videos (the Videos section), one absolute path per line; a path in both lists is a videos folder. */
   videoRoots: z.string().default(''),
   rescanMinutes: z.number().int().min(0).default(60),
+  /** Days a file moved to the bin is kept before it is deleted. */
+  binKeepDays: MediaBinKeepDaysSchema.default(MEDIA_BIN_KEEP_DAYS_DEFAULT),
   /** Quiet minutes without a new episode of a followed series before one "ready to watch" event names them all. */
   readyGroupWindowMin: z.number().int().min(1).max(120).default(10),
   /** Scrub thumbnails, generated in the background with ffmpeg and cached under the addon's data dir. */
@@ -509,6 +516,18 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description',
           min: 0,
+        },
+        {
+          type: 'number',
+          key: 'binKeepDays',
+          label: 'Keep binned files for (days)',
+          labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.label',
+          description:
+            'A file moved to the bin is deleted for good after this many days. Its disk space is free only then.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.description',
+          min: 1,
+          max: MEDIA_BIN_KEEP_DAYS_MAX,
         },
         {
           type: 'number',

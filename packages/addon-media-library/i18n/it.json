@@ -93,6 +93,8 @@
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.description": "Segue ogni serie e film monitorato tramite l'id TMDB. Una serie segue tutte le stagioni, o dalla prima stagione monitorata. I titoli già seguiti restano come sono. Si può rilanciare senza rischi. Leggi il report con lo stato dell'importazione.",
   "mediaLibraryAddon.events.ready": "Pronto da guardare",
   "mediaLibraryAddon.events.ready.hint": "Nuovi episodi di una serie seguita, o un film seguito, sono nella libreria. Gli episodi che arrivano ravvicinati sono annunciati una volta sola.",
+  "mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.label": "Conserva i file nel cestino (giorni)",
+  "mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.description": "Un file spostato nel cestino viene eliminato per sempre dopo questo numero di giorni. Lo spazio sul disco si libera solo allora.",
   "mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.label": "Raggruppa i nuovi episodi per (minuti)",
   "mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.description": "I nuovi episodi di una serie seguita che arrivano entro questa finestra di quiete sono annunciati una volta, come un solo evento \"pronto da guardare\".",
   "mediaLibrary.notify.kind.label": "Pronto da guardare",

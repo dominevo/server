@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Subtitle renditions in the media stream contract; the WebVTT converter is shared
 - The tracked-frame event has two optional fields: when its picture was decoded and which node analysed it.
+- media-library gains the methods for the files of a title, its bin and history, for administrators only.
 
 ## [0.1.202] - 2026-12-31
 

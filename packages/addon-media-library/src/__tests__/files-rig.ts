@@ -1,0 +1,180 @@
+/** A library in a real temporary folder, scanned by the real scanner into the real store. */
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import type { CapCaller, FollowEpisode, Followed } from '@dominevo/types'
+import { FileActivity } from '../files/activity.js'
+import { type BinDisk, binDisk } from '../files/disk.js'
+import { createMediaFiles, type MediaFileService } from '../files/provider.js'
+import { walkFolder } from '../folder-walker.js'
+import { LibraryStore } from '../library-store.js'
+import type { ItemRow } from '../rows.js'
+import { type AppearedFile, scanLibrary } from '../scanner.js'
+import { MediaLibrarySettingsSchema, resolveSources } from '../settings.js'
+import {
+  openRealDb,
+  type RealDb,
+  type RecordingAudit,
+  type RecordingLogger,
+  recordingAudit,
+  recordingLogger,
+} from './helpers.js'
+
+export const ADMIN: CapCaller = { userId: 'admin', isAdmin: true, interactive: true }
+export const DAY = 24 * 60 * 60 * 1000
+const OLD = new Date('2020-01-01T00:00:00Z')
+
+export const EPISODE_1 = 'Show (2020)/Season 01/Show S01E01.mkv'
+export const EPISODE_2 = 'Show (2020)/Season 01/Show S01E02.mkv'
+export const SUBTITLE_1 = 'Show (2020)/Season 01/Show S01E01.en.srt'
+export const PICTURE_1 = 'Show (2020)/Season 01/Show S01E01-thumb.jpg'
+export const SHOW_POSTER = 'Show (2020)/poster.jpg'
+export const FILM = 'Film (2019)/Film (2019).mkv'
+
+export interface FilesRig {
+  readonly real: RealDb
+  readonly store: LibraryStore
+  readonly root: string
+  readonly outside: string
+  readonly logger: RecordingLogger
+  readonly audit: RecordingAudit
+  readonly activity: FileActivity
+  readonly unfollowed: string[]
+  readonly rescans: { count: number }
+  readonly settings: { keepDays: number | Error; scanning: boolean }
+  readonly follows: { listed: Followed[]; episodes: FollowEpisode[] }
+  readonly clock: { offset: number }
+  /** A file service over the same disk and store, as a restarted process would build it. */
+  service(disk?: BinDisk): MediaFileService
+  path(relative: string): string
+  has(relative: string): boolean
+  write(relative: string, content?: string): void
+  scan(): Promise<readonly AppearedFile[]>
+  item(kind: 'series' | 'movie' | 'episode', episode?: number): Promise<ItemRow>
+  fileIds(itemId: string): Promise<ReadonlyMap<string, string>>
+  close(): void
+}
+
+export async function filesRig(): Promise<FilesRig> {
+  const real = await openRealDb()
+  const logger = recordingLogger()
+  const audit = recordingAudit()
+  const store = new LibraryStore(real.db, logger)
+  await store.init()
+  const base = mkdtempSync(join(tmpdir(), 'dominevo-media-files-'))
+  const root = join(base, 'library')
+  const outside = join(base, 'outside')
+  mkdirSync(root, { recursive: true })
+  mkdirSync(outside, { recursive: true })
+  const activity = new FileActivity(() => Date.now())
+  const unfollowed: string[] = []
+  const rescans = { count: 0 }
+  const settings: FilesRig['settings'] = { keepDays: 30, scanning: false }
+  const follows: FilesRig['follows'] = { listed: [], episodes: [] }
+  const clock = { offset: 0 }
+
+  const path = (relative: string): string => join(root, relative)
+  const write = (relative: string, content = relative): void => {
+    mkdirSync(dirname(path(relative)), { recursive: true })
+    writeFileSync(path(relative), content)
+    utimesSync(path(relative), OLD, OLD)
+  }
+  for (const file of [EPISODE_1, EPISODE_2, SUBTITLE_1, PICTURE_1, SHOW_POSTER, FILM]) write(file)
+
+  const scan = async (): Promise<readonly AppearedFile[]> => {
+    const appeared: AppearedFile[] = []
+    await scanLibrary(
+      {
+        db: real.db,
+        logger,
+        arrFetch: async () => [],
+        walk: walkFolder,
+        stat: async (file) => {
+          try {
+            const found = await stat(file)
+            return found.isFile() ? { size: found.size, mtimeMs: Math.floor(found.mtimeMs) } : null
+          } catch {
+            return null
+          }
+        },
+        probe: async () => ({ container: 'mkv', durationMs: 60_000, streams: [], chapters: [] }),
+        now: () => Date.now(),
+        onFilesAppeared: (files) => appeared.push(...files),
+      },
+      resolveSources(MediaLibrarySettingsSchema.parse({ folderRoots: root })),
+    )
+    return appeared
+  }
+
+  const service = (disk: BinDisk = binDisk): MediaFileService =>
+    createMediaFiles({
+      db: real.db,
+      logger,
+      audit,
+      now: () => Date.now() + clock.offset,
+      roots: async () => [root],
+      keepDays: async () => {
+        if (settings.keepDays instanceof Error) throw settings.keepDays
+        return settings.keepDays
+      },
+      setKeepDays: async (days) => {
+        settings.keepDays = days
+      },
+      isScanning: () => settings.scanning,
+      rescan: () => {
+        rescans.count += 1
+      },
+      activity,
+      disk,
+      item: (userId, itemId) => store.itemRow(userId, itemId),
+      follows: {
+        listFollowed: async () => follows.listed,
+        followEpisodes: async () => follows.episodes,
+        unfollow: async (id) => {
+          unfollowed.push(id)
+          return { removed: true }
+        },
+      },
+      users: async () => [{ id: 'admin', username: 'ada' }],
+    })
+
+  const item: FilesRig['item'] = async (kind, episode) => {
+    const rows = await store.queryItems({ where: { kind } })
+    const found = rows.find((row) => episode === undefined || row.episodeNumber === episode)
+    if (found === undefined) throw new Error(`no ${kind} in the library`)
+    return found
+  }
+
+  await scan()
+  return {
+    real,
+    store,
+    root,
+    outside,
+    logger,
+    audit,
+    activity,
+    unfollowed,
+    rescans,
+    settings,
+    follows,
+    clock,
+    service,
+    path,
+    has: (relative) => existsSync(path(relative)),
+    write,
+    scan,
+    item,
+    fileIds: async (itemId) => {
+      const title = await service().provider.getTitleFiles({ itemId, caller: ADMIN })
+      return new Map(
+        title.seasons.flatMap((season) => season.files.map((file) => [file.name, file.id])),
+      )
+    },
+    close: () => {
+      real.close()
+      rmSync(base, { recursive: true, force: true })
+    },
+  }
+}

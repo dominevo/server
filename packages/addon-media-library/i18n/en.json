@@ -93,6 +93,8 @@
   "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.description": "Follows every monitored series and movie by its TMDB id. A series follows all seasons, or from its first monitored season. Titles already followed are left as they are. Safe to run again. Read the report with the import status.",
   "mediaLibraryAddon.events.ready": "Ready to watch",
   "mediaLibraryAddon.events.ready.hint": "New episodes of a followed series, or a followed movie, are in the library. Episodes that arrive close together are announced once.",
+  "mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.label": "Keep binned files for (days)",
+  "mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.description": "A file moved to the bin is deleted for good after this many days. Its disk space is free only then.",
   "mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.label": "Group new episodes for (minutes)",
   "mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.description": "New episodes of a followed series that arrive within this quiet window are announced once, as one \"ready to watch\" event.",
   "mediaLibrary.notify.kind.label": "Ready to watch",

@@ -1,0 +1,176 @@
+/**
+ * The shapes of the files of a title, the bin and its history (`media-library`). Administrators only.
+ * A client names things by opaque id and never sends a path; a path in an answer is display text.
+ */
+import { z } from 'zod'
+import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
+
+/** What a file of a title is doing now; only a `free` one can be moved. */
+export const MEDIA_FILE_STATES = ['free', 'playing', 'converting', 'incoming'] as const
+export const MediaFileStateSchema = z.enum(MEDIA_FILE_STATES)
+export type MediaFileState = z.infer<typeof MediaFileStateSchema>
+
+/** Why one file of a request was left where it was. */
+export const MEDIA_FILE_REFUSALS = [
+  'playing',
+  'converting',
+  'incoming',
+  'scanning',
+  'changed',
+  'missing',
+  'unreadable',
+  'not-a-file',
+  'outside-library',
+  'bin-unusable',
+  'target-exists',
+  'move-failed',
+] as const
+export const MediaFileRefusalSchema = z.enum(MEDIA_FILE_REFUSALS)
+export type MediaFileRefusal = z.infer<typeof MediaFileRefusalSchema>
+
+export const MediaTitleFileSchema = z.object({
+  id: NonEmptyString,
+  name: z.string(),
+  bytes: NonNegativeInt,
+  /** `2160p`, `1080p`, ...; `null` when the file was not read. */
+  quality: z.string().nullable(),
+  codec: z.string().nullable(),
+  container: z.string().nullable(),
+  /** `null` for a film. */
+  seasonNumber: z.number().int().nullable(),
+  episodeNumbers: z.array(z.number().int()).readonly(),
+  /** Another file holds the same episode (for a film: the same film). */
+  duplicate: z.boolean(),
+  state: MediaFileStateSchema,
+})
+export type MediaTitleFile = z.infer<typeof MediaTitleFileSchema>
+
+export const MediaTitleFilesSchema = z.object({
+  itemId: NonEmptyString,
+  title: z.string(),
+  kind: z.enum(['series', 'movie']),
+  followed: z.boolean(),
+  /** Another library manager also manages these folders. */
+  sharedManager: z.boolean(),
+  /** Display text only; `freeBytes` is `null` when it could not be measured. */
+  folders: z.array(z.object({ path: z.string(), freeBytes: NonNegativeInt.nullable() })).readonly(),
+  totalBytes: NonNegativeInt,
+  fileCount: NonNegativeInt,
+  seasons: z
+    .array(
+      z.object({
+        seasonNumber: z.number().int().nullable(),
+        bytes: NonNegativeInt,
+        files: z.array(MediaTitleFileSchema).readonly(),
+      }),
+    )
+    .readonly(),
+  /** Subtitles, descriptions and pictures named after the videos; they go with them. */
+  extras: z.object({ count: NonNegativeInt, bytes: NonNegativeInt }),
+  keepDays: NonNegativeInt,
+})
+export type MediaTitleFiles = z.infer<typeof MediaTitleFilesSchema>
+
+/**
+ * Whether "do not fetch again" can be asked: `possible` for a followed film, or for a followed series
+ * when every one of its video files is chosen; `not-needed` when nothing would be fetched again;
+ * `unavailable` for part of a followed series, which has no way to drop single episodes.
+ */
+export const MediaStopFetchingSchema = z.enum(['possible', 'not-needed', 'unavailable'])
+export type MediaStopFetching = z.infer<typeof MediaStopFetchingSchema>
+
+export const MediaBinPreviewSchema = z.object({
+  files: z
+    .array(
+      MediaTitleFileSchema.extend({
+        extras: z.array(z.object({ name: z.string(), bytes: NonNegativeInt })).readonly(),
+      }),
+    )
+    .readonly(),
+  /** Videos and what goes with them. */
+  totalBytes: NonNegativeInt,
+  followed: z.boolean(),
+  /** Aired episodes of a followed series that would have no file left. Empty for a film. */
+  refetchedEpisodes: z
+    .array(z.object({ seasonNumber: z.number().int(), episodeNumber: z.number().int() }))
+    .readonly(),
+  refetchedMovie: z.boolean(),
+  stopFetching: MediaStopFetchingSchema,
+  sharedManager: z.boolean(),
+  keepDays: NonNegativeInt,
+})
+export type MediaBinPreview = z.infer<typeof MediaBinPreviewSchema>
+
+export const MediaFileOutcomeSchema = z.object({
+  id: NonEmptyString,
+  name: z.string(),
+  /** `null`: done. */
+  refusal: MediaFileRefusalSchema.nullable(),
+})
+export type MediaFileOutcome = z.infer<typeof MediaFileOutcomeSchema>
+
+export const MediaBinMoveSchema = z.object({
+  entryId: z.string().nullable(),
+  moved: NonNegativeInt,
+  movedBytes: NonNegativeInt,
+  results: z.array(MediaFileOutcomeSchema).readonly(),
+  stoppedFetching: z.boolean(),
+})
+export type MediaBinMove = z.infer<typeof MediaBinMoveSchema>
+
+export const MediaBinListSchema = z.object({
+  keepDays: NonNegativeInt,
+  totalBytes: NonNegativeInt,
+  entries: z
+    .array(
+      z.object({
+        id: NonEmptyString,
+        itemId: z.string(),
+        title: z.string(),
+        kind: z.enum(['series', 'movie']),
+        files: NonNegativeInt,
+        bytes: NonNegativeInt,
+        /** Ms since epoch; `null` when the stored date cannot be read, and then it never expires. */
+        binnedAt: z.number().int().nullable(),
+        daysLeft: NonNegativeInt.nullable(),
+      }),
+    )
+    .readonly(),
+})
+export type MediaBinList = z.infer<typeof MediaBinListSchema>
+
+export const MediaBinRestoreSchema = z.object({
+  restored: NonNegativeInt,
+  results: z.array(MediaFileOutcomeSchema).readonly(),
+})
+export type MediaBinRestore = z.infer<typeof MediaBinRestoreSchema>
+
+export const MediaBinEmptySchema = z.object({
+  removed: NonNegativeInt,
+  removedBytes: NonNegativeInt,
+  /** Files that could not be deleted; they stay in the bin. */
+  failed: NonNegativeInt,
+})
+export type MediaBinEmpty = z.infer<typeof MediaBinEmptySchema>
+
+export const MediaFileHistorySchema = z
+  .array(
+    z.object({
+      id: NonEmptyString,
+      at: z.number().int(),
+      userName: z.string().nullable(),
+      operation: z.enum(['bin', 'restore', 'empty', 'expire']),
+      itemId: z.string().nullable(),
+      title: z.string().nullable(),
+      files: NonNegativeInt,
+      bytes: NonNegativeInt,
+    }),
+  )
+  .readonly()
+export type MediaFileHistory = z.infer<typeof MediaFileHistorySchema>
+export type MediaFileOperation = MediaFileHistory[number]['operation']
+
+/** The days a file stays in the bin. */
+export const MEDIA_BIN_KEEP_DAYS_DEFAULT = 30
+export const MEDIA_BIN_KEEP_DAYS_MAX = 365
+export const MediaBinKeepDaysSchema = z.number().int().min(1).max(MEDIA_BIN_KEEP_DAYS_MAX)

@@ -79,6 +79,9 @@ import { walkFolder } from './folder-walker.js'
 import { mediaLibraryActions } from './custom-actions.js'
 import { createItemBlockHandlers } from './item-blocks.js'
 import { arrSourcesOn } from './arr-import.js'
+import { FileActivity, withConversions } from './files/activity.js'
+import { binDisk } from './files/disk.js'
+import { createMediaFiles } from './files/provider.js'
 import { loadSourceFolderPins, removeFolderPins, writeFolderPins } from './folder-pins.js'
 import { ArrFollowImportController } from './arr-follow-import-controller.js'
 import { ArrImportController } from './arr-import-controller.js'
@@ -139,6 +142,8 @@ import {
 const IMG_CACHE_DIR = 'img-cache'
 const TRICKPLAY_CACHE_DIR = 'trickplay'
 const ONLINE_SUBTITLES_DIR = 'online-subtitles'
+/** How often the entries whose days are over are deleted. */
+const BIN_EXPIRY_EVERY_MS = 60 * 60 * 1000
 
 export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private scans: ScanController | null = null
@@ -158,6 +163,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private followService: FollowService | null = null
   private collectionService: CollectionService | null = null
   private castSessions: CastSessions | null = null
+  private binExpiry: NodeJS.Timeout | null = null
   private readyNotifier: ReadyNotifier | null = null
   private readySender: ReadySender | null = null
   private releaseProducer: ReleaseProducer | null = null
@@ -632,6 +638,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       }
     }
 
+    const activity = new FileActivity(() => Date.now())
     const linkSecretState = this.state<string>(LINK_SECRET_KEY, z.string(), '')
     const linkSecret = createLinkSecret(linkSecretState, (message) => logger.warn(message))
     // Every media plane serves one person, and asks the store what they may see.
@@ -642,6 +649,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       roots,
       logger,
       onStream: () => gate.notePlayback(),
+      onSending: (itemId) => activity.hold(itemId),
     })
     const subtitleHandler = createSubtitlePlaneHandler({
       sidecars: (itemId, userId) => store.subtitleSidecars(userId, itemId),
@@ -691,6 +699,37 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       access: 'viewer',
       handler: forPerson(access, createImagePlaneHandler(imageDeps, loadImage)),
     })
+
+    const files = createMediaFiles({
+      db,
+      logger,
+      audit,
+      now: () => Date.now(),
+      roots,
+      keepDays: async () => (await this.readSettings()).binKeepDays,
+      setKeepDays: async (binKeepDays) => {
+        await this.clusterSettings(SETTINGS_CAP, MediaLibrarySettingsSchema).patch({ binKeepDays })
+      },
+      isScanning: () => scans.status().running,
+      rescan: () => scans.start('manual'),
+      activity,
+      disk: binDisk,
+      item: (userId, itemId) => store.itemRow(userId, itemId),
+      follows,
+      users: async () => ctx.api.userManagement.listUsers.query(),
+    })
+    // Before the first scan and before any request: a stop may have interrupted a move.
+    await files.recover().catch((error: unknown) => {
+      logger.error('the bin could not be checked at start', { meta: { error: String(error) } })
+    })
+    const expireBin = (): void => {
+      files.expire().catch((error: unknown) => {
+        logger.warn('expired files of the bin not deleted', { meta: { error: String(error) } })
+      })
+    }
+    this.binExpiry = setInterval(expireBin, BIN_EXPIRY_EVERY_MS)
+    this.binExpiry.unref()
+    expireBin()
 
     const settings = await this.readSettings()
     scans.schedule(settings.rescanMinutes)
@@ -764,7 +803,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
                 audit,
               ),
               ...createMatchProvider(matches),
-              ...mediaStreams,
+              ...files.provider,
+              ...withConversions(mediaStreams, activity),
             },
             () => gate.notePlayback(),
           ),
@@ -809,6 +849,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   }
 
   protected override async onShutdown(): Promise<void> {
+    if (this.binExpiry !== null) clearInterval(this.binExpiry)
+    this.binExpiry = null
     this.castSessions?.dispose()
     this.castSessions = null
     this.scans?.stop()

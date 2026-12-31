@@ -1,0 +1,85 @@
+/** Putting files of the bin back, and settling what a stop of the process interrupted. */
+import type { MediaFileOutcome } from '@dominevo/types'
+import { restoreCatalogue } from './catalogue.js'
+import type { BinContext } from './context.js'
+import { presenceOf } from './disk.js'
+import type { BinEntryRow, BinFileRow } from './records.js'
+
+export interface RestoreResult {
+  readonly restored: number
+  readonly bytes: number
+  readonly results: readonly MediaFileOutcome[]
+}
+
+export async function restoreEntry(ctx: BinContext, entry: BinEntryRow): Promise<RestoreResult> {
+  const files = (await ctx.records.files(entry.id)).filter((file) => file.state === 'binned')
+  const roots = await ctx.deps.roots()
+  const results: MediaFileOutcome[] = []
+  const back: BinFileRow[] = []
+  for (const file of files) {
+    let refusal: MediaFileOutcome['refusal'] = 'scanning'
+    if (!ctx.deps.isScanning()) {
+      await ctx.records.put({ ...file, state: 'restoring' })
+      const written = await ctx.deps.disk.putBack({
+        binPath: file.binPath,
+        toPath: file.fromPath,
+        roots,
+        expected: file,
+      })
+      refusal = written.ok ? null : written.refusal
+      if (written.ok) back.push(file)
+      else await ctx.records.put(file)
+    }
+    results.push({ id: file.id, name: file.name, refusal })
+  }
+  await finishRestore(ctx, entry, back)
+  return {
+    restored: back.length,
+    bytes: back.reduce((sum, file) => sum + file.sizeBytes, 0),
+    results,
+  }
+}
+
+/** The catalogue first, then the records: a stop between the two is settled again at start-up. */
+async function finishRestore(
+  ctx: BinContext,
+  entry: BinEntryRow,
+  back: readonly BinFileRow[],
+): Promise<void> {
+  const videos = new Set(back.filter((file) => file.isVideo).map((file) => file.cataloguePath))
+  await restoreCatalogue(ctx.deps.db, entry.snapshot, videos)
+  for (const file of back) await ctx.records.drop(file.id)
+  await ctx.records.closeIfEmpty(entry.id)
+}
+
+/**
+ * Run before anything else touches the bin: put every record in agreement with the disk. It deletes
+ * and renames nothing; a file the disk does not answer for keeps its record as it is.
+ */
+export async function recoverBin(ctx: BinContext): Promise<void> {
+  const interrupted = (await ctx.records.files()).filter((file) => file.state !== 'binned')
+  if (interrupted.length === 0) return
+  const entries = new Map((await ctx.records.entries()).map((entry) => [entry.id, entry]))
+  const count = { binned: 0, restored: 0, notMoved: 0, unknown: 0 }
+  for (const file of interrupted) {
+    const inBin = await presenceOf(file.binPath)
+    if (inBin === 'yes') {
+      await ctx.records.put({ ...file, state: 'binned' })
+      count.binned += 1
+      continue
+    }
+    const inPlace = await presenceOf(file.fromPath)
+    const entry = entries.get(file.entryId)
+    if (inBin !== 'no' || inPlace !== 'yes' || entry === undefined) {
+      count.unknown += 1
+    } else if (file.state === 'moving') {
+      await ctx.records.drop(file.id)
+      await ctx.records.closeIfEmpty(file.entryId)
+      count.notMoved += 1
+    } else {
+      await finishRestore(ctx, entry, [file])
+      count.restored += 1
+    }
+  }
+  ctx.deps.logger.info('interrupted bin operations settled', { meta: count })
+}

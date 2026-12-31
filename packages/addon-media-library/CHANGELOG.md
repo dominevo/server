@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Media app: a film or episode the phone cannot open because of its file format or sound now plays anyway, converted by the home server while you watch (needs the media converter addon).
 - A film played as the hub's stream now has its subtitles (in the file and beside it), chosen as for direct play
+- Administrators can see the files of a film or a series, move them to a bin with a set number of days, restore them or empty it, and read who did what.
 
 ## [0.1.69] - 2026-12-31
 

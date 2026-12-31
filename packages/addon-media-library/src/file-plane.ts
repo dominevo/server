@@ -63,6 +63,8 @@ export interface FilePlaneDeps {
   readonly stallMs?: number
   /** A stream is about to be served: someone is playing. */
   readonly onStream?: () => void
+  /** A body of this item is being sent; the answer is called when it ends. */
+  readonly onSending?: (itemId: string) => () => void
 }
 
 export type PumpExit =
@@ -232,10 +234,11 @@ export function createFilePlaneHandler(deps: FilePlaneDeps): PersonPlaneHandler 
       res.end()
       return
     }
+    const sentAll = deps.onSending?.(itemId)
     const { exit, sent } = await pump(path, start, end, res, stallMs, {
       everyMs: recheckMs,
       hidden: () => deps.becameHidden(itemId, userId),
-    })
+    }).finally(() => sentAll?.())
     const line = {
       tags,
       meta: {

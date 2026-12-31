@@ -1,6 +1,7 @@
 import type { CapCaller, IMediaLibraryProvider } from '@dominevo/types'
 import { createAgeLimitAdmin } from './age-limit-admin.js'
 import { type AuditEvent, type AuditWriter, NO_AUDIT } from './audit-ledger.js'
+import type { MediaFiles } from './files/provider.js'
 import { LibraryBrowser } from './library-browser.js'
 import type { LibraryStore } from './library-store.js'
 import type { StreamingSearch } from './streaming.js'
@@ -71,10 +72,10 @@ export async function audited<T>(
   return result
 }
 
-/** The whole library except the streams, which `stream-session.ts` answers. */
+/** The library without the streams (`stream-session.ts`), the matching and the files (`files/`). */
 export type CatalogueProvider = Omit<
   IMediaLibraryProvider,
-  keyof MediaStreams | 'getMatch' | 'listMatchCandidates' | 'setMatch'
+  keyof MediaStreams | keyof MediaFiles | 'getMatch' | 'listMatchCandidates' | 'setMatch'
 >
 
 /** The `media-library` capability over the store. A caller reads and writes only their own progress. */
