@@ -3,17 +3,26 @@
  * the tiles of its own devices or how old they are.
  */
 import type { DashboardWidget } from '@dominevo/types/client'
+import { useKitFrameActive } from '@dominevo/viewer-kit'
 import { memo, type ReactElement, useCallback } from 'react'
-import { useDashboardHost } from '../../dashboards/data/host'
+import { useDashboardHost, useHubConnected } from '../../dashboards/data/host'
 import type { TileRead } from '../../dashboards/data/page-tiles'
 import type { RoomRead } from '../../dashboards/data/rooms'
+import { drawnDevice } from '../../dashboards/model/containers'
 import type { GridSize } from '../../dashboards/model/layout'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { textSetting } from '../../dashboards/model/widget-name'
 import { handlersFor } from '../commands/handlers'
 import type { Outcome } from '../commands/outcome'
 import { useAim } from '../commands/use-aim'
+import type { KeyPressed } from '../commands/use-commander'
+import { useRemoteKeys } from '../commands/use-remote-keys'
+import type { Sent } from '../commands/send'
+import { isQuick } from '../map/quick'
+import { quickFormOf } from '../map/quick-keys'
 import { drawnDeviceOf, mapWidget } from '../map/widget'
+import type { Drawn } from '../map/drawn'
+import { useCovered } from '../tiles/covered'
 import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
 import { AgendaCell } from './AgendaCell'
@@ -23,6 +32,7 @@ import { NoteCell } from './NoteCell'
 import { TileView } from './TileView'
 import { useDayTrend } from './use-day-trend'
 import { usePlaying } from './use-playing'
+import { useRemoteRoles } from './use-remote-roles'
 import { WeatherCell } from './WeatherCell'
 
 export interface CellDevice {
@@ -50,6 +60,8 @@ export interface PageCellProps {
   readonly onShades: (name: string, deviceIds: readonly number[]) => void
   /** Reads the tiles of the page again. */
   readonly onReload: () => void
+  /** What became of a key of the remote of the widget's player. */
+  readonly onKey: (deviceId: number, key: KeyPressed, sent: Sent) => void
 }
 
 /** A line is drawn only where the tile is tall enough for it, and only for a reading. */
@@ -65,6 +77,38 @@ function playerTile(size: GridSize, read: TileRead | undefined) {
   if (size.w < 2 || read?.status !== 'ok' || read.tile.kind !== 'media') return undefined
   const { state } = read.tile
   return state === 'off' || state === 'offline' || state === 'unknown' ? undefined : read.tile
+}
+
+/** The player whose keys a remote-style tile with room for some of them reads. */
+function quickPlayer(widget: DashboardWidget, size: GridSize, read: TileRead | undefined) {
+  if (quickFormOf(size) === 'none' || read?.status !== 'ok') return undefined
+  return isQuick({ widget }, read.tile) ? drawnDevice(read.tile, read.tile.authority) : undefined
+}
+
+/**
+ * The keys of a remote-style tile: what they send, and whether they may. Nothing leaves from values
+ * that are old, for a device that is away, or from under a sheet or a question.
+ */
+function useTileKeys(drawn: Drawn, deviceId: number | undefined, { onKey }: PageCellProps) {
+  const covered = useCovered()
+  const connected = useHubConnected()
+  const looking = useKitFrameActive()
+  const data = drawn.kind === 'quick' ? drawn.data : null
+  const off = !data || data.stale === true || data.status === 'offline'
+  const inert = off || covered || !connected || !looking
+  const keys = useRemoteKeys(data?.deviceId ?? 0, inert, (role, sent) => {
+    if (!data || deviceId === undefined) return
+    const { name, icon, words } = data
+    onKey(deviceId, { name, icon, label: words[role] ?? role, role }, sent)
+  })
+  // A power nobody knows the end of is not pressed again, as on any tile.
+  const unsure = data?.status === 'unsure' || data?.status === 'running'
+  const power = unsure ? data?.keys.power : undefined
+  return {
+    ...keys,
+    inert,
+    tap: (role: string) => (role === power ? undefined : keys.tap(role)),
+  }
 }
 
 function Cell(props: PageCellProps): ReactElement {
@@ -87,6 +131,7 @@ function Cell(props: PageCellProps): ReactElement {
   })
   const openCamera = useOpenCamera()
   const playing = usePlaying(playerTile(size, read))
+  const roles = useRemoteRoles(quickPlayer(widget, size, read))
   const { aimed, step } = useAim(read?.status === 'ok' ? read.tile : undefined, (ask) => {
     if (deviceId !== undefined) onCommand(deviceId, ask)
   })
@@ -101,7 +146,7 @@ function Cell(props: PageCellProps): ReactElement {
       running: running === '' ? undefined : running.split(',').map(Number),
       aimed,
     },
-    { tileOf, room, trend, playing },
+    { tileOf, room, trend, playing, roles },
   )
   const tap = widget.tap?.kind === 'page' ? widget.tap.pageId : undefined
   const handlers = handlersFor(drawn, {
@@ -121,7 +166,8 @@ function Cell(props: PageCellProps): ReactElement {
     openCamera,
     openLabel: text('dashboardsApp.sheet.open'),
   })
-  return <TileView drawn={drawn} handlers={handlers} />
+  const keys = useTileKeys(drawn, deviceId, props)
+  return <TileView drawn={drawn} handlers={handlers} keys={keys} />
 }
 
 const sameRead = (a: TileRead, b: TileRead): boolean =>
@@ -145,6 +191,7 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
   a.onPage === b.onPage &&
   a.onShades === b.onShades &&
   a.onReload === b.onReload &&
+  a.onKey === b.onKey &&
   sameRoom(a.room, b.room) &&
   a.devices.length === b.devices.length &&
   a.devices.every((one, i) => {

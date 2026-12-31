@@ -9,6 +9,7 @@ import type { ControlTileData } from '../tiles/ControlTile'
 import type { LightsTileData } from '../tiles/LightsTile'
 import type { LockTileData } from '../tiles/LockTile'
 import type { MediaTileData } from '../tiles/MediaTile'
+import type { QuickTileData } from '../tiles/QuickTile'
 import type { RemoteTileData } from '../tiles/RemoteTile'
 import type { RoomTileData } from '../tiles/RoomTile'
 import type { SliderTileData } from '../tiles/SliderTile'
@@ -28,4 +29,5 @@ export type Drawn =
   | { readonly kind: 'alarm'; readonly data: AlarmTileData }
   | { readonly kind: 'media'; readonly data: MediaTileData }
   | { readonly kind: 'remote'; readonly data: RemoteTileData }
+  | { readonly kind: 'quick'; readonly data: QuickTileData }
   | { readonly kind: 'camera'; readonly data: CameraTileData }

@@ -31,7 +31,7 @@ const NOT_PROOF = new Set(['TIMEOUT', 'INTERNAL_SERVER_ERROR'])
 const readOf = (error: unknown, key: string): unknown =>
   typeof error === 'object' && error !== null ? Reflect.get(error, key) : undefined
 
-function failed(error: unknown): Sent {
+export function failedSend(error: unknown): Sent {
   const failure = readOf(error, 'failure')
   if (failure === 'not-sent') return { kind: 'not-sent' }
   const code = readOf(error, 'code')
@@ -66,7 +66,7 @@ export async function send(
     if (result.status === 'refused') return { kind: 'refused', reason: REFUSAL_KEY[result.reason] }
     return { kind: 'ran', tile: result.tile ?? null, pending: result.pending === true }
   } catch (error) {
-    return failed(error)
+    return failedSend(error)
   }
 }
 
@@ -90,7 +90,7 @@ function alarmFailed(error: unknown, withCode: boolean): Sent {
       return { kind: 'refused', reason: 'refused.unreachable' }
     }
   }
-  const sent = failed(error)
+  const sent = failedSend(error)
   // A panel has no code of its own for a wrong code: the words ask to look at it, in both cases.
   if (!withCode) return sent
   if (sent.kind === 'unknown') return { kind: 'unknown', reason: 'outcomeUnknownCode' }

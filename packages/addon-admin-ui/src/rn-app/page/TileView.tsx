@@ -12,6 +12,8 @@ import { ControlTile } from '../tiles/ControlTile'
 import { LightsTile } from '../tiles/LightsTile'
 import { LockTile } from '../tiles/LockTile'
 import { MediaTile } from '../tiles/MediaTile'
+import type { KeyPresses } from '../tiles/QuickKey'
+import { QuickTile } from '../tiles/QuickTile'
 import { RemoteTile } from '../tiles/RemoteTile'
 import { RoomTile } from '../tiles/RoomTile'
 import { SliderTile } from '../tiles/SliderTile'
@@ -20,9 +22,11 @@ import { ValueTile } from '../tiles/ValueTile'
 interface TileViewProps {
   readonly drawn: Drawn
   readonly handlers: TileHandlers
+  /** What the keys of a remote-style tile do. */
+  readonly keys: KeyPresses
 }
 
-export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
+export function TileView({ drawn, handlers, keys }: TileViewProps): ReactElement {
   const { onPress, onSet, onStep, onToggle, onButton, onAsk, onOpen, onLongPress, openLabel } =
     handlers
   const hold = { onLongPress, openLabel }
@@ -63,6 +67,8 @@ export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
       return <MediaTile data={drawn.data} {...hold} onButton={onButton} />
     case 'remote':
       return <RemoteTile data={drawn.data} {...hold} />
+    case 'quick':
+      return <QuickTile data={drawn.data} {...hold} onPress={onPress} keys={keys} />
     case 'camera':
       // Another camera in the same place starts as a still.
       return (

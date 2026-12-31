@@ -92,6 +92,9 @@ declare module 'react-native' {
   export interface PressableProps extends ViewProps {
     readonly onPress?: (event?: PressEvent) => void
     readonly onLongPress?: () => void
+    /** A finger down on it, and lifted from it or slid off. */
+    readonly onPressIn?: () => void
+    readonly onPressOut?: () => void
     readonly disabled?: boolean
     readonly hitSlop?: number
   }

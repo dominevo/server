@@ -25,6 +25,8 @@ export interface WidgetReads {
   readonly trend: DayTrend | null
   /** What the widget's player plays. */
   readonly playing?: NowPlayingView | null
+  /** The keys of the remote of the widget's player. */
+  readonly roles?: ReadonlySet<string> | null
 }
 
 /** The device whose tile the widget is, where it is of one and this app draws it. */

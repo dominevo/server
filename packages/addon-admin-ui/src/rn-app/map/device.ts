@@ -10,6 +10,7 @@ import type { Drawn } from './drawn'
 import { blindsTile, levelOf, sliderTile } from './level'
 import { mediaTile, transportOf } from './media'
 import { baseTile } from './plain'
+import { isQuick, quickTile } from './quick'
 import { remoteTile } from './remote'
 import { sensorTile } from './sensor'
 
@@ -19,6 +20,8 @@ const REMOTE_CELLS = 4
 export interface Beside {
   readonly trend: DayTrend | null
   readonly playing?: NowPlayingView | null
+  /** The keys the remote of the player has, where the widget is in the remote style. */
+  readonly roles?: ReadonlySet<string> | null
 }
 
 /** Four by four of a player whose remote may be used: the keys are on the page. */
@@ -34,6 +37,10 @@ export function deviceTile(context: MapContext, tile: DeviceTile, beside: Beside
   const { w, h } = context.size
   if (tile.kind === 'alarm') return alarmTile(context, tile)
   if (tile.kind === 'camera') return cameraTile(context, tile)
+  // Four by four stays the whole remote on the page.
+  if (isQuick(context, tile) && !hasRemoteRoom(context, tile)) {
+    return quickTile(context, tile, beside.roles ?? null)
+  }
   // Before the lock: a garage door in this style shows its buttons, and each of them asks.
   const controls = controlTile(context, tile, playing)
   if (controls) return controls

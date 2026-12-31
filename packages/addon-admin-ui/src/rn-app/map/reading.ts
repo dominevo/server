@@ -50,7 +50,7 @@ export function withReading(
   tileOf: (deviceId: number) => TileRead,
 ): Drawn {
   if (size.w !== 1 || size.h !== 1) return drawn
-  if (drawn.kind !== 'base' && drawn.kind !== 'lock') return drawn
+  if (drawn.kind !== 'base' && drawn.kind !== 'lock' && drawn.kind !== 'quick') return drawn
   if (tile.state === 'offline' || tile.state === 'unknown') return drawn
   const second = secondDeviceOf(widget)
   const found = second === undefined ? ownReading(tile) : secondReading(tile, tileOf(second), stale)

@@ -24,7 +24,12 @@ const element =
   (tag: string) =>
   (props: Props): ReactElement => {
     const { children, testID, onPress, onLongPress, style } = props
-    const handlers = Object.fromEntries(POINTER.map((name) => [name, Reflect.get(props, name)]))
+    const handlers = Object.fromEntries(
+      POINTER.flatMap((name) => {
+        const handler: unknown = Reflect.get(props, name)
+        return handler === undefined ? [] : [[name, handler]]
+      }),
+    )
     const box = flatten(style)
     // There is no layout here: a box says the height a spec gave its test id.
     const height = testID === undefined ? undefined : host.heights.get(testID)
@@ -57,6 +62,10 @@ const element =
         disabled: props.disabled,
         onClick: onPress,
         onContextMenu: onLongPress,
+        // A finger down and up, and a finger that slid off the key.
+        onPointerDown: Reflect.get(props, 'onPressIn'),
+        onPointerUp: Reflect.get(props, 'onPressOut'),
+        onPointerLeave: Reflect.get(props, 'onPressOut'),
         ...handlers,
       },
       children,

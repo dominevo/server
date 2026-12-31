@@ -1,5 +1,5 @@
 /** A device as one tile: stacked where it is one cell, in a row where it is wider. */
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { IconCircle } from './IconCircle'
 import { useTileLook, warnLook } from './look'
@@ -33,6 +33,10 @@ export interface BaseTileData extends TileData {
 
 interface BaseTileProps extends TileActions {
   readonly data: BaseTileData
+  /** The press only opens: it commands nothing, so it stays where nothing may be commanded. */
+  readonly opens?: boolean
+  /** Keys of its own at the end of a row. */
+  readonly trailing?: ReactNode
 }
 
 export function BaseTile({
@@ -42,17 +46,27 @@ export function BaseTile({
   openLabel,
   onAsk,
   onRetry,
+  opens,
+  trailing,
 }: BaseTileProps): ReactElement {
   const { colors, mode, spacing, typography } = useTileLook()
   const stacked = data.size.w === 1
   const { fontScale } = useWindowDimensions()
   const solid = data.solid === true && data.status === 'ok'
   const tone = toneOf(data, data.tone)
-  const press = commandOf(data, onAsk, { kind: 'press' }, onPress)
+  const press = opens === true ? onPress : commandOf(data, onAsk, { kind: 'press' }, onPress)
+  // Keys beside the row take their room from its own padding.
+  const tight = trailing === undefined ? spacing.lg : spacing.md
   const warn = warnLook({ colors, mode })
   const ink = solid ? warn.ink : colors.foreground
   const quiet = solid ? warn.quiet : colors.foregroundMuted
   const marked = data.alarmed ? 'alarmed-words' : undefined
+  const nameStyle = {
+    color: data.alarmed ? colors.danger : ink,
+    fontSize: stacked ? typography.size.sm : typography.size.lg,
+    fontWeight: typography.weight.bold,
+    ...(stacked && { lineHeight: NAME_LINE, textAlign: 'center' as const }),
+  }
   const name = (
     <Text
       testID={marked}
@@ -69,12 +83,7 @@ export function BaseTile({
               })
       }
       maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
-      style={{
-        color: data.alarmed ? colors.danger : ink,
-        fontSize: stacked ? typography.size.sm : typography.size.lg,
-        fontWeight: typography.weight.bold,
-        ...(stacked && { lineHeight: NAME_LINE, textAlign: 'center' }),
-      }}
+      style={nameStyle}
     >
       {data.name}
     </Text>
@@ -130,8 +139,8 @@ export function BaseTile({
             flexDirection: stacked ? 'column' : 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: stacked ? spacing.xs : spacing.lg,
-            paddingHorizontal: stacked ? spacing.sm : spacing.lg,
+            gap: stacked ? spacing.xs : tight,
+            paddingHorizontal: stacked ? spacing.sm : tight,
           }}
         >
           <IconCircle
@@ -153,10 +162,11 @@ export function BaseTile({
           )}
         </Pressable>
         {stacked || !hasTrail(data) ? null : (
-          <View style={{ paddingRight: spacing.lg }}>
+          <View style={{ paddingRight: tight }}>
             <Trailing state={data} retryLabel={data.retryLabel} onRetry={onRetry} onAsk={onAsk} />
           </View>
         )}
+        {trailing}
       </View>
       {stacked ? <CornerMark state={data} /> : null}
     </TileBox>

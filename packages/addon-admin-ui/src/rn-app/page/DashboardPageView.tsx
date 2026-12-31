@@ -97,7 +97,7 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   const behind = useReadBefore(since)
   const stale = old || behind || tiles.stale || rooms.stale
   const current = useMemo(() => ({ ...tiles, stale }), [tiles, stale])
-  const { outcomes, question, ask, show, leave, dismiss } = commander
+  const { outcomes, question, ask, keyed, show, leave, dismiss } = commander
   useEffect(
     () => show({ pageId: page.id, tiles: current }),
     [show, page.id, current, outcomes, question],
@@ -163,10 +163,11 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
           onPage={goTo}
           onShades={listShades}
           onReload={tiles.reload}
+          onKey={keyed}
         />
       )
     },
-    [byId, rooms, tiles, stale, outcomes, ask, openSheet, pageTitles, goTo, listShades],
+    [byId, rooms, tiles, stale, outcomes, ask, keyed, openSheet, pageTitles, goTo, listShades],
   )
 
   const quiet = { color: colors.foregroundMuted, fontSize: typography.size.md }

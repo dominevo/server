@@ -38,6 +38,8 @@ export interface Commander {
   /** Reads the device; it sends nothing. */
   readonly check: (deviceId: number) => void
   readonly forget: (deviceId: number) => void
+  /** What became of a key of a remote, which the tile sends itself: said like any command. */
+  readonly keyed: (deviceId: number, key: KeyPressed, sent: Sent) => void
   /** The page on screen and its tiles, each time they or what is waited for change. */
   readonly show: (page: ShownPage) => void
   readonly leave: (pageId: string) => void
@@ -56,6 +58,19 @@ const onceOf = (ask: TileAsk): Pick<Outcome, 'noRetry'> =>
 
 const notSent = (deviceId: number, reason: string): void =>
   logger.info('dashboards', 'command not sent', { tags: { deviceId }, reason })
+
+/** The key of a remote that was pressed, and whose it is. */
+export interface KeyPressed {
+  readonly name: string
+  readonly icon: string
+  readonly label: string
+  readonly role: string
+}
+
+const KEY_CONTROL = 'remote.'
+
+const isKey = ({ command }: TileAsk): boolean =>
+  command.via === 'control' && command.control.startsWith(KEY_CONTROL)
 
 export function useCommander(): Commander {
   const client = useCapClient()
@@ -103,6 +118,34 @@ export function useCommander(): Commander {
         answered: null,
         ...onceOf(ask),
       })
+    },
+    [mark],
+  )
+
+  const keyed = useCallback(
+    (deviceId: number, key: KeyPressed, sent: Sent) => {
+      // A command of the tile on its way says its own.
+      if (flying.current.has(deviceId)) return
+      if (sent.kind === 'ran') {
+        const before = known.current.get(deviceId)
+        if (before && isKey(before.ask)) mark(deviceId, null)
+        return
+      }
+      const { name, icon, label, role } = key
+      const ask: TileAsk = {
+        command: { via: 'control', control: `${KEY_CONTROL}${role}` },
+        label,
+        confirm: null,
+      }
+      const unsure = sent.kind === 'unknown'
+      const reason = unsure
+        ? (sent.reason ?? 'outcomeUnknown')
+        : sent.kind === 'refused'
+          ? sent.reason
+          : 'notConnected'
+      const status = unsure ? 'unsure' : 'failed'
+      const said = { status, name, icon, ask, reason, before: '', answered: null }
+      mark(deviceId, { ...said, noRetry: true })
     },
     [mark],
   )
@@ -357,6 +400,7 @@ export function useCommander(): Commander {
     retry,
     check,
     forget,
+    keyed,
     show,
     leave,
   }

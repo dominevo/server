@@ -65,7 +65,7 @@ export function handlersFor(drawn: Drawn, reach: Reach): TileHandlers {
   }
   // A tile whose press does nothing else opens at a press.
   const idle = !commands.onPress && !commands.onAsk
-  const pressOpens = idle && (drawn.kind === 'base' || drawn.kind === 'value')
+  const pressOpens = idle && ['base', 'value', 'quick'].includes(drawn.kind)
   return { ...commands, onLongPress, openLabel, ...(pressOpens && { onPress: onLongPress }) }
 }
 
