@@ -782,14 +782,17 @@ AAC, the same on both transports; `welcome.features` has the word `sound`.
 - **`audio {on, reason}`** when it starts and stops. `not-asked` is the answer to `setAudio off`; every other
   reason is for the person: `no-track`, `unsupported-codec`, `failed`.
 - **`audio-config`** comes before the first frame, after every `setAudio on`, after every `run`, and when it changes.
-- **Time.** On the clock of the pictures, `run.atMs + time`. Counted samples drive it from the first packet, and one step
+- **Time.** On the clock of the pictures, `run.atMs + time`. A run that waited for a later keyframe of its source (a step of
+  "Automatic") is set by the pictures it holds and not by that keyframe's place on the source's clock, which would put the
+  clock a whole GOP ahead and cost that much sound once the clock came back. Counted samples drive it from the first packet, and one step
   sets it right when it is off by more than 100 ms. The delay of our encoder is taken off. Within a run the time
   only grows: what a clock was ahead by is left out. A frame after a hole has `discontinuity`.
 - **A slow line** drops pictures and not sound. Sound that waits over 1 s or 64 KB, or that has 1.5 s on its way
   without a confirmation, is thrown away.
 - **Automatic quality** changes the pictures only: the sound stays on the stream it began with.
-- Log: `media stream sound started`, `… stopped`, `… cannot be given` with the reason, and `sound: { sent, shed }` on
-  `media stream ended`.
+- Log: `media stream sound started`, `… stopped`, `… cannot be given` with the reason, and `sound: { sent, shed, shedBy }` on
+  `media stream ended`. `shed` is the total of `shedBy`: `not-confirmed` (1.5 s on its way), `waited-too-long` and `given-up`
+  (the 1 s or 64 KB of waiting), `stepped-back` (the clock was ahead), `no-place` (its run has no time for it).
 
 **A stream without pictures** (`media-session/sound-stream.ts`, `media-socket/opening-sound.ts`,
 [D1335](../decisions/adr-1335-a-stream-without-pictures-is-paced-by-what-the-carrier-confirmed.md)). `welcome.features`
@@ -901,7 +904,8 @@ says which steps a camera has and opens them. It starts on the lowest quality.
   quality the link proved at once. What was measured in the last 10 s holds for a seek or the end of a drag, less what the other
   streams need by then; after that the link is measured again. A stream needs the most of what it shows and of the quality it
   stands at or goes to, so streams that open together do not all count on the same room. Once the link fell behind, only the waits of the
-  ladder lead up again, however often the page seeks. A quality that was not recorded there, cannot be read or cannot be played
+  ladder lead up again, however often the page seeks. A measurement that ends while the pointer is moving changes nothing:
+  under a finger the quality stays the smallest one. A quality that was not recorded there, cannot be read or cannot be played
   is passed over. A change of quality of the player itself waits while a `resume`, a `setRate` or a step is not answered yet, and none
   follows the end of the footage. The page is told as with live pictures: `auto { step, why }` on `opened` and `profile`, `codec-unasked` included.
   There is no 360-line step, and a filed clip has one quality.

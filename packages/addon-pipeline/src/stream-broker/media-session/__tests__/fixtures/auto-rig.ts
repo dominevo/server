@@ -4,6 +4,7 @@ import type { FakeClock } from './fake-clock.js'
 import { CAMERA_KBPS, type Served, shapeOf, TIERS } from './quality-camera.js'
 import { type CarrierName, OPENED, openLive, SessionRig } from './session-rig.js'
 import { type CameraShape, SyntheticCamera } from './synthetic-camera.js'
+import type { SyntheticSound } from './synthetic-sound.js'
 
 export const DEVICE = 104
 const servedOf = (step: QualityStep) =>
@@ -111,6 +112,8 @@ export function autoRig(
   carrier: CarrierName,
   path: PathShape,
   prepare: (steps: FakeSteps) => void = () => {},
+  /** The sound of the first camera: it is asked for with the stream. */
+  sound?: (clock: FakeClock) => SyntheticSound,
 ): AutoRun {
   const all = new Map<number, FakeSteps>()
   const times = new Map<number, Served[]>()
@@ -121,7 +124,9 @@ export function autoRig(
         if (steps === undefined) throw new Error(`stream ${stream} has no steps`)
         const { pictures } = steps.picturesOf('low')
         const opened = { ...OPENED, profiles: [...steps.tiers] }
-        return Promise.resolve({ ok: true, opened, ...pictures, auto: steps })
+        const heard = rig.sounds.get(DEVICE + stream - 1)
+        const withSound = heard === undefined ? {} : { sound: heard }
+        return Promise.resolve({ ok: true, opened, ...pictures, ...withSound, auto: steps })
       },
     },
   })
@@ -139,9 +144,12 @@ export function autoRig(
     if (stream === 1) prepare(steps)
     all.set(stream, steps)
     times.set(stream, [{ at: rig.clock.now(), step: 'low' }])
-    rig.page.say({ ...openLive(stream, DEVICE + stream - 1), profile: 'auto' })
+    const camera = DEVICE + stream - 1
+    const audio = rig.sounds.has(camera)
+    rig.page.say({ ...openLive(stream, camera), profile: 'auto', audio })
     return steps
   }
+  if (sound !== undefined) rig.sounds.set(DEVICE, sound(rig.clock))
   const steps = openAnother(1)
   return { rig, steps, served: (stream = 1) => times.get(stream) ?? [], openAnother }
 }

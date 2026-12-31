@@ -335,7 +335,11 @@ export class LiveStream implements MediaStream {
     this.run = this.line.nextRun()
     this.standStill.forgetHole()
     this.delivery.begin(clock.now())
-    const newestMs = held.reduce((newest, unit) => Math.max(newest, unit.mediaMs), 0)
+    // From the first one held, which is the one placed at `ptsBase`: a start that was waited for
+    // begins at a later keyframe, whose time on the clock of its source is not 0.
+    const firstMs = held[0]?.mediaMs ?? 0
+    const newestMs =
+      held.reduce((newest, unit) => Math.max(newest, unit.mediaMs), firstMs) - firstMs
     const atMs = Math.max(0, Math.round(clock.wallNow() - newestMs))
     const ptsBase = this.line.timeline.beginRun()
     this.pictures.begin(ptsBase + newestMs, clock.now())

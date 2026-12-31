@@ -60,6 +60,12 @@ interface Last extends SoundPlace {
 const SAME_MS = 1
 
 /**
+ * Why a frame was thrown away: too much of the sound is not confirmed, it has no place in a run, its
+ * time would step back, it waited too long for the connection, or its stream gave it up.
+ */
+export type Shed = 'not-confirmed' | 'no-place' | 'stepped-back' | 'waited-too-long' | 'given-up'
+
+/**
  * The sound of ONE stream, whatever it shows (planning#1368): whether the page wants it, what the page
  * was told, the config it has, and the time, which only grows. Live pictures and a recording hand their
  * frames to the same line, one after the other, so that what was asked for on one holds on the other.
@@ -75,7 +81,7 @@ export class SoundLine {
   /** Sent since the start of the run was over, and not known to have arrived. */
   private onItsWay: readonly { readonly position: number; readonly durationMs: number }[] = []
   private sent = 0
-  private shed = 0
+  private readonly shed = new LeftOutCount()
   private unusable = 0
   /** What did not even come to the line. */
   readonly leftOut = new LeftOutCount()
@@ -125,28 +131,32 @@ export class SoundLine {
   /** @returns `false`: it is left out, and `left` is not called. */
   send(frame: LineFrame, { place, isLive, left }: SoundLeaving): boolean {
     if (isLive && this.isStuck) {
-      this.shed += 1
+      this.shed.add('not-confirmed')
       return false
     }
-    let isSent = false
+    let lost: Shed | null = 'no-place'
     const gone = this.context.lane.sound({
       bytes: frame.data.byteLength,
       durationMs: frame.durationMs,
       encode: (next) => {
-        const messages = this.encode(frame, place(), next)
-        isSent = messages.length > 0
-        return messages
+        const made = this.encode(frame, place(), next)
+        if (typeof made === 'string') {
+          lost = made
+          return []
+        }
+        lost = null
+        return made
       },
       sent: (position) => {
-        if (isSent) this.sent += 1
-        else this.shed += 1
-        if (isLive && isSent) {
+        if (lost === null) this.sent += 1
+        else this.shed.add(lost)
+        if (isLive && lost === null) {
           this.onItsWay = [...this.onItsWay, { position, durationMs: frame.durationMs }]
         }
         left()
       },
     })
-    this.shed += gone.length
+    this.shed.add('waited-too-long', gone.length)
     return true
   }
 
@@ -159,13 +169,15 @@ export class SoundLine {
   facts(): Readonly<Record<string, unknown>> {
     if (!this.everWanted) return {}
     const silence = this.said?.on === false ? this.said.reason : null
-    const { sent, shed, unusable, leftOut } = this
-    return { sound: { sent, shed, unusable, silence, leftOut: leftOut.facts } }
+    const { sent, unusable, leftOut } = this
+    const shedBy = this.shed.facts
+    const shed = Object.values(shedBy).reduce((sum, frames) => sum + frames, 0)
+    return { sound: { sent, shed, shedBy, unusable, silence, leftOut: leftOut.facts } }
   }
 
   /** Frames that were given up before they came to the line. */
   gaveUp(frames: number): void {
-    this.shed += frames
+    this.shed.add('given-up', frames)
   }
 
   /** So much is on its way, and not known to have arrived, that a live frame is not added to it. */
@@ -184,8 +196,8 @@ export class SoundLine {
     frame: LineFrame,
     place: SoundPlace | null,
     next: NextNumber,
-  ): readonly Uint8Array[] {
-    if (place === null) return []
+  ): readonly Uint8Array[] | 'no-place' | 'stepped-back' {
+    if (place === null) return 'no-place'
     const { last } = this
     const { stream } = this.context
     const { run } = place
@@ -193,7 +205,7 @@ export class SoundLine {
     const isSameRun = last?.run === run
     if (last !== null) {
       const from = isSameRun ? last.timeMs + last.durationMs - SAME_MS : last.timeMs + SAME_MS
-      if (timeMs < from) return []
+      if (timeMs < from) return 'stepped-back'
     }
     const goesOn =
       last === null ||

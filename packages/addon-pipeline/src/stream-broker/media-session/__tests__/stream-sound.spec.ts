@@ -230,7 +230,10 @@ describe.each(BOTH)('sound over a %s', (carrier) => {
     expect(holes).toHaveLength(1)
     rig.session.close('normal')
     const [ended] = rig.lines('media stream ended')
-    expect(ended?.meta['sound']).toMatchObject({ shed: (holes[0] ?? 0) - 1, silence: null })
+    const shed = (holes[0] ?? 0) - 1
+    // The total, and the one reason it has here.
+    expect(ended?.meta['sound']).toMatchObject({ shed, silence: null })
+    expect(ended?.meta['sound']).toHaveProperty('shedBy', { 'not-confirmed': shed })
   })
 
   it('is given up with its stream, also when that never showed anything', async () => {
