@@ -64,6 +64,17 @@ export const pressesOf = (tile: DeviceTile): readonly PressPart[] =>
 export const isStop = (part: PressPart): boolean =>
   part.type === 'action' && part.command.via === 'run' && part.command.action === 'stop'
 
+/**
+ * What a cover shows of its buttons in a column beside its bar: two cells high there is room for two,
+ * the directions, and while it moves what ends that.
+ */
+export function coverPresses(tile: DeviceTile, cellsHigh: number): readonly PressPart[] {
+  const presses = pressesOf(tile)
+  if (cellsHigh > 2) return presses
+  const stop = presses.filter(isStop)
+  return tile.state === 'moving' && stop.length > 0 ? stop : presses.filter((part) => !isStop(part))
+}
+
 export type ChoicePart = Extract<TileRowPart, { readonly type: 'choice' }>
 
 export const choiceOf = (tile: DeviceTile): ChoicePart | undefined =>

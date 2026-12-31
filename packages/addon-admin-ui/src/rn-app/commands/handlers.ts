@@ -113,6 +113,18 @@ function commandsFor(drawn: Drawn, { deviceId, tileOf, ask, step, open }: Reach)
       const level = levelAsk(tile)
       return { onPress, ...(level && { onSet: (value) => ask(deviceId, level(value)) }) }
     }
+    case 'control': {
+      const level = levelAsk(tile)
+      const { buttons } = drawn.data
+      return {
+        onPress,
+        onButton: (id) => {
+          const pressed = buttons.find((one) => one.id === id)
+          if (pressed) ask(deviceId, pressed.ask)
+        },
+        ...(level && { onSet: (value) => ask(deviceId, level(value)) }),
+      }
+    }
     case 'climate':
       return { onStep: step }
     case 'media':

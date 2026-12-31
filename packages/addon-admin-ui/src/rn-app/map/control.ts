@@ -1,0 +1,112 @@
+/** A blind, a light and a fan in the control style: what the hub offers on them, on the tile itself. */
+import type { DeviceTile } from '@dominevo/types'
+import {
+  coverPresses,
+  isPress,
+  type PressPart,
+  pressesOf,
+  secondaryOf,
+  stepperOf,
+} from '../../dashboards/model/large-form'
+import { drawnStyleOf } from '../../dashboards/model/style-sizes'
+import { withUnit } from '../../dashboards/model/tenths'
+import { unitsOf } from '../../dashboards/model/tile-controls'
+import { levelAsk, mainAsk, onlyLooked, pressAsks } from '../commands/offered'
+import type { ControlBar } from '../tiles/ControlTile'
+import { drawingSize, type MapContext } from './context'
+import type { Drawn } from './drawn'
+import { openShare } from './level'
+import { iconOf, lineOf, nameOf, statusOf, tileState, toneOfTile } from './state'
+
+type Kind = 'cover' | 'light' | 'fan'
+
+/** As many buttons as a row of a phone takes beside each other. */
+const IN_ROW = 3
+
+/** A light or a fan is turned on and off: the other switches of its row are in its sheet. */
+const powerOf = (tile: DeviceTile): readonly PressPart[] =>
+  unitsOf(tile)
+    .find(({ parts }) => parts.some(isPress))
+    ?.parts.filter(isPress)
+    .slice(0, 1) ?? []
+
+function pressesFor(tile: DeviceTile, kind: Kind, w: number, h: number): readonly PressPart[] {
+  if (kind !== 'cover') return powerOf(tile)
+  if (h === 1) return pressesOf(tile).slice(0, IN_ROW)
+  return w > 2 ? pressesOf(tile) : coverPresses(tile, h)
+}
+
+function barOf(
+  context: MapContext,
+  tile: DeviceTile,
+  kind: Kind,
+  upright: boolean,
+): ControlBar | null {
+  if (kind === 'cover') {
+    const share = secondaryOf(tile, 'position') ? openShare(tile) : undefined
+    if (share === undefined) return null
+    return {
+      value: share === null ? null : Math.round(share * 100),
+      // Upright it hangs from the top, like what it stands for.
+      from: upright ? 'top' : 'left',
+      tone: 'neutral',
+      fixed: levelAsk(tile) === null,
+    }
+  }
+  const type = kind === 'light' ? 'level' : 'speed'
+  const stepper = stepperOf(tile, type)
+  if (!stepper) return null
+  const value = secondaryOf(tile, type)?.value ?? stepper.value
+  return {
+    value: tile.state === 'off' ? 0 : value,
+    from: upright ? 'bottom' : 'left',
+    tone: tile.lit === true ? toneOfTile(context, tile) : 'neutral',
+    fixed: false,
+  }
+}
+
+const kindOf = ({ kind }: DeviceTile): Kind | null =>
+  kind === 'cover' || kind === 'light' || kind === 'fan' ? kind : null
+
+/** `null` = drawn as without the style: another device, one nobody may command, or nobody knows. */
+export function controlTile(context: MapContext, tile: DeviceTile): Drawn | null {
+  const kind = kindOf(tile)
+  if (kind === null || drawnStyleOf(context.widget) !== 'control') return null
+  if (statusOf(tile) !== 'ok' || onlyLooked(tile)) return null
+  const { w } = context.size
+  // A blind has no single thing one cell could do.
+  if (w === 1 && (kind === 'cover' || mainAsk(tile) === null)) return null
+  const size = drawingSize(context.size, w === 1 ? 1 : 3)
+  // Up and down are directions: neither is the state.
+  const asked = kind === 'cover' ? { ...tile, lit: false } : tile
+  const presses = pressAsks(asked, pressesFor(tile, kind, w, size.h))
+  if (w > 1 && presses.length === 0) return null
+  // One row of a cover has a bar only beside its three buttons, four cells wide.
+  const bar =
+    w === 1 || (kind === 'cover' && size.h === 1 && w < 4)
+      ? null
+      : barOf(context, tile, kind, size.h > 1 && w < 4)
+  const percent =
+    kind === 'fan' || tile.state === 'off' ? null : (bar?.value ?? shareOf(tile, kind))
+  return {
+    kind: 'control',
+    data: {
+      ...tileState(context, tile),
+      size,
+      name: nameOf(context, tile),
+      line: lineOf(context, tile),
+      value: percent === null ? lineOf(context, tile) : withUnit(percent, '%', context.language),
+      icon: iconOf(context, tile),
+      tone: toneOfTile(context, tile),
+      buttons: presses,
+      bar,
+    },
+  }
+}
+
+/** How far a blind is open, also where no bar is drawn for it. */
+function shareOf(tile: DeviceTile, kind: Kind): number | null {
+  if (kind !== 'cover') return null
+  const share = openShare(tile)
+  return share === null ? null : Math.round(share * 100)
+}

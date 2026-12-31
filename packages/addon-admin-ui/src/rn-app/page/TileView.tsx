@@ -7,6 +7,7 @@ import { BaseTile } from '../tiles/BaseTile'
 import { BlindsTile } from '../tiles/BlindsTile'
 import { CameraTile } from '../tiles/CameraTile'
 import { ClimateTile } from '../tiles/ClimateTile'
+import { ControlTile } from '../tiles/ControlTile'
 import { LightsTile } from '../tiles/LightsTile'
 import { LockTile } from '../tiles/LockTile'
 import { MediaTile } from '../tiles/MediaTile'
@@ -37,6 +38,16 @@ export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
       return <ClimateTile data={drawn.data} {...hold} onStep={onStep} />
     case 'blinds':
       return <BlindsTile data={drawn.data} {...hold} onPress={onPress} />
+    case 'control':
+      return (
+        <ControlTile
+          data={drawn.data}
+          {...hold}
+          onPress={onPress}
+          onSet={onSet}
+          onButton={onButton}
+        />
+      )
     case 'lights':
       return <LightsTile data={drawn.data} onToggle={onToggle} onOpen={onOpen} />
     case 'room':

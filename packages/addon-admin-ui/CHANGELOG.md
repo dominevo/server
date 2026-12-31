@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards on the phone: a page says on top, in a sentence, what is closed or open, the alarm, how many lights are on and, on a page of one place, how warm and damp it is
 - Dashboards on the phone: the latest events of some cameras are drawn as pictures with their time, a tap on one opens that camera, and a door or window left open takes the warning colour of an unlocked lock; the date and time, a note, the agenda and the weather (in your own temperature scale) are drawn there too
 - Phone dashboards: room cards and the top sentence write numbers in the viewer's language, the lights count is readable in the light theme, and a lock's history counts openings
+- On the phone, a blind, a light and a fan set to the control style show their buttons and their bar on the tile.
 
 ## [0.1.225] - 2026-12-31
 
