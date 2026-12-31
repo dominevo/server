@@ -127,6 +127,7 @@ interface SupervisorOverrides {
   readonly composer?: ComposerPort | null
   readonly integrationId?: string | null
   readonly storeLoaded?: boolean
+  readonly afterPass?: () => void
 }
 
 function makeSupervisor(overrides: SupervisorOverrides = {}): BlockSupervisor {
@@ -148,6 +149,7 @@ function makeSupervisor(overrides: SupervisorOverrides = {}): BlockSupervisor {
       overrides.integrationId === undefined ? 'int_blocks' : overrides.integrationId,
     storeLoaded: () => overrides.storeLoaded ?? true,
     loadStore: async () => {},
+    ...(overrides.afterPass === undefined ? {} : { afterPass: overrides.afterPass }),
     ...(stamp !== undefined ? { compilerStamp: stamp } : {}),
     compile: async (source) => {
       compiles.push(source.code)
@@ -909,9 +911,6 @@ describe('launch — a build on disk that is still good', () => {
 
 describe('planning#1763: compositions do not wait for the launch queue', () => {
   const code = () => makeBlock({ id: 'b1' })
-  const tick = async (): Promise<void> => {
-    await new Promise<void>((resolve) => setTimeout(resolve, 50))
-  }
 
   it('the composer receives its apply while a launch never ends', async () => {
     const composer = new FakeComposer()
@@ -945,35 +944,207 @@ describe('planning#1763: compositions do not wait for the launch queue', () => {
     expect(stoppedAtApply).toEqual([blockAddonId('c1')])
   })
 
-  it('a failing composition half is logged only after the launches ended', async () => {
-    let release = (): void => undefined
-    const spawn = host.spawn.bind(host)
-    host.spawn = async (input) => {
-      await new Promise<void>((resolve) => {
-        release = resolve
-      })
-      await spawn(input)
-    }
+  it('a failing composition half is logged and stops no launch', async () => {
     const setStatus = store.setStatus.bind(store)
     store.setStatus = async (blockId, status, error) => {
       if (blockId === 'c1') throw new Error('status write refused')
       await setStatus(blockId, status, error)
     }
     store.setBlocks([code(), composition()])
+    logLines.length = 0
+    await makeSupervisor({ composer: null }).converge()
+
+    expect(host.spawned).toHaveLength(1)
+    expect(logLines).toContainEqual(
+      expect.objectContaining({ message: 'core-blocks converge failed' }),
+    )
+  })
+})
+
+describe('planning#1763: compositions have their own chain', () => {
+  const HANG = new Promise<never>(() => undefined)
+  const hangSpawn = (): void => {
+    host.spawn = () => HANG
+  }
+  const tick = async (): Promise<void> => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 30))
+  }
+  /** A spawn that waits for `release`. */
+  const heldSpawn = (): { release: () => void } => {
+    const gate = { release: (): void => undefined }
+    const spawn = host.spawn.bind(host)
+    host.spawn = async (input) => {
+      await new Promise<void>((resolve) => {
+        gate.release = resolve
+      })
+      await spawn(input)
+    }
+    return gate
+  }
+
+  it('the boot: interval ticks alone bring the compositions up while the queue still runs', async () => {
+    const composer = new FakeComposer()
+    let applies = 0
+    composer.apply = async (input) => {
+      composer.applied.push(input)
+      applies += 1
+      if (applies === 1) throw new Error('not reachable yet')
+      const status = applies === 2 ? 'starting' : 'running'
+      return {
+        blocks: input.blocks.map((b) => ({ blockId: b.id, status })),
+        acted: applies > 2,
+      }
+    }
+    hangSpawn()
+    store.setBlocks([makeBlock(), composition()])
+    const supervisor = makeSupervisor({ composer })
+    supervisor.start(10)
+    try {
+      await vi.waitFor(() => expect(store.get('c1')?.status).toBe('running'))
+    } finally {
+      supervisor.stop()
+    }
+  })
+
+  it('a composition save and a composition restart do not wait for the launch queue', async () => {
+    const composer = new FakeComposer()
+    hangSpawn()
+    store.setBlocks([makeBlock(), composition()])
+    const supervisor = makeSupervisor({ composer })
+    void supervisor.converge()
+    await vi.waitFor(() => expect(composer.applied).toHaveLength(1))
+
+    await expect(supervisor.convergeForClaims()).resolves.toEqual([])
+    await supervisor.restart('c1')
+    expect(composer.applied.at(-1)?.restartBlockIds).toEqual(['c1'])
+  })
+
+  it('a converge still waits for the launch it asked for', async () => {
+    const composer = new FakeComposer()
+    const gate = heldSpawn()
+    store.setBlocks([makeBlock(), composition()])
     let done = false
-    const pass = makeSupervisor({ composer: null })
+    const pass = makeSupervisor({ composer })
       .converge()
       .then(() => {
         done = true
       })
     await tick()
     expect(done).toBe(false)
-    release()
+    gate.release()
     await pass
-
     expect(host.spawned).toHaveLength(1)
-    expect(logLines).toContainEqual(
-      expect.objectContaining({ message: 'core-blocks converge failed' }),
-    )
+  })
+
+  it('requests made during an apply leave exactly one more', async () => {
+    const composer = new FakeComposer()
+    const releases: Array<() => void> = []
+    let open = 0
+    let most = 0
+    composer.apply = async (input) => {
+      composer.applied.push(input)
+      open += 1
+      most = Math.max(most, open)
+      await new Promise<void>((resolve) => releases.push(resolve))
+      open -= 1
+      return { blocks: [], acted: true }
+    }
+    hangSpawn()
+    store.setBlocks([makeBlock(), composition()])
+    const supervisor = makeSupervisor({ composer })
+    void supervisor.converge()
+    await vi.waitFor(() => expect(composer.applied).toHaveLength(1))
+    for (let i = 0; i < 4; i += 1) void supervisor.converge()
+    await tick()
+    expect(composer.applied).toHaveLength(1)
+    releases[0]?.()
+    await vi.waitFor(() => expect(composer.applied).toHaveLength(2))
+    releases[1]?.()
+    await tick()
+    expect(composer.applied).toHaveLength(2)
+    expect(most).toBe(1)
+  })
+
+  it('an apply that never ends does not delay the next launch pass', async () => {
+    const composer = new FakeComposer()
+    composer.apply = () => HANG
+    store.setBlocks([composition()])
+    const supervisor = makeSupervisor({ composer })
+    void supervisor.converge()
+    await tick()
+    store.setBlocks([composition(), makeBlock()])
+    void supervisor.converge()
+
+    await vi.waitFor(() => expect(host.spawned).toHaveLength(1))
+  })
+
+  it('a block still launching is held, never absent, and sent once its runner is gone', async () => {
+    const composer = new FakeComposer()
+    const gate = heldSpawn()
+    store.setBlocks([makeBlock({ id: 'c1' })])
+    const supervisor = makeSupervisor({ composer })
+    const first = supervisor.converge()
+    await tick()
+    store.setBlocks([composition()])
+    await supervisor.convergeForClaims()
+
+    expect(composer.applied.at(-1)?.blocks).toEqual([])
+    expect(composer.applied.at(-1)?.unreadableBlocks.map((b) => b.id)).toEqual(['c1'])
+    expect(store.get('c1')?.status).toBe('starting')
+
+    gate.release()
+    await first
+    await supervisor.converge()
+    expect(composer.applied.at(-1)?.blocks.map((b) => b.id)).toEqual(['c1'])
+    expect(composer.applied.at(-1)?.unreadableBlocks).toEqual([])
+  })
+
+  it('a runner still up holds its composition during a queue', async () => {
+    const composer = new FakeComposer()
+    hangSpawn()
+    store.setBlocks([makeBlock()])
+    const supervisor = makeSupervisor({ composer })
+    void supervisor.converge()
+    await tick()
+    host.runners = [{ name: blockAddonId('c1'), state: 'running' }]
+    store.setBlocks([makeBlock(), composition()])
+    await supervisor.convergeForClaims()
+
+    expect(composer.applied.at(-1)?.unreadableBlocks.map((b) => b.id)).toEqual(['c1'])
+  })
+
+  it('the retry of waiting links runs after a composition pass, queue or no queue', async () => {
+    const composer = new FakeComposer()
+    const afterPass = vi.fn()
+    hangSpawn()
+    store.setBlocks([makeBlock(), composition()])
+    void makeSupervisor({ composer, afterPass }).converge()
+
+    await vi.waitFor(() => expect(afterPass).toHaveBeenCalledTimes(1))
+  })
+
+  it('after stop neither chain applies, launches or writes', async () => {
+    const composer = new FakeComposer()
+    let answer = (): void => undefined
+    composer.apply = async (input) => {
+      composer.applied.push(input)
+      await new Promise<void>((resolve) => {
+        answer = resolve
+      })
+      return { blocks: [{ blockId: 'c1', status: 'running' }], acted: true }
+    }
+    store.setBlocks([composition()])
+    const supervisor = makeSupervisor({ composer })
+    const first = supervisor.converge()
+    await vi.waitFor(() => expect(composer.applied).toHaveLength(1))
+    supervisor.stop()
+    answer()
+    await first
+    store.setBlocks([composition(), makeBlock()])
+    await supervisor.converge()
+
+    expect(composer.applied).toHaveLength(1)
+    expect(host.spawned).toEqual([])
+    expect(store.statusWrites).toEqual([])
   })
 })

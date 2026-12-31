@@ -22,12 +22,8 @@
 
 import * as path from 'node:path'
 import {
-  COMPOSER_RUNNER_ID,
-  type ComposerApplyInput,
-  type ComposerApplyResult,
   type ComposerUnreadableBlock,
   type CoreBlock,
-  coreBlockComposition,
   coreBlockSourceKind,
   errMsg,
   type IScopedLogger,
@@ -35,7 +31,6 @@ import {
   type UnreleasedClaim,
 } from '@dominevo/types'
 import { isUntouchedLink } from './automation-template-instances.js'
-import { awaitBoth } from './await-both.js'
 import {
   type BuildStamp,
   blockSourceHash,
@@ -55,6 +50,10 @@ import {
   materializeBlock,
   removeBlockPackage,
 } from './block-package.js'
+import { type ComposerPort, CompositionConverger } from './composition-converger.js'
+import { reportBlockStatus } from './report-block-status.js'
+
+export type { ComposerPort } from './composition-converger.js'
 
 /** The runner lifecycle states `$process.list` reports. `stopping`/`stopped`
  *  are transient states of a runner on its way out and are treated as absent. */
@@ -97,16 +96,6 @@ export interface BlockCompileSource {
   readonly entry?: string
 }
 
-/** The composer's one verb, as the supervisor needs it. */
-export interface ComposerPort {
-  apply(input: ComposerApplyInput): Promise<ComposerApplyResult>
-}
-
-interface ClaimReleaseReport {
-  readonly error: string | null
-  readonly unreleased: readonly UnreleasedClaim[]
-}
-
 export interface BlockSupervisorDeps {
   /** This node's id, already stripped of any `/<addon>` runner suffix. */
   readonly nodeId: string
@@ -132,7 +121,7 @@ export interface BlockSupervisorDeps {
   readonly storeLoaded: () => boolean
   /** Re-read `core_blocks`. Called by a converge while `storeLoaded()` is false — the converge IS the retry (D3). Never throws. */
   readonly loadStore: () => Promise<void>
-  /** Runs after every converge pass, for retries that need no timer of their own. */
+  /** Runs after every launch pass and composition pass, for retries that need no timer. */
   readonly afterPass?: () => void
 }
 
@@ -195,27 +184,29 @@ export class BlockSupervisor {
   /** Serialises passes so a timer tick cannot interleave with a write-driven
    *  converge and spawn the same runner twice. */
   private inFlight: Promise<void> = Promise.resolve()
-  /** Composition restarts not yet delivered to the composer. Stores nothing durable (D62). */
-  private pendingCompositionRestarts: ReadonlySet<string> = new Set()
-  /**
-   * Empty applies still owed: the composer withdraws only after TWO agree
-   * (D49), and a boot sends one. Only an apply the composer says it ACTED on
-   * (`result.acted`) pays one off — it can refuse with the store loaded.
-   */
-  private emptyAppliesOwed = 2
-  /** Consecutive applies that could not reach the composer: warned once per run. */
-  private failedApplies = 0
-  /** Composition ids the operator deleted. Passed until their claims are released. */
-  private retiredBlockIds: ReadonlySet<string> = new Set()
-  /** What the last composition apply said about claim releases. */
-  private releaseReport: ClaimReleaseReport = { error: null, unreleased: [] }
   /** Set by {@link stop}: the queue in progress starts nothing more. */
   private halted = false
   /** True until the queue of the hub's start has emptied and said so once. */
   private startQueuePending = true
+  /** Blocks whose launch is under way. */
+  private readonly launching = new Set<string>()
+  /** Launch passes asked for and not ended. */
+  private passes = 0
+  private readonly compositions: CompositionConverger
 
   constructor(deps: BlockSupervisorDeps) {
     this.deps = deps
+    this.compositions = new CompositionConverger({
+      store: deps.store,
+      host: deps.host,
+      composer: deps.composer,
+      integrationId: deps.integrationId,
+      storeLoaded: deps.storeLoaded,
+      logger: deps.logger,
+      isLaunching: (blockId) => this.launching.has(blockId),
+      isHalted: () => this.halted,
+      ...(deps.afterPass === undefined ? {} : { afterPass: deps.afterPass }),
+    })
   }
 
   /**
@@ -227,6 +218,7 @@ export class BlockSupervisor {
     if (this.timer !== null) return
     this.halted = false
     const settled = this.settledInTime(before)
+    this.compositions.holdUntil(settled)
     this.inFlight = this.inFlight.then(
       () => settled,
       () => settled,
@@ -271,15 +263,38 @@ export class BlockSupervisor {
     this.timer = null
   }
 
-  /** One reconcile pass. Never throws — a pass that failed must not stop the
-   *  next one, and the reason belongs in the log, not in a rejected promise
-   *  nobody awaits. */
+  /**
+   * One converge. Never throws — a pass that failed must not stop the next one,
+   * and the reason belongs in the log. Resolves when a launch pass asked for now
+   * has ended AND the composer has answered a composition pass that began after
+   * this call.
+   */
   converge(): Promise<void> {
-    this.inFlight = this.inFlight.then(
+    const { launched, composed } = this.requestPasses()
+    return Promise.all([launched, composed]).then(() => undefined)
+  }
+
+  /**
+   * The two chains. With no launch pass under way, the next one sends the
+   * compositions once the runners that must go are stopped. With one under way
+   * (a queue can take over a minute) they are sent at once, never behind it.
+   */
+  private requestPasses(): {
+    readonly launched: Promise<void>
+    readonly composed: Promise<void>
+  } {
+    const now = this.passes > 0 ? this.compositions.request() : null
+    this.passes += 1
+    const pass = this.inFlight.then(
       () => this.runPass(),
       () => this.runPass(),
     )
-    return this.inFlight
+    this.inFlight = pass.then(() => {
+      this.passes -= 1
+    })
+    // Boxed: the pass hands the composition promise on without waiting for it.
+    const composed = now ?? pass.then(({ composed: asked }) => asked)
+    return { launched: this.inFlight, composed }
   }
 
   /**
@@ -297,20 +312,18 @@ export class BlockSupervisor {
    */
   /**
    * The block row is already gone. ONE composer apply names it retired so its
-   * claims are released before this resolves. It is NOT queued on the converge
-   * chain: that chain also launches, stops and reports every code block, and a
-   * delete waiting behind a pass that is compiling or spawning one paid for all
-   * of it. The composer serialises its own applies, so this one is ordered
-   * against a concurrent pass there. A release that does not land is returned;
-   * the id stays retired so the following pass tries again.
+   * claims are released before this resolves: in turn with the composition
+   * passes, and never behind a launch. A release that does not land is
+   * returned; the id stays retired so the following pass tries again.
    */
   retireComposition(blockId: string): Promise<readonly UnreleasedClaim[]> {
-    return this.releaseRetired(blockId)
+    return this.compositions.releaseRetired(blockId)
   }
 
   /**
-   * One apply, awaited. Used when an edit replaced a block's caps: the
-   * composer releases what the new plan dropped before this resolves.
+   * Awaits the composer's answer, not the launch queue. Used when an edit
+   * replaced a block's caps: the composer releases what the new plan dropped
+   * before this resolves.
    */
   convergeForClaims(): Promise<readonly UnreleasedClaim[]> {
     if (this.deps.composer === null) {
@@ -318,13 +331,12 @@ export class BlockSupervisor {
         new Error('core-blocks: no composer is available — a replaced claim cannot be released'),
       )
     }
-    return this.converge().then(() => {
-      if (this.releaseReport.error !== null) {
-        throw new Error(
-          `core-blocks: a replaced claim was not released — ${this.releaseReport.error}`,
-        )
+    return this.requestPasses().composed.then(() => {
+      const { error, unreleased } = this.compositions.releaseReport
+      if (error !== null) {
+        throw new Error(`core-blocks: a replaced claim was not released — ${error}`)
       }
-      return this.releaseReport.unreleased
+      return unreleased
     })
   }
 
@@ -333,13 +345,17 @@ export class BlockSupervisor {
     if (block !== null && coreBlockSourceKind(block) === 'composition') {
       // No runner of its own to stop: the composer rebuilds its runtime on the
       // next apply, which this converge sends.
-      this.pendingCompositionRestarts = new Set([...this.pendingCompositionRestarts, blockId])
-      return this.converge()
+      this.compositions.askRestart(blockId)
+      return this.requestPasses().composed
     }
-    this.inFlight = this.inFlight.then(
+    this.passes += 1
+    const restarted = this.inFlight.then(
       () => this.runRestart(blockId),
       () => this.runRestart(blockId),
     )
+    this.inFlight = restarted.then(() => {
+      this.passes -= 1
+    })
     return this.inFlight
   }
 
@@ -360,18 +376,25 @@ export class BlockSupervisor {
     await this.runPass()
   }
 
-  private async runPass(): Promise<void> {
+  /** The launch half of a converge. `composed` is the composition pass it asked for, not awaited. */
+  private async runPass(): Promise<{ readonly composed: Promise<void> }> {
+    let composed: Promise<void> = Promise.resolve()
+    if (this.halted) return { composed }
     try {
-      await this.reconcile()
-      this.deps.afterPass?.()
+      const { queued } = await this.reconcile()
+      // Asked here, after the runners that had to go are stopped.
+      composed = this.compositions.request()
+      await this.runQueue(queued)
+      if (!this.halted) this.deps.afterPass?.()
     } catch (err) {
       this.deps.logger.error('core-blocks converge failed', {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
     }
+    return { composed }
   }
 
-  private async reconcile(): Promise<void> {
+  private async reconcile(): Promise<{ readonly queued: readonly QueuedLaunch[] }> {
     if (!this.deps.storeLoaded()) await this.deps.loadStore()
     const blocks = this.deps.store.list()
     // Only CODE blocks get a runner of their own. A composition goes to the
@@ -396,9 +419,8 @@ export class BlockSupervisor {
       await this.deps.host.stop(blockAddonId(blockId))
       this.materialized.delete(blockId)
       this.fallbackNote.delete(blockId)
-      const stillExists = this.deps.store.get(blockId) !== null
-      if (stillExists) {
-        await this.report(blockId, 'stopped')
+      if (this.deps.store.get(blockId) !== null) {
+        await this.reportStopped(blockId)
       } else {
         await removeBlockPackage(this.deps.root, blockId)
       }
@@ -431,10 +453,7 @@ export class BlockSupervisor {
       }
       queued.push({ blockId: block.id, link: isUntouchedLink(block), restart: stale })
     }
-    // 4. Compositions: the whole set, every pass (idempotent), to the composer. Sent beside
-    //    the queue, never behind it: a launch queue takes over a minute at boot. The runners
-    //    that had to go are stopped above, ahead of both.
-    await awaitBoth(this.convergeCompositions(snapshots), this.runQueue(queued))
+    return { queued }
   }
 
   /** The links first, {@link LINK_LAUNCH_LANES} at a time; then the rest, one after another. */
@@ -469,6 +488,7 @@ export class BlockSupervisor {
 
   /** One turn of the queue. Never throws: whatever happens to a block, the next one has its turn. */
   private async launchQueued({ blockId, link, restart }: QueuedLaunch): Promise<LaunchOutcome> {
+    this.launching.add(blockId)
     try {
       // Read again: the block may have been saved, switched off or deleted while it waited.
       const block = this.wantedNow(blockId)
@@ -487,6 +507,8 @@ export class BlockSupervisor {
         meta: { blockId, error: errMsg(err) },
       })
       return 'failed'
+    } finally {
+      this.launching.delete(blockId)
     }
   }
 
@@ -505,192 +527,8 @@ export class BlockSupervisor {
     })
     if (this.halted) return 'dropped'
     if (this.deps.store.get(blockId) === null) await removeBlockPackage(this.deps.root, blockId)
-    else await this.report(blockId, 'stopped')
+    else await this.reportStopped(blockId)
     return 'dropped'
-  }
-
-  /**
-   * Send every composition placed here to the composer and mirror its verdicts
-   * into the block status, reason verbatim. A `starting` verdict (the composer
-   * does not trust its store or seed yet) is mirrored as `starting`; the next
-   * pass of this same converge is the retry — no timer of its own (D3).
-   */
-  private async convergeCompositions(runners: readonly BlockRunnerSnapshot[]): Promise<void> {
-    // The store is read AGAIN here, not taken from the pass's start: a pass parked on the
-    // process host while `retireComposition` landed would otherwise send the deleted
-    // composition live and re-claim its devices.
-    const compositions = this.deps.store.list().flatMap((block) => {
-      const composition = coreBlockComposition(block)
-      return composition !== null ? [{ block, composition }] : []
-    })
-    // An unreadable composition is NOT absent: it is sent every pass, so its
-    // device is held and its failure named (D49).
-    const unreadable = this.deps.store.unreadableCompositions()
-    const nothingToSay = compositions.length === 0 && unreadable.length === 0
-    if (nothingToSay && this.emptyAppliesOwed === 0 && this.retiredBlockIds.size === 0) return
-    const composer = this.deps.composer
-    if (composer === null) {
-      if (this.retiredBlockIds.size > 0) {
-        this.releaseReport = {
-          error: 'no composer is available on this node — claims cannot be released',
-          unreleased: [],
-        }
-      }
-      for (const { block } of compositions) {
-        await this.report(
-          block.id,
-          'failed',
-          'no composer is available on this node — a composition cannot run here',
-        )
-      }
-      return
-    }
-    if (runners.find((r) => r.name === COMPOSER_RUNNER_ID)?.state === 'failed') {
-      for (const { block } of compositions) {
-        await this.report(
-          block.id,
-          'failed',
-          "the composer runner's crash circuit-breaker tripped — no composition runs until it is restarted",
-        )
-      }
-      return
-    }
-    const restart = this.pendingCompositionRestarts
-    const sentRetired = this.retiredBlockIds
-    const integrationId = this.deps.integrationId()
-    const storeLoaded = this.deps.storeLoaded()
-    try {
-      const result = await composer.apply({
-        integrationId,
-        storeLoaded,
-        blocks: compositions.map(({ block, composition }) => ({
-          id: block.id,
-          name: block.name,
-          enabled: block.enabled,
-          updatedAt: block.updatedAt,
-          composition,
-        })),
-        restartBlockIds: [...restart],
-        unreadableBlocks: [...unreadable],
-        retiredBlockIds: [...sentRetired],
-      })
-      if (this.failedApplies > 0) {
-        this.deps.logger.info('the composer answered again', {
-          meta: { failedApplies: this.failedApplies },
-        })
-        this.failedApplies = 0
-      }
-      this.pendingCompositionRestarts = new Set(
-        [...this.pendingCompositionRestarts].filter((id) => !restart.has(id)),
-      )
-      this.emptyAppliesOwed =
-        !nothingToSay || !result.acted ? 2 : Math.max(0, this.emptyAppliesOwed - 1)
-      this.noteRelease(result, sentRetired)
-      const verdicts = new Map(result.blocks.map((v) => [v.blockId, v]))
-      for (const { block } of compositions) {
-        const verdict = verdicts.get(block.id)
-        if (verdict === undefined) {
-          await this.report(block.id, 'starting', 'the composer did not answer for this block')
-        } else {
-          await this.report(block.id, verdict.status, verdict.reason)
-        }
-      }
-    } catch (err: unknown) {
-      // An unreachable composer tells us NOTHING about a block (D49): a status
-      // already reported stays. Only a block never reported learns it is waiting.
-      const error = errMsg(err)
-      this.releaseReport = { error, unreleased: [] }
-      this.failedApplies += 1
-      if (this.failedApplies === 1) {
-        this.deps.logger.warn(
-          'the composer could not be reached — compositions keep their last status',
-          { meta: { error, compositions: compositions.length } },
-        )
-      }
-      for (const { block } of compositions) {
-        if (block.status === 'stopped' && block.enabled) {
-          await this.report(block.id, 'starting', `the composer is not reachable yet: ${error}`)
-        }
-      }
-    }
-  }
-
-  private async releaseRetired(blockId: string): Promise<readonly UnreleasedClaim[]> {
-    const composer = this.deps.composer
-    if (composer === null) {
-      throw new Error(
-        `core-blocks: claims of "${blockId}" were not released — no composer is available on this node — claims cannot be released`,
-      )
-    }
-    const sent = new Set([...this.retiredBlockIds, blockId])
-    this.retiredBlockIds = sent
-    let result: ComposerApplyResult
-    try {
-      result = await composer.apply(this.compositionApplyInput(new Set(), sent))
-    } catch (err: unknown) {
-      throw new Error(`core-blocks: claims of "${blockId}" were not released — ${errMsg(err)}`, {
-        cause: err,
-      })
-    }
-    const unreleased = result.unreleasedClaims ?? []
-    if (!result.acted) {
-      throw new Error(
-        `core-blocks: claims of "${blockId}" were not released — the composer did not apply — claims stay until it does`,
-      )
-    }
-    this.settleRetired(sent, unreleased)
-    return unreleased.filter((claim) => claim.owner === blockId)
-  }
-
-  /**
-   * After an apply that acted: an id it SENT stays retired only while it still
-   * holds a claim; an id added meanwhile (not in `sent`) is left alone — a
-   * concurrent apply must not forget a retirement it never carried.
-   */
-  private settleRetired(sent: ReadonlySet<string>, unreleased: readonly UnreleasedClaim[]): void {
-    const failed = new Set(unreleased.map((claim) => claim.owner))
-    this.retiredBlockIds = new Set(
-      [...this.retiredBlockIds].filter((id) => !sent.has(id) || failed.has(id)),
-    )
-  }
-
-  /** What one composer apply carries: every composition placed here, plus the retired ids. */
-  private compositionApplyInput(
-    restart: ReadonlySet<string>,
-    retired: ReadonlySet<string>,
-  ): ComposerApplyInput {
-    const compositions = this.deps.store.list().flatMap((block) => {
-      const composition = coreBlockComposition(block)
-      return composition !== null ? [{ block, composition }] : []
-    })
-    return {
-      integrationId: this.deps.integrationId(),
-      storeLoaded: this.deps.storeLoaded(),
-      blocks: compositions.map(({ block, composition }) => ({
-        id: block.id,
-        name: block.name,
-        enabled: block.enabled,
-        updatedAt: block.updatedAt,
-        composition,
-      })),
-      restartBlockIds: [...restart],
-      unreadableBlocks: [...this.deps.store.unreadableCompositions()],
-      retiredBlockIds: [...retired],
-    }
-  }
-
-  /** Remember which retired ids still hold a claim. An apply that did not act keeps every id. */
-  private noteRelease(result: ComposerApplyResult, sent: ReadonlySet<string>): void {
-    const unreleased = result.unreleasedClaims ?? []
-    if (!result.acted) {
-      this.releaseReport = {
-        error: 'the composer did not apply — claims stay until it does',
-        unreleased,
-      }
-      return
-    }
-    this.releaseReport = { error: null, unreleased }
-    this.settleRetired(sent, unreleased)
   }
 
   /** Compile, write the package, spawn. Each failure is reported ON the block
@@ -842,22 +680,15 @@ export class BlockSupervisor {
     }
   }
 
-  /**
-   * Write a status only when it actually changed.
-   *
-   * A reconcile pass runs on a timer, and every write rewrites the row AND
-   * moves `lastChangedAt` — which is the only thing telling an operator WHEN a
-   * block last did something. Rewriting it every tick would make it read as
-   * "just now", forever.
-   */
-  private async report(
-    blockId: string,
-    status: CoreBlock['status'],
-    error?: string,
-  ): Promise<void> {
-    const current = this.deps.store.get(blockId)
-    if (current !== null && current.status === status && current.lastError === error) return
-    await this.deps.store.setStatus(blockId, status, error)
+  private report(blockId: string, status: CoreBlock['status'], error?: string): Promise<void> {
+    return reportBlockStatus(this.deps.store, blockId, status, error)
+  }
+
+  /** A composition's status is the composition chain's to write. */
+  private async reportStopped(blockId: string): Promise<void> {
+    const block = this.deps.store.get(blockId)
+    if (block !== null && coreBlockSourceKind(block) === 'composition') return
+    await this.report(blockId, 'stopped')
   }
 
   private stopReason(blockId: string): string {
