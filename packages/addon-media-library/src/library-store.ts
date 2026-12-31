@@ -70,6 +70,7 @@ import { discoverSubtitles, type SubtitleSidecar } from './subtitle-sidecars.js'
 import { readdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { SeesTitle } from './follow-service.js'
+import { placeInTitle, searchNeedle } from './library-search.js'
 import { foldTitle } from './naming.js'
 import { NO_SERIES_LANGUAGE, PlaybackPrefs, type SeriesLanguagePatch } from './playback-prefs.js'
 import { PROGRESS_PLAYING_WINDOW_MS } from './progress-cadence.js'
@@ -749,16 +750,16 @@ export class LibraryStore {
     limit?: number,
     language?: string,
   ): Promise<MediaItemSummary[]> {
-    const needle = foldTitle(query)
-    if (needle === '') return []
+    const needle = searchNeedle(query)
+    if (needle.plain === '') return []
     const rows = await this.visible(userId, await this.queryAllItems({ where: { topLevel: true } }))
     const fallback = this.serverLanguage()
     // The title the reader sees is searched too, so a translated title is found by its own words.
     const hits = sortByShownTitle(
       rows.filter(
         (row) =>
-          row.titleFold.includes(needle) ||
-          foldTitle(resolveItemText(row, language, fallback).title).includes(needle),
+          placeInTitle(row.titleFold, needle) !== null ||
+          placeInTitle(foldTitle(resolveItemText(row, language, fallback).title), needle) !== null,
       ),
       language,
       fallback,
