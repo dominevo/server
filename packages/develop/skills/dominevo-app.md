@@ -58,7 +58,9 @@ The host modules a native app may `require`: `react`, `react-native`,
 lazy `@react-native-async-storage/async-storage`, `expo-screen-orientation`,
 `react-native-volume-manager`; from host API 5 `react-native-webview` (native
 only); from host API 37 `react-native-svg` (`import { Svg, Path }`, by name and
-from the root only). Anything else is a viewer release first. A native app reaches the hub only
+from the root only); `dominevo-media-device` (screen brightness, an audio output
+appearing) only in a newer binary and only through `import()`, so an app without
+it still opens. Anything else is a viewer release first. A native app reaches the hub only
 through the kit: no `fetch` with a hand-made token.
 
 Who sees the app: `adminOnly`, `roles`, `requiresFeature` (a feature a non-admin

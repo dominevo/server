@@ -40,7 +40,7 @@ const REACT_SHIM = join(
 )
 
 /**
- * The modules the host registry provides (host API 5 added `react-native-webview`, 37 `react-native-svg`; a plugin of an older API uses a subset). Never
+ * The modules the host registry provides (host API 5 added `react-native-webview`, 37 `react-native-svg`; `dominevo-media-device` is only ever loaded with `import()`; a plugin of an older API uses a subset). Never
  * bundled. Pure-JS dependencies (zustand, ...) are bundled by the plugin itself.
  */
 export const RN_PLUGIN_HOST_MODULES = [
@@ -58,6 +58,7 @@ export const RN_PLUGIN_HOST_MODULES = [
   'react-native-volume-manager',
   'react-native-webview',
   'react-native-svg',
+  'dominevo-media-device',
   '@dominevo/viewer-kit',
 ] as const
 
