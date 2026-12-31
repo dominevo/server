@@ -7293,6 +7293,8 @@ export default class PipelineAnalyticsAddon
     occasion: InferenceOccasion = 'session',
     /** The runner node that emitted this frame (`PipelineInferenceResultPayload.nodeId`). */
     producerNodeId = '',
+    /** When the frame's picture was decoded (`PipelineInferenceResultPayload.capturedAt`). */
+    capturedAt?: number,
   ): Promise<void> {
     if (this.shuttingDown) return
     // D692: the camera's latest detail-step announce, for the grouped-window outlook. An
@@ -8919,6 +8921,11 @@ export default class PipelineAnalyticsAddon
         // The tracker's own count, still subjects included — what the close
         // line reports as `liveTracks` (D652). Decides nothing.
         liveTrackCount: result.tracked.length,
+        // What places this frame on the timeline of a stream somebody watches:
+        // the decode moment the runner stamped, never the end of inference
+        // (`result.timestamp`). Unknown is left out, not made up.
+        ...(capturedAt === undefined ? {} : { capturedAt }),
+        ...(producerNodeId.length > 0 ? { runnerNodeId: producerNodeId } : {}),
       },
     })
   }
@@ -9380,6 +9387,7 @@ export default class PipelineAnalyticsAddon
         detailSteps,
         occasion,
         producerNodeId,
+        capturedAt,
       ) =>
         this.processFrame(
           deviceId,
@@ -9389,6 +9397,7 @@ export default class PipelineAnalyticsAddon
           detailSteps,
           occasion,
           producerNodeId,
+          capturedAt,
         ),
     })
     return this.frameAdmissionInstance

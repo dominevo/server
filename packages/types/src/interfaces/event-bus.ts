@@ -205,6 +205,24 @@ export interface PipelineAnalyticsFrameTrackedPayload {
    * which the consumer reports as `null`, never as 0.
    */
   readonly liveTrackCount?: number
+  /**
+   * Wall clock (ms) of the node that DECODED the picture these detections were
+   * computed on, at the moment of that picture: the `capturedAt` of the
+   * inference payload, passed on unchanged. It is what places the frame on the
+   * timeline of a stream somebody watches. `timestamp` cannot do that: it is
+   * the end of inference.
+   *
+   * Absent ⇒ unknown (the runner gave none, or an older post-analysis), never
+   * a time made up here. A consumer that needs a moment then uses its own
+   * newest one and says so.
+   */
+  readonly capturedAt?: number
+  /**
+   * The node whose runner produced the frame, so a consumer can tell the
+   * clocks of two nodes apart. Diagnostics only: it decides nothing. Absent ⇒
+   * unknown.
+   */
+  readonly runnerNodeId?: string
   [key: string]: unknown
 }
 

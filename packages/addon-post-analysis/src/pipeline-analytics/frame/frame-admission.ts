@@ -67,6 +67,7 @@ export type ProcessFrameFn = (
   detailSteps?: readonly DetailStepAnnounce[],
   occasion?: InferenceOccasion,
   producerNodeId?: string,
+  capturedAt?: number,
 ) => Promise<void>
 
 /** What frame admission reads from the addon. */
@@ -282,6 +283,9 @@ export class FrameAdmission {
       // frame's `rootDeviceKey` / `rootModelId` it is where a track opened and
       // closed (`trackPlacementOf`).
       data.nodeId,
+      // WHEN its picture was decoded, on the clock of the node that decoded
+      // it. Passed on to the tracked-frame event unchanged; absent stays absent.
+      data.capturedAt,
     )
   }
 }

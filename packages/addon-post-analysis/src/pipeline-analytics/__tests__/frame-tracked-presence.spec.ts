@@ -32,10 +32,11 @@ import type {
   IEventBus,
   IScopedLogger,
   ObjectDetection,
+  PipelineAnalyticsFrameTrackedPayload,
   PipelineInferenceResultPayload,
   Zone,
 } from '@dominevo/types'
-import { EventCategory, createEvent } from '@dominevo/types'
+import { EventCategory, createEvent, isEvent } from '@dominevo/types'
 import PipelineAnalyticsAddon from '../index.js'
 import { FrameProcessor } from '../pipeline/frame-processor.js'
 import {
@@ -96,11 +97,23 @@ function buildFrame(timestamp: number, detections: readonly ObjectDetection[]): 
   }
 }
 
-function emit(bus: IEventBus, timestamp: number, detections: readonly ObjectDetection[]): void {
+/** What the runner says of a frame besides its detections. */
+interface FrameOrigin {
+  readonly capturedAt?: number
+  readonly nodeId?: string
+}
+
+function emit(
+  bus: IEventBus,
+  timestamp: number,
+  detections: readonly ObjectDetection[],
+  origin: FrameOrigin = {},
+): void {
   const payload: PipelineInferenceResultPayload = {
     deviceId: DEVICE_ID,
     frame: buildFrame(timestamp, detections),
-    nodeId: NODE_ID,
+    nodeId: origin.nodeId ?? NODE_ID,
+    ...(origin.capturedAt === undefined ? {} : { capturedAt: origin.capturedAt }),
   }
   bus.emit(
     createEvent(
@@ -240,6 +253,66 @@ describe('pipeline-analytics — hasLiveTrack is PRESENCE, not motion', () => {
       await flush()
     }
     expect(presenceFlags(bus).at(-1)).toBe(false)
+  })
+})
+
+describe('pipeline-analytics — a tracked frame says when and where its picture was decoded', () => {
+  let booted: BootResult
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'],
+    })
+    vi.setSystemTime(100_000)
+  })
+
+  afterEach(async () => {
+    if (booted) await booted.addon.shutdown()
+    vi.useRealTimers()
+  })
+
+  const trackedFrames = (bus: FakeEventBus): readonly PipelineAnalyticsFrameTrackedPayload[] =>
+    bus.captured.flatMap((event) =>
+      isEvent(event, EventCategory.PipelineAnalyticsFrameTracked) ? [event.data] : [],
+    )
+
+  it('carries the capture time of the inference payload, which is not the frame timestamp', async () => {
+    booted = await boot()
+    const { bus } = booted
+
+    // The frame timestamp is the end of inference; the picture was decoded 180 ms earlier.
+    emit(bus.bus, 100_000, [detection('p1')], { capturedAt: 99_820, nodeId: 'agent-7' })
+    await vi.waitFor(() => expect(trackedFrames(bus)).toHaveLength(1))
+
+    const [frame] = trackedFrames(bus)
+    expect(frame?.timestamp).toBe(100_000)
+    expect(frame?.capturedAt).toBe(99_820)
+    expect(frame?.runnerNodeId).toBe('agent-7')
+  })
+
+  it('leaves the capture time out when the runner gave none: unknown is never a made-up time', async () => {
+    booted = await boot()
+    const { bus } = booted
+
+    emit(bus.bus, 100_000, [detection('p1')])
+    await vi.waitFor(() => expect(trackedFrames(bus)).toHaveLength(1))
+
+    const [frame] = trackedFrames(bus)
+    expect(frame).toBeDefined()
+    expect(frame && 'capturedAt' in frame).toBe(false)
+    expect(frame?.runnerNodeId).toBe(NODE_ID)
+  })
+
+  it('gives each frame its own capture time, also when the next one has none', async () => {
+    booted = await boot()
+    const { bus } = booted
+
+    emit(bus.bus, 100_000, [detection('p1')], { capturedAt: 99_820 })
+    await vi.waitFor(() => expect(trackedFrames(bus)).toHaveLength(1))
+    emit(bus.bus, 100_100, [detection('p1')])
+    await vi.waitFor(() => expect(trackedFrames(bus)).toHaveLength(2))
+
+    expect(trackedFrames(bus).map((frame) => frame.capturedAt)).toEqual([99_820, undefined])
   })
 })
 
