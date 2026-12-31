@@ -253,6 +253,7 @@ export function SheetModal({
 
 export function SheetHeader(props: {
   title: string
+  actions?: ReactNode
   onClose?: () => void
   closeLabel?: string
 }): ReactElement {
@@ -260,6 +261,7 @@ export function SheetHeader(props: {
     'header',
     null,
     createElement('h2', null, props.title),
+    props.actions,
     createElement('button', { 'aria-label': props.closeLabel, onClick: props.onClose }),
   )
 }
