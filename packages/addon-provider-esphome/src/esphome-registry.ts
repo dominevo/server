@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { EpisodeTracker, errMsg, type UnifiedBrokerStatus, type IScopedLogger } from '@dominevo/types'
+import {
+  EpisodeTracker,
+  errMsg,
+  type UnifiedBrokerStatus,
+  type IScopedLogger,
+} from '@dominevo/types'
 
 type BrokerStatus = UnifiedBrokerStatus
 import { sameConnection, type EspBrokerEntry, type EspConnection } from './config.js'
@@ -333,7 +338,9 @@ class BoardSession {
       meta: {
         brokerId: this.id,
         entityCount: link.entities().length,
-        ...(ended === null ? {} : { unreachableForMs: ended.durationMs, failedAttempts: ended.repeats + 1 }),
+        ...(ended === null
+          ? {}
+          : { unreachableForMs: ended.durationMs, failedAttempts: ended.repeats + 1 }),
       },
     })
     this.learnAddress(address, board.name)
@@ -454,6 +461,7 @@ export class EspBrokerRegistry {
   async removeEntry(id: string): Promise<void> {
     const session = this.sessions.get(id)
     if (session === undefined) return
+    this.shared.hub.forget(id)
     await session.stop()
     this.sessions.delete(id)
   }
@@ -490,7 +498,10 @@ export class EspBrokerRegistry {
   }
 
   async shutdown(): Promise<void> {
-    for (const session of this.sessions.values()) await session.stop()
+    for (const session of this.sessions.values()) {
+      this.shared.hub.forget(session.id)
+      await session.stop()
+    }
     this.sessions.clear()
   }
 

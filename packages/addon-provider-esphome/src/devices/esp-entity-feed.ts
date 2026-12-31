@@ -1,5 +1,5 @@
 import type { DeviceContext } from '@dominevo/types'
-import { espLinkHub } from '../esphome-link-hub.js'
+import { boardNotConnected, espLinkHub } from '../esphome-link-hub.js'
 import type { EspCommand, EspLink, EspState } from '../esphome-link.js'
 import { registerEspStateRefresh } from '../esphome-state-refresh.js'
 
@@ -50,14 +50,13 @@ export class EspEntityFeed {
 
   /** Send a command to the board; a board that is not reachable refuses by name. */
   send(command: EspCommand): void {
-    this.requireLink().command(command)
+    const { brokerId, ctx, deviceId } = this.target
+    espLinkHub.command(brokerId, command, { deviceId, logger: ctx.logger })
   }
 
   private requireLink(): EspLink {
     const link = espLinkHub.link(this.target.brokerId)
-    if (link === null) {
-      throw new Error(`ESPHome board is not connected (broker ${this.target.brokerId})`)
-    }
+    if (link === null) throw boardNotConnected(this.target.brokerId)
     return link
   }
 
