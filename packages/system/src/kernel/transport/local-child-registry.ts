@@ -304,6 +304,14 @@ export interface LocalChildRegistryOptions {
    */
   readonly isViaWrapperMethod?: (capName: string, method: string) => boolean
   /**
+   * Whether `(capName, method)` is declared with `systemMethod()`: served ONLY by the cap's
+   * system provider, with the `deviceId` as an argument. A non-native call therefore goes to
+   * the deviceId-less sibling, never to the device-native one `resolveChildId` would pick by
+   * `deviceId`, node pin to this node included; no such sibling ⇒ `onUnownedCall`. The same
+   * predicate the parent handler routes by. Omitted ⇒ every method routes by its deviceId.
+   */
+  readonly isSystemOnlyMethod?: (capName: string, method: string) => boolean
+  /**
    * The reason a child's call is REFUSED because it names no provider where it must (a stateful
    * scalar method of a collection cap: routing it by "first provider" answers for an instance the
    * answering addon does not own). `null` = routable. Asked only for a call with no node pin and
@@ -485,6 +493,7 @@ export class LocalChildRegistry {
   private readonly isAggregatedCollectionMethod?: (capName: string, method: string) => boolean
   private readonly unpinnedCallRefusal?: LocalChildRegistryOptions['unpinnedCallRefusal']
   private readonly isViaWrapperMethod?: (capName: string, method: string) => boolean
+  private readonly isSystemOnlyMethod?: (capName: string, method: string) => boolean
   private readonly isAddonPinnedCall?: (
     capName: string,
     method: string,
@@ -569,6 +578,7 @@ export class LocalChildRegistry {
       this.isAggregatedCollectionMethod = opts.isAggregatedCollectionMethod
       this.isAddonPinnedCall = opts.isAddonPinnedCall
       this.isViaWrapperMethod = opts.isViaWrapperMethod
+      this.isSystemOnlyMethod = opts.isSystemOnlyMethod
       this.unpinnedCallRefusal = opts.unpinnedCallRefusal
       this.capTimeoutMs = opts.capTimeoutMs
       this.claimedStatus = opts.claimedStatus
@@ -1589,13 +1599,18 @@ export class LocalChildRegistry {
           pinnedNodeId === undefined &&
           this.isViaWrapperMethod?.(out.capName, out.method) === true
         const wrapperChild = viaWrapper ? this.resolveChildId(out.capName) : null
+        // A `systemMethod()` is the system provider's alone: its `deviceId` is an argument,
+        // so the sibling is picked without it (the device-native one does not serve it).
+        const systemOnly =
+          !nativeOnly && this.isSystemOnlyMethod?.(out.capName, out.method) === true
+        const deviceRouted = !viaWrapper && !systemOnly
         const target = viaWrapper
           ? wrapperChild
           : !nativeOnly &&
               !aggregated &&
               !addonPinned &&
               (pinnedNodeId === undefined || pinTargetsThisNode)
-            ? this.resolveChildId(out.capName, out.deviceId)
+            ? this.resolveChildId(out.capName, systemOnly ? undefined : out.deviceId)
             : null
         // ONE observation per cross-process cap call, taken before the branch
         // so both routes are covered and neither can double-count. `childId` is
@@ -1636,9 +1651,7 @@ export class LocalChildRegistry {
               method: out.method,
               // Omitted on the wire (`ignoreUndefined`): the args ARE the payload.
               args: undefined,
-              ...(out.deviceId !== undefined && wrapperChild === null
-                ? { deviceId: out.deviceId }
-                : {}),
+              ...(out.deviceId !== undefined && deviceRouted ? { deviceId: out.deviceId } : {}),
               // The caller, known from the connection this frame arrived on —
               // the sibling stamps it into the args it decodes (D787).
               ...(callerStamp !== null ? { callerAddonId: callerStamp } : {}),
@@ -1657,7 +1670,7 @@ export class LocalChildRegistry {
           // Falls back to `callCap` only when the entry vanished between the
           // resolution and here, so the "no local child provides cap" wording
           // that callers read is unchanged.
-          const input = buildInput(wrapperChild === null)
+          const input = buildInput(deviceRouted)
           return entry !== undefined ? this.callCapOnChild(target, input) : this.callCap(input)
         }
         this.forwardedDecoded += 1

@@ -907,6 +907,8 @@ export class MoleculerService {
         // live, and how the `provider` pin failed twice more (D592, D593).
         // A `viaWrapper` method reaches the wrapper child, never the device-native sibling (D1212).
         isViaWrapperMethod: (capName, method) => this.isViaWrapperMethod(capName, method),
+        // A `systemMethod()` reaches the system provider's child, never the device-native sibling.
+        isSystemOnlyMethod: (capName, method) => this.isSystemOnlyMethod(capName, method),
         isAddonPinnedCall: (capName, method, args) =>
           addonPinOf(this.capabilityService.getRegistry(), capName, method, args) !== null ||
           devicePinOf(this.capabilityService.getRegistry(), capName, args) !== null,

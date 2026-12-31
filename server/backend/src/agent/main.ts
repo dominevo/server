@@ -219,6 +219,15 @@ const VIA_WRAPPER_METHODS: ReadonlySet<string> = new Set(
   ),
 )
 
+/** `cap.method` of every `systemMethod()`: never routed to a device-native child. */
+const SYSTEM_ONLY_METHODS: ReadonlySet<string> = new Set(
+  ALL_CAPABILITY_DEFINITIONS.flatMap((c) =>
+    Object.entries(c.methods)
+      .filter(([, m]) => m.systemOnly === true)
+      .map(([name]) => `${c.name}.${name}`),
+  ),
+)
+
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
@@ -869,6 +878,7 @@ async function startAgent(configPath?: string): Promise<void> {
       isDataNodeIdCap: (capName) => DATA_NODEID_CAPS.has(capName),
       // A `viaWrapper` method is the hub's to route to the wrapper provider (D1212).
       isViaWrapperMethod: (capName, method) => VIA_WRAPPER_METHODS.has(`${capName}.${method}`),
+      isSystemOnlyMethod: (capName, method) => SYSTEM_ONLY_METHODS.has(`${capName}.${method}`),
       // AGENT → HUB forward: a cap no agent-local child owns is routed to the
       // hub's `$hub-cap-fwd.forward`, which runs it through the hub's own
       // routing. Only the hub registers `$hub-cap-fwd`, so the undirected
@@ -917,6 +927,8 @@ async function startAgent(configPath?: string): Promise<void> {
       ownNodeId: agentNodeId,
       // A `viaWrapper` method reaches this agent's wrapper child, never the device-native sibling (D1212).
       isViaWrapperMethod: (capName, method) => VIA_WRAPPER_METHODS.has(`${capName}.${method}`),
+      // A `systemMethod()` is never served by a device-native child of this agent.
+      isSystemOnlyMethod: (capName, method) => SYSTEM_ONLY_METHODS.has(`${capName}.${method}`),
       resolveChildIdForAddon: agentRunnerOfAddon.resolve,
       onUnownedCall,
       // NO `capUsageObserver` here, deliberately. `getCapUsageRegistry()` is a

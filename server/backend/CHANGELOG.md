@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Links and the automations made in the app now run in one shared process instead of one each, so they use less memory and are ready sooner after a restart; an error in one is logged and it goes on, a process that stops answering is restarted and you are told, and a setting brings back one process each.
 - A signed-in person can choose, from the app, how a doorbell reaches their own phones (doorbellCall.getMine / setMine)
 - A doorbell calls or notifies a phone only while its owner may see that doorbell
+- A device fault can declare that it only says the device is not reachable.
+- A call from a separate add-on process to a system-only method (for example the snapshot diagnostics read while linked stills are taken) no longer lands on the camera driver and fails with 'method not found'
 
 ## [0.1.270] - 2026-12-31
 

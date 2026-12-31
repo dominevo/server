@@ -378,6 +378,16 @@ claim authority: a hub-hosted cap still reaches the hub's entries, but an
 agent-resident child asking an agent-resident device is answered by the agent's
 local dispatcher with no hub round-trip — a known gap, recorded in D663.
 
+## A `systemMethod()` goes to the system provider
+
+A method declared with `systemMethod()` is served only by the cap's system
+provider, and its `deviceId` is an argument. Every routing entry asks the same
+predicate (`isSystemOnlyMethod`): the parent handler, and `LocalChildRegistry`'s
+sibling short-circuit, on the hub and on an agent. The short-circuit then picks
+the sibling without the `deviceId` — never the device-native one, which shares
+the cap's name and does not implement the method — and with no such sibling the
+call goes to `onUnownedCall`.
+
 ## Who may talk to the hub: the mesh gate (D802, D857)
 
 Every action and event another Moleculer node sends to the hub passes one
