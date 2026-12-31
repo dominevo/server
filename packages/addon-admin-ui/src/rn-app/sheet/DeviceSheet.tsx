@@ -96,11 +96,13 @@ function SheetContent(props: ContentProps): ReactElement {
         closeLabel={text('dashboardsApp.command.close')}
       />
       {parent && !asking ? (
-        <Button
-          label={text('dashboardsApp.sheet.back', { name: parent.name })}
-          kind="secondary"
-          onPress={parent.back}
-        />
+        <View style={{ paddingBottom: spacing.md }}>
+          <Button
+            label={text('dashboardsApp.sheet.back', { name: parent.name })}
+            kind="secondary"
+            onPress={parent.back}
+          />
+        </View>
       ) : null}
       {asking ? null : <Text style={said}>{[...new Set(state)].join(' · ')}</Text>}
       {old ? (
