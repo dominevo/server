@@ -145,7 +145,7 @@ import {
   type ReadPulseHistory,
   resolvePulseSeeds,
 } from './pulse-seed-resolve.js'
-import { rebuildReasons } from './rebuild-reason.js'
+import { rebuildReasons, sameWriteTarget } from './rebuild-reason.js'
 import type {
   SourceBindingsChangeReason,
   SourceTracker,
@@ -810,6 +810,9 @@ export class Composer {
     const fresh = new Set<CompositionRuntime>()
     const stopped: CompositionRuntime[] = []
     const next = new Map<string, LiveComposition>()
+    // The old runtimes stop only once every read is done, so none of them is
+    // stopped while a later block is still being read.
+    const swaps: Array<() => void> = []
     const halt = (runtime: CompositionRuntime | null): void => {
       if (runtime === null) return
       runtime.stop()
@@ -955,9 +958,6 @@ export class Composer {
           )
         }
       }
-      // Rule 4: a customization that stops planning keeps its claims, so the hub
-      // keeps its last values — read them before the runtime goes.
-      const heldFields = this.heldFieldsFor(p, previous)
       // Only the operator re-opens the sources this block reads: a restart, an
       // edit, or the block's first appearance. A block whose device has not
       // built lands here on EVERY apply — resetting then would re-read a
@@ -969,46 +969,57 @@ export class Composer {
         restart.has(p.block.id) ||
         previous.planned.block.updatedAt !== p.block.updatedAt
       if (operatorAction) for (const key of operatorResetKeys(p)) reset.add(key)
-      // A placeholder plans no field, so it never runs a runtime.
-      const writer = writerFor(this.deps, p, device, (deviceId, cap, owner, event) => {
-        void this.onClaimEvent(deviceId, cap, owner, event)
-      })
-      const runtime =
-        writer === null || p.fields.length === 0
-          ? null
-          : newCompositionRuntime(this.deps, p, writer, targetSeed, pulseSeeds)
-      if (writer !== null && p.target.kind === 'existing' && p.target.deviceId !== null)
-        this.grafts.plan({
-          deviceId: p.target.deviceId,
-          ref: p.target.ref,
-          features: p.target.features,
-          nativeCaps: p.target.nativeCaps,
-          enabled: p.block.enabled,
-          settled: p.problems.length === 0,
+      swaps.push(() => {
+        // Rule 4: a customization that stops planning keeps its claims, so the hub
+        // keeps its last values — read them before the runtime goes.
+        const heldFields = this.heldFieldsFor(p, previous)
+        // A placeholder plans no field, so it never runs a runtime.
+        const writer = writerFor(this.deps, p, device, (deviceId, cap, owner, event) => {
+          void this.onClaimEvent(deviceId, cap, owner, event)
         })
-      if (previous !== undefined && (previous.runtime !== null || runtime !== null)) {
-        this.deps.logger.info('composition rebuilt', {
-          tags:
-            p.target.kind === 'existing' && p.target.deviceId !== null
-              ? { deviceId: p.target.deviceId }
-              : this.tagsOf(p.block.id),
-          meta: {
-            blockId: p.block.id,
-            reasons: rebuildReasons(previous, p, restart.has(p.block.id)),
-          },
+        // Stopped first: its memory is final when the new runtime takes it.
+        halt(previous?.runtime ?? null)
+        const inherited =
+          previous?.runtime != null && sameWriteTarget(previous, p, device)
+            ? previous.runtime.memory()
+            : undefined
+        const runtime =
+          writer === null || p.fields.length === 0
+            ? null
+            : newCompositionRuntime(this.deps, p, writer, targetSeed, pulseSeeds, inherited)
+        if (writer !== null && p.target.kind === 'existing' && p.target.deviceId !== null)
+          this.grafts.plan({
+            deviceId: p.target.deviceId,
+            ref: p.target.ref,
+            features: p.target.features,
+            nativeCaps: p.target.nativeCaps,
+            enabled: p.block.enabled,
+            settled: p.problems.length === 0,
+          })
+        if (previous !== undefined && (previous.runtime !== null || runtime !== null)) {
+          this.deps.logger.info('composition rebuilt', {
+            tags:
+              p.target.kind === 'existing' && p.target.deviceId !== null
+                ? { deviceId: p.target.deviceId }
+                : this.tagsOf(p.block.id),
+            meta: {
+              blockId: p.block.id,
+              reasons: rebuildReasons(previous, p, restart.has(p.block.id)),
+            },
+          })
+        }
+        if (runtime !== null) fresh.add(runtime)
+        next.set(p.block.id, {
+          planned: p,
+          device,
+          runtime,
+          appliedName,
+          rebuildError: null,
+          heldFields,
         })
-      }
-      halt(previous?.runtime ?? null)
-      if (runtime !== null) fresh.add(runtime)
-      next.set(p.block.id, {
-        planned: p,
-        device,
-        runtime,
-        appliedName,
-        rebuildError: null,
-        heldFields,
       })
     }
+    for (const swap of swaps) swap()
     // A block missing once is carried by the gate: keep its runtime too.
     const held = new Set(declarations.map((d) => d.stableId))
     for (const [blockId, entry] of this.live) {

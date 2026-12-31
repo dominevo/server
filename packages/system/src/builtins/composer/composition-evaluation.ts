@@ -63,7 +63,7 @@ export interface EvaluationHost {
  * values is not an outage: its rose memory was never committed, so the next
  * success compares against the level from before (D716).
  */
-function wasDown(outcome: FieldOutcome | null): boolean {
+export function wasDown(outcome: FieldOutcome | null): boolean {
   if (outcome === null) return false
   if (outcome.state === 'unavailable') return outcome.expressionFailed !== true
   return outcome.held === true
@@ -112,6 +112,19 @@ function holdLatchedValue(record: FieldRecord, outcome: FieldOutcome): FieldOutc
     deadline: null,
     held: true,
   }
+}
+
+/**
+ * What an expression's output was before this evaluation. A total counted and
+ * not written yet is still the total: one pass can evaluate a counter twice,
+ * and the second time must not start again from the value it took over.
+ */
+function previousOutput(record: FieldRecord): unknown {
+  return record.plan.role === 'accumulator' &&
+    !record.hasWritten &&
+    record.outcome?.state === 'fresh'
+    ? record.outcome.value
+    : currentOutput(record)
 }
 
 function strictFiniteAdvance(previous: number | null, next: unknown): next is number {
@@ -195,7 +208,7 @@ export function evaluateFields(
         now,
         targetKind: record.plan.kind,
         stateful: {
-          currentOutput: currentOutput(record),
+          currentOutput: previousOutput(record),
           expressionMemory: candidateMemory,
           startedAtMs: host.startedAtMs,
           callPathPrefix: fieldKey(record.plan),

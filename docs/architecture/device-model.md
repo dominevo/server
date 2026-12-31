@@ -808,7 +808,12 @@ runner (a group of one) for every declarative composition. Existing devices are 
   that waits for its target is planned again while that declaration is pending:
   on the target's `device.bindings-changed`, and, while the target has no
   resolved id, on a bounded re-check. A live block that is built again logs
-  `composition rebuilt` with the reason.
+  `composition rebuilt` with the reason. The new runtime takes the old one's
+  last level, count and stamp for the edge and counter fields whose reads and
+  expression did not change (`composer/field-inheritance.ts`): a press still on
+  at its first pass rings once, a restored stamp never does, and a source that
+  was down is only a baseline (D716). One that went on and off between the stop
+  and that first pass is lost.
 - **No polling, no timers waiting for a source.** Sources are read once to
   hydrate; events do the rest, and the reconcile for a dropped event is the
   source's own (re)registration. A time window arms one deadline, and every

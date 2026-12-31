@@ -40,13 +40,9 @@ import { Composer, type NativeShadowChangedData } from './composer.js'
 import { NodeDeadlineTimer } from './deadline-timer.js'
 import { GraftHost } from './graft-host.js'
 import { INPUT_VALUE_STORE_KEY, type InputValuePort } from './input-device.js'
+import { declareOwnRows } from './own-rows-declare.js'
 import { historySeriesKey, pulseHistoryFromQuery } from './pulse-seed-resolve.js'
 import { type BoundCapsRead, SourceTracker } from './source-tracker.js'
-
-/** Own rows brought up at once: one at a time took over a minute at boot. */
-const DECLARATION_CONCURRENCY = 4
-/** Ignored by `DeclaredDevices` whenever `integrationId` is supplied, which is always here. */
-const DECLARED_INTEGRATION_NAME_UNUSED = 'Blocks'
 
 /** The device-history query ceiling. A switch's raw tier is change-only, so this is the whole window. */
 const PULSE_HISTORY_MAX_POINTS = 5_000
@@ -171,12 +167,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
       readPersisted: async () =>
         (await listOwnDevices()).map((r) => ({ id: r.id, stableId: r.stableId })),
       declare: async (integrationId, declarations) => {
-        const result = await declared.reconcile({
-          integrationName: DECLARED_INTEGRATION_NAME_UNUSED,
-          integrationId,
-          devices: declarations,
-          concurrency: DECLARATION_CONCURRENCY,
-        })
+        const result = await declareOwnRows(declared, integrationId, declarations)
         const handles = new Map<string, ComposedDeviceHandle>()
         for (const outcome of result.devices) {
           if (isComposedDevice(outcome.device)) handles.set(outcome.stableId, outcome.device)

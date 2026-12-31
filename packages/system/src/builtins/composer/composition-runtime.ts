@@ -62,6 +62,7 @@ import {
   type IScopedLogger,
   type SourceReader,
 } from '@dominevo/types'
+import { FULL_PUSH_FIRST_REPORT_BOUND_MS } from '../device-manager/state-refresh-scheduler.js'
 import {
   type EvaluationHost,
   emitStateDerivedEvent,
@@ -75,14 +76,13 @@ import type {
   DeadlineTimer,
   TargetAsyncFailure,
 } from './composition-target.js'
-import { FULL_PUSH_FIRST_REPORT_BOUND_MS } from '../device-manager/state-refresh-scheduler.js'
-import { type AssemblerEntry, assembleSlice } from './slice-assembler.js'
+import { inheritFieldMemory } from './field-inheritance.js'
 import {
-  fieldRecords,
-  type FieldRecord,
   errorText,
+  type FieldRecord,
   fieldKey,
   fieldPath,
+  fieldRecords,
   isFatal,
   isHeld,
   isReleased,
@@ -100,8 +100,8 @@ import {
   writable,
 } from './field-record.js'
 import type { PulseFieldSeed } from './pulse-seed.js'
+import { type AssemblerEntry, assembleSlice } from './slice-assembler.js'
 
-export type { ReleasedField } from './field-record.js'
 export type {
   ComposedWriteTarget,
   CompositionEventEmitter,
@@ -111,6 +111,7 @@ export type {
   WriteOutcome,
   WriteRefused,
 } from './composition-target.js'
+export type { ReleasedField } from './field-record.js'
 
 export interface CompositionRuntimeDeps {
   readonly blockId: string
@@ -123,6 +124,8 @@ export interface CompositionRuntimeDeps {
   readonly initialByCap?: ReadonlyMap<string, Readonly<Record<string, unknown>> | null>
   /** Pulse start seed (D938). Absent keeps `initialByCap`. `hold` publishes nothing. */
   readonly pulseSeeds?: ReadonlyMap<string, PulseFieldSeed>
+  /** The records of the runtime this one replaces (`field-inheritance.ts`). */
+  readonly inherited?: ReadonlyMap<string, FieldRecord>
   readonly read: SourceReader
   /**
    * Whether `read` is of this composition's OWN output (an added cap on its
@@ -201,7 +204,8 @@ export class CompositionRuntime {
   constructor(private readonly deps: CompositionRuntimeDeps) {
     this.startedAtMs = deps.now()
     if (deps.holdBoot === true) this.holdUntil = this.startedAtMs + FULL_PUSH_FIRST_REPORT_BOUND_MS
-    this.records = fieldRecords(deps.fields, deps.initialByCap, deps.lookupCap, deps.pulseSeeds)
+    const fresh = fieldRecords(deps.fields, deps.initialByCap, deps.lookupCap, deps.pulseSeeds)
+    this.records = deps.inherited === undefined ? fresh : inheritFieldMemory(fresh, deps.inherited)
     deps.target.onAsyncFailure?.((cap, failure) => this.onTargetWriteFailed(cap, failure))
     const eventContext = {
       deviceId: deps.target.id,
@@ -265,6 +269,11 @@ export class CompositionRuntime {
       this.writeCaps(touched, new Set())
       this.updateAvailability()
     })
+  }
+
+  /** What a runtime that replaces this one takes over; final once stopped. */
+  memory(): ReadonlyMap<string, FieldRecord> {
+    return this.records
   }
 
   onSourcesChanged(sliceKeys: ReadonlySet<string>): void {

@@ -22,3 +22,16 @@ export function rebuildReasons(
   ]
   return reasons.length > 0 ? reasons : ['its device or target changed']
 }
+
+/** Whether the new runtime writes where the old one wrote: its memory means nothing elsewhere. */
+export function sameWriteTarget(
+  previous: LiveComposition,
+  next: PlannedBlock,
+  device: LiveComposition['device'],
+): boolean {
+  const before = previous.planned.target
+  if (next.target.kind === 'existing') {
+    return before.kind === 'existing' && before.deviceId === next.target.deviceId
+  }
+  return before.kind === next.target.kind && previous.device === device
+}

@@ -5,6 +5,7 @@
  * the merge; the block's own output is answered by the runtime, never through
  * the hub — D670 amendment).
  */
+
 import {
   type CapabilityLookup,
   composedDeviceRef,
@@ -20,12 +21,13 @@ import {
   type DeadlineTimer,
 } from './composition-runtime.js'
 import {
+  type ComposerClaimsApi,
   claimFieldsOf,
   claimModeOf,
-  type ComposerClaimsApi,
   type ExistingTargetSeedRead,
   selfReadCaps,
 } from './existing-target.js'
+import type { FieldRecord } from './field-record.js'
 import type { ClaimEvent } from './held-claims.js'
 import { OwnedFieldsTarget } from './owned-fields-target.js'
 import type { PulseFieldSeed } from './pulse-seed.js'
@@ -90,6 +92,7 @@ export function newCompositionRuntime(
   target: ComposedWriteTarget,
   seed?: ExistingTargetSeedRead,
   pulseSeeds?: ReadonlyMap<string, PulseFieldSeed>,
+  inherited?: ReadonlyMap<string, FieldRecord>,
 ): CompositionRuntime {
   const self =
     p.target.kind === 'existing' ? selfReadCaps(p.fields, p.target.ref, p.target.features) : null
@@ -107,6 +110,7 @@ export function newCompositionRuntime(
     lookupCap: deps.lookupCap,
     ...(seed === undefined ? {} : { initialByCap: seed.byCap }),
     ...(pulseSeeds === undefined ? {} : { pulseSeeds }),
+    ...(inherited === undefined ? {} : { inherited }),
     // Rule 6: a self-read of a field the block did not ADD is the native, never the merge.
     read: (read) =>
       deps.tracker.read(
