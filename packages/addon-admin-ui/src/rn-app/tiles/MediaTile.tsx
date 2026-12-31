@@ -4,7 +4,7 @@ import { type ReactElement, useState } from 'react'
 import { Image, Pressable, Text, View } from 'react-native'
 import { IconCircle } from './IconCircle'
 import { useTileLook } from './look'
-import { StatusMark, TOUCH } from './parts'
+import { openerActions, StatusMark, TOUCH } from './parts'
 import { commandOf, isBlind, labelOf, toneOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileData } from './types'
@@ -24,12 +24,18 @@ export interface MediaTileData extends TileData {
   readonly buttons: readonly MediaButtonData[]
 }
 
-interface MediaTileProps extends Pick<TileActions, 'onLongPress' | 'onAsk'> {
+interface MediaTileProps extends Pick<TileActions, 'onLongPress' | 'openLabel' | 'onAsk'> {
   readonly data: MediaTileData
   readonly onButton?: (id: string) => void
 }
 
-export function MediaTile({ data, onButton, onLongPress, onAsk }: MediaTileProps): ReactElement {
+export function MediaTile({
+  data,
+  onButton,
+  onLongPress,
+  onAsk,
+  openLabel,
+}: MediaTileProps): ReactElement {
   const { colors, radius, spacing, typography } = useTileLook()
   const narrow = data.size.w < 4
   const side = narrow ? SMALL_COVER : COVER
@@ -60,6 +66,7 @@ export function MediaTile({ data, onButton, onLongPress, onAsk }: MediaTileProps
           onPress={onLongPress}
           disabled={!onLongPress}
           onLongPress={onLongPress}
+          {...openerActions(onLongPress, openLabel)}
           style={{
             flex: 1,
             minWidth: 0,

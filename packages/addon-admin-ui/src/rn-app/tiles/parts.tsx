@@ -1,7 +1,13 @@
 /** The small pieces tiles share: the two lines of words, the head of a large tile, what trails a row. */
 import { Icon } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import {
+  type AccessibilityActionEvent,
+  ActivityIndicator,
+  Pressable,
+  Text,
+  View,
+} from 'react-native'
 import { useTileLook } from './look'
 import type { TileActions, TileState } from './types'
 
@@ -142,3 +148,14 @@ export function Trailing({
   }
   return <StatusMark state={state} />
 }
+
+/** The long press as an action a screen reader can find. */
+export const openerActions = (onOpen: (() => void) | undefined, label: string | undefined) =>
+  onOpen && label !== undefined
+    ? {
+        accessibilityActions: [{ name: 'open', label }],
+        onAccessibilityAction: ({ nativeEvent }: AccessibilityActionEvent) => {
+          if (nativeEvent.actionName === 'open') onOpen()
+        },
+      }
+    : undefined

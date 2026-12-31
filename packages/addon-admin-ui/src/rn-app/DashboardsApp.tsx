@@ -12,7 +12,15 @@ import {
   useKitTheme,
 } from '@dominevo/viewer-kit'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type Dispatch,
+  type ReactElement,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { View } from 'react-native'
 import type { DashboardSummary } from '../dashboards/data/port'
 import { dashboardListQuery, dashboardQuery, readAgain } from '../dashboards/data/use-dashboards'
@@ -52,6 +60,8 @@ interface OpenDashboardProps {
   readonly onOpenDashboards: () => void
   readonly since: number | null
   readonly commander: Commander
+  readonly sheet: number | null
+  readonly onSheet: Dispatch<SetStateAction<number | null>>
 }
 
 function OpenDashboard({
@@ -63,6 +73,8 @@ function OpenDashboard({
   onOpenDashboards,
   since,
   commander,
+  sheet,
+  onSheet,
 }: OpenDashboardProps): ReactElement {
   const { spacing } = useKitTheme()
   const text = useWords()
@@ -104,6 +116,8 @@ function OpenDashboard({
             old={link === 'offline' || read.isError}
             since={since}
             commander={commander}
+            sheet={sheet}
+            onSheet={onSheet}
           />
         ) : (
           <EmptyState title={text('dashboardsApp.gone')} />
@@ -131,6 +145,7 @@ function Dashboards(): ReactElement {
   const since = useReturn()
   // Above the pages: what was sent is waited for, and told, whatever is looked at.
   const commander = useCommander()
+  const [sheet, setSheet] = useState<number | null>(null)
   const listed = list.data
   const chosen = listed?.find(({ id }) => id === place.value) ?? listed?.[0]
   const open = useOpenDashboard(place.ready ? chosen?.id : undefined, reads)
@@ -162,8 +177,11 @@ function Dashboards(): ReactElement {
             onOpenDashboards={() => setChoosing(true)}
             since={since}
             commander={commander}
+            sheet={sheet}
+            onSheet={setSheet}
           />
-          <CommandQuestion commander={commander} />
+          {/* Over an open sheet the sheet itself asks. */}
+          {sheet === null ? <CommandQuestion commander={commander} /> : null}
           <DashboardsSheet
             visible={choosing}
             dashboards={dashboards}

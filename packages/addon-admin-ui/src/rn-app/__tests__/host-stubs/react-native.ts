@@ -38,6 +38,7 @@ const element =
         'data-testid': testID,
         'data-style': testID === undefined ? undefined : JSON.stringify(style),
         role: props.accessibilityRole,
+        'data-actions': JSON.stringify(Reflect.get(props, 'accessibilityActions')),
         'aria-label': props.accessibilityLabel,
         'aria-selected': props.accessibilityState?.selected,
         'aria-disabled': props.accessibilityState?.disabled,

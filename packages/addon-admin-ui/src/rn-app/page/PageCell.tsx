@@ -37,6 +37,7 @@ export interface PageCellProps {
   /** The devices of this widget with a command on its way, joined by commas. */
   readonly running: string
   readonly onCommand: (deviceId: number, ask: TileAsk) => void
+  readonly onOpen: (deviceId: number) => void
 }
 
 /** A line is drawn only where the tile is tall enough for it, and only for a reading. */
@@ -55,7 +56,7 @@ function playerTile(size: GridSize, read: TileRead | undefined) {
 }
 
 function Cell(props: PageCellProps): ReactElement {
-  const { widget, w, h, devices, room, stale, command, running, onCommand } = props
+  const { widget, w, h, devices, room, stale, command, running, onCommand, onOpen } = props
   const text = useWords()
   const { language } = useDashboardHost()
   const size = { w, h }
@@ -88,7 +89,14 @@ function Cell(props: PageCellProps): ReactElement {
     },
     { tileOf, room, trend, playing },
   )
-  const handlers = handlersFor(drawn, { deviceId, tileOf, ask: onCommand, step })
+  const handlers = handlersFor(drawn, {
+    deviceId,
+    tileOf,
+    ask: onCommand,
+    step,
+    open: onOpen,
+    openLabel: text('dashboardsApp.sheet.open'),
+  })
   return <TileView drawn={drawn} handlers={handlers} />
 }
 
@@ -106,6 +114,7 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
   a.command === b.command &&
   a.running === b.running &&
   a.onCommand === b.onCommand &&
+  a.onOpen === b.onOpen &&
   sameRoom(a.room, b.room) &&
   a.devices.length === b.devices.length &&
   a.devices.every((one, i) => {

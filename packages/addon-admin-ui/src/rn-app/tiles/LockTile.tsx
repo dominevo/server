@@ -5,7 +5,8 @@ import type { TileActions } from './types'
 
 export type LockTileData = Omit<BaseTileData, 'asks'>
 
-interface LockTileProps extends Pick<TileActions, 'onAsk' | 'onLongPress' | 'onRetry'> {
+interface LockTileProps
+  extends Pick<TileActions, 'onAsk' | 'onLongPress' | 'openLabel' | 'onRetry'> {
   readonly data: LockTileData
 }
 

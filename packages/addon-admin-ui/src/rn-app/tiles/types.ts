@@ -50,6 +50,8 @@ export interface TileActions {
   readonly onPress?: () => void
   /** Opens what is behind the tile. It commands nothing, so it stays where nothing may be commanded. */
   readonly onLongPress?: () => void
+  /** What the long press is called, for a screen reader, which is offered it as an action. */
+  readonly openLabel?: string
   readonly onAsk?: (ask: TileAsk) => void
   readonly onRetry?: () => void
 }

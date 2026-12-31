@@ -19,18 +19,19 @@ interface TileViewProps {
 }
 
 export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
-  const { onPress, onSet, onStep, onToggle, onButton, onAsk } = handlers
+  const { onPress, onSet, onStep, onToggle, onButton, onAsk, onLongPress, openLabel } = handlers
+  const hold = { onLongPress, openLabel }
   switch (drawn.kind) {
     case 'base':
-      return <BaseTile data={drawn.data} onPress={onPress} />
+      return <BaseTile data={drawn.data} {...hold} onPress={onPress} />
     case 'lock':
-      return <LockTile data={drawn.data} onAsk={onAsk} />
+      return <LockTile data={drawn.data} {...hold} onAsk={onAsk} />
     case 'slider':
-      return <SliderTile data={drawn.data} onPress={onPress} onSet={onSet} />
+      return <SliderTile data={drawn.data} {...hold} onPress={onPress} onSet={onSet} />
     case 'value':
-      return <ValueTile data={drawn.data} />
+      return <ValueTile data={drawn.data} {...hold} />
     case 'climate':
-      return <ClimateTile data={drawn.data} onStep={onStep} />
+      return <ClimateTile data={drawn.data} {...hold} onStep={onStep} />
     case 'blinds':
       return <BlindsTile data={drawn.data} onPress={onPress} />
     case 'lights':
@@ -38,7 +39,7 @@ export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
     case 'alarm':
       return <AlarmTile data={drawn.data} onAsk={onAsk} />
     case 'media':
-      return <MediaTile data={drawn.data} onButton={onButton} />
+      return <MediaTile data={drawn.data} {...hold} onButton={onButton} />
     case 'camera':
       // Another camera in the same place starts as a still.
       return <CameraTile key={drawn.data.deviceId} data={drawn.data} />

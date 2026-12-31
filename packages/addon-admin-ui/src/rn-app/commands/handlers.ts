@@ -16,6 +16,10 @@ export interface TileHandlers {
   readonly onToggle?: (id: string) => void
   readonly onButton?: (id: string) => void
   readonly onAsk?: (press: Press) => void
+  /** Opens the sheet of the device; it commands nothing. */
+  readonly onLongPress?: () => void
+  /** What that is called, for a screen reader. */
+  readonly openLabel?: string
 }
 
 export interface Reach {
@@ -24,9 +28,23 @@ export interface Reach {
   readonly tileOf: (deviceId: number) => TileRead
   readonly ask: (deviceId: number, ask: TileAsk) => void
   readonly step: ((by: -1 | 1) => void) | undefined
+  readonly open: (deviceId: number) => void
+  readonly openLabel: string
 }
 
-export function handlersFor(drawn: Drawn, { deviceId, tileOf, ask, step }: Reach): TileHandlers {
+export function handlersFor(drawn: Drawn, reach: Reach): TileHandlers {
+  const { deviceId, tileOf, open, openLabel } = reach
+  const commands = commandsFor(drawn, reach)
+  // Whoever may only look opens the sheet too: it reads.
+  if (deviceId === undefined || tileOf(deviceId).status !== 'ok') return commands
+  const onLongPress = (): void => open(deviceId)
+  // A tile whose press does nothing else opens at a press.
+  const idle = !commands.onPress && !commands.onAsk
+  const pressOpens = idle && (drawn.kind === 'base' || drawn.kind === 'value')
+  return { ...commands, onLongPress, openLabel, ...(pressOpens && { onPress: onLongPress }) }
+}
+
+function commandsFor(drawn: Drawn, { deviceId, tileOf, ask, step }: Reach): TileHandlers {
   const tileNow = (id: number): DeviceTile | null => {
     const read = tileOf(id)
     return read.status === 'ok' && !onlyLooked(read.tile) ? read.tile : null

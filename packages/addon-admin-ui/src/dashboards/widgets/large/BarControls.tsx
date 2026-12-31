@@ -16,7 +16,7 @@ import {
 import { Palette, RotateCcw, RotateCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { movesByNumber } from '../../detail/detail-asks'
+import { movesByNumber } from '../../model/detail-asks'
 import { pressesOf, secondaryOf, stepperOf } from '../../model/large-form'
 import { withUnit } from '../../model/tenths'
 import type { TileCommands } from '../use-tile-commands'

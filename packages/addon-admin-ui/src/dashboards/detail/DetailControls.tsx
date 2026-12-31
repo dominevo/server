@@ -3,10 +3,10 @@ import type { DetailControl, DeviceTile } from '@dominevo/types'
 import { Button, Input, Select, Switch, ValueBar } from '@dominevo/ui-library'
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { askOfAction, askOfToggle, movesByNumber } from '../model/detail-asks'
 import { withUnit } from '../model/tenths'
 import { useIcon } from '../widgets/TileFrame'
 import type { TileAsk, TileCommands } from '../widgets/use-tile-commands'
-import { askOfAction, askOfToggle, movesByNumber } from './detail-asks'
 
 type ControlOf<K extends DetailControl['kind']> = Extract<DetailControl, { readonly kind: K }>
 

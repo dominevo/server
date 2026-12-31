@@ -3,8 +3,17 @@
  * conditions are read together, and each widget is handed only what it draws.
  */
 import { DASHBOARD_COLUMNS, type DashboardPage } from '@dominevo/types/client'
-import { useKitTheme } from '@dominevo/viewer-kit'
-import { type ReactElement, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { useKitFrameActive, useKitTheme } from '@dominevo/viewer-kit'
+import {
+  type Dispatch,
+  type ReactElement,
+  type ReactNode,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { Text, useWindowDimensions, View } from 'react-native'
 import type { DashboardsPort } from '../../dashboards/data/port'
 import { type Rooms, roomIdOf, useRoomsRead } from '../../dashboards/data/rooms'
@@ -18,6 +27,7 @@ import type { Commander } from '../commands/use-commander'
 import { drawnDeviceOf } from '../map/widget'
 import { PERSON } from '../native-host'
 import { StaleNote } from '../StaleNote'
+import { DeviceSheet } from '../sheet/DeviceSheet'
 import { useSignedInId } from '../use-signed-in'
 import { useWords } from '../words'
 import { type CellDevice, PageCell } from './PageCell'
@@ -34,6 +44,9 @@ interface DashboardPageViewProps {
   /** When the app was last looked at again: what was read before is old. */
   readonly since: number | null
   readonly commander: Commander
+  /** The device whose sheet is open: one at a time. */
+  readonly sheet: number | null
+  readonly onSheet: Dispatch<SetStateAction<number | null>>
 }
 
 /** The layout of this screen without what is hidden from it. */
@@ -56,7 +69,7 @@ function useShownLayout(
 }
 
 export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
-  const { page, judge, old, since, commander } = props
+  const { page, judge, old, since, commander, sheet, onSheet } = props
   const { colors, spacing, typography } = useKitTheme()
   const text = useWords()
   const window = useWindowDimensions()
@@ -72,12 +85,28 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   const behind = useReadBefore(since)
   const stale = old || behind || tiles.stale || rooms.stale
   const current = useMemo(() => ({ ...tiles, stale }), [tiles, stale])
-  const { outcomes, question, ask, show, leave } = commander
+  const { outcomes, question, ask, show, leave, dismiss } = commander
   useEffect(
     () => show({ pageId: page.id, tiles: current }),
     [show, page.id, current, outcomes, question],
   )
   useEffect(() => () => leave(page.id), [leave, page.id])
+
+  // One sheet: a second press while it opens changes nothing.
+  const openSheet = useCallback((id: number) => onSheet((open) => open ?? id), [onSheet])
+  const closeSheet = useCallback(() => {
+    onSheet(null)
+    dismiss()
+  }, [onSheet, dismiss])
+  const looking = useKitFrameActive()
+  const opened = sheet === null ? undefined : tiles.tileOf(sheet)
+  // The device went, or nobody is looking.
+  const over = opened !== undefined && (!looking || opened.status !== 'ok')
+  useEffect(() => {
+    if (over) closeSheet()
+  }, [over, closeSheet])
+  // Another page or dashboard: the sheet does not follow.
+  useEffect(() => () => onSheet(null), [onSheet])
 
   const renderWidget = useCallback(
     (id: string, w: number, h: number): ReactNode => {
@@ -102,10 +131,11 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
           command={command}
           running={running}
           onCommand={ask}
+          onOpen={openSheet}
         />
       )
     },
-    [byId, rooms, tiles, stale, outcomes, ask],
+    [byId, rooms, tiles, stale, outcomes, ask, openSheet],
   )
 
   const quiet = { color: colors.foregroundMuted, fontSize: typography.size.md }
@@ -124,6 +154,17 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
           renderWidget={renderWidget}
         />
       )}
+      {sheet !== null && opened?.status === 'ok' && looking ? (
+        <DeviceSheet
+          key={sheet}
+          deviceId={sheet}
+          tile={opened.tile}
+          connected={tiles.connected}
+          stale={stale}
+          commander={commander}
+          onClose={closeSheet}
+        />
+      ) : null}
     </View>
   )
 }

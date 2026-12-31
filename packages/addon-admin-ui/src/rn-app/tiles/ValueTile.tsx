@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
 import { useTileLook, warnLook } from './look'
+import { openerActions } from './parts'
 import { isBlind, knownOf, labelOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileState } from './types'
@@ -26,11 +27,11 @@ export interface ValueTileData extends TileState {
   readonly trendTone?: SparklineTone
 }
 
-interface ValueTileProps extends Pick<TileActions, 'onPress' | 'onLongPress'> {
+interface ValueTileProps extends Pick<TileActions, 'onPress' | 'onLongPress' | 'openLabel'> {
   readonly data: ValueTileData
 }
 
-export function ValueTile({ data, onPress, onLongPress }: ValueTileProps): ReactElement {
+export function ValueTile({ data, onPress, onLongPress, openLabel }: ValueTileProps): ReactElement {
   const { colors, mode, spacing, typography } = useTileLook()
   const value = knownOf(data, data.value)
   const warns = data.warns === true && !isBlind(data)
@@ -49,6 +50,7 @@ export function ValueTile({ data, onPress, onLongPress }: ValueTileProps): React
         accessibilityState={{ disabled: !onPress && !onLongPress }}
         onPress={onPress}
         onLongPress={onLongPress}
+        {...openerActions(onLongPress, openLabel)}
         style={{
           flex: 1,
           paddingHorizontal: spacing.lg,

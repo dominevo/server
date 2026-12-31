@@ -120,5 +120,6 @@ it.each([
   await pause(STEP_WAIT_MS + 100)
 
   expect(host.attempts).toEqual([])
-  expect(dialog()).toBeNull()
+  // The sheet may open, to be read: no question is asked.
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
 })

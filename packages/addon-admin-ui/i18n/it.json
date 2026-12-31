@@ -92,5 +92,12 @@
   "dashboardsApp.command.notRun": "Non eseguito",
   "dashboardsApp.command.checkFailed": "Verifica non riuscita",
   "dashboardsApp.command.old": "Non inviato: lo stato mostrato è vecchio",
-  "dashboardsApp.command.elsewhere": "Non inviato: apri la sua pagina per riprovare"
+  "dashboardsApp.command.elsewhere": "Non inviato: apri la sua pagina per riprovare",
+  "dashboardsApp.sheet.open": "Dettagli",
+  "dashboardsApp.sheet.reading": "In lettura…",
+  "dashboardsApp.sheet.failed": "Non è stato possibile leggere.",
+  "dashboardsApp.sheet.unavailable": "Non disponibile.",
+  "dashboardsApp.sheet.old": "Questi valori sono vecchi: non viene inviato nulla.",
+  "dashboardsApp.sheet.on": "acceso",
+  "dashboardsApp.sheet.off": "spento"
 }

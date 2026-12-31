@@ -1,6 +1,6 @@
 /** A real page of a dashboard, drawn with the tiles and kept current, sending nothing. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { widget } from '../../dashboards/__fixtures__/documents'
 import { camera, lampOff, lampOn, reading, tile } from '../../dashboards/__fixtures__/tiles'
@@ -72,8 +72,10 @@ describe('a page of a dashboard on the phone', () => {
     await found('Iron')
     for (const name of ['Iron', 'Yard']) {
       const one = screen.getAllByRole('button', { name: new RegExp(`^${name}`) })[0]
-      expect(one?.getAttribute('aria-disabled')).toBe('true')
+      // A press opens the sheet, to be read, and sends nothing.
+      if (one) fireEvent.click(one)
     }
+    expect(host.attempts).toEqual([])
     expect(screen.getByTestId('picture').getAttribute('data-live')).toBe('never')
   })
 

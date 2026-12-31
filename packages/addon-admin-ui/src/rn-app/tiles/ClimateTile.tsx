@@ -6,7 +6,7 @@ import { Path, Svg } from 'react-native-svg'
 import type { GridSize } from '../../dashboards/model/layout'
 import { arcTo } from './arc'
 import { useTileLook } from './look'
-import { TitleRow, TOUCH } from './parts'
+import { openerActions, TitleRow, TOUCH } from './parts'
 import { commandOf, knownOf, labelOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileState } from './types'
@@ -38,12 +38,18 @@ export interface ClimateTileData extends TileState {
   readonly upLabel: string
 }
 
-interface ClimateTileProps extends Pick<TileActions, 'onLongPress' | 'onAsk'> {
+interface ClimateTileProps extends Pick<TileActions, 'onLongPress' | 'openLabel' | 'onAsk'> {
   readonly data: ClimateTileData
   readonly onStep?: (by: -1 | 1) => void
 }
 
-export function ClimateTile({ data, onStep, onAsk, onLongPress }: ClimateTileProps): ReactElement {
+export function ClimateTile({
+  data,
+  onStep,
+  onAsk,
+  onLongPress,
+  openLabel,
+}: ClimateTileProps): ReactElement {
   const { colors, spacing, typography, radius } = useTileLook()
   const value = knownOf(data, data.value)
   const { fontScale } = useWindowDimensions()
@@ -103,6 +109,7 @@ export function ClimateTile({ data, onStep, onAsk, onLongPress }: ClimateTilePro
         accessibilityRole="button"
         accessibilityLabel={labelOf(data.title, value, data.line, data.statusWord)}
         onLongPress={onLongPress}
+        {...openerActions(onLongPress, openLabel)}
         onPress={onLongPress}
         disabled={!onLongPress}
         style={{ flex: 1, padding: spacing.lg }}

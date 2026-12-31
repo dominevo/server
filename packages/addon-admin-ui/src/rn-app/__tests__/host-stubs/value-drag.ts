@@ -13,6 +13,7 @@ interface Options {
   readonly min: number
   readonly max: number
   readonly disabled?: boolean
+  readonly axis?: 'x' | 'y'
   readonly onCommit: (value: number) => void
 }
 
@@ -21,7 +22,7 @@ interface Point {
   readonly clientY: number
 }
 
-export function useKitValueDrag({ value, min, max, disabled, onCommit }: Options) {
+export function useKitValueDrag({ value, min, max, disabled, onCommit, axis }: Options) {
   const down = useRef<Point | null>(null)
   const moved = useRef(false)
   const live = useRef<number | null>(null)
@@ -39,8 +40,9 @@ export function useKitValueDrag({ value, min, max, disabled, onCommit }: Options
     onPointerMove: ({ clientX, clientY }: Point) => {
       const from = down.current
       if (from === null || value === null) return
-      const dx = clientX - from.clientX
-      const dy = clientY - from.clientY
+      // A tall box is dragged upwards: up is more.
+      const dx = axis === 'y' ? from.clientY - clientY : clientX - from.clientX
+      const dy = axis === 'y' ? clientX - from.clientX : clientY - from.clientY
       if (live.current === null && Math.abs(dy) > SLOP && Math.abs(dy) > Math.abs(dx)) {
         moved.current = true
         forget()

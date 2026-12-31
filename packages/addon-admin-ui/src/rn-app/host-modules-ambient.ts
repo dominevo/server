@@ -47,6 +47,7 @@ declare module 'react-native' {
     readonly borderBottomWidth?: number
     readonly borderColor?: string
     readonly pointerEvents?: 'none' | 'auto' | 'box-none' | 'box-only'
+    readonly aspectRatio?: number
   }
   export interface TextStyle extends ViewStyle {
     readonly color?: string
@@ -66,12 +67,14 @@ declare module 'react-native' {
     readonly accessibilityLabel?: string
     readonly accessibilityState?: { readonly selected?: boolean; readonly disabled?: boolean }
     readonly onLayout?: (event: LayoutChangeEvent) => void
+    readonly accessibilityActions?: readonly { readonly name: string; readonly label: string }[]
+    readonly onAccessibilityAction?: (event: AccessibilityActionEvent) => void
   }
   export interface TextProps {
     readonly style?: StyleProp<TextStyle>
     readonly numberOfLines?: number
     readonly maxFontSizeMultiplier?: number
-    readonly accessibilityRole?: 'header' | 'text'
+    readonly accessibilityRole?: 'header' | 'text' | 'alert'
     readonly testID?: string
     readonly children?: ReactNode
   }
@@ -94,6 +97,9 @@ declare module 'react-native' {
     }
     readonly onError?: () => void
     readonly style?: StyleProp<ViewStyle>
+  }
+  export interface AccessibilityActionEvent {
+    readonly nativeEvent: { readonly actionName: string }
   }
   export interface LayoutChangeEvent {
     readonly nativeEvent: {

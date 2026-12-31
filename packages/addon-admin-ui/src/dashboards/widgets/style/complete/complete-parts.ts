@@ -13,7 +13,7 @@ import type {
   DeviceTile,
   TileRowPart,
 } from '@dominevo/types'
-import { movesByNumber } from '../../../detail/detail-asks'
+import { movesByNumber } from '../../../model/detail-asks'
 import { type PressPart, pressesOf, stepperOf } from '../../../model/large-form'
 import { unitsOf } from '../../../model/tile-controls'
 import { isVolume } from '../../large/player-parts'

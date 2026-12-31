@@ -8,7 +8,7 @@ import { Pressable, Text, View } from 'react-native'
 import { useKitValueDrag } from '../kit-parts'
 import { IconCircle } from './IconCircle'
 import { useTileLook } from './look'
-import { hasTrail, Trailing } from './parts'
+import { hasTrail, openerActions, Trailing } from './parts'
 import { commandOf, knownOf, labelOf, mayCommand, toneOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileData } from './types'
@@ -35,7 +35,7 @@ interface SliderTileProps extends TileActions {
 }
 
 export function SliderTile(props: SliderTileProps): ReactElement {
-  const { data, onSet, onPress, onLongPress, onAsk, onRetry } = props
+  const { data, onSet, onPress, onLongPress, onAsk, onRetry, openLabel } = props
   const { colors, mode, spacing, typography } = useTileLook()
   const value = knownOf(data, data.value)
   const settable =
@@ -78,6 +78,7 @@ export function SliderTile(props: SliderTileProps): ReactElement {
       accessibilityState={{ disabled: !press && !hold }}
       onPress={press}
       onLongPress={hold}
+      {...openerActions(hold, openLabel)}
       style={{
         flex: 1,
         height: '100%',

@@ -1,6 +1,6 @@
 /** What the tile of a room is about, read from the tiles of its devices. Pure. */
 import type { DeviceTile } from '@dominevo/types'
-import { movesByNumber } from '../../detail/detail-asks'
+import { movesByNumber } from '../../model/detail-asks'
 import { lampsOf } from '../../model/lamps'
 import { isSilent, type RoomDevice } from '../../model/room-tiles'
 import { sectionFacts, type WriteNumber } from '../section-facts'

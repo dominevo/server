@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { IconCircle } from './IconCircle'
 import { useTileLook, warnLook } from './look'
-import { CornerMark, hasTrail, Trailing } from './parts'
+import { CornerMark, hasTrail, openerActions, Trailing } from './parts'
 import { commandOf, labelOf, toneOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileData } from './types'
@@ -37,6 +37,7 @@ export function BaseTile({
   data,
   onPress,
   onLongPress,
+  openLabel,
   onAsk,
   onRetry,
 }: BaseTileProps): ReactElement {
@@ -92,6 +93,7 @@ export function BaseTile({
           accessibilityState={{ disabled: !press && !onLongPress }}
           onPress={press}
           onLongPress={onLongPress}
+          {...openerActions(onLongPress, openLabel)}
           style={{
             flex: 1,
             height: '100%',

@@ -92,5 +92,12 @@
   "dashboardsApp.command.notRun": "Not run",
   "dashboardsApp.command.checkFailed": "Could not be checked",
   "dashboardsApp.command.old": "Not sent: the state shown is old",
-  "dashboardsApp.command.elsewhere": "Not sent: open its page to try again"
+  "dashboardsApp.command.elsewhere": "Not sent: open its page to try again",
+  "dashboardsApp.sheet.open": "Details",
+  "dashboardsApp.sheet.reading": "Reading…",
+  "dashboardsApp.sheet.failed": "Could not be read.",
+  "dashboardsApp.sheet.unavailable": "Not available.",
+  "dashboardsApp.sheet.old": "These values are old: nothing is sent.",
+  "dashboardsApp.sheet.on": "on",
+  "dashboardsApp.sheet.off": "off"
 }
