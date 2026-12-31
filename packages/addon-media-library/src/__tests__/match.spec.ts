@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { ItemRow } from '../rows.js'
+import { ITEMS, type ItemRow } from '../rows.js'
 import {
   ADMIN,
   EPISODE,
@@ -109,6 +109,14 @@ describe('correcting a film or a series matched to the wrong title', () => {
     expect(await world.service().candidates({ itemId: FILM }, 'admin')).toEqual([])
     await set(FILM, null)
     expect(await row(FILM)).toMatchObject({ tmdbId: WRONG_FILM })
+  })
+
+  it('keeps the person rule for an unrated title nobody chose', async () => {
+    await world.store.ageLimits.set('admin', { maxAge: 12, showUnrated: false })
+    await world.real.db.upsertMany(ITEMS, ['id'], [{ ...(await row(FILM)), details: null }])
+
+    await expect(world.service().getMatch(FILM, 'admin')).rejects.toThrow(/^unknown-item:/)
+    await expect(set(FILM, RIGHT_FILM)).rejects.toThrow(/^unknown-item:/)
   })
 
   it('keeps the person rule once the chosen title is read, and for what was hidden by hand', async () => {

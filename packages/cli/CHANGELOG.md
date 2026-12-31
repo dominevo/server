@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The API catalogue knows the three methods that correct a wrong film or series match.
+
 ### Changed
 
 - Two new assistant tools for administrators: switch a node's inference devices and detection role, and switch a camera's functions, each with a preview before anything changes
