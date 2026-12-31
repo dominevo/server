@@ -99,6 +99,8 @@ interface BeginOptions extends Pick<PlayOptions, 'dragId' | 'back'> {
 }
 
 interface Drag {
+  /** The quality that was on the screen when it began. */
+  readonly beganIn: CamProfile
   readonly id: string | undefined
   /** The numbers of the positions the reader has, the newest last. */
   asked: readonly { readonly atMs: number; readonly cmd: number | undefined }[]
@@ -168,6 +170,8 @@ export class TimelinePlayer implements RecordedPlayer {
   private attempt: Attempt | null = null
   private drag: Drag | null = null
   private reader: Reader | null = null
+  /** The quality of the pictures the page saw last. */
+  private onScreen: CamProfile = LOWEST
   /** Nothing moves by itself: `resume` has to go to the position again. */
   private isStopped = true
   private isPaused = false
@@ -239,7 +243,9 @@ export class TimelinePlayer implements RecordedPlayer {
       mayPlay: () => true,
       newestPositionWins: true,
       locate: (args) => this.locatePlayable(args),
-      mayStepUp: (to) => this.auto === null || (isProfile(to) && this.auto.hasRoomFor(to)),
+      mayStepUp: (to) =>
+        this.auto === null ||
+        (isProfile(to) && this.auto.mayShowInDrag(to, this.drag?.beganIn ?? LOWEST)),
       makeFeeder: (quality) => this.makeFeeder(quality),
       onLog: from.onLog,
     })
@@ -333,6 +339,7 @@ export class TimelinePlayer implements RecordedPlayer {
     this.givesUpClimb()
     this.auto?.stop()
     this.drag = null
+    this.onScreen = LOWEST
     this.attempt = null
     this.isPaused = false
     this.warmNext = null
@@ -402,6 +409,7 @@ export class TimelinePlayer implements RecordedPlayer {
     this.begin('scrubStart', null, undefined, { dragId })
     this.drag = {
       id: dragId,
+      beganIn: this.onScreen,
       asked: [],
       refusal: null,
       gapSaid: undefined,
@@ -776,6 +784,7 @@ export class TimelinePlayer implements RecordedPlayer {
   private announce(reader: Reader): void {
     if (reader.isAnnounced) return
     reader.isAnnounced = true
+    if (isProfile(reader.profile)) this.onScreen = reader.profile
     this.sayServed(reader)
   }
 

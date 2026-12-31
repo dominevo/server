@@ -371,3 +371,70 @@ describe('a drag where the small quality has a hole (planning#1368)', () => {
     expect(read).toContain('high')
   })
 })
+
+describe('the quality on screen when a drag begins is allowed for all of it (planning#1368)', () => {
+  const HIGH_ONLY = [footage('high', 8_000)]
+  const HOLED = [
+    footage('high', 8_000),
+    footage('low', 1_000, { to: T0 + 900_000 }),
+    footage('low', 1_000, { from: T0 + 1_800_000 }),
+  ]
+  const HOLE = T0 + 1_200_000
+  const TILE = { width: 200, height: 112 }
+
+  /** The moments the finger is at, and what was read and shown from then on. */
+  async function drag(rig: RecordedRig, moments: readonly number[], stream = 1) {
+    const readBefore = rig.recorder.reads.length
+    rig.ask({ t: 'scrubStart', stream, dragId: 'd1' })
+    for (const atMs of moments) {
+      rig.ask({ t: 'scrubTo', stream, atMs })
+      await rig.run(1_000)
+    }
+    return rig.recorder.reads.slice(readBefore).map(({ profile }) => profile)
+  }
+
+  it('a camera that records only high, never measured, drags with pictures all the way', async () => {
+    const rig = open({}, HIGH_ONLY)
+    await rig.run(3_000)
+    const moments = [AT + 5 * MINUTE, AT + 10 * MINUTE, AT + 15 * MINUTE]
+
+    await drag(rig, moments)
+
+    expect(rig.said('gap')).toEqual([])
+    for (const atMs of moments) {
+      expect(rig.shown().some((shown) => Math.abs((shown ?? 0) - atMs) < 5_000)).toBe(true)
+    }
+  })
+
+  it('shown in high at the start, and never measured, a hole in low has pictures', async () => {
+    const rig = new RecordedRig(HOLED, { path: SHORT })
+    rig.openAt(AT, { profile: 'high' })
+    await rig.run(8_000)
+    rig.ask({ t: 'setProfile', ...STREAM, profile: 'auto' })
+    await rig.run(1_000)
+
+    const read = await drag(rig, [HOLE])
+
+    expect(read).toContain('high')
+    expect(rig.said('gap')).toEqual([])
+  })
+
+  it.each([
+    ['good', FAST, true],
+    ['poor', SHORT, false],
+  ] as const)('a heavier one, 30 s after a %s measurement, is judged by it', async (_name, path, isShown) => {
+    // A tile view stays on `low` and measures nothing; another stream of the connection does.
+    const rig = new RecordedRig(HOLED, { path })
+    rig.openAt(AT, { profile: 'auto', view: TILE })
+    await rig.run(2_000)
+    rig.openAt(AT, { profile: 'auto' }, 2)
+    await rig.run(3_000)
+    rig.ask({ t: 'pause', stream: 2 })
+    await rig.run(30_000)
+
+    const read = await drag(rig, [HOLE])
+
+    expect(read.includes('high')).toBe(isShown)
+    expect(rig.said('gap')).toHaveLength(isShown ? 0 : 1)
+  })
+})

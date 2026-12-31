@@ -8,7 +8,6 @@ import { type ControlMessage, serializeServerMessage } from './control-protocol'
 import { gapReachable, profileSearchOrder } from './playback-profile-fallback.js'
 import type { FeederState, LocateResult, ScrubMapHint, ScrubTierMiss } from './recorded-feeder'
 
-/** Options forwarded to the feeder's seek — see `SeekOptions` on the feeder. */
 export interface ScrubTierMissOptions {
   /** The device cannot play the quality of the drag there. */
   readonly isUnplayable?: boolean
@@ -33,6 +32,7 @@ const isInHole = ({ fromMs, toMs }: Hole, epochMs: number): boolean =>
   (toMs === null || epochMs < toMs) &&
   !gapReachable({ nearestEdgeMs: toMs, prevEndMs: fromMs }, epochMs)
 
+/** Options forwarded to the feeder's seek — see `SeekOptions` on the feeder. */
 export interface TimelineSeekOptions {
   readonly travelFromMs?: number | null
   /** The scrub gesture this seek commits — see `SeekOptions.dragId` on the
@@ -160,8 +160,9 @@ export interface TimelineSessionDeps {
   readonly initialLiveProfile?: 'high' | 'mid' | 'low'
   /**
    * Whether a drag may go on in this higher quality where its own has no footage. Absent: it may.
-   * A host that chooses the quality by the link says no until the link proved room for it
-   * (planning#1368); the last picture is held then.
+   * A host that chooses the quality by the link says no to one heavier than what was on the screen
+   * when the drag began, unless the link has room for it (planning#1368); the last picture is held
+   * then.
    */
   mayStepUp?(profile: string): boolean
   /**

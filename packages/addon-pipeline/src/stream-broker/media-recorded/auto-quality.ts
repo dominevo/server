@@ -116,13 +116,17 @@ export class AutoQuality {
   }
 
   /**
-   * Whether the link proved room for this quality, as the ladder asks before it goes up. Nothing is
-   * measured for it: a drag that finds no room holds its picture.
+   * Whether a drag may go on in this quality. The one that was on the screen when it began may, and
+   * anything not heavier. A heavier one needs room on the last measurement of this connection,
+   * however old it is: nothing is measured during a drag, and a drag that finds no room holds its
+   * picture.
    */
-  hasRoomFor(tier: CamProfile): boolean {
+  mayShowInDrag(tier: CamProfile, beganIn: CamProfile): boolean {
+    if (!isAbove(tier, beganIn)) return true
     if (this.isOverCeiling(tier)) return false
-    const { proof } = this
-    return (proof.isFresh && this.isProven(tier)) || (proof.takeMeasured() && this.isProven(tier))
+    const { probe, othersKbps } = this.context.link
+    const measured = probe.measured
+    return measured !== null && measured.kbps - othersKbps() >= this.barOf(tier)
   }
 
   /** What the page is told while this quality is shown. */
