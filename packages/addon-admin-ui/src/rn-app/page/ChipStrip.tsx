@@ -175,6 +175,7 @@ export function ChipStrip({ chips, atTop, ...actions }: ChipStripProps): ReactEl
         marginBottom: spacing.lg,
       }}
     >
+      {/* scroll-inset-ok: a horizontal strip */}
       <ScrollView
         testID="chip-strip"
         horizontal

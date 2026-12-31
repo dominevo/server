@@ -50,6 +50,7 @@ export function NoteTile({ size, title, words, empty, onPress }: NoteTileProps):
         >
           {title}
         </Text>
+        {/* scroll-inset-ok: a note bounded by its tile */}
         <ScrollView nestedScrollEnabled contentContainerStyle={{ paddingBottom: spacing.lg }}>
           {onPress ? (
             <Pressable

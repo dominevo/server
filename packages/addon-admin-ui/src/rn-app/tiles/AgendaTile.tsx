@@ -104,6 +104,7 @@ export function AgendaTile({ data, onPress, onRetry }: AgendaTileProps): ReactEl
             {data.nameHidden ? '' : data.name}
           </Text>
         </View>
+        {/* scroll-inset-ok: a list bounded by its tile */}
         <ScrollView
           nestedScrollEnabled
           contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}
