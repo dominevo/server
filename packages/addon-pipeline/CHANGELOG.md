@@ -11,10 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Live video over a secure WebSocket is always available: the setting that switched it on is gone, and the app's choice decides. The hub also tells an app which protocol suits this setup: WebRTC if a TURN server is configured, its own live protocol if none is.
 - Live video over one connection (off by default): the sound no longer drops out for a few seconds when the picture moves to a better quality, and automatic quality no longer changes it while a recording is being dragged
-- A drag where the small quality has no footage holds its picture unless the link has room for a better one, and returns to the small one at the next position that has it.
+- Video over one connection: every new run of a stream carries its decoder configuration again, so a player that dropped a replaced run can still decode.
+- A drag where the small quality has no footage goes on in the quality that was on screen when it began, or a lighter one. A heavier one only when the last measurement of the connection has room for it, else the picture is held. It returns to the small one at the next position that has it.
 - A drag or a release on older footage no longer finds nothing in a quality that was still being listed from disk.
 - Opening a recording asks the device about a codec it was not asked about, instead of saying that the recording cannot be played.
-- Automatic quality stays where it is when the next keyframe of a better one would hold the picture up for more than 1.5 s on this link.
+- Automatic quality stays where it is when the next keyframe of a better one would hold the picture up for more than 1.5 s on this link; the link is then measured for what that keyframe needs.
 
 ## [0.1.52] - 2026-12-30
 

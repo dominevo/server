@@ -535,7 +535,8 @@ is a `LiveOpener`. The media sockets below use it. What it enforces:
   first picture; one over 16 MB is only its first picture. Sound waits 1 s or 64 KB at
   most, then the oldest is given up.
 - **Parameter sets travel in the config**, stating "no reordering", and are taken out
-  of the pictures. A set that cannot be rewritten is sent as it is and logged once per
+  of the pictures. `video-config` comes before the first picture of every run, live or recorded, and before the first
+  picture it changed for. A set that cannot be rewritten is sent as it is and logged once per
   camera. A stream that reorders ends with `fallback`.
 - **Exits.** A page that takes nothing for 10 s is cut. Every stream leaves one line
   with its reason and `tags.deviceId` (`media stream refused`, `media stream ended`),
@@ -894,7 +895,8 @@ says which steps a camera has and opens them. It starts on the lowest quality.
   connection at 1 MB.
 - **The keyframe of a step up** that was waited for is weighed too: when the proven speed takes longer for it than a page
   may owe pictures (`LIVE_UNCONFIRMED_MAX_MS`, 1.5 s), the pictures served go on and the step is left out like a refused
-  one (`STEP_AGAIN_MS`). A link that is not measured says nothing.
+  one (`STEP_AGAIN_MS`). A link that is not measured says nothing. A probe stops at the speed it was asked for, so the
+  next one for that step asks for `keyframe bits / 1.5 s` where that is more than the bitrate bar.
 - **Down** by the rules of the WebRTC view. Under the lowest quality is the 360-line conversion, the same child as the
   WebRTC view's. While detection is slow it is not started: the picture stays, with `auto.why: detection-busy`
   until the brake lets go.
@@ -908,8 +910,10 @@ says which steps a camera has and opens them. It starts on the lowest quality.
   streams need by then; after that the link is measured again. A stream needs the most of what it shows and of the quality it
   stands at or goes to, so streams that open together do not all count on the same room. Once the link fell behind, only the waits of the
   ladder lead up again, however often the page seeks. A measurement that ends while the pointer is moving changes nothing:
-  under a finger the quality stays the smallest one. Where that one has no footage under the finger, a better one takes its
-  place only when the link proved room for it as for a step up, else the last picture is held; the next position that the
+  under a finger the quality stays the smallest one. Where that one has no footage under the finger, another takes its
+  place. The one that was on the screen when the drag began, and any that is not heavier, always may. A heavier one only
+  when the last measurement of the connection has room for it, however old: nothing is measured during a drag, and a
+  connection never measured has no room. Else the last picture is held; the next position that the
   smallest one has goes back to it. A lookup that failed changes nothing, also for the release of the drag.
   A quality that was not recorded there, cannot be read or cannot be played
   is passed over. A change of quality of the player itself waits while a `resume`, a `setRate` or a step is not answered yet, and none
