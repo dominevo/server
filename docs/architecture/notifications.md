@@ -6823,14 +6823,14 @@ with `doorbellCall.getMine { deviceId }` and `setMine { deviceId, phoneId, mode 
   capability. Anything else answers as something that does not exist, and no answer carries another
   person's phones or entries.
 - **Answers.** `getMine`: `{ supported, phones }`. `setMine`: the fresh `getMine` answer, or
-  `{ status: 'refused', reason }` with `not-yours`, `no-doorbell` or `cannot-be-called`; only a
+  `{ status: 'refused', reason }` with `not-yours`, `no-doorbell`, `cannot-be-called` or `list-full` (50 entries); only a
   refusal has a `status`. `cannot-be-called` is a `call` or `both` on a phone known not to ring, or
   a `notification` on a phone that gets calls only.
 - **The list.** Same entries, no new shape; `off` is no entry. A phone's mode is what every entry
   reaching it adds up to, as on a press; `setByUser: 'person'` says only `user:<me>` applies.
   Changing one phone splits `user:<me>`, where it stood, into one `device:` entry per phone, each
   keeping its mode: **a phone added later is then not included.** Other entries and their order are
-  untouched. Past `DOORBELL_CALL_MAX_ENTRIES` the call fails and nothing is saved.
+  untouched. Past `DOORBELL_CALL_MAX_ENTRIES` the answer is `list-full` and nothing is saved.
 - **Writes** of one doorbell's list run one after the other (`DoorbellCallSettingsStore.exclusive`):
   this method, the administrator's save and the phone re-point. A list that could not be loaded is
   never written over.

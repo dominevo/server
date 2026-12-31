@@ -99,7 +99,7 @@ export type DoorbellCallMine = z.infer<typeof DoorbellCallMineSchema>
 
 export const DoorbellCallMineRefusalSchema = z.object({
   status: z.literal('refused'),
-  reason: z.enum(['not-yours', 'no-doorbell', 'cannot-be-called']),
+  reason: z.enum(['not-yours', 'no-doorbell', 'cannot-be-called', 'list-full']),
 })
 export type DoorbellCallMineRefusal = z.infer<typeof DoorbellCallMineRefusalSchema>
 

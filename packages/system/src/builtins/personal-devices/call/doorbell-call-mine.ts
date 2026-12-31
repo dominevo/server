@@ -148,15 +148,6 @@ export function withPhoneMode(
   return next
 }
 
-export class DoorbellCallListFullError extends Error {
-  constructor(readonly deviceId: number) {
-    super(
-      `doorbell-call: the list of device ${deviceId} is full (${DOORBELL_CALL_MAX_ENTRIES} entries)`,
-    )
-    this.name = 'DoorbellCallListFullError'
-  }
-}
-
 interface Who {
   readonly userId: string
   readonly isAdmin: boolean
@@ -235,7 +226,9 @@ async function changeMine(
   mode: DoorbellCallMineMode,
 ): Promise<DoorbellCallSetMineResult> {
   const { deviceId, cameraId } = doorbell
-  const refused = (reason: 'not-yours' | 'cannot-be-called'): DoorbellCallSetMineResult => {
+  const refused = (
+    reason: 'not-yours' | 'cannot-be-called' | 'list-full',
+  ): DoorbellCallSetMineResult => {
     ports.logger.warn(`doorbell call choice refused: ${reason}`, {
       tags: { deviceId },
       meta: { by: userId, mode },
@@ -261,11 +254,7 @@ async function changeMine(
     mode,
   })
   if (next.length > DOORBELL_CALL_MAX_ENTRIES && next.length > entries.length) {
-    ports.logger.warn('doorbell call choice refused: the list is full', {
-      tags: { deviceId },
-      meta: { by: userId, entries: entries.length },
-    })
-    throw new DoorbellCallListFullError(deviceId)
+    return refused('list-full')
   }
   await ports.store.write(deviceId, { cameraId, entries: next })
   ports.logger.info('doorbell call choice saved', {

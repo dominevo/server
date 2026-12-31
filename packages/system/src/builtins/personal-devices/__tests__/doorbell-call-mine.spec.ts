@@ -254,13 +254,13 @@ describe('doorbell-call: my own phones', () => {
     expect(w.stored()).toEqual([{ recipient: 'device:31', mode: 'call' }])
   })
 
-  it('fails clearly, saving nothing, when the list would pass its maximum', async () => {
+  it('refuses, saving nothing, when the list would pass its maximum', async () => {
     const full: DoorbellCallEntry[] = Array.from({ length: DOORBELL_CALL_MAX_ENTRIES }, (_, i) => ({
       recipient: `user:u-${i}`,
       mode: 'call',
     }))
     const w = await world({ entries: full })
-    await expect(w.set(31, 'call')).rejects.toThrow(/full/)
+    expect(await w.set(31, 'call')).toEqual({ status: 'refused', reason: 'list-full' })
     expect(w.writes).not.toHaveBeenCalled()
   })
 
