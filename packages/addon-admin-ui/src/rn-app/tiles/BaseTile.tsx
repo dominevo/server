@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { IconCircle } from './IconCircle'
 import { useTileLook, warnLook } from './look'
+import { nameLinesIn } from './name-lines'
 import { CornerMark, hasTrail, openerActions, Trailing } from './parts'
 import { commandOf, labelOf, toneOf } from './rules'
 import { TileBox } from './TileBox'
@@ -52,7 +53,15 @@ export function BaseTile({
   const quiet = solid ? warn.quiet : colors.foregroundMuted
   const name = (
     <Text
-      numberOfLines={stacked ? nameLines(data.name, fontScale) : 1}
+      numberOfLines={
+        stacked
+          ? nameLines(data.name, fontScale)
+          : nameLinesIn(data.size, fontScale, {
+              name: typography.size.lg,
+              under: typography.size.sm,
+              gap: spacing.lg,
+            })
+      }
       maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
       style={{
         color: ink,
@@ -64,19 +73,21 @@ export function BaseTile({
       {data.name}
     </Text>
   )
-  const line = (
-    <Text
-      numberOfLines={1}
-      maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
-      style={{
-        color: quiet,
-        fontSize: stacked ? typography.size.xs : typography.size.sm,
-        ...(stacked && { textAlign: 'center' }),
-      }}
-    >
-      {data.line}
-    </Text>
-  )
+  // A device with nothing to say of its state has no line for it.
+  const line =
+    data.line === '' ? null : (
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
+        style={{
+          color: quiet,
+          fontSize: stacked ? typography.size.xs : typography.size.sm,
+          ...(stacked && { textAlign: 'center' }),
+        }}
+      >
+        {data.line}
+      </Text>
+    )
   return (
     <TileBox size={data.size} wash={solid ? warn : undefined}>
       <View

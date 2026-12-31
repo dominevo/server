@@ -46,6 +46,7 @@ const element =
         'data-horizontal': Reflect.get(props, 'horizontal'),
         'data-drag': Reflect.get(props, 'data-drag'),
         'data-testid': testID,
+        'data-lines': Reflect.get(props, 'numberOfLines'),
         'data-style': testID === undefined ? undefined : JSON.stringify(style),
         role: props.accessibilityRole,
         'data-actions': JSON.stringify(Reflect.get(props, 'accessibilityActions')),

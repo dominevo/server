@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards on the phone: the latest events of some cameras are drawn as pictures with their time, a tap on one opens that camera, and a door or window left open takes the warning colour of an unlocked lock; the date and time, a note, the agenda and the weather (in your own temperature scale) are drawn there too
 - Phone dashboards: room cards and the top sentence write numbers in the viewer's language, the lights count is readable in the light theme, and a lock's history counts openings
 - On the phone, a blind, a light and a fan set to the control style show their buttons and their bar on the tile.
+- Phone dashboards: a level just under full no longer looks cut, long names take two lines, and an event button no longer reads Listening
 
 ## [0.1.225] - 2026-12-31
 

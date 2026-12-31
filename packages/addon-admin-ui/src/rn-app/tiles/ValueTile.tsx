@@ -1,9 +1,10 @@
 /** A reading as a big number, with its trend along the bottom where the tile has the height. */
 import { Sparkline, type SparklineTone } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
 import { useTileLook, warnLook } from './look'
+import { nameLinesIn } from './name-lines'
 import { openerActions } from './parts'
 import { isBlind, knownOf, labelOf } from './rules'
 import { TileBox } from './TileBox'
@@ -45,6 +46,13 @@ export function ValueTile({ data, onPress, onLongPress, openLabel }: ValueTilePr
   const trend = tall && !isBlind(data) ? data.samples : undefined
   // Something to look at is said in words, smaller than a number.
   const big = warns ? typography.size.lg : tall ? typography.size.xxl : typography.size.xl
+  // A number with its line leaves no room; words in its place do.
+  const { fontScale } = useWindowDimensions()
+  const titleLines = nameLinesIn(data.size, fontScale, {
+    name: typography.size.md,
+    under: value === null ? big : big + typography.size.sm,
+    gap: spacing.lg,
+  })
   return (
     <TileBox size={data.size} wash={warns ? warn : undefined}>
       <Pressable
@@ -62,7 +70,7 @@ export function ValueTile({ data, onPress, onLongPress, openLabel }: ValueTilePr
         }}
       >
         <Text
-          numberOfLines={1}
+          numberOfLines={titleLines}
           style={{
             color: quiet,
             fontSize: typography.size.md,

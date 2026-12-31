@@ -4,10 +4,11 @@
  * once, at the release.
  */
 import type { ReactElement } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { useKitValueDrag } from '../kit-parts'
 import { IconCircle } from './IconCircle'
 import { useTileLook } from './look'
+import { nameLinesIn } from './name-lines'
 import { hasTrail, openerActions, Trailing } from './parts'
 import { commandOf, knownOf, labelOf, mayCommand, toneOf } from './rules'
 import { TileBox } from './TileBox'
@@ -36,7 +37,13 @@ interface SliderTileProps extends TileActions {
 
 export function SliderTile(props: SliderTileProps): ReactElement {
   const { data, onSet, onPress, onLongPress, onAsk, onRetry, openLabel } = props
-  const { colors, mode, spacing, typography } = useTileLook()
+  const { colors, mode, spacing, typography, tileRadius } = useTileLook()
+  const { fontScale } = useWindowDimensions()
+  const nameLines = nameLinesIn(data.size, fontScale, {
+    name: typography.size.lg,
+    under: typography.size.sm,
+    gap: spacing.lg,
+  })
   const value = knownOf(data, data.value)
   const settable =
     value !== null && data.asks !== true && data.status === 'ok' && mayCommand(data) && !!onSet
@@ -91,7 +98,7 @@ export function SliderTile(props: SliderTileProps): ReactElement {
       <IconCircle icon={data.icon} tone={toneOf(data, data.tone)} side={ICON} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
-          numberOfLines={1}
+          numberOfLines={nameLines}
           style={{
             color: colors.foreground,
             fontSize: typography.size.lg,
@@ -126,6 +133,9 @@ export function SliderTile(props: SliderTileProps): ReactElement {
               bottom: 0,
               left: 0,
               width,
+              // A round end: a straight one inside the round tile looks cut just under full.
+              borderRadius: tileRadius,
+              overflow: 'hidden',
               pointerEvents: 'none',
             }}
           >

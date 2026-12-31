@@ -41,6 +41,8 @@ export const nameOf = ({ widget }: MapContext, tile: DeviceTile): string =>
 export function lineOf({ text, language }: MapContext, tile: DeviceTile): string {
   if (tile.state === 'offline') return tile.stateText.text || text('dashboardsApp.tile.offline')
   if (tile.state === 'unknown') return text('dashboardsApp.tile.unknown')
+  // An event button only ever "listens", and its tile holds no press to tell of.
+  if (tile.kind === 'event-emitter') return ''
   const value = tile.value?.text ?? ''
   const said = value === '' || value === '—' || tile.state === 'off' ? tile.stateText.text : value
   return rewritten(said, language)
