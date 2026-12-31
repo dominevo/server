@@ -59,5 +59,7 @@ export function withReading(
     state: rewritten(found.state, language),
     value: rewritten(found.value, language),
   }
+  // Its data is its own shape: spread apart, so that each kind keeps its own.
+  if (drawn.kind === 'quick') return { kind: 'quick', data: { ...drawn.data, reading } }
   return { ...drawn, data: { ...drawn.data, reading } }
 }

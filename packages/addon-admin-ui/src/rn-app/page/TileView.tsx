@@ -22,9 +22,11 @@ import { ValueTile } from '../tiles/ValueTile'
 interface TileViewProps {
   readonly drawn: Drawn
   readonly handlers: TileHandlers
-  /** What the keys of a remote-style tile do. */
-  readonly keys: KeyPresses
+  /** What the keys of a remote-style tile do; a cell that draws no device has none. */
+  readonly keys?: KeyPresses
 }
+
+const NO_KEYS: KeyPresses = { inert: true, down: () => {}, up: () => {}, tap: () => {} }
 
 export function TileView({ drawn, handlers, keys }: TileViewProps): ReactElement {
   const { onPress, onSet, onStep, onToggle, onButton, onAsk, onOpen, onLongPress, openLabel } =
@@ -68,7 +70,7 @@ export function TileView({ drawn, handlers, keys }: TileViewProps): ReactElement
     case 'remote':
       return <RemoteTile data={drawn.data} {...hold} />
     case 'quick':
-      return <QuickTile data={drawn.data} {...hold} onPress={onPress} keys={keys} />
+      return <QuickTile data={drawn.data} {...hold} onPress={onPress} keys={keys ?? NO_KEYS} />
     case 'camera':
       // Another camera in the same place starts as a still.
       return (

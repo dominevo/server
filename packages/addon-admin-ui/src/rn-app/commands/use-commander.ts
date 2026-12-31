@@ -144,7 +144,7 @@ export function useCommander(): Commander {
           ? sent.reason
           : 'notConnected'
       const status = unsure ? 'unsure' : 'failed'
-      const said = { status, name, icon, ask, reason, before: '', answered: null }
+      const said: Outcome = { status, name, icon, ask, reason, before: '', answered: null }
       mark(deviceId, { ...said, noRetry: true })
     },
     [mark],
