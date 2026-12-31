@@ -13,14 +13,18 @@ const heavy = (keyframeBytes: number): CameraShape => ({
   ...{ gop: 100, pictureBytes: 4_000, keyframeBytes },
 })
 
+/**
+ * The second link gets slower after it was measured: a keyframe that was not too heavy for what it
+ * proved stands the picture still.
+ */
 const CASES = [
-  ['a first keyframe that drains in time', 6_000_000, 500_000],
-  ['a first keyframe that stands the picture still', 4_000_000, 800_000],
+  ['a first keyframe that drains in time', 6_000_000, 500_000, 6_000_000],
+  ['a first keyframe that stands the picture still', 4_000_000, 480_000, 1_600_000],
 ] as const
 
 describe.each(BOTH)('a step up to a heavy quality over a %s', (carrier) => {
-  it.each(CASES)('costs no sound: %s', async (_what, bitsPerSecond, keyframeBytes) => {
-    const path: PathShape = { bitsPerSecond, roundTripMs: 60 }
+  it.each(CASES)('costs no sound: %s', async (_what, bitsPerSecond, keyframeBytes, then) => {
+    const path = { bitsPerSecond: Number(bitsPerSecond), roundTripMs: 60 } satisfies PathShape
     const run = autoRig(
       carrier,
       path,
@@ -31,8 +35,11 @@ describe.each(BOTH)('a step up to a heavy quality over a %s', (carrier) => {
       },
       (clock) => new SyntheticSound(clock),
     )
-    await run.rig.run(20_000)
+    await run.rig.run(1_500)
+    path.bitsPerSecond = then
+    await run.rig.run(18_500)
     expect(run.served().map(({ step }) => step)).toContain('high')
+    expect(run.rig.lines('media stream stood still').length > 0).toBe(then < bitsPerSecond)
     // Each frame says its number: a run that shows a moment again moves the times, and loses none.
     const numbers = run.rig.page
       .sound(1)

@@ -892,6 +892,9 @@ says which steps a camera has and opens them. It starts on the lowest quality.
   probe goes straight to the best quality it proved. After one that was too slow: 15 s, 30 s, then 60 s, one wait and one
   measurement for all streams of the connection. A probe never has over 768 KB on its way: a carrier ends the
   connection at 1 MB.
+- **The keyframe of a step up** that was waited for is weighed too: when the proven speed takes longer for it than a page
+  may owe pictures (`LIVE_UNCONFIRMED_MAX_MS`, 1.5 s), the pictures served go on and the step is left out like a refused
+  one (`STEP_AGAIN_MS`). A link that is not measured says nothing.
 - **Down** by the rules of the WebRTC view. Under the lowest quality is the 360-line conversion, the same child as the
   WebRTC view's. While detection is slow it is not started: the picture stays, with `auto.why: detection-busy`
   until the brake lets go.
@@ -915,7 +918,7 @@ says which steps a camera has and opens them. It starts on the lowest quality.
 - **What the page does:** it sends `view` with the `open` (under 240 pixels the lowest quality is kept), draws `auto.step`, and
   answers `auto.why: codec-unasked` with `accept { stream, yes, no }`, once for each codec named. It ignores filler. It asks
   for `auto` only when `welcome.features` has that word.
-- Log: `media stream: automatic quality wants another step` with the numbers, `… stays, the step cannot be had`,
+- Log: `media stream: automatic quality wants another step` with the numbers, `… stays, the step cannot be had`, `… stays, the keyframe is too heavy`,
   `… does not climb` with the reason, and `auto: { step, ups, downs }` on `media stream ended`. Those of a recording say `automatic quality of a recording`,
   and `… leaves a quality out` names the `quality` and the `reason` (`not-recorded`, `unreadable`, `slow-disk`, `no-room`, `not-shown`,
   `codec-unasked`, `codec-unsupported`), once until the reason changes or the quality was shown.

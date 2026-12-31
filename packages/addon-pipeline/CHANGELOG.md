@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A drag where the small quality has no footage holds its picture unless the link has room for a better one, and returns to the small one at the next position that has it.
 - A drag or a release on older footage no longer finds nothing in a quality that was still being listed from disk.
 - Opening a recording asks the device about a codec it was not asked about, instead of saying that the recording cannot be played.
+- Automatic quality stays where it is when the next keyframe of a better one would hold the picture up for more than 1.5 s on this link.
 
 ## [0.1.52] - 2026-12-30
 

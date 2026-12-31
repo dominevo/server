@@ -95,6 +95,11 @@ export interface PictureChange {
    * much for the link, or it is not shown at all. Absent: now.
    */
   judge?(report: GopAttachReport): StartVerdict
+  /**
+   * The keyframe a passed over start was waited for is there. `null`: it is shown. Else it is not,
+   * the pictures served go on, and this is called once they were given up.
+   */
+  judgeKeyframe?(bytes: number): (() => void) | null
   /** They are served from here on; said before the first of them. */
   changed(): void
   /** The pictures served go on. */
@@ -231,6 +236,12 @@ export class LiveStream implements MediaStream {
         if (phase === 'served') return this.receive(unit)
         if (phase === 'before') held = [...held, unit]
         if (phase !== 'at-keyframe' || !unit.keyframe || start === null) return
+        const passedUp = told.judgeKeyframe?.(unit.data.byteLength) ?? null
+        if (passedUp !== null) {
+          cancel()
+          if (this.next === next) this.next = null
+          return passedUp()
+        }
         held = [unit]
         serve(start, startingAt(unit, start))
       },

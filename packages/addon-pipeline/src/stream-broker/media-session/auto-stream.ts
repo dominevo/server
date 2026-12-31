@@ -11,6 +11,7 @@ import { describeClimbHold, HoldLogGate } from '../webrtc/climb-hold.js'
 import { deliveryWindowMs } from '../webrtc/delivery-meter.js'
 import { buildStallSample } from '../webrtc/stall-tracker.js'
 import { AUTO_CONFIG, HOLD_LOG_QUIET_MS, STEP_AGAIN_MS } from './auto-rule.js'
+import { LIVE_UNCONFIRMED_MAX_MS } from './limits.js'
 import type { SessionLog } from './line-budget.js'
 import type { LinkProbe } from './link-probe.js'
 import { LinkProof } from './link-proof.js'
@@ -335,6 +336,17 @@ export class AutoStream implements MediaStream {
             if (verdict === 'at-keyframe') waitFor(KEYFRAME_WAIT_MAX_MS)
             return verdict
           },
+          ...(climbs
+            ? {
+                judgeKeyframe: (bytes: number) =>
+                  this.isTooHeavy(bytes)
+                    ? () => {
+                        if (over()) this.tooHeavy(step, bytes, why, otherwise)
+                        move.abort.abort()
+                      }
+                    : null,
+              }
+            : {}),
           changed: () => {
             if (over()) this.changed(step, opening.served, why)
           },
@@ -373,6 +385,36 @@ export class AutoStream implements MediaStream {
       ((burstBytes * 8) / burstMs / START_WEIGHS_MORE) * AUTO_CONFIG.climbCapacityMargin > kbps
     if (isTooMuch) return 'never'
     return (burstBytes * 8) / kbps > START_MAX_MS ? 'at-keyframe' : 'now'
+  }
+
+  /**
+   * One keyframe that the link takes longer for than a page may owe pictures would hold the picture
+   * up. A link that is not measured says nothing.
+   */
+  private isTooHeavy(bytes: number): boolean {
+    const { kbps } = this.proof
+    return kbps !== null && (bytes * 8) / kbps > LIVE_UNCONFIRMED_MAX_MS
+  }
+
+  /** Left out for a while, like a step that was refused: the pictures served go on. */
+  private tooHeavy(
+    step: QualityStep,
+    keyframeBytes: number,
+    why: 'link-proven' | 'link-behind',
+    otherwise: (() => void) | null,
+  ): void {
+    const { stream, deviceId, logger } = this.context
+    const provenKbps = Math.round(this.proof.kbps ?? 0)
+    logger.info('media stream: automatic quality stays, the keyframe is too heavy', {
+      tags: { deviceId },
+      meta: {
+        ...{ stream, step, stays: this.shown, keyframeBytes, provenKbps },
+        ...{ wouldTakeMs: Math.round((keyframeBytes * 8) / provenKbps) },
+        limitMs: LIVE_UNCONFIRMED_MAX_MS,
+      },
+    })
+    this.withheld.set(step, this.now + STEP_AGAIN_MS)
+    this.goOn(step, why, otherwise)
   }
 
   private changed(

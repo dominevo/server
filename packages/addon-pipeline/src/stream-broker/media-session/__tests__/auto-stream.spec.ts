@@ -124,6 +124,28 @@ describe('a stream opened with automatic quality', () => {
     expect(names(served())).toHaveLength(2)
   })
 
+  it('a next keyframe that would hold the picture up too long is not shown either', async () => {
+    const { rig, steps, served } = autoRig('web-socket', link(4_000), (fake) => {
+      // The bitrate of `high` has room; one keyframe of it is 1.6 s of this link.
+      fake.kbpsOf = (step) => (step === 'high' ? 2_000 : CAMERA_KBPS[step])
+      fake.shapeOf = (step) =>
+        step === 'high'
+          ? { gop: 50, keyframeBytes: 800_000, pictureBytes: 4_000 }
+          : shapeOf(CAMERA_KBPS.low)
+      fake.answer = (step) => (step === 'mid' ? { ok: false, refusal: { why: 'not-taken' } } : null)
+    })
+    await rig.run(20_000, 5)
+
+    expect(steps.asked).toEqual(['high', 'mid'])
+    expect(names(served())).toEqual(['low'])
+    expect(rig.lines('media stream stood still')).toEqual([])
+    expect(steps.openSources).toBe(1)
+    const lines = rig.lines('media stream: automatic quality stays, the keyframe is too heavy')
+    expect(lines).toMatchObject([
+      { meta: { step: 'high', stays: 'low', keyframeBytes: expect.any(Number), limitMs: 1_500 } },
+    ])
+  })
+
   it('a quality that nobody measured and that is too much is not shown', async () => {
     const { rig, served, steps } = autoRig('web-socket', link(10_500), (fake) => {
       fake.held = 40
