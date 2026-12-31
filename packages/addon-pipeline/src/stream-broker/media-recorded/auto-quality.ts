@@ -419,7 +419,9 @@ export class AutoQuality {
     this.search = null
     if (needs === null || this.measuring !== null) return
     await this.measure(tier)
-    if (this.search === null && this.moving === null && this.cancelTick !== null) {
+    // The page may have moved the pointer meanwhile: nothing changes until a position is shown,
+    // and under a finger none is.
+    if (this.isShown && this.search === null && this.moving === null && this.cancelTick !== null) {
       this.proof.climbIfProven()
     }
   }

@@ -168,6 +168,29 @@ it('a drag shows the smallest quality, and the place it ends at goes on as befor
   expect(servedNow(rig)).toBe('high')
 })
 
+it('a measurement that ends while the finger is down changes nothing of the drag', async () => {
+  const three = [footage('high', 8_000), footage('mid', 4_000), footage('low', 1_000)]
+  // The drag begins at each of these moments: one of them finds the measurement of the way up.
+  for (let startAt = 45_800; startAt <= 46_500; startAt += 100) {
+    const path = { ...FAST }
+    const rig = open({ path }, three)
+    await rig.run(10_000)
+    path.bitsPerSecond = 1_000_000
+    await rig.run(25_000)
+    path.bitsPerSecond = FAST.bitsPerSecond
+    await rig.run(startAt - 35_000)
+    rig.ask({ t: 'scrubStart', ...STREAM })
+    rig.ask({ t: 'scrubTo', ...STREAM, atMs: AT + MINUTE })
+    await rig.run(4_000)
+    const runs = rig.runs().length
+    rig.ask({ t: 'scrubTo', ...STREAM, atMs: AT + 2 * MINUTE })
+    await rig.run(500)
+    expect({ startAt, refused: rig.said('refused') }).toEqual({ startAt, refused: [] })
+    expect({ startAt, served: servedNow(rig) }).toEqual({ startAt, served: 'low' })
+    expect(rig.runs()).toHaveLength(runs + 1)
+  }
+})
+
 it('a quality of a codec nobody asked the device about waits for the answer, as with live pictures', async () => {
   const recorded = [footage('high', 8_000, H265), footage('low', 1_000)]
   const rig = open({}, recorded)
