@@ -183,7 +183,6 @@ function MediaCastSheet({
   const t = useMediaT()
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
-  const { height } = useWindowDimensions()
   return (
     <SheetModal
       visible={visible}
@@ -193,14 +192,13 @@ function MediaCastSheet({
         styles.sheet,
         {
           backgroundColor: colors.backgroundElevated,
-          height: height - insets.top - SPACING.xl,
           paddingBottom: insets.bottom + SPACING.lg,
         },
       ]}
     >
       <SheetHeader title={t('media.cast.all')} onClose={onClose} />
       {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.list}>
         {details.cast.map((member) => (
           <CastLine key={member.id} member={member} resolve={resolve} headersFor={headersFor} />
         ))}
@@ -244,6 +242,7 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.md,
     paddingHorizontal: SCREEN_GUTTER,
   },
+  scroll: { flexShrink: 1 },
   list: { gap: SPACING.lg, paddingTop: SPACING.lg },
   line: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   lineText: { flex: 1, gap: SPACING.xs },

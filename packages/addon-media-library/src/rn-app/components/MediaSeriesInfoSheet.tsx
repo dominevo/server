@@ -1,25 +1,32 @@
 /**
- * MediaSeriesInfoSheet — everything the hub says about a series, in a
- * full-height sheet: title, year and seasons, how much is watched, and the
- * whole overview. Dragging the sheet down closes it.
+ * MediaSeriesInfoSheet — everything the hub says about a series or a film, in the detail sheet the
+ * episodes have: the picture, the title, year, seasons, rating and running time, how much is
+ * watched, the whole description and who made it. Nothing to play or mark: the page behind has it.
  */
 import React from 'react'
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
+import type { MediaUrls } from '../media-urls.js'
 import type { DetailFact } from '../media-watchlist.js'
-import { SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from '../use-media-t.js'
+import { MediaDetailBody, MediaDetailSheet } from './MediaDetailSheet.js'
 
 export interface MediaSeriesInfo {
   readonly title: string
-  /** Year and season count, already joined. */
-  readonly meta: string
+  /** The backdrop, else the poster. */
+  readonly picture: string | null
+  /** Year, seasons, rating, running time: the known ones. */
+  readonly meta: readonly string[]
   readonly overview: string | null
   readonly watched: number
   readonly total: number
-  /** Genres, runtime, certification and credits the hub knows; an empty one is absent. */
-  readonly facts?: readonly DetailFact[]
+  /** Genres and credits the hub knows; an empty one is absent. */
+  readonly facts: readonly DetailFact[]
+}
+
+/** How the read of the facts stands: not yet known is not the same as nothing to say. */
+export interface MediaInfoRead {
+  readonly isPending: boolean
+  readonly isError: boolean
+  readonly refetch: () => unknown
 }
 
 export interface MediaSeriesInfoSheetProps {
@@ -27,84 +34,56 @@ export interface MediaSeriesInfoSheetProps {
   readonly info: MediaSeriesInfo | null
   /** The sheet's heading; a series by default. */
   readonly heading?: string
+  readonly read: MediaInfoRead
+  readonly headersFor: MediaUrls['headersFor']
   readonly onClose: () => void
 }
 
 export function MediaSeriesInfoSheet({
   info,
   heading,
+  read,
+  headersFor,
   onClose,
 }: MediaSeriesInfoSheetProps): React.JSX.Element {
   const t = useMediaT()
-  const { colors } = useKitTheme()
-  const insets = useSafeAreaInsets()
-  const { height } = useWindowDimensions()
   return (
-    <SheetModal
-      visible={info !== null}
-      onClose={onClose}
-      testID="media-series-info-sheet"
-      sheetStyle={[
-        styles.sheet,
-        {
-          backgroundColor: colors.backgroundElevated,
-          height: height - insets.top - SPACING.xl,
-          paddingBottom: insets.bottom + SPACING.lg,
-        },
-      ]}
-    >
-      <SheetHeader title={heading ?? t('media.series.info')} onClose={onClose} />
-      {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
-      <ScrollView contentContainerStyle={styles.body}>
-        <Text style={[styles.title, { color: colors.foreground }]} accessibilityRole="header">
-          {info?.title ?? ''}
-        </Text>
-        {info !== null && info.meta.length > 0 ? (
-          <Text style={[styles.meta, { color: colors.foregroundMuted }]}>{info.meta}</Text>
-        ) : null}
-        {info !== null && info.total > 0 ? (
-          <Text style={[styles.meta, { color: colors.foregroundMuted }]}>
-            {t('media.series.episodesWatched', {
-              watched: info.watched,
-              total: info.total,
-            })}
-          </Text>
-        ) : null}
-        {(info?.facts ?? []).map((fact) => (
-          <View key={fact.key} style={styles.fact} testID={`media-info-${fact.key}`}>
-            <Text style={[styles.factLabel, { color: colors.foregroundMuted }]}>
-              {t(`media.info.${fact.key}`)}
-            </Text>
-            <Text style={[styles.factValue, { color: colors.foreground }]}>{fact.value}</Text>
-          </View>
-        ))}
-        <Text
-          style={[
-            styles.overview,
+    <MediaDetailSheet visible={info !== null} onClose={onClose} testID="media-series-info-sheet">
+      {info === null ? null : (
+        <MediaDetailBody
+          heading={heading ?? t('media.series.info')}
+          onClose={onClose}
+          picture={{ uri: info.picture, headersFor }}
+          title={info.title}
+          meta={info.meta}
+          note={
+            info.total > 0
+              ? t('media.series.episodesWatched', { watched: info.watched, total: info.total })
+              : null
+          }
+          overview={info.overview}
+          noOverview={t('media.series.noOverview')}
+          failed={
+            read.isError
+              ? {
+                  testID: 'media-info-failed',
+                  message: t('media.info.readFailed'),
+                  onRetry: () => void read.refetch(),
+                }
+              : null
+          }
+          boxes={[
             {
-              color: info?.overview ? colors.foreground : colors.foregroundMuted,
+              testID: 'media-info-facts',
+              facts: info.facts.map(({ key, value }) => ({
+                label: t(`media.info.${key}`),
+                value,
+              })),
             },
           ]}
-        >
-          {info?.overview ? info.overview : t('media.series.noOverview')}
-        </Text>
-      </ScrollView>
-    </SheetModal>
+          pending={read.isPending}
+        />
+      )}
+    </MediaDetailSheet>
   )
 }
-
-const styles = StyleSheet.create({
-  sheet: {
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    paddingTop: SPACING.md,
-    paddingHorizontal: SPACING.xl,
-  },
-  body: { gap: SPACING.md, paddingTop: SPACING.lg },
-  title: { fontSize: 24, fontWeight: TYPOGRAPHY.weight.bold },
-  meta: { fontSize: TYPOGRAPHY.size.md },
-  fact: { gap: SPACING.xs },
-  factLabel: { fontSize: TYPOGRAPHY.size.sm },
-  factValue: { fontSize: TYPOGRAPHY.size.md },
-  overview: { fontSize: TYPOGRAPHY.size.md, lineHeight: 22 },
-})

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Media app: marking an episode watched no longer reloads the series page; the page has one menu beside its buttons; holding an episode (or its menu button) opens a sheet with its whole description and file details. The two season buttons under the season are gone (the menu has them), Play moves on to the next season when one is finished, and an open list filtered or sorted by watched follows the mark.
+- Media: the series and film information sheet is now the same as the episode detail, and detail and cast sheets are only as tall as their content, clear of the status bar
 
 ## [0.1.68] - 2026-12-31
 

@@ -252,7 +252,7 @@ describe('the info facts', () => {
     expect(detailFacts(EMPTY)).toEqual([])
     expect(detailFacts(null)).toEqual([])
   })
-  it('lists the known ones in order', () => {
+  it('lists the known ones in order, the rating and running time being the meta line', () => {
     const facts = detailFacts({
       ...EMPTY,
       genres: ['Drama', 'Crime'],
@@ -262,8 +262,6 @@ describe('the info facts', () => {
     })
     expect(facts).toEqual([
       { key: 'genres', value: 'Drama, Crime' },
-      { key: 'runtime', value: '1h 35m' },
-      { key: 'certification', value: 'TV-MA' },
       { key: 'directors', value: 'Jo Doe' },
     ])
   })

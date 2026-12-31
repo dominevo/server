@@ -45,7 +45,7 @@ import { useMediaDevice } from './use-media-device.js'
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
-import { canWatchlist, detailFacts } from './media-watchlist.js'
+import { canWatchlist, detailFacts, ratingAndRuntime } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
 import { useItem, useItemDetails, useMediaUrls, useSetWatchlisted } from './use-media.js'
 import { Icon, haptics, useKitTheme } from '@dominevo/viewer-kit'
@@ -178,7 +178,6 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     durationMs !== null ? formatDuration(durationMs) : null,
     watched ? t('media.movie.watched') : null,
   ].filter((p) => p !== null)
-  const meta = metaParts.join(' · ')
   // Offered while the film is still to begin; the link is the source's, opened outside the app.
   const trailerUrl = hasDetail && !resumable && positionKnown ? details.data?.trailerUrl : null
   const trailerButton =
@@ -433,7 +432,14 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
           infoOpen && hasDetail
             ? {
                 title: detail.title,
-                meta,
+                picture: hero,
+                meta: [
+                  ...(detail.year === undefined || detail.year === null
+                    ? []
+                    : [detail.year.toString()]),
+                  ...ratingAndRuntime(details.data, durationMs),
+                  ...(watched ? [t('media.movie.watched')] : []),
+                ],
                 overview: detail.overview ?? null,
                 watched: 0,
                 total: 0,
@@ -441,6 +447,8 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
               }
             : null
         }
+        read={details}
+        headersFor={urls.headersFor}
         onClose={() => setInfoOpen(false)}
       />
       {watchMenu.sheet}

@@ -67,7 +67,7 @@ import { MediaBlockedFor } from './components/MediaBlockedFor.js'
 import { MediaCastRow, MediaCastRowSkeleton } from './components/MediaCastRow.js'
 import { MediaSeriesActions } from './components/MediaSeriesActions.js'
 import { useMediaDevice } from './use-media-device.js'
-import { detailFacts } from './media-watchlist.js'
+import { detailFacts, ratingAndRuntime } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
 import type { MediaMenuEntry, MediaMenuSection } from './components/MediaWatchSheet.js'
 import type { MediaItemSummary } from './media-model.js'
@@ -401,7 +401,6 @@ export function MediaSeriesScreen({
     detail?.year?.toString() ?? null,
     seasonCount > 0 ? t('media.series.seasonCount', { count: seasonCount }) : null,
   ].filter((p) => p !== null)
-  const meta = metaParts.join(' · ')
   const genres = details.data?.genres ?? []
   const hero = urls.resolve(detail?.fanartPath ?? detail?.posterPath ?? null)
   const seriesPoster = detail?.posterPath ?? null
@@ -686,7 +685,8 @@ export function MediaSeriesScreen({
           infoOpen && detail !== undefined && detail !== null
             ? {
                 title: detail.title,
-                meta,
+                picture: hero,
+                meta: [...metaParts, ...ratingAndRuntime(details.data, null)],
                 overview: detail.overview ?? null,
                 watched: seriesWatched,
                 total: seriesTotal,
@@ -694,6 +694,8 @@ export function MediaSeriesScreen({
               }
             : null
         }
+        read={details}
+        headersFor={urls.headersFor}
         onClose={() => setInfoOpen(false)}
       />
       {watchMenu.sheet}

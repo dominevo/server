@@ -241,13 +241,7 @@ export function castInitials(name: string): string {
   return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase()
 }
 
-export type DetailFactKey =
-  | 'genres'
-  | 'runtime'
-  | 'certification'
-  | 'creators'
-  | 'directors'
-  | 'writers'
+export type DetailFactKey = 'genres' | 'creators' | 'directors' | 'writers'
 
 export interface DetailFact {
   readonly key: DetailFactKey
@@ -258,19 +252,24 @@ function names(people: readonly MediaPerson[]): string {
   return people.map((p) => p.name).join(', ')
 }
 
+/** The rating and the running time of the info sheet's meta line: the file's length, else the source's. */
+export function ratingAndRuntime(
+  details: MediaItemDetails | null | undefined,
+  durationMs: number | null,
+): readonly string[] {
+  const minutes = details?.runtimeMinutes ?? 0
+  const runtimeMs = durationMs ?? (minutes > 0 ? minutes * 60_000 : null)
+  return [
+    details?.certification?.trim() ?? '',
+    runtimeMs === null ? '' : formatDuration(runtimeMs),
+  ].filter((part) => part.length > 0)
+}
+
 /** The facts the info sheet lists, in order; an empty one is not listed. */
 export function detailFacts(details: MediaItemDetails | null | undefined): readonly DetailFact[] {
   if (details === null || details === undefined) return []
   const all: readonly DetailFact[] = [
     { key: 'genres', value: details.genres.join(', ') },
-    {
-      key: 'runtime',
-      value:
-        details.runtimeMinutes !== null && details.runtimeMinutes > 0
-          ? formatDuration(details.runtimeMinutes * 60_000)
-          : '',
-    },
-    { key: 'certification', value: details.certification ?? '' },
     { key: 'creators', value: names(details.creators) },
     { key: 'directors', value: names(details.directors) },
     { key: 'writers', value: names(details.writers) },

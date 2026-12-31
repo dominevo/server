@@ -248,9 +248,17 @@ function KitSheetIconButton(p: {
     onClick: p.onPress,
   })
 }
+/** The card says the style it was given, so a spec can refuse a height of its own. */
 export const SheetModal = (
-  p: Kids & { readonly visible?: boolean },
-): ReturnType<typeof createElement> | null => (p.visible === false ? null : div(p))
+  p: Kids & { readonly visible?: boolean; readonly sheetStyle?: unknown },
+): ReturnType<typeof createElement> | null =>
+  p.visible === false
+    ? null
+    : createElement(
+        'div',
+        { 'data-testid': p.testID, 'data-sheet-style': JSON.stringify(p.sheetStyle ?? null) },
+        p.children,
+      )
 export const PickerSheet = (
   p: Kids & { readonly headerRight?: ReactNode },
 ): ReturnType<typeof createElement> =>
