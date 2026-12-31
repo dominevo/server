@@ -3,7 +3,7 @@ import type { IScopedLogger } from '@dominevo/types'
 import type { AuditWriter } from '../audit-ledger.js'
 import type { LibraryDb } from '../db.js'
 import type { FileActivity } from './activity.js'
-import type { BinDisk } from './disk.js'
+import { type BinDisk, presenceOf } from './disk.js'
 import { FileHistory } from './history.js'
 import { BinRecords } from './records.js'
 
@@ -36,6 +36,20 @@ export class BinContext {
 
   readonly invalid = (message: string): void => {
     this.deps.logger.warn(`dropped an unreadable row: ${message}`)
+  }
+
+  /** The library folders, asked once per operation: one that cannot be reached is said here. */
+  async roots(): Promise<readonly string[]> {
+    const configured = await this.deps.roots()
+    const away: string[] = []
+    for (const root of configured) {
+      if ((await presenceOf(root)) !== 'yes') away.push(root)
+    }
+    if (away.length > 0) {
+      this.deps.logger.warn('library folder not reachable', { meta: { count: away.length } })
+      this.deps.logger.debug('library folders not reachable', { meta: { folders: away } })
+    }
+    return configured
   }
 
   /** One move, restore or deletion at a time. */

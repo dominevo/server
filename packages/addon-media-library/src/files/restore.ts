@@ -11,9 +11,13 @@ export interface RestoreResult {
   readonly results: readonly MediaFileOutcome[]
 }
 
-export async function restoreEntry(ctx: BinContext, entry: BinEntryRow): Promise<RestoreResult> {
+export async function restoreEntry(
+  ctx: BinContext,
+  entry: BinEntryRow,
+  onRestored: (bytes: number) => void,
+): Promise<RestoreResult> {
   const files = (await ctx.records.files(entry.id)).filter((file) => file.state === 'binned')
-  const roots = await ctx.deps.roots()
+  const roots = await ctx.roots()
   const results: MediaFileOutcome[] = []
   const back: BinFileRow[] = []
   for (const file of files) {
@@ -27,8 +31,10 @@ export async function restoreEntry(ctx: BinContext, entry: BinEntryRow): Promise
         expected: file,
       })
       refusal = written.ok ? null : written.refusal
-      if (written.ok) back.push(file)
-      else await ctx.records.put(file)
+      if (written.ok) {
+        back.push(file)
+        onRestored(file.sizeBytes)
+      } else await ctx.records.put(file)
     }
     results.push({ id: file.id, name: file.name, refusal })
   }
@@ -40,7 +46,7 @@ export async function restoreEntry(ctx: BinContext, entry: BinEntryRow): Promise
   }
 }
 
-/** The catalogue first, then the records: a stop between the two is settled again at start-up. */
+/** The catalogue first, then the records: a stop between the two is settled by a later pass. */
 async function finishRestore(
   ctx: BinContext,
   entry: BinEntryRow,
@@ -53,7 +59,8 @@ async function finishRestore(
 }
 
 /**
- * Run before anything else touches the bin: put every record in agreement with the disk. It deletes
+ * Run at start-up and before every expiry pass, under the lock: put every interrupted record in
+ * agreement with the disk. It deletes
  * and renames nothing; a file the disk does not answer for keeps its record as it is.
  */
 export async function recoverBin(ctx: BinContext): Promise<void> {

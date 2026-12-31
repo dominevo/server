@@ -1,7 +1,7 @@
 /** The files of one film or series, as the index and the disk have them now. */
-import { lstat, statfs } from 'node:fs/promises'
+import { lstat, realpath, stat, statfs } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
-import type { MediaFileState, MediaTitleFile } from '@dominevo/types'
+import type { IScopedLogger, MediaFileState, MediaTitleFile } from '@dominevo/types'
 import { type LibraryDb, parseRows, queryAll, queryAllIn } from '../db.js'
 import { episodeRangeOf, hashKey } from '../naming.js'
 import { PROGRESS_PLAYING_WINDOW_MS } from '../progress-cadence.js'
@@ -27,6 +27,10 @@ export const INCOMING_WINDOW_MS = 2 * 60_000
 
 export interface TitleVideo {
   readonly path: string
+  /** Disk and inode: two paths with the same one are one file. */
+  readonly identity: string
+  /** Other catalogue paths that lead to this file. */
+  readonly aliases: readonly string[]
   readonly itemIds: readonly string[]
   /** As the disk says now. */
   readonly mtimeMs: number
@@ -43,6 +47,8 @@ export interface Title {
   readonly videos: readonly TitleVideo[]
   readonly companions: readonly Companion[]
   readonly folders: readonly string[]
+  /** Indexed video files that were not found on disk, absent or unreadable. */
+  readonly unreached: number
   readonly sharedManager: boolean
 }
 
@@ -51,6 +57,7 @@ export interface TitleDeps {
   readonly activity: FileActivity
   readonly now: () => number
   readonly invalid: (message: string) => void
+  readonly logger: IScopedLogger
 }
 
 export const fileIdOf = (path: string): string => `f_${hashKey(path)}`
@@ -132,35 +139,105 @@ async function sharedManagerOf(
 
 interface DiskVideo {
   readonly path: string
+  readonly identity: string
+  readonly aliases: readonly string[]
   readonly rows: readonly ItemRow[]
   readonly sizeBytes: number
   readonly mtimeMs: number
 }
 
-/** One entry per file that is on disk: a file that holds two episodes has two rows. */
-async function onDisk(rows: readonly ItemRow[]): Promise<DiskVideo[]> {
+interface Found {
+  readonly path: string
+  readonly identity: string
+  /** 0 for the file's own path, higher for one that goes through a link. */
+  readonly indirection: number
+  readonly rows: readonly ItemRow[]
+  readonly sizeBytes: number
+  readonly mtimeMs: number
+}
+
+async function found(path: string, rows: readonly ItemRow[]): Promise<Found> {
+  const own = await lstat(path)
+  const target = own.isSymbolicLink() ? await stat(path) : own
+  const real = await realpath(path)
+  return {
+    path,
+    identity: `${target.dev}:${target.ino}`,
+    indirection: own.isSymbolicLink() ? 2 : real === path ? 0 : 1,
+    rows,
+    sizeBytes: own.size,
+    mtimeMs: Math.floor(own.mtimeMs),
+  }
+}
+
+/** Whether `path` still leads to a regular file that is not the one of `identity`. */
+export async function isOtherCopy(path: string, identity: string): Promise<boolean> {
+  try {
+    const own = await lstat(path)
+    return own.isFile() && `${own.dev}:${own.ino}` !== identity
+  } catch {
+    return false
+  }
+}
+
+/**
+ * One entry per file that is on disk: a file that holds two episodes has two rows, and one reached by
+ * two paths is still one file.
+ */
+async function onDisk(
+  rows: readonly ItemRow[],
+): Promise<{ readonly videos: readonly DiskVideo[]; readonly unreached: readonly string[] }> {
   const byPath = new Map<string, ItemRow[]>()
   for (const row of rows) {
     if (row.filePath === null) continue
     byPath.set(row.filePath, [...(byPath.get(row.filePath) ?? []), row])
   }
-  const out: DiskVideo[] = []
+  const byFile = new Map<string, Found[]>()
+  const unreached: string[] = []
   for (const [path, held] of byPath) {
     try {
-      const found = await lstat(path)
-      const mtimeMs = Math.floor(found.mtimeMs)
-      out.push({ path, rows: held, sizeBytes: found.size, mtimeMs })
+      const file = await found(path, held)
+      byFile.set(file.identity, [...(byFile.get(file.identity) ?? []), file])
     } catch {
-      // Not there: there is nothing to show or to move.
+      unreached.push(path)
     }
   }
-  return out.toSorted((a, b) => a.path.localeCompare(b.path))
+  const videos = [...byFile.values()].flatMap((paths) => {
+    const [first, ...others] = paths.toSorted(
+      (a, b) => a.indirection - b.indirection || a.path.localeCompare(b.path),
+    )
+    if (first === undefined) return []
+    return [
+      {
+        path: first.path,
+        identity: first.identity,
+        aliases: others.map((other) => other.path),
+        rows: paths.flatMap((entry) => entry.rows),
+        sizeBytes: first.sizeBytes,
+        mtimeMs: first.mtimeMs,
+      },
+    ]
+  })
+  return { videos: videos.toSorted((a, b) => a.path.localeCompare(b.path)), unreached }
+}
+
+/** Said once per reading of a title; the paths only at debug. */
+function sayDropped(
+  deps: TitleDeps,
+  itemId: string,
+  message: string,
+  paths: readonly string[],
+): void {
+  if (paths.length === 0) return
+  deps.logger.warn(message, { tags: { itemId }, meta: { count: paths.length } })
+  deps.logger.debug(message, { tags: { itemId }, meta: { paths } })
 }
 
 export async function readTitle(deps: TitleDeps, item: ItemRow): Promise<Title> {
   const kind = item.kind === 'series' ? 'series' : 'movie'
   const rows = await rowsOf(deps, item)
-  const disk = await onDisk(rows)
+  const { videos: disk, unreached } = await onDisk(rows)
+  sayDropped(deps, item.id, 'files of a title not found on disk', unreached)
   const paths = disk.map((video) => video.path)
   const indexed = new Map(
     parseRows(
@@ -179,6 +256,8 @@ export async function readTitle(deps: TitleDeps, item: ItemRow): Promise<Title> 
     ].toSorted((a, b) => a - b)
     videos.push({
       path: video.path,
+      identity: video.identity,
+      aliases: video.aliases,
       itemIds,
       mtimeMs: video.mtimeMs,
       indexed: index === undefined ? null : { sizeBytes: index.sizeBytes, mtimeMs: index.mtimeMs },
@@ -197,7 +276,16 @@ export async function readTitle(deps: TitleDeps, item: ItemRow): Promise<Title> 
     })
   }
   const folders = [...new Set(paths.map((path) => dirname(path)))]
-  const companions = (await Promise.all(folders.map(companionsIn))).flat()
+  const listed = await Promise.all(
+    folders.map(async (folder) => ({ folder, entries: await companionsIn(folder) })),
+  )
+  sayDropped(
+    deps,
+    item.id,
+    'folders of a title that cannot be listed',
+    listed.flatMap(({ folder, entries }) => (entries === null ? [folder] : [])),
+  )
+  const companions = listed.flatMap(({ entries }) => entries ?? [])
   const owned = new Set(paths)
   return {
     item,
@@ -206,6 +294,7 @@ export async function readTitle(deps: TitleDeps, item: ItemRow): Promise<Title> 
     videos: markDuplicates(kind, videos),
     companions: companions.filter((entry) => entry.videos.some((video) => owned.has(video))),
     folders: [...new Set(paths.map((p) => (kind === 'series' ? seriesDirOf(p) : dirname(p))))],
+    unreached: unreached.length,
     sharedManager: await sharedManagerOf(deps, rows, paths),
   }
 }

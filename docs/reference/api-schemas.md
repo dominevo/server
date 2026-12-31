@@ -6690,7 +6690,7 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
 - `keepDays`: `number`
 - `totalBytes`: `number`
-- `entries`: `({ id: string; itemId: string; title: string; kind: "series" \| "movie"; files: number; bytes: number; binnedAt: number \| null; daysLeft: number \| null })[]`
+- `entries`: `({ id: string; itemId: string; title: string; kind: "series" \| "movie"; files: number; bytes: number; binnedAt: number \| null; daysLeft: number \| null; folder: "configured" \| "not-configured" })[]`
 
 ### `MediaBinMoveSchema`
 
@@ -6912,7 +6912,7 @@ Enum: `"crop" \| "thumbnail" \| "snapshot" \| "firstFrame" \| "lastFrame" \| "fu
 
 ### `MediaFileRefusalSchema`
 
-Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "missing" \| "unreadable" \| "not-a-file" \| "outside-library" \| "bin-unusable" \| "target-exists" \| "move-failed"`
+Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "missing" \| "unreadable" \| "not-a-file" \| "outside-library" \| "bin-unusable" \| "target-exists" \| "move-failed" \| "other-disk" \| "last-copy"`
 
 ### `MediaFileSchema`
 

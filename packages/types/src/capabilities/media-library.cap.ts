@@ -1799,7 +1799,7 @@ export const mediaLibraryCapability = {
       role: 'admin',
       caller: 'required',
     }),
-    /** How many days a file stays in the bin, applied to what is in it already too. */
+    /** How many days a file stays in the bin. Raising it lengthens what is there, lowering does not. */
     setBinKeepDays: method(
       z.object({ days: MediaBinKeepDaysSchema }),
       z.object({ keepDays: z.number().int() }),

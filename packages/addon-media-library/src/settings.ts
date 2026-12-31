@@ -523,7 +523,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           label: 'Keep binned files for (days)',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.label',
           description:
-            'A file moved to the bin is deleted for good after this many days. Its disk space is free only then.',
+            'A file moved to the bin is deleted for good after this many days, and its disk space is free only then. A lower number applies only to files moved from now on.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.description',
           min: 1,

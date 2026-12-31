@@ -2,9 +2,23 @@
  * The one module that writes to the media disks. Just before each write the real path is resolved
  * again: it must be inside a configured library folder, be a regular file, and be the file the
  * library knows (size and modification time). The bin is a hidden folder at the root of the same
- * library folder, so every move is a rename on one disk. Nothing is unlinked outside a bin.
+ * library folder and a move into it is a rename: a file of another disk mounted below the folder is
+ * refused (`other-disk`). Nothing is unlinked outside a bin, except a copy a restore made itself and
+ * could not verify.
  */
-import { link, lstat, mkdir, realpath, rename, rmdir, unlink } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { constants, createReadStream } from 'node:fs'
+import {
+  copyFile,
+  link,
+  lstat,
+  mkdir,
+  realpath,
+  rename,
+  rmdir,
+  unlink,
+  utimes,
+} from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { MediaFileRefusal } from '@dominevo/types'
 
@@ -86,6 +100,13 @@ export async function presenceOf(path: string): Promise<'yes' | 'no' | 'unknown'
   }
 }
 
+/** Whether `binPath` is in the bin of one of these folders, as configured or resolved. */
+export async function isInBinOf(binPath: string, roots: readonly string[]): Promise<boolean> {
+  return [...roots, ...(await realRoots(roots))].some((root) =>
+    isBelow(join(root, BIN_DIR), binPath),
+  )
+}
+
 /** A file of the library that may be moved; `expected` is what the index says of it. */
 export async function checkLibraryFile(
   path: string,
@@ -162,8 +183,8 @@ async function moveIn(input: MoveInput): Promise<Written> {
   try {
     await rename(real, input.binPath)
     return DONE
-  } catch {
-    return no('move-failed')
+  } catch (error) {
+    return no(codeOf(error) === 'EXDEV' ? 'other-disk' : 'move-failed')
   }
 }
 
@@ -188,27 +209,68 @@ async function existingAncestor(path: string): Promise<string> {
 /** Hard links are how a file takes a place only if the place is free; some disks have none. */
 const NO_LINKS: ReadonlySet<string> = new Set(['ENOTSUP', 'EOPNOTSUPP', 'EPERM', 'ENOSYS'])
 
-async function placeWithoutOverwriting(from: string, to: string): Promise<Written> {
+/**
+ * Drop the name a file has in the bin, once the disk shows that the file at `to` IS that file and has
+ * a second name. Anything else keeps the bin copy.
+ */
+async function dropBinName(from: string, to: string, expected: KnownVersion): Promise<Written> {
+  try {
+    const [kept, placed] = await Promise.all([lstat(from), lstat(to)])
+    const same = kept.dev === placed.dev && kept.ino === placed.ino
+    if (!same || placed.size !== expected.sizeBytes || placed.nlink < 2) return no('move-failed')
+    await unlink(from)
+    return DONE
+  } catch {
+    return no('move-failed')
+  }
+}
+
+async function digestOf(path: string): Promise<string> {
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(path)) hash.update(chunk)
+  return hash.digest('hex')
+}
+
+/** For a disk without hard links: a copy that cannot overwrite, read back before the bin's goes. */
+async function copyWithoutOverwriting(
+  from: string,
+  to: string,
+  expected: KnownVersion,
+): Promise<Written> {
+  try {
+    await copyFile(from, to, constants.COPYFILE_EXCL)
+  } catch (error) {
+    return no(codeOf(error) === 'EEXIST' ? 'target-exists' : 'move-failed')
+  }
+  try {
+    const copied = await lstat(to)
+    if (copied.size !== expected.sizeBytes || (await digestOf(to)) !== (await digestOf(from))) {
+      // The copy is this call's own: the exclusive create proves nothing was there before it.
+      await unlink(to)
+      return no('move-failed')
+    }
+    await utimes(to, expected.mtimeMs / 1000, expected.mtimeMs / 1000)
+    await unlink(from)
+    return DONE
+  } catch {
+    return no('move-failed')
+  }
+}
+
+async function placeWithoutOverwriting(
+  from: string,
+  to: string,
+  expected: KnownVersion,
+): Promise<Written> {
   try {
     await link(from, to)
   } catch (error) {
-    if (codeOf(error) === 'EEXIST') return no('target-exists')
-    if (!NO_LINKS.has(codeOf(error))) return no('move-failed')
-    if ((await presenceOf(to)) !== 'no') return no('target-exists')
-    try {
-      await rename(from, to)
-      return DONE
-    } catch {
-      return no('move-failed')
-    }
+    const code = codeOf(error)
+    if (code === 'EEXIST') return no('target-exists')
+    if (code === 'EXDEV') return no('other-disk')
+    return NO_LINKS.has(code) ? copyWithoutOverwriting(from, to, expected) : no('move-failed')
   }
-  try {
-    await unlink(from)
-  } catch {
-    // Both names are the same file: the next restore or emptying drops the one in the bin.
-    return no('move-failed')
-  }
-  return DONE
+  return dropBinName(from, to, expected)
 }
 
 /** Put a file of the bin back at its old path. Whatever is there now stays: it is never overwritten. */
@@ -231,10 +293,9 @@ async function putBack(input: PutBackInput): Promise<Written> {
   const there = await statOf(input.toPath)
   if (there.ok && there.value.dev === found.value.dev && there.value.ino === found.value.ino) {
     // An interrupted restore: the file is already in its place, under both names.
-    await unlink(input.binPath)
-    return DONE
+    return dropBinName(input.binPath, input.toPath, input.expected)
   }
-  return placeWithoutOverwriting(input.binPath, input.toPath)
+  return placeWithoutOverwriting(input.binPath, input.toPath, input.expected)
 }
 
 export interface RemoveInput {

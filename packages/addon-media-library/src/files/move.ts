@@ -3,9 +3,17 @@ import { randomUUID } from 'node:crypto'
 import type { MediaFileOutcome, MediaFileRefusal, MediaStopFetching } from '@dominevo/types'
 import { snapshotOf } from './catalogue.js'
 import type { BinContext } from './context.js'
-import { binPathOf, checkLibraryFile, type KnownVersion } from './disk.js'
+import { binPathOf, checkLibraryFile, type KnownVersion, presenceOf, type Written } from './disk.js'
 import type { BinFileRow } from './records.js'
-import { companionsWith, fileIdOf, stateOf, type Title, type TitleVideo } from './title.js'
+import {
+  companionsWith,
+  episodeKeysOf,
+  fileIdOf,
+  isOtherCopy,
+  stateOf,
+  type Title,
+  type TitleVideo,
+} from './title.js'
 
 export interface Selection {
   readonly videos: readonly TitleVideo[]
@@ -27,18 +35,18 @@ export function selectionOf(title: Title, fileIds: readonly string[] | undefined
   }
 }
 
+/** Every indexed video of the title is on disk: nothing is missing or cannot be read. */
+export const isComplete = (title: Title): boolean =>
+  title.unreached === 0 && title.videos.length > 0
+
 /**
  * A film is dropped by unfollowing it, a series only as a whole: there is no way to say that single
- * episodes are not wanted.
+ * episodes are not wanted. Nothing is dropped while one of the files cannot be reached.
  */
-export function stopFetchingOf(
-  kind: Title['kind'],
-  followed: boolean,
-  whole: boolean,
-): MediaStopFetching {
+export function stopFetchingOf(title: Title, followed: boolean, whole: boolean): MediaStopFetching {
   if (!followed) return 'not-needed'
-  if (whole) return 'possible'
-  return kind === 'movie' ? 'not-needed' : 'unavailable'
+  if (!whole) return title.kind === 'movie' ? 'not-needed' : 'unavailable'
+  return isComplete(title) ? 'possible' : 'unavailable'
 }
 
 interface Planned {
@@ -75,12 +83,17 @@ export const stateDeps = (ctx: BinContext) => ({
   activity: ctx.deps.activity,
   now: ctx.deps.now,
   invalid: ctx.invalid,
+  logger: ctx.deps.logger,
 })
 
 /** Every check that can be made before anything is written. */
-async function planOf(ctx: BinContext, title: Title, selection: Selection): Promise<Plan> {
+async function planOf(
+  ctx: BinContext,
+  title: Title,
+  selection: Selection,
+  roots: readonly string[],
+): Promise<Plan> {
   const entryId = `bin_${ctx.deps.now().toString(36)}_${randomUUID().slice(0, 8)}`
-  const roots = await ctx.deps.roots()
   const files: Planned[] = []
   const refused: MediaFileOutcome[] = selection.unknown.map((id) => ({
     id,
@@ -131,32 +144,79 @@ async function planOf(ctx: BinContext, title: Title, selection: Selection): Prom
   return { entryId, files, refused }
 }
 
+/** Whether a duplicate leaving now would take the last real copy the selection meant to keep. */
+async function takesLastCopy(
+  title: Title,
+  selection: Selection,
+  video: TitleVideo,
+): Promise<boolean> {
+  if (!video.file.duplicate) return false
+  const chosen = new Set(selection.videos.map((entry) => entry.path))
+  const keys = title.kind === 'movie' ? [null] : episodeKeysOf(video.file)
+  for (const key of keys) {
+    const kept = title.videos.filter(
+      (entry) =>
+        !chosen.has(entry.path) && (key === null || episodeKeysOf(entry.file).includes(key)),
+    )
+    if (kept.length === 0) continue
+    const there = await Promise.all(kept.map((entry) => isOtherCopy(entry.path, video.identity)))
+    if (!there.includes(true)) return true
+  }
+  return false
+}
+
+/**
+ * What the disk shows after a move that answered an error: a rename can fail and still have happened.
+ * `unknown` keeps the record for a later pass.
+ */
+async function outcomeOf(written: Written, binPath: string): Promise<'moved' | 'kept' | 'unknown'> {
+  if (written.ok) return 'moved'
+  if (written.refusal !== 'move-failed') return 'kept'
+  const there = await presenceOf(binPath)
+  if (there === 'unknown') return 'unknown'
+  return there === 'yes' ? 'moved' : 'kept'
+}
+
+/** Whether every indexed video of the title, by every path, is gone to the bin. */
+async function allGone(title: Title, moved: ReadonlySet<string>): Promise<boolean> {
+  if (!isComplete(title) || !title.videos.every((video) => moved.has(video.path))) return false
+  const aliases = title.videos.flatMap((video) => video.aliases)
+  const left = await Promise.all(aliases.map(presenceOf))
+  return left.every((presence) => presence === 'no')
+}
+
+/** `onMoved` is told of each file as it moves, so a later throw loses no account of it. */
 export async function moveToBin(
   ctx: BinContext,
   userId: string,
   title: Title,
   selection: Selection,
+  onMoved: (bytes: number) => void,
 ): Promise<MoveResult> {
-  const plan = await planOf(ctx, title, selection)
+  const roots = await ctx.roots()
+  const plan = await planOf(ctx, title, selection, roots)
   const results: MediaFileOutcome[] = [...plan.refused]
   const moved = new Set<string>()
   let movedBytes = 0
   if (plan.files.length > 0) {
     const itemIds = new Set(plan.files.flatMap((entry) => entry.video?.itemIds ?? []))
+    const now = ctx.deps.now()
     await ctx.records.open(
       {
         id: plan.entryId,
         itemId: title.item.id,
         title: title.item.title,
         kind: title.kind,
-        binnedAt: ctx.deps.now(),
+        binnedAt: now,
+        keepDays: await ctx.deps.keepDays(),
+        ageMs: 0,
+        agedAt: now,
         userId,
         snapshot: await snapshotOf(ctx.deps.db, title, itemIds, ctx.invalid),
       },
       plan.files.map((entry) => entry.row),
     )
   }
-  const roots = await ctx.deps.roots()
   for (const planned of plan.files) {
     const { row, video, expected } = planned
     // A companion stays with a video that stayed.
@@ -164,8 +224,11 @@ export async function moveToBin(
       await ctx.records.drop(row.id)
       continue
     }
-    const late = video === null ? null : await refusalOf(ctx, video)
-    const written =
+    let late = video === null ? null : await refusalOf(ctx, video)
+    if (late === null && video !== null && (await takesLastCopy(title, selection, video))) {
+      late = 'last-copy'
+    }
+    const written: Written =
       late === null
         ? await ctx.deps.disk.moveIn({
             path: row.cataloguePath,
@@ -173,20 +236,20 @@ export async function moveToBin(
             expected,
             binPath: row.binPath,
           })
-        : { ok: false as const, refusal: late }
+        : { ok: false, refusal: late }
+    const outcome = await outcomeOf(written, row.binPath)
     const id = video?.file.id ?? fileIdOf(row.fromPath)
-    if (written.ok) {
-      await ctx.records.put({ ...row, state: 'binned' })
+    if (outcome === 'moved') {
+      onMoved(row.sizeBytes)
       movedBytes += row.sizeBytes
       if (video !== null) moved.add(video.path)
+      await ctx.records.put({ ...row, state: 'binned' })
       results.push({ id, name: row.name, refusal: null })
     } else {
-      await ctx.records.drop(row.id)
-      results.push({ id, name: row.name, refusal: written.refusal })
+      if (outcome === 'kept') await ctx.records.drop(row.id)
+      results.push({ id, name: row.name, refusal: written.ok ? null : written.refusal })
     }
-    ctx.deps.logger.debug('file for the bin', {
-      meta: { name: row.name, refusal: written.ok ? null : written.refusal },
-    })
+    ctx.deps.logger.debug('file for the bin', { meta: { name: row.name, outcome } })
   }
   await ctx.records.closeIfEmpty(plan.entryId)
   const count = results.filter((result) => result.refusal === null).length
@@ -195,6 +258,6 @@ export async function moveToBin(
     moved: count,
     movedBytes,
     results,
-    all: selection.whole && title.videos.every((video) => moved.has(video.path)),
+    all: selection.whole && (await allGone(title, moved)),
   }
 }

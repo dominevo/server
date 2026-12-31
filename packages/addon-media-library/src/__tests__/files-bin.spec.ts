@@ -198,9 +198,9 @@ describe('the files of a title and its bin', () => {
     const files = rig.service()
     const held = async () => (await files.provider.listBin({ caller: ADMIN })).entries
 
-    rig.clock.offset = 29 * DAY
-    await files.expire()
-    await expect(held()).resolves.toHaveLength(1)
+    await rig.days(29)
+    await expect(held()).resolves.toMatchObject([{ daysLeft: 1 }])
+    const aged = rig.clock.offset
 
     // A date ahead of the clock.
     rig.clock.offset = -DAY
@@ -208,7 +208,7 @@ describe('the files of a title and its bin', () => {
     await expect(held()).resolves.toMatchObject([{ daysLeft: null }])
 
     // A setting that cannot be read.
-    rig.clock.offset = 400 * DAY
+    rig.clock.offset = aged + DAY
     rig.settings.keepDays = new Error('unreadable')
     await expect(files.expire()).rejects.toThrow('unreadable')
     rig.settings.keepDays = 30
@@ -221,6 +221,7 @@ describe('the files of a title and its bin', () => {
     await expect(held()).resolves.toMatchObject([{ binnedAt: null, daysLeft: null }])
 
     await rig.real.db.upsertMany(entries, ['id'], [{ ...row }])
+    rig.clock.offset += DAY
     await files.expire()
     await expect(held()).resolves.toEqual([])
     const history = await files.provider.listFileHistory({ caller: ADMIN })

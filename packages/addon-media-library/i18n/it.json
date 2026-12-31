@@ -94,7 +94,7 @@
   "mediaLibraryAddon.events.ready": "Pronto da guardare",
   "mediaLibraryAddon.events.ready.hint": "Nuovi episodi di una serie seguita, o un film seguito, sono nella libreria. Gli episodi che arrivano ravvicinati sono annunciati una volta sola.",
   "mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.label": "Conserva i file nel cestino (giorni)",
-  "mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.description": "Un file spostato nel cestino viene eliminato per sempre dopo questo numero di giorni. Lo spazio sul disco si libera solo allora.",
+  "mediaLibraryAddon.clusterSettings.s_folders.binKeepDays.description": "Un file spostato nel cestino viene eliminato per sempre dopo questi giorni, e solo allora libera spazio sul disco. Un numero più basso vale solo per i file spostati da ora in poi.",
   "mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.label": "Raggruppa i nuovi episodi per (minuti)",
   "mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.description": "I nuovi episodi di una serie seguita che arrivano entro questa finestra di quiete sono annunciati una volta, come un solo evento \"pronto da guardare\".",
   "mediaLibrary.notify.kind.label": "Pronto da guardare",

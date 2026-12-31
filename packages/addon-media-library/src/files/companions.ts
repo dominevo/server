@@ -39,13 +39,13 @@ function ownerOf(file: string, stems: readonly string[]): string | null {
   return owners.toSorted((a, b) => b.length - a.length)[0] ?? null
 }
 
-/** The companions of every video of one folder. A folder that cannot be listed has none to move. */
-export async function companionsIn(folder: string): Promise<readonly Companion[]> {
+/** The companions of every video of one folder; `null` for a folder that cannot be listed. */
+export async function companionsIn(folder: string): Promise<readonly Companion[] | null> {
   let entries
   try {
     entries = await readdir(folder, { withFileTypes: true })
   } catch {
-    return []
+    return null
   }
   const files = entries.filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
   const videos = files

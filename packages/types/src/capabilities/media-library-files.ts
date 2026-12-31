@@ -24,6 +24,10 @@ export const MEDIA_FILE_REFUSALS = [
   'bin-unusable',
   'target-exists',
   'move-failed',
+  /** The file is on another disk than its library folder. */
+  'other-disk',
+  /** A duplicate whose other copy is no longer there. */
+  'last-copy',
 ] as const
 export const MediaFileRefusalSchema = z.enum(MEDIA_FILE_REFUSALS)
 export type MediaFileRefusal = z.infer<typeof MediaFileRefusalSchema>
@@ -74,7 +78,8 @@ export type MediaTitleFiles = z.infer<typeof MediaTitleFilesSchema>
 /**
  * Whether "do not fetch again" can be asked: `possible` for a followed film, or for a followed series
  * when every one of its video files is chosen; `not-needed` when nothing would be fetched again;
- * `unavailable` for part of a followed series, which has no way to drop single episodes.
+ * `unavailable` for part of a followed series, which has no way to drop single episodes, and while a
+ * video file of the title is not found on disk.
  */
 export const MediaStopFetchingSchema = z.enum(['possible', 'not-needed', 'unavailable'])
 export type MediaStopFetching = z.infer<typeof MediaStopFetchingSchema>
@@ -132,7 +137,10 @@ export const MediaBinListSchema = z.object({
         bytes: NonNegativeInt,
         /** Ms since epoch; `null` when the stored date cannot be read, and then it never expires. */
         binnedAt: z.number().int().nullable(),
+        /** Of the days the entry was promised when binned; a lower setting does not shorten them. */
         daysLeft: NonNegativeInt.nullable(),
+        /** `not-configured`: its library folder is no longer in the settings; the files stay. */
+        folder: z.enum(['configured', 'not-configured']),
       }),
     )
     .readonly(),

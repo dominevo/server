@@ -42,7 +42,7 @@ export interface FilesRig {
   readonly activity: FileActivity
   readonly unfollowed: string[]
   readonly rescans: { count: number }
-  readonly settings: { keepDays: number | Error; scanning: boolean }
+  readonly settings: { keepDays: number | Error; scanning: boolean; roots: string[] | null }
   readonly follows: { listed: Followed[]; episodes: FollowEpisode[] }
   readonly clock: { offset: number }
   /** A file service over the same disk and store, as a restarted process would build it. */
@@ -53,6 +53,12 @@ export interface FilesRig {
   scan(): Promise<readonly AppearedFile[]>
   item(kind: 'series' | 'movie' | 'episode', episode?: number): Promise<ItemRow>
   fileIds(itemId: string): Promise<ReadonlyMap<string, string>>
+  /** A second catalogue row of the same film or episode, holding `filePath`. */
+  addRow(item: ItemRow, filePath: string): Promise<void>
+  /** Follows the series of the library, every episode aired. */
+  followSeries(): Promise<ItemRow>
+  /** One expiry pass a day, `count` days in a row. */
+  days(count: number): Promise<void>
   close(): void
 }
 
@@ -70,7 +76,7 @@ export async function filesRig(): Promise<FilesRig> {
   const activity = new FileActivity(() => Date.now())
   const unfollowed: string[] = []
   const rescans = { count: 0 }
-  const settings: FilesRig['settings'] = { keepDays: 30, scanning: false }
+  const settings: FilesRig['settings'] = { keepDays: 30, scanning: false, roots: null }
   const follows: FilesRig['follows'] = { listed: [], episodes: [] }
   const clock = { offset: 0 }
 
@@ -113,7 +119,7 @@ export async function filesRig(): Promise<FilesRig> {
       logger,
       audit,
       now: () => Date.now() + clock.offset,
-      roots: async () => [root],
+      roots: async () => settings.roots ?? [root],
       keepDays: async () => {
         if (settings.keepDays instanceof Error) throw settings.keepDays
         return settings.keepDays
@@ -146,8 +152,67 @@ export async function filesRig(): Promise<FilesRig> {
     return found
   }
 
+  const addRow: FilesRig['addRow'] = async (held, filePath) => {
+    const [row] = await real.db.query('media-library:items', { where: { id: held.id } })
+    const [indexed] = await real.db.query('media-library:files', {
+      where: { path: held.filePath ?? '' },
+    })
+    const found = await stat(filePath)
+    await real.db.upsertMany(
+      'media-library:items',
+      ['id'],
+      [
+        { ...row, tmdbId: 7 },
+        { ...row, id: `copy-${held.id}`, tmdbId: 7, filePath },
+      ],
+    )
+    await real.db.upsertMany(
+      'media-library:files',
+      ['path'],
+      [{ ...indexed, path: filePath, sizeBytes: found.size, mtimeMs: Math.floor(found.mtimeMs) }],
+    )
+  }
+
+  const followSeries: FilesRig['followSeries'] = async () => {
+    const series = await item('series')
+    follows.listed = [
+      {
+        kind: 'series',
+        id: series.id,
+        tmdbId: 7,
+        title: 'Show',
+        year: 2020,
+        fromSeason: 1,
+        createdAt: 1,
+        libraryItemId: series.id,
+        airedCount: 2,
+        missingCount: 0,
+        nextAirDate: null,
+        catalogRefreshedAt: null,
+        ended: null,
+      },
+    ]
+    follows.episodes = [1, 2].map((episode) => ({
+      season: 1,
+      episode,
+      absolute: episode,
+      title: null,
+      airDate: '2020-01-01',
+      hasFile: true,
+    }))
+    return series
+  }
+
   await scan()
   return {
+    addRow,
+    followSeries,
+    days: async (count) => {
+      for (let day = 0; day < count; day += 1) {
+        clock.offset += DAY
+        await service().expire()
+      }
+    },
     real,
     store,
     root,

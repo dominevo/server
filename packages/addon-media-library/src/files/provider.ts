@@ -5,11 +5,14 @@
 import type { CapCaller, IMediaLibraryProvider } from '@dominevo/types'
 import type { DominevoUserRef } from '../plex-users.js'
 import type { ItemRow } from '../rows.js'
+import { account } from './account.js'
 import { BinContext, type BinDeps } from './context.js'
+import { isInBinOf } from './disk.js'
 import { type FollowsOfTitle, followOf, refetchedOf, type TitleFollows } from './follows.js'
 import { moveToBin, type Selection, selectionOf, stateDeps, stopFetchingOf } from './move.js'
-import { daysLeftOf, expireBin, purgeEntry } from './purge.js'
+import { daysLeftOf, expireBin, lengthenEntries, purgeEntry } from './purge.js'
 import { recoverBin, restoreEntry } from './restore.js'
+import { Tally } from './tally.js'
 import { companionsWith, freeBytesOf, readTitle, type Title } from './title.js'
 
 export type MediaFiles = Pick<
@@ -67,6 +70,7 @@ export interface MediaFileService {
   readonly provider: MediaFiles
   /** To call once at start-up, before a scan. */
   readonly recover: () => Promise<void>
+  /** A pass: settles what was interrupted, ages the entries and deletes those whose days are over. */
   readonly expire: () => Promise<void>
 }
 
@@ -91,7 +95,7 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
     return {
       follow,
       followed,
-      stopFetching: stopFetchingOf(title.kind, followed, selection.whole),
+      stopFetching: stopFetchingOf(title, followed, selection.whole),
     }
   }
 
@@ -173,60 +177,53 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
         const title = await titleOf(userId, itemId)
         const selection = selectionOf(title, fileIds)
         const plan = await planFor(title, selection)
-        if (stopFetching && plan.stopFetching === 'unavailable') {
+        if (stopFetching && plan.followed && title.kind === 'series' && !selection.whole) {
           throw new FilesError(
             'stop-fetching-unavailable',
             'single episodes of a followed series cannot be dropped',
           )
         }
-        const result = await moveToBin(ctx, userId, title, selection)
-        const stopped = stopFetching && plan.follow !== null && result.all
-        if (stopped && plan.follow !== null) await deps.follows.unfollow(plan.follow.id)
-        const refused = result.results.length - result.moved
-        logger.info('files moved to the bin', {
-          tags: { itemId },
-          meta: {
+        const done = new Tally()
+        let refused: number | null = null
+        let reasons: readonly string[] = []
+        let stopped = false
+        try {
+          const result = await moveToBin(ctx, userId, title, selection, done.add)
+          if (stopFetching && plan.follow !== null && result.all) {
+            await deps.follows.unfollow(plan.follow.id)
+            stopped = true
+          }
+          refused = result.results.length - result.moved
+          reasons = [...new Set(result.results.flatMap((r) => r.refusal ?? []))]
+          return {
+            entryId: result.entryId,
             moved: result.moved,
-            bytes: result.movedBytes,
-            refused,
+            movedBytes: result.movedBytes,
+            results: [...result.results],
             stoppedFetching: stopped,
-            reasons: [...new Set(result.results.flatMap((r) => r.refusal ?? []))],
-          },
-        })
-        await deps.audit.record({
-          action: 'files-bin',
-          actorUserId: userId,
-          subject: { kind: 'item', id: itemId },
-          outcome: result.moved > 0 ? 'ok' : 'skipped',
-          detail: { files: result.moved, bytes: result.movedBytes, refused },
-        })
-        if (result.moved > 0) {
-          await ctx.history.record({
+          }
+        } finally {
+          await account(ctx, {
             operation: 'bin',
             userId,
             itemId,
             title: title.item.title,
-            files: result.moved,
-            bytes: result.movedBytes,
+            done,
+            refused,
+            meta: { stoppedFetching: stopped, reasons },
           })
-          deps.rescan()
-        }
-        return {
-          entryId: result.entryId,
-          moved: result.moved,
-          movedBytes: result.movedBytes,
-          results: [...result.results],
-          stoppedFetching: stopped,
         }
       }),
 
     listBin: async ({ caller }) => {
       personAdmin(caller)
       const keepDays = await deps.keepDays()
+      const roots = await deps.roots()
       const files = (await ctx.records.files()).filter((file) => file.state === 'binned')
-      const entries = (await ctx.records.entries())
-        .map((entry) => {
+      const listed = await Promise.all(
+        (await ctx.records.entries()).map(async (entry) => {
           const held = files.filter((file) => file.entryId === entry.id)
+          const there = await Promise.all(held.map((file) => isInBinOf(file.binPath, roots)))
           return {
             id: entry.id,
             itemId: entry.itemId,
@@ -235,9 +232,12 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
             files: held.length,
             bytes: sum(held.map((file) => file.sizeBytes)),
             binnedAt: entry.binnedAt,
-            daysLeft: daysLeftOf(entry.binnedAt, deps.now(), keepDays),
+            daysLeft: daysLeftOf(entry, deps.now(), keepDays),
+            folder: there.every(Boolean) ? ('configured' as const) : ('not-configured' as const),
           }
-        })
+        }),
+      )
+      const entries = listed
         .filter((entry) => entry.files > 0)
         .toSorted((a, b) => (b.binnedAt ?? 0) - (a.binnedAt ?? 0))
       return { keepDays, totalBytes: sum(entries.map((entry) => entry.bytes)), entries }
@@ -248,30 +248,23 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
         const { userId } = personAdmin(caller)
         const entry = await ctx.records.entry(entryId)
         if (entry === undefined) throw new FilesError('unknown-entry', entryId)
-        const result = await restoreEntry(ctx, entry)
-        const refused = result.results.length - result.restored
-        logger.info('files restored from the bin', {
-          tags: { itemId: entry.itemId },
-          meta: { restored: result.restored, bytes: result.bytes, refused },
-        })
-        await deps.audit.record({
-          action: 'files-restore',
-          actorUserId: userId,
-          subject: { kind: 'item', id: entry.itemId },
-          outcome: result.restored > 0 ? 'ok' : 'skipped',
-          detail: { files: result.restored, bytes: result.bytes, refused },
-        })
-        if (result.restored > 0) {
-          await ctx.history.record({
+        const done = new Tally()
+        let refused: number | null = null
+        try {
+          const result = await restoreEntry(ctx, entry, done.add)
+          refused = result.results.length - result.restored
+          return { restored: result.restored, results: [...result.results] }
+        } finally {
+          await account(ctx, {
             operation: 'restore',
             userId,
             itemId: entry.itemId,
             title: entry.title,
-            files: result.restored,
-            bytes: result.bytes,
+            done,
+            refused,
+            meta: {},
           })
         }
-        return { restored: result.restored, results: [...result.results] }
       }),
 
     emptyBin: ({ entryId, caller }) =>
@@ -282,30 +275,37 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
         if (entryId !== undefined && chosen.length === 0) {
           throw new FilesError('unknown-entry', entryId)
         }
+        const roots = await ctx.roots()
+        const done = new Tally()
         const total = { removed: 0, removedBytes: 0, failed: 0 }
-        for (const entry of chosen) {
-          const result = await purgeEntry(ctx, entry)
-          total.removed += result.removed
-          total.removedBytes += result.removedBytes
-          total.failed += result.failed
-        }
-        logger.info('bin emptied', { meta: { ...total, entries: chosen.length } })
-        await deps.audit.record({
-          action: 'files-empty',
-          actorUserId: userId,
-          outcome: total.failed === 0 ? 'ok' : 'failed',
-          detail: { ...total },
-        })
-        if (total.removed > 0) {
-          const [only] = chosen.length === 1 ? chosen : []
-          await ctx.history.record({
-            operation: 'empty',
-            userId,
-            itemId: only?.itemId ?? null,
-            title: only?.title ?? null,
-            files: total.removed,
-            bytes: total.removedBytes,
+        let completed = false
+        try {
+          for (const entry of chosen) {
+            const result = await purgeEntry(ctx, entry, roots, done.add)
+            total.failed += result.failed
+          }
+          completed = true
+        } finally {
+          total.removed = done.files
+          total.removedBytes = done.bytes
+          logger.info('bin emptied', { meta: { ...total, entries: chosen.length, completed } })
+          await deps.audit.record({
+            action: 'files-empty',
+            actorUserId: userId,
+            outcome: completed && total.failed === 0 ? 'ok' : 'failed',
+            detail: { ...total },
           })
+          if (done.files > 0) {
+            const [only] = chosen.length === 1 ? chosen : []
+            await ctx.history.record({
+              operation: 'empty',
+              userId,
+              itemId: only?.itemId ?? null,
+              title: only?.title ?? null,
+              files: done.files,
+              bytes: done.bytes,
+            })
+          }
         }
         return total
       }),
@@ -313,6 +313,7 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
     setBinKeepDays: async ({ days, caller }) => {
       const { userId } = personAdmin(caller)
       await deps.setKeepDays(days)
+      await ctx.locked(() => lengthenEntries(ctx, days))
       await deps.audit.record({
         action: 'files-keep-days',
         actorUserId: userId,
@@ -331,7 +332,11 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
   return {
     provider,
     recover: () => ctx.locked(() => recoverBin(ctx)),
-    expire: () => expireBin(ctx),
+    expire: () =>
+      ctx.locked(async () => {
+        await recoverBin(ctx)
+        await expireBin(ctx)
+      }),
   }
 }
 

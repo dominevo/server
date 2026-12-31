@@ -20,6 +20,11 @@ export const BinEntryRowSchema = z.object({
   kind: z.enum(['series', 'movie']),
   /** `null` when the stored date cannot be read: such an entry never expires. */
   binnedAt: z.number().int().nullable().catch(null),
+  /** The days this entry was promised, and how much of them has gone. Unreadable: never expires. */
+  keepDays: z.number().int().positive().nullable().catch(null),
+  ageMs: z.number().int().nonnegative().nullable().catch(null),
+  /** When the age was last brought up to date. */
+  agedAt: z.number().int().nullable().catch(null),
   userId: z.string(),
   snapshot: SnapshotSchema.catch({ items: [], watchlist: [], chosen: [] }),
 })
@@ -27,7 +32,7 @@ export type BinEntryRow = z.infer<typeof BinEntryRowSchema>
 
 /**
  * `moving` and `restoring` are written BEFORE the rename and replaced after it: a row left in one of
- * them was interrupted, and the start-up pass reads the disk to say which side of the rename it is on.
+ * them was interrupted, and the next pass reads the disk to say which side of the rename it is on.
  */
 export const BinFileRowSchema = z.object({
   id: z.string(),
@@ -75,6 +80,10 @@ export class BinRecords {
       { op: 'upsertMany', collection: BIN_ENTRIES, conflict: ['id'], rows: [entry] },
       fileWrite(files),
     ])
+  }
+
+  async putEntry(entry: BinEntryRow): Promise<void> {
+    await this.db.upsertMany(BIN_ENTRIES, ['id'], [entry])
   }
 
   async put(file: BinFileRow): Promise<void> {
