@@ -43,9 +43,9 @@ import {
 } from './block-build-stamp.js'
 import {
   inLanes,
-  LINK_LAUNCH_LANES,
   type LaunchOutcome,
   type LaunchRecord,
+  LINK_LAUNCH_LANES,
   summarizeLaunches,
 } from './block-launch-queue.js'
 import {
@@ -131,6 +131,8 @@ export interface BlockSupervisorDeps {
   readonly storeLoaded: () => boolean
   /** Re-read `core_blocks`. Called by a converge while `storeLoaded()` is false — the converge IS the retry (D3). Never throws. */
   readonly loadStore: () => Promise<void>
+  /** Runs after every converge pass, for retries that need no timer of their own. */
+  readonly afterPass?: () => void
 }
 
 /** The slice of `CoreBlockStore` the supervisor uses. */
@@ -360,6 +362,7 @@ export class BlockSupervisor {
   private async runPass(): Promise<void> {
     try {
       await this.reconcile()
+      this.deps.afterPass?.()
     } catch (err) {
       this.deps.logger.error('core-blocks converge failed', {
         meta: { error: err instanceof Error ? err.message : String(err) },

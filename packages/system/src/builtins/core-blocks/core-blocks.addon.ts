@@ -12,12 +12,11 @@
 import { randomUUID } from 'node:crypto'
 import * as path from 'node:path'
 import {
-  AutomationTemplatePayloadSchema,
   type AddonApi,
   ALL_CAPABILITY_DEFINITIONS,
+  AutomationTemplatePayloadSchema,
   actionSourceCapability,
   actionsCapability,
-  pickableEntitiesCapability,
   aiActionsCapability,
   armRemovalReconcile,
   BaseAddon,
@@ -48,12 +47,13 @@ import {
   irLibraryCapability,
   isStampedAs,
   legacyCustomizeKindsOf,
+  mediaPlayerCommandsCapability,
   normalizeCoreBlockWrite,
   PHASE_RECHECK_MS,
   type ProviderRegistration,
+  pickableEntitiesCapability,
   powerSourceCapability,
   type RecordsAccess,
-  mediaPlayerCommandsCapability,
   remoteCapability,
   remoteLayoutComponentsCapability,
   resolveCoreBlockEntry,
@@ -71,7 +71,6 @@ import { isRecord, parseConfirmedStateChanged } from '../shared/device-state-cha
 import { KeyedSerialiser } from '../shared/serialise-per-key.js'
 import { type ActionsRuntime, buildActionsRuntime } from './actions-wiring.js'
 import { buildAutomationAiActions } from './ai-actions-wiring.js'
-import { PickableEntitiesService, pickableSourcesOver } from './pickable-entities-service.js'
 import { requestAutomationRun } from './automation-run-now.js'
 import {
   automationTemplateInstancesOver,
@@ -86,8 +85,8 @@ import {
 } from './block-supervisor.js'
 import { type BlockTypeLib, loadBlockTypeDefs } from './block-type-defs.js'
 import { blocksInstanceRecordKinds, buildBlocksInstances } from './blocks-instances.js'
-import { blocksIntegrationPorts } from './blocks-integration-wiring.js'
 import { armBlocksIntegration, reconcileBlocksIntegration } from './blocks-integration.js'
+import { blocksIntegrationPorts } from './blocks-integration-wiring.js'
 import { CapLinksService } from './cap-links.js'
 import type { ClimateWindowService } from './climate-window-service.js'
 import { buildClimateWindowService } from './climate-window-wiring.js'
@@ -122,6 +121,7 @@ import { composeRedirects, LockDoorGate } from './lock-door-gate.js'
 import { type DeviceNames, doorSensorOf, linkedDoorOf, seedLockDoors } from './lock-door-sensor.js'
 import { mediaKeysRedirect } from './media-keys-redirect.js'
 import type { OwnKeyAction } from './media-roles.js'
+import { PickableEntitiesService, pickableSourcesOver } from './pickable-entities-service.js'
 import { powerSourceDevicesOver, switchOptionsOf } from './power-source-devices.js'
 import {
   type PowerSourceDevices,
@@ -139,23 +139,23 @@ import {
   seedRemoteSlices,
 } from './remote-wiring.js'
 import { actionOwner, automationOwner, schedulerOwner } from './runs-ledger.js'
+import { createSchedulerDevices, type SchedulerDevices } from './scheduler/scheduler-devices.js'
 import {
   armSchedulerEngine,
   buildSchedulersRuntime,
   hostOver,
   type SchedulersRuntime,
 } from './scheduler/scheduler-wiring.js'
-import { createSchedulerDevices, type SchedulerDevices } from './scheduler/scheduler-devices.js'
+import { serviceLeavesOfBlock, serviceSaveCheckOver } from './service-checks.js'
+import { listServiceMentions } from './service-mentions.js'
 import { SiteModesService } from './site-modes/site-modes-service.js'
 import { readComposedDeviceNames, writeComposedDeviceName } from './sync-composed-device-name.js'
 import type { TagsService } from './tags-service.js'
 import { buildTagsService } from './tags-wiring.js'
-import type { TimedRunService } from './timed-run/timed-run-service.js'
 import { retiredRunSaveRefusal } from './timed-run/retired-runs-conversion.js'
 import { RetiredRunsUpgrade } from './timed-run/retired-runs-wiring.js'
+import type { TimedRunService } from './timed-run/timed-run-service.js'
 import { armTimedRuns, buildTimedRunService } from './timed-run/timed-run-wiring.js'
-import { serviceLeavesOfBlock, serviceSaveCheckOver } from './service-checks.js'
-import { listServiceMentions } from './service-mentions.js'
 
 /**
  * How often the supervisor re-reads the world.
@@ -1087,6 +1087,8 @@ export class CoreBlocksAddon extends BaseAddon {
         return compileBlock(this.transpiler, input)
       },
       compilerStamp: blockCompilerStamp,
+      // Events may be dropped (D8): the converge also retries the waiting links.
+      afterPass: () => this.linkContributions?.retryWaiting(),
       logger: this.ctx.logger.child('supervisor'),
       // Compositions run in the shared `composer` builtin, never in a block
       // runner (D659). A composer that is not up yet throws here, and the
@@ -1771,6 +1773,14 @@ export class CoreBlocksAddon extends BaseAddon {
     this.subscribe({ category: EventCategory.DeviceRegistered }, () => {
       if (!links.hasAnswered()) links.requestPass()
     })
+    // A contribution whose source was not up is tried again when that device comes.
+    this.subscribe({ category: EventCategory.DeviceRegistered }, (event) => {
+      links.deviceChanged(event.data.deviceId)
+    })
+    this.subscribe({ category: EventCategory.DeviceBindingsChanged }, (event) => {
+      links.deviceChanged(event.data.deviceId)
+    })
+    this.ctx.addDisposer(() => links.stop())
     this.linkContributions = links
     links.requestPass()
   }

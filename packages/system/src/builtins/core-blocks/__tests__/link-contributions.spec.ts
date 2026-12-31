@@ -3,19 +3,21 @@
  * stamped `contributedBy`, and taken back when the link goes.
  */
 import {
-  compositionSourceKey,
-  coreBlockComposition,
   type Composition,
   type CompositionFeature,
   type CompositionFieldsFeature,
+  type CompositionProblemCode,
   type CompositionSourceRef,
   type CoreBlock,
+  compositionSourceKey,
+  coreBlockComposition,
   type IdentityLink,
   type IdentityLinksRead,
   type IScopedLogger,
 } from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CompositionChangedError, IDENTITY_LINKS_USER_ID } from '../composition-api.js'
+import { CompositionRefusedError } from '../composition-refused.js'
 import { LinkContributionReconciler, MAX_HOST_ATTEMPTS } from '../link-contributions.js'
 
 const PORT = { addonId: 'provider-unifi', stableId: 'port-7', deviceId: 10 }
@@ -70,6 +72,8 @@ interface World {
   readonly removed: readonly string[]
   readonly log: IScopedLogger
   setLinks(read: IdentityLinksRead): void
+  /** Every create is refused with these problem codes; null lets it land. */
+  refuse(code: CompositionProblemCode | null): void
 }
 
 function world(
@@ -85,6 +89,7 @@ function world(
   let links: IdentityLinksRead = { status: 'answered', links: [link()] }
   let writes = 0
   let nextId = 100
+  let refusal: CompositionProblemCode | null = null
   const removed: string[] = []
   const log = logger()
   const reconciler = new LinkContributionReconciler({
@@ -95,6 +100,11 @@ function world(
     blocks: () => blocks,
     create: async (host, features) => {
       writes += 1
+      if (refusal !== null) {
+        throw new CompositionRefusedError('refused', [
+          { code: refusal, path: 'features[0]', message: 'no `switch`' },
+        ])
+      }
       blocks.push(
         block(
           `b${nextId++}`,
@@ -136,6 +146,9 @@ function world(
     removed,
     setLinks: (read) => {
       links = read
+    },
+    refuse: (code) => {
+      refusal = code
     },
   }
 }
@@ -398,6 +411,77 @@ describe('LinkContributionReconciler', () => {
     expect(stamped(hostFeatures(w.blocks))).toHaveLength(0)
     expect(w.log.info).toHaveBeenCalledWith(
       expect.stringContaining('withdrawn'),
+      expect.objectContaining({ tags: { deviceId: CAMERA.deviceId } }),
+    )
+  })
+})
+
+describe('planning#1763: a source that is not up yet is waited for', () => {
+  const waits = expect.stringContaining('not up yet')
+  const settle = async (w: World) => {
+    await vi.advanceTimersByTimeAsync(5_000)
+    await w.reconciler.settled()
+  }
+
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  async function waiting(): Promise<World> {
+    const w = world()
+    w.refuse('source-capability-missing')
+    await w.reconciler.pass()
+    return w
+  }
+
+  it('says it once at info, tagged with the source, and warns about nothing', async () => {
+    const w = await waiting()
+    w.reconciler.retryWaiting()
+    await w.reconciler.settled()
+
+    expect(w.writes()).toBe(2)
+    expect(w.log.warn).not.toHaveBeenCalled()
+    expect(w.log.info).toHaveBeenCalledTimes(1)
+    expect(w.log.info).toHaveBeenCalledWith(
+      waits,
+      expect.objectContaining({ tags: { deviceId: PORT.deviceId } }),
+    )
+  })
+
+  it('runs again when the source device binds, once for a burst', async () => {
+    const w = await waiting()
+    w.refuse(null)
+    w.reconciler.deviceChanged(PORT.deviceId)
+    w.reconciler.deviceChanged(PORT.deviceId)
+    await settle(w)
+
+    expect(w.writes()).toBe(2)
+    expect(stamped(hostFeatures(w.blocks))).toHaveLength(1)
+  })
+
+  it('another device binding, or a converge with nothing waiting, does nothing', async () => {
+    const w = await waiting()
+    w.reconciler.deviceChanged(999)
+    await settle(w)
+    expect(w.writes()).toBe(1)
+
+    w.refuse(null)
+    w.reconciler.retryWaiting()
+    await w.reconciler.settled()
+    w.reconciler.retryWaiting()
+    await w.reconciler.settled()
+    expect(w.writes()).toBe(2)
+  })
+
+  it('any other refusal stays a warning and is not waited for', async () => {
+    const w = world()
+    w.refuse('source-missing')
+    await w.reconciler.pass()
+    w.reconciler.deviceChanged(PORT.deviceId)
+    await settle(w)
+
+    expect(w.writes()).toBe(1)
+    expect(w.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('host not reconciled'),
       expect.objectContaining({ tags: { deviceId: CAMERA.deviceId } }),
     )
   })

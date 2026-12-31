@@ -20,8 +20,8 @@
  */
 import {
   type CapabilityDefinition,
-  type CapCaller,
   type CapabilityLookup,
+  type CapCaller,
   type Composition,
   type CompositionBlockInput,
   type CompositionBlockPatch,
@@ -31,6 +31,7 @@ import {
   type CompositionSourceDescription,
   type CompositionSourceRef,
   type CompositionStateRead,
+  type CompositionTargetDescription,
   type CompositionValidation,
   type CompositionView,
   type CoreBlock,
@@ -38,22 +39,22 @@ import {
   compositionSourceKey,
   compositionSourceRefs,
   compositionUnionReads,
-  helperMembers,
   coreBlockComposition,
+  type DeviceType,
   describeComposableCaps,
   errMsg,
+  helperMembers,
   type ICoreBlocksProvider,
   type IScopedLogger,
-  type UnreleasedClaim,
   problemsBlockSave,
+  type UnreleasedClaim,
   validateComposition,
-  type CompositionTargetDescription,
-  type DeviceType,
 } from '@dominevo/types'
 import { customizationBlockName } from '@dominevo/types/node'
-import type { NamedCompositionInput } from './core-block-store.js'
 import { storedCustomizationTargets, storedPeers } from './composition-peers.js'
+import { CompositionRefusedError, isSourceNotUpRefusal } from './composition-refused.js'
 import type { CompositionDescriptions } from './composition-sources.js'
+import type { NamedCompositionInput } from './core-block-store.js'
 import { proposeForDevice, type RunningProposalPorts } from './running-proposal.js'
 
 export interface CompositionStoreView {
@@ -503,10 +504,14 @@ function refuse(
   subject: RefusalSubject,
   validation: CompositionValidation,
   memberDeviceIds: readonly number[],
+  writer?: CompositionWriter,
 ): never {
   const problems = describeProblems(validation)
   const meta = { name: subject.name, blockId: subject.blockId, problems }
-  if (memberDeviceIds.length === 0) {
+  // The link reconciler waits for a source that is not up yet and says so itself.
+  if (isLinkReconciler(writer) && isSourceNotUpRefusal(validation.problems)) {
+    deps.logger.debug('composition save refused — a source is not up yet', { meta })
+  } else if (memberDeviceIds.length === 0) {
     deps.logger.warn('composition save refused', { meta })
   } else {
     for (const deviceId of memberDeviceIds) {
@@ -516,8 +521,9 @@ function refuse(
       })
     }
   }
-  throw new Error(
+  throw new CompositionRefusedError(
     `core-blocks: the composition "${subject.name}" was refused — ${problems.join('; ')}`,
+    validation.problems,
   )
 }
 
@@ -847,6 +853,7 @@ export function buildCompositionWrites(deps: CompositionApiDeps): CompositionWri
             { name: block.name ?? blockId, blockId },
             judged.validation,
             judged.memberDeviceIds,
+            caller,
           )
         }
       }
@@ -891,7 +898,7 @@ export function buildCompositionWrites(deps: CompositionApiDeps): CompositionWri
         const name = await nameOnCreate(deps, block)
         const judged = await validateAgainstStore(deps, block.composition, null)
         if (!judged.validation.ok && problemsBlockSave(judged.validation.problems)) {
-          refuse(deps, { name, blockId: null }, judged.validation, judged.memberDeviceIds)
+          refuse(deps, { name, blockId: null }, judged.validation, judged.memberDeviceIds, caller)
         }
         const created = await deps.store.createComposition({ ...block, name }, caller.userId)
         deps.logger.info('composition created', {

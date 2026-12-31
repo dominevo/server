@@ -3,22 +3,22 @@ import {
   buildCapabilityLookup,
   type Composition,
   type CompositionBlockState,
+  type CompositionFieldsFeature,
   type CompositionListRead,
+  CompositionSchema,
   type CompositionSourceRef,
   type CompositionView,
-  type CompositionFieldsFeature,
   type CoreBlock,
-  CompositionSchema,
-  DEFAULT_HISTORY_RETENTION,
+  compileHelper,
   composedDeviceRef,
   composedDeviceStableId,
-  compileHelper,
   coreBlockComposition,
+  DEFAULT_HISTORY_RETENTION,
   DeviceType,
-  reducerForActive,
   ROOM_EXAMPLE_MOTION_SOURCES,
   ROOM_EXAMPLE_TEMPERATURE_SOURCES,
   ROOM_OCCUPANCY_WINDOW_MS,
+  reducerForActive,
   roomCompositionExample,
 } from '@dominevo/types'
 import { customizationBlockName } from '@dominevo/types/node'
@@ -33,12 +33,12 @@ import {
   linkContributionDeleteRefusal,
   linkReconcilerCaller,
 } from '../composition-api.js'
-import { LinkContributionReconciler } from '../link-contributions.js'
 import {
   type BoundCapView,
   describeCompositionSources,
   type SourceRowView,
 } from '../composition-sources.js'
+import { LinkContributionReconciler } from '../link-contributions.js'
 
 type FieldMap = CompositionFieldsFeature['fields']
 
@@ -1608,6 +1608,25 @@ describe('a feature an identity link contributed (D1063)', () => {
       caller: LINKS_CALLER,
     })
     expect(written).toEqual([CALLER.userId])
+  })
+})
+
+describe('planning#1763: a source that is not up yet', () => {
+  it.each([
+    ['the link reconciler', linkReconcilerCaller(), []],
+    ['an operator', CALLER, ['composition save refused']],
+  ] as const)('refused for %s: the problems travel with the error', async (_who, caller, warns) => {
+    const log = recordingLogger()
+    await expect(
+      buildCompositionApi(deps({ logger: log.logger })).createComposition({
+        block: { name: 'C', enabled: true, composition: celsiusFrom(OTHER) },
+        caller,
+      }),
+    ).rejects.toMatchObject({
+      name: 'CompositionRefusedError',
+      problems: [expect.objectContaining({ code: 'source-capability-missing' })],
+    })
+    expect(log.lines.filter((l) => l.level === 'warn').map((l) => l.message)).toEqual([...warns])
   })
 })
 

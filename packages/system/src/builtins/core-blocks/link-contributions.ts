@@ -23,7 +23,10 @@
  * the links itself over RPC, and the dangerous case — cutting power through a
  * port that now feeds another device — is closed at the point of use, where
  * `power-source` re-reads the link before it acts. Coalesced and serialized; no
- * timer. Links that are `not-loaded` change nothing (D315).
+ * polling timer. Links that are `not-loaded` change nothing (D315).
+ *
+ * A source device that is there but has not bound its capability yet (a boot) is
+ * waited for: `link-source-wait.ts`.
  *
  * A write refused because the block changed since it was read
  * (`CompositionChangedError`) is retried against a fresh read, at most
@@ -34,24 +37,26 @@
  * is one this reconciler never wrote and adding it is correct.
  */
 import {
-  IDENTITY_LINK_KINDS,
-  compileScalarOverride,
-  compositionSourceKey,
-  coreBlockComposition,
-  errMsg,
-  mergeScalarTarget,
-  removeScalarTarget,
   type Composition,
   type CompositionFeature,
   type CompositionFieldsFeature,
   type CompositionSourceRef,
   type CoreBlock,
+  compileScalarOverride,
+  compositionSourceKey,
+  coreBlockComposition,
+  errMsg,
+  IDENTITY_LINK_KINDS,
   type IdentityLink,
   type IdentityLinkContribution,
   type IdentityLinksRead,
   type IScopedLogger,
+  mergeScalarTarget,
+  removeScalarTarget,
 } from '@dominevo/types'
 import { CompositionChangedError, IDENTITY_LINKS_USER_ID } from './composition-api.js'
+import { CompositionRefusedError, isSourceNotUpRefusal } from './composition-refused.js'
+import { LINK_SOURCE_DEBOUNCE_MS, LinkSourceWait } from './link-source-wait.js'
 
 /** Attempts per host per pass when the block keeps changing under the write. */
 export const MAX_HOST_ATTEMPTS = 3
@@ -81,6 +86,7 @@ interface Owed {
   readonly contribution: IdentityLinkContribution
   readonly hostDeviceId: number
   readonly source: CompositionSourceRef
+  readonly sourceDeviceId: number
 }
 
 interface HostPlan {
@@ -129,8 +135,29 @@ export class LinkContributionReconciler {
   private tail: Promise<unknown> = Promise.resolve()
   private passQueued = false
   private answered = false
+  private readonly sources: LinkSourceWait
 
-  constructor(private readonly ports: LinkContributionPorts) {}
+  constructor(
+    private readonly ports: LinkContributionPorts,
+    debounceMs: number = LINK_SOURCE_DEBOUNCE_MS,
+  ) {
+    this.sources = new LinkSourceWait(() => this.retryWaiting(), debounceMs)
+  }
+
+  /** A device registered or bound a capability: hosts waiting for it are tried again. */
+  deviceChanged(deviceId: number): void {
+    this.sources.deviceChanged(deviceId)
+  }
+
+  /** Try the waiting hosts again, and only them. Nothing waits: nothing is done. */
+  retryWaiting(): void {
+    if (this.passQueued || !this.sources.any()) return
+    this.run(() => this.pass(this.sources.hosts()))
+  }
+
+  stop(): void {
+    this.sources.stop()
+  }
 
   /** True once a pass has read the links — until then a device registration asks again. */
   hasAnswered(): boolean {
@@ -140,10 +167,14 @@ export class LinkContributionReconciler {
   requestPass(): void {
     if (this.passQueued) return
     this.passQueued = true
-    void this.serialized(async () => {
+    this.run(async () => {
       this.passQueued = false
       await this.pass()
-    }).catch((err: unknown) => {
+    })
+  }
+
+  private run(work: () => Promise<void>): void {
+    void this.serialized(work).catch((err: unknown) => {
       this.ports.logger.warn(
         'identity-link contributions: pass failed — the next link event retries',
         {
@@ -157,7 +188,9 @@ export class LinkContributionReconciler {
     await this.serialized(async () => undefined)
   }
 
-  async pass(): Promise<void> {
+  /** `only`: the hosts to reconcile; absent, every host. */
+  async pass(only?: ReadonlySet<string>): Promise<void> {
+    this.sources.passStarted()
     const read = await this.ports.listLinks()
     const blocks = this.ports.blocks()
     if (read.status !== 'answered' || blocks === null) return
@@ -177,6 +210,7 @@ export class LinkContributionReconciler {
           contribution,
           hostDeviceId: hostSide.deviceId,
           source: refOf(link[contribution.source]),
+          sourceDeviceId: link[contribution.source].deviceId,
         })
         plans.set(key, plan)
       }
@@ -197,7 +231,10 @@ export class LinkContributionReconciler {
         plans.set(key, { host, hostDeviceId: await this.hostIdOf(host, read.links), owed: [] })
       }
     }
-    for (const plan of plans.values()) await this.reconcileWithRetry(plan, blocks)
+    this.sources.keepOnly(new Set(plans.keys()))
+    for (const [key, plan] of plans) {
+      if (only === undefined || only.has(key)) await this.reconcileWithRetry(plan, blocks)
+    }
   }
 
   /**
@@ -227,8 +264,13 @@ export class LinkContributionReconciler {
       if (blocks === null) return
       try {
         await this.reconcileHost(plan, blocks)
+        this.sources.release(host)
         return
       } catch (err: unknown) {
+        if (err instanceof CompositionRefusedError && isSourceNotUpRefusal(err.problems)) {
+          this.waitForSources(plan, host)
+          return
+        }
         if (!(err instanceof CompositionChangedError)) {
           this.ports.logger.warn('identity-link contributions: host not reconciled', {
             ...tags,
@@ -242,6 +284,18 @@ export class LinkContributionReconciler {
       `identity-link contributions: host not reconciled — its customization changed under ${MAX_HOST_ATTEMPTS} writes in a row; the next link event or customization write retries`,
       { ...tags, meta: { host, attempts: MAX_HOST_ATTEMPTS } },
     )
+  }
+
+  /** Said once per wait, about each source device. */
+  private waitForSources(plan: HostPlan, host: string): void {
+    const ids = plan.owed.map((owed) => owed.sourceDeviceId)
+    if (!this.sources.hold(host, ids)) return
+    for (const owed of plan.owed) {
+      this.ports.logger.info('identity-link contribution waits — its source device is not up yet', {
+        tags: { deviceId: owed.sourceDeviceId },
+        meta: { host, hostDeviceId: owed.hostDeviceId, cap: owed.contribution.sourceCap },
+      })
+    }
   }
 
   private async reconcileHost(plan: HostPlan, blocks: readonly CoreBlock[]): Promise<void> {
@@ -274,7 +328,8 @@ export class LinkContributionReconciler {
         meta: { cap: fields.cap, linkId: stamp.linkId, host: key },
       })
     }
-    // 2. Add or refresh what each linked link owes.
+    // 2. Add or refresh what each linked link owes. Said once the write landed.
+    const written: Array<readonly [string, Owed]> = []
     let bound: readonly string[] | null = null
     for (const owed of plan.owed) {
       const cap = owed.contribution.cap
@@ -293,7 +348,7 @@ export class LinkContributionReconciler {
           continue
         }
         features = [...features, compiled]
-        this.log('identity-link contribution added', owed)
+        written.push(['identity-link contribution added', owed])
         continue
       }
       const stamp = current.contributedBy
@@ -315,7 +370,7 @@ export class LinkContributionReconciler {
       }
       if (JSON.stringify(refreshed) === JSON.stringify(current)) continue
       features = features.map((f, i) => (i === index ? refreshed : f))
-      this.log('identity-link contribution refreshed', owed)
+      written.push(['identity-link contribution refreshed', owed])
     }
     // A block this reconciler created, with nothing left in it, is not kept as an empty
     // customization: the operator added nothing to it (any feature of theirs would remain).
@@ -340,9 +395,10 @@ export class LinkContributionReconciler {
     if (JSON.stringify(features) === JSON.stringify(before)) return
     if (block === null || composition === null) {
       await this.ports.create(plan.host, features)
-      return
+    } else {
+      await this.ports.update(block, { ...composition, features })
     }
-    await this.ports.update(block, { ...composition, features })
+    for (const [message, owed] of written) this.log(message, owed)
   }
 
   /** The target a stamped feature carries: the kind table names it. */
