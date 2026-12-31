@@ -15,12 +15,14 @@ const MAX_POINTS = 400
 export function useSeriesList(
   callerId: string,
   deviceId: number | undefined,
+  /** `false` holds the read back; what was already read stays. */
+  reachable = true,
 ): UseQueryResult<readonly DeviceHistorySeriesInfo[]> {
   const client = useDashboardHost().useHub()
   return useQuery({
     queryKey: ['dashboards', callerId, 'series', deviceId],
     staleTime: SERIES_FRESH_MS,
-    enabled: deviceId !== undefined,
+    enabled: deviceId !== undefined && reachable,
     queryFn: async (): Promise<readonly DeviceHistorySeriesInfo[]> =>
       deviceId === undefined ? [] : client.deviceHistory.listSeries.query({ deviceId }),
   })

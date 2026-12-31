@@ -9,10 +9,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { lampDetail } from '../../dashboards/__fixtures__/details'
 import { lampOn, lockLocked } from '../../dashboards/__fixtures__/tiles'
 import { button, open, pause } from './command-screen'
-import { host, resetHost } from './host-stubs/viewer-kit'
+import { change, host, resetHost } from './host-stubs/viewer-kit'
 import { servePage } from './page-hub'
 
 const DAY = 24 * 60 * 60_000
+const AWAY = 'The hub is not connected: the history is read when it is back'
 
 const series = (key: string, displayName: string): DeviceHistorySeriesInfo => ({
   key,
@@ -163,6 +164,26 @@ describe('chart and details', () => {
     // As a browser says it.
     touch(470, 'offsetX')
     await within(shown).findByText(/^22\.1° · /)
+  })
+
+  it('draws the line in the colour a tile draws it', async () => {
+    serve()
+    const shown = await openHistory()
+    const line = await within(shown).findByTestId('sparkline')
+    expect(line.getAttribute('data-tone')).toBe('info')
+  })
+
+  it('says the hub is away instead of reading, and reads when it is back', async () => {
+    serve()
+    const shown = await openSheet()
+    change({ status: 'offline' })
+    await within(shown).findByRole('alert')
+    fireEvent.click(toggle(shown))
+    await within(shown).findByText(AWAY)
+    expect(within(shown).queryByText('Reading the history…')).toBeNull()
+    expect(historyCalls()).toHaveLength(0)
+    change({ status: 'connected' })
+    await within(shown).findByTestId('sparkline')
   })
 
   it('does not say there is no data while the read is unanswered', async () => {

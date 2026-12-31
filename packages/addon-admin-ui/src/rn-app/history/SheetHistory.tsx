@@ -7,7 +7,7 @@ import type { DeviceHistorySeriesInfo, DeviceTile } from '@dominevo/types'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
 import { type ReactElement, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { useDashboardHost } from '../../dashboards/data/host'
+import { useDashboardHost, useHubConnected } from '../../dashboards/data/host'
 import { useSeriesList } from '../../dashboards/data/use-series'
 import { chartedReadingOf } from '../../dashboards/model/tile-reading'
 import { SegmentedControl } from '../kit-parts'
@@ -101,7 +101,7 @@ function Opened({ deviceId, tile }: Pick<SheetHistoryProps, 'deviceId' | 'tile'>
   const { spacing } = useKitTheme()
   const text = useWords()
   const { language } = useDashboardHost()
-  const { data, error, refetch } = useSeriesList(PERSON, deviceId)
+  const { data, error, refetch } = useSeriesList(PERSON, deviceId, useHubConnected())
   const series = data?.filter((one) => one.scope === '' && one.kind === 'gauge')
   const lock = tile.kind === 'lock'
   return (

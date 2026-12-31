@@ -6,6 +6,7 @@ import { Sparkline, useKitTheme } from '@dominevo/viewer-kit'
 import { type ReactElement, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { withUnit } from '../../dashboards/model/tenths'
+import { TREND_TONE } from '../tiles/ValueTile'
 import { useWords } from '../words'
 import type { Chart } from './chart'
 import type { Period } from './use-history'
@@ -69,7 +70,13 @@ export function ChartView(props: ChartViewProps): ReactElement {
       </Text>
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <View style={{ flex: 1, minWidth: 0, height: HEIGHT }}>
-          <Sparkline samples={samples} label={`${name}: ${range}`} height={HEIGHT} fill />
+          <Sparkline
+            samples={samples}
+            label={`${name}: ${range}`}
+            height={HEIGHT}
+            tone={TREND_TONE}
+            fill
+          />
           {touched === null ? null : (
             <View
               style={{

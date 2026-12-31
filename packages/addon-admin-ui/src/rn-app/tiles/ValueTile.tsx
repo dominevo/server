@@ -13,6 +13,9 @@ const TREND_HEIGHT = 62
 /** A number cut short says something else: it grows only as far as it still fits. */
 const VALUE_TEXT_SCALE = 1.3
 
+/** The colour of the line of a reading, on a tile and in the chart of its sheet. */
+export const TREND_TONE: SparklineTone = 'info'
+
 export interface ValueTileData extends TileState {
   readonly size: GridSize
   readonly title: string
@@ -91,7 +94,7 @@ export function ValueTile({ data, onPress, onLongPress, openLabel }: ValueTilePr
             samples={trend}
             label={data.trendLabel ?? data.title}
             height={TREND_HEIGHT}
-            tone={data.trendTone ?? 'info'}
+            tone={data.trendTone ?? TREND_TONE}
             fill
           />
         </View>

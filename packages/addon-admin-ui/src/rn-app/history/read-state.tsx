@@ -1,7 +1,8 @@
-/** A read of the history that has nothing to show yet: on its way, failed, or not for this person. */
+/** A read of the history that has nothing to show yet: on its way, failed, not for this person, or the hub away. */
 import { useKitTheme } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
 import { Text, View } from 'react-native'
+import { useHubConnected } from '../../dashboards/data/host'
 import { Button } from '../kit-parts'
 import { useWords } from '../words'
 
@@ -31,6 +32,9 @@ interface UnreadProps {
 export function Unread({ error, onRetry }: UnreadProps): ReactElement {
   const { spacing } = useKitTheme()
   const text = useWords()
+  // Nothing is on its way from a hub that is not there.
+  const connected = useHubConnected()
+  if (!connected) return <Quiet>{text('dashboardsApp.history.away')}</Quiet>
   if (error === null) return <Quiet>{text('dashboardsApp.history.reading')}</Quiet>
   if (refused(error)) return <Quiet>{text('dashboardsApp.history.refused')}</Quiet>
   return (

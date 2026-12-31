@@ -127,6 +127,7 @@
   "dashboardsApp.history.day": "Day",
   "dashboardsApp.history.week": "Week",
   "dashboardsApp.history.reading": "Reading the history…",
+  "dashboardsApp.history.away": "The hub is not connected: the history is read when it is back",
   "dashboardsApp.history.failed": "The history could not be read",
   "dashboardsApp.history.refused": "The history of this device is not available to you",
   "dashboardsApp.history.none": "This device keeps no readings to chart",

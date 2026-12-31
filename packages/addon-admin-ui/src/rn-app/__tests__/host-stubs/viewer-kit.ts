@@ -244,9 +244,13 @@ export function EmptyState(props: {
 export const Icon = ({ name }: { name: string }): ReactElement =>
   createElement('i', { 'data-icon': name })
 
-export const Sparkline = (props: { samples?: readonly (number | null)[] }): ReactElement =>
+export const Sparkline = (props: {
+  samples?: readonly (number | null)[]
+  tone?: string
+}): ReactElement =>
   createElement('div', {
     'data-testid': 'sparkline',
+    'data-tone': props.tone,
     'data-samples': JSON.stringify(props.samples ?? []),
   })
 

@@ -127,6 +127,7 @@
   "dashboardsApp.history.day": "Giorno",
   "dashboardsApp.history.week": "Settimana",
   "dashboardsApp.history.reading": "Leggo lo storico…",
+  "dashboardsApp.history.away": "Manca il collegamento con la casa: lo storico si legge quando torna",
   "dashboardsApp.history.failed": "Non è stato possibile leggere lo storico",
   "dashboardsApp.history.refused": "Lo storico di questo dispositivo non è disponibile per te",
   "dashboardsApp.history.none": "Questo dispositivo non conserva misure da mettere in grafico",
