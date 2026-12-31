@@ -6418,6 +6418,25 @@ the resolution is announced once, when the last fault clears.
 A failed alert write is tried again on the device's next reading, five times at
 most (`BaseDevice.publishError`).
 
+**One unreachable device, one notice per recipient.** A provider declares on a
+fault that it only says "not reachable" (`DeviceFault.statesReachability`:
+Homematic `UNREACH`, the Velux gateway's `unreachable` and `connection-lost`).
+The fault is never dropped; the second telling is, at drain, only for a target
+the first one really reached (`deliveredAt`, `reachability-join.ts`):
+
+- `device-offline` is left out when that target was told a reachability fault of
+  the device whose episode is still open, raised since the device was last online;
+- a fault notice whose faults ALL state reachability is left out when that target
+  was already told the offline of the outage the device is still in.
+
+The first telling must also be recent (15 minutes): an outage or an episode whose
+end was never seen does not silence a later one.
+
+A muted, snoozed, limited or failed first notice leaves nothing out; so does a
+history or ledger that cannot be read. Alarm and critical rows are always sent.
+The row ends `sent` with `replacedBy` naming the rule that told, shown in
+history. `device-online` and the fault's resolution are sent as before.
+
 ## A system alert's action is a link or a button that runs a custom action ([D961](../decisions/adr-0961-an-alert-action-may-invoke-a-custom-action-and-a-rebalance-is-suggested-not-forced.md), 2026-10-28)
 
 `Alert.action` is `{ label, href? , navigation?, invoke? }`. `href` goes
@@ -6784,6 +6803,9 @@ independent of the other, both answered with the phone's device credential again
   before sending (`live view left out: its recipient may not see the camera`; none left is
   `liveOmitted: no-camera-access`); when that cannot be read, the first reference goes alone and unnamed, and
   no list is registered for its owner.
+  A subject that is no camera and names no camera (a lock or a contact linked to none, or every linked
+  camera muted) has no live view at all: `liveOmitted: no-camera`. A device the directory does not know
+  keeps the one reference.
   The index keeps each owner's own list (`liveCameras`), the exchange reads the caller's and mints for
   THAT camera, so the right to see it is judged again when the view is opened. An ordinal the caller was
   not offered is `unknown`. A row stored without the list has the one camera it names.

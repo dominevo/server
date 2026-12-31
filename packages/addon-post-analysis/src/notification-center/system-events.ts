@@ -321,7 +321,12 @@ export function onSystemEvent(host: SystemEventsHost, event: SystemEvent): void 
     }
     if (isDeviceLivenessKind(observation.kind)) {
       if (dropSwitchedOff(host, system)) return
-      const armed = holdoff.arm(observation.subject, incoming)
+      const armed = holdoff.arm(
+        observation.subject,
+        system !== undefined && system.kind === 'device-offline' && accepted?.state === 'online'
+          ? withOnlineSince(incoming, system, accepted.updatedAt)
+          : incoming,
+      )
       if (armed === 'parked') {
         host.logger.info('liveness flip held — the integration has not answered', {
           tags: incoming.log().tags,
@@ -527,6 +532,18 @@ function armNodeLiveness(
   incoming: NcIncomingEvent,
 ): void {
   holdoff.arm(subject, incoming)
+}
+
+/** The offline carries since when the device had been online: the boundary of this outage. */
+function withOnlineSince(
+  incoming: NcIncomingEvent,
+  system: NcSystemEventSubject,
+  onlineSince: number,
+): NcIncomingEvent {
+  return {
+    ...incoming,
+    subject: { ...incoming.subject, systemEvent: { ...system, onlineSince } },
+  }
 }
 
 export function withPlannedUpdateWording(

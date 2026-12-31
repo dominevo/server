@@ -93,6 +93,7 @@ import {
   type NcRuleFireRef,
   type NcRuleSubject,
   type NcSensorLinkedSubject,
+  type NcSystemEventSubject,
   type NcSubjectKind,
   type NcTrackClosedInfo,
   subjectFromAudioEvent,
@@ -884,6 +885,8 @@ export function systemSubject(input: {
   readonly faultCodes?: readonly string[]
   /** Set only on `device-attention-*`: the tier the episode is announced at. */
   readonly faultSeverity?: DeviceErrorSeverity
+  /** See `NcSystemEventSubject.reachability`. */
+  readonly reachability?: 'only' | 'some'
   /** Set only on `addon-event`: the qualified id `<addonId>/<kind>` (planning#855). */
   readonly addonEventKind?: string
   /** Set only on `addon-event`: what the event said it is about (planning#1589). */
@@ -938,6 +941,7 @@ export function systemSubject(input: {
           : {}),
         ...(input.faultCodes !== undefined ? { faultCodes: input.faultCodes } : {}),
         ...(input.faultSeverity !== undefined ? { faultSeverity: input.faultSeverity } : {}),
+        ...(input.reachability !== undefined ? { reachability: input.reachability } : {}),
         ...(input.addonEventKind !== undefined ? { addonEventKind: input.addonEventKind } : {}),
         ...(input.subjectIds !== undefined ? { subjectIds: input.subjectIds } : {}),
         ...(input.command !== undefined
@@ -1929,6 +1933,13 @@ function faultTextParams(faults: AlertEpisodePayload['faults']): Record<string, 
   }
 }
 
+function reachabilityOf(payload: AlertEpisodePayload): Pick<NcSystemEventSubject, 'reachability'> {
+  const faults = payload.faults ?? []
+  const stated = faults.filter((fault) => fault.statesReachability === true).length
+  if (payload.phase !== 'raised' || stated === 0) return {}
+  return { reachability: stated === faults.length ? 'only' : 'some' }
+}
+
 /**
  * An alert whose source is a DEVICE (D911) and that has a device-attention tier
  * — critical, or a device fault at any tier — is announced in the devices
@@ -1971,6 +1982,7 @@ function incomingFromDeviceAttention(
     deviceId,
     faultSeverity,
     ...(payload.faults !== undefined ? { faultCodes: payload.faults.map((f) => f.code) } : {}),
+    ...reachabilityOf(payload),
     ...(identity !== undefined ? { deviceType: identity.type } : {}),
     ...(payload.nodeId !== undefined ? { nodeId: payload.nodeId } : {}),
     ...raisedAlertAction(payload),

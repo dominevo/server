@@ -5,6 +5,7 @@
  * notification shows them (the rule's primary camera first), up to the cluster's bound. A camera
  * its recipient may not see is left out here, before anything names it; the exchange asks again
  * when the view is opened. A device with one camera is untouched: no name, no access read.
+ * A subject that is no camera and names no camera has no live view at all.
  */
 import type { IScopedLogger, NcLiveOmittedReason } from '@dominevo/types'
 import type { NcOutboxEntry } from './outbox.js'
@@ -29,6 +30,8 @@ export interface NcLiveCamerasDeps {
   /** At most this many live views. */
   readonly most: number
   readonly nameOf: (deviceId: number) => Promise<string | null>
+  /** Whether a device is a camera; `undefined` when the directory does not know it. */
+  readonly isCamera: (deviceId: number) => boolean | undefined
   /** Absent on a wiring without accounts: nothing is left out here, the exchange still judges. */
   readonly usersWhoSeeDevice?: (
     deviceId: number,
@@ -48,7 +51,10 @@ export async function liveCamerasOf(
 ): Promise<NcLiveCameras> {
   const linked = [...new Set(entry.payload.subject.linkedCameraIds ?? [])]
   const asBefore: NcLiveCameras = { ok: true, cameras: [{ deviceId: entry.deviceId }] }
-  if (linked.length < 2) return asBefore
+  if (linked.length < 2) {
+    // Not knowing is not "no camera": only a directory that ANSWERED leaves the view out.
+    return deps.isCamera(entry.deviceId) === false ? { ok: false, omitted: 'no-camera' } : asBefore
+  }
   const ids: number[] = []
   for (const deviceId of linked) {
     if (ids.length >= deps.most) break

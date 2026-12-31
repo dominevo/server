@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The gateway's unreachable and connection-lost faults no longer arrive beside a second device-offline notice for the same outage
+
 ## [0.1.7] - 2026-12-23
 
 ### Changed

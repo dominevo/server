@@ -17,6 +17,7 @@ import {
   watchdogFaultTypes,
   WATCHDOG_FAULTS,
 } from '../homematic-fault-mapping.js'
+import { messageFaultCandidates } from '../homematic-message-faults.js'
 
 const NOW = 1_700_000_000_000
 
@@ -260,5 +261,41 @@ describe('fault wording through the vocab catalog (what a notification is worded
       labelParams: { name: 'overheat' },
     })
     expect(italian['fault.homematic.deviceError']).toBe('Errore del dispositivo: {name}')
+  })
+})
+
+describe('the faults that only state reachability', () => {
+  const flags = new Map<string, HmValue>([
+    ['UNREACH', true],
+    ['STICKY_UNREACH', true],
+    ['CONFIG_PENDING', true],
+    ['ERROR_OVERHEAT', true],
+  ])
+
+  it('declares it on UNREACH only: STICKY_UNREACH says it WAS unreachable', () => {
+    const reading = deviceFaultReading(flags, NOW)
+    const stated = (reading.faults ?? [])
+      .filter((fault) => fault.statesReachability === true)
+      .map((fault) => fault.code)
+    expect(stated).toEqual(['UNREACH'])
+    expect(reading.faults).toHaveLength(4)
+  })
+
+  it('does not declare it on a gateway fault naming a device the hub did not adopt', () => {
+    const faults = messageFaultCandidates(
+      [
+        {
+          id: 'm1',
+          name: null,
+          address: 'ABC0001:0',
+          channel: null,
+          type: 'UNREACH',
+          timestamp: null,
+          acknowledgeable: false,
+        },
+      ],
+      new Set(),
+    )
+    expect([...faults.values()].map((fault) => fault.statesReachability)).toEqual([undefined])
   })
 })

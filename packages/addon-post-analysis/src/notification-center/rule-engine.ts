@@ -231,6 +231,14 @@ export interface NcRuleFireRef {
 export interface NcSystemEventSubject {
   readonly kind: NcSystemEventKind
   /**
+   * `device-attention-required` only: whether the active faults say the device is not
+   * reachable ({@link DeviceFault.statesReachability}) — all of them, or only some.
+   * Read by `reachability-join.ts`.
+   */
+  readonly reachability?: 'only' | 'some'
+  /** `device-offline` only: since when the ledger held the device online before this outage. */
+  readonly onlineSince?: number
+  /**
    * Other kinds this ONE message also stands for (planning#1580): a settled
    * update speaks for the `node-updating` of each node, so a rule that names only
    * that kind still hears it. A rule matches on the first of its own kinds.

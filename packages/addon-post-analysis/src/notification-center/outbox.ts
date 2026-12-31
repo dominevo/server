@@ -82,6 +82,14 @@ import type { NcLinkedMedia } from './linked-camera-media.js'
 import type { NcPackagePhase, NcRuleFireRef, NcSensorDwellFact } from './rule-engine.js'
 import { type MayReadRow, type OwnedRow, storedOwnedRow } from './readable-history.js'
 import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
+import {
+  judgeReachability,
+  type NcReachabilityLedgers,
+  type NcReachabilityQuestion,
+  type NcReachabilityVerdict,
+  type NcTellingCandidate,
+  reachabilityQuestion,
+} from './reachability-join.js'
 import type {
   NcCoverCandidate,
   NcCoverFire,
@@ -930,6 +938,9 @@ export interface NcOutboxPayload {
        * (`device-fault-buttons.ts`).
        */
       readonly faultCodes?: readonly string[]
+      /** The facts `reachability-join.ts` reads — see `NcSystemEventSubject`. */
+      readonly reachability?: 'only' | 'some'
+      readonly onlineSince?: number
       /**
        * `addon-event` rows only: the qualified kind id `<addonId>/<kind>`, frozen at
        * intake. The snooze buttons look the kind's `snoozeKey` up with it (planning#907).
@@ -1194,6 +1205,8 @@ export interface NcOutboxDeps extends DurableKindDeps {
    * never delivered or retried. A rule list that is not loaded must answer `false` (D49).
    */
   readonly ruleGone?: (entry: NcOutboxEntry) => boolean | Promise<boolean>
+  /** What `reachability-join.ts` asks (planning#1773). Absent = nothing is left out. */
+  readonly reachability?: NcReachabilityLedgers
   /** Rows whose text is not complete yet (`lock-opener-wait.ts`): skipped by the drain meanwhile. */
   readonly textHold?: NcOutboxTextHold
   /**
@@ -1399,6 +1412,7 @@ export class NcOutbox {
   private readonly justSettled = new Map<string, SummaryState>()
   private readonly onSent: NcOutboxDeps['onSent']
   private readonly textHold: NcOutboxTextHold | null
+  private readonly reachability: NcReachabilityLedgers | null
   private readonly onStored: NcOutboxDeps['onStored']
   /**
    * Has {@link load} landed?
@@ -1429,6 +1443,7 @@ export class NcOutbox {
     this.targetSentOnce = deps.targetSentOnce ?? ((): boolean => false)
     this.ruleGone = deps.ruleGone ?? ((): boolean => false)
     this.textHold = deps.textHold ?? null
+    this.reachability = deps.reachability ?? null
     this.raiseSourceGone = deps.raiseSourceGone ?? ((): boolean => false)
     this.prepareDrain = deps.prepareDrain ?? null
     this.deliveryAbandonMs = deps.deliveryAbandonMs ?? DELIVERY_ABANDON_MS
@@ -3094,28 +3109,16 @@ export class NcOutbox {
     }
     if (verdict.kind === 'send') return false
     if (verdict.kind === 'wait') {
-      const waiting: NcOutboxEntry = { ...entry, nextAttemptAt: verdict.until, updatedAt: now }
-      this.pending.set(entry.id, waiting)
-      await this.mutate(waiting)
+      await this.holdBack(entry, verdict.until, now)
       return true
     }
-    const replacedBy = {
+    await this.endReplaced(entry, {
       ruleId: verdict.by.ruleId,
       ruleName: verdict.by.ruleName,
       winnerRowId: verdict.winnerRowId,
       at: now,
       ...(verdict.by.gateOwner === undefined ? {} : { gateOwner: verdict.by.gateOwner }),
-    }
-    const replaced: NcOutboxEntry = {
-      ...entry,
-      status: 'sent',
-      updatedAt: now,
-      payload: { ...entry.payload, replacedBy },
-    }
-    this.pending.delete(entry.id)
-    this.retryLoggedAt.delete(entry.id)
-    await this.mutate(replaced)
-    await this.resolveFolded(entry.id, { kind: 'replaced', by: replacedBy })
+    })
     this.logger.info('notification replaced by another rule', {
       tags: { deviceId: entry.deviceId },
       meta: {
@@ -3129,6 +3132,114 @@ export class NcOutbox {
       },
     })
     return true
+  }
+
+  /** Put a row back to be judged again at `until`. */
+  private async holdBack(entry: NcOutboxEntry, until: number, now: number): Promise<void> {
+    const waiting: NcOutboxEntry = { ...entry, nextAttemptAt: until, updatedAt: now }
+    this.pending.set(entry.id, waiting)
+    await this.mutate(waiting)
+  }
+
+  /** The row ends `sent` with nothing leaving: another row told this recipient. */
+  private async endReplaced(
+    entry: NcOutboxEntry,
+    replacedBy: NonNullable<NcOutboxPayload['replacedBy']>,
+  ): Promise<void> {
+    const replaced: NcOutboxEntry = {
+      ...entry,
+      status: 'sent',
+      updatedAt: replacedBy.at,
+      payload: { ...entry.payload, replacedBy },
+    }
+    this.pending.delete(entry.id)
+    this.retryLoggedAt.delete(entry.id)
+    await this.mutate(replaced)
+    await this.resolveFolded(entry.id, { kind: 'replaced', by: replacedBy })
+  }
+
+  /** planning#1773: the question of a row's first send, `null` = send without asking. */
+  private reachabilityOf(entry: NcOutboxEntry): NcReachabilityQuestion | null {
+    if (this.reachability === null || entry.attempts > 0) return null
+    return reachabilityQuestion(entry, this.reachability)
+  }
+
+  /**
+   * planning#1773: was this recipient already told that the device is not
+   * reachable? Returns true when the row was settled or put back to wait. A
+   * read that fails sends: two notices are better than none.
+   */
+  private async settleAlreadyTold(
+    entry: NcOutboxEntry,
+    question: NcReachabilityQuestion,
+  ): Promise<boolean> {
+    const now = this.now()
+    let verdict: NcReachabilityVerdict
+    try {
+      verdict = judgeReachability({
+        question,
+        entry,
+        candidates: await this.tellingCandidates(entry, question),
+        now,
+      })
+    } catch (err) {
+      this.logger.warn('outbox history unreadable — the notification is sent', {
+        tags: { deviceId: entry.deviceId },
+        meta: { id: entry.id, ruleId: entry.ruleId, targetId: entry.targetId, error: String(err) },
+      })
+      return false
+    }
+    if (verdict.kind === 'send') return false
+    if (verdict.kind === 'wait') {
+      await this.holdBack(entry, verdict.until, now)
+      return true
+    }
+    const { by } = verdict
+    await this.endReplaced(entry, {
+      ruleId: by.ruleId,
+      ruleName: by.payload.ruleName,
+      winnerRowId: by.id,
+      at: now,
+      ...(by.payload.gateOwner === undefined ? {} : { gateOwner: by.payload.gateOwner }),
+    })
+    this.logger.info(
+      'notification left out — this recipient was already told the device is not reachable',
+      {
+        tags: { deviceId: entry.deviceId },
+        meta: {
+          id: entry.id,
+          ruleId: entry.ruleId,
+          kind: entry.payload.subject.systemEvent?.kind,
+          targetId: entry.targetId,
+          toldByRowId: by.id,
+          toldByKind: by.payload.subject.systemEvent?.kind,
+        },
+      },
+    )
+    return true
+  }
+
+  /** This device's rows for the same recipient since the question's boundary. */
+  private async tellingCandidates(
+    entry: NcOutboxEntry,
+    question: NcReachabilityQuestion,
+  ): Promise<readonly NcTellingCandidate[]> {
+    // Memory before the store, as in {@link coverCandidates}.
+    const unsettled = new Set(this.pending.keys())
+    const { entries } = await this.collectEntries(
+      { where: { deviceId: entry.deviceId, createdAt: { gte: question.since } }, desc: true },
+      NC_COVER_QUERY_LIMIT,
+    )
+    return entries
+      .filter((row) => row.targetId === entry.targetId)
+      .map((row) => {
+        const deliveredAt = this.deliveredLedger.get(row.id) ?? row.payload.deliveredAt
+        return {
+          row,
+          ...(deliveredAt !== undefined ? { deliveredAt } : {}),
+          unsettled: unsettled.has(row.id) && deliveredAt === undefined,
+        }
+      })
   }
 
   /** The winner rules' rows for the same camera and recipient, inside the widest window. */
@@ -3203,6 +3314,8 @@ export class NcOutbox {
     // A row nobody can cover skips the judge without a microtask hop: the drain's start order
     // is pinned tick by tick.
     if (this.mayBeCovered(entry) && (await this.settleCovered(entry))) return
+    const told = this.reachabilityOf(entry)
+    if (told !== null && (await this.settleAlreadyTold(entry, told))) return
     const raise = raiseOf(entry)
     if (raise !== undefined) {
       if (this.now() > raise.notAfter) {

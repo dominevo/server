@@ -35,6 +35,8 @@ export interface FaultRule {
   readonly named?: Phrase
   /** The same words for a CCU-level message (`CCU: ...`). */
   readonly ccu?: Phrase
+  /** The flag says no more than "not reachable" ({@link DeviceFault.statesReachability}). */
+  readonly statesReachability?: boolean
 }
 
 const SEVERITY_ORDER: Readonly<Record<DeviceErrorSeverity, number>> = { error: 0, warning: 1 }
@@ -54,6 +56,7 @@ export function toFault(rule: FaultRule): DeviceFault {
     code: rule.key,
     ...keyedLabel(rule.words, plainParams(rule.words)),
     severity: rule.severity,
+    ...(rule.statesReachability === true ? { statesReachability: true } : {}),
   }
 }
 
@@ -237,6 +240,7 @@ const MAINTENANCE_FAULTS: readonly FaultRule[] = [
   {
     key: 'UNREACH',
     severity: 'error',
+    statesReachability: true,
     words: PROVIDER_LABELS.hmUnreach,
     named: PROVIDER_LABELS.hmUnreachNamed,
     ccu: PROVIDER_LABELS.hmUnreachCcu,

@@ -3,6 +3,7 @@
  * camera up to the cluster's bound, the first in today's form, each naming its camera, and only of
  * cameras its owner may see.
  */
+import { DeviceType } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { NcDeliveryIndex } from '../delivery-index.js'
 import type { NcDispatcherDeps, NcNotificationAttachment, NcTargetRef } from '../dispatcher.js'
@@ -177,5 +178,58 @@ describe('live views of a device linked to several cameras', () => {
     const ref = String(index.refOf(`rule-1:sev-1:${APP.id}`))
     expect(live).toEqual([{ mediaType: 'live-grant', url: `live/${ref}` }])
     expect(reads).toEqual([])
+  })
+})
+
+describe('the live view of a device that is no camera', () => {
+  const LOCK = 7001
+  const identities: NonNullable<NcDispatcherDeps['deviceIdentity']> = (deviceId) => ({
+    deviceId,
+    type: deviceId === LOCK ? DeviceType.Lock : DeviceType.Camera,
+    name: `Device ${String(deviceId)}`,
+    isCamera: deviceId !== LOCK,
+  })
+
+  /** A row whose subject is one device, linked to no camera the row names. */
+  function rowOf(deviceId: number, target: NcTargetRef = APP): NcOutboxEntry {
+    const row = linkedRow(target, undefined, LIVE)
+    const { linkedCameraIds: _ids, linkedMedia: _media, ...subject } = row.payload.subject
+    return {
+      ...row,
+      deviceId,
+      payload: { ...row.payload, subject: { ...subject, deviceId } },
+    }
+  }
+
+  it('is not offered: the row says why, on a line tagged with the device', async () => {
+    const { h, live, index } = await send(rowOf(LOCK), [APP], { deviceIdentity: identities })
+    expect(live).toEqual([])
+    // The delivery is indexed for its pictures; no camera is registered to be viewed live.
+    const found = index.lookup(String(index.refOf(`rule-1:sev-1:${APP.id}`)), 'u-one')
+    expect(found.ok && found.record.liveCameras).toBeUndefined()
+    expect(h.lines).toContainEqual(
+      expect.objectContaining({
+        msg: 'notification goes without its live view',
+        deviceId: LOCK,
+      }),
+    )
+  })
+
+  it('names the reason on the delivery, to a group too', async () => {
+    const group = groupOf(APP, APP_TWO)
+    const h = await picturesHarness({
+      targets: [group, APP, APP_TWO],
+      owners: ALL_OWNERS,
+      deps: { deliveryIndex: new NcDeliveryIndex(() => T0), deviceIdentity: identities },
+    })
+    const result = await h.dispatcher.deliver(rowOf(LOCK, group))
+    expect(result).toMatchObject({ ok: true, liveOmitted: 'no-camera' })
+  })
+
+  it('stays as it was for a camera, and for a device the directory does not know', async () => {
+    const camera = await send(rowOf(101), [APP], { deviceIdentity: identities })
+    expect(camera.live).toHaveLength(1)
+    const unknown = await send(rowOf(LOCK), [APP], { deviceIdentity: () => undefined })
+    expect(unknown.live).toHaveLength(1)
   })
 })

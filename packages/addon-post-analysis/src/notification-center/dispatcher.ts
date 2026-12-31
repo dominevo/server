@@ -3102,6 +3102,10 @@ export class NcDispatcher {
         logger: this.deps.logger,
         most: this.cameraPictures().liveCamerasMax,
         nameOf: (id) => this.deps.getDeviceName(id),
+        isCamera: (id) => {
+          const identity = this.deps.deviceIdentity?.(id)
+          return identity === undefined ? undefined : isCameraIdentity(identity)
+        },
         ...(usersWhoSeeDevice === undefined ? {} : { usersWhoSeeDevice }),
       },
       entry,

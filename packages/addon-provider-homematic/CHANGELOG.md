@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An unreachable device is declared as such on its fault, so the same outage is not notified a second time as the device going offline.
+
 ## [0.1.34] - 2026-12-30
 
 ### Changed

@@ -180,6 +180,34 @@ describe('a sensor linked to several cameras is evaluated ONCE (ADR 0632)', () =
     expect(await booted.addon.getSensorEvents({ deviceId: 101 })).toEqual([])
   })
 
+  it('a LOCK linked to one camera, not tracked, is photographed by it like a contact', async () => {
+    const nc = spyCentre()
+    booted = await bootSensorWiring({
+      links: [[101, [{ deviceId: SENSOR, name: 'Serratura', producesTrackedEvents: false }]]],
+    })
+    const now = Date.now()
+    const emit = (state: 'locked' | 'unlocked', at: number): void =>
+      booted?.bus.bus.emit(
+        makeDeviceStateChangedEvent(SENSOR, 'lock-control', { state, lastChangedAt: at }),
+      )
+    emit('locked', now - 60_000)
+    await flushSensorWiring()
+    nc.begin.mockClear()
+    nc.linked.mockClear()
+    emit('unlocked', now)
+    await flushSensorWiring()
+
+    await vi.waitFor(() => expect(nc.linked).toHaveBeenCalledTimes(1))
+    expect(nc.begin.mock.calls[0]?.[0]).toMatchObject({
+      sensorId: SENSOR,
+      cameraIds: [101],
+      rowCameraIds: [],
+    })
+    // The notice is about that camera, so its live view is the camera's.
+    expect(nc.linked.mock.calls[0]?.[0].event.deviceId).toBe(101)
+    expect(nc.unowned).not.toHaveBeenCalled()
+  })
+
   // A camera's own `motion` that no linking camera opted in is a DROP today
   // (`camera-native-cap`): cameras that merely link it must not turn it into
   // a notification — let alone a capture at motion rate.

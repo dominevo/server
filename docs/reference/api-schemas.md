@@ -3201,6 +3201,7 @@ Enum: `"warning" \| "error"`
 - `labelKey?`: `string`
 - `labelParams?`: `Record<string, string>`
 - `severity`: `DeviceErrorSeveritySchema`
+- `statesReachability?`: `boolean`
 
 ### `DeviceFaultTypeSchema`
 
@@ -3209,6 +3210,7 @@ Enum: `"warning" \| "error"`
 - `labelKey?`: `string`
 - `labelParams?`: `Record<string, string>`
 - `severity`: `DeviceErrorSeveritySchema`
+- `statesReachability?`: `boolean`
 - `acknowledgeable?`: `boolean`
 
 ### `DeviceHistoryKindSchema`
@@ -7955,7 +7957,7 @@ Enum: `"mosaic" \| "each"`
 
 ### `NcLiveOmittedReasonSchema`
 
-Enum: `"kind-not-supported" \| "no-owner" \| "no-public-endpoint" \| "not-https" \| "mint-failed" \| "member-missing" \| "member-disabled" \| "member-lookup-failed" \| "no-camera-access"`
+Enum: `"kind-not-supported" \| "no-owner" \| "no-public-endpoint" \| "not-https" \| "mint-failed" \| "member-missing" \| "member-disabled" \| "member-lookup-failed" \| "no-camera-access" \| "no-camera"`
 
 ### `NcLiveTransportSchema`
 

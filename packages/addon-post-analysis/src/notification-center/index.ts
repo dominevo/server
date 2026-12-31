@@ -1810,6 +1810,14 @@ export class NotificationCenter implements NcEventConsumer {
       targetSentOnce: (targetId) => this.dispatcher.isSentOnceTarget(targetId),
       prepareDrain: () => this.dispatcher.loadTargetLimits(),
       textHold: this.lockOpenerWait,
+      reachability: {
+        isEpisodeOpen: (episodeId) =>
+          this.alertEpisodes.hasAnswered() ? this.alertEpisodes.has(episodeId) : undefined,
+        offlineSince: (deviceId) => {
+          const row = this.liveness.acceptedOf(`device:${deviceId}`)
+          return row?.state === 'offline' ? row.updatedAt : undefined
+        },
+      },
       ruleGone: (entry) => isRuleBackedRowGone(this.rules, entry, this.logger.child('outbox')),
       onSent: (entry) => this.inboxCenter?.onSent(entry) ?? Promise.resolve(),
       onStored: (id, input) => this.noteSaidImages(id, input),

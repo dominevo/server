@@ -16,6 +16,13 @@ export const DeviceFaultSchema = z.object({
   label: z.string(),
   ...KeyedLabelShape,
   severity: DeviceErrorSeveritySchema,
+  /**
+   * The fault says no more than "the device is not reachable" (now, or once).
+   * The device's own offline state tells the same fact, so a consumer that
+   * announces both leaves out the later of the two for whoever already received
+   * the first. It stays on the device like any other fault.
+   */
+  statesReachability: z.boolean().optional(),
 })
 export type DeviceFault = z.infer<typeof DeviceFaultSchema>
 

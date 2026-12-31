@@ -20,6 +20,7 @@ export const VELUX_GATEWAY_FAULT_TYPES: readonly DeviceFault[] = [
     code: VELUX_FAULT_UNREACHABLE,
     ...keyedLabel(PROVIDER_LABELS.veluxUnreachable),
     severity: 'error',
+    statesReachability: true,
   },
   {
     code: VELUX_FAULT_AUTH_FAILED,
@@ -30,6 +31,7 @@ export const VELUX_GATEWAY_FAULT_TYPES: readonly DeviceFault[] = [
     code: VELUX_FAULT_CONNECTION_LOST,
     ...keyedLabel(PROVIDER_LABELS.veluxConnectionLost),
     severity: 'warning',
+    statesReachability: true,
   },
 ]
 

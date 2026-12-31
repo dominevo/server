@@ -140,6 +140,11 @@ describe('VeluxGatewayDevice faults', () => {
     ])
   })
 
+  it('declares the two "gateway not reachable" faults as stating reachability', () => {
+    const stated = VELUX_GATEWAY_FAULT_TYPES.filter((f) => f.statesReachability === true)
+    expect(stated.map((f) => f.code)).toEqual(['unreachable', 'connection-lost'])
+  })
+
   it('stays unknown before the first connect attempt, with nothing announced', async () => {
     const r = build()
     session({ status: 'disconnected', attempted: false })

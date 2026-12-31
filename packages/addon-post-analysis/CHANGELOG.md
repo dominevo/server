@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A live view opened from a notification follows the hub's suggestion when the phone's choice is automatic.
+- An unreachable device notifies each person once: the device fault or the device-offline notice, not both; history shows the one left out.
+- A notification about a sensor or lock linked to no camera no longer offers a live view of the sensor itself
 
 ## [0.1.129] - 2026-12-31
 

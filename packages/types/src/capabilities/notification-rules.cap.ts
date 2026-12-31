@@ -1582,6 +1582,8 @@ export const NcLiveOmittedReasonSchema = z.enum([
   'member-lookup-failed',
   /** The recipient may see none of the cameras the live view would be of. */
   'no-camera-access',
+  /** The subject is a device that is no camera and links none: there is no live view of it. */
+  'no-camera',
 ])
 export type NcLiveOmittedReason = z.infer<typeof NcLiveOmittedReasonSchema>
 
