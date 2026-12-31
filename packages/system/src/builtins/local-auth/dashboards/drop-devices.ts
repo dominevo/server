@@ -1,7 +1,8 @@
 /**
  * Take devices out of a dashboard document (planning#765): a removed device, or the ones a person
  * who duplicates cannot see. A widget that loses its last device goes, with its grid item in every
- * layout this version knows. A widget that never named a device stays. In a breakpoint this version
+ * layout this version knows. A widget that never named a device stays. A chip of a page follows the
+ * same rule, so a `people` chip loses only those ids. In a breakpoint this version
  * does not know the position is left behind; the reader ignores one that names nothing.
  *
  * A device that is only read goes too. In a computed value its place stays, without a device: a sum
@@ -13,6 +14,7 @@
 import {
   autoWidgetReadings,
   conditionDevices,
+  type DashboardChip,
   type DashboardContent,
   type DashboardPage,
   type DashboardSection,
@@ -58,6 +60,13 @@ function withoutDevices(
   return withoutCondition(withoutInputs({ ...widget, devices }, gone), gone)
 }
 
+/** A chip left with no device goes, whatever its source. One that never named a device stays. */
+function withoutChipDevices(chip: DashboardChip, gone: ReadonlySet<number>): DashboardChip | null {
+  const devices = chip.devices.filter((id) => !gone.has(id))
+  if (devices.length === chip.devices.length) return chip
+  return devices.length === 0 ? null : { ...chip, devices }
+}
+
 function dropFromSection(section: DashboardSection, gone: ReadonlySet<number>): DashboardSection {
   return {
     ...section,
@@ -82,7 +91,13 @@ function dropFromPage(page: DashboardPage, gone: ReadonlySet<number>): Dashboard
     const layout = page.layouts[breakpoint]
     return layout === undefined ? [] : [[breakpoint, dropPositions(layout, kept)] as const]
   })
-  return { ...page, sections, layouts: { ...page.layouts, ...Object.fromEntries(edited) } }
+  const chips = page.chips?.flatMap((chip) => withoutChipDevices(chip, gone) ?? [])
+  return {
+    ...page,
+    sections,
+    layouts: { ...page.layouts, ...Object.fromEntries(edited) },
+    ...(chips === undefined ? {} : { chips }),
+  }
 }
 
 export function dropDevices(

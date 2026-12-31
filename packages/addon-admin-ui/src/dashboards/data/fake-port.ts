@@ -4,6 +4,7 @@
  */
 import {
   DASHBOARDS_PER_OWNER,
+  type DashboardChip,
   type DashboardContent,
   DashboardContentSchema,
   type DashboardDeviceUse,
@@ -170,6 +171,12 @@ function visibleWidget(person: FakePerson, widget: DashboardWidget): readonly Da
   return devices.length === 0 && widget.devices.length > 0 ? [] : [{ ...widget, devices }]
 }
 
+/** The chip with the devices the person sees; none when it had some and loses them all. */
+function visibleChip(person: FakePerson, chip: DashboardChip): readonly DashboardChip[] {
+  const devices = chip.devices.filter((device) => person.reach?.has(device))
+  return devices.length === 0 && chip.devices.length > 0 ? [] : [{ ...chip, devices }]
+}
+
 /** Every layout without the positions of `gone`, those of breakpoints a newer version knows too. */
 function layoutsWithout(
   layouts: DashboardPage['layouts'],
@@ -195,7 +202,13 @@ function visiblePage(person: FakePerson, page: DashboardPage): DashboardPage {
   const left = new Set(sections.flatMap(({ widgets }) => widgets.map(({ id }) => id)))
   const before = page.sections.flatMap(({ widgets }) => widgets.map(({ id }) => id))
   const gone = new Set(before.filter((id) => !left.has(id)))
-  return { ...page, sections, layouts: layoutsWithout(page.layouts, gone) }
+  const chips = page.chips?.flatMap((chip) => visibleChip(person, chip))
+  return {
+    ...page,
+    sections,
+    layouts: layoutsWithout(page.layouts, gone),
+    ...(chips === undefined ? {} : { chips }),
+  }
 }
 
 function visibleContent(person: FakePerson, content: DashboardContent): DashboardContent {

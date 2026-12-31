@@ -2966,7 +2966,7 @@ Enum: `"owner" \| "edit" \| "view"`
 - `revision`: `number`
 - `updatedAt`: `number`
 - `updatedBy`: `string`
-- `content`: `{ title: string; icon?: string; pages: ({ id: string; title: string; icon?: string; sections: ({ id: string; title: string; icon?: string; locationId?: string; widgets: {…}[] })[]; layouts: { phone?: {…}; tablet?: {…}; desktop?: {…} } })[] }`
+- `content`: `{ title: string; icon?: string; pages: ({ id: string; title: string; icon?: string; sections: ({ id: string; title: string; icon?: string; locationId?: string; widgets: {…}[] })[]; layouts: { phone?: {…}; tablet?: {…}; desktop?: {…} }; chips?: ({ id: string; source: string; devices: number[]; show?: string; name?: string; tap?: string })[]; background?: string })[] }`
 
 ### `DashboardSummarySchema`
 

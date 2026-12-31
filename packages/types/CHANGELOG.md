@@ -93,6 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A contact sensor reads Open or Closed, with a door icon that follows it, instead of On or Off with a gauge (dashboard, device list, widgets and Watch).
+- Dashboard documents can now hold quick chips, a page background preset and a remote style for players; older pages are unchanged.
 
 ## [0.1.197] - 2026-12-31
 

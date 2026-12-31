@@ -40,7 +40,15 @@ export type DashboardAccent = z.infer<typeof DashboardAccentSchema>
  * How a widget shows its device. The document stores plain text and not one of these: a page of an
  * older version reads a style it does not know as none, and keeps it.
  */
-export const DASHBOARD_WIDGET_STYLES = ['simple', 'control', 'chart', 'image', 'full'] as const
+export const DASHBOARD_WIDGET_STYLES = [
+  'simple',
+  'control',
+  'chart',
+  'image',
+  'full',
+  /** The keys of a player that has a remote; for any other device it reads as no style. */
+  'remote',
+] as const
 export type DashboardWidgetStyle = (typeof DASHBOARD_WIDGET_STYLES)[number]
 
 const LookShape = z.object({

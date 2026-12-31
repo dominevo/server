@@ -38,7 +38,7 @@ export function heaviestRawPageId(
 }
 
 export interface RawCount {
-  /** Pages, sections, widgets, and the places of both in the known layouts. */
+  /** Pages, sections, widgets, chips, and the places of sections and widgets in the known layouts. */
   readonly entries: number
   readonly devices: number
 }
@@ -48,12 +48,16 @@ export function countRaw(content: unknown, breakpoints: readonly string[]): RawC
   const pages = listIn(content, 'pages')
   const sections = pages.flatMap((page) => listIn(page, 'sections'))
   const widgets = sections.flatMap((section) => listIn(section, 'widgets'))
+  const chips = pages.flatMap((page) => listIn(page, 'chips'))
   const placed = pages.flatMap((page) =>
     breakpoints.flatMap((name) => listIn(member(member(page, 'layouts'), name), 'sections')),
   )
   const items = placed.reduce<number>((sum, pos) => sum + listIn(pos, 'widgets').length, 0)
   return {
-    entries: pages.length + sections.length + widgets.length + placed.length + items,
-    devices: widgets.reduce<number>((sum, widget) => sum + listIn(widget, 'devices').length, 0),
+    entries: pages.length + sections.length + widgets.length + chips.length + placed.length + items,
+    devices: [...widgets, ...chips].reduce<number>(
+      (sum, one) => sum + listIn(one, 'devices').length,
+      0,
+    ),
   }
 }

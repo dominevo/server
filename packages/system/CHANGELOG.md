@@ -398,6 +398,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Doorbell calls: a phone that is not back no longer blocks changing how a person is called, and an access check that never answers no longer holds back the next ones
 - The hub remembers the key of each app author: the first proven key, a key reached by signed handovers, or one an administrator accepts; every step is an audit row
 - A handover in a beta build moves an author's key only when no other build of the package is signed with the accepted one; one key waits per package
+- Devices used by dashboard quick chips are shared, checked and removed like the devices of widgets.
 
 ### Removed
 

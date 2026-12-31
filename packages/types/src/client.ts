@@ -520,6 +520,26 @@ export {
   unreadableAutoWidgets,
 } from './schemas/dashboard.js'
 export {
+  DASHBOARD_BACKGROUND_LENGTH,
+  DASHBOARD_BACKGROUNDS,
+  type DashboardBackground,
+  dashboardBackgroundOf,
+} from './schemas/dashboard-background.js'
+export {
+  chipOf,
+  DASHBOARD_CHIP_BOUNDS,
+  DASHBOARD_CHIP_SHOWS,
+  DASHBOARD_CHIP_SOURCES,
+  DASHBOARD_CHIP_TAPS,
+  type DashboardChip,
+  DashboardChipSchema,
+  type DashboardChipShow,
+  type DashboardChipSource,
+  type DashboardChipTap,
+  dashboardChipsOf,
+  type DashboardDrawnChip,
+} from './schemas/dashboard-chips.js'
+export {
   AUTO_LIST_BOUNDS,
   type AutoListSort,
   autoListSorts,

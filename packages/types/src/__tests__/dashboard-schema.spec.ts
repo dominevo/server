@@ -72,6 +72,7 @@ describe('DashboardContentSchema', () => {
       pages: 20,
       sectionsPerPage: 40,
       widgets: 300,
+      chipsPerPage: 20,
       devicesPerWidget: 32,
       bytes: 256 * 1024,
       titleLength: 120,

@@ -7,9 +7,17 @@
  */
 import { z } from 'zod'
 import { autoWidgetKey, autoWidgetProblem, autoWidgetReadings } from './dashboard-auto-widgets.js'
+import { DASHBOARD_BACKGROUND_LENGTH } from './dashboard-background.js'
+import {
+  chipOf,
+  DASHBOARD_CHIP_BOUNDS,
+  type DashboardChip,
+  DashboardChipSchema,
+} from './dashboard-chips.js'
 import { type DashboardBreakpoint, DashboardBreakpointSchema } from './dashboard-breakpoint.js'
+import { DashboardIdSchema, deviceListProblems, isCell } from './dashboard-common.js'
 import { placementProblems } from './dashboard-placement.js'
-import { countRaw, DASHBOARD_ID_PATTERN, heaviestRawPageId } from './dashboard-raw.js'
+import { countRaw, heaviestRawPageId } from './dashboard-raw.js'
 import {
   conditionDevices,
   conditionReadings,
@@ -24,6 +32,7 @@ import { type JsonWeightLimit, jsonBytes, jsonWeightUpTo, survivesJson } from '.
 import type { KeepsUnknown } from './keeps-unknown.js'
 
 export { type DashboardBreakpoint, DashboardBreakpointSchema } from './dashboard-breakpoint.js'
+export { DashboardIdSchema } from './dashboard-common.js'
 
 export const DASHBOARD_COLUMNS: Readonly<Record<DashboardBreakpoint, number>> = {
   phone: 4,
@@ -36,6 +45,7 @@ export const DASHBOARD_BOUNDS = {
   sectionsPerPage: 40,
   /** Over every page of the dashboard. */
   widgets: 300,
+  chipsPerPage: 20,
   devicesPerWidget: 32,
   /** UTF-8 bytes of the serialized content. */
   bytes: 256 * 1024,
@@ -53,19 +63,7 @@ export const DASHBOARD_BOUNDS = {
 /** How many dashboards one person can own. */
 export const DASHBOARDS_PER_OWNER = 50
 
-/** How much of what is not an id a message repeats. */
-const SHOWN_ID_LENGTH = 40
-
-/** Client-made, unique in the whole document: pages, sections and widgets share one namespace. */
-export const DashboardIdSchema = z.string().regex(DASHBOARD_ID_PATTERN, {
-  error: (issue) =>
-    `"${String(issue.input).slice(0, SHOWN_ID_LENGTH)}" is not a dashboard id (8 to 24 of a-z and 0-9)`,
-})
-
 // ── Grid ────────────────────────────────────────────────────────────────────
-
-const isCell = (value: number, min: number, max = Number.MAX_SAFE_INTEGER): boolean =>
-  Number.isSafeInteger(value) && value >= min && value <= max
 
 const GridItemShape = z.object({
   id: DashboardIdSchema,
@@ -187,23 +185,6 @@ function widgetIdProblem(source: DashboardWidgetSource, widgetId: string): strin
   return null
 }
 
-function deviceProblems(devices: readonly number[]): readonly string[] {
-  const { devicesPerWidget } = DASHBOARD_BOUNDS
-  if (devices.length > devicesPerWidget) return [`has over ${devicesPerWidget} devices`]
-  const problems: string[] = []
-  const invalid = devices.find((device) => !isCell(device, 0))
-  if (invalid !== undefined) problems.push(`names ${invalid}, which is not a device id`)
-  const seen = new Set<number>()
-  for (const device of devices) {
-    if (seen.has(device)) {
-      problems.push(`names device ${device} more than once`)
-      break
-    }
-    seen.add(device)
-  }
-  return problems
-}
-
 const DashboardWidgetShape = z.object({
   id: DashboardIdSchema,
   source: DashboardWidgetSourceSchema,
@@ -225,7 +206,9 @@ export const DashboardWidgetSchema: KeepsUnknown<typeof DashboardWidgetShape> =
       ctx.addIssue({ code: 'custom', message: `widget "${widget.id}" ${message}` })
     const badId = widgetIdProblem(widget.source, widget.widgetId)
     if (badId !== null) refuse(badId)
-    for (const problem of deviceProblems(widget.devices)) refuse(problem)
+    for (const problem of deviceListProblems(widget.devices, DASHBOARD_BOUNDS.devicesPerWidget)) {
+      refuse(problem)
+    }
     if (!survivesJson(widget.config)) refuse('has a config that JSON does not carry unchanged')
     for (const problem of widgetOptionProblems(widget)) refuse(problem)
   })
@@ -298,6 +281,10 @@ const DashboardPageShape = z.object({
   sections: z.array(DashboardSectionSchema),
   /** Only the breakpoints a person edited; the client derives the others. */
   layouts: PageLayoutsSchema,
+  /** The quick chips, in display order. Absent or empty = no strip. */
+  chips: z.array(DashboardChipSchema).optional(),
+  /** One of `DASHBOARD_BACKGROUNDS`, read by `dashboardBackgroundOf`. Absent = today's page. */
+  background: z.string().optional(),
 })
 
 export const DashboardPageSchema: KeepsUnknown<typeof DashboardPageShape> =
@@ -305,6 +292,13 @@ export const DashboardPageSchema: KeepsUnknown<typeof DashboardPageShape> =
     const refuse = (message: string): void =>
       ctx.addIssue({ code: 'custom', message: `page "${page.id}": ${message}` })
     for (const problem of textProblems(page)) refuse(problem)
+    const extraChip = page.chips?.[DASHBOARD_BOUNDS.chipsPerPage]
+    if (extraChip) {
+      refuse(`chip "${extraChip.id}" is over the ${DASHBOARD_BOUNDS.chipsPerPage} chips of a page`)
+    }
+    if ((page.background ?? '').length > DASHBOARD_BACKGROUND_LENGTH) {
+      refuse(`has a background over ${DASHBOARD_BACKGROUND_LENGTH} characters`)
+    }
     const extra = page.sections[DASHBOARD_BOUNDS.sectionsPerPage]
     if (extra) {
       refuse(`section "${extra.id}" is over the ${DASHBOARD_BOUNDS.sectionsPerPage} of a page`)
@@ -328,10 +322,15 @@ function widgetsOf(pages: readonly DashboardPage[]): readonly DashboardWidget[] 
   return pages.flatMap((page) => page.sections.flatMap((section) => section.widgets))
 }
 
+function chipsIn(pages: readonly DashboardPage[]): readonly DashboardChip[] {
+  return pages.flatMap((page) => page.chips ?? [])
+}
+
 function repeatedIds(pages: readonly DashboardPage[]): ReadonlySet<string> {
   const ids = pages.flatMap((page) => [
     page.id,
     ...page.sections.flatMap((section) => [section.id, ...section.widgets.map((w) => w.id)]),
+    ...(page.chips ?? []).map((chip) => chip.id),
   ])
   const seen = new Set<string>()
   const repeated = new Set<string>()
@@ -392,13 +391,15 @@ const JudgedContentSchema: KeepsUnknown<typeof DashboardContentShape> =
     }
   })
 
-/** What a legal document can hold: pages, sections and widgets, and their places in each layout. */
+/** What a legal document can hold: pages, sections, widgets and chips, and their places. */
 const MOST_ENTRIES: number = (() => {
-  const { pages, sectionsPerPage, widgets } = DASHBOARD_BOUNDS
+  const { pages, sectionsPerPage, widgets, chipsPerPage } = DASHBOARD_BOUNDS
   const placed = pages * sectionsPerPage + widgets
-  return pages + placed * (1 + DashboardBreakpointSchema.options.length)
+  return pages + pages * chipsPerPage + placed * (1 + DashboardBreakpointSchema.options.length)
 })()
-const MOST_DEVICES: number = DASHBOARD_BOUNDS.widgets * DASHBOARD_BOUNDS.devicesPerWidget
+const MOST_DEVICES: number =
+  DASHBOARD_BOUNDS.widgets * DASHBOARD_BOUNDS.devicesPerWidget +
+  DASHBOARD_BOUNDS.pages * DASHBOARD_BOUNDS.chipsPerPage * DASHBOARD_CHIP_BOUNDS.devices
 
 /** A key that is written takes four bytes or more, so only members left out can reach this. */
 const WEIGHT_LIMIT: JsonWeightLimit = {
@@ -424,7 +425,7 @@ function oversize(content: unknown): string | null {
   }
   const { entries, devices } = countRaw(content, DashboardBreakpointSchema.options)
   if (entries <= MOST_ENTRIES && devices <= MOST_DEVICES) return null
-  return 'the dashboard has more pages, sections, widgets, places or devices than one can hold'
+  return 'the dashboard has more pages, sections, widgets, chips, places or devices than one can hold'
 }
 
 export const DashboardContentSchema: KeepsUnknown<typeof DashboardContentShape> = z
@@ -491,6 +492,11 @@ function useOf(widget: DashboardWidget): DashboardDeviceUse {
   }
 }
 
+/** Only the tap that runs the command opens it; people and unknown sources are only looked at. */
+function useOfChip(chip: DashboardChip): DashboardDeviceUse {
+  return chipOf(chip)?.tap === 'action' ? { ...VIEW_ONLY, level: 'command' } : VIEW_ONLY
+}
+
 function joinUses(a: DashboardDeviceUse, b: DashboardDeviceUse): DashboardDeviceUse {
   return {
     level: a.level === 'command' ? a.level : b.level,
@@ -499,14 +505,17 @@ function joinUses(a: DashboardDeviceUse, b: DashboardDeviceUse): DashboardDevice
   }
 }
 
-/** Every device the dashboard names, with the most any of its widgets opens on it. */
+/** Every device the dashboard names, with the most any of its widgets or chips opens on it. */
 export function devicesOfDashboard(
   content: DashboardContent,
 ): ReadonlyMap<number, DashboardDeviceUse> {
   const uses = new Map<number, DashboardDeviceUse>()
-  for (const widget of widgetsOf(content.pages)) {
-    const use = useOf(widget)
-    for (const device of widget.devices) {
+  const named = [
+    ...widgetsOf(content.pages).map((widget) => ({ devices: widget.devices, use: useOf(widget) })),
+    ...chipsIn(content.pages).map((chip) => ({ devices: chip.devices, use: useOfChip(chip) })),
+  ]
+  for (const { devices, use } of named) {
+    for (const device of devices) {
       uses.set(device, joinUses(uses.get(device) ?? VIEW_ONLY, use))
     }
   }
