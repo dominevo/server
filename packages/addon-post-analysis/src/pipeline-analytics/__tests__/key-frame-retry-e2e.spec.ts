@@ -17,7 +17,7 @@
  * write asked for pixels by handle, late. Here nothing asks by handle: the
  * park happens the instant the best is decided, and the write reads by track.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   FrameHandle,
   FrameResult,
@@ -27,6 +27,7 @@ import type {
 } from '@dominevo/types'
 import { EventCategory, createEvent } from '@dominevo/types'
 import { encodeRgbCropToJpeg } from '../../shared/frame/encode-crop.js'
+import { FrameAdmission } from '../frame/frame-admission.js'
 import { bootAnalytics, type Booted } from './boot-analytics.js'
 import {
   isFullFrameRequest,
@@ -116,6 +117,19 @@ async function flush(): Promise<void> {
   }
 }
 
+/** Every frame the bus handed to the addon. The handler is fire-and-forget, so
+ *  the promises are caught here, where a test can wait for the work itself. */
+function watchFrames() {
+  return vi.spyOn(FrameAdmission.prototype, 'handleInferenceResult')
+}
+let frames: ReturnType<typeof watchFrames>
+
+/** Wait for every frame emitted so far to END, however slow the machine is. A
+ *  frame that threw fails the test here instead of as a stray rejection. */
+async function framesProcessed(): Promise<void> {
+  await Promise.all(frames.mock.results.map((result) => result.value))
+}
+
 /** The key-frame PARK orders — the whole frame at the native cap. */
 function keyFrameParks(parks: readonly FakeParkRequest[]): number {
   return parks.filter(isKeyFramePark).length
@@ -165,6 +179,7 @@ async function resolveOnly(request: FakeNativeCropRequest): Promise<FakeNativeCr
 async function driveFrames(bus: FakeEventBus, count: number, stepMs = 1_000): Promise<void> {
   for (let i = 0; i < count; i += 1) {
     emitInference(bus.bus, 1_000 + i * stepMs)
+    await framesProcessed()
     await flush()
   }
 }
@@ -172,13 +187,22 @@ async function driveFrames(bus: FakeEventBus, count: number, stepMs = 1_000): Pr
 describe('key-frame park + write, end to end', () => {
   let booted: Booted | undefined
 
+  beforeEach(() => {
+    frames = watchFrames()
+  })
+
   afterEach(async () => {
-    // DRAIN before shutting the addon down. The bus handler dispatches
-    // `handleInferenceResult` fire-and-forget, so the last frame of a test can
-    // still be inside `processFrame` when `shutdown()` clears `_ctx`.
-    await flush()
-    if (booted) await booted.addon.shutdown()
-    booted = undefined
+    // DRAIN before shutting the addon down: a frame still inside `processFrame`
+    // when `shutdown()` clears `_ctx` throws. Waited for by its promise, never
+    // by a number of turns — a loaded machine outlasts any number.
+    try {
+      await framesProcessed()
+      await flush()
+    } finally {
+      if (booted) await booted.addon.shutdown()
+      booted = undefined
+      frames.mockRestore()
+    }
   })
 
   it('PARKS the key frame the instant the best is decided, and writes it from the parcel — by track, never by handle', async () => {
