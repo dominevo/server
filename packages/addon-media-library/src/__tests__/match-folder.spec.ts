@@ -68,6 +68,7 @@ describe('correcting a folder item that a sidecar file and a folder pin name', (
       title: 'Sidecar Harbor',
       year: 1990,
       source: 'sidecar',
+      fileName: 'harbor.mkv',
     })
   })
 })

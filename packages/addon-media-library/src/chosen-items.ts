@@ -32,6 +32,19 @@ export function nameOfFiles(
   return named.title === '' ? null : { title: named.title, year: named.year }
 }
 
+/**
+ * The base name of a film's file, or of a series' folder, to show: no separator of any system ever
+ * leaves with it.
+ */
+export function baseNameOf(kind: 'series' | 'movie', filePaths: readonly string[]): string | null {
+  const first = filePaths.toSorted()[0]
+  if (first === undefined) return null
+  const path = first.replaceAll('\\', '/')
+  const name = basename(kind === 'series' ? seriesDirOf(path) : path)
+  // A drive or the current folder is no name.
+  return name === '' || name === '.' || /^[a-z]:$/i.test(name) ? null : name
+}
+
 /** The id that decides an item: its own choice, else its series'. */
 export function chosenIdOf(
   chosen: ReadonlyMap<string, number> | undefined,

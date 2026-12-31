@@ -37,7 +37,44 @@ describe('correcting a film or a series matched to the wrong title', () => {
       title: 'Wrong Harbor',
       year: 2019,
       source: 'library-manager',
+      fileName: 'gamma.mkv',
     })
+  })
+
+  it('names the file of a film and the folder of a series, never a path', async () => {
+    expect((await world.service().getMatch(FILM, 'admin')).fileName).toBe('gamma.mkv')
+    expect((await world.service().getMatch(SERIES, 'admin')).fileName).toBe('Alpha')
+  })
+
+  it.each([
+    ['D:\\films\\Delta (2018)\\delta.mkv', 'delta.mkv'],
+    ['/mnt/films/Delta (2018)/', 'Delta (2018)'],
+    ['D:\\films\\Delta (2018)\\', 'Delta (2018)'],
+    ['/', null],
+    ['D:\\', null],
+    [null, null],
+  ])('gives the base name of the film at %s', async (filePath, fileName) => {
+    await world.real.db.upsertMany(
+      'media-library:items',
+      ['id'],
+      [{ ...(await row(FILM)), filePath }],
+    )
+    expect((await world.service().getMatch(FILM, 'admin')).fileName).toBe(fileName)
+  })
+
+  it.each([
+    ['D:\\shows\\Alpha\\Season 1\\S01E01.mkv', 'Alpha'],
+    ['/mnt/tv/Alpha/Season 01/S01E01.mkv', 'Alpha'],
+    ['/S01E01.mkv', null],
+    ['D:\\S01E01.mkv', null],
+    [null, null],
+  ])('gives the folder name of the series of %s', async (filePath, fileName) => {
+    await world.real.db.upsertMany(
+      'media-library:items',
+      ['id'],
+      [{ ...(await row(EPISODE)), filePath }],
+    )
+    expect((await world.service().getMatch(SERIES, 'admin')).fileName).toBe(fileName)
   })
 
   it('puts the chosen title over the id and the text the arr app holds, for every provider', async () => {
@@ -45,7 +82,13 @@ describe('correcting a film or a series matched to the wrong title', () => {
 
     expect(answer).toEqual({
       status: 'applied',
-      match: { tmdbId: RIGHT_FILM, title: 'Quiet Orchard', year: 2001, source: 'chosen' },
+      match: {
+        tmdbId: RIGHT_FILM,
+        title: 'Quiet Orchard',
+        year: 2001,
+        source: 'chosen',
+        fileName: 'gamma.mkv',
+      },
       followedAsOther: false,
     })
     expect(await row(FILM)).toMatchObject({
@@ -241,6 +284,7 @@ describe('correcting a film or a series matched to the wrong title', () => {
       title: 'Wrong Harbor',
       year: 2019,
       source: 'library-manager',
+      fileName: 'gamma.mkv',
     })
     expect(await row(SERIES)).toEqual(series)
   })
@@ -251,7 +295,13 @@ describe('correcting a film or a series matched to the wrong title', () => {
     const answer = await set(FILM, null)
 
     expect(answer.status).toBe('pending')
-    expect(answer.match).toEqual({ tmdbId: null, title: 'Gamma', year: 2019, source: 'none' })
+    expect(answer.match).toEqual({
+      tmdbId: null,
+      title: 'Gamma',
+      year: 2019,
+      source: 'none',
+      fileName: 'gamma.mkv',
+    })
   })
 
   it('says the old title was followed, and follows nothing by itself', async () => {

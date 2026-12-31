@@ -1084,6 +1084,11 @@ export const MediaMatchSchema = z.object({
   title: z.string(),
   year: z.number().int().nullable(),
   source: MediaMatchSourceSchema,
+  /**
+   * The base name of the film's file, or of the folder of a series; never a path. `null` when the
+   * title has no file or no name is known.
+   */
+  fileName: z.string().nullable(),
 })
 export type MediaMatch = z.infer<typeof MediaMatchSchema>
 

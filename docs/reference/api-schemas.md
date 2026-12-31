@@ -6842,6 +6842,7 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 - `title`: `string`
 - `year`: `number \| null`
 - `source`: `MediaMatchSourceSchema`
+- `fileName`: `string \| null`
 
 ### `MediaMatchSourceSchema`
 

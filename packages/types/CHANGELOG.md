@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A film's or series' match also says the name of its file or folder.
+
 ## [0.1.199] - 2026-12-31
 
 ### Added

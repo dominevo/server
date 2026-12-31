@@ -10,7 +10,7 @@ import type {
   MediaMatchChange,
 } from '@dominevo/types'
 import type { AuditWriter } from './audit-ledger.js'
-import { blankRows, nameOfFiles } from './chosen-items.js'
+import { baseNameOf, blankRows, nameOfFiles } from './chosen-items.js'
 import { chosenRemoval, chosenWrite, loadChosen } from './chosen-store.js'
 import {
   MOVIE_LOOKUP_LIMIT,
@@ -253,17 +253,26 @@ export class MatchService {
         : row.tmdbId === null
           ? 'none'
           : (row.matchSource ?? unrecorded),
+      fileName: await this.fileName(row),
     }
   }
 
-  /** The name the item's own files give; its title when it has none. */
-  private async fileTitle(row: ItemRow, kind: 'movie' | 'series'): Promise<string> {
+  private async filesOf(row: ItemRow, kind: 'movie' | 'series'): Promise<string[]> {
     const rows =
       kind === 'movie'
         ? [row]
         : await this.deps.store.queryAllItems({ where: { parentId: row.id } })
-    const paths = rows.flatMap((entry) => (entry.filePath === null ? [] : [entry.filePath]))
-    return nameOfFiles(kind, paths)?.title ?? row.title
+    return rows.flatMap((entry) => (entry.filePath === null ? [] : [entry.filePath]))
+  }
+
+  /** The name the item's own files give; its title when it has none. */
+  private async fileTitle(row: ItemRow, kind: 'movie' | 'series'): Promise<string> {
+    return nameOfFiles(kind, await this.filesOf(row, kind))?.title ?? row.title
+  }
+
+  private async fileName(row: ItemRow): Promise<string | null> {
+    const kind = row.kind === 'series' ? 'series' : 'movie'
+    return baseNameOf(kind, await this.filesOf(row, kind))
   }
 
   private async search(
