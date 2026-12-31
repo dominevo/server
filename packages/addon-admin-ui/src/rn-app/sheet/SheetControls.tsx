@@ -30,7 +30,11 @@ export function SheetControl(props: SheetControlProps): ReactElement | null {
   const text = useWords()
   const command = { via: 'control', control: control.id } as const
   const label = control.label.text
-  const said = { color: colors.foreground, fontSize: typography.size.md }
+  const said = {
+    color: colors.foreground,
+    fontSize: typography.size.md,
+    textAlign: 'center',
+  } as const
   switch (control.kind) {
     case 'action':
       return (
@@ -83,9 +87,16 @@ export function SheetControl(props: SheetControlProps): ReactElement | null {
     }
     case 'picker':
       return (
-        <View style={{ alignSelf: 'stretch', gap: spacing.sm }}>
+        <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: spacing.sm }}>
           <Text style={said}>{label}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: spacing.sm,
+            }}
+          >
             {control.options.map((option) => (
               <Button
                 key={option.value}

@@ -52,20 +52,35 @@ export function SheetLevel(props: SheetLevelProps): ReactElement {
     backgroundColor: colors.primaryFill,
   } as const
   const name = { color: colors.foreground, fontSize: typography.size.md }
-  return (
-    <View style={{ alignItems: 'center', alignSelf: 'stretch', gap: spacing.sm }}>
-      <Text style={name}>{label}</Text>
-      <View
-        {...drag.bind({
-          ...(tall ? TALL : WIDE),
-          overflow: 'hidden',
-          backgroundColor: colors.background,
-        })}
-        testID="sheet-level"
-      >
-        <View style={[fill, tall ? { right: 0, height: part } : { top: 0, width: part }]} />
+  const strong = { ...name, fontWeight: typography.weight.bold }
+  const bar = (
+    <View
+      {...drag.bind({
+        ...(tall ? TALL : WIDE),
+        overflow: 'hidden',
+        backgroundColor: colors.surfaceHover,
+      })}
+      testID="sheet-level"
+    >
+      <View style={[fill, tall ? { right: 0, height: part } : { top: 0, width: part }]} />
+    </View>
+  )
+  // The tall one is the sheet's own subject: its number is big and needs no name.
+  if (tall) {
+    return (
+      <View style={{ alignItems: 'center', alignSelf: 'stretch', gap: spacing.md }}>
+        {bar}
+        <Text style={{ ...strong, fontSize: typography.size.xl }}>{words(shown)}</Text>
       </View>
-      <Text style={{ ...name, fontWeight: typography.weight.bold }}>{words(shown)}</Text>
+    )
+  }
+  return (
+    <View style={{ alignSelf: 'stretch', gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
+        <Text style={[name, { flexShrink: 1 }]}>{label}</Text>
+        <Text style={strong}>{words(shown)}</Text>
+      </View>
+      {bar}
     </View>
   )
 }
