@@ -6,6 +6,7 @@
 import type { ReactElement } from 'react'
 import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { useKitValueDrag } from '../kit-parts'
+import { FitName, isOneWord } from './FitName'
 import { IconCircle } from './IconCircle'
 import { useTileLook } from './look'
 import { nameLinesIn } from './name-lines'
@@ -44,6 +45,11 @@ export function SliderTile(props: SliderTileProps): ReactElement {
     under: typography.size.sm,
     gap: spacing.lg,
   })
+  const nameStyle = {
+    color: colors.foreground,
+    fontSize: typography.size.lg,
+    fontWeight: typography.weight.bold,
+  }
   const value = knownOf(data, data.value)
   const settable =
     value !== null && data.asks !== true && data.status === 'ok' && mayCommand(data) && !!onSet
@@ -97,16 +103,13 @@ export function SliderTile(props: SliderTileProps): ReactElement {
     >
       <IconCircle icon={data.icon} tone={toneOf(data, data.tone)} side={ICON} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text
-          numberOfLines={nameLines}
-          style={{
-            color: colors.foreground,
-            fontSize: typography.size.lg,
-            fontWeight: typography.weight.bold,
-          }}
-        >
-          {data.name}
-        </Text>
+        {isOneWord(data.name) ? (
+          <FitName name={data.name} style={nameStyle} />
+        ) : (
+          <Text numberOfLines={nameLines} style={nameStyle}>
+            {data.name}
+          </Text>
+        )}
         <Text numberOfLines={1} style={{ color: colors.foreground, fontSize: typography.size.sm }}>
           {line}
         </Text>

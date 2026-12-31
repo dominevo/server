@@ -2,6 +2,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { IconCircle } from './IconCircle'
+import { FitName, isOneWord } from './FitName'
 import { useTileLook, warnLook } from './look'
 import { nameLinesIn } from './name-lines'
 import { CornerMark, hasTrail, openerActions, Trailing } from './parts'
@@ -67,27 +68,27 @@ export function BaseTile({
     fontWeight: typography.weight.bold,
     ...(stacked && { lineHeight: NAME_LINE, textAlign: 'center' as const }),
   }
-  const name = (
-    <Text
-      testID={marked}
-      numberOfLines={
-        stacked
-          ? nameLines(data.name, fontScale)
-          : // A single word has nowhere to break but its middle: it is cut at its end instead.
-            !/\s/.test(data.name.trim())
-            ? 1
+  const name =
+    !stacked && isOneWord(data.name) ? (
+      <FitName name={data.name} style={nameStyle} testID={marked} />
+    ) : (
+      <Text
+        testID={marked}
+        numberOfLines={
+          stacked
+            ? nameLines(data.name, fontScale)
             : nameLinesIn(data.size, fontScale, {
                 name: typography.size.lg,
                 under: typography.size.sm,
                 gap: spacing.lg,
               })
-      }
-      maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
-      style={nameStyle}
-    >
-      {data.name}
-    </Text>
-  )
+        }
+        maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
+        style={nameStyle}
+      >
+        {data.name}
+      </Text>
+    )
   const reading = stacked ? data.reading : undefined
   // A device with nothing to say of its state has no line for it.
   const plain =
