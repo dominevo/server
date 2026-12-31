@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On the phone, a one-cell tile shows its state and a number on one line, from its own reading or from a second device (planning#1696).
 - On the phone, a dashboard page shows its quick chips: one line of devices, batteries and people at home, pressed with the same questions as tiles (planning#1697).
 - The dashboards app on the phone downloads about a fifth less.
+- On the phone, a dashboard page draws its chosen background, one of six quiet tints in dark and light.
 
 ## [0.1.225] - 2026-12-31
 

@@ -10,6 +10,8 @@ export interface PageHub {
   more: readonly DashboardWidget[]
   readonly tiles: Map<number, DeviceTile>
   containers: readonly TileContainer[]
+  /** The stored background of the first page. */
+  background?: string
   /** The chips of the first page. */
   chips: readonly DashboardChip[]
   /** The devices of the one room there is. */
@@ -77,7 +79,10 @@ export function servePage(
     asked: [],
   }
   const pages = (): readonly DashboardPage[] => [
-    pageOf(hub.widgets, cells, 'pageone1', 'Home', hub.chips),
+    {
+      ...pageOf(hub.widgets, cells, 'pageone1', 'Home', hub.chips),
+      ...(hub.background !== undefined && { background: hub.background }),
+    },
     ...(hub.more.length === 0 ? [] : [pageOf(hub.more, cells, 'pagetwo2', 'Upstairs')]),
   ]
   const summary = (id: string, title: string) => ({

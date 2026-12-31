@@ -13,6 +13,7 @@ import {
 import { roomDevicesOf } from '../../dashboards/model/room-tiles'
 import { tenths } from '../../dashboards/model/tenths'
 import { localTile } from '../map/local'
+import { useOnPage } from './PageBackground'
 import { useWords } from '../words'
 import type { SentenceScope } from './sentence-scope'
 
@@ -39,6 +40,7 @@ interface PageSentenceProps {
 
 export function PageSentence({ scope, tileOf, width }: PageSentenceProps): ReactElement | null {
   const { colors, spacing, typography, mode } = useKitTheme()
+  const onPage = useOnPage()
   const text = useWords()
   const { language } = useDashboardHost()
   const { fontScale } = useWindowDimensions()
@@ -61,9 +63,9 @@ export function PageSentence({ scope, tileOf, width }: PageSentenceProps): React
     muted: colors.foregroundMuted,
     strong: colors.foreground,
     // The bright ambers of the dark theme do not read on a light page.
-    lights: mode === 'light' ? colors.warningFill : colors.primary,
-    open: mode === 'light' ? colors.warningFill : colors.warning,
-    danger: colors.danger,
+    lights: onPage(mode === 'light' ? colors.warningFill : colors.primary),
+    open: onPage(mode === 'light' ? colors.warningFill : colors.warning),
+    danger: onPage(colors.danger),
   }
   return (
     <View

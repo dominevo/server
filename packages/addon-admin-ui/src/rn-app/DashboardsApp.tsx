@@ -11,6 +11,7 @@ import {
   useKitFrameActive,
   useKitTheme,
 } from '@dominevo/viewer-kit'
+import { dashboardBackgroundOf } from '@dominevo/types/client'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   type Dispatch,
@@ -33,6 +34,7 @@ import { useKitHubConnection, useKitPlace } from './kit-parts'
 import { NativeDashboardHost, PERSON } from './native-host'
 import { PageNames } from './PageNames'
 import { DashboardPageView } from './page/DashboardPageView'
+import { PageBackground } from './page/PageBackground'
 import { useReturn } from './page/use-return'
 import { StaleNote } from './StaleNote'
 import { Loading, StateView } from './StateViews'
@@ -101,7 +103,7 @@ function OpenDashboard({
     [content],
   )
   return (
-    <>
+    <PageBackground preset={shown ? dashboardBackgroundOf(shown) : null}>
       <PageNames
         pages={names}
         chosenId={chosen?.id ?? ''}
@@ -130,7 +132,7 @@ function OpenDashboard({
           <EmptyState title={text('dashboardsApp.gone')} />
         )}
       </KitScreenScroll>
-    </>
+    </PageBackground>
   )
 }
 
