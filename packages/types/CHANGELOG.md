@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.196] - 2026-12-31
+
 ### Changed
 
 - A track answer declares how many points its trajectory holds, so a light track list can show it; a live track and, in a light list, an older one omit it.

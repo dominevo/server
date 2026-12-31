@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.32] - 2026-12-31
+
 ### Changed
 
 - The app build leaves dominevo-media-device to the viewer, so an app can use it on demand.
