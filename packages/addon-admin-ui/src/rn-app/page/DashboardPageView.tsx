@@ -28,6 +28,7 @@ import { drawnDeviceOf } from '../map/widget'
 import { PERSON } from '../native-host'
 import { StaleNote } from '../StaleNote'
 import { DeviceSheet } from '../sheet/DeviceSheet'
+import { useChildIds, useSheetChildren } from '../sheet/use-sheet-children'
 import { useSignedInId } from '../use-signed-in'
 import { useWords } from '../words'
 import { type CellDevice, PageCell } from './PageCell'
@@ -79,7 +80,10 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   const lights = useMemo(() => widgets.filter((one) => one.widgetId === 'room-lights'), [widgets])
   const rooms: Rooms = useRoomsRead(PERSON, lights)
   const own = useMemo(() => devicesOf(page), [page])
-  const tiles = useWidgetTiles(PERSON, own, rooms.deviceIds)
+  const onPage = useMemo(() => [...own, ...rooms.deviceIds], [own, rooms.deviceIds])
+  const childIds = useChildIds(onPage)
+  const others = useMemo(() => [...rooms.deviceIds, ...childIds], [rooms.deviceIds, childIds])
+  const tiles = useWidgetTiles(PERSON, own, others)
   const { layout, columns } = useShownLayout(page, window.width, judge)
   const byId = useMemo(() => new Map(widgets.map((one) => [one.id, one] as const)), [widgets])
   const behind = useReadBefore(since)
@@ -98,6 +102,7 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
     onSheet(null)
     dismiss()
   }, [onSheet, dismiss])
+  const inside = useSheetChildren(sheet, tiles, dismiss)
   const looking = useKitFrameActive()
   const opened = sheet === null ? undefined : tiles.tileOf(sheet)
   // The device went, or nobody is looking.
@@ -163,6 +168,7 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
           stale={stale}
           commander={commander}
           onClose={closeSheet}
+          inside={inside}
         />
       ) : null}
     </View>

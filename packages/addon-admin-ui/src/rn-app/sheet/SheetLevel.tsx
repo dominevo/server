@@ -19,6 +19,8 @@ export interface SheetLevelProps {
   readonly waiting: boolean
   readonly words: (value: number | null) => string
   readonly onSet: (value: number) => void
+  /** Without its line of words: the row it sits in names it. */
+  readonly bare?: boolean
 }
 
 export function SheetLevel(props: SheetLevelProps): ReactElement {
@@ -75,6 +77,7 @@ export function SheetLevel(props: SheetLevelProps): ReactElement {
       </View>
     )
   }
+  if (props.bare === true) return bar
   return (
     <View style={{ alignSelf: 'stretch', gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>

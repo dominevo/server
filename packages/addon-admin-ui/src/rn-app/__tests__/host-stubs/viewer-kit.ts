@@ -276,14 +276,22 @@ export function KitCameraPicture(props: { deviceId: number; live: string; playin
 export function SheetModal({
   visible,
   dialogLabel,
+  onClose,
   children,
 }: {
   visible: boolean
   dialogLabel?: string
+  /** The back gesture of the phone, and the backdrop. */
+  onClose?: () => void
   children?: ReactNode
 }): ReactElement | null {
   return visible
-    ? createElement('div', { role: 'dialog', 'aria-label': dialogLabel }, children)
+    ? createElement(
+        'div',
+        { role: 'dialog', 'aria-label': dialogLabel },
+        createElement('span', { 'data-testid': 'modal-back', onClick: onClose }),
+        children,
+      )
     : null
 }
 

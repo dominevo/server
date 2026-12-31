@@ -1,17 +1,15 @@
 /**
- * The sheet of one device: its name and state, its main button, and below what the hub offers on it.
+ * The sheet of one device: its name and state, its main button, and below what the hub offers on it
+ * and, for a container, its other children. A child is shown in the same sheet, with a way back.
  * Every command goes through the commander, which asks its question over this sheet.
  */
-import type { DetailControl, DeviceDetail, DeviceTile, TileRowAction } from '@dominevo/types'
-import { Icon, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
+import type { DeviceTile } from '@dominevo/types'
+import { SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
 import { type ReactElement, useState } from 'react'
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import { ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { useDashboardHost } from '../../dashboards/data/host'
 import { drawnDevice } from '../../dashboards/model/containers'
-import { askOfAction } from '../../dashboards/model/detail-asks'
 import { localNumbers } from '../../dashboards/model/tenths'
-import type { TileAsk } from '../../dashboards/model/tile-ask'
-import { mainAction } from '../../dashboards/model/tile-controls'
 import { AlarmSheet } from '../alarm/AlarmSheet'
 import { CommandNotes, QuestionBody, useQuestionTitle } from '../commands/CommandSurface'
 import { onlyLooked } from '../commands/offered'
@@ -19,20 +17,19 @@ import type { Commander } from '../commands/use-commander'
 import { SheetHistory } from '../history/SheetHistory'
 import { Button, KitCameraPicture } from '../kit-parts'
 import { DeviceRemote } from '../remote/DeviceRemote'
-import { TOUCH } from '../tiles/parts'
 import { useWords } from '../words'
+import { ChildList } from './ChildList'
+import { PowerButton, SheetBody } from './SheetBody'
 import type { ControlsContext } from './SheetControls'
-import { SheetRow } from './SheetRow'
 import { useDetail } from './use-detail'
+import type { ChildTile, SheetChildren } from './use-sheet-children'
 
 /** The sheet leaves some of the page in sight. */
 const HEIGHT = 0.85
 /** As wide as it grows on a tablet. */
 const WIDTH = 560
-const ICON = 20
 const GRAB = { width: 40, height: 4 } as const
-
-type ActionControl = Extract<DetailControl, { readonly kind: 'action' }>
+const NONE: readonly ChildTile[] = []
 
 export interface DeviceSheetProps {
   readonly deviceId: number
@@ -42,137 +39,22 @@ export interface DeviceSheetProps {
   readonly stale: boolean
   readonly commander: Commander
   readonly onClose: () => void
+  readonly inside: SheetChildren
 }
 
-interface BodyProps {
-  readonly detail: DeviceDetail
-  readonly context: ControlsContext
+interface ContentProps extends Omit<DeviceSheetProps, 'inside'> {
+  readonly listed: readonly ChildTile[]
+  /** The container this is a child of, where the sheet shows one. */
+  readonly parent: { readonly name: string; readonly back: () => void } | null
+  readonly onEnter: (deviceId: number) => void
 }
 
-/** A power is a round button by the name, as a switch is; anything else is a wide button. */
-const isPower = (main: TileRowAction): boolean =>
-  main.command.via === 'run' &&
-  (main.command.action === 'turnOn' || main.command.action === 'turnOff')
-
-/**
- * The control that offers the main button's words: it is drawn as that button, not twice. One of a
- * set, as a cover's three or a player's three, stays in its row.
- */
-function offeredMain(detail: DeviceDetail, main: TileRowAction | null): ActionControl | undefined {
-  return detail.rows
-    .flatMap((row) => row.controls)
-    .find(
-      (one): one is ActionControl => one.kind === 'action' && one.label.text === main?.label.text,
-    )
-}
-
-const askOfMain = (
-  main: TileRowAction,
-  offered: ActionControl | undefined,
-  tile: DeviceTile,
-): TileAsk => {
-  const { command, label, confirm, needsInput } = main
-  if (!offered) return { command, label: label.text, confirm, needsInput }
-  const control = { via: 'control', control: offered.id } as const
-  return { command: control, label: label.text, confirm: askOfAction(tile, offered) }
-}
-
-function Body({ detail, context }: BodyProps): ReactElement {
-  const { colors, spacing, typography } = useKitTheme()
-  const quiet = {
-    color: colors.foregroundMuted,
-    fontSize: typography.size.sm,
-    textAlign: 'center',
-  } as const
-  const looked = onlyLooked(context.tile)
-  const main = looked ? null : mainAction(context.tile)
-  const offered = offeredMain(detail, main)
-  const inSet = detail.rows.some(
-    ({ controls }) =>
-      controls.some((one) => one.id === offered?.id) &&
-      controls.filter((one) => one.kind === 'action').length > 1,
-  )
-  const written = (one: string): string => localNumbers(one, context.language)
-  const readings = [
-    ...detail.facts.map((one) => one.text.text),
-    ...detail.badges.map((one) => one.label.text),
-  ]
-    .filter((one) => one !== context.tile.value?.text)
-    .map(written)
-  const tall =
-    context.tile.kind === 'light'
-      ? detail.rows.flatMap((row) => row.controls).find((one) => one.kind === 'slider')?.id
-      : undefined
-  return (
-    <>
-      {main && !isPower(main) && !inSet ? (
-        <Button
-          label={main.label.text}
-          kind="primary"
-          size="lg"
-          disabled={context.disabled}
-          onPress={() => context.ask(askOfMain(main, offered, context.tile))}
-        />
-      ) : null}
-      {readings.length === 0 ? null : <Text style={quiet}>{readings.join(' · ')}</Text>}
-      {detail.rows.map((row) => {
-        const said = [row.label?.text, row.status?.text, ...row.pills.map((one) => one.text.text)]
-        const heading = written(said.filter(Boolean).join(' · '))
-        const controls = looked ? [] : row.controls.filter((one) => inSet || one.id !== offered?.id)
-        return (
-          <View key={row.id} style={{ gap: spacing.sm }}>
-            {heading === '' ? null : <Text style={quiet}>{heading}</Text>}
-            <SheetRow controls={controls} tall={tall} status={row.status} context={context} />
-          </View>
-        )
-      })}
-    </>
-  )
-}
-
-/** The power of the device, by its name. */
-function PowerButton({ detail, context }: BodyProps): ReactElement | null {
-  const { colors, radius } = useKitTheme()
-  const main = onlyLooked(context.tile) ? null : mainAction(context.tile)
-  if (!main || !isPower(main)) return null
-  const offered = offeredMain(detail, main)
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={main.label.text}
-      accessibilityState={{ disabled: context.disabled }}
-      disabled={context.disabled}
-      onPress={() => context.ask(askOfMain(main, offered, context.tile))}
-      style={{
-        width: TOUCH,
-        height: TOUCH,
-        borderRadius: radius.pill,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: context.tile.lit ? colors.primaryFill : colors.surfaceHover,
-      }}
-    >
-      <Icon
-        name="power"
-        size={ICON}
-        color={
-          context.disabled
-            ? colors.foregroundDisabled
-            : context.tile.lit
-              ? colors.primaryOn
-              : colors.foreground
-        }
-      />
-    </Pressable>
-  )
-}
-
-export function DeviceSheet(props: DeviceSheetProps): ReactElement {
-  const { deviceId, tile, connected, stale, commander, onClose } = props
+/** What the sheet says of one device: the one it was opened on, or a child of it. */
+function SheetContent(props: ContentProps): ReactElement {
+  const { deviceId, tile, connected, stale, commander, onClose, listed, parent, onEnter } = props
   const { colors, spacing, typography, radius } = useKitTheme()
   const text = useWords()
   const { language } = useDashboardHost()
-  const { height } = useWindowDimensions()
   const read = useDetail(deviceId, tile, connected)
   // Kept here: a question takes the body away, and it comes back as it was.
   const [history, setHistory] = useState(false)
@@ -197,34 +79,10 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
   // An alarm is its modes and its code pad, not the controls of its detail.
   const alarm = tile.kind === 'alarm'
   const title = useQuestionTitle(commander)
-  const back = asking ? commander.dismiss : onClose
+  const close = asking ? commander.dismiss : onClose
   const remote = tile.remote === true && !onlyLooked(tile)
   return (
-    <SheetModal
-      visible
-      onClose={back}
-      dialogLabel={asking ? title : tile.name}
-      backdropLabel={text('dashboardsApp.command.close')}
-      sheetStyle={{
-        maxHeight: height * HEIGHT,
-        width: '100%',
-        maxWidth: WIDTH,
-        alignSelf: 'center',
-        backgroundColor: colors.surface,
-        borderTopLeftRadius: radius.xl,
-        borderTopRightRadius: radius.xl,
-        padding: spacing.xl,
-      }}
-    >
-      <View
-        style={{
-          ...GRAB,
-          alignSelf: 'center',
-          marginBottom: spacing.md,
-          borderRadius: radius.pill,
-          backgroundColor: colors.foregroundDisabled,
-        }}
-      />
+    <>
       <SheetHeader
         title={question?.name ?? tile.name}
         actions={
@@ -232,9 +90,16 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
             <PowerButton detail={read.detail} context={context} />
           ) : undefined
         }
-        onClose={back}
+        onClose={close}
         closeLabel={text('dashboardsApp.command.close')}
       />
+      {parent && !asking ? (
+        <Button
+          label={text('dashboardsApp.sheet.back', { name: parent.name })}
+          kind="secondary"
+          onPress={parent.back}
+        />
+      ) : null}
       {asking ? null : <Text style={said}>{[...new Set(state)].join(' · ')}</Text>}
       {old ? (
         <Text accessibilityRole="alert" style={{ ...said, color: colors.warning }}>
@@ -282,7 +147,7 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
                 commander={commander}
               />
             ) : read.detail ? (
-              <Body detail={read.detail} context={context} />
+              <SheetBody detail={read.detail} context={context} />
             ) : (
               <>
                 <Text style={said}>
@@ -299,6 +164,13 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
                 ) : null}
               </>
             )}
+            <ChildList
+              listed={listed}
+              commander={commander}
+              blocked={old}
+              language={language}
+              onEnter={onEnter}
+            />
             {alarm || tile.kind === 'camera' ? null : (
               <SheetHistory
                 deviceId={drawnDevice(tile, deviceId)}
@@ -310,6 +182,54 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
           </ScrollView>
         </>
       )}
+    </>
+  )
+}
+
+export function DeviceSheet(props: DeviceSheetProps): ReactElement {
+  const { commander, onClose, inside } = props
+  const { colors, spacing, radius } = useKitTheme()
+  const text = useWords()
+  const { height } = useWindowDimensions()
+  const { shown, back } = inside
+  const title = useQuestionTitle(commander)
+  const asking = commander.question !== null
+  const name = shown?.tile.name ?? props.tile.name
+  return (
+    <SheetModal
+      visible
+      // One step back: out of a question, then out of a child, then out of the sheet.
+      onClose={asking ? commander.dismiss : shown ? back : onClose}
+      dialogLabel={asking ? title : name}
+      backdropLabel={text('dashboardsApp.command.close')}
+      sheetStyle={{
+        maxHeight: height * HEIGHT,
+        width: '100%',
+        maxWidth: WIDTH,
+        alignSelf: 'center',
+        backgroundColor: colors.surface,
+        borderTopLeftRadius: radius.xl,
+        borderTopRightRadius: radius.xl,
+        padding: spacing.xl,
+      }}
+    >
+      <View
+        style={{
+          ...GRAB,
+          alignSelf: 'center',
+          marginBottom: spacing.md,
+          borderRadius: radius.pill,
+          backgroundColor: colors.foregroundDisabled,
+        }}
+      />
+      <SheetContent
+        key={shown?.deviceId ?? props.deviceId}
+        {...props}
+        {...(shown && { deviceId: shown.deviceId, tile: shown.tile })}
+        listed={shown ? NONE : inside.listed}
+        parent={shown ? { name: props.tile.name, back } : null}
+        onEnter={inside.enter}
+      />
     </SheetModal>
   )
 }

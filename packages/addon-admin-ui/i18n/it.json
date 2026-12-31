@@ -119,6 +119,8 @@
   "dashboardsApp.alarm.withoutCode": "Senza codice",
   "dashboardsApp.alarm.sending": "Invio in corso…",
   "dashboardsApp.sheet.history": "Grafico e dettagli",
+  "dashboardsApp.sheet.children": "Anche al suo interno",
+  "dashboardsApp.sheet.back": "Torna a {{name}}",
   "dashboardsApp.history.day": "Giorno",
   "dashboardsApp.history.week": "Settimana",
   "dashboardsApp.history.reading": "Leggo lo storico…",

@@ -119,6 +119,8 @@
   "dashboardsApp.alarm.withoutCode": "Without a code",
   "dashboardsApp.alarm.sending": "Sending…",
   "dashboardsApp.sheet.history": "Chart and details",
+  "dashboardsApp.sheet.children": "Also in it",
+  "dashboardsApp.sheet.back": "Back to {{name}}",
   "dashboardsApp.history.day": "Day",
   "dashboardsApp.history.week": "Week",
   "dashboardsApp.history.reading": "Reading the history…",
