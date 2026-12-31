@@ -10,13 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists the automation host's new health question, answered to core-blocks alone.
+- The API catalogue describes doorbellCall.getMine and setMine
 
 ## [0.1.127] - 2026-12-31
 
 ### Changed
 
 - Discarded tracks: the threshold report and the labelling queue are served by the hub, replacing the label census.
-- The API catalogue describes doorbellCall.getMine and setMine
 
 ## [0.1.126] - 2026-12-31
 

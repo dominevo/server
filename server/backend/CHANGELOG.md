@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The live protocol no longer needs to be switched on; the hub says which protocol to use when the app has no choice (WebRTC with a TURN server, otherwise its own).
 - Links and the automations made in the app now run in one shared process instead of one each, so they use less memory and are ready sooner after a restart; an error in one is logged and it goes on, a process that stops answering is restarted and you are told, and a setting brings back one process each.
+- A signed-in person can choose, from the app, how a doorbell reaches their own phones (doorbellCall.getMine / setMine)
+- A doorbell calls or notifies a phone only while its owner may see that doorbell
 
 ## [0.1.270] - 2026-12-31
 
@@ -19,8 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed: after a hub restart, a feature added to a device whose target was not ready yet no longer waits for every composed device to be declared, and composed devices are declared several at a time.
 - Fixed: a doorbell or lock feature that is rebuilt no longer loses a press made meanwhile, rings for a switch that was already on after an outage, or goes back to an older state.
 - Discarded tracks: the threshold report and the labelling queue are served by the hub, replacing the label census.
-- A signed-in person can choose, from the app, how a doorbell reaches their own phones (doorbellCall.getMine / setMine)
-- A doorbell calls or notifies a phone only while its owner may see that doorbell
 
 ## [0.1.269] - 2026-12-31
 
