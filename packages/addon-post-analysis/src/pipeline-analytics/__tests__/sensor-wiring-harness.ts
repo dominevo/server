@@ -4,9 +4,10 @@
  * markers and notification-centre hand-offs out.
  */
 
-import { makeFakeRecords } from './fake-records.js'
 import type { AddonContext, IScopedLogger } from '@dominevo/types'
 import PipelineAnalyticsAddon from '../index.js'
+import { type BusWork, watchBusWork } from './bus-work.js'
+import { makeFakeRecords } from './fake-records.js'
 import {
   type FakeDeviceManager,
   type FakeEventBus,
@@ -18,7 +19,6 @@ import {
   makeFakeStorageProvider,
   makeSilentLogger,
 } from './test-helpers.js'
-import { useBusWork } from './bus-work.js'
 
 export const SENSOR_WIRING_CAMERA_ID = 101
 export const SENSOR_WIRING_SENSOR_ID = 4131
@@ -67,14 +67,12 @@ export interface SensorWiringBooted {
   readonly deviceManager: FakeDeviceManager
 }
 
-/**
- * The bus work of the spec file that imports this harness: importing it is what starts the watch,
- * so no spec built on the harness can forget it.
- */
-const busWork = useBusWork()
+/** The bus work of the addon booted last; the boot itself installs the watch, not a hook. */
+let busWork: BusWork | null = null
 
-/** Every sensor change the bus has delivered so far has been handled to its end. */
+/** Every sensor change the bus has delivered to the addon booted last has been handled to its end. */
 export async function flushSensorWiring(): Promise<void> {
+  if (busWork === null) throw new Error('flushSensorWiring: boot the addon first')
   await busWork.settled()
 }
 
@@ -174,6 +172,12 @@ export async function bootSensorWiring(
   } as unknown as AddonContext
 
   const addon = new PipelineAnalyticsAddon()
-  await addon.initialize(ctx)
+  const watch = watchBusWork()
+  try {
+    await addon.initialize(ctx)
+  } finally {
+    watch.release()
+  }
+  busWork = watch
   return { addon, bus, deviceManager }
 }

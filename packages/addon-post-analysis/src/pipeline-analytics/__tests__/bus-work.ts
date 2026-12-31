@@ -7,7 +7,7 @@
  * and throws into the next one. Here each handler's promise is caught on its way in, and
  * {@link BusWork.settled} waits for the work itself.
  */
-import { afterEach, beforeEach, type MockInstance, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 import * as wiring from '../runtime/wire-subscriptions.js'
 
 export interface BusWork {
@@ -23,11 +23,14 @@ export interface BusWork {
 
 type AsyncHandler<Args extends readonly unknown[]> = (...args: Args) => Promise<void>
 
-/**
- * Watches the bus work of every test of the file it is called in. Call it once, at the top of the
- * file; `settled()` goes before each assertion that depends on an emit, and before `shutdown()`.
- */
-export function useBusWork(): BusWork {
+/** A {@link BusWork} whose watch on `wireSubscriptions` is still in place. */
+export interface BusWatch extends BusWork {
+  /** Puts the real `wireSubscriptions` back. The addons wired so far stay watched. */
+  release(): void
+}
+
+/** Watches the bus work of every addon wired from here until {@link BusWatch.release}. */
+export function watchBusWork(): BusWatch {
   let work: readonly Promise<void>[] = []
   const wire = wiring.wireSubscriptions
   const watched =
@@ -38,28 +41,16 @@ export function useBusWork(): BusWork {
       return run
     }
 
-  // The handle is kept: a spec that restores every mock in its own hook has already put the real
-  // function back by the time this one runs.
-  let spy: MockInstance<typeof wire> | null = null
-
-  beforeEach(() => {
-    work = []
-    spy = vi.spyOn(wiring, 'wireSubscriptions').mockImplementation((deps) =>
-      wire({
-        ...deps,
-        onInferenceResult: watched(deps.onInferenceResult),
-        onAudioResult: watched(deps.onAudioResult),
-        onMotionAnalysis: watched(deps.onMotionAnalysis),
-        onOnboardMotion: watched(deps.onOnboardMotion),
-        onSensorStateChanged: watched(deps.onSensorStateChanged),
-      }),
-    )
-  })
-
-  afterEach(() => {
-    spy?.mockRestore()
-    spy = null
-  })
+  const spy = vi.spyOn(wiring, 'wireSubscriptions').mockImplementation((deps) =>
+    wire({
+      ...deps,
+      onInferenceResult: watched(deps.onInferenceResult),
+      onAudioResult: watched(deps.onAudioResult),
+      onMotionAnalysis: watched(deps.onMotionAnalysis),
+      onOnboardMotion: watched(deps.onOnboardMotion),
+      onSensorStateChanged: watched(deps.onSensorStateChanged),
+    }),
+  )
 
   return {
     async settled() {
@@ -72,6 +63,40 @@ export function useBusWork(): BusWork {
     },
     get handled() {
       return work.length
+    },
+    release() {
+      spy.mockRestore()
+    },
+  }
+}
+
+/**
+ * Watches the bus work of every test of the file it is called in. Call it once, at the top of the
+ * SPEC file: `settled()` goes before each assertion that depends on an emit, and before
+ * `shutdown()`. Never call it at the top of a helper module: spec files share loaded modules
+ * (`vitest.isolation.ts`), so its hooks would only be registered for the first file that imports
+ * the helper. A helper uses {@link watchBusWork}.
+ */
+export function useBusWork(): BusWork {
+  let watch: BusWatch | null = null
+  const current = (): BusWatch => {
+    if (watch === null) throw new Error('useBusWork: no test is running')
+    return watch
+  }
+
+  beforeEach(() => {
+    watch = watchBusWork()
+  })
+
+  afterEach(() => {
+    watch?.release()
+    watch = null
+  })
+
+  return {
+    settled: () => current().settled(),
+    get handled() {
+      return current().handled
     },
   }
 }
