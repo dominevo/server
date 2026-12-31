@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboards on the phone: a room is drawn as a card with how warm and damp it is, how many lights are on, one button for all its lights and one for its blinds; a lock's history in the sheet is titled Latest openings again
+- Dashboards on the phone: a page says on top, in a sentence, what is closed or open, the alarm, how many lights are on and, on a page of one place, how warm and damp it is
+- Dashboards on the phone: the latest events of some cameras are drawn as pictures with their time, a tap on one opens that camera, and a door or window left open takes the warning colour of an unlocked lock; the date and time, a note, the agenda and the weather (in your own temperature scale) are drawn there too
+- Phone dashboards: room cards and the top sentence write numbers in the viewer's language, the lights count is readable in the light theme, and a lock's history counts openings
+
 ## [0.1.225] - 2026-12-31
 
 ### Changed
@@ -16,10 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The phone's device sheet writes numbers as your language does, draws a lamp's colours as dots and has a visible handle.
 - The phone's device sheet of an alarm chooses its mode, asks before it, and takes the panel's code on a keypad of its own (needs a viewer with host API 37); a panel that cannot say whether it takes a code can also be asked without one. The typed digits are cleared when the app switcher covers the app, and nothing is sent if the panel changed since the keypad opened.
 - The phone's device sheet ends with "Chart and details": the last day or week of a reading the hub keeps of the device, with its lowest and highest and the value where you touch, and for a lock its last openings. The line of the reading has the colour it has on the tile, and with the hub away the sheet says so instead of reading for ever.
-- Dashboards on the phone: a room is drawn as a card with how warm and damp it is, how many lights are on, one button for all its lights and one for its blinds; a lock's history in the sheet is titled Latest openings again
-- Dashboards on the phone: a page says on top, in a sentence, what is closed or open, the alarm, how many lights are on and, on a page of one place, how warm and damp it is
-- Dashboards on the phone: the latest events of some cameras are drawn as pictures with their time, a tap on one opens that camera, and a door or window left open takes the warning colour of an unlocked lock; the date and time, a note, the agenda and the weather (in your own temperature scale) are drawn there too
-- Phone dashboards: room cards and the top sentence write numbers in the viewer's language, the lights count is readable in the light theme, and a lock's history counts openings
 
 ## [0.1.224] - 2026-12-31
 
