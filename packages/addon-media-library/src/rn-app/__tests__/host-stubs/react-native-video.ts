@@ -22,6 +22,7 @@ interface VideoProps {
   readonly onProgress?: (data: { currentTime: number }) => void
   readonly onEnd?: () => void
   readonly onAudioBecomingNoisy?: () => void
+  readonly onPictureInPictureStatusChanged?: (data: { isActive: boolean }) => void
   readonly paused?: boolean
   readonly volume?: number
   readonly muted?: boolean

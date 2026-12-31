@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
 import { mediaDevice } from './host-stubs/dominevo-media-device.js'
 import { fakeHost } from './host-stubs/fake-host.js'
-import { appStateListeners, viewLayout, windowSize } from './host-stubs/react-native.js'
+import { AppState, appStateListeners, viewLayout, windowSize } from './host-stubs/react-native.js'
 import { mountScreen } from './mount.js'
 
 const MOVIE = {
@@ -26,6 +26,7 @@ const MOVIE = {
 beforeEach(() => {
   mediaDevice.reset()
   viewLayout.height = 400
+  AppState.currentState = 'active'
 })
 afterEach(() => {
   cleanup()
@@ -46,14 +47,20 @@ async function player() {
 
 /** A sideways drag from the top centre, over the whole gesture surface. */
 async function dragBrightness(dx: number): Promise<void> {
+  await drag({ x: windowSize.width / 2, y: 10, dx, dy: 0 })
+}
+
+/** A finger on the picture's own surface, from where it lands to where it lets go. */
+async function drag({ x, y, dx, dy }: { x: number; y: number; dx: number; dy: number }) {
   // The picture's own responder is made before any bar drawn over it.
   const gesture = fakeHost.panResponders[0]
   await act(async () => {
-    gesture?.onPanResponderGrant?.({
-      nativeEvent: { locationX: windowSize.width / 2, locationY: 10 },
-    })
-    gesture?.onPanResponderMove?.({}, { dx, dy: 0 })
-    gesture?.onPanResponderRelease?.({}, { dx, dy: 0 })
+    gesture?.onPanResponderGrant?.({ nativeEvent: { locationX: x, locationY: y } })
+    gesture?.onPanResponderMove?.({}, { dx, dy })
+    // The level is read when a swipe starts: the finger is still moving when it answers.
+    await new Promise((done) => setTimeout(done, 0))
+    gesture?.onPanResponderMove?.({}, { dx, dy })
+    gesture?.onPanResponderRelease?.({}, { dx, dy })
     await Promise.resolve()
   })
 }
@@ -66,10 +73,11 @@ describe('the brightness swipe', () => {
   it('writes the screen, writes it again on return, and puts it back on leaving', async () => {
     const view = await player()
     await dragBrightness(windowSize.width)
-    await waitFor(() => expect(mediaDevice.writes).toEqual([1]))
+    await waitFor(() => expect(mediaDevice.writes.at(-1)).toBe(1))
     expect(view.getByTestId('media-player-pill')).toBeTruthy()
+    const written = [...mediaDevice.writes]
     act(() => appStateListeners.forEach((listener) => listener('active')))
-    expect(mediaDevice.writes).toEqual([1, 1])
+    expect(mediaDevice.writes).toEqual([...written, 1])
     view.unmount()
     await waitFor(() => expect(mediaDevice.restores).toBe(1))
   })
@@ -113,9 +121,102 @@ describe('headphones', () => {
     expect(paused()).toBe(true)
   })
 
+  it('an output the module says is gone pauses like the noisy event, and comes back', async () => {
+    const view = await player()
+    act(() => mediaDevice.disconnect('wired'))
+    expect(paused()).toBe(true)
+    expect(view.getByText('Headphones disconnected: paused')).toBeTruthy()
+    act(() => mediaDevice.connect('wired'))
+    expect(paused()).toBe(false)
+  })
+
+  it('both events of one disconnection make one pause and one memory', async () => {
+    const view = await player()
+    noisy()
+    act(() => mediaDevice.disconnect())
+    expect(view.getAllByTestId('media-player-pill')).toHaveLength(1)
+    connect()
+    expect(paused()).toBe(false)
+  })
+
+  it('an output that is neither wired nor bluetooth starts nothing', async () => {
+    await player()
+    noisy()
+    act(() => mediaDevice.connect('other'))
+    expect(paused()).toBe(true)
+    connect()
+    expect(paused()).toBe(false)
+  })
+
+  it('with the app away nothing plays, neither then nor on return', async () => {
+    await player()
+    noisy()
+    AppState.currentState = 'background'
+    connect()
+    expect(paused()).toBe(true)
+    AppState.currentState = 'active'
+    connect()
+    expect(paused()).toBe(true)
+  })
+
+  it('a disconnection while away pauses and is not remembered as the cause', async () => {
+    await player()
+    AppState.currentState = 'background'
+    noisy()
+    expect(paused()).toBe(true)
+    AppState.currentState = 'active'
+    connect()
+    expect(paused()).toBe(true)
+  })
+
+  it('in picture in picture the app is not away: it pauses and resumes', async () => {
+    await player()
+    act(() => fakeHost.video?.onPictureInPictureStatusChanged?.({ isActive: true }))
+    AppState.currentState = 'background'
+    noisy()
+    connect()
+    expect(paused()).toBe(false)
+  })
+
   it('leaving stops listening', async () => {
     const view = await player()
     view.unmount()
     expect(mediaDevice.listeners.size).toBe(0)
+  })
+})
+
+describe('the top bar over the brightness zone', () => {
+  /** A picture that runs: nothing is waited for, so the controls can be put away. */
+  const running = async () => {
+    const view = await player()
+    act(() => fakeHost.video?.onLoad?.({ duration: 6000, audioTracks: [], textTracks: [] }))
+    act(() => fakeHost.video?.onProgress?.({ currentTime: 1 }))
+    act(() => fakeHost.video?.onProgress?.({ currentTime: 2 }))
+    return view
+  }
+
+  const tap = async (y: number): Promise<void> => {
+    await drag({ x: windowSize.width / 2, y, dx: 0, dy: 0 })
+    // longer than the wait for a second tap
+    await act(() => new Promise((done) => setTimeout(done, 400)))
+  }
+
+  it('a tap on the title or the blank bar does nothing, one below it still toggles', async () => {
+    const view = await running()
+    await tap(20)
+    expect(view.queryByTestId('media-player-overlay')).not.toBeNull()
+    await tap(200)
+    expect(view.queryByTestId('media-player-overlay')).toBeNull()
+    // the bar is gone: the same place is the picture again
+    await tap(20)
+    expect(view.queryByTestId('media-player-overlay')).not.toBeNull()
+  })
+
+  it('a vertical drag on the bar is not the volume', async () => {
+    const view = await player()
+    await drag({ x: windowSize.width - 5, y: 20, dx: 0, dy: 60 })
+    expect(view.queryByTestId('media-player-volume')).toBeNull()
+    await drag({ x: windowSize.width - 5, y: 200, dx: 0, dy: 60 })
+    expect(view.queryByTestId('media-player-volume')).not.toBeNull()
   })
 })

@@ -276,6 +276,7 @@ describe('the volume swipe over the picture', () => {
         onSingle: () => undefined,
         onSeek: () => undefined,
         insets: { top: 0, right: 0 },
+        barHeight: 0,
         brightness: {
           enabled: false,
           begin: () => undefined,

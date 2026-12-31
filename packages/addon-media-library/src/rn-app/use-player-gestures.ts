@@ -31,6 +31,11 @@ export interface PlayerGesturesOptions {
   readonly onDouble?: (() => void) | undefined
   /** The safe-area insets the zones are measured from. */
   readonly insets: { readonly top: number; readonly right: number }
+  /**
+   * The height of the top bar while it shows, else 0. A finger that lands on it reaches the picture
+   * for the brightness swipe only: no tap and no volume swipe start there.
+   */
+  readonly barHeight: number
   readonly brightness: {
     readonly enabled: boolean
     readonly begin: () => void
@@ -57,10 +62,11 @@ export function usePlayerGestures({
   onSeek,
   onDouble,
   insets,
+  barHeight,
   brightness,
 }: PlayerGesturesOptions): PlayerGestures {
-  const latest = useRef({ enabled, onSingle, onSeek, onDouble, insets, brightness })
-  latest.current = { enabled, onSingle, onSeek, onDouble, insets, brightness }
+  const latest = useRef({ enabled, onSingle, onSeek, onDouble, insets, barHeight, brightness })
+  latest.current = { enabled, onSingle, onSeek, onDouble, insets, barHeight, brightness }
   const pointer = onDouble !== undefined
   const size = useRef({ width: 0, height: 0 })
   const [volume, setVolume] = useState<number | null>(null)
@@ -92,6 +98,7 @@ export function usePlayerGestures({
     let startY = 0
     let swiping: SwipeKind | null = null
     let base: number | null = null
+    let onBar = false
     return PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.enabled,
       onPanResponderTerminationRequest: () => false,
@@ -100,6 +107,7 @@ export function usePlayerGestures({
         startY = e.nativeEvent.locationY
         swiping = null
         base = null
+        onBar = startY < latest.current.barHeight
       },
       onPanResponderMove: (_e, g) => {
         if (swiping === null) {
@@ -111,7 +119,7 @@ export function usePlayerGestures({
             dy: g.dy,
             insetTop: latest.current.insets.top,
             insetRight: latest.current.insets.right,
-            volume: volumeSwipeAvailable(),
+            volume: !onBar && volumeSwipeAvailable(),
             brightness: latest.current.brightness.enabled,
           })
           if (swiping === 'brightness') latest.current.brightness.begin()
@@ -141,7 +149,7 @@ export function usePlayerGestures({
           hideTimer.current = setTimeout(() => setVolume(null), VOLUME_HINT_MS)
           return
         }
-        if (Math.abs(g.dx) < TAP_SLOP_PX && Math.abs(g.dy) < TAP_SLOP_PX)
+        if (!onBar && Math.abs(g.dx) < TAP_SLOP_PX && Math.abs(g.dy) < TAP_SLOP_PX)
           resolver.tap(startX, size.current.width)
       },
       // The system took the finger: the level reached stays, the volume bar does not.

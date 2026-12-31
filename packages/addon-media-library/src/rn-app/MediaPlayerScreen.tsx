@@ -6,7 +6,8 @@
  * item watched at the end, then offers the next episode in a card during the
  * credits. Touch: a tap toggles the controls, a double tap on a side third seeks 10 s,
  * a vertical swipe at the right edge is the volume, a sideways one at the top centre the
- * brightness; headphones taken off pause it; the bottom row has speed, lock,
+ * brightness; headphones taken off pause it where the
+ * app says so; the bottom row has speed, lock,
  * subtitle size and the next episode.
  */
 import { MediaPlayerRefusal, playerRefusal } from './MediaPlayerRefusal.js'
@@ -84,6 +85,7 @@ import { usePlayerGestures } from './use-player-gestures.js'
 import { usePlayerBrightness } from './use-player-brightness.js'
 import { usePlayerHeadphones } from './use-player-headphones.js'
 import { MediaPlayerPill } from './MediaPlayerPill.js'
+import { playerTopBarHeight } from './MediaPlayerBars.js'
 import { episodeThumbPath } from './media-watched.js'
 import { MEDIA_SETTINGS, playPath } from './media-routes.js'
 import {
@@ -551,6 +553,7 @@ export function MediaPlayerScreen({
     },
     onDouble: wide ? desktop.toggleFullscreen : undefined,
     insets,
+    barHeight: (controls.shown || wait.waiting) && !locked ? playerTopBarHeight(insets.top) : 0,
     brightness,
   })
 
@@ -678,6 +681,7 @@ export function MediaPlayerScreen({
           onBuffer={wait.onBuffer}
           onEnd={onEnd}
           onAudioBecomingNoisy={headphones.disconnected}
+          onPictureInPictureStatusChanged={headphones.pictureInPicture}
           onError={(e: unknown) => {
             logger.warn('media', 'playback failed', {
               itemId,

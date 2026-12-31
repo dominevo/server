@@ -236,6 +236,7 @@ export function VolumeHint({ level, insetRight }: VolumeHintProps): React.JSX.El
   return (
     <View
       pointerEvents="none"
+      testID="media-player-volume"
       style={[
         styles.volume,
         {

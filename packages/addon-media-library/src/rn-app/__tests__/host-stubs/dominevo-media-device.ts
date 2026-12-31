@@ -10,9 +10,13 @@ export const mediaDevice = {
   writes: [] as number[],
   restores: 0,
   listeners: new Set<(change: OutputChange) => void>(),
-  /** Headphones (or a speaker) appear. */
-  connect(): void {
-    for (const listener of this.listeners) listener({ connected: true, kind: 'bluetooth' })
+  /** An audio output appears. */
+  connect(kind: OutputChange['kind'] = 'bluetooth'): void {
+    for (const listener of this.listeners) listener({ connected: true, kind })
+  },
+  /** An audio output goes away. */
+  disconnect(kind: OutputChange['kind'] = 'bluetooth'): void {
+    for (const listener of this.listeners) listener({ connected: false, kind })
   },
   reset(): void {
     this.level = 0.5

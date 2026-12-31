@@ -262,6 +262,7 @@ declare module 'react-native' {
   /** Opens a URL in the platform's handler (the browser, or the installed app that claims it). */
   export const Linking: { readonly openURL: (url: string) => Promise<void> }
   export const AppState: {
+    readonly currentState: string | null
     readonly addEventListener: (
       type: 'change',
       listener: (state: string) => void,
@@ -413,6 +414,7 @@ declare module 'react-native-video' {
     readonly onEnd?: () => void
     /** The headphones went away and the sound would come out of the speaker. */
     readonly onAudioBecomingNoisy?: () => void
+    readonly onPictureInPictureStatusChanged?: (data: { readonly isActive: boolean }) => void
     /** The picture waits for data (`true`) or has enough to go on. A platform may not report the first load. */
     readonly onBuffer?: (data: { readonly isBuffering: boolean }) => void
     readonly onError?: (error: unknown) => void
@@ -433,6 +435,7 @@ declare module 'dominevo-media-device' {
   export function setBrightness(value: number): Promise<void>
   /** Gives the screen back the level it had. */
   export function restoreBrightness(): Promise<void>
+  /** An output appeared (`connected`) or went away. */
   export interface OutputChange {
     readonly connected: boolean
     readonly kind: 'wired' | 'bluetooth' | 'other'

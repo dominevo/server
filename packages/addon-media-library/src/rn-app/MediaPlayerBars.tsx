@@ -21,6 +21,11 @@ const NO_CHAPTERS: readonly PlayerChapter[] = []
 const TICK_HEIGHT = 10
 const THUMB = 14
 
+/** How far down the top bar reaches, from the top of the screen. */
+export function playerTopBarHeight(insetTop: number): number {
+  return insetTop + SPACING.md + HIT
+}
+
 export interface PlayerTopBarProps {
   readonly paddingTop: number
   readonly paddingHorizontal: number
@@ -31,7 +36,7 @@ export interface PlayerTopBarProps {
   readonly onClose: () => void
   /** The bar's buttons, left to right (play on a TV, tracks, picture in picture). */
   readonly actions: readonly PlayerAction[]
-  /** A touch on the bar beside its buttons reaches the picture under it. */
+  /** A touch on the bar beside its buttons reaches the picture's gestures under it. */
   readonly passTouches?: boolean
 }
 

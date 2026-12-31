@@ -1,9 +1,12 @@
 /**
- * use-player-headphones — headphones taken off pause the video; the same ones (or others) put back
- * start it again when that pause was theirs. Playing on another device, this phone's outputs change
- * nothing.
+ * use-player-headphones — headphones taken off pause the video; wired or bluetooth ones put back
+ * start it again when that pause was theirs. The disconnection is heard from the video component
+ * (Android) and from the app's device module; an app without the module says nothing of a
+ * reconnection. Away (in the background, not in picture in picture) nothing starts. Playing on
+ * another device, this phone's outputs change nothing.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AppState } from 'react-native'
 import { loadMediaDevice } from './media-device.js'
 import { createHeadphonesMemory } from './media-headphones.js'
 
@@ -25,6 +28,8 @@ export interface PlayerHeadphonesOptions {
 export interface PlayerHeadphones {
   /** The video component's `onAudioBecomingNoisy`. */
   readonly disconnected: () => void
+  /** The video component's `onPictureInPictureStatusChanged`. */
+  readonly pictureInPicture: (status: { readonly isActive: boolean }) => void
   /** The person played, paused or jumped, a sleep timer ended, or the episode changed. */
   readonly forget: () => void
   readonly notice: HeadphonesNotice | null
@@ -38,6 +43,7 @@ export function usePlayerHeadphones(options: PlayerHeadphonesOptions): PlayerHea
   // Ahead of the render: several events in a row see the pause the first one made.
   const isPaused = useRef(paused)
   isPaused.current = paused
+  const inPicture = useRef(false)
   const [notice, setNotice] = useState<{ readonly kind: HeadphonesNotice } | null>(null)
 
   useEffect(() => {
@@ -48,26 +54,48 @@ export function usePlayerHeadphones(options: PlayerHeadphonesOptions): PlayerHea
 
   useEffect(() => {
     memory.forget()
+    inPicture.current = false
     setNotice(null)
   }, [itemId, elsewhere, memory])
+
+  const pictureInPicture = useCallback(({ isActive }: { readonly isActive: boolean }): void => {
+    inPicture.current = isActive
+  }, [])
+  /** Nobody is looking at the picture: a small window of it counts as looking. */
+  const away = useCallback(
+    (): boolean => AppState.currentState === 'background' && !inPicture.current,
+    [],
+  )
 
   const disconnected = useCallback((): void => {
     const now = latest.current
     if (now.elsewhere || now.ended || isPaused.current) return
     isPaused.current = true
-    memory.pausedByDisconnect()
+    // Away, the player had already stopped: the disconnection is not why.
+    if (away()) memory.forget()
+    else memory.pausedByDisconnect()
     now.onPause()
     setNotice({ kind: 'disconnected' })
-  }, [memory])
+  }, [memory, away])
 
   useEffect(() => {
     let gone = false
     let subscription: { readonly remove: () => void } | null = null
     void loadMediaDevice().then((device) => {
       if (gone || device === null) return
-      subscription = device.addOutputListener(({ connected }) => {
+      subscription = device.addOutputListener(({ connected, kind }) => {
+        if (!connected) {
+          disconnected()
+          return
+        }
+        if (kind !== 'wired' && kind !== 'bluetooth') return
+        // Nor does it start by itself on the way back.
+        if (away()) {
+          memory.forget()
+          return
+        }
         const now = latest.current
-        if (!connected || now.elsewhere || now.ended || !isPaused.current) return
+        if (now.elsewhere || now.ended || !isPaused.current) return
         if (!memory.takeResume()) return
         isPaused.current = false
         now.onResume()
@@ -78,7 +106,7 @@ export function usePlayerHeadphones(options: PlayerHeadphonesOptions): PlayerHea
       gone = true
       subscription?.remove()
     }
-  }, [memory])
+  }, [memory, away, disconnected])
 
-  return { disconnected, forget: memory.forget, notice: notice?.kind ?? null }
+  return { disconnected, pictureInPicture, forget: memory.forget, notice: notice?.kind ?? null }
 }
