@@ -96,13 +96,11 @@ async function recordsHub() {
   return { fake, records, ledger }
 }
 
+/** The pass's own end, then its verdict: a pass still `running` after it ended is a defect. */
 async function waitDone(engine: MediaRelocateEngine, jobId: string): Promise<void> {
-  for (let i = 0; i < 200; i++) {
-    const job = engine.list().find((candidate) => candidate.jobId === jobId)
-    if (job && job.state !== 'running') return
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-  throw new Error('relocate did not finish')
+  await engine.waitForIdle()
+  const job = engine.list().find((candidate) => candidate.jobId === jobId)
+  if (job === undefined || job.state === 'running') throw new Error('relocate did not finish')
 }
 
 describe('retrain-frame jobs on a records-only hub (legacy table refused)', () => {

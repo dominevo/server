@@ -11,8 +11,9 @@
  * place in this codebase to accidentally loosen that check.
  */
 import type { AddonContext, IScopedLogger, LogExtras, LogTags } from '@dominevo/types'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import PipelineAnalyticsAddon from '../index.js'
+import { MediaRelocateEngine } from '../media-relocate-engine.js'
 import {
   makeFakeAddonApi,
   makeFakeDeviceManager,
@@ -130,7 +131,26 @@ async function boot(
 describe('relocateMedia — the lease-free operator mover', () => {
   let addon: PipelineAnalyticsAddon | undefined
 
+  /** Every pass a test started, caught at `start`: the engine is the addon's own, out of reach. */
+  let started: MockInstance<MediaRelocateEngine['start']>
+
+  /** Each started pass has reached its final state: the pass's own end, not a number of turns. */
+  const passesEnded = async (): Promise<void> => {
+    await Promise.all(
+      started.mock.contexts.flatMap((engine) =>
+        engine instanceof MediaRelocateEngine ? [engine.waitForIdle()] : [],
+      ),
+    )
+  }
+
+  beforeEach(() => {
+    started = vi.spyOn(MediaRelocateEngine.prototype, 'start')
+  })
+
   afterEach(async () => {
+    // A pass never outlives the test that started it.
+    await passesEnded()
+    started.mockRestore()
     if (addon) await addon.shutdown()
     addon = undefined
   })
@@ -201,6 +221,7 @@ describe('relocateMedia — the lease-free operator mover', () => {
     )
     // The mover names what it touches: every eventMedia source (`*`) and the target.
     expect(asked[0]).toEqual(['*', 'eventMedia:ssd'])
+    await passesEnded()
     const jobs = await addon.listRelocateMediaJobs()
     expect(jobs.filter((job) => job.state === 'running' || job.state === 'queued')).toEqual([])
   })
@@ -218,6 +239,7 @@ describe('relocateMedia — the lease-free operator mover', () => {
     await expect(addon.relocateMedia({ toLocationId: 'eventMedia:ssd' })).rejects.toThrow(
       /mover refused/,
     )
+    await passesEnded()
     const jobs = await addon.listRelocateMediaJobs()
     expect(jobs.filter((job) => job.state === 'running' || job.state === 'queued')).toEqual([])
   })

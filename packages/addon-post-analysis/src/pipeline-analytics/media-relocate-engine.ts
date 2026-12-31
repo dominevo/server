@@ -315,6 +315,9 @@ export class MediaRelocateEngine {
   /** Censuses in flight, keyed by the QUESTION — see {@link countSelectable}. */
   private readonly censuses = new Map<string, CensusRun>()
 
+  /** The pass in flight, or the last one: at most one runs at a time. */
+  private pass: Promise<void> = Promise.resolve()
+
   constructor(private readonly deps: MediaRelocateDeps) {}
 
   /**
@@ -493,8 +496,16 @@ export class MediaRelocateEngine {
       cancelRequested: false,
     }
     this.jobs.set(job.jobId, job)
-    void this.run(job, input.throttleMbps ?? DEFAULT_THROTTLE_MBPS)
+    this.pass = this.run(job, input.throttleMbps ?? DEFAULT_THROTTLE_MBPS)
     return job.jobId
+  }
+
+  /**
+   * Resolves when no pass is running: the one in flight has reached its final state, whatever
+   * that is. A caller that must act AFTER a pass waits for this, never for a number of turns.
+   */
+  waitForIdle(): Promise<void> {
+    return this.pass
   }
 
   /**

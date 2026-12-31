@@ -38,7 +38,10 @@ import type {
 import { EventCategory, createEvent } from '@dominevo/types'
 import { CONFIRMATION_CROP_MAX_WIDTH } from '../index.js'
 import { bootAnalytics, type Booted } from './boot-analytics.js'
+import { useBusWork } from './bus-work.js'
 import type { FakeNativeCropRequest } from './test-helpers.js'
+
+const busWork = useBusWork()
 
 /**
  * The confirmation gate's re-detect crop: a subject ROI at the gate's own width
@@ -134,10 +137,25 @@ function emitInference(bus: IEventBus, timestamp: number, subjects: number): voi
 /** Virtual time between two frames. */
 const FRAME_STEP_MS = 20
 
+/** Virtual time a frame's handling may take before it is called stuck. */
+const HANDLING_BOUND_MS = 60_000
+
+/**
+ * Virtual time runs, one step at a time, until every frame delivered so far is handled to its end.
+ * The handling waits on the gate, whose deadline is virtual: it cannot end unless time moves, so
+ * the wait is for the work itself while the clock steps under it.
+ */
 async function flush(stepMs: number): Promise<void> {
-  for (let i = 0; i < 6; i += 1) {
+  let settled = false
+  const work = busWork.settled().then(() => {
+    settled = true
+  })
+  for (let spent = 0; ; spent += stepMs) {
     await vi.advanceTimersByTimeAsync(stepMs)
+    if (settled) break
+    if (spent > HANDLING_BOUND_MS) throw new Error('a frame was still being handled')
   }
+  await work
 }
 
 /**

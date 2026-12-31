@@ -352,16 +352,27 @@ describe('a marker materialize that rejects is a warn on its camera', () => {
  */
 describe('shutdown drains an in-flight sensor handler', () => {
   let booted: Booted | undefined
-  /** Park every marker's row write until `held` resolves. */
-  const holdMarkerRows = (held: Promise<void>): void => {
+  /**
+   * Park every marker's row write until `held` resolves.
+   *
+   * @returns resolves when a handler has REACHED its marker and is parked there: the state these
+   *   tests shut down in, and one no wait for the handler's end can reach.
+   */
+  const holdMarkerRows = (held: Promise<void>): Promise<void> => {
     const write = TrackStore.prototype.persistSyntheticTrack
+    let reached: () => void = () => undefined
+    const parked = new Promise<void>((r) => {
+      reached = r
+    })
     vi.spyOn(TrackStore.prototype, 'persistSyntheticTrack').mockImplementation(async function (
       this: TrackStore,
       track,
     ) {
+      reached()
       await held
       return write.call(this, track)
     })
+    return parked
   }
   const rejections: unknown[] = []
   const onRejection = (reason: unknown): void => {
@@ -383,7 +394,7 @@ describe('shutdown drains an in-flight sensor handler', () => {
       release = r
     })
     const rec = makeLogRecorder()
-    holdMarkerRows(held)
+    const parked = holdMarkerRows(held)
     const { addon, bus } = await bootSensorWiring({ logger: rec.logger })
     const now = Date.now()
     emitSlice(bus, 'contact', {
@@ -393,7 +404,7 @@ describe('shutdown drains an in-flight sensor handler', () => {
     await flush()
     // The door opens: the row lands, and the marker's own row is now HELD.
     emitSlice(bus, 'contact', { entryOpen: true, lastChangedAt: now })
-    await flush()
+    await parked
 
     const shutdown = addon.shutdown()
     const early = await Promise.race([
@@ -418,7 +429,7 @@ describe('shutdown drains an in-flight sensor handler', () => {
     const held = new Promise<void>((r) => {
       release = r
     })
-    holdMarkerRows(held)
+    const parked = holdMarkerRows(held)
     const { addon, bus } = await bootSensorWiring()
     const now = Date.now()
     emitSlice(bus, 'contact', {
@@ -427,7 +438,7 @@ describe('shutdown drains an in-flight sensor handler', () => {
     })
     await flush()
     emitSlice(bus, 'contact', { entryOpen: true, lastChangedAt: now })
-    await flush()
+    await parked
 
     const shutdown = addon.shutdown()
     try {

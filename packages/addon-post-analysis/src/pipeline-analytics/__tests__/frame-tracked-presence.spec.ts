@@ -38,6 +38,7 @@ import type {
 } from '@dominevo/types'
 import { EventCategory, createEvent, isEvent } from '@dominevo/types'
 import PipelineAnalyticsAddon from '../index.js'
+import { useBusWork } from './bus-work.js'
 import { FrameProcessor } from '../pipeline/frame-processor.js'
 import {
   makeFakeSettingsStore,
@@ -50,6 +51,8 @@ import {
   type FakeEventBus,
   FAKE_MIGRATIONS_API,
 } from './test-helpers.js'
+
+const busWork = useBusWork()
 
 const DEVICE_ID = 102
 const NODE_ID = 'hub'
@@ -124,9 +127,9 @@ function emit(
   )
 }
 
+/** Every frame, sound and motion the bus has delivered so far has been handled to its end. */
 async function flush(): Promise<void> {
-  await new Promise<void>((r) => setImmediate(r))
-  await new Promise<void>((r) => setImmediate(r))
+  await busWork.settled()
 }
 
 /** Every `hasLiveTrack` value emitted so far, oldest first. */
@@ -224,6 +227,7 @@ describe('pipeline-analytics — hasLiveTrack is PRESENCE, not motion', () => {
   })
 
   afterEach(async () => {
+    await flush()
     if (booted) await booted.addon.shutdown()
     vi.useRealTimers()
   })
@@ -327,6 +331,7 @@ describe('pipeline-analytics — the overlay event skips replayed (stale) frames
   })
 
   afterEach(async () => {
+    await flush()
     if (booted) await booted.addon.shutdown()
     vi.useRealTimers()
   })

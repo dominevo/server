@@ -132,16 +132,18 @@ async function makeHarness(options?: { readonly preStamped?: number }): Promise<
   return { engine, fake, world, frameLedger }
 }
 
-async function runSeal(h: Harness): Promise<{ state: string; filesMoved: number }> {
+interface SealOutcome {
+  readonly state: string
+  readonly filesMoved: number
+  readonly filesTotal: number | null
+}
+
+async function runSeal(h: Harness): Promise<SealOutcome> {
   const jobId = h.engine.start({ mode: 'seal', toLocationId: TARGET })
-  for (let i = 0; i < 2_000; i++) {
-    const job = h.engine.list().find((candidate) => candidate.jobId === jobId)
-    if (job && job.state !== 'running') {
-      return { state: job.state, filesMoved: job.filesMoved }
-    }
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-  throw new Error('seal did not finish')
+  await h.engine.waitForIdle()
+  const job = h.engine.list().find((candidate) => candidate.jobId === jobId)
+  if (job === undefined || job.state === 'running') throw new Error('seal did not finish')
+  return { state: job.state, filesMoved: job.filesMoved, filesTotal: job.filesTotal }
 }
 
 /** `locationId` of every media row, by id. */
@@ -255,16 +257,9 @@ describe('the event-media seal is a bulk statement, not a row loop', () => {
 
   it('reports the unstamped population as the denominator', async () => {
     const h = await makeHarness({ preStamped: 800 })
-    const jobId = h.engine.start({ mode: 'seal', toLocationId: TARGET })
-    for (let i = 0; i < 2_000; i++) {
-      const job = h.engine.list().find((c) => c.jobId === jobId)
-      if (job && job.state !== 'running') {
-        expect(job.filesTotal).toBe(UNSTAMPED)
-        return
-      }
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    }
-    throw new Error('seal did not finish')
+    const job = await runSeal(h)
+
+    expect(job.filesTotal).toBe(UNSTAMPED)
   })
 
   it('seals the retrain-frames collection too', async () => {

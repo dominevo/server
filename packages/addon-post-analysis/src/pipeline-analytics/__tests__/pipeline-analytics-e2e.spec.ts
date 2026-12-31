@@ -37,6 +37,7 @@ import { EventCategory, createEvent } from '@dominevo/types'
 import { makeTestSystemEvent } from '../../__tests__/support/events.js'
 import { FrameState } from '../frame/frame-state.js'
 import PipelineAnalyticsAddon from '../index.js'
+import { useBusWork } from './bus-work.js'
 import { MotionEpisodeTracker } from '../motion-episode-tracker.js'
 import type { FrameProcessor, FrameProcessorResult } from '../pipeline/frame-processor.js'
 import { TrackResidentState } from '../pipeline/track-resident-state.js'
@@ -53,6 +54,8 @@ import {
   type FakeDeviceManager,
   type FakeEventBus,
 } from './test-helpers.js'
+
+const busWork = useBusWork()
 
 const DEVICE_ID = 4
 
@@ -177,21 +180,20 @@ function categoriesOf(events: readonly SystemEvent[]): readonly string[] {
   return events.map((e) => e.category)
 }
 
+/** Every frame, sound and motion the bus has delivered so far has been handled to its end. */
 async function flushMicrotasks(): Promise<void> {
-  await new Promise<void>((r) => setImmediate(r))
-  await new Promise<void>((r) => setImmediate(r))
+  await busWork.settled()
 }
 
-/** The motion still is captured AFTER the row insert, and sharp's downscale
- *  is a libuv tick — two `setImmediate`s are not enough. Poll until the
- *  event owns a snapshot or the budget is spent.
- *
- *  Each attempt yields through a TIMER as well as `setImmediate`. Spinning on
- *  `setImmediate` alone re-enters the check phase without ever giving libuv's
- *  poll phase a turn, so a threadpool completion can be starved for the whole
- *  budget: this spec passed alone and failed inside the full suite, on a
- *  different test each run. The loop still exits the instant the snapshot
- *  lands, so the wider budget costs nothing when nothing is wrong. */
+/** How long a still may take to land on a loaded machine: a bound on time, not on turns. */
+const STILL_DEADLINE_MS = 15_000
+
+/**
+ * The motion still is captured AFTER the row insert, off the handler that opened the episode, and
+ * its downscale ends on the thread pool: there is no promise of it to wait for. So the wait is on
+ * the OUTCOME, the event owning a snapshot, under a deadline in time. It returns the instant the
+ * snapshot lands; past the deadline it returns what there is, and the caller's assertion fails.
+ */
 async function waitForEventSnapshot(
   addon: PipelineAnalyticsAddon,
   /** The event's own id — a number (D474). Every caller here is a motion
@@ -201,11 +203,16 @@ async function waitForEventSnapshot(
   eventId: number,
 ): Promise<readonly MediaFile[]> {
   let last: readonly MediaFile[] = []
-  for (let i = 0; i < 200; i++) {
-    last = await addon.getEventMedia({ ownerType: 'motion', eventId, deviceId: DEVICE_ID })
-    if (last.some((m) => m.kind === 'snapshot')) return last
-    await new Promise<void>((r) => setTimeout(r, 1))
-    await new Promise<void>((r) => setImmediate(r))
+  try {
+    await vi.waitFor(
+      async () => {
+        last = await addon.getEventMedia({ ownerType: 'motion', eventId, deviceId: DEVICE_ID })
+        if (!last.some((m) => m.kind === 'snapshot')) throw new Error('no snapshot yet')
+      },
+      { timeout: STILL_DEADLINE_MS, interval: 1 },
+    )
+  } catch {
+    // The deadline passed: the caller asserts on what the event owns.
   }
   return last
 }
@@ -347,6 +354,7 @@ describe('pipeline-analytics E2E', () => {
   let booted: BootResult
 
   afterEach(async () => {
+    await flushMicrotasks()
     if (booted) await booted.addon.shutdown()
     vi.useRealTimers()
   })
@@ -746,10 +754,10 @@ describe('pipeline-analytics E2E', () => {
     // fall inside the same 15-minute drought window, so the second is a
     // duplicate of a marker that already exists on the SAME row, and the
     // camera is asked for a frame exactly once, not twice.
-    for (let i = 0; i < 50 && fakes.snapshotCalls.length < 1; i++) {
-      await new Promise<void>((r) => setImmediate(r))
-    }
-    expect(fakes.snapshotCalls).toHaveLength(1)
+    await vi.waitFor(() => expect(fakes.snapshotCalls).toHaveLength(1), {
+      timeout: STILL_DEADLINE_MS,
+      interval: 1,
+    })
 
     const media = await waitForEventSnapshot(addon, episode.id)
     expect(media.filter((m) => m.kind === 'snapshot')).toHaveLength(1)

@@ -27,6 +27,7 @@ import type {
 } from '@dominevo/types'
 import { createEvent, decodeVectorBase64, EventCategory } from '@dominevo/types'
 import PipelineAnalyticsAddon from '../index.js'
+import { useBusWork } from './bus-work.js'
 import { FaceRecognizer } from '../face-recognizer.js'
 import { FACE_ARCFACE_INDEX } from '../store/embedding-vector-index.js'
 import { FACES_COLLECTION } from '../store/face-store.js'
@@ -48,6 +49,8 @@ import {
   type FakeEventBus,
   FAKE_MIGRATIONS_API,
 } from './test-helpers.js'
+
+const busWork = useBusWork()
 
 const DEVICE_ID = 9
 const NODE_ID = 'hub'
@@ -212,9 +215,9 @@ function emit(bus: IEventBus, timestamp: number, score: number): void {
   )
 }
 
+/** Every frame, sound and motion the bus has delivered so far has been handled to its end. */
 async function flush(): Promise<void> {
-  await new Promise<void>((r) => setImmediate(r))
-  await new Promise<void>((r) => setImmediate(r))
+  await busWork.settled()
 }
 
 interface Runner {
@@ -347,6 +350,7 @@ describe('two-plane detail dispatch — pipeline-analytics wiring', () => {
   })
 
   afterEach(async () => {
+    await flush()
     if (booted) await booted.addon.shutdown()
     vi.useRealTimers()
   })

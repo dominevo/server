@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { IScopedLogger } from '@dominevo/types'
 import {
   type FakeSettingsStore,
@@ -58,17 +58,11 @@ function frameWorldOf(fake: FakeSettingsStore): FrameWorld {
   return fw
 }
 
-/** How long a move may take on a loaded machine: a bound on time, not on turns of the event loop. */
-const MOVE_DEADLINE_MS = 15_000
-
+/** The pass's own end, then its verdict: a pass still `running` after it ended is a defect. */
 async function waitDone(engine: MediaRelocateEngine, jobId: string): Promise<void> {
-  await vi.waitFor(
-    () => {
-      const job = engine.list().find((candidate) => candidate.jobId === jobId)
-      if (job === undefined || job.state === 'running') throw new Error('media move did not finish')
-    },
-    { timeout: MOVE_DEADLINE_MS, interval: 1 },
-  )
+  await engine.waitForIdle()
+  const job = engine.list().find((candidate) => candidate.jobId === jobId)
+  if (job === undefined || job.state === 'running') throw new Error('media move did not finish')
 }
 
 describe('MediaRelocateEngine retraining corpus', () => {

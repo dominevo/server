@@ -18,6 +18,7 @@ import {
   makeFakeStorageProvider,
   makeSilentLogger,
 } from './test-helpers.js'
+import { useBusWork } from './bus-work.js'
 
 export const SENSOR_WIRING_CAMERA_ID = 101
 export const SENSOR_WIRING_SENSOR_ID = 4131
@@ -66,9 +67,15 @@ export interface SensorWiringBooted {
   readonly deviceManager: FakeDeviceManager
 }
 
-/** Let the bus handler (dispatched under `void`) run its awaits. */
+/**
+ * The bus work of the spec file that imports this harness: importing it is what starts the watch,
+ * so no spec built on the harness can forget it.
+ */
+const busWork = useBusWork()
+
+/** Every sensor change the bus has delivered so far has been handled to its end. */
 export async function flushSensorWiring(): Promise<void> {
-  for (let i = 0; i < 6; i++) await new Promise<void>((r) => setImmediate(r))
+  await busWork.settled()
 }
 
 export async function bootSensorWiring(

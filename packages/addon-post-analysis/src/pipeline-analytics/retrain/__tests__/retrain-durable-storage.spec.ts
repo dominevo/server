@@ -228,10 +228,9 @@ describe('retrain copies live on the durable artifacts tenant', () => {
     })
 
     const jobId = engine.start({ toLocationId: 'eventMedia:new' })
-    for (let i = 0; i < 100; i++) {
-      if (engine.list().find((j) => j.jobId === jobId)?.state !== 'running') break
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    }
+    await engine.waitForIdle()
+    // The pass RAN to its end: an unmoved row proves nothing about one that never started.
+    expect(engine.list().find((j) => j.jobId === jobId)?.state).toBe('done')
 
     const row = frameRow(copied.frame.frameId)
     expect(row?.['locationId']).toBe(RETRAIN_MEDIA_LOCATION)
