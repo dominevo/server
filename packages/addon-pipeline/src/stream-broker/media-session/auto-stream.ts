@@ -67,6 +67,8 @@ export class AutoStream implements MediaStream {
   private readonly holdLog = new HoldLogGate(HOLD_LOG_QUIET_MS)
   /** Steps left out, and until when. */
   private readonly withheld = new Map<QualityStep, number>()
+  /** The speed that the last keyframe of a step asked for, where it was too heavy for what was proven. */
+  private readonly keyframeKbps = new Map<QualityStep, number>()
   private shown: QualityStep
   private served: ServedPicture
   /** Why the picture is the one it is... */
@@ -196,6 +198,14 @@ export class AutoStream implements MediaStream {
     return capacityBarKbps(tier, this.needs(tier), AUTO_CONFIG.climbCapacityMargin)
   }
 
+  /**
+   * What a probe for this step is to find. The proof is as high as it was asked for, not as high as
+   * the link is: after a keyframe was too heavy it is asked for what that one needs.
+   */
+  private askedFor(tier: Tier): number {
+    return Math.max(this.barOf(tier), this.keyframeKbps.get(tier) ?? 0)
+  }
+
   private tick(): void {
     if (this.closed) return
     this.cancelTick = this.context.clock.after(ADAPTIVE_TICK_MS, () => this.tick())
@@ -246,10 +256,10 @@ export class AutoStream implements MediaStream {
 
   private probe(tier: Tier, then: (roomKbps: number) => void): void {
     const above = this.shown === 'smallest' ? this.aboveLowest : null
-    const wantedKbps = this.barOf(above ?? tier) + this.context.othersKbps()
+    const wantedKbps = this.askedFor(above ?? tier) + this.context.othersKbps()
     this.proof.ask({
       wantedKbps: () => wantedKbps,
-      enoughKbps: () => this.barOf(tier),
+      enoughKbps: () => this.askedFor(tier),
       then,
     })
   }
@@ -414,6 +424,7 @@ export class AutoStream implements MediaStream {
       },
     })
     this.withheld.set(step, this.now + STEP_AGAIN_MS)
+    this.keyframeKbps.set(step, (keyframeBytes * 8) / LIVE_UNCONFIRMED_MAX_MS)
     this.goOn(step, why, otherwise)
   }
 

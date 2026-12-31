@@ -146,6 +146,37 @@ describe('a stream opened with automatic quality', () => {
     ])
   })
 
+  /** 800 KB is 0.64 s of 10 Mbit/s: the link carries it, though a probe for the bitrate alone stops far below. */
+  const heavyKeyframe = (fake: FakeSteps): void => {
+    fake.kbpsOf = (step) => (step === 'high' ? 2_000 : CAMERA_KBPS[step])
+    fake.shapeOf = (step) =>
+      step === 'high'
+        ? { gop: 50, keyframeBytes: 800_000, pictureBytes: 4_000 }
+        : shapeOf(CAMERA_KBPS.low)
+    fake.answer = (step) => (step === 'mid' ? { ok: false, refusal: { why: 'not-taken' } } : null)
+  }
+  const TOO_HEAVY = 'media stream: automatic quality stays, the keyframe is too heavy'
+
+  it('after a heavy keyframe the link is asked for what that keyframe needs, and it goes up', async () => {
+    const { rig, served } = autoRig('web-socket', link(10_000), heavyKeyframe)
+    await rig.run(150_000, 5)
+
+    expect(names(served()).at(-1)).toBe('high')
+    expect(rig.lines('media stream stood still')).toEqual([])
+  })
+
+  it('and a link that cannot carry it stays low, and is not asked again and again', async () => {
+    const { rig, served, steps } = autoRig('web-socket', link(4_000), heavyKeyframe)
+    await rig.run(180_000, 5)
+
+    expect(names(served())).toEqual(['low'])
+    expect(rig.lines('media stream stood still')).toEqual([])
+    // Once, and then once in each wait of 30 s at most.
+    expect(steps.asked.filter((step) => step === 'high').length).toBeLessThanOrEqual(6)
+    expect(rig.lines(TOO_HEAVY).length).toBeLessThanOrEqual(6)
+    expect(steps.openSources).toBe(1)
+  })
+
   it('a quality that nobody measured and that is too much is not shown', async () => {
     const { rig, served, steps } = autoRig('web-socket', link(10_500), (fake) => {
       fake.held = 40
