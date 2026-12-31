@@ -283,6 +283,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     this.appRunning = false
     this.failures = 0
     this.markOnline(true)
+    this.endAbsence()
     replaced?.close()
     this.log('info', 'cast receiver answered at its new address, connection moved', { ...address })
     return this.generation
@@ -318,6 +319,8 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     this.connectingGeneration = null
     this.appRunning = false
     this.failures = 0
+    // Whatever absence was running ended with the connection: the next one is judged afresh.
+    this.awaySinceMs = null
   }
 
   private async connectNow(): Promise<void> {
@@ -358,10 +361,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
         this.failures = 0
         this.clearOffTimer()
         this.markOnline(true)
-        if (this.awaySinceMs !== null) {
-          this.log('info', 'cast receiver answers again', { awayMs: Date.now() - this.awaySinceMs })
-          this.awaySinceMs = null
-        }
+        this.endAbsence()
       }
       this.applySnapshot(s)
     })
@@ -391,6 +391,13 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
       this.reconnectTimer = null
       void this.connectNow()
     }, delay)
+  }
+
+  /** The receiver answered, on whichever connection: an absence that was said is said to be over. */
+  private endAbsence(): void {
+    if (this.awaySinceMs === null) return
+    this.log('info', 'cast receiver answers again', { awayMs: Date.now() - this.awaySinceMs })
+    this.awaySinceMs = null
   }
 
   private armOffTimer(): void {

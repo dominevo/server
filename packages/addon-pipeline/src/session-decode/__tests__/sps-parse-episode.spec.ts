@@ -4,7 +4,7 @@ import {
   createSessionDecodeCoordinator,
   type ForkedChildLike,
 } from '../session-decode-coordinator.js'
-import { SpsParseEpisodes } from '../sps-parse-episode.js'
+import { SpsParseEpisodes, spsParseStreamOf } from '../sps-parse-episode.js'
 import type { VideoFrameSource } from '../video-frame-generator.js'
 import { isWorkerReply, type WorkerReply } from '../worker-protocol.js'
 import { testLease } from './test-lease-knobs.js'
@@ -36,24 +36,50 @@ function recording(said: Said[]): IScopedLogger {
   return logger
 }
 
+const CAM7 = { deviceId: 7, stream: 'a' }
+
 describe('SpsParseEpisodes', () => {
+  it('two streams of one camera have an episode each: one that parses does not end the other', () => {
+    const said: Said[] = []
+    const logger = recording(said)
+    const episodes = new SpsParseEpisodes()
+    const high = spsParseStreamOf({
+      deviceId: 7,
+      restreamUrl: 'rtsp://127.0.0.1:8554/tokHigh/muted-detection/preroll-0',
+    })
+    const low = spsParseStreamOf({ deviceId: 7, restreamUrl: 'rtsp://127.0.0.1:8554/tokLow/muted' })
+    for (let i = 0; i < 5; i += 1) {
+      episodes.record(high, { status: 'failed', code: -22 }, logger)
+      episodes.record(low, { status: 'parsed' }, logger)
+    }
+    expect(said.map((l) => l.level)).toEqual(['warn', 'debug', 'debug', 'debug', 'debug'])
+    // The same stream dialled with another intent is the same stream.
+    episodes.record(
+      spsParseStreamOf({ deviceId: 7, restreamUrl: 'rtsp://127.0.0.1:8554/tokHigh/muted' }),
+      { status: 'parsed' },
+      logger,
+    )
+    expect(said.at(-1)).toMatchObject({ level: 'info', meta: { failedDials: 5 } })
+    expect(JSON.stringify(said)).not.toContain('tokHigh')
+  })
+
   it('warns at the first failure, debugs the repeats, says info when it parses again', () => {
     const said: Said[] = []
     const logger = recording(said)
     const episodes = new SpsParseEpisodes()
-    episodes.record(7, { status: 'parsed' }, logger)
+    episodes.record(CAM7, { status: 'parsed' }, logger)
     expect(said).toEqual([])
-    episodes.record(7, { status: 'failed', code: -22 }, logger)
-    episodes.record(7, { status: 'failed', code: -22 }, logger)
-    episodes.record(7, { status: 'failed', code: -22 }, logger)
+    episodes.record(CAM7, { status: 'failed', code: -22 }, logger)
+    episodes.record(CAM7, { status: 'failed', code: -22 }, logger)
+    episodes.record(CAM7, { status: 'failed', code: -22 }, logger)
     expect(said.map((l) => l.level)).toEqual(['warn', 'debug', 'debug'])
     expect(said[0]?.message).toContain('SPS parse from SDP extradata failed (-22)')
     expect(said.every((l) => l.deviceId === 7)).toBe(true)
-    episodes.record(7, { status: 'failed', code: -1 }, logger)
+    episodes.record(CAM7, { status: 'failed', code: -1 }, logger)
     expect(said.at(-1)?.level).toBe('warn')
-    episodes.record(7, { status: 'parsed' }, logger)
+    episodes.record(CAM7, { status: 'parsed' }, logger)
     expect(said.at(-1)).toMatchObject({ level: 'info', deviceId: 7, meta: { failedDials: 4 } })
-    episodes.record(7, { status: 'parsed' }, logger)
+    episodes.record(CAM7, { status: 'parsed' }, logger)
     expect(said).toHaveLength(5)
   })
 
@@ -61,9 +87,9 @@ describe('SpsParseEpisodes', () => {
     const said: Said[] = []
     const logger = recording(said)
     const episodes = new SpsParseEpisodes()
-    episodes.record(7, { status: 'failed', code: -38 }, logger)
-    episodes.record(8, { status: 'failed', code: -38 }, logger)
-    episodes.record(7, { status: 'failed', code: -38 }, logger)
+    episodes.record(CAM7, { status: 'failed', code: -38 }, logger)
+    episodes.record({ deviceId: 8, stream: 'a' }, { status: 'failed', code: -38 }, logger)
+    episodes.record(CAM7, { status: 'failed', code: -38 }, logger)
     expect(said.map((l) => [l.level, l.deviceId])).toEqual([
       ['warn', 7],
       ['warn', 8],
@@ -76,9 +102,9 @@ describe('SpsParseEpisodes', () => {
     const said: Said[] = []
     const logger = recording(said)
     const episodes = new SpsParseEpisodes(() => t)
-    episodes.record(7, { status: 'failed', code: -22 }, logger)
+    episodes.record(CAM7, { status: 'failed', code: -22 }, logger)
     t = 6 * 60 * 60 * 1000
-    episodes.record(7, { status: 'failed', code: -22 }, logger)
+    episodes.record(CAM7, { status: 'failed', code: -22 }, logger)
     expect(said.map((l) => l.level)).toEqual(['warn', 'warn'])
     expect(said[1]?.meta).toEqual({ stillFailingForMs: t, dials: 2 })
   })

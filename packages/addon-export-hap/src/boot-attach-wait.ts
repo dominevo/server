@@ -27,7 +27,7 @@ export interface BootAttachWaitMeta {
 interface Waiting {
   readonly instanceId: string
   readonly deviceId: number
-  readonly reason: string
+  reason: string
   readonly sinceMs: number
   warned: boolean
 }
@@ -46,9 +46,11 @@ export class BootAttachWait {
   /** The device could not be built at the start, for `reason`; it is expected to attach later. */
   defer(instanceId: string, deviceId: number, reason: string): void {
     const key = keyOf(instanceId, deviceId)
-    if (!this.#waiting.has(key)) {
+    const waiting = this.#waiting.get(key)
+    // The wait is one, from its first reason on; what is said is the latest reason.
+    if (waiting === undefined) {
       this.#waiting.set(key, { instanceId, deviceId, reason, sinceMs: this.#now(), warned: false })
-    }
+    } else waiting.reason = reason
     this.#arm()
   }
 
@@ -77,8 +79,11 @@ export class BootAttachWait {
     const due = [...this.#waiting.values()]
       .filter((w) => !w.warned)
       .map((w) => w.sinceMs + this.#graceMs)
-    if (due.length === 0) return
-    this.#timer = setTimeout(() => this.#check(), Math.max(0, Math.min(...due) - this.#now()))
+    // Nothing left to warn about, but devices still wait: look again later, so that one which is
+    // no longer exposed is forgotten and a later attach of it is not called late.
+    if (this.#waiting.size === 0) return
+    const next = due.length === 0 ? this.#now() + this.#graceMs : Math.min(...due)
+    this.#timer = setTimeout(() => this.#check(), Math.max(0, next - this.#now()))
     this.#timer.unref?.()
   }
 

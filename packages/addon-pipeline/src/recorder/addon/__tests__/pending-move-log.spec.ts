@@ -31,6 +31,9 @@ function recording(said: Said[]): IScopedLogger {
   return logger
 }
 
+/** Every camera of these specs records: none of them stopped. */
+const LIVE = [1, 2, 3].map((deviceId) => ({ deviceId, profile: 'high' }))
+
 const move = (deviceId: number, plannedFor = 'recordings:b'): PendingWriterMove => ({
   deviceId,
   profile: 'high',
@@ -44,14 +47,14 @@ describe('PendingMoveLog', () => {
   it('a camera whose move stays pending is said once, whatever the other cameras do', () => {
     const said: Said[] = []
     const log = new PendingMoveLog(recording(said))
-    log.report([move(1), move(2)], [])
+    log.report([move(1), move(2)], [], LIVE)
     expect(heard(said).map((line) => [line.level, line.deviceId])).toEqual([
       ['warn', 1],
       ['warn', 2],
     ])
     // The set changes on every pass (a subset is planned, writers come and go): camera 1 does not.
     for (let pass = 0; pass < 20; pass += 1) {
-      log.report(pass % 2 === 0 ? [move(1)] : [move(1), move(2)], [])
+      log.report(pass % 2 === 0 ? [move(1)] : [move(1), move(2)], [], LIVE)
     }
     expect(heard(said)).toHaveLength(2)
     // Nothing is dropped: the repeats are there, at debug, with the device.
@@ -61,8 +64,8 @@ describe('PendingMoveLog', () => {
   it('a camera that joins later is said, alone', () => {
     const said: Said[] = []
     const log = new PendingMoveLog(recording(said))
-    log.report([move(1)], [])
-    log.report([move(1), move(3)], [])
+    log.report([move(1)], [], LIVE)
+    log.report([move(1), move(3)], [], LIVE)
     expect(heard(said).map((line) => line.deviceId)).toEqual([1, 3])
     expect(heard(said)[1]?.meta).toMatchObject({
       writingTo: 'recordings:a',
@@ -73,8 +76,8 @@ describe('PendingMoveLog', () => {
   it('a new destination is said again', () => {
     const said: Said[] = []
     const log = new PendingMoveLog(recording(said))
-    log.report([move(1)], [])
-    log.report([move(1, 'recordings:c')], [])
+    log.report([move(1)], [], LIVE)
+    log.report([move(1, 'recordings:c')], [], LIVE)
     expect(heard(said).map((line) => line.meta?.['plannedFor'])).toEqual([
       'recordings:b',
       'recordings:c',
@@ -85,20 +88,20 @@ describe('PendingMoveLog', () => {
     let now = 0
     const said: Said[] = []
     const log = new PendingMoveLog(recording(said), () => now)
-    log.report([move(1)], [])
-    log.report([], [])
+    log.report([move(1)], [], LIVE)
+    log.report([], [], LIVE)
     expect(heard(said)).toHaveLength(1)
     now = 90_000
     const onPlan = [{ deviceId: 1, profile: 'high' as const, location: 'recordings:b' }]
-    log.report([], onPlan)
-    log.report([], onPlan)
+    log.report([], onPlan, LIVE)
+    log.report([], onPlan, LIVE)
     expect(heard(said).map((line) => line.level)).toEqual(['warn', 'info'])
     expect(heard(said)[1]).toMatchObject({
       deviceId: 1,
       meta: { profile: 'high', location: 'recordings:b', pendingForMs: 90_000 },
     })
     // Pending again later is a new episode.
-    log.report([move(1)], [])
+    log.report([move(1)], [], LIVE)
     expect(heard(said).at(-1)?.level).toBe('warn')
   })
 
@@ -106,9 +109,9 @@ describe('PendingMoveLog', () => {
     let now = 0
     const said: Said[] = []
     const log = new PendingMoveLog(recording(said), () => now)
-    log.report([move(1)], [])
+    log.report([move(1)], [], LIVE)
     now = 6 * 60 * 60 * 1000
-    log.report([move(1)], [])
+    log.report([move(1)], [], LIVE)
     expect(heard(said).map((line) => line.level)).toEqual(['warn', 'warn'])
     expect(heard(said)[1]?.meta?.['pendingForMs']).toBe(now)
   })
@@ -133,5 +136,21 @@ describe('writersOnPlan', () => {
     expect(writersOnPlan(writers, planned, locations)).toEqual([
       { deviceId: 1, profile: 'high', location: 'recordings:b' },
     ])
+  })
+
+  it('a camera that stopped recording ends its episode: recording again, its move is said again', () => {
+    const said: Said[] = []
+    const log = new PendingMoveLog(recording(said))
+    const warns = (): number => said.filter((line) => line.level === 'warn').length
+    log.report([move(1)], [], LIVE)
+    log.report([move(1)], [], LIVE)
+    expect(warns()).toBe(1)
+
+    // No writer for camera 1 any more; then it records again, still on the old location.
+    log.report([], [], [{ deviceId: 2, profile: 'high' }])
+    expect(said.at(-1)).toMatchObject({ level: 'debug', deviceId: 1, meta: { profile: 'high' } })
+    log.report([move(1)], [], LIVE)
+    expect(warns()).toBe(2)
+    expect(said.some((line) => line.level === 'info')).toBe(false)
   })
 })

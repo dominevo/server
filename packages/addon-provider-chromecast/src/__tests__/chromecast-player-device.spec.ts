@@ -705,6 +705,48 @@ describe('ChromecastPlayerDevice', () => {
     expect(r.logs.filter((l) => l.msg.includes('gone for a minute'))).toHaveLength(2)
   })
 
+  it('a return at a new address ends the absence, so the next one is said and stamped again', async () => {
+    const r = rig()
+    r.failOpens.value = true
+    await r.device.onActivate()
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS)
+    expect(r.logs.filter((l) => l.msg.includes('gone for a minute'))).toHaveLength(1)
+    // The old address opens again, and nothing answers on it: the absence goes on.
+    r.failOpens.value = false
+    r.onConnect.value = null
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS * 5)
+    expect(r.links.length).toBeGreaterThan(0)
+    expect(r.logs.some((l) => l.msg.includes('answers again'))).toBe(false)
+
+    r.onConnect.value = snapshot({})
+    await r.device.updateReceiverAddress({ host: '192.0.2.99', port: 8009 })
+    await flush()
+    expect(r.device.online).toBe(true)
+    expect(r.logs.filter((l) => l.msg.includes('answers again'))).toHaveLength(1)
+
+    r.failOpens.value = true
+    r.links.at(-1)?.drop()
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS * 5)
+    expect(r.logs.filter((l) => l.msg.includes('gone for a minute'))).toHaveLength(2)
+    expect(r.device.online).toBe(false)
+    expect(r.slice()?.state).toBe('off')
+  })
+
+  it('disabling ends the absence: after enabling, a receiver still away is said and stamped again', async () => {
+    const r = rig()
+    r.failOpens.value = true
+    await r.device.onActivate()
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS)
+    expect(r.logs.filter((l) => l.msg.includes('gone for a minute'))).toHaveLength(1)
+
+    r.toggle(EventCategory.DeviceDisabled)
+    r.toggle(EventCategory.DeviceEnabled)
+    await vi.advanceTimersByTimeAsync(OFFLINE_AFTER_GONE_MS * 2)
+    expect(r.logs.filter((l) => l.msg.includes('gone for a minute'))).toHaveLength(2)
+    expect(r.logs.some((l) => l.msg.includes('answers again'))).toBe(false)
+    expect(r.device.online).toBe(false)
+  })
+
   it('a device disabled from the start is read as off, not as waiting', async () => {
     const r = rig(CONFIG, true)
     await r.device.onActivate()

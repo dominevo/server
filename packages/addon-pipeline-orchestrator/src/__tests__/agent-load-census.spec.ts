@@ -192,6 +192,51 @@ describe('D441 — the agent-load census is parallel and reports what it skipped
     expect(skips().at(-1)?.level).toBe('warn')
   })
 
+  it('a runner that left the topology ends its episode, and a different error is news', async () => {
+    const lines: LogLine[] = []
+    const refuses =
+      (why: string): NodeAnswer =>
+      () =>
+        Promise.reject(new Error(why))
+    const nodes: Record<string, NodeAnswer> = {
+      'agent-a': refuses('agent unreachable'),
+      hub: answersAfter('hub', 1),
+    }
+    const svc = makeService(nodes, lines)
+    const pass = async (): Promise<void> => {
+      const pending = svc.collectAgentLoad()
+      await vi.advanceTimersByTimeAsync(5_000)
+      await pending
+    }
+    const skips = (): LogLine[] =>
+      lines.filter((l) => l.message === 'agent load census skipped a runner')
+
+    await pass()
+    await pass()
+    expect(skips().map((l) => l.level)).toEqual(['warn', 'debug'])
+
+    // The same outcome with another error is not a repeat.
+    nodes['agent-a'] = refuses('no such action')
+    await pass()
+    await pass()
+    expect(skips().map((l) => l.level)).toEqual(['warn', 'debug', 'warn', 'debug'])
+
+    // Gone from the topology, then back and failing the same way: a new episode, and no
+    // "answers again" for a runner that never answered.
+    delete nodes['agent-a']
+    await pass()
+    nodes['agent-a'] = refuses('no such action')
+    await pass()
+    expect(skips().map((l) => l.level)).toEqual(['warn', 'debug', 'warn', 'debug', 'warn'])
+    nodes['agent-a'] = answersAfter('agent-a', 1)
+    await pass()
+    const back = lines.filter(
+      (l) => l.message === 'agent load census: a skipped runner answers again',
+    )
+    expect(back).toHaveLength(1)
+    expect(back[0]?.meta['skippedForMs']).toBe(5_000)
+  })
+
   it('a runner whose read REJECTS is skipped and reported as failed, with the error', async () => {
     const lines: LogLine[] = []
     const svc = makeService(

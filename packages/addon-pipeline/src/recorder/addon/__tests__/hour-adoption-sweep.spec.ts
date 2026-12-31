@@ -223,6 +223,32 @@ describe('what a pass says', () => {
     expect(hours.every((line) => line.deviceId === DEVICE)).toBe(true)
   })
 
+  it('a pass that throws half way still says what it had adopted', async () => {
+    const said: SaidLine[] = []
+    let calls = 0
+    const { deps } = harness(tree(oneDay()), {
+      logger: recording(said),
+      ledger: () => ({
+        adoptWalkedHour: async () => {
+          calls += 1
+          if (calls === 2) throw new Error('the ledger went away')
+          return { created: true, added: 3, sealedNow: false }
+        },
+      }),
+    })
+    await expect(new HourAdoptionSweeper(deps).sweep({ locationId: LOCATION })).rejects.toThrow(
+      'the ledger went away',
+    )
+
+    const warns = said.filter((line) => line.message === 'recorder: hour adoption — camera summary')
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).toMatchObject({
+      level: 'warn',
+      deviceId: DEVICE,
+      meta: { locationId: LOCATION, hoursAdopted: 1, segmentsAdded: 3, hoursCreated: 1 },
+    })
+  })
+
   it('a pass that added nothing warns about nothing', async () => {
     const said: SaidLine[] = []
     const { deps } = harness(tree(oneDay()), {

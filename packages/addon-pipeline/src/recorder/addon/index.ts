@@ -3163,7 +3163,11 @@ export default class RecorderV2Addon extends BaseAddon<RecorderV2Config> {
     const moves = pendingWriterMoves(writers, planned, this.resolvedLocations)
     // The log is per camera: the set changes from pass to pass without a camera changing.
     this.pendingMoveLog ??= new PendingMoveLog(this.ctx.logger)
-    this.pendingMoveLog.report(moves, writersOnPlan(writers, planned, this.resolvedLocations))
+    this.pendingMoveLog.report(
+      moves,
+      writersOnPlan(writers, planned, this.resolvedLocations),
+      writers,
+    )
     const signature = pendingMovesSignature(moves)
     if (signature === this.pendingWriterMoves) return
     this.pendingWriterMoves = signature

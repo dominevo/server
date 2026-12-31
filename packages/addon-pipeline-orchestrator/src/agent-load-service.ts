@@ -74,6 +74,8 @@ export class AgentLoadService {
    * {@link EPISODE_RENOTIFY_MS}; the passes in between are debug; the first answer ends it.
    */
   private readonly skippedRunners = new EpisodeTracker<string>()
+  /** The runners with an open episode: the tracker does not list its own. */
+  private readonly skippedNodeIds = new Set<string>()
 
   constructor(private readonly deps: AgentLoadServiceDeps) {}
 
@@ -141,9 +143,22 @@ export class AgentLoadService {
     const entries = await Promise.all(nodeIds.map((nodeId) => this.censusNode(nodeId, budgetMs)))
     const loads = entries.flatMap((e) => (e.load === null ? [] : [e.load]))
     const skipped = entries.filter((e) => e.load === null).map((e) => e.nodeId)
-    // First the runners that answer again: their episode ends, and that is said.
+    // A runner that is no longer asked (it left the topology, or the whitelist) can neither stay
+    // away nor come back: its episode ends here, and if it returns and fails that is news again.
+    const asked = new Set(nodeIds)
+    for (const nodeId of [...this.skippedNodeIds]) {
+      if (asked.has(nodeId)) continue
+      this.skippedNodeIds.delete(nodeId)
+      const ended = this.skippedRunners.end(nodeId)
+      this.deps.logger.debug('agent load census: a skipped runner is no longer asked', {
+        tags: { nodeId },
+        meta: { was: ended?.reason, skippedForMs: ended?.durationMs },
+      })
+    }
+    // Then the runners that answer again: their episode ends, and that is said.
     for (const e of entries) {
       if (e.load === null) continue
+      this.skippedNodeIds.delete(e.nodeId)
       const ended = this.skippedRunners.end(e.nodeId)
       if (ended === null) continue
       this.deps.logger.info('agent load census: a skipped runner answers again', {
@@ -157,7 +172,10 @@ export class AgentLoadService {
       // same runner skipped for the same reason on the next pass is not news.
       const news = entries.flatMap((e) => {
         if (e.load !== null) return []
-        const step = this.skippedRunners.observe(e.nodeId, e.outcome)
+        this.skippedNodeIds.add(e.nodeId)
+        // The reason is the outcome and its error: a runner that fails differently is news.
+        const reason = e.error === undefined ? e.outcome : `${e.outcome}: ${e.error}`
+        const step = this.skippedRunners.observe(e.nodeId, reason)
         return step.kind === 'repeat' ? [] : [e.nodeId]
       })
       const nodes: LoadCensusReport = Object.fromEntries(

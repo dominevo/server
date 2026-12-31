@@ -39,7 +39,12 @@ import type { IScopedLogger } from '@dominevo/types'
 import type { DecodeOutcome } from './decode-outcome.js'
 import type { WorkerLeaseKnobs } from './native-lease-knobs.js'
 import type { SessionHwaccelOffer } from './session-hwaccel.js'
-import { runnerSpsParseEpisodes, type SpsParseEpisodes } from './sps-parse-episode.js'
+import {
+  runnerSpsParseEpisodes,
+  type SpsParseEpisodes,
+  type SpsParseStream,
+  spsParseStreamOf,
+} from './sps-parse-episode.js'
 import type {
   FrameImage,
   FrameImageOptions,
@@ -447,6 +452,8 @@ class SessionDecodeSession {
   private sourceDataReceived = false
   /** `Date.now()` of the FIRST `pull` — the origin of the cold-start ceiling. */
   private firstPullAt = 0
+  /** The stream this session dialled, for the episode of its SPS parse; `null` before `start`. */
+  private stream: SpsParseStream | null = null
 
   constructor(
     private readonly child: ForkedChildLike,
@@ -468,6 +475,7 @@ class SessionDecodeSession {
     hwaccel: SessionHwaccelOffer,
   ): void {
     this.holdFrames = lease.values.holdFrames
+    this.stream = spsParseStreamOf(source)
     this.trySend({ kind: 'start', source, opts, lease, hwaccel })
   }
 
@@ -861,7 +869,11 @@ class SessionDecodeSession {
         this.sourceDataReceived = true
         return
       case 'spsParse':
-        this.hooks.spsParse.record(this.deviceId, raw.outcome, this.logger)
+        this.hooks.spsParse.record(
+          this.stream ?? { deviceId: this.deviceId, stream: '' },
+          raw.outcome,
+          this.logger,
+        )
         return
       case 'hardwareFailed':
         // A node fault whether or not frames had come before: the worker's own

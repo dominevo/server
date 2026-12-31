@@ -93,4 +93,33 @@ describe('BootAttachWait', () => {
     vi.advanceTimersByTime(BOOT_ATTACH_GRACE_MS * 2)
     expect(said).toEqual([])
   })
+
+  it('says the latest reason, and counts the wait from the first', () => {
+    const { said, wait } = rig()
+    wait.defer('bridge', 7, 'no media-player binding')
+    vi.advanceTimersByTime(60_000)
+    wait.defer('bridge', 7, 'bound: device-transitions')
+    vi.advanceTimersByTime(BOOT_ATTACH_GRACE_MS)
+    expect(said).toHaveLength(1)
+    expect(said[0]?.meta).toMatchObject({
+      reason: 'bound: device-transitions',
+      waitedMs: BOOT_ATTACH_GRACE_MS,
+    })
+  })
+
+  it('a warned device that is no longer exposed is forgotten: a later attach is not called late', () => {
+    let exposed = true
+    const { said, wait } = rig(() => exposed)
+    wait.defer('bridge', 7, 'bound: device-transitions')
+    vi.advanceTimersByTime(BOOT_ATTACH_GRACE_MS)
+    expect(said.map((l) => l.level)).toEqual(['warn'])
+
+    exposed = false
+    vi.advanceTimersByTime(BOOT_ATTACH_GRACE_MS)
+    exposed = true
+    wait.attached('bridge', 7)
+    expect(said.map((l) => l.level)).toEqual(['warn'])
+    // Nothing waits any more: no timer is left running.
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })

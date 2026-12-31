@@ -232,91 +232,7 @@ export class HourAdoptionSweeper {
     let bounded = false
     let last: string | null = null
 
-    for await (const candidate of this.candidates(location, profiles, () => {
-      listingErrors += 1
-    })) {
-      if (resume !== null && candidate.rel <= resume) continue
-      if (candidate.hourStartMs >= liveTailFrom) {
-        hoursSkippedLive += 1
-        continue
-      }
-      if (listings >= maxHours) {
-        bounded = true
-        break
-      }
-      let names: readonly string[] | null
-      try {
-        names = await this.deps.listDir(`${location.root}/${candidate.rel}`)
-      } catch (err: unknown) {
-        // A listing that FAILED is not a listing that came back empty, and it
-        // must not move the cursor past an hour nobody looked at.
-        listingErrors += 1
-        this.deps.logger.debug('recorder: hour adoption could not list an hour directory', {
-          tags: { deviceId: candidate.deviceId },
-          meta: { locationId: location.id, rel: candidate.rel, error: errMsg(err) },
-        })
-        continue
-      }
-      listings += 1
-      last = candidate.rel
-      if (listings % WALK_HOUR_BATCH === 0) await this.deps.pace()
-      const paths = (names ?? [])
-        .filter((name) => name.endsWith('.m4s'))
-        .map((name) => `${candidate.rel}/${name}`)
-      if (paths.length === 0) {
-        hoursSkippedEmpty += 1
-        continue
-      }
-      const outcome = await ledger.adoptWalkedHour(
-        candidate.deviceId,
-        candidate.profile,
-        location.id,
-        candidate.hourStartMs,
-        paths,
-      )
-      if (outcome === null) {
-        // The row is known and its detail could not be read: nothing was
-        // written, and the hour stays exactly as it was.
-        hoursRefusedByLedger += 1
-        continue
-      }
-      hoursAdopted += 1
-      segmentsAdded += outcome.added
-      if (outcome.created) hoursCreated += 1
-      const tally = byDevice.get(candidate.deviceId) ?? {
-        hoursAdopted: 0,
-        segmentsAdded: 0,
-        hoursCreated: 0,
-      }
-      tally.hoursAdopted += 1
-      tally.segmentsAdded += outcome.added
-      if (outcome.created) tally.hoursCreated += 1
-      byDevice.set(candidate.deviceId, tally)
-      if (outcome.added > 0) {
-        // The hour's detail. The news is said once per camera when the pass
-        // ends (`report`): a pass adopts hundreds of hours, one line each
-        // buried the line that says how much footage was missing.
-        this.deps.logger.debug(
-          'recorder: adopted segments the durable hour row did not name — this hour was under-reported to every reader',
-          {
-            tags: { deviceId: candidate.deviceId },
-            meta: {
-              locationId: location.id,
-              profile: candidate.profile,
-              hourStartMs: candidate.hourStartMs,
-              added: outcome.added,
-              created: outcome.created,
-              onDisk: paths.length,
-            },
-          },
-        )
-      }
-    }
-
-    // A pass that reached the end starts over; one that was cut short resumes.
-    this.cursor = bounded ? (last ?? resume) : null
-
-    const report: HourAdoptionSweepReport = {
+    const summary = (): HourAdoptionSweepReport => ({
       locationId: location.id,
       refused: null,
       listings,
@@ -331,7 +247,102 @@ export class HourAdoptionSweeper {
       byDevice: [...byDevice.entries()]
         .map(([deviceId, tally]) => ({ deviceId, ...tally }))
         .toSorted((a, b) => a.deviceId - b.deviceId),
+    })
+
+    let ended = false
+    try {
+      for await (const candidate of this.candidates(location, profiles, () => {
+        listingErrors += 1
+      })) {
+        if (resume !== null && candidate.rel <= resume) continue
+        if (candidate.hourStartMs >= liveTailFrom) {
+          hoursSkippedLive += 1
+          continue
+        }
+        if (listings >= maxHours) {
+          bounded = true
+          break
+        }
+        let names: readonly string[] | null
+        try {
+          names = await this.deps.listDir(`${location.root}/${candidate.rel}`)
+        } catch (err: unknown) {
+          // A listing that FAILED is not a listing that came back empty, and it
+          // must not move the cursor past an hour nobody looked at.
+          listingErrors += 1
+          this.deps.logger.debug('recorder: hour adoption could not list an hour directory', {
+            tags: { deviceId: candidate.deviceId },
+            meta: { locationId: location.id, rel: candidate.rel, error: errMsg(err) },
+          })
+          continue
+        }
+        listings += 1
+        last = candidate.rel
+        if (listings % WALK_HOUR_BATCH === 0) await this.deps.pace()
+        const paths = (names ?? [])
+          .filter((name) => name.endsWith('.m4s'))
+          .map((name) => `${candidate.rel}/${name}`)
+        if (paths.length === 0) {
+          hoursSkippedEmpty += 1
+          continue
+        }
+        const outcome = await ledger.adoptWalkedHour(
+          candidate.deviceId,
+          candidate.profile,
+          location.id,
+          candidate.hourStartMs,
+          paths,
+        )
+        if (outcome === null) {
+          // The row is known and its detail could not be read: nothing was
+          // written, and the hour stays exactly as it was.
+          hoursRefusedByLedger += 1
+          continue
+        }
+        hoursAdopted += 1
+        segmentsAdded += outcome.added
+        if (outcome.created) hoursCreated += 1
+        const tally = byDevice.get(candidate.deviceId) ?? {
+          hoursAdopted: 0,
+          segmentsAdded: 0,
+          hoursCreated: 0,
+        }
+        tally.hoursAdopted += 1
+        tally.segmentsAdded += outcome.added
+        if (outcome.created) tally.hoursCreated += 1
+        byDevice.set(candidate.deviceId, tally)
+        if (outcome.added > 0) {
+          // The hour's detail. The news is said once per camera when the pass
+          // ends (`report`): a pass adopts hundreds of hours, one line each
+          // buried the line that says how much footage was missing.
+          this.deps.logger.debug(
+            'recorder: adopted segments the durable hour row did not name — this hour was under-reported to every reader',
+            {
+              tags: { deviceId: candidate.deviceId },
+              meta: {
+                locationId: location.id,
+                profile: candidate.profile,
+                hourStartMs: candidate.hourStartMs,
+                added: outcome.added,
+                created: outcome.created,
+                onDisk: paths.length,
+              },
+            },
+          )
+        }
+      }
+
+      ended = true
+    } finally {
+      // A pass that threw half way already wrote to the ledger: what it adopted is said all the
+      // same, and the cursor stays where it was so the next pass walks these hours again.
+      if (!ended) this.report(summary())
     }
+
+    // A pass that reached the end starts over; one that was cut short resumes.
+    this.cursor = bounded ? (last ?? resume) : null
+
+    const report = summary()
     this.report(report)
     return report
   }

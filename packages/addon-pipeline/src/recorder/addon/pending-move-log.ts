@@ -12,10 +12,13 @@ const HINT =
  * is said when ITS move starts, when its destination changes and again after the renotify
  * window; the passes in between are debug. A camera this pass did not judge keeps its episode:
  * absence is not an answer. The episode ends, at info, when a pass finds the writer on the
- * location the plan names.
+ * location the plan names; and at debug when the camera no longer records that profile: a writer
+ * that is gone has nothing left to move, and the next one starts a new episode.
  */
 export class PendingMoveLog {
   readonly #episodes: EpisodeTracker<string>
+  /** The cameras and profiles with an open episode: the tracker does not list its own. */
+  readonly #open = new Map<string, RecordingProfile>()
 
   constructor(
     private readonly logger: IScopedLogger,
@@ -24,8 +27,27 @@ export class PendingMoveLog {
     this.#episodes = new EpisodeTracker<string>(now)
   }
 
-  report(pending: readonly PendingWriterMove[], onPlan: readonly WriterOnPlan[]): void {
+  /** `recording`: every writer that is live now, whether or not this pass planned it. */
+  report(
+    pending: readonly PendingWriterMove[],
+    onPlan: readonly WriterOnPlan[],
+    recording: readonly RecordingProfile[],
+  ): void {
+    const live = new Set(recording.map(keyOf))
+    for (const [key, writer] of this.#open) {
+      if (live.has(key)) continue
+      this.#open.delete(key)
+      this.#episodes.end(key)
+      this.logger.debug(
+        'recorder placement: the camera stopped recording before its writer moved',
+        {
+          tags: { deviceId: writer.deviceId },
+          meta: { profile: writer.profile },
+        },
+      )
+    }
     for (const writer of onPlan) {
+      this.#open.delete(keyOf(writer))
       const ended = this.#episodes.end(keyOf(writer))
       if (ended === null) continue
       this.logger.info('recorder placement: the writer of this camera is on its planned location', {
@@ -38,6 +60,7 @@ export class PendingMoveLog {
       })
     }
     for (const move of pending) {
+      this.#open.set(keyOf(move), { deviceId: move.deviceId, profile: move.profile })
       const step = this.#episodes.observe(
         keyOf(move),
         `${move.writingTo ?? 'no known location'}>${move.plannedFor}`,
@@ -57,6 +80,12 @@ export class PendingMoveLog {
   }
 }
 
-function keyOf(writer: { readonly deviceId: number; readonly profile: string }): string {
+/** One profile of one camera. */
+export interface RecordingProfile {
+  readonly deviceId: number
+  readonly profile: string
+}
+
+function keyOf(writer: RecordingProfile): string {
   return `${String(writer.deviceId)}:${writer.profile}`
 }
