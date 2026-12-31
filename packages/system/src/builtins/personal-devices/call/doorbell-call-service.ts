@@ -161,7 +161,7 @@ interface TakenCall {
 }
 
 /** Two entries reaching one phone: it gets everything either asked for. */
-function mergeModes(a: DoorbellCallMode | undefined, b: DoorbellCallMode): DoorbellCallMode {
+export function mergeModes(a: DoorbellCallMode | undefined, b: DoorbellCallMode): DoorbellCallMode {
   if (a === undefined || a === b) return b
   return 'both'
 }

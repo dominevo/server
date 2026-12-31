@@ -12,6 +12,7 @@ import {
   integrationInstancesCapability,
 } from '@dominevo/types'
 import type { z } from 'zod'
+import { notAPerson } from '../shared/signed-in-person.js'
 import { GroupSendLimiter } from './group-send-limiter.js'
 
 /** How often one person may call the methods of their own, reads and writes apart. */
@@ -56,17 +57,12 @@ export function personOf(
     })
     throw forbiddenError(reason)
   }
-  if (caller === undefined || caller.userId === '') return refuse('sign in first')
-  if (caller.deviceBinding !== undefined) {
+  const not = notAPerson(caller)
+  if (caller === undefined || not === 'no-caller') return refuse('sign in first')
+  if (not === 'device-credential') {
     return refuse(`a device credential has no ${things.many} of its own`)
   }
-  if (caller.shareView === true || caller.viaToken === true) {
-    return refuse(`only a signed-in person has ${things.many} of their own`)
-  }
-  // The hub stamps an administrator who signed in, and gives everybody else who did a feature list. A token has neither.
-  if (caller.isAdmin ? caller.interactive !== true : caller.features === undefined) {
-    return refuse(`only a signed-in person has ${things.many} of their own`)
-  }
+  if (not !== null) return refuse(`only a signed-in person has ${things.many} of their own`)
   return {
     caller: { userId: caller.userId, isAdmin: false },
     isAdministrator: caller.isAdmin,

@@ -7674,6 +7674,24 @@ export function createCapRouter_doorbellCall(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setSettings(methodInput as any)
       }),
+    getMine: protectedProcedure
+      .input(doorbellCallCapability.methods.getMine.input.loose())
+      .output(doorbellCallCapability.methods.getMine.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('doorbell-call', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getMine(methodInput as any)
+      }),
+    setMine: protectedProcedure
+      .input(doorbellCallCapability.methods.setMine.input.loose())
+      .output(doorbellCallCapability.methods.setMine.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('doorbell-call', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setMine(methodInput as any)
+      }),
   })
 }
 

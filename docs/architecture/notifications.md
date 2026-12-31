@@ -6810,6 +6810,31 @@ An image a notification refers to (a group's icon, `artifact:<id>` in the push) 
 hub's protected store, fetched with the phone's device credential through one route; see
 [artifacts.md](artifacts.md).
 
+## A person's own side of the doorbell call list (planning#1637)
+
+The list of D1160 (who a press reaches, and how) is edited whole by the administrator
+(`doorbellCall.getOptions` / `setSettings`). A signed-in person reads and chooses their OWN phones
+with `doorbellCall.getMine { deviceId }` and `setMine { deviceId, phoneId, mode }`
+(`call/doorbell-call-mine.ts`).
+
+- **Who.** The person the hub authenticated, never an input field (`shared/signed-in-person.ts`):
+  a device credential, a share link and a token are refused. A phone is theirs when they registered
+  it and still own it; a doorbell is theirs to name when they may see it and it has the `doorbell`
+  capability. Anything else answers as something that does not exist, and no answer carries another
+  person's phones or entries.
+- **Answers.** `getMine`: `{ supported, phones }`. `setMine`: the fresh `getMine` answer, or
+  `{ status: 'refused', reason }` with `not-yours`, `no-doorbell` or `cannot-be-called`; only a
+  refusal has a `status`. `cannot-be-called` is a `call` or `both` on a phone known not to ring, or
+  a `notification` on a phone that gets calls only.
+- **The list.** Same entries, no new shape; `off` is no entry. A phone's mode is what every entry
+  reaching it adds up to, as on a press; `setByUser: 'person'` says only `user:<me>` applies.
+  Changing one phone splits `user:<me>`, where it stood, into one `device:` entry per phone, each
+  keeping its mode: **a phone added later is then not included.** Other entries and their order are
+  untouched. Past `DOORBELL_CALL_MAX_ENTRIES` the call fails and nothing is saved.
+- **Writes** of one doorbell's list run one after the other (`DoorbellCallSettingsStore.exclusive`):
+  this method, the administrator's save and the phone re-point. A list that could not be loaded is
+  never written over.
+
 ## The pass of one doorbell call (planning#1756, [D1336](../decisions/adr-1336-a-live-token-can-carry-a-grant-the-hub-holds-on-an-allow-list.md))
 
 A phone a call rang asks for the camera of that call on

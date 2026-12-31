@@ -303,9 +303,17 @@ describe('an Android phone gets calls only', () => {
     await w.register()
     const provider = buildDoorbellCallProvider({
       logger: w.logger,
-      store: { read: () => ({ kind: 'none' }), write: async () => {} },
+      store: {
+        read: () => ({ kind: 'none' }),
+        write: async () => {},
+        exclusive: (_id, task) => task(),
+        readLoaded: async () => [],
+      },
       cameraOf: async () => CAMERA,
       phones: () => [{ deviceId: PHONE, userId: 'alice', name: 'Phone' }],
+      ownerOf: async () => null,
+      boundCaps: async () => ['doorbell'],
+      usersWhoSeeDevice: async () => [],
       users: async () => [{ userId: 'alice', label: 'Alice' }],
       canRing: (id) => w.sender.canRing(id),
       callsOnly: (id) => w.push.callsOnly(id),

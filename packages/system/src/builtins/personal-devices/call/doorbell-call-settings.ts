@@ -4,6 +4,7 @@ import {
   type IScopedLogger,
 } from "@dominevo/types";
 import { z } from "zod";
+import { KeyedSerialiser } from "../../shared/serialise-per-key.js";
 
 /** The per-device settings key of a doorbell's call list (D865). Absent IS "reaches nobody". */
 export const DOORBELL_CALL_KEY = "doorbellCall";
@@ -52,6 +53,7 @@ export type DoorbellCallSettingRead =
 export class DoorbellCallSettingsStore {
   private readonly byDevice = new Map<number, DoorbellCallSetting>();
   private loaded = false;
+  private readonly writes = new KeyedSerialiser();
 
   constructor(private readonly deps: DoorbellCallSettingsDeps) {}
 
@@ -91,6 +93,22 @@ export class DoorbellCallSettingsStore {
         },
       );
     }
+  }
+
+  /**
+   * Run `task` after every earlier one of this doorbell: each change of a list is a read and a
+   * write, and two of them must never interleave.
+   */
+  exclusive<T>(deviceId: number, task: () => Promise<T>): Promise<T> {
+    return this.writes.run(String(deviceId), task);
+  }
+
+  /** What `read` says once the lists are loaded. Throws when they cannot be: not known is not none (D49). */
+  async readLoaded(deviceId: number): Promise<readonly DoorbellCallEntry[]> {
+    // The boot load is fire-and-forget and gives up, so a reader that may write asks once more.
+    if (!this.loaded) await this.load();
+    if (!this.loaded) throw new Error("the doorbell call lists are not loaded yet");
+    return this.byDevice.get(deviceId)?.entries ?? [];
   }
 
   read(deviceId: number): DoorbellCallSettingRead {
@@ -138,17 +156,22 @@ export class DoorbellCallSettingsStore {
     const named = `device:${from}`;
     const survivor = `device:${to}`;
     const moves: DoorbellCallMove[] = [];
-    for (const [doorbellId, setting] of [...this.byDevice]) {
-      if (!setting.entries.some((entry) => entry.recipient === named)) continue;
-      const both = setting.entries.some((entry) => entry.recipient === survivor);
-      moves.push({ doorbellId, outcome: both ? "merged" : "repointed" });
-      if (dryRun) continue;
-      const entries = both
-        ? setting.entries.filter((entry) => entry.recipient !== named)
-        : setting.entries.map((entry) =>
-            entry.recipient === named ? { ...entry, recipient: survivor } : entry,
-          );
-      await this.write(doorbellId, { ...setting, entries });
+    for (const doorbellId of [...this.byDevice.keys()]) {
+      await this.exclusive(doorbellId, async () => {
+        const setting = this.byDevice.get(doorbellId);
+        if (setting === undefined || !setting.entries.some((entry) => entry.recipient === named)) {
+          return;
+        }
+        const both = setting.entries.some((entry) => entry.recipient === survivor);
+        moves.push({ doorbellId, outcome: both ? "merged" : "repointed" });
+        if (dryRun) return;
+        const entries = both
+          ? setting.entries.filter((entry) => entry.recipient !== named)
+          : setting.entries.map((entry) =>
+              entry.recipient === named ? { ...entry, recipient: survivor } : entry,
+            );
+        await this.write(doorbellId, { ...setting, entries });
+      });
     }
     return moves;
   }

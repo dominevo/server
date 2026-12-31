@@ -3,9 +3,14 @@ import {
   type DoorbellCallEntry,
   type DoorbellCallOptions,
   type IDoorbellCallProvider,
-  type IScopedLogger,
 } from '@dominevo/types'
-import type { CallPhone } from './doorbell-call-service.js'
+import {
+  buildMyDoorbellCalls,
+  callsOnlyOf,
+  type MyDoorbellCallPorts,
+  type Ringable,
+  ringableOf,
+} from './doorbell-call-mine.js'
 import type { DoorbellCallSettingsStore } from './doorbell-call-settings.js'
 
 /** A user the list may name. */
@@ -14,25 +19,10 @@ export interface CallUser {
   readonly label: string
 }
 
-export interface DoorbellCallProviderPorts {
-  readonly logger: IScopedLogger
-  readonly store: Pick<DoorbellCallSettingsStore, 'read' | 'write'>
-  /**
-   * The camera an answered call of this doorbell opens: the device itself when it is a camera,
-   * else its parent camera; null when there is none.
-   */
-  cameraOf(doorbellDeviceId: number): Promise<number | null>
-  phones(): readonly CallPhone[]
+export interface DoorbellCallProviderPorts extends MyDoorbellCallPorts {
   /** Every user of the hub; the form names them even before they have a phone. */
   users(): Promise<readonly CallUser[]>
-  /** Whether a call push to this phone could leave right now (a call token, a transport). */
-  canRing(phoneDeviceId: number): Promise<boolean>
-  /** Whether this phone gets calls and no notification (D1337). */
-  callsOnly?(phoneDeviceId: number): Promise<boolean>
 }
-
-/** `null` = the read failed: not known, which is never "no" (D393). */
-type Ringable = boolean | null
 
 export class DoorbellCallUnsupportedError extends Error {
   constructor(readonly deviceId: number) {
@@ -101,31 +91,6 @@ async function candidatesOf(ports: DoorbellCallProviderPorts): Promise<DoorbellC
   ]
 }
 
-async function ringableOf(ports: DoorbellCallProviderPorts, phone: CallPhone): Promise<Ringable> {
-  try {
-    return await ports.canRing(phone.deviceId)
-  } catch (err: unknown) {
-    ports.logger.warn('doorbell call form: whether this phone can be called could not be read', {
-      tags: { deviceId: phone.deviceId },
-      meta: { error: err instanceof Error ? err.message : String(err) },
-    })
-    return null
-  }
-}
-
-/** Not known reads as no: the form never claims a restriction it did not read. */
-async function callsOnlyOf(ports: DoorbellCallProviderPorts, phone: CallPhone): Promise<boolean> {
-  try {
-    return (await ports.callsOnly?.(phone.deviceId)) === true
-  } catch (err: unknown) {
-    ports.logger.warn('doorbell call form: whether this phone gets calls only could not be read', {
-      tags: { deviceId: phone.deviceId },
-      meta: { error: err instanceof Error ? err.message : String(err) },
-    })
-    return false
-  }
-}
-
 /** A user can be called when one of their phones can; with no phone at all, nothing rings. */
 function userRingable(phones: readonly Ringable[]): Ringable {
   if (phones.some((ringable) => ringable === true)) return true
@@ -149,25 +114,35 @@ export function buildDoorbellCallProvider(ports: DoorbellCallProviderPorts): IDo
       }
     },
     setSettings: async ({ deviceId, settings }): Promise<void> => {
-      if (settings.entries === undefined) return
-      const cameraId = await ports.cameraOf(deviceId)
-      if (cameraId === null) {
-        ports.logger.warn('doorbell call list refused: no camera stands behind this doorbell', {
-          tags: { deviceId },
-        })
-        throw new DoorbellCallUnsupportedError(deviceId)
-      }
-      await ports.store.write(deviceId, {
-        cameraId,
-        entries: settings.entries,
-      })
-      ports.logger.info('doorbell call list saved', {
-        tags: { deviceId },
-        meta: {
-          cameraId,
-          entries: settings.entries.map((entry) => `${entry.recipient}=${entry.mode}`),
-        },
-      })
+      const entries = settings.entries
+      if (entries === undefined) return
+      await ports.store.exclusive(deviceId, () => saveList(ports, deviceId, entries))
     },
+    ...buildMyDoorbellCalls(ports),
   }
+}
+
+async function saveList(
+  ports: DoorbellCallProviderPorts,
+  deviceId: number,
+  entries: readonly DoorbellCallEntry[],
+): Promise<void> {
+  const cameraId = await ports.cameraOf(deviceId)
+  if (cameraId === null) {
+    ports.logger.warn('doorbell call list refused: no camera stands behind this doorbell', {
+      tags: { deviceId },
+    })
+    throw new DoorbellCallUnsupportedError(deviceId)
+  }
+  await ports.store.write(deviceId, {
+    cameraId,
+    entries: [...entries],
+  })
+  ports.logger.info('doorbell call list saved', {
+    tags: { deviceId },
+    meta: {
+      cameraId,
+      entries: entries.map((entry) => `${entry.recipient}=${entry.mode}`),
+    },
+  })
 }

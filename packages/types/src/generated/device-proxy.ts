@@ -712,6 +712,8 @@ export function createDeviceProxy(
   const doorbellCallInterface = {
     getOptions: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('doorbell-call', 'doorbellCall', 'getOptions', 'query', input, undefined, options),
     setSettings: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('doorbell-call', 'doorbellCall', 'setSettings', 'mutation', input, undefined, options),
+    getMine: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('doorbell-call', 'doorbellCall', 'getMine', 'query', input, undefined, options),
+    setMine: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('doorbell-call', 'doorbellCall', 'setMine', 'mutation', input, undefined, options),
   }
 
   const energySystemInterface = {

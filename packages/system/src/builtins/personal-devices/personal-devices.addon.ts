@@ -302,6 +302,15 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       phones: () => this.phones(),
       canRing: (phoneDeviceId) => callSender.canRing(phoneDeviceId),
       callsOnly: (phoneDeviceId) => push.callsOnly(phoneDeviceId),
+      ownerOf: async (deviceId) =>
+        (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
+      boundCaps: async (deviceId) =>
+        (await this.ctx.api.deviceManager.getBindings.query({ deviceId })).entries.map(
+          (entry) => entry.capName,
+        ),
+      usersWhoSeeDevice: async (deviceId, userIds) =>
+        (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
+          .userIds,
       users: async () => {
         const users = await this.ctx.api.userManagement.listUsers.query()
         return users.map((user) => ({

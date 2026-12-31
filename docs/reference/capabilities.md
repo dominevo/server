@@ -58,7 +58,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `dishwasher` | 15 | ✓ | ✓ | 8 series | — | `bosch-home-connect` |
 | `do-not-disturb` | 2 | ✓ | ✓ | 1 series | — | — |
 | `doorbell` | 1 | ✓ | ✓ | none | — | — |
-| `doorbell-call` | 2 | — | — | — | — | `provider-personal-devices` |
+| `doorbell-call` | 4 | — | — | — | — | `provider-personal-devices` |
 | `energy-system` | 1 | ✓ | ✓ | 16 series | — | — |
 | `enum-sensor` | 1 | ✓ | ✓ | 1 series | — | — |
 | `error` | 3 | ✓ | ✓ | none | — | `provider-dreame` |

@@ -1811,6 +1811,12 @@ export const useDoorbellCallGetOptions: typeof trpc.doorbellCall.getOptions.useQ
 /** Generated alias around `trpc.doorbellCall.setSettings.useMutation`. */
 export const useDoorbellCallSetSettings: typeof trpc.doorbellCall.setSettings.useMutation = /*#__PURE__*/ alias(() => trpc.doorbellCall.setSettings.useMutation)
 
+/** Generated alias around `trpc.doorbellCall.getMine.useQuery`. */
+export const useDoorbellCallGetMine: typeof trpc.doorbellCall.getMine.useQuery = /*#__PURE__*/ alias(() => trpc.doorbellCall.getMine.useQuery)
+
+/** Generated alias around `trpc.doorbellCall.setMine.useMutation`. */
+export const useDoorbellCallSetMine: typeof trpc.doorbellCall.setMine.useMutation = /*#__PURE__*/ alias(() => trpc.doorbellCall.setMine.useMutation)
+
 /** Generated alias around `trpc.egressRoutes.listRoutes.useQuery`. */
 export const useEgressRoutesListRoutes: typeof trpc.egressRoutes.listRoutes.useQuery = /*#__PURE__*/ alias(() => trpc.egressRoutes.listRoutes.useQuery)
 

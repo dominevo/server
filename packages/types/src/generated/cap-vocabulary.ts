@@ -7741,6 +7741,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     notOperatorFacing: {
       getOptions: 'the form data of the doorbell call list — edited on the device page',
       setSettings: 'the doorbell call list — edited on the device page',
+      getMine: 'the app form of a person own phones for one doorbell',
+      setMine: 'the app choice of a person own phones for one doorbell',
     },
   },
   'event-emitter': {

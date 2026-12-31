@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Discarded tracks: getDiscardReport and listDiscardLabelQueue replace getDiscardLabelCensus; labelDiscardedTrack also answers what happened to the retraining picture.
+- New doorbellCall.getMine and setMine methods: a person's own phones for one doorbell
 
 ## [0.1.199] - 2026-12-31
 

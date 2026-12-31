@@ -50,6 +50,9 @@ function setup(
       { deviceId: 51, userId: 'u-carol', name: 'Carol phone' },
     ],
     canRing,
+    ownerOf: async () => null,
+    boundCaps: async () => ['doorbell'],
+    usersWhoSeeDevice: async () => [],
     users: async () => [
       { userId: 'u-alice', label: 'alice' },
       { userId: 'u-bob', label: 'bob' },
