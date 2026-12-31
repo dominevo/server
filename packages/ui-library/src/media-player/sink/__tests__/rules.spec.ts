@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { STEADY_MS } from '../../connection'
 import { DecoderAnswers, findMediaSource } from '../media-source'
 import { HOLD_MAX_MS, HOLD_RATE, PictureHold } from '../picture-hold'
 import { StallWatch } from '../stalls'
@@ -193,5 +194,50 @@ describe('the media source of the browser', () => {
     expect(answers.forgive(undefined)).toBe(true)
     for (let index = 0; index < 60; index += 1) answers.ask(`avc1.${index}`)
     expect(answers.accept.yes).toHaveLength(32)
+  })
+
+  describe('that broke after a picture', () => {
+    const codec = 'avc1.64000b'
+    const asked = (): { answers: DecoderAnswers; passes: (ms: number) => void } => {
+      let now = 0
+      const answers = new DecoderAnswers(
+        () => true,
+        () => now,
+      )
+      answers.ask(codec)
+      return { answers, passes: (ms) => void (now += ms) }
+    }
+
+    it('is marked when each new player draws one and breaks again', () => {
+      const { answers, passes } = asked()
+      answers.played(codec)
+      answers.failed(codec)
+      expect(answers.accept.no).toEqual([])
+      passes(40_000)
+      answers.played(codec)
+      answers.failed(codec)
+      expect(answers.accept.no).toEqual([codec])
+    })
+
+    it('is not marked when it played for a steady stretch in between', () => {
+      const { answers, passes } = asked()
+      answers.played(codec)
+      answers.failed(codec)
+      for (let pictures = 0; pictures < 4; pictures += 1) {
+        answers.played(codec)
+        passes(STEADY_MS / 3)
+      }
+      answers.failed(codec)
+      expect(answers.accept.no).toEqual([])
+    })
+
+    it('is not marked for one failure after it played long', () => {
+      const { answers, passes } = asked()
+      answers.played(codec)
+      passes(10 * STEADY_MS)
+      answers.played(codec)
+      answers.failed(codec)
+      expect(answers.accept.no).toEqual([])
+    })
   })
 })

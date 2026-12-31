@@ -1,4 +1,5 @@
 /** The media source of this browser, and what its decoder says of a codec. */
+import { STEADY_MS } from '../connection/retry-pace'
 import { videoMimeOf } from '../fmp4'
 import { ACCEPT_MAX, CLIP_CODECS } from './clip-codecs'
 
@@ -44,8 +45,13 @@ export class DecoderAnswers {
   private readonly broken = new Set<string>()
   /** Gave a picture, and has not broken since. */
   private readonly proven = new Set<string>()
+  /** Broke once and was forgiven: since when it gives pictures again, `null` before the first. */
+  private readonly onProbation = new Map<string, number | null>()
 
-  constructor(private readonly canPlay: (mime: string) => boolean) {}
+  constructor(
+    private readonly canPlay: (mime: string) => boolean,
+    private readonly now: () => number = () => performance.now(),
+  ) {}
 
   ask(codecString: string): boolean {
     const known = this.answers.get(codecString)
@@ -57,14 +63,24 @@ export class DecoderAnswers {
 
   played(codecString: string): void {
     this.proven.add(codecString)
+    const since = this.onProbation.get(codecString)
+    if (since === undefined) return
+    if (since === null) this.onProbation.set(codecString, this.now())
+    else if (this.now() - since >= STEADY_MS) this.onProbation.delete(codecString)
   }
 
   /**
    * A codec that gave a picture is not at fault the first time: something else broke its decoder.
-   * One that breaks again before it gives another is.
+   * It is again only after it played for a steady stretch: one that draws a picture each time and
+   * then breaks is at fault.
    */
   failed(codecString: string): void {
-    if (this.proven.delete(codecString)) return
+    const hasPlayed = this.proven.delete(codecString)
+    if (hasPlayed && !this.onProbation.has(codecString)) {
+      this.onProbation.set(codecString, null)
+      return
+    }
+    if (this.onProbation.has(codecString)) this.onProbation.set(codecString, null)
     this.broken.add(codecString)
     this.remember(codecString, false)
   }

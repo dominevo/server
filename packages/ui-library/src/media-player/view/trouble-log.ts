@@ -30,6 +30,8 @@ const SAID_AT_ONCE: ReadonlySet<FailureReason> = new Set(['busy', 'switched-off'
 export class TroubleLog {
   private readonly pace: RetryPace
   private failures = 0
+  /** Without a steady stretch of picture between them: one picture does not mend anything. */
+  private inARow = 0
   private last: FailureReason | null = null
   private withoutSince: number | null = null
   private shownSince: number | null = null
@@ -47,6 +49,7 @@ export class TroubleLog {
   /** A person waits for a picture from now on. */
   begins(): void {
     this.failures = 0
+    this.inARow = 0
     this.last = null
     this.countFrom(this.now())
   }
@@ -76,8 +79,10 @@ export class TroubleLog {
   }
 
   failed({ reason, detail }: Failure, againInMs: number): Trouble {
+    if (this.shownSince !== null && this.now() - this.shownSince >= STEADY_MS) this.inARow = 0
     this.shownSince = null
     this.failures += 1
+    this.inARow += 1
     this.last = reason
     if (this.withoutSince === null) this.countFrom(this.now())
     return { reason, detail, failures: this.failures, againInMs }
@@ -88,7 +93,7 @@ export class TroubleLog {
     const { last: reason, withoutSince } = this
     if (reason === null) return null
     const isLong = withoutSince !== null && this.now() - withoutSince >= LONG_MS
-    if (this.failures < 2 && !SAID_AT_ONCE.has(reason) && !isLong) return null
+    if (this.inARow < 2 && !SAID_AT_ONCE.has(reason) && !isLong) return null
     return { state: 'trying-again', reason, isLong }
   }
 

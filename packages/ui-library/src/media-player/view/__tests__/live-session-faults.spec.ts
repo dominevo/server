@@ -231,6 +231,32 @@ describe('what a failure says of the codec', () => {
     expect(answers.accept).toEqual({ yes: [codec], no: [] })
   })
 
+  it('and that it is trying again, when each new player draws one picture and fails', async () => {
+    const { view } = await withAnswers()
+    breaks(view, 4)
+    await flush(10)
+    await view.drawn()
+    expect(lastState(view)).toEqual({ state: 'playing' })
+    breaks(view, 4)
+    expect(lastState(view)).toMatchObject({ state: 'trying-again', reason: 'buffer-error' })
+    view.session.close()
+  })
+
+  it('nothing yet after a failure that follows a steady stretch of picture', async () => {
+    const { view } = await withAnswers()
+    breaks(view, 4)
+    await flush(10)
+    await view.drawn()
+    for (let passed = 0; passed < 40; passed += 1) {
+      view.hub.last().picture(1, 200 + passed * 40)
+      await flush(1_000)
+      view.screen.draw(view.screen.source().buffer?.buffered.end(0))
+    }
+    breaks(view, 4)
+    expect(lastState(view)).not.toMatchObject({ state: 'trying-again' })
+    view.session.close()
+  })
+
   it('one failure for each pause, from an element that fails every time', async () => {
     const view = rig()
     const given = Object.getOwnPropertyDescriptor(view.screen.video, 'srcObject')
