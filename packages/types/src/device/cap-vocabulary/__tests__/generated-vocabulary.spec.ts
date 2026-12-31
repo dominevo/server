@@ -109,6 +109,8 @@ const CAPS_GONE_SINCE_FIXTURE: readonly string[] = ['llm-runtime']
  * comparisons against the fixture leave them out.
  */
 const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
+  // The runner of the automations made in the app; core-blocks alone feeds it (D1339).
+  'automation-host',
   // planning#1693 (D1319): the engines of the house, apart from asking a model.
   'ai-engines',
   // The node side of it, `llm-runtime` in the fixture.

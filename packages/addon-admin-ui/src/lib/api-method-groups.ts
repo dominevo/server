@@ -155,6 +155,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
   pipeline: [
     'aiActions',
     'cameraPipelineConfig',
+    'automationHost',
     'composer',
     'coreBlocks',
     'customModelRegistry',
