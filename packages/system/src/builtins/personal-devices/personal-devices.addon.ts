@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { z } from 'zod'
 import {
   type AddonInitResult,
   addonRoutesCapability,
+  appSourceCapability,
   armRemovalReconcile,
   BaseDeviceProvider,
   BatteryStatusSchema,
@@ -12,8 +12,6 @@ import {
   createEvent,
   type DeviceConstructor,
   DeviceType,
-  isSecretMarker,
-  appSourceCapability,
   deviceRemovalHookCapability,
   doorbellCallCapability,
   EventCategory,
@@ -21,20 +19,18 @@ import {
   type IPersonalDeviceAppProvider,
   type IPersonalDeviceSelfProvider,
   integrationInstancesCapability,
+  isSecretMarker,
   NOTIFIER_GROUP_ADDON_ID,
   NOTIFIER_GROUP_KIND,
   notificationOutputCapability,
+  ownerSinceInChain,
   type PersonalDeviceRegisterInput,
   personalDeviceAppCapability,
   personalDeviceSelfCapability,
   WALKIE_PLANE_PREFIX,
-  ownerSinceInChain,
 } from '@dominevo/types'
-import {
-  purgeRetiredBuckets,
-  retiredBucketRecordKinds,
-  retiredKindPorts,
-} from './retired/retired-bucket-purge.js'
+import { z } from 'zod'
+import { createIntercomAppSource } from './app-source.js'
 import {
   buildCallPassMethod,
   type CallPassHubDeps,
@@ -43,19 +39,9 @@ import {
   serveCallPasses,
 } from './call/call-live-wiring.js'
 import { CallPushSender, relayCallTransports } from './call/call-push-sender.js'
-import { WidgetReloadSender } from './widgets/widget-reload-sender.js'
-import { serverCatalogLookup } from './call/server-catalog-lookup.js'
-import { createIntercomAppSource } from './app-source.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
-import { personalDeviceStayRecordKinds } from './stays/stay-record-kinds.js'
-import { STAY_ADDRESS_PASS_MS, StayRecorder } from './stays/stay-recorder.js'
-import { STAY_HISTORY_MAX_POINTS, type StayPorts, StayService } from './stays/stay-service.js'
-import { StayStore } from './stays/stay-store.js'
-import type { CoordinateRead } from './stays/stay-trail.js'
-import { PhoneMuteService } from './notify/phone-mute-service.js'
-import { PhoneMuteStore } from './notify/phone-mutes.js'
 import { neutralBodyPort, readDoorbellCallTexts } from './call/doorbell-call-texts.js'
 import {
   armDoorbellCalls,
@@ -65,6 +51,7 @@ import {
   cameraOf,
 } from './call/doorbell-call-wiring.js'
 import { SelfTestCallService } from './call/self-test-call.js'
+import { serverCatalogLookup } from './call/server-catalog-lookup.js'
 import { PersonalDevice } from './devices/personal-device.js'
 import { appKindIconRoutes, PERSONAL_DEVICES_ROUTE_ID } from './notify/app-kind-icon.js'
 import {
@@ -74,40 +61,53 @@ import {
 } from './notify/app-notification-output.js'
 import { buildAppTargetInstances } from './notify/app-target-instances.js'
 import { DOMINEVO_APP_KIND } from './notify/app-target-kind.js'
+import { PhoneMuteService } from './notify/phone-mute-service.js'
+import { PhoneMuteStore } from './notify/phone-mutes.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 import { personalDeviceRegistry } from './personal-device-registry.js'
 import { PersonalDeviceService } from './personal-device-service.js'
-import { WatchPairingService } from './watch/watch-pairing-service.js'
-import { WatchPairingStore } from './watch/watch-pairing-store.js'
-import {
-  WATCH_CREDENTIAL_PREFIX,
-  WATCH_REPORT_PREFIX,
-  createWatchPlaneHandler,
-  pairRoutes,
-} from './watch/watch-routes.js'
-import { PUSH_DELIVERY_PREFIX, createPushDeliveryHandler } from './push/delivery-route.js'
-import { pushActionRoutes } from './push/push-action-route.js'
-import { newPushActionKey } from './push/push-action-token.js'
+import { type PhoneRepointHook, withPhoneRepoint } from './phone-repoint.js'
+import { createPushDeliveryHandler, PUSH_DELIVERY_PREFIX } from './push/delivery-route.js'
 import { PushDeliveryStore } from './push/delivery-store.js'
 import { PersonalPushService } from './push/personal-push-service.js'
+import { pushActionRoutes } from './push/push-action-route.js'
+import { newPushActionKey } from './push/push-action-token.js'
 import { PushHubId, personalDevicePushHubRecordKinds } from './push/push-hub-id.js'
 import { personalDevicePushRecordKinds } from './push/push-record-kinds.js'
 import { PushRegistrationStore } from './push/push-registration-store.js'
 import { RelayClient } from './push/relay-client.js'
 import { PUBLIC_RELAY_BASE_URL } from './push/relay-config.js'
 import { buildPersonalDeviceRemovalHook, type WalkieRevoker } from './removal-hook.js'
-import { type PhoneRepointHook, withPhoneRepoint } from './phone-repoint.js'
+import {
+  purgeRetiredBuckets,
+  retiredBucketRecordKinds,
+  retiredKindPorts,
+} from './retired/retired-bucket-purge.js'
+import { personalDeviceStayRecordKinds } from './stays/stay-record-kinds.js'
+import { STAY_ADDRESS_PASS_MS, StayRecorder } from './stays/stay-recorder.js'
+import { STAY_HISTORY_MAX_POINTS, type StayPorts, StayService } from './stays/stay-service.js'
+import { StayStore } from './stays/stay-store.js'
+import type { CoordinateRead } from './stays/stay-trail.js'
 import { WalkieDndStore } from './walkie/walkie-dnd-store.js'
 import { createWalkieUpgradeHandler, walkieHttpHandler } from './walkie/walkie-plane.js'
-import { WalkieService } from './walkie/walkie-service.js'
-import { listTalkCameras } from './walkie/walkie-talk-cameras.js'
 import {
   type WalkieDeviceLookup,
   walkieEffectiveDnd,
   walkieRouteOf,
 } from './walkie/walkie-routing.js'
+import { WalkieService } from './walkie/walkie-service.js'
 import { WalkieSessions } from './walkie/walkie-sessions.js'
+import { listTalkCameras } from './walkie/walkie-talk-cameras.js'
 import { WalkieWakeSender } from './walkie/walkie-wake.js'
+import { WatchPairingService } from './watch/watch-pairing-service.js'
+import { WatchPairingStore } from './watch/watch-pairing-store.js'
+import {
+  createWatchPlaneHandler,
+  pairRoutes,
+  WATCH_CREDENTIAL_PREFIX,
+  WATCH_REPORT_PREFIX,
+} from './watch/watch-routes.js'
+import { WidgetReloadSender } from './widgets/widget-reload-sender.js'
 
 /**
  * Device provider of the phones, tablets, e-readers and watches the app registers for its
@@ -696,6 +696,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     return new CallPushSender({
       logger: this.ctx.logger,
       store,
+      liveProtocolDefault: async () =>
+        (await this.ctx.api.streamBroker.getLiveProtocolDefault.query()).liveProtocolDefault,
       // The relay carries the call push of the phones it has a call token for.
       transports: relayCallTransports((request) =>
         relay.sendCall({ baseUrl: PUBLIC_RELAY_BASE_URL, ...request }),

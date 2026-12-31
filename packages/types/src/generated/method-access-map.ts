@@ -1884,6 +1884,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'streamBroker.getDeviceAudioMute': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'streamBroker.getDeviceLiveContribution': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'streamBroker.getDeviceSettingsContribution': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
+  'streamBroker.getLiveProtocolDefault': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'streamBroker.getLiveViewerCounts': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'streamBroker.getPreBufferInfo': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'streamBroker.getRtspEntry': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,

@@ -1,3 +1,4 @@
+import type { LiveProtocolDefault } from '@dominevo/types'
 import { encryptWithPublicKey } from '../push/envelope-encryptor.js'
 import type { RelayCallPayload } from '../push/relay-client.js'
 
@@ -41,6 +42,11 @@ export interface RingWire {
   readonly hub: string
   readonly exp: number
   readonly rsn?: RingCancelReason
+  /**
+   * On a `ring`: the hub's word on the live protocol, for a phone that chose none. Absent means
+   * `webrtc` to the app.
+   */
+  readonly liveProtocolDefault?: LiveProtocolDefault
 }
 
 export interface BuiltRingPush {
@@ -63,7 +69,10 @@ export class RingRequestError extends Error {
   }
 }
 
-export function ringWireOf(request: RingRequest): RingWire {
+export function ringWireOf(
+  request: RingRequest,
+  liveProtocolDefault?: LiveProtocolDefault,
+): RingWire {
   if (!SAFE_ID.test(request.callId)) throw new RingRequestError('callId')
   if (!Number.isInteger(request.cameraId) || request.cameraId <= 0) {
     throw new RingRequestError('cameraId')
@@ -81,6 +90,9 @@ export function ringWireOf(request: RingRequest): RingWire {
     ...(request.operation === 'cancel' && request.cancelReason !== undefined
       ? { rsn: request.cancelReason }
       : {}),
+    ...(request.operation === 'ring' && liveProtocolDefault !== undefined
+      ? { liveProtocolDefault }
+      : {}),
   }
 }
 
@@ -90,6 +102,8 @@ export interface RingPushInput {
   readonly publicKeyJwk: string
   /** Fingerprint of THAT key; the phone picks its private key (one per saved server) by it. */
   readonly keyFingerprint: string
+  /** `undefined`: the word could not be read. */
+  readonly liveProtocolDefault?: LiveProtocolDefault | undefined
 }
 
 /**
@@ -98,7 +112,7 @@ export interface RingPushInput {
  * {@link RingRequestError}.
  */
 export async function buildRingPush(input: RingPushInput): Promise<BuiltRingPush> {
-  const wire = ringWireOf(input.ring)
+  const wire = ringWireOf(input.ring, input.liveProtocolDefault)
   const e = await encryptWithPublicKey(JSON.stringify({ ring: wire }), input.publicKeyJwk)
   return {
     payload: { e, n: input.ring.callId, f: input.keyFingerprint },

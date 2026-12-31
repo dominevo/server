@@ -14,18 +14,16 @@ import {
   type IScopedLogger,
   MEDIA_CHANNEL_OFFER_MAX_CHARS,
 } from '@dominevo/types'
-import type { MediaSocketSettings } from '../media-socket/limits.js'
 import type { MediaConnectionCaller, MediaConnections } from '../media-socket/media-connections.js'
 import type { WeriftModule } from '../webrtc/werift-types.js'
 import { type ChannelOffer, readChannelOffer } from './channel-offer.js'
-import { answerChannel, type AnsweredChannel } from './channel-peer.js'
+import { type AnsweredChannel, answerChannel } from './channel-peer.js'
 import { DataChannelCarrier } from './data-channel-carrier.js'
 import { SETUPS_IN_TOTAL, SETUPS_PER_PERSON } from './limits.js'
 
 export interface ChannelDoorDeps {
   readonly logger: IScopedLogger
   readonly connections: MediaConnections
-  readonly settings: () => MediaSocketSettings
   readonly callerOf: (req: IncomingMessage) => MediaConnectionCaller | null
   readonly werift: () => Promise<WeriftModule>
   /** The addresses of this hub at home and on the mesh, as they are now. */
@@ -64,7 +62,7 @@ interface Setup {
 }
 
 export function createChannelDoor(deps: ChannelDoorDeps): ChannelDoor {
-  const { logger, connections, settings, callerOf } = deps
+  const { logger, connections, callerOf } = deps
   const setups = new Map<string, Setup>()
 
   const refuse = (res: ServerResponse, [status, reason]: Refusal, detail?: string): void => {
@@ -136,7 +134,6 @@ export function createChannelDoor(deps: ChannelDoorDeps): ChannelDoor {
 
   return {
     offer: async (req, res) => {
-      if (!settings().enabled) return refuse(res, [404, 'switched-off'])
       const caller = callerOf(req)
       if (caller === null) return refuse(res, [403, 'no-caller'])
       const body = await bodyOf(req)
@@ -148,7 +145,6 @@ export function createChannelDoor(deps: ChannelDoorDeps): ChannelDoor {
       if (res.destroyed) {
         return void logger.info('media channel refused', { meta: { reason: 'the line is gone' } })
       }
-      if (!settings().enabled) return refuse(res, [404, 'switched-off'])
       const full = isBusy(caller.userId) ? 'setups' : connections.reserve(caller)
       if (full !== null) {
         logger.warn('media channel: no place for another connection', {

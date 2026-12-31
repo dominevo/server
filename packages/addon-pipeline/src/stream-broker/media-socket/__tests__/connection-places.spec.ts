@@ -20,6 +20,7 @@ const REACH: MediaReach = {
 function placesOfTwo() {
   const connections = new MediaConnections({
     settings: () => ({ ...MEDIA_SOCKET_DEFAULTS, connectionsPerPerson: 2 }),
+    liveProtocolDefault: () => 'hub',
     logger: specLogger(),
     openerFor: () => ({ open: () => Promise.reject(new Error('nothing is opened here')) }),
   })

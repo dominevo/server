@@ -1,13 +1,14 @@
 import { createServer, type IncomingMessage, request } from 'node:http'
 import {
   type AddonDataPlaneServeOptions,
+  CALLER_CREDENTIAL_HEADER,
   CALLER_IS_ADMIN_HEADER,
   CALLER_USER_ID_HEADER,
   CALLER_USERNAME_HEADER,
   CONNECTION_ID_HEADER,
-  CALLER_CREDENTIAL_HEADER,
   CONNECTION_PLACE_HEADER,
   encodeMediaReach,
+  type LiveProtocolDefault,
   MEDIA_REACH_HEADER,
   MEDIA_SUBPROTOCOL,
   type MediaReach,
@@ -201,7 +202,8 @@ export class SocketRig {
   readonly attributions: unknown[] = []
   readonly sources: MediaLiveSources
   readonly sounds = new FakeSounds()
-  settings: MediaSocketSettings = { ...MEDIA_SOCKET_DEFAULTS, enabled: true }
+  settings: MediaSocketSettings = MEDIA_SOCKET_DEFAULTS
+  word: LiveProtocolDefault = 'hub'
   counts: (() => ViewerCounts) | null = null
   addresses: () => readonly string[] = ownAddresses
   werift = realWerift
@@ -269,6 +271,7 @@ export class SocketRig {
         },
       },
       settings: () => this.settings,
+      liveProtocolDefault: () => this.word,
       ...(this.recordings === undefined ? {} : { recordings: this.recordings }),
       ...(this.clips === undefined ? {} : { clips: this.clips }),
       ...(this.talk === undefined ? {} : { talk: this.talk }),
@@ -354,8 +357,8 @@ export class SocketRig {
   }
 
   /** A plain request, as a page asks whether the plane is offered. */
-  async asked(): Promise<Refused> {
-    const res = await fetch(`http://127.0.0.1:${this.port}/`)
+  async asked(query = ''): Promise<Refused> {
+    const res = await fetch(`http://127.0.0.1:${this.port}/${query}`)
     return { status: res.status, body: await res.text() }
   }
 

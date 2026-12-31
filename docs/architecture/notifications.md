@@ -6846,10 +6846,17 @@ installation that is not the caller's), `no-access`, `camera-gone`, `camera-disa
 served: a device credential, a share link, a token and an addon are refused. The method is not in
 the assistant's tools and not in the public MCP catalogue.
 
-`personalDeviceApp.updatePush` takes `liveProtocol` (`hub` or `webrtc`; absent leaves the stored
-choice, and any other value reads `webrtc`) and answers the stored value. `live/<dlv>` adds
-`live=hub` to `embedUrl` when the CALLING device's record says `hub`; when that cannot be read the
-parameter is left out and the failure is logged.
+`personalDeviceApp.updatePush` takes `liveProtocol` (`hub`, `webrtc` or `auto`; absent leaves the
+stored choice, and any other value reads `webrtc`) and answers the stored value. `live/<dlv>` adds
+`live=hub` to `embedUrl` when the CALLING device's record says `hub`, or says `auto` while the hub's
+word (`stream-broker.getLiveProtocolDefault`,
+[D1340](../decisions/adr-1340-the-live-protocol-is-always-offered-and-the-hub-says-which-one-to-take-when-none-is-chosen.md))
+is `hub` at that exchange; when either cannot be read the parameter is left out and the failure is
+logged.
+
+A doorbell `ring` (for both phone platforms) carries `liveProtocolDefault` inside its sealed
+plaintext, under `ring`. A word that cannot be read within 1 s is left out, which an app reads as
+`webrtc`; the ring leaves either way. A `cancel` carries none.
 
 ## Walkie-talkie between household devices (planning#1305)
 

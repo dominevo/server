@@ -5,15 +5,11 @@
  * process exit and wedges the freshly respawned runner's ICE agent — DTLS
  * then never connects on any camera until a full hub restart.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { StreamBrokerAddon } from '../addon.js'
 
-/** The addon with its two protected hooks callable, as the runner calls them. */
+/** The addon with its protected shutdown hook callable, as the runner calls it. */
 class HookedAddon extends StreamBrokerAddon {
-  changeConfig(): Promise<void> {
-    return this.onConfigChanged()
-  }
-
   shutDown(): Promise<void> {
     return this.onShutdown()
   }
@@ -37,21 +33,12 @@ describe('StreamBrokerAddon.onShutdown', () => {
     expect(destroyAll).toHaveBeenCalledTimes(1)
   })
 
-  it('ends the media sockets, and tells them of changed settings while it runs', async () => {
-    const mediaSocket = {
-      dispose: vi.fn().mockResolvedValue(undefined),
-      settingsChanged: vi.fn(),
-    }
-    const hooks = new HookedAddon()
-    await hooks.changeConfig()
-    Object.assign(hooks, { mediaSocket })
-    await hooks.changeConfig()
-    expect(mediaSocket.settingsChanged).toHaveBeenCalledTimes(1)
-    expect(mediaSocket.dispose).not.toHaveBeenCalled()
-    await hooks.shutDown()
+  it('ends the media sockets', async () => {
+    const addon = new HookedAddon()
+    const mediaSocket = { dispose: vi.fn().mockResolvedValue(undefined) }
+    Object.assign(addon, { mediaSocket })
+    await addon.shutDown()
     expect(mediaSocket.dispose).toHaveBeenCalledTimes(1)
-    await hooks.changeConfig()
-    expect(mediaSocket.settingsChanged).toHaveBeenCalledTimes(1)
   })
 
   it('does not throw when there is no WebRTC server (never initialized)', async () => {

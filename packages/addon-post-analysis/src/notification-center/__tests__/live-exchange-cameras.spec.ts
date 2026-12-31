@@ -12,10 +12,10 @@ import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helper
 import { type DeliveryRegistration, NcDeliveryIndex } from '../delivery-index.js'
 import { PersistedDeliverySchema } from '../delivery-index-store.js'
 import {
-  type NcExchangeDeps,
   createControlsExchangeHandler,
   createLiveExchangeHandler,
   livePathOf,
+  type NcExchangeDeps,
 } from '../live-exchange-plane.js'
 
 const T0 = 1_800_000_000_000
@@ -77,6 +77,7 @@ async function ask({
           : { status: 'ok', token: 'tok', expiresAt: T0 + 1, talk: false }
       },
       liveProtocol: async () => 'webrtc',
+      liveProtocolDefault: async () => 'webrtc',
       listControls: async (deviceId) => {
         asked.push(deviceId)
         return { status: 'ok', entries: [], version: 'v' }

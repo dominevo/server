@@ -39,7 +39,12 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
       client.open(1, 101)
       await vi.waitFor(() => expect(client.page.units(1).length).toBeGreaterThan(8))
       expect(client.page.said('welcome')).toEqual([
-        { t: 'welcome', limits: { streams: 16 }, features: ['auto', 'sound', 'sound-only'] },
+        {
+          t: 'welcome',
+          limits: { streams: 16 },
+          features: ['auto', 'sound', 'sound-only'],
+          liveProtocolDefault: 'hub',
+        },
       ])
       expect(client.page.said('opened')).toMatchObject([{ served: 'low', profiles: ['low'] }])
       expect(client.page.refusals).toEqual([])
@@ -52,31 +57,33 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
       expect(rig.watching(101)).toBe(0)
     })
 
-    it('switched off: refused, and nothing is held', async () => {
-      rig.settings = { ...rig.settings, enabled: false }
-      expect(await rig.refused()).toEqual({ status: 404, body: '{"reason":"switched-off"}' })
-      expect(rig.sources.slots).not.toHaveBeenCalled()
-      expect(rig.counts?.().size).toBe(0)
-    })
-
-    it('a plain request is told whether the plane is offered, and holds nothing', async () => {
+    it('a plain request is answered 204 with no body, and holds nothing', async () => {
       expect(await rig.asked()).toEqual({ status: 204, body: '' })
-      rig.settings = { ...rig.settings, enabled: false }
-      expect(await rig.asked()).toEqual({ status: 404, body: '{"reason":"switched-off"}' })
       expect(rig.sources.slots).not.toHaveBeenCalled()
     })
 
-    it('switching it off ends what is open', async () => {
+    it('asked with ?default=1, it says the word of the hub as it is now', async () => {
+      expect(await rig.asked('?default=1')).toEqual({
+        status: 200,
+        body: '{"liveProtocolDefault":"hub"}',
+      })
+      rig.word = 'webrtc'
+      expect(await rig.asked('?default=1')).toEqual({
+        status: 200,
+        body: '{"liveProtocolDefault":"webrtc"}',
+      })
+      expect(await rig.asked()).toEqual({ status: 204, body: '' })
+    })
+
+    it('a word that changes leaves what is open alone', async () => {
       const client = await rig.dial()
       client.open(1, 101)
       await vi.waitFor(() => expect(rig.watching(101)).toBe(1))
-      rig.served?.settingsChanged()
-      expect(rig.watching(101)).toBe(1)
-      rig.settings = { ...rig.settings, enabled: false }
-      rig.served?.settingsChanged()
-      await vi.waitFor(() => expect(client.closed?.reason).toBe('hub-stopping'))
-      expect(client.page.said('bye')).toEqual([{ t: 'bye', reason: 'hub-stopping' }])
-      expect(rig.cameras[0]?.closed).toBe(true)
+      rig.word = 'webrtc'
+      const before = client.page.units(1).length
+      await vi.waitFor(() => expect(client.page.units(1).length).toBeGreaterThan(before + 5))
+      expect(client.closed).toBeNull()
+      expect(client.page.said('welcome')).toMatchObject([{ liveProtocolDefault: 'hub' }])
     })
 
     it.each([
@@ -214,7 +221,12 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
         expect(client.page.said('refused')).toMatchObject([{ reason: 'busy' }]),
       )
       expect(client.page.said('welcome')).toEqual([
-        { t: 'welcome', limits: { streams: 1 }, features: ['auto', 'sound', 'sound-only'] },
+        {
+          t: 'welcome',
+          limits: { streams: 1 },
+          features: ['auto', 'sound', 'sound-only'],
+          liveProtocolDefault: 'hub',
+        },
       ])
     })
   })

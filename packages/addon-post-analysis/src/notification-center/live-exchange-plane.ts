@@ -33,19 +33,20 @@
  * camera as `deviceId`. Not one-shot: the phone may reopen the view in the window.
  */
 import {
-  LIVE_HLS_DEFAULT_PROFILE,
-  isDeliveryRef,
-  liveHlsSessionPath,
   type CameraControlsListForResult,
   type DataPlaneHandler,
   type IScopedLogger,
+  isDeliveryRef,
+  LIVE_HLS_DEFAULT_PROFILE,
+  type LiveProtocolDefault,
   type LiveViewMintInput,
   type LiveViewMintResult,
+  liveHlsSessionPath,
   type PersonalDeviceLiveProtocol,
 } from '@dominevo/types'
 import type { DeliveryRecord, NcDeliveryIndex } from './delivery-index.js'
-import { answerJson, callerOfRequest, segmentsOf } from './plane-http.js'
 import { buildLiveEmbedUrl } from './live-view-embed.js'
+import { answerJson, callerOfRequest, segmentsOf } from './plane-http.js'
 
 export const LIVE_EXCHANGE_PREFIX = 'live'
 
@@ -61,6 +62,8 @@ export interface NcLiveExchangePorts {
   readonly listControls: (deviceId: number, userId: string) => Promise<CameraControlsListForResult>
   /** `personal-device-app.getLiveProtocol` of the calling device. */
   readonly liveProtocol: (deviceId: number) => Promise<PersonalDeviceLiveProtocol>
+  /** `stream-broker.getLiveProtocolDefault`: what a device that chose `auto` gets. */
+  readonly liveProtocolDefault: () => Promise<LiveProtocolDefault>
 }
 
 /**
@@ -206,10 +209,11 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
         tags,
         meta: { deliveryId, userId: caller.userId, expiresAt: minted.expiresAt },
       })
-      let liveProtocol: PersonalDeviceLiveProtocol = 'webrtc'
+      let liveProtocol: LiveProtocolDefault = 'webrtc'
       if (caller.deviceId !== undefined) {
         try {
-          liveProtocol = await deps.ports.liveProtocol(caller.deviceId)
+          const chosen = await deps.ports.liveProtocol(caller.deviceId)
+          liveProtocol = chosen === 'auto' ? await deps.ports.liveProtocolDefault() : chosen
         } catch (err: unknown) {
           deps.logger.warn(
             'live view exchanged without the chosen protocol: it could not be read',

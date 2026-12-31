@@ -14,9 +14,9 @@ import type { AddressInfo } from 'node:net'
 import {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_USER_ID_HEADER,
+  type CameraControlsListForResult,
   type DataPlaneHandler,
   type IScopedLogger,
-  type CameraControlsListForResult,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DELIVERY_INDEX_TTL_MS, NcDeliveryIndex } from '../delivery-index.js'
@@ -88,6 +88,7 @@ function setup() {
       return { status: 'ok', token: 'tok', expiresAt: clock.now + 600_000, talk: false }
     },
     liveProtocol: async () => 'webrtc',
+    liveProtocolDefault: async () => 'webrtc',
     listControls: async (deviceId, userId) => {
       listed.push({ deviceId, userId })
       return listAnswer
@@ -181,6 +182,7 @@ describe('controls exchange', () => {
         return { status: 'ok', token: 'tok', expiresAt: clock.now + 600_000, talk: false }
       },
       liveProtocol: async () => 'webrtc',
+      liveProtocolDefault: async () => 'webrtc',
       listControls: async () => ({ status: 'refused', reason: 'no-access' }),
     }
     for (const handler of [

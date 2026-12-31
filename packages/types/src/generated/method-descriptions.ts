@@ -1849,6 +1849,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "streamBroker.getDeviceAudioMute": "── Per-device audio-plane policy ───────────────────────────",
   "streamBroker.getDeviceLiveContribution": "The live controls and readouts this capability contributes to a device's detail page; null when none.",
   "streamBroker.getDeviceSettingsContribution": "The settings form this capability contributes to a device's Config tab, with current values; null when none.",
+  "streamBroker.getLiveProtocolDefault": "The hub's word on the live protocol a player takes when the person chose none: webrtc when a TURN relay is configured, hub when none is. Answered from memory, no provider is asked.",
   "streamBroker.getPreBufferInfo": "Report the configured pre-buffer length and what the broker currently holds.",
   "streamBroker.getRtspEntry": "LEGACY / observability. Resolves one broker's restream entry. Prefer getStreamWithCodec for programmatic CONSUMPTION so the read is demand-counted and rides the single source dial.",
   "streamBroker.getRtspPort": "The port the broker's RTSP re-stream server listens on.",

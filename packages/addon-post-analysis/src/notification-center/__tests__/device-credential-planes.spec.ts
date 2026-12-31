@@ -13,12 +13,12 @@ import {
   type IScopedLogger,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { NcActionTokenRegistry, type NcActionGrant } from '../action-token.js'
+import { type NcActionGrant, NcActionTokenRegistry } from '../action-token.js'
 import { DELIVERY_INDEX_TTL_MS, NcDeliveryIndex } from '../delivery-index.js'
 import {
-  type NcLiveExchangePorts,
   createLiveExchangeHandler,
   livePathOf,
+  type NcLiveExchangePorts,
 } from '../live-exchange-plane.js'
 import { createRuleActionHandler } from '../rule-action-plane.js'
 
@@ -88,6 +88,7 @@ describe('live view exchange', () => {
       talk: true,
     }),
     liveProtocol: async () => 'webrtc',
+    liveProtocolDefault: async () => 'webrtc',
     listControls: async () => ({ status: 'ok', entries: [], version: 'v1v1v1v1v1v' }),
     ...over,
   })

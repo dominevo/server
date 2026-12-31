@@ -16,7 +16,7 @@ import {
 } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mediaPolicyFields } from '../build-entries.js'
-import { NcDeliveryIndex, type DeliveryRegistration } from '../delivery-index.js'
+import { type DeliveryRegistration, NcDeliveryIndex } from '../delivery-index.js'
 import {
   createControlsExchangeHandler,
   createLiveExchangeHandler,
@@ -61,6 +61,7 @@ async function exchange(
       talk: false,
     }),
     liveProtocol: async () => 'webrtc',
+    liveProtocolDefault: async () => 'webrtc',
     listControls: async () => ({ status: 'ok', entries: [], version: 'v1v1v1v1v1v' }),
   }
   const handler: DataPlaneHandler = create({

@@ -1310,6 +1310,7 @@ that rots.
 | D1337 | [An Android phone registers for doorbell calls only, proved by key attestation](adr-1337-an-android-phone-registers-for-doorbell-calls-only-proved-by-key-attestation.md) | ✅ accepted | 2026-12-30 |
 | D1338 | [On a phone's own methods, proven ownership of the phone is the owner's reach of it](adr-1338-owning-a-phone-is-its-owners-reach-of-it.md) | ✅ accepted | 2026-12-30 |
 | D1339 | [A recipe without a "Run code" step is run by one shared automation host](adr-1339-a-recipe-without-a-code-step-is-run-by-one-shared-automation-host.md) | ✅ accepted | 2026-12-31 |
+| D1340 | [The live protocol is always offered, and the hub says which one to take when none is chosen](adr-1340-the-live-protocol-is-always-offered-and-the-hub-says-which-one-to-take-when-none-is-chosen.md) | ✅ accepted | 2026-12-31 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

@@ -54,6 +54,8 @@ interface Options {
   readonly liveUrl?: string | null
   /** The call transport itself throws for these phones. */
   readonly sendThrows?: (phone: number) => boolean
+  /** The hub's word on the live protocol; absent: `hub`. */
+  readonly word?: () => Promise<'hub' | 'webrtc'>
   readonly texts?: () => Promise<DoorbellCallTexts>
   /** callRefusal waits for this before answering. */
   readonly refusalGate?: Promise<void>
@@ -120,6 +122,7 @@ async function setup(options: Options = {}) {
     logger,
     store,
     transports: { ios: transport },
+    liveProtocolDefault: options.word ?? (async () => 'hub'),
     pushLost: async (deviceId) => {
       lost.push(deviceId)
     },
@@ -216,12 +219,40 @@ describe('a doorbell press, per mode', () => {
       nam: 'Front door',
       hub: HUB_ID,
       exp: T0 + DOORBELL_CALL_RING_MS,
+      liveProtocolDefault: 'hub',
     })
     const first = world.rings.find((sent) => sent.phone === ALICE_PHONE)
     expect(first?.n).toBe('call-1')
     expect(first?.f).toBe(`fp-${ALICE_PHONE}`)
     expect(first?.expiration).toBe(Math.ceil((T0 + DOORBELL_CALL_RING_MS) / 1000) + 5)
     expect(world.notifications).toEqual([])
+  })
+
+  it('call: each ring carries the word of the hub at that moment', async () => {
+    let word: 'hub' | 'webrtc' = 'webrtc'
+    const world = await setup({
+      entries: [{ recipient: 'user:alice', mode: 'call' }],
+      word: async () => word,
+    })
+    await world.service.onPressed(DOORBELL)
+    expect(world.rings.map((sent) => sent.ring.liveProtocolDefault)).toEqual(['webrtc', 'webrtc'])
+    word = 'hub'
+    world.clock.now = T0 + DOORBELL_CALL_RING_MS * 2
+    await world.service.onPressed(DOORBELL)
+    expect(world.rings.at(-1)?.ring).toMatchObject({ op: 'ring', liveProtocolDefault: 'hub' })
+  })
+
+  it('call: a word that cannot be read leaves the ring without it, and the ring leaves', async () => {
+    const world = await setup({
+      entries: [{ recipient: 'user:alice', mode: 'call' }],
+      word: async () => {
+        throw new Error('no broker')
+      },
+    })
+    await world.service.onPressed(DOORBELL)
+    expect(ops(world, 'ring')).toHaveLength(2)
+    expect(world.rings[0]?.ring).not.toHaveProperty('liveProtocolDefault')
+    expect(warned(world)).toContain('without the live protocol word')
   })
 
   it('notification: sends the ordinary notification and NO call push, and starts no call', async () => {
@@ -764,6 +795,7 @@ describe('whether a phone can be rung, for the form', () => {
       logger: spyLogger(),
       store,
       transports: { ios: { send: async () => ({ kind: 'sent' }) } },
+      liveProtocolDefault: async () => 'hub',
       pushLost: async () => undefined,
       callTokenLost: async () => undefined,
     })

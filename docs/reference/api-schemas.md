@@ -9885,7 +9885,7 @@ Enum: `"always" \| "when-in-use" \| "denied" \| "not-determined"`
 - `extensionCredential?`: `PersonalDeviceExtensionCredentialSchema`
 - `mediaBase?`: `string \| null`
 - `callsOnly?`: `boolean`
-- `liveProtocol?`: `"hub" \| "webrtc"`
+- `liveProtocol?`: `"hub" \| "webrtc" \| "auto"`
 
 ### `PersonalDeviceReadingsSchema`
 

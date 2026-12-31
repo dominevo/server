@@ -394,6 +394,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A file that is still being made can be named by its id before it exists: whoever may read it is told when to expect it, and is told when it will not come
 - A phone's notification no longer waits for a GIF still being made when its app can do without it; every other destination still gets one message with the GIF.
 - To fill or give up the id of a file still being made, the call must name the owner that reserved it, and the same device
+- A phone can follow the hub for live video (automatic), and the doorbell ring tells the app which live protocol the hub suggests.
 
 ### Removed
 

@@ -1,4 +1,4 @@
-import type { IScopedLogger } from '@dominevo/types'
+import type { IScopedLogger, LiveProtocolDefault } from '@dominevo/types'
 import { EnvelopeKeyError } from '../push/envelope-encryptor.js'
 import { isCallsOnly } from '../push/push-record-kinds.js'
 import type {
@@ -8,10 +8,13 @@ import type {
 import type { RelayCallPayload, RelaySendOutcome } from '../push/relay-client.js'
 import {
   type BuiltRingPush,
+  buildRingPush,
   type RingRequest,
   RingRequestError,
-  buildRingPush,
 } from './call-wire.js'
+
+/** A ring does not wait longer than this for the hub's word on the live protocol. */
+export const RING_WORD_MAX_MS = 1_000
 
 /** One call push on its way out, whatever carries it. */
 export interface CallTransportRequest {
@@ -84,6 +87,8 @@ export interface CallPushSenderPorts {
   readonly logger: IScopedLogger
   readonly store: Pick<PushRegistrationStore, 'getResolved'>
   readonly transports: CallTransports
+  /** The hub's word on the live protocol, which a ring carries. */
+  liveProtocolDefault(): Promise<LiveProtocolDefault>
   /** The relay will never send to this phone again (unknown credential, revoked, gone). */
   pushLost(deviceId: number, reason: string): Promise<void>
   /**
@@ -132,9 +137,12 @@ export class CallPushSender {
     const route = this.routeOf(await this.ports.store.getResolved(deviceId))
     if (route.kind === 'refused') return this.dropped(deviceId, ring, route.reason, route.detail)
     const { row, transport } = route
+    const liveProtocolDefault =
+      ring.operation === 'ring' ? await this.wordFor(deviceId, ring) : undefined
     let built: BuiltRingPush
     try {
       built = await buildRingPush({
+        liveProtocolDefault,
         ring,
         publicKeyJwk: row.body.publicKeyJwk,
         keyFingerprint: row.body.keyFingerprint,
@@ -192,6 +200,28 @@ export class CallPushSender {
         return this.dropped(deviceId, ring, 'relay-rejected-payload', outcome.problems.join('; '))
       case 'failed':
         return this.dropped(deviceId, ring, 'relay-failed', outcome.reason)
+    }
+  }
+
+  /** The word, or nothing when it cannot be read in time: the ring leaves either way. */
+  private async wordFor(
+    deviceId: number,
+    ring: RingRequest,
+  ): Promise<LiveProtocolDefault | undefined> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('the read took too long')), RING_WORD_MAX_MS)
+    })
+    try {
+      return await Promise.race([this.ports.liveProtocolDefault(), late])
+    } catch (err: unknown) {
+      this.ports.logger.warn('doorbell ring sent without the live protocol word', {
+        tags: { deviceId },
+        meta: { callId: ring.callId, error: err instanceof Error ? err.message : String(err) },
+      })
+      return undefined
+    } finally {
+      clearTimeout(timer)
     }
   }
 

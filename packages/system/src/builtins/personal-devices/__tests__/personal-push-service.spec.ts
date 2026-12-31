@@ -1,44 +1,42 @@
 import {
-  type CapCaller,
   appTargetId,
+  type CapCaller,
+  type DeviceTokenMintResult,
+  DeviceType,
+  makeInMemoryRecords,
   type NcProduceTestMediaInput,
   type NcProduceTestMediaResult,
-  PersonalDeviceSendSelfTestPushInputSchema,
-  PersonalDeviceUpdatePushInputSchema,
-  PersonalDeviceSendTestPushInputSchema,
-  makeInMemoryRecords,
-} from '@dominevo/types'
-import { DeviceType } from '@dominevo/types'
-import { z } from 'zod'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  CAMERA_ASLEEP_READ_MS,
-  MAX_REVOKE_ATTEMPTS,
-  PersonalPushService,
-  type PersonalPushPorts,
-  type PushChange,
-  testPushResultOf,
-  NEUTRAL_BODY_REFRESH_MS,
-} from '../push/personal-push-service.js'
-import { SELF_TEST_PUSH_BURST, SELF_TEST_PUSH_REFILL_MS } from '../push/self-test-limiter.js'
-import {
-  type DeviceTokenMintResult,
   PersonalDevicePushRelaySchema,
   PersonalDeviceRegisterPushInputSchema,
+  PersonalDeviceSendSelfTestPushInputSchema,
+  PersonalDeviceSendTestPushInputSchema,
+  PersonalDeviceUpdatePushInputSchema,
 } from '@dominevo/types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 // The REAL producer of the test media, so the ask sent to it is judged by what it answers.
 import { NcDeliveryIndex } from '../../../../../addon-post-analysis/src/notification-center/delivery-index.js'
 import {
   type NcTestMediaDeps,
   produceTestMedia,
 } from '../../../../../addon-post-analysis/src/notification-center/test-media.js'
+import { CallPushSender } from '../call/call-push-sender.js'
+import { PushDeliveryStore } from '../push/delivery-store.js'
+import {
+  CAMERA_ASLEEP_READ_MS,
+  MAX_REVOKE_ATTEMPTS,
+  NEUTRAL_BODY_REFRESH_MS,
+  type PersonalPushPorts,
+  PersonalPushService,
+  type PushChange,
+  testPushResultOf,
+} from '../push/personal-push-service.js'
+import { newPushActionKey } from '../push/push-action-token.js'
 import { NEUTRAL_ALERT_BODY } from '../push/push-payload.js'
 import { personalDevicePushRecordKinds } from '../push/push-record-kinds.js'
-import { PushDeliveryStore } from '../push/delivery-store.js'
-import { newPushActionKey } from '../push/push-action-token.js'
-import { CallPushSender } from '../call/call-push-sender.js'
 import { PushRegistrationStore } from '../push/push-registration-store.js'
 import type { RelayClient, RelaySendOutcome } from '../push/relay-client.js'
+import { SELF_TEST_PUSH_BURST, SELF_TEST_PUSH_REFILL_MS } from '../push/self-test-limiter.js'
 import { buildPersonalDeviceRemovalHook } from '../removal-hook.js'
 import { openEnvelope, phoneKey, spyLogger } from './push-test-support.js'
 
@@ -356,6 +354,13 @@ describe('liveProtocol', () => {
     await update('hub')
     expect(await update('carrier-pigeon')).toEqual({ ok: true, liveProtocol: 'webrtc' })
     expect(await world.service.liveProtocolOf(DEVICE)).toBe('webrtc')
+  })
+
+  it('keeps `auto` as given: it is resolved when the live view is opened', async () => {
+    expect(await update('auto')).toEqual({ ok: true, liveProtocol: 'auto' })
+    expect((await world.store.get(DEVICE))?.liveProtocol).toBe('auto')
+    expect(await update()).toEqual({ ok: true, liveProtocol: 'auto' })
+    expect(await world.service.liveProtocolOf(DEVICE)).toBe('auto')
   })
 
   it('a store that failed claims nothing', async () => {
@@ -1238,6 +1243,7 @@ describe('a dead call token, end to end through the call sender', () => {
       logger: world.logger,
       store: world.store,
       transports: { ios: { send: async () => outcome } },
+      liveProtocolDefault: async () => 'hub',
       pushLost: (id, reason) => world.service.pushLost(id, reason),
       callTokenLost: (id) => world.service.callTokenLost(id),
     })

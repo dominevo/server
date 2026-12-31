@@ -2143,6 +2143,8 @@ export default class PipelineAnalyticsAddon
       mint: (input) => this.ctx.api.liveViewLink.mint.mutate(input),
       liveProtocol: async (deviceId) =>
         (await this.ctx.api.personalDeviceApp.getLiveProtocol.query({ deviceId })).liveProtocol,
+      liveProtocolDefault: async () =>
+        (await this.ctx.api.streamBroker.getLiveProtocolDefault.query()).liveProtocolDefault,
       listControls: (deviceId, userId) =>
         this.ctx.api.cameraControls.listFor.query({ deviceId, userId }),
     }

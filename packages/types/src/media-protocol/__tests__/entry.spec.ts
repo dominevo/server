@@ -9,6 +9,10 @@ const FOLDER = fileURLToPath(new URL('../', import.meta.url))
 const EXPORTS: readonly string[] = [
   'HUB_TO_PAGE_KINDS',
   'HubMessageSchema',
+  'LIVE_PROTOCOL_DEFAULT_QUERY',
+  'LIVE_PROTOCOL_DEFAULT_WORDS',
+  'LiveProtocolDefaultAnswerSchema',
+  'LiveProtocolDefaultSchema',
   'MEDIA_CHANNEL_OFFER_MAX_CHARS',
   'MEDIA_CHANNEL_OPEN_MAX_MS',
   'MEDIA_CLOSE_CODES',

@@ -12,8 +12,8 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 import { CallPushSender, relayCallTransports } from '../call/call-push-sender.js'
 import type { RingRequest } from '../call/call-wire.js'
-import { DoorbellCallService } from '../call/doorbell-call-service.js'
 import { buildDoorbellCallProvider } from '../call/doorbell-call-provider.js'
+import { DoorbellCallService } from '../call/doorbell-call-service.js'
 import { DOORBELL_CALL_ENGLISH } from '../call/doorbell-call-texts.js'
 import { SelfTestCallService } from '../call/self-test-call.js'
 import { PersonalPushService } from '../push/personal-push-service.js'
@@ -90,7 +90,12 @@ async function world(answer: () => RelaySendOutcome = () => ({ kind: 'sent' })) 
     now: () => T0,
     credentials: { mint, revoke: async () => 0 },
   })
-  const sent: { payload: { e: string; n: string }; expiration: number; op: unknown }[] = []
+  const sent: {
+    payload: { e: string; n: string }
+    expiration: number
+    op: unknown
+    word: unknown
+  }[] = []
   const transport = vi.fn(
     async (request: {
       readonly credential: string
@@ -102,6 +107,7 @@ async function world(answer: () => RelaySendOutcome = () => ({ kind: 'sent' })) 
         payload: request.payload,
         expiration: request.expiration,
         op: Object(opened.ring).op,
+        word: Object(opened.ring).liveProtocolDefault,
       })
       return answer()
     },
@@ -110,6 +116,7 @@ async function world(answer: () => RelaySendOutcome = () => ({ kind: 'sent' })) 
     logger,
     store,
     transports: relayCallTransports(transport),
+    liveProtocolDefault: async () => 'hub',
     pushLost: (id, reason) => push.pushLost(id, reason),
     callTokenLost: (id) => push.callTokenLost(id),
   })
@@ -451,6 +458,7 @@ describe('ringing an Android phone', () => {
     })
     await service.onPressed(DOORBELL)
     expect(w.sent.map((s) => s.op)).toEqual(['ring'])
+    expect(w.sent.map((s) => s.word)).toEqual(['hub'])
     expect(service.standingOf(PHONE, 'call-1')).toMatchObject({ kind: 'ringing', cameraId: CAMERA })
     expect(service.grantFor(PHONE, 'call-1')).toBe('grant-1')
   })

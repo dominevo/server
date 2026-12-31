@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { CamProfileSchema } from '../capabilities/schemas/streaming-shared.js'
 import { WATCH_TALK_REFUSAL_REASONS } from '../watch-live/watch-talk-protocol.js'
 import { MediaByeSchema } from './close.js'
+import { LiveProtocolDefaultSchema } from './live-protocol-default.js'
 import {
   droppable,
   MediaCodecStringSchema,
@@ -122,6 +123,8 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     limits: MediaLimitsSchema,
     /** Absent: a hub from before there were any. */
     features: droppable(KnownFeaturesSchema),
+    /** Absent: a hub from before it said one. A word this reader does not know is dropped. */
+    liveProtocolDefault: droppable(LiveProtocolDefaultSchema),
   }),
   z.object({ t: z.literal('pong'), id: MediaCounter32Schema }),
   MediaByeSchema,

@@ -25,13 +25,13 @@ import {
   DELIVERY_INDEX_MAX,
   DELIVERY_INDEX_POSTS_MAX,
   DELIVERY_INDEX_TTL_MS,
-  NcDeliveryIndex,
   type DeliveryRegistration,
+  NcDeliveryIndex,
 } from '../delivery-index.js'
-import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import { NcDeliveryIndexStore, onceUnlessFailed } from '../delivery-index-store.js'
 import { createLiveExchangeHandler, type NcLiveExchangePorts } from '../live-exchange-plane.js'
-import { ncTable, makeNcRecords } from './support/nc-test-deps.js'
+import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
+import { makeNcRecords, ncTable } from './support/nc-test-deps.js'
 
 const T0 = 1_800_000_000_000
 const clock = { now: T0 }
@@ -87,6 +87,7 @@ const ports: NcLiveExchangePorts = {
     talk: false,
   }),
   liveProtocol: async () => 'webrtc',
+  liveProtocolDefault: async () => 'webrtc',
   listControls: async () => ({ status: 'ok', entries: [], version: 'v1v1v1v1v1v' }),
 }
 

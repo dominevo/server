@@ -1,50 +1,50 @@
 import {
+  appTargetId,
   type CapCaller,
   type DeviceTokenMintResult,
   groupFaceOf,
   groupMembersOf,
-  appTargetId,
+  type IScopedLogger,
+  isDeliveryRef,
   type PersonalDeviceExtensionCredential,
+  type PersonalDeviceLiveProtocol,
   type PersonalDevicePushRelayInfo,
+  type PersonalDevicePushResult,
   type PersonalDeviceRef,
   type PersonalDeviceRegisterPushInput,
-  type PersonalDeviceLiveProtocol,
-  type PersonalDevicePushResult,
   type PersonalDeviceSendSelfTestPushInput,
   type PersonalDeviceSendTestPushInput,
   type PersonalDeviceSendTestPushResult,
   type PersonalDeviceUnregisterPushResult,
   type PersonalDeviceUpdatePushInput,
-  type IScopedLogger,
-  isDeliveryRef,
   type TargetLateMedia,
 } from '@dominevo/types'
 import { personalDeviceError } from '../personal-device-errors.js'
-import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
-import {
-  type PushFace,
-  pushFaceOf,
-  type CanonicalNotification,
-  type TypedActionAccess,
-  PayloadTooLargeError,
-  buildRelayPush,
-} from './push-payload.js'
 import { closedNotificationOf } from './closed-notification.js'
+import type { PushDeliveryStore } from './delivery-store.js'
+import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
+import { KeepInFrontHolds, type PushHold, pushRuleIdOf } from './keep-in-front-hold.js'
 import { lateMediaOf, withoutUnaskedPending } from './late-media.js'
 import type { NotifiedApp } from './notified-app.js'
-import type { PushDeliveryStore } from './delivery-store.js'
 import { signPushActionToken } from './push-action-token.js'
-import { pushExpirationOf } from './push-ttl.js'
-import { KeepInFrontHolds, pushRuleIdOf, type PushHold } from './keep-in-front-hold.js'
+import {
+  buildRelayPush,
+  type CanonicalNotification,
+  PayloadTooLargeError,
+  type PushFace,
+  pushFaceOf,
+  type TypedActionAccess,
+} from './push-payload.js'
 import { isCallsOnly, type PushRegistrationBody } from './push-record-kinds.js'
 import type { PushRegistrationStore } from './push-registration-store.js'
+import { pushExpirationOf } from './push-ttl.js'
 import type { RelayClient } from './relay-client.js'
 import { SelfTestLimiter } from './self-test-limiter.js'
 import {
-  type TestMediaProducer,
-  type TestPushMediaAsk,
   gatherTestMedia,
   reportTestMedia,
+  type TestMediaProducer,
+  type TestPushMediaAsk,
 } from './test-push-media.js'
 
 /** A typed action's capability lives at least this long, as long as a URL snooze button (1 h). */
@@ -222,8 +222,9 @@ function errorText(err: unknown): string {
  * `unregisterPush`), the revoke the removal hook runs, and the send to one phone. The relay
  * credential is read only to send or revoke, and never reaches a log line or an event.
  */
+/** A word of a newer app reads as `webrtc`, the default. */
 function liveProtocolIn(value: string | undefined): PersonalDeviceLiveProtocol {
-  return value === 'hub' ? 'hub' : 'webrtc'
+  return value === 'hub' || value === 'auto' ? value : 'webrtc'
 }
 
 /** What moving a duplicate's push registration onto the survivor did. */

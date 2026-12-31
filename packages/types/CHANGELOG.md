@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Discarded tracks: getDiscardReport and listDiscardLabelQueue replace getDiscardLabelCensus; labelDiscardedTrack also answers what happened to the retraining picture.
+### Changed
+
+- New: liveProtocolDefault in the media protocol and on the stream broker; a phone's live protocol may be automatic.
 
 ## [0.1.199] - 2026-12-31
 

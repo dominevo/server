@@ -36,7 +36,8 @@ Alternatives that were rejected:
 
 The media plane has one data channel per connection as a second carrier: ordered, reliable, labelled
 with the name of the protocol, with no media track, no STUN and no TURN. It takes its place in the
-same table as a socket and speaks to the same session, under the same switch.
+same table as a socket and speaks to the same session. Neither has a switch
+([D1340](adr-1340-the-live-protocol-is-always-offered-and-the-hub-says-which-one-to-take-when-none-is-chosen.md)).
 
 1. **The way in** is `auth.openMediaChannel`, with a ticket of `auth.mintSocketTicket` for the plane.
    It opens only to a caller who dialled the hub directly from a home or a mesh address, by the hub's

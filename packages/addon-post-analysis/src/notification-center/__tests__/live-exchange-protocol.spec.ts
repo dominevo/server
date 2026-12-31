@@ -26,6 +26,7 @@ afterEach(() => {
 async function exchange(
   liveProtocol: NcLiveExchangePorts['liveProtocol'],
   bound = true,
+  liveProtocolDefault: NcLiveExchangePorts['liveProtocolDefault'] = async () => 'webrtc',
 ): Promise<{ status: number; body: Record<string, unknown>; warned: string }> {
   const index = new NcDeliveryIndex(() => T0)
   const ref = index.register({
@@ -52,6 +53,7 @@ async function exchange(
       mint: async () => ({ status: 'ok', token: 'tok', expiresAt: T0 + 600_000, talk: false }),
       listControls: async () => ({ status: 'ok', entries: [], version: 'v1v1v1v1v1v' }),
       liveProtocol,
+      liveProtocolDefault,
     },
   })
   server = createServer((req, res) => void handler(req, res))
@@ -112,5 +114,35 @@ describe('live exchange: the protocol the calling device chose', () => {
     expect(out.status).toBe(200)
     expect(out.body['embedUrl']).not.toContain('live=')
     expect(out.warned).toContain('no such method')
+  })
+
+  it('a device that says auto follows the word of the hub at that exchange', async () => {
+    let word: 'hub' | 'webrtc' = 'hub'
+    const auto = async () => 'auto' as const
+    const first = await exchange(auto, true, async () => word)
+    expect(first.body['embedUrl']).toContain('&live=hub')
+    server?.close()
+    word = 'webrtc'
+    const second = await exchange(auto, true, async () => word)
+    expect(second.body['embedUrl']).not.toContain('live=')
+  })
+
+  it('auto with a word that cannot be read is webrtc, and it is logged', async () => {
+    const out = await exchange(
+      async () => 'auto',
+      true,
+      async () => {
+        throw new Error('no broker')
+      },
+    )
+    expect(out.status).toBe(200)
+    expect(out.body['embedUrl']).not.toContain('live=')
+    expect(out.warned).toContain('no broker')
+  })
+
+  it('a chosen protocol asks for no word', async () => {
+    const read = vi.fn(async () => 'hub' as const)
+    await exchange(async () => 'webrtc', true, read)
+    expect(read).not.toHaveBeenCalled()
   })
 })

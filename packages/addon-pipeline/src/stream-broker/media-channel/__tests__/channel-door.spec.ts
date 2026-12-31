@@ -222,16 +222,11 @@ describe('the end', () => {
     await vi.waitFor(() => expect(client.line.ended).toBe(true))
   })
 
-  it.each([
-    ['switched off', 'switched off'],
-    ['the plane stops', 'the hub stops'],
-  ])('%s: set-ups end too', async (what, detail) => {
+  it('the plane stops: set-ups end too', async () => {
     const posted = await abandoned()
-    rig.settings = { ...rig.settings, enabled: false }
-    if (what === 'switched off') rig.served?.settingsChanged()
-    else await rig.served?.dispose()
+    await rig.served?.dispose()
     await vi.waitFor(() => expect(posted.line.ended).toBe(true))
-    expect(notOpened()).toBe(detail)
+    expect(notOpened()).toBe('the hub stops')
   })
 
   it('clients that are gone without a word make room for the next one of their person', async () => {

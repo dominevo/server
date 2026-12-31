@@ -5,8 +5,9 @@
  *
  * The hub admits the upgrade (TLS only, origin, ticket or credential) and writes who it is and which
  * cameras they may watch. This plane takes a place for the connection, does the handshake and gives
- * the socket to a {@link MediaSession}, whose every `open` is judged against that stamp. Switched off
- * it refuses at the door and holds nothing.
+ * the socket to a {@link MediaSession}, whose every `open` is judged against that stamp. It is always
+ * offered. Which protocol a player takes when the person chose none is the hub's word
+ * (`liveProtocolDefault`): `GET ?default=1` answers it and `welcome` repeats it.
  */
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
@@ -15,6 +16,8 @@ import {
   callerCredentialKeyOf,
   dataPlaneCallerOf,
   type IScopedLogger,
+  LIVE_PROTOCOL_DEFAULT_QUERY,
+  type LiveProtocolDefault,
   MEDIA_SOCKET_ROUTE,
   MEDIA_SUBPROTOCOL,
   mediaConnectionStampOf,
@@ -58,6 +61,8 @@ export interface ServeMediaSocketInput {
   readonly manager: MediaSocketManagerPort
   /** Read for every connection: a changed setting holds for the next one. */
   readonly settings: () => MediaSocketSettings
+  /** The hub's word as it is now, from memory. */
+  readonly liveProtocolDefault: () => LiveProtocolDefault
   /** Absent: a stream shows live pictures only. */
   readonly recordings?: MediaRecordings
   /** Absent: a stream starts in no clip. */
@@ -69,14 +74,16 @@ export interface ServeMediaSocketInput {
 }
 
 export interface MediaSocketServed {
-  /** The settings changed: switched off, every open connection ends. */
-  settingsChanged(): void
   dispose(): Promise<void>
 }
 
 const VIEWER_PLANE = 'ws-live'
 
 type Refusal = readonly [status: string, reason: string]
+
+const asksTheWord = (req: IncomingMessage): boolean =>
+  new URL(req.url ?? '/', 'http://plane.invalid').searchParams.get(LIVE_PROTOCOL_DEFAULT_QUERY) ===
+  '1'
 
 const offersProtocol = (req: IncomingMessage): boolean =>
   (req.headers['sec-websocket-protocol'] ?? '')
@@ -103,7 +110,7 @@ function refuse(logger: IScopedLogger, socket: Duplex, [status, reason]: Refusal
 export async function serveMediaSocket(
   input: ServeMediaSocketInput,
 ): Promise<MediaSocketServed | null> {
-  const { dataPlane, manager, settings, recordings, clips, talk } = input
+  const { dataPlane, manager, settings, liveProtocolDefault, recordings, clips, talk } = input
   const logger = input.logger.child('media-socket')
   if (dataPlane === undefined) {
     logger.warn('media socket: this host has no data plane, the plane is not served')
@@ -113,6 +120,7 @@ export async function serveMediaSocket(
   const places = new ClipPlaces()
   const connections = new MediaConnections({
     settings,
+    liveProtocolDefault,
     logger,
     ...(recordings === undefined
       ? {}
@@ -159,7 +167,6 @@ export async function serveMediaSocket(
   const door = createChannelDoor({
     ...(input.channel ?? { werift: loadWerift, addresses: ownAddresses }),
     connections,
-    settings,
     callerOf,
     logger,
   })
@@ -178,7 +185,6 @@ export async function serveMediaSocket(
     socket.on('error', (err: Error) => {
       logger.debug('media socket: the connection broke', { meta: { error: err.message } })
     })
-    if (!settings().enabled) return refuse(logger, socket, ['404 Not Found', 'switched-off'])
     if (!offersProtocol(req)) return refuse(logger, socket, ['400 Bad Request', 'protocol'])
     const caller = callerOf(req)
     if (caller === null) return refuse(logger, socket, ['403 Forbidden', 'no-caller'])
@@ -201,11 +207,13 @@ export async function serveMediaSocket(
     await dataPlane.serve({
       prefix: MEDIA_SOCKET_ROUTE.prefix,
       access: 'viewer',
-      // A plain request asks whether the plane is offered: a page cannot read why a socket was refused.
-      handler: (_req, res) => {
-        const headers = { 'cache-control': 'no-store', 'content-type': 'application/json' }
-        if (settings().enabled) res.writeHead(204, { 'cache-control': 'no-store' }).end()
-        else res.writeHead(404, headers).end(JSON.stringify({ reason: 'switched-off' }))
+      // A plain request asks whether the plane is offered, and is answered 204 with no body:
+      // installed apps read a 200 there as a hub from before. With `?default=1` it asks the word.
+      handler: (req, res) => {
+        if (!asksTheWord(req)) return void res.writeHead(204, { 'cache-control': 'no-store' }).end()
+        res
+          .writeHead(200, { 'cache-control': 'no-store', 'content-type': 'application/json' })
+          .end(JSON.stringify({ liveProtocolDefault: liveProtocolDefault() }))
       },
       websocket: true,
       upgrade,
@@ -224,11 +232,6 @@ export async function serveMediaSocket(
     sessionViewerCounts(connections.watchedCameras()),
   )
   return {
-    settingsChanged: () => {
-      if (settings().enabled) return
-      door.endSetups('switched off')
-      connections.endAll('hub-stopping', 'switched off')
-    },
     // Waits for no client: the time to stop is shared by the whole process, and it ends the sockets.
     dispose: async () => {
       manager.setSessionViewerCounts(VIEWER_PLANE, null)

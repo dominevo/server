@@ -298,8 +298,9 @@ export const PersonalDeviceUpdatePushInputSchema = z.object({
   /** A rotated send credential (the relay minted a new one). */
   sendCredential: PersonalDevicePushRelaySchema.shape.sendCredential.optional(),
   /**
-   * How the phone's live view plays: `'hub'` (the hub's live protocol) or `'webrtc'`. Absent keeps
-   * what is stored; any other value reads as `'webrtc'`, which is also the default.
+   * How the phone's live view plays: `'hub'` (the hub's live protocol), `'webrtc'`, or `'auto'` (the
+   * hub's word at the time it is opened). Absent keeps what is stored; any other value reads as
+   * `'webrtc'`, which is also the default.
    */
   liveProtocol: z.string().max(16).optional(),
 })
@@ -369,7 +370,11 @@ export type PersonalDeviceReloadWidgetsResult = z.infer<
   typeof PersonalDeviceReloadWidgetsResultSchema
 >
 
-export const PERSONAL_DEVICE_LIVE_PROTOCOLS = ['hub', 'webrtc'] as const
+/**
+ * What a phone chose for its live view. `auto` follows the hub's word (`liveProtocolDefault`) each
+ * time the live view is opened.
+ */
+export const PERSONAL_DEVICE_LIVE_PROTOCOLS = ['hub', 'webrtc', 'auto'] as const
 export type PersonalDeviceLiveProtocol = (typeof PERSONAL_DEVICE_LIVE_PROTOCOLS)[number]
 
 export const PersonalDevicePushResultSchema = z.object({

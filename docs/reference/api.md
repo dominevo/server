@@ -1869,6 +1869,7 @@
 | `streamBroker.renderPreBufferClip` | mutation | admin | stream-broker |
 | `streamBroker.produceEventMedia` | mutation | admin | stream-broker |
 | `streamBroker.fetchEventMedia` | mutation | admin | stream-broker |
+| `streamBroker.getLiveProtocolDefault` | query | admin | stream-broker |
 | `streamBroker.listAllCameraStreams` | query | protected | stream-broker |
 | `streamBroker.listAllProfileSlots` | query | protected | stream-broker |
 | `streamBroker.getBrokerStats` | query | protected | stream-broker |
@@ -5295,7 +5296,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:833`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:838`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -5309,7 +5310,7 @@
 | getPushRelayInfo | `personalDeviceApp.getPushRelayInfo` | query | protected | `{}` | `PersonalDevicePushRelayInfoSchema` |
 | registerPush | `personalDeviceApp.registerPush` | mutation | protected | `PersonalDeviceRegisterPushInputSchema` | `PersonalDevicePushResultSchema` |
 | updatePush | `personalDeviceApp.updatePush` | mutation | protected | `PersonalDeviceUpdatePushInputSchema` | `PersonalDevicePushResultSchema` |
-| getLiveProtocol | `personalDeviceApp.getLiveProtocol` | query | admin | `{ deviceId: number }` | `{ liveProtocol: "hub" \| "webrtc" }` |
+| getLiveProtocol | `personalDeviceApp.getLiveProtocol` | query | admin | `{ deviceId: number }` | `{ liveProtocol: "hub" \| "webrtc" \| "auto" }` |
 | unregisterPush | `personalDeviceApp.unregisterPush` | mutation | protected | `PersonalDeviceRefSchema` | `PersonalDeviceUnregisterPushResultSchema` |
 | sendTestPush | `personalDeviceApp.sendTestPush` | mutation | admin | `PersonalDeviceSendTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | sendSelfTestPush | `personalDeviceApp.sendSelfTestPush` | mutation | protected | `PersonalDeviceSendSelfTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
@@ -6410,7 +6411,7 @@
 
 ### `stream-broker` → `streamBroker.*`
 
-- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:580`
+- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:581`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** exposesDeviceSettings
 - **Provider interface:** `IStreamBrokerProvider`
@@ -6430,6 +6431,7 @@
 | renderPreBufferClip | `streamBroker.renderPreBufferClip` | mutation | admin | `{ deviceId: number; profile?: CamProfileSchema; aroundMs: number; preRollSec?: number = 3; postRollSec?: number = 5; format?: "gif" \| "mp4" = "gif"; maxWidth?: number = 480; fps?: number = 5; speed?: number = 2 }` | `{ base64: string; mime: string; bytes: number; profile: CamProfileSchema; durationMs: number }` |
 | produceEventMedia | `streamBroker.produceEventMedia` | mutation | admin | `{ deviceId: number; profile?: CamProfileSchema; aroundMs: number; preSeconds?: number = 4; postSeconds?: number = 6; kinds?: EventMediaKindSchema[] = ["mp4"]; gifMaxWidth?: number = 640; gifFps?: number = 12; gifSpeed?: number = 4; speed?: number = 4 }` | `EventMediaProductionSchema` |
 | fetchEventMedia | `streamBroker.fetchEventMedia` | mutation | admin | `{ handle: string }` | `{ base64: string; mime: string; bytes: number } \| null` |
+| getLiveProtocolDefault | `streamBroker.getLiveProtocolDefault` | query | admin | `void` | `{ liveProtocolDefault: "hub" \| "webrtc" }` |
 | listAllCameraStreams | `streamBroker.listAllCameraStreams` | query | protected | `void` | `CameraStreamSchema[]` |
 | listAllProfileSlots | `streamBroker.listAllProfileSlots` | query | protected | `void` | `ProfileSlotSchema[]` |
 | getBrokerStats | `streamBroker.getBrokerStats` | query | protected | `{ brokerId: string }` | `BrokerStatsSchema` |

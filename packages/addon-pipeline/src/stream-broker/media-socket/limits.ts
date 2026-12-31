@@ -1,8 +1,6 @@
-/** What the media socket plane allows (planning#1368). The first four are settings of the hub. */
+/** What the media socket plane allows (planning#1368). All of them are settings of the hub. */
 
 export interface MediaSocketSettings {
-  /** `false`: the plane refuses every connection. */
-  readonly enabled: boolean
   readonly streamsPerConnection: number
   /** All the connections of one person, whatever credentials they use. */
   readonly connectionsPerPerson: number
@@ -12,7 +10,6 @@ export interface MediaSocketSettings {
 }
 
 export const MEDIA_SOCKET_DEFAULTS: MediaSocketSettings = {
-  enabled: false,
   streamsPerConnection: 16,
   connectionsPerPerson: 8,
   connectionsPerHub: 64,

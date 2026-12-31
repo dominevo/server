@@ -3,7 +3,6 @@ import { MEDIA_SOCKET_DEFAULTS, type MediaSocketSettings } from './limits.js'
 
 /** The hub settings of the media socket plane, as they are stored. */
 export interface MediaSocketConfig {
-  readonly liveWsEnabled: boolean
   readonly liveWsStreamsPerConnection: number
   readonly liveWsConnectionsPerPerson: number
   readonly liveWsConnectionsPerHub: number
@@ -11,14 +10,13 @@ export interface MediaSocketConfig {
 }
 
 export const MEDIA_SOCKET_CONFIG_DEFAULTS: MediaSocketConfig = {
-  liveWsEnabled: MEDIA_SOCKET_DEFAULTS.enabled,
   liveWsStreamsPerConnection: MEDIA_SOCKET_DEFAULTS.streamsPerConnection,
   liveWsConnectionsPerPerson: MEDIA_SOCKET_DEFAULTS.connectionsPerPerson,
   liveWsConnectionsPerHub: MEDIA_SOCKET_DEFAULTS.connectionsPerHub,
   liveWsStreamsPerCamera: MEDIA_SOCKET_DEFAULTS.streamsPerCamera,
 }
 
-const MAX: Readonly<Record<Exclude<keyof MediaSocketConfig, 'liveWsEnabled'>, number>> = {
+const MAX: Readonly<Record<keyof MediaSocketConfig, number>> = {
   liveWsStreamsPerConnection: 16,
   liveWsConnectionsPerPerson: 64,
   liveWsConnectionsPerHub: 512,
@@ -33,7 +31,6 @@ export function mediaSocketSettingsOf(config: MediaSocketConfig): MediaSocketSet
     return usable ? value : MEDIA_SOCKET_CONFIG_DEFAULTS[key]
   }
   return {
-    enabled: config.liveWsEnabled === true,
     streamsPerConnection: limit('liveWsStreamsPerConnection'),
     connectionsPerPerson: limit('liveWsConnectionsPerPerson'),
     connectionsPerHub: limit('liveWsConnectionsPerHub'),
@@ -43,16 +40,6 @@ export function mediaSocketSettingsOf(config: MediaSocketConfig): MediaSocketSet
 
 export function mediaSocketFields(): ConfigField[] {
   return [
-    {
-      type: 'boolean',
-      key: 'liveWsEnabled',
-      label: 'Live video over a secure WebSocket',
-      labelKey: 'pipeline:clusterSettings.s_live-ws.liveWsEnabled.label',
-      description:
-        'Offers live video on one encrypted connection per person, beside WebRTC: a secure WebSocket on an https address, a direct channel on an http address at home or on the mesh network. Off by default; switching it off ends the open connections.',
-      descriptionKey: 'pipeline:clusterSettings.s_live-ws.liveWsEnabled.description',
-      default: false,
-    },
     {
       type: 'number',
       key: 'liveWsStreamsPerConnection',

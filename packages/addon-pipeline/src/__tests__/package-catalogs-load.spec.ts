@@ -24,7 +24,7 @@ describe('the catalogs of this package', () => {
         ? [field.labelKey, field.descriptionKey]
         : [],
     )
-    expect(keys).toHaveLength(10)
+    expect(keys).toHaveLength(8)
     for (const key of ['pipeline:clusterSettings.s_live-ws.title', ...keys]) {
       expect(read.texts[String(key).replace(/^pipeline:/, '')], String(key)).toBeTruthy()
     }

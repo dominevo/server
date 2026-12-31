@@ -3,6 +3,7 @@ import { BROKER_CONSUMER_KINDS } from '../consumer-declaration.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { EncodeProfileSchema } from '../encode-profile.js'
 import { NodeStreamOfferSchema } from '../interfaces/addon-node-streams.js'
+import { LiveProtocolDefaultAnswerSchema } from '../media-protocol/live-protocol-default.js'
 import {
   type CapabilityDefinition,
   event,
@@ -853,6 +854,14 @@ export const streamBrokerCapability = {
         .nullable(),
       { kind: 'mutation', auth: 'admin' },
     ),
+    /**
+     * The hub's word on the live protocol a player takes when the person chose none: `webrtc` when
+     * a TURN relay is configured, `hub` when none is. Answered from memory, no provider is asked.
+     */
+    getLiveProtocolDefault: method(z.void(), LiveProtocolDefaultAnswerSchema, {
+      kind: 'query',
+      auth: 'admin',
+    }),
     /** List every camera stream published across all cameras. */
     listAllCameraStreams: method(z.void(), z.array(CameraStreamSchema).readonly()),
     /** List every camera profile slot and the stream assigned to it. */

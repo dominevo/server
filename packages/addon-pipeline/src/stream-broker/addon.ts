@@ -66,6 +66,7 @@ import {
   mediaSocketFields,
   mediaSocketSettingsOf,
 } from './media-socket/settings.js'
+import { ADDON_MIGRATIONS } from './migrations/index.js'
 import { DEFAULT_PREBUFFER_SEC, PREBUFFER_MAX_SEC, PREBUFFER_MIN_SEC } from './prebuffer.js'
 import { createClipAccess } from './recorded/clip-access.js'
 import { JOIN_BURST_MAX_SPAN_LIMIT_MS, JOIN_BURST_MIN_SPAN_MS } from './rtsp/join-burst-bound.js'
@@ -89,6 +90,9 @@ import { serveTalk } from './talk/serve-talk.js'
 import { talkLeaseConsumers } from './talk/talk-consumers.js'
 import { TalkLeases } from './talk/talk-lease.js'
 import type { TalkSessions } from './talk/talk-sessions.js'
+import { declaredTurnProviders } from './turn/declares-turn.js'
+import { wireLiveProtocolWord } from './turn/live-protocol-wiring.js'
+import { iceServersOf } from './turn/turn-servers.js'
 import { BrokerWebrtcServer } from './webrtc/broker-webrtc-server'
 import { streamBrokerWidgets } from './widget-catalog.js'
 
@@ -335,6 +339,13 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     this.declareRetiredMigrations(RETIRED_MIGRATION_IDS)
+    if (this.ctx.migrationApi === undefined) {
+      this.ctx.logger.warn(
+        'stream-broker: no migration API here, the stored settings stay as they are',
+      )
+    } else {
+      await this.runMigrations(ADDON_MIGRATIONS, (api) => api)
+    }
     // Declare this addon's log channels to the cluster. The import of
     // `./log-channels.js` is what RUNS the declarations; registering the
     // provider is what lets the hub enumerate them and push an armed window
@@ -647,8 +658,24 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
         })
       }) ?? Promise.resolve()
     )
+    // The hub's word on the live protocol (planning#1368), kept in memory for whoever asks.
+    const liveWord = wireLiveProtocolWord(
+      {
+        logger: this.ctx.logger.child('live-protocol'),
+        registered: () =>
+          this.ctx.api.addons.listCapabilityProviders.query({ capName: 'turn-provider' }),
+        declared: async () => declaredTurnProviders(await this.ctx.api.addons.list.query({})),
+        servers: () => this.ctx.api.turnProvider.getTurnServers.query(),
+      },
+      (category, handler) => this.subscribe({ category }, handler),
+    )
+    this.brokerManager.setLiveProtocolDefault(() => liveWord.current())
+
     const reconcileMs = Math.max(5, this.config.catalogReconcileIntervalSec) * 1000
-    this.catalogReconcileTimer = setInterval(() => reconcileAll('poll'), reconcileMs)
+    this.catalogReconcileTimer = setInterval(() => {
+      reconcileAll('poll')
+      void liveWord.refresh()
+    }, reconcileMs)
 
     this.subscribe({ category: EventCategory.DeviceRegistered }, (event) => {
       const deviceId = event.data.deviceId
@@ -682,7 +709,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     // Broker-integrated WebRTC server — subscribes directly to each
     // StreamBroker's onEncodedData() callback, zero ffmpeg re-encoding.
     //
-    // `getIceServers` is the single per-session entry-point into the
+    // `getIceServers` is the per-session entry-point into the
     // `turn-provider` collection cap. `getTurnServers` is an array-output
     // method on a collection cap, so calling it without an `addonId`
     // hits the auto-mount's generic aggregate — the union of ICE servers
@@ -693,19 +720,6 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
     // per-session call costs a single cap dispatch. Without TURN
     // configured the call returns `[]` and WebRTC falls back to
     // host/srflx candidates.
-    const turnApi = this.ctx.api as {
-      turnProvider?: {
-        getTurnServers: {
-          query: (input?: object) => Promise<
-            readonly {
-              urls: string | string[]
-              username?: string
-              credential?: string
-            }[]
-          >
-        }
-      }
-    }
     const intercomApi = this.ctx.api.intercom
     // One way to the clips of every provider, for both hosts that play them.
     const clips: MediaClips = {
@@ -793,30 +807,8 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       },
       talkLease: this.talkLeases,
       getIceServers: async () => {
-        if (!turnApi.turnProvider) return []
-        // `getTurnServers` is a `turn-provider` COLLECTION-cap aggregate. When
-        // NO provider is registered the transport short-circuits to `[]`
-        // instantly (empty collection — see the `resolveEmptyCollection`
-        // fast-path in parent-unowned-call.ts); TURN is optional (LAN /
-        // public-IP viewers fall back to host/srflx). With ≥1 provider the
-        // aggregate fans out across them as usual.
         try {
-          const servers = await turnApi.turnProvider.getTurnServers.query()
-          // The cap returns readonly entries; normalise to mutable shape
-          // the werift session expects + drop entries with empty url lists.
-          const out: {
-            urls: string | string[]
-            username?: string
-            credential?: string
-          }[] = []
-          for (const s of servers) {
-            if (!s.urls || (Array.isArray(s.urls) && s.urls.length === 0)) continue
-            out.push({
-              urls: Array.isArray(s.urls) ? [...s.urls] : s.urls,
-              ...(s.username ? { username: s.username } : {}),
-              ...(s.credential ? { credential: s.credential } : {}),
-            })
-          }
+          const out = iceServersOf(await this.ctx.api.turnProvider.getTurnServers.query())
           this.ctx.logger.info('broker getIceServers resolved', {
             meta: {
               count: out.length,
@@ -1012,13 +1004,13 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       manager: this.brokerManager,
     })
 
-    // The live and playback protocol over a secure web socket (planning#1368). Off by default: the
-    // plane then refuses every connection at the door.
+    // The live and playback protocol over a secure web socket (planning#1368). Always offered.
     this.mediaSocket = await serveMediaSocket({
       logger: this.ctx.logger,
       dataPlane: this.ctx.dataPlane,
       manager: this.brokerManager,
       settings: () => mediaSocketSettingsOf(this.config),
+      liveProtocolDefault: () => liveWord.current(),
       recordings,
       clips,
       talk: { sessions: () => this.watchTalk, hasIntercom },
@@ -1440,10 +1432,6 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       : null
   }
 
-  protected override async onConfigChanged(): Promise<void> {
-    this.mediaSocket?.settingsChanged()
-  }
-
   protected override scopedSettingsCapabilities(): readonly string[] {
     return ['stream-broker']
   }
@@ -1511,7 +1499,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
         },
         {
           id: 'live-ws',
-          title: 'Live over WebSocket',
+          title: 'Live connection limits',
           titleKey: 'pipeline:clusterSettings.s_live-ws.title',
           columns: 3,
           fields: mediaSocketFields(),

@@ -4,6 +4,7 @@ import {
   errMsg,
   type HubMessage,
   type IScopedLogger,
+  type LiveProtocolDefault,
   MEDIA_FEATURES,
   type MediaByeReason,
   type MediaFeature,
@@ -63,6 +64,8 @@ export interface MediaSessionDeps {
   readonly carrier: MediaCarrier
   /** In force for this connection: a setting of the hub. */
   readonly limits: MediaLimits
+  /** The hub's word on the live protocol when this session opened. Absent: none is said. */
+  readonly liveProtocolDefault?: LiveProtocolDefault
   /** Asked for every `open`, before anything is done with the camera. */
   readonly gate: StreamGate
   readonly live: LiveOpener
@@ -149,7 +152,13 @@ export class MediaSession {
     this.cancelHelloCheck = this.clock.after(HELLO_MAX_MS, () => {
       if (!this.greeted) this.close('protocol-error', 'no hello in time')
     })
-    this.say({ t: 'welcome', limits: deps.limits, features: this.features })
+    const said = deps.liveProtocolDefault
+    this.say({
+      t: 'welcome',
+      limits: deps.limits,
+      features: this.features,
+      ...(said === undefined ? {} : { liveProtocolDefault: said }),
+    })
   }
 
   /** @param total bytes of everything sent on this carrier that reached the other side. */

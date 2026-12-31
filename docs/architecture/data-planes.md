@@ -548,12 +548,20 @@ is a `LiveOpener`. The media sockets below use it. What it enforces:
 **The media sockets** (`stream-broker/media-socket/`,
 [D1292](../decisions/adr-1292-a-socket-for-many-cameras-is-admitted-once-and-every-open-is-judged.md))
 are the first plane on it: `/addon/stream-broker/live-ws`, one connection per person and hub, many
-cameras. Off by default (`liveWsEnabled`): the plane then answers 404 and holds nothing. On an
-address without TLS the same plane is reached over a data channel (below), under the same switch,
-the same limits and the same review.
+cameras. It is always offered: the hub has no switch, the choice of protocol lives in the app
+([D1340](../decisions/adr-1340-the-live-protocol-is-always-offered-and-the-hub-says-which-one-to-take-when-none-is-chosen.md)).
+On an address without TLS the same plane is reached over a data channel (below), under the same
+limits and the same review.
 
-- **Is it offered?** A signed-in `GET` on the route answers 204, or 404 `{"reason":"switched-off"}`: a page cannot
-  read why a socket was refused, so it asks this first.
+- **Is it offered?** A signed-in `GET` on the route answers 204 with no body: a page cannot read why a
+  socket was refused, so it asks this first.
+- **Which one to take.** `GET ...?default=1` answers 200 `{"liveProtocolDefault":"hub"|"webrtc"}`, and
+  `welcome` repeats it: `webrtc` when a switched-on `turn-provider` answers a `turn:` or `turns:`
+  address (STUN alone does not count), else `hub`. `stream-broker/turn/` keeps the word in memory and
+  reads it again at start, on the addon, integration and binding events, and on the catalogue
+  reconcile timer. A failed or late read, and an installed provider that is not up yet, keep the
+  last known word; `webrtc` before any. The servers are read as a WebRTC session reads them, and no
+  credential is logged. `stream-broker.getLiveProtocolDefault` answers the same word to other addons.
 - **The way in of a socket.** Only on the TLS listener; the plain one answers 426 `insecure-address` before the
   ticket is read. The hub picks the credential by origin and stamps three lists on the request:
   whose live picture, recordings and clips this person may watch. `mediaReach` on the plane asks

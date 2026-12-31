@@ -7,11 +7,20 @@ import {
 } from '../settings.js'
 
 describe('the settings of the media socket plane', () => {
-  it('are off by default, and every one has a field', () => {
+  it('are four limits, and every one has a field: there is no switch', () => {
     expect(mediaSocketSettingsOf(MEDIA_SOCKET_CONFIG_DEFAULTS)).toEqual(MEDIA_SOCKET_DEFAULTS)
-    expect(MEDIA_SOCKET_DEFAULTS.enabled).toBe(false)
     const fields = mediaSocketFields().flatMap((field) => ('key' in field ? [field.key] : []))
-    expect(fields.toSorted()).toEqual(Object.keys(MEDIA_SOCKET_CONFIG_DEFAULTS).toSorted())
+    expect(fields.toSorted()).toEqual([
+      'liveWsConnectionsPerHub',
+      'liveWsConnectionsPerPerson',
+      'liveWsStreamsPerCamera',
+      'liveWsStreamsPerConnection',
+    ])
+  })
+
+  it('a switch stored by an earlier version is ignored', () => {
+    const stored = { ...MEDIA_SOCKET_CONFIG_DEFAULTS, liveWsEnabled: false }
+    expect(mediaSocketSettingsOf(stored)).toEqual(MEDIA_SOCKET_DEFAULTS)
   })
 
   it.each([0, -1, 2.5, Number.NaN, 100_000])('a limit of %d counts as not set', (value) => {

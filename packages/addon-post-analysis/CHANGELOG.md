@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Cameras app's download is about a quarter smaller
 - Discarded tracks: a per-camera report proposes a lower confirmation bar from your labels, a queue lists the next ones to label, "It was real" adds the picture to the retraining set, and labelled ones are kept 90 days.
+- A live view opened from a notification follows the hub's suggestion when the phone's choice is automatic.
 
 ## [0.1.128] - 2026-12-30
 

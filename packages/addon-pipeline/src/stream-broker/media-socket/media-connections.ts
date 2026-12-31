@@ -3,6 +3,7 @@ import {
   type HubConnectionEnd,
   hasPlace,
   type IScopedLogger,
+  type LiveProtocolDefault,
   type MediaByeReason,
   type MediaReach,
 } from '@dominevo/types'
@@ -37,6 +38,8 @@ export interface MediaConnectionCaller {
 
 export interface MediaConnectionsDeps {
   readonly settings: () => MediaSocketSettings
+  /** The hub's word on the live protocol, which `welcome` repeats. */
+  readonly liveProtocolDefault: () => LiveProtocolDefault
   readonly logger: IScopedLogger
   /** The opener of one connection: it names who is asking. */
   readonly openerFor: (caller: MediaConnectionCaller) => LiveOpener
@@ -158,6 +161,7 @@ export class MediaConnections {
     const session = new MediaSession({
       carrier,
       limits: { streams: settings().streamsPerConnection },
+      liveProtocolDefault: this.deps.liveProtocolDefault(),
       gate: createReachGate(caller.reach, this.places, caller),
       live: openerFor(caller),
       ...(recordedFor === undefined ? {} : { recorded: recordedFor(caller) }),
