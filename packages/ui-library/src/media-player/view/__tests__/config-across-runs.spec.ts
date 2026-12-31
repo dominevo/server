@@ -68,12 +68,13 @@ async function view() {
     socket.picture(stream, timeMs + 40, {}, 8, run)
     await made.drawn()
   }
-  /** The quality whose sets the last appended init segment holds. */
-  const decodes = (): Quality | 'none' => {
-    const inits = appended.mock.calls
+  const inits = (): readonly string[] =>
+    appended.mock.calls
       .map(([data]) => asHex(data))
       .filter((data) => data.slice(8, 16) === asHex(new TextEncoder().encode('ftyp')))
-    const last = inits.at(-1)
+  /** The quality whose sets the last appended init segment holds. */
+  const decodes = (): Quality | 'none' => {
+    const last = inits().at(-1)
     if (last === undefined) return 'none'
     return (['low', 'high'] as const).find((one) => last.includes(SETS[one].sps)) ?? 'none'
   }
@@ -82,7 +83,7 @@ async function view() {
     await flush()
     return socket.said('seek').at(-1)?.cmd
   }
-  return { ...made, says, decodes, seeks, socket, stream }
+  return { ...made, says, decodes, inits, seeks, socket, stream }
 }
 
 beforeEach(() => void vi.useFakeTimers())
@@ -126,13 +127,31 @@ describe('two qualities with one codec string', () => {
     expect(made.decodes()).toBe(then)
   })
 
-  it('keeps the config of a run that an older command got: the hub sends it once', async () => {
+  it('keeps the config of a run that an older command got, whenever the hub says it', async () => {
     const made = await view()
     await made.says({ run: 2, source: 'live', config: 'high' })
     const older = await made.seeks(NOON - 60_000)
     const newer = await made.seeks(NOON - 30_000)
     await made.says({ run: 3, source: 'recorded', cmd: older, config: 'low' })
     await made.says({ run: 4, source: 'recorded', cmd: newer })
+    expect(made.decodes()).toBe('low')
+  })
+
+  it('gives the decoder a config once, also when each run of a drag says it again', async () => {
+    const made = await view()
+    await made.says({ run: 2, source: 'live', config: 'high' })
+    const first = await made.seeks(NOON - 90_000)
+    await made.says({ run: 3, source: 'recorded', cmd: first, config: 'low' })
+    const given = made.inits().length
+    let run = 3
+    for (let step = 1; step <= 5; step += 1) {
+      const older = await made.seeks(NOON - 60_000 + step * 100)
+      const newer = await made.seeks(NOON - 60_000 + step * 200)
+      // The run of the older command is not taken.
+      await made.says({ run: (run += 1), source: 'recorded', cmd: older, config: 'low' })
+      await made.says({ run: (run += 1), source: 'recorded', cmd: newer, config: 'low' })
+    }
+    expect(made.inits()).toHaveLength(given)
     expect(made.decodes()).toBe('low')
   })
 })

@@ -412,8 +412,8 @@ export class ViewStream implements TimelineStream, TalkStream {
 
   private media(header: MediaHeader, payload: Uint8Array): void {
     if (this.isOver) return
-    // A config holds for the stream, not for its run: the hub sends it once, so it is kept
-    // also from a run whose pictures are not taken.
+    // A config holds for the stream, not for its run: the hub may say it once for a stream or at
+    // the start of each run, so it is kept also from a run whose pictures are not taken.
     if (header.kind === 'video-config') return this.configured(payload)
     if (this.hasRuns && header.run !== this.run?.number) return
     if (header.kind === 'audio-config' || header.kind === 'audio-frame') {

@@ -47,6 +47,20 @@ export function videoInitSegment(config: VideoConfig): Uint8Array<ArrayBuffer> |
   })
 }
 
+const isSameBytes = (one: Uint8Array, other: Uint8Array | undefined): boolean =>
+  one.length === other?.length && one.every((byte, at) => byte === other[at])
+
+/** A decoder that was given one of them needs nothing to be given the other. */
+export function isSameVideoConfig(one: VideoConfig, other: VideoConfig): boolean {
+  return (
+    one.codecString === other.codecString &&
+    one.width === other.width &&
+    one.height === other.height &&
+    one.parameterSets.length === other.parameterSets.length &&
+    one.parameterSets.every((set, at) => isSameBytes(set, other.parameterSets[at]))
+  )
+}
+
 export const videoFragment = (
   sequence: number,
   { atMs, durationMs, keyframe, payload }: VideoSample,

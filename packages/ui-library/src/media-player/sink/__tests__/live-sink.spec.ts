@@ -229,6 +229,98 @@ describe('what a sink holds', () => {
   })
 })
 
+describe('a config that is told again', () => {
+  const copyOf = (config: VideoConfig): VideoConfig => ({
+    ...config,
+    parameterSets: config.parameterSets.map((set) => set.slice()),
+  })
+  const shape = (buffer: FakeSourceBuffer): readonly (readonly [boolean, number])[] =>
+    buffer.appends.map(({ init, pictures }) => [init, pictures])
+  const key = (timeMs: number): LivePicture => picture(timeMs, { keyframe: true })
+
+  it('is nothing new: no other init segment, and what is appended is not split', async () => {
+    const { sink, buffer } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    feed.picture(key(0))
+    for (let at = 1; at <= 3; at += 1) {
+      feed.config(copyOf(h264))
+      feed.picture(key(at * 40))
+    }
+    await flush()
+    expect(shape(buffer())).toEqual([
+      [true, 1],
+      [false, 3],
+    ])
+  })
+
+  it.each<[string, VideoConfig]>([
+    ['codec string', other],
+    ['width', { ...h264, width: 640 }],
+    ['height', { ...h264, height: 360 }],
+    ['parameter sets', { ...h264, parameterSets: [Uint8Array.of(0x67, 0x64, 0, 0x0b, 2)] }],
+  ])('with another %s is given to the decoder', async (_what, next) => {
+    const { sink, buffer } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    feed.picture(key(0))
+    // A record needs a set of each kind.
+    const sets = [next.parameterSets[0] ?? h264.parameterSets[0], h264.parameterSets[1]]
+    feed.config({ ...next, parameterSets: sets.flatMap((set) => (set ? [set] : [])) })
+    feed.picture(key(40))
+    await flush()
+    expect(buffer().appends.filter(({ init }) => init)).toHaveLength(2)
+  })
+
+  it('stays to be given while the decoder does not have it yet', async () => {
+    const { sink, buffer } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    feed.picture(key(0))
+    feed.config(other)
+    feed.config(copyOf(other))
+    feed.picture(picture(40))
+    feed.picture(key(80))
+    await flush()
+    expect(shape(buffer())).toEqual([
+      [true, 1],
+      [false, 1],
+      [true, 1],
+    ])
+  })
+
+  it('is not given again after another one that no picture used', async () => {
+    const { sink, buffer } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    feed.picture(key(0))
+    feed.config(other)
+    feed.config(copyOf(h264))
+    feed.picture(key(40))
+    await flush()
+    expect(buffer().appends.filter(({ init }) => init)).toHaveLength(1)
+  })
+
+  it('leaves each collected picture with the one it came with', async () => {
+    const { sink, buffer, burst } = await opened()
+    const low = sink.feed()
+    low.config(h264)
+    burst(low, 3)
+    await flush()
+    const before = buffer().appends.length
+    const high = sink.feed()
+    high.config({ ...h264, width: 640 })
+    high.picture(picture(0, { keyframe: true, burst: true }))
+    high.config(other)
+    high.picture(picture(40, { keyframe: true }))
+    await flush()
+    expect(shape(buffer()).slice(before)).toEqual([
+      [true, 1],
+      [true, 1],
+    ])
+  })
+})
+
 describe('a second stream', () => {
   it('that never catches up is not collected without end: it starts again at a keyframe', async () => {
     const { sink, buffer, burst } = await opened()

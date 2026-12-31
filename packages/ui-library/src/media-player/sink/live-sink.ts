@@ -5,7 +5,7 @@
  * quality or of connection never shows black.
  */
 import type { VideoConfig } from '@dominevo/types/media-protocol'
-import { videoFragment, videoInitSegment, videoMimeOf } from '../fmp4'
+import { isSameVideoConfig, videoFragment, videoInitSegment, videoMimeOf } from '../fmp4'
 import { AppendQueue, type Segment } from './append-queue'
 import { giveSource } from './element-source'
 import type { MediaSourceChoice } from './media-source'
@@ -46,6 +46,11 @@ export interface LivePicture {
   readonly isTarget?: boolean
 }
 
+/** With the config it came with: one that is collected may be followed by another. */
+interface ArrivedPicture extends LivePicture {
+  readonly config: VideoConfig | null
+}
+
 export interface PictureFeed {
   readonly id: number
   /** What its pictures belong to now. Another one from `restarts` on. */
@@ -76,10 +81,8 @@ interface FeedState {
   readonly id: number
   part: PicturePart
   codec: VideoConfig | null
-  /** The config changed since the last picture handed over. */
-  isNewConfig: boolean
   needsKeyframe: boolean
-  collected: LivePicture[]
+  collected: ArrivedPicture[]
   /** The first picture that no newer one waits behind was here. */
   isCaughtUp: boolean
   wasShown: boolean
@@ -103,6 +106,8 @@ export class LiveSink {
   /** From where on the timeline the pictures are of which codec, the one on the screen first. */
   private codecs: readonly { readonly fromMs: number; readonly codec: string }[] = []
   private lastFeed = 0
+  /** What the decoder was last given: told again it is nothing new. */
+  private given: VideoConfig | null = null
   private fragments = 0
   private takeoverAt: number | null = null
   private readonly hold = new PictureHold()
@@ -150,7 +155,6 @@ export class LiveSink {
       id: this.lastFeed,
       part: { feed: this.lastFeed },
       codec: null,
-      isNewConfig: false,
       needsKeyframe: true,
       collected: [],
       isCaughtUp: false,
@@ -166,7 +170,6 @@ export class LiveSink {
       },
       config: (config) => {
         state.codec = config
-        state.isNewConfig = true
       },
       picture: (picture) => this.take(state, picture),
       restarts: () => {
@@ -279,12 +282,12 @@ export class LiveSink {
     if ((!opensFeed || feed.recorded !== null) && !picture.burst) feed.isCaughtUp = true
     if ((feed === this.active && !feed.isReturning) || this.active === null) {
       this.active = feed
-      return this.append(feed, [picture])
+      return this.append(feed, [{ ...picture, config: feed.codec }])
     }
     // An older stream than the one shown has nothing to say any more.
     if (feed.id < this.active.id) return
     // The payload belongs to the message it came in.
-    feed.collected.push({ ...picture, payload: picture.payload.slice() })
+    feed.collected.push({ ...picture, config: feed.codec, payload: picture.payload.slice() })
     if (feed.isCaughtUp) this.takeOver(feed)
     else if (feed.collected.length > COLLECTED_MAX) {
       feed.collected = []
@@ -303,12 +306,12 @@ export class LiveSink {
     this.append(feed, pictures)
   }
 
-  private append(feed: FeedState, pictures: readonly LivePicture[]): void {
+  private append(feed: FeedState, pictures: readonly ArrivedPicture[]): void {
     const segments = pictures.flatMap((picture): Segment[] => {
-      const config = this.configBefore(feed, picture)
+      const config = this.configBefore(picture)
       if (config === 'unusable') return []
       const { startMs, durationMs } = this.placeOf(feed, picture)
-      if (config !== null) this.codecBegins(startMs, feed.codec?.codecString)
+      if (config !== null) this.codecBegins(startMs, picture.config?.codecString)
       this.fragments += 1
       const { keyframe, payload } = picture
       const sample = { atMs: startMs, durationMs, keyframe, payload }
@@ -356,15 +359,17 @@ export class LiveSink {
     this.recording.begins()
   }
 
-  private configBefore(feed: FeedState, { keyframe }: LivePicture): Segment | 'unusable' | null {
-    if (!feed.isNewConfig || !keyframe) return feed.codec === null ? 'unusable' : null
-    const data = feed.codec === null ? null : videoInitSegment(feed.codec)
-    if (feed.codec === null || data === null) {
+  /** A decoder is given another one only at a keyframe, and only one that is not what it has. */
+  private configBefore({ config, keyframe }: ArrivedPicture): Segment | 'unusable' | null {
+    if (config === null) return 'unusable'
+    if (!keyframe || (this.given !== null && isSameVideoConfig(config, this.given))) return null
+    const data = videoInitSegment(config)
+    if (data === null) {
       this.fail('no usable config')
       return 'unusable'
     }
-    feed.isNewConfig = false
-    return { mime: videoMimeOf(feed.codec.codecString), data }
+    this.given = config
+    return { mime: videoMimeOf(config.codecString), data }
   }
 
   private onScreen(mediaSeconds: number): void {
