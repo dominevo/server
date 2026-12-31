@@ -1,5 +1,6 @@
 import type { DiscardInfo, DiscardLabel } from '@dominevo/types'
 import { Badge, Button, cn, formatLocaleFixed } from '@dominevo/ui-library'
+import { useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 /**
@@ -43,17 +44,16 @@ export function DiscardBadge({ discard }: { readonly discard: DiscardInfo }) {
   )
 }
 
+interface DiscardScoreLineProps {
+  readonly discard: DiscardInfo
+  readonly compact?: boolean
+}
+
 /**
  * What the gate measured, or that it measured nothing (absent is not zero). `compact` is the
  * labelling card's short "0.38 of 0.40".
  */
-export function DiscardScoreLine({
-  discard,
-  compact = false,
-}: {
-  readonly discard: DiscardInfo
-  readonly compact?: boolean
-}) {
+export function DiscardScoreLine({ discard, compact = false }: DiscardScoreLineProps) {
   const { t } = useTranslation()
   const { bestScore, appliedMinConfidence } = discard
   if (compact && bestScore !== undefined) {
@@ -91,6 +91,28 @@ export interface DiscardLabelActionsProps {
   readonly compact?: boolean
 }
 
+/** A busy button stays focusable: `disabled` would drop the keyboard focus on the page. */
+const BUSY = 'aria-disabled:opacity-50 aria-disabled:cursor-default'
+
+/**
+ * "Clear label" leaves with the label it cleared: the focus it held moves to that label's
+ * button. A focus the person has since put elsewhere is left where it is.
+ */
+function useClearedFocus(label: DiscardLabel | undefined) {
+  const wasReal = useRef<HTMLButtonElement>(null)
+  const correct = useRef<HTMLButtonElement>(null)
+  const cleared = useRef<DiscardLabel | null>(null)
+  useLayoutEffect(() => {
+    const from = cleared.current
+    if (label !== undefined || from === null) return
+    cleared.current = null
+    if (document.activeElement !== null && document.activeElement !== document.body) return
+    const target = from === 'was-real' ? wasReal : correct
+    target.current?.focus()
+  }, [label])
+  return { wasReal, correct, cleared }
+}
+
 // save-discard: a label is a one-shot verdict on one record, not a settings edit
 export function DiscardLabelActions({
   discard,
@@ -100,30 +122,43 @@ export function DiscardLabelActions({
   compact = false,
 }: DiscardLabelActionsProps) {
   const { t } = useTranslation()
+  const focus = useClearedFocus(discard.label)
   if (!canLabel) return null
+  const send = (label: DiscardLabel) => {
+    if (busy) return
+    focus.cleared.current = null
+    onLabel(label)
+  }
+  const clear = () => {
+    if (busy) return
+    focus.cleared.current = discard.label ?? null
+    onLabel(null)
+  }
   if (compact) {
     const chosen = (label: DiscardLabel, tint: string) =>
-      cn('flex-1 whitespace-nowrap px-1.5', discard.label === label && tint)
+      cn('flex-1 whitespace-nowrap px-1.5', BUSY, discard.label === label && tint)
     return (
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <Button
             size="sm"
             variant="outline"
+            ref={focus.wasReal}
             aria-pressed={discard.label === 'was-real'}
             className={chosen('was-real', 'border-success bg-success/15 text-success')}
-            disabled={busy}
-            onClick={() => onLabel('was-real')}
+            aria-disabled={busy}
+            onClick={() => send('was-real')}
           >
             {t('device.tracksTab.discarded.wasReal', 'It was real')}
           </Button>
           <Button
             size="sm"
             variant="outline"
+            ref={focus.correct}
             aria-pressed={discard.label === 'correct-discard'}
             className={chosen('correct-discard', 'border-danger bg-danger/15 text-danger')}
-            disabled={busy}
-            onClick={() => onLabel('correct-discard')}
+            aria-disabled={busy}
+            onClick={() => send('correct-discard')}
           >
             {t('device.tracksTab.discarded.correctDiscard', 'Correct discard')}
           </Button>
@@ -131,7 +166,7 @@ export function DiscardLabelActions({
         {/* The row is always there, so a label never moves the cards below. */}
         <div className="flex min-h-6 justify-end">
           {discard.label !== undefined && (
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => onLabel(null)}>
+            <Button size="xs" variant="ghost" aria-disabled={busy} className={BUSY} onClick={clear}>
               {t('device.tracksTab.discarded.clearLabel', 'Clear label')}
             </Button>
           )}
@@ -147,17 +182,21 @@ export function DiscardLabelActions({
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="xs"
+          ref={focus.wasReal}
           variant={discard.label === 'was-real' ? 'primary' : 'outline'}
-          disabled={busy}
-          onClick={() => onLabel('was-real')}
+          className={BUSY}
+          aria-disabled={busy}
+          onClick={() => send('was-real')}
         >
           {t('device.tracksTab.discarded.wasReal', 'It was real')}
         </Button>
         <Button
           size="xs"
+          ref={focus.correct}
           variant={discard.label === 'correct-discard' ? 'primary' : 'outline'}
-          disabled={busy}
-          onClick={() => onLabel('correct-discard')}
+          className={BUSY}
+          aria-disabled={busy}
+          onClick={() => send('correct-discard')}
         >
           {t('device.tracksTab.discarded.correctDiscard', 'Correct discard')}
         </Button>
@@ -168,7 +207,7 @@ export function DiscardLabelActions({
                 ? t('device.tracksTab.discarded.labelledWasReal', 'Labelled: it was real')
                 : t('device.tracksTab.discarded.labelledCorrect', 'Labelled: correct discard')}
             </span>
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => onLabel(null)}>
+            <Button size="xs" variant="ghost" aria-disabled={busy} className={BUSY} onClick={clear}>
               {t('device.tracksTab.discarded.clearLabel', 'Clear label')}
             </Button>
           </>

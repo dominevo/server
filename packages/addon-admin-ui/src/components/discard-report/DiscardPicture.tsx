@@ -11,16 +11,14 @@ interface Size {
   readonly height: number
 }
 
-/** The stored crop with the subject's box drawn on it. */
-function BoxedImage({
-  src,
-  box,
-  alt,
-}: {
+interface BoxedImageProps {
   readonly src: string
   readonly box: DiscardedTrack['discard']['pictureBox']
   readonly alt: string
-}) {
+}
+
+/** The stored crop with the subject's box drawn on it. */
+function BoxedImage({ src, box, alt }: BoxedImageProps) {
   const [size, setSize] = useState<Size | null>(null)
   return (
     <>
@@ -58,13 +56,12 @@ function BoxedImage({
   )
 }
 
-export function DiscardPicture({
-  track,
-  alt,
-}: {
+interface DiscardPictureProps {
   readonly track: DiscardedTrack
   readonly alt: string
-}) {
+}
+
+export function DiscardPicture({ track, alt }: DiscardPictureProps) {
   const { t } = useTranslation()
   const system = useSystem()
   const { deviceId, trackId } = track

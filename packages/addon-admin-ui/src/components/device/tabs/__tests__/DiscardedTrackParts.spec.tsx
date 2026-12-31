@@ -71,8 +71,49 @@ describe('DiscardLabelActions', () => {
     expect(onLabel).toHaveBeenLastCalledWith(null)
   })
 
-  it('disables the buttons while a label is being saved', () => {
-    render(<DiscardLabelActions discard={BASE} canLabel busy onLabel={() => {}} />)
-    expect(screen.getByRole('button', { name: 'It was real' })).toBeDisabled()
+  it.each([
+    false,
+    true,
+  ])('ignores presses while saving and keeps the focus (compact: %s)', (compact) => {
+    const onLabel = vi.fn()
+    const actions = (busy: boolean) => (
+      <DiscardLabelActions
+        discard={{ ...BASE, label: 'was-real', labelledAt: 5 }}
+        canLabel
+        compact={compact}
+        busy={busy}
+        onLabel={onLabel}
+      />
+    )
+    const { rerender } = render(actions(false))
+    const pressed = screen.getByRole('button', { name: 'It was real' })
+    pressed.focus()
+    rerender(actions(true))
+    expect(pressed).toHaveAttribute('aria-disabled', 'true')
+    expect(pressed).toBeEnabled()
+    expect(pressed).toHaveFocus()
+    for (const button of screen.getAllByRole('button')) fireEvent.click(button)
+    expect(onLabel).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    false,
+    true,
+  ])('moves the focus to the cleared label button once "Clear label" leaves (compact: %s)', (compact) => {
+    const actions = (discard: DiscardInfo) => (
+      <DiscardLabelActions
+        discard={discard}
+        canLabel
+        compact={compact}
+        busy={false}
+        onLabel={() => {}}
+      />
+    )
+    const { rerender } = render(actions({ ...BASE, label: 'correct-discard', labelledAt: 5 }))
+    const clear = screen.getByRole('button', { name: 'Clear label' })
+    clear.focus()
+    fireEvent.click(clear)
+    rerender(actions(BASE))
+    expect(screen.getByRole('button', { name: 'Correct discard' })).toHaveFocus()
   })
 })

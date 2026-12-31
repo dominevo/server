@@ -4,7 +4,7 @@
  *
  * Disarm: read a failed report as `[]` and "could not be read" fails; write the bar from anything
  * but the Apply press and the write cases fail; refetch the queue after a label and "stays where it
- * is" fails; draw the buttons whatever `canLabel` says and the permission case fails.
+ * is" fails; clear the cards before the next batch arrived and "keeps them when the read fails" fails.
  */
 import type { DiscardBarProposal, DiscardedTrack, DiscardReportRow } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -21,6 +21,7 @@ const hub = vi.hoisted(() => ({
   media: vi.fn(),
   label: vi.fn(),
   write: vi.fn(),
+  form: vi.fn(),
 }))
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
@@ -33,7 +34,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
         listDiscardedTrackMedia: { query: hub.media },
         labelDiscardedTrack: { mutate: hub.label },
       },
-      deviceManager: { updateDeviceField: { mutate: hub.write } },
+      deviceManager: {
+        updateDeviceField: { mutate: hub.write },
+        getDeviceSettingsAggregate: { query: hub.form },
+      },
     },
   }),
 }))
@@ -104,17 +108,50 @@ function Address() {
   return <output data-testid="address">{useLocation().search}</output>
 }
 
-function renderView(search = '?view=discarded', canLabel = true) {
+function renderView(search = '?view=discarded') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
+  const view = (refreshToken: number) => (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/detection${search}`]}>
-        <DiscardReportView canLabel={canLabel} refreshToken={0} />
+        <DiscardReportView refreshToken={refreshToken} />
         <Address />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const { rerender } = render(view(0))
+  let presses = 0
+  return { pressRefresh: () => rerender(view(++presses)) }
 }
+
+/** The device's settings form, as far as it says who owns the bar. */
+const OWNED_FORM = {
+  sections: [
+    {
+      id: 'gate',
+      title: 'Gate',
+      fields: [
+        {
+          type: 'number',
+          key: 'confirmationGateMinConfidence',
+          label: 'Bar',
+          writerCapName: 'owner-cap',
+          writerAddonId: 'owner-addon',
+        },
+      ],
+    },
+  ],
+}
+
+async function cardAt(index: number) {
+  const card = (await screen.findAllByTestId('discard-card'))[index]
+  if (card === undefined) throw new Error('no card')
+  return card
+}
+
+const pressWasReal = async (index: number) =>
+  fireEvent.click(within(await cardAt(index)).getByRole('button', { name: 'It was real' }))
+
+const loadNext = () => screen.queryByRole('button', { name: 'Load the next 20' })
 
 const address = () => screen.getByTestId('address').textContent
 
@@ -133,6 +170,7 @@ beforeEach(() => {
       }
     })
   hub.write.mockReset().mockResolvedValue({ success: true })
+  hub.form.mockReset().mockResolvedValue(OWNED_FORM)
 })
 
 describe('the report', () => {
@@ -196,12 +234,6 @@ describe('the report', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Label the next 20' }))
     expect(address()).toBe('?view=discarded&label=all')
     await waitFor(() => expect(hub.queue).toHaveBeenCalledWith({ limit: 20 }))
-  })
-
-  it('shows the report but no action to a person who cannot label', async () => {
-    renderView('?view=discarded', false)
-    expect(await screen.findByText('North camera')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Label the next 20' })).not.toBeInTheDocument()
   })
 })
 
@@ -271,10 +303,71 @@ describe('the queue', () => {
     expect(screen.queryByText('Nothing left to label')).not.toBeInTheDocument()
   })
 
-  it('draws no label buttons without the permission', async () => {
-    renderView('?view=discarded&label=101', false)
+  it('reads the next batch once every card is dealt with', async () => {
+    renderView('?view=discarded&label=101')
+    await pressWasReal(0)
+    await screen.findByText('1 to look at')
+    expect(loadNext()).not.toBeInTheDocument()
+    await pressWasReal(1)
+    await screen.findByText('0 to look at')
+    hub.queue.mockResolvedValue([discarded('t3')])
+    fireEvent.click(screen.getByRole('button', { name: 'Load the next 20' }))
+    expect(await screen.findByText('1 to look at')).toBeInTheDocument()
+    expect(screen.getAllByTestId('discard-card')).toHaveLength(1)
+  })
+
+  it('keeps the labelled cards when the next batch could not be read', async () => {
+    renderView('?view=discarded&label=101')
+    await pressWasReal(0)
+    await screen.findByText('1 to look at')
+    await pressWasReal(1)
+    await screen.findByText('0 to look at')
+    hub.queue.mockRejectedValue(new Error('down'))
+    fireEvent.click(screen.getByRole('button', { name: 'Load the next 20' }))
+    expect(await screen.findByText('The queue could not be read')).toBeInTheDocument()
+    expect(screen.getByText('0 to look at')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Clear label' })).toHaveLength(2)
+    expect(loadNext()).toBeInTheDocument()
+  })
+
+  it('counts a record the hub no longer answers for as dealt with', async () => {
+    hub.label.mockResolvedValue(null)
+    hub.queue.mockResolvedValue([discarded('t1')])
+    renderView('?view=discarded&label=101')
+    await pressWasReal(0)
+    expect(await screen.findByText('0 to look at')).toBeInTheDocument()
+    expect(screen.getByText(/the record is no longer there, or/)).toBeInTheDocument()
+    expect(loadNext()).toBeInTheDocument()
+  })
+
+  it('reads a failed queue again on Refresh', async () => {
+    hub.queue.mockRejectedValueOnce(new Error('down'))
+    const page = renderView('?view=discarded&label=101')
+    await screen.findByText('The queue could not be read')
+    page.pressRefresh()
     expect(await screen.findAllByTestId('discard-card')).toHaveLength(2)
-    expect(screen.queryByRole('button', { name: 'It was real' })).not.toBeInTheDocument()
+    expect(screen.queryByText('The queue could not be read')).not.toBeInTheDocument()
+  })
+
+  it('keeps a card just labelled where it was when Refresh reads again', async () => {
+    const page = renderView('?view=discarded&label=101')
+    await pressWasReal(1)
+    await screen.findByText('1 to look at')
+    const labelled = await cardAt(1)
+    hub.queue.mockResolvedValue([discarded('t1'), discarded('t3')])
+    page.pressRefresh()
+    expect(await screen.findByText('2 to look at')).toBeInTheDocument()
+    expect(screen.getAllByTestId('discard-card')).toHaveLength(3)
+    expect(await cardAt(1)).toBe(labelled)
+    expect(within(labelled).getByRole('button', { name: 'Clear label' })).toBeInTheDocument()
+  })
+
+  it('tells a failed picture read apart from a picture that is gone', async () => {
+    hub.media.mockRejectedValue(new Error('down'))
+    hub.queue.mockResolvedValue([discarded('t1')])
+    renderView('?view=discarded&label=101')
+    expect(await screen.findByText('The picture could not be read')).toBeInTheDocument()
+    expect(screen.queryByText('The picture is gone')).not.toBeInTheDocument()
   })
 })
 
@@ -288,8 +381,8 @@ describe('the proposal', () => {
     expect(await screen.findByText('Bar applied: 0.35')).toBeInTheDocument()
     expect(hub.write).toHaveBeenCalledWith({
       deviceId: 101,
-      writerCapName: 'pipeline-analytics',
-      writerAddonId: 'pipeline-analytics',
+      writerCapName: 'owner-cap',
+      writerAddonId: 'owner-addon',
       key: 'confirmationGateMinConfidence',
       value: 0.35,
     })
@@ -312,9 +405,18 @@ describe('the proposal', () => {
     expect(hub.write).not.toHaveBeenCalled()
   })
 
-  it('offers no Apply without the permission', async () => {
-    renderView('?view=discarded&camera=101', false)
-    expect(await screen.findByText('Lower the bar from 0.40 to 0.35')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Apply|Leave/ })).not.toBeInTheDocument()
+  it('writes the bar to whoever the device form says owns it', async () => {
+    renderView('?view=discarded&camera=101')
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply 0.35' }))
+    await screen.findByText('Bar applied: 0.35')
+    expect(hub.form).toHaveBeenCalledWith({ deviceId: 101 })
+  })
+
+  it('writes nothing when the form names no owner', async () => {
+    hub.form.mockResolvedValue({ sections: [] })
+    renderView('?view=discarded&camera=101')
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply 0.35' }))
+    expect(await screen.findByText('The bar was not changed')).toBeInTheDocument()
+    expect(hub.write).not.toHaveBeenCalled()
   })
 })

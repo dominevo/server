@@ -4559,7 +4559,7 @@
       "yesterday": "ieri {{time}}",
       "pictureGone": "La foto non c'è più",
       "pictureFailed": "La foto non si legge",
-      "trackGone": "La traccia non c'è più",
+      "trackGone": "Etichetta non salvata: il record non c'è più, oppure i record scartati non si possono aprire in questo momento",
       "retrainUnavailable": "Etichetta salvata, ma la foto non è entrata tra quelle per riaddestrare",
       "retrainKeptByHand": "È stata lavorata a mano, quindi la foto resta tra quelle per riaddestrare",
       "proposalTitle": "Soglia proposta",

@@ -1,5 +1,12 @@
 import type { DiscardReportRow } from '@dominevo/types'
-import { Button, ErrorBox, SECTION_BODY, SectionCard, useSystem } from '@dominevo/ui-library'
+import {
+  Button,
+  ErrorBox,
+  findWriter,
+  SECTION_BODY,
+  SectionCard,
+  useSystem,
+} from '@dominevo/ui-library'
 import { useMutation } from '@tanstack/react-query'
 import { Trans, useTranslation } from 'react-i18next'
 import type { Device } from '../../hooks/useDevice'
@@ -8,12 +15,11 @@ import { DiscardDistributionChart } from './DiscardDistributionChart'
 import { formatBar } from './format'
 import { proposalWords } from './proposal-words'
 
-const WRITER = 'pipeline-analytics'
+const BAR_KEY = 'confirmationGateMinConfidence'
 
 interface DiscardProposalProps {
   readonly row: DiscardReportRow
   readonly devices: readonly Device[]
-  readonly canLabel: boolean
   readonly rereading: boolean
   readonly onApplied: () => void
   readonly onLeave: () => void
@@ -26,11 +32,17 @@ function useApplyBar(deviceId: number, onApplied: () => void) {
   return useMutation({
     // save-discard: one-shot apply of the proposed bar, behind its own button
     mutationFn: async (value: number) => {
+      // Who owns the field is what the device's own settings form says.
+      const form = await system.trpcClient.deviceManager.getDeviceSettingsAggregate.query({
+        deviceId,
+      })
+      const writer = findWriter(form, BAR_KEY)
+      if (writer === null) throw new Error(`no provider owns ${BAR_KEY}`)
       await system.trpcClient.deviceManager.updateDeviceField.mutate({
         deviceId,
-        writerCapName: WRITER,
-        writerAddonId: WRITER,
-        key: 'confirmationGateMinConfidence',
+        writerCapName: writer.capName,
+        writerAddonId: writer.addonId,
+        key: BAR_KEY,
         value,
       })
       return value
@@ -42,7 +54,6 @@ function useApplyBar(deviceId: number, onApplied: () => void) {
 export function DiscardProposal({
   row,
   devices,
-  canLabel,
   rereading,
   onApplied,
   onLeave,
@@ -111,7 +122,7 @@ export function DiscardProposal({
                   <h3 className={`text-sm ${words.headlineClass}`}>{words.headline}</h3>
                 )}
                 <p className="text-sm text-foreground-muted">{words.detail}</p>
-                {proposal.kind === 'needs-labels' && canLabel && (
+                {proposal.kind === 'needs-labels' && (
                   <Button size="sm" variant="outline" onClick={onLabel}>
                     {t('pipeline.discarded.label')}
                   </Button>
@@ -124,7 +135,7 @@ export function DiscardProposal({
               </p>
             )}
             {apply.isError && <ErrorBox message={t('pipeline.discarded.applyFailed')} />}
-            {offered && canLabel && (
+            {offered && (
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button
                   size="sm"

@@ -16,7 +16,6 @@ import { proposalWords } from './proposal-words'
 interface DiscardReportTableProps {
   readonly rows: readonly DiscardReportRow[]
   readonly devices: readonly Device[]
-  readonly canLabel: boolean
   readonly onOpen: (deviceId: number) => void
   /** `null` = every camera. */
   readonly onLabel: (deviceId: number | null) => void
@@ -33,23 +32,20 @@ function ProposalLine({ row }: { readonly row: DiscardReportRow }) {
   )
 }
 
-function RowAction({
-  row,
-  canLabel,
-  onOpen,
-  onLabel,
-}: Pick<DiscardReportTableProps, 'canLabel' | 'onOpen' | 'onLabel'> & {
+interface RowActionProps extends Pick<DiscardReportTableProps, 'onOpen' | 'onLabel'> {
   readonly row: DiscardReportRow
-}) {
+}
+
+function RowAction({ row, onOpen, onLabel }: RowActionProps) {
   const { t } = useTranslation()
-  if (row.proposal.kind === 'needs-labels' && canLabel) {
+  if (row.proposal.kind === 'needs-labels') {
     return (
       <Button size="sm" variant="outline" onClick={() => onLabel(row.deviceId)}>
         {t('pipeline.discarded.label')}
       </Button>
     )
   }
-  const applicable = row.proposal.kind === 'lower' && canLabel
+  const applicable = row.proposal.kind === 'lower'
   return (
     <Button
       size="sm"
@@ -61,13 +57,7 @@ function RowAction({
   )
 }
 
-export function DiscardReportTable({
-  rows,
-  devices,
-  canLabel,
-  onOpen,
-  onLabel,
-}: DiscardReportTableProps) {
+export function DiscardReportTable({ rows, devices, onOpen, onLabel }: DiscardReportTableProps) {
   const { t } = useTranslation()
   const phone = useIsPhone()
   const count = (
@@ -134,9 +124,7 @@ export function DiscardReportTable({
       header: '',
       align: 'right',
       mobile: 'keep',
-      render: (row) => (
-        <RowAction row={row} canLabel={canLabel} onOpen={onOpen} onLabel={onLabel} />
-      ),
+      render: (row) => <RowAction row={row} onOpen={onOpen} onLabel={onLabel} />,
     },
   ]
 
@@ -145,11 +133,9 @@ export function DiscardReportTable({
       headingId="discard-report"
       title={t('pipeline.discarded.title')}
       actions={
-        canLabel && (
-          <Button size="sm" onClick={() => onLabel(null)}>
-            {t('pipeline.discarded.labelNext')}
-          </Button>
-        )
+        <Button size="sm" onClick={() => onLabel(null)}>
+          {t('pipeline.discarded.labelNext')}
+        </Button>
       }
     >
       <div className={SECTION_BODY}>

@@ -42,16 +42,14 @@ function Marker({ x, y, text, lineClass, textClass }: MarkerProps) {
   )
 }
 
-/** Labelled discards per 0.05 of score, with the bar in force and the proposed one. */
-export function DiscardDistributionChart({
-  bins,
-  bar,
-  proposed,
-}: {
+interface DiscardDistributionChartProps {
   readonly bins: readonly DiscardScoreBin[]
   readonly bar: number | null
   readonly proposed: number | null
-}) {
+}
+
+/** Labelled discards per 0.05 of score, with the bar in force and the proposed one. */
+export function DiscardDistributionChart({ bins, bar, proposed }: DiscardDistributionChartProps) {
   const { t } = useTranslation()
   if (bins.length === 0) {
     return (

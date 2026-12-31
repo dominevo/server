@@ -22,10 +22,11 @@ export interface SavedLabel {
 interface DiscardQueueCardProps {
   readonly track: DiscardedTrack
   readonly saved: SavedLabel | undefined
-  readonly canLabel: boolean
   /** Shown when the queue spans every camera. */
   readonly devices: readonly Device[] | null
   readonly onSaved: (saved: SavedLabel) => void
+  /** The hub had no record to label. */
+  readonly onGone: () => void
 }
 
 /** Only the outcomes the operator would not expect are worth a line. */
@@ -37,9 +38,9 @@ const PICTURE_NOTE: Partial<Record<DiscardRetrainPicture, string>> = {
 export function DiscardQueueCard({
   track,
   saved,
-  canLabel,
   devices,
   onSaved,
+  onGone,
 }: DiscardQueueCardProps) {
   const { t, i18n } = useTranslation()
   const system = useSystem()
@@ -57,6 +58,8 @@ export function DiscardQueueCard({
     onSuccess: (result) => {
       if (result) {
         onSaved({ label: result.discard.label, retrainPicture: result.retrainPicture })
+      } else {
+        onGone()
       }
     },
   })
@@ -87,7 +90,7 @@ export function DiscardQueueCard({
         <DiscardLabelActions
           compact
           discard={discard}
-          canLabel={canLabel}
+          canLabel
           busy={write.isPending}
           onLabel={(label) => write.mutate(label)}
         />

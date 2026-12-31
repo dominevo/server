@@ -39,9 +39,18 @@ export const CLUSTER_NODE_ID = '__cluster__'
 /** Top-level view mode for the Pipeline page. */
 type PipelineViewMode = 'nodes' | 'cameras' | 'discarded'
 
-/** Parse the `?view=` param; default to `'nodes'`. */
-function parseViewMode(raw: string | null): PipelineViewMode {
-  return raw === 'cameras' || raw === 'discarded' ? raw : 'nodes'
+/** Parse the `?view=` param; default to `'nodes'`. `discarded` is the administrator's. */
+function parseViewMode(raw: string | null, isAdmin: boolean): PipelineViewMode {
+  if (raw === 'cameras' || (raw === 'discarded' && isAdmin)) return raw
+  return 'nodes'
+}
+
+interface ViewModeToggleProps {
+  readonly viewMode: PipelineViewMode
+  readonly onNodes: () => void
+  readonly onCameras: () => void
+  /** `null` = this person has no such view, and no tab for it. */
+  readonly onDiscarded: (() => void) | null
 }
 
 function ViewModeToggle({
@@ -49,12 +58,7 @@ function ViewModeToggle({
   onNodes,
   onCameras,
   onDiscarded,
-}: {
-  readonly viewMode: PipelineViewMode
-  readonly onNodes: () => void
-  readonly onCameras: () => void
-  readonly onDiscarded: () => void
-}): ReactNode {
+}: ViewModeToggleProps): ReactNode {
   const { t } = useTranslation()
   return (
     <div
@@ -90,20 +94,22 @@ function ViewModeToggle({
       >
         {t('pipeline.cameras', 'Cameras')}
       </button>
-      <button // ui-check-ok: segmented view toggle; Button chrome fights the selected pill
-        type="button"
-        role="tab"
-        aria-selected={viewMode === 'discarded'}
-        onClick={onDiscarded}
-        className={[
-          'rounded-md px-3 py-1 text-caption font-medium transition-colors',
-          viewMode === 'discarded'
-            ? 'bg-background text-foreground shadow-sm'
-            : 'text-foreground-subtle hover:text-foreground',
-        ].join(' ')}
-      >
-        {t('pipeline.discarded.tab', 'Unconfirmed')}
-      </button>
+      {onDiscarded !== null && (
+        <button // ui-check-ok: segmented view toggle; Button chrome fights the selected pill
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'discarded'}
+          onClick={onDiscarded}
+          className={[
+            'rounded-md px-3 py-1 text-caption font-medium transition-colors',
+            viewMode === 'discarded'
+              ? 'bg-background text-foreground shadow-sm'
+              : 'text-foreground-subtle hover:text-foreground',
+          ].join(' ')}
+        >
+          {t('pipeline.discarded.tab', 'Unconfirmed')}
+        </button>
+      )}
     </div>
   )
 }
@@ -112,7 +118,8 @@ export function PipelinePage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const { user } = useAuth()
-  const viewMode = parseViewMode(params.get('view'))
+  const isAdmin = user?.isAdmin === true
+  const viewMode = parseViewMode(params.get('view'), isAdmin)
   const selected = params.get('node') ?? CLUSTER_NODE_ID
 
   // Force a refetch cascade across the child queries by bumping a counter
@@ -186,7 +193,7 @@ export function PipelinePage() {
           viewMode={viewMode}
           onNodes={handleSwitchToNodes}
           onCameras={handleSwitchToCameras}
-          onDiscarded={handleSwitchToDiscarded}
+          onDiscarded={isAdmin ? handleSwitchToDiscarded : null}
         />
       }
       className="flex h-full min-h-0 flex-col overflow-hidden"
@@ -249,7 +256,7 @@ export function PipelinePage() {
             {viewMode === 'cameras' ? (
               <CamerasOverview refreshToken={refreshToken} />
             ) : (
-              <DiscardReportView canLabel={user?.isAdmin === true} refreshToken={refreshToken} />
+              <DiscardReportView refreshToken={refreshToken} />
             )}
           </section>
         )}

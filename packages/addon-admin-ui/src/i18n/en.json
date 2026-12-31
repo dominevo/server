@@ -4480,7 +4480,7 @@
       "yesterday": "yesterday {{time}}",
       "pictureGone": "The picture is gone",
       "pictureFailed": "The picture could not be read",
-      "trackGone": "This track is no longer there",
+      "trackGone": "The label was not saved: the record is no longer there, or the discarded records cannot be opened right now",
       "retrainUnavailable": "Label saved, but the picture did not reach the retraining pictures",
       "retrainKeptByHand": "It was worked on by hand, so the picture stays among the retraining ones",
       "proposalTitle": "Proposed bar",

@@ -19,13 +19,13 @@ function parseId(raw: string | null): number | null {
   return Number.isInteger(id) && id > 0 ? id : null
 }
 
-export function DiscardReportView({
-  canLabel,
-  refreshToken,
-}: {
-  readonly canLabel: boolean
+interface DiscardReportViewProps {
+  /** The page's Refresh counter: each press reads again what is on screen. */
   readonly refreshToken: number
-}) {
+}
+
+/** For administrators: every method it calls is theirs, and so is the tab that opens it. */
+export function DiscardReportView({ refreshToken }: DiscardReportViewProps) {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const system = useSystem()
@@ -58,7 +58,7 @@ export function DiscardReportView({
           key={label}
           deviceId={parseId(label)}
           devices={devices}
-          canLabel={canLabel}
+          refreshToken={refreshToken}
           onLabelled={() => void refetch()}
         />
       )
@@ -71,7 +71,6 @@ export function DiscardReportView({
           key={camera}
           row={row}
           devices={devices}
-          canLabel={canLabel}
           rereading={report.isFetching}
           onApplied={() => void refetch()}
           onLeave={openReport}
@@ -86,7 +85,6 @@ export function DiscardReportView({
       <DiscardReportTable
         rows={report.data}
         devices={devices}
-        canLabel={canLabel}
         onOpen={openCamera}
         onLabel={openQueue}
       />
