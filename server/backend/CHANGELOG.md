@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A device credential revocation that found nothing to revoke is no longer logged at info
+
 ## [0.1.273] - 2026-12-31
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
-- A device credential revocation that found nothing to revoke is no longer logged at info
 
 ## [0.1.272] - 2026-12-31
 

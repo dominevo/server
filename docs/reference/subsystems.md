@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**32 subsystems · 13239 source files · 2724 file(s) in no subsystem.**
+**32 subsystems · 13242 source files · 2724 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -34,7 +34,7 @@ commits. A generated page may not.
 | Post-analysis — tracking, the confirmation gate and media | 556 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +185 more, 29 ADRs | 2026-12-31 | ✅ |
 | Face, plate and embedding recognition | 51 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +27 more, 4 ADRs | 2026-11-12 | ⚠️ |
 | Notification Center — rules, outbox, occupancy, timelapse | 535 | `architecture/notifications.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, +152 more, 27 ADRs | 2026-12-30 | ✅ |
-| Recorder, scrub and recorded playback | 155 | `decisions/adr-0228-recording-write-stays-in-recorder-scrub-stays-on-the-live-webrtc-session.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-25-reference-scrub-teardown-and-plan.md` _(covers)_, +97 more, 19 ADRs | 2026-12-30 | ⚠️ |
+| Recorder, scrub and recorded playback | 156 | `decisions/adr-0228-recording-write-stays-in-recorder-scrub-stays-on-the-live-webrtc-session.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-25-reference-scrub-teardown-and-plan.md` _(covers)_, +97 more, 19 ADRs | 2026-12-30 | ⚠️ |
 | Stream broker, WebRTC and live delivery | 256 | `decisions/adr-1013-one-instance-model.md`, `architecture/data-planes.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +62 more, 16 ADRs | 2026-12-30 | ✅ |
 | Audio analysis and audio delivery | 17 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0660-an-audio-window-waits-for-the-classifier-it-is-never-dropped-for-contention.md`, `decisions/adr-0450-the-audio-plane-carries-the-source-rate-and-the-one-consumer-that-needs-more-resamples-next-to-itself.md`, +10 more | 2026-11-26 | ⚠️ |
 | Zones and zone rules | 5 | `decisions/adr-1013-one-instance-model.md`, `architecture/data-planes.md` _(covers)_, `architecture/detection-execution.md` _(covers)_, +3 more, 4 ADRs | 2026-12-22 | ⚠️ |
@@ -44,8 +44,8 @@ commits. A generated page may not.
 | The hub API surface | 243 | `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/authentication.md`, +155 more, 18 ADRs | 2026-12-30 | ⚠️ |
 | Shared types, schemas and enums | 145 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md`, `architecture/notifications.md` _(covers)_, +55 more, 5 ADRs | 2026-12-30 | ⚠️ |
 | Update, release, OTA and agent delivery | 80 | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, +43 more, 10 ADRs | 2026-12-30 | ✅ |
-| Ecosystem exports — HomeKit, Home Assistant, Alexa, Google Home, Matter, MQTT | 430 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `design/ecosystem-export-plan.md` _(covers)_, +67 more, 20 ADRs | 2026-11-26 | ⚠️ |
-| Remote access and networking | 80 | `architecture/network.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +26 more | 2026-11-26 | ⚠️ |
+| Ecosystem exports — HomeKit, Home Assistant, Alexa, Google Home, Matter, MQTT | 431 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `design/ecosystem-export-plan.md` _(covers)_, +67 more, 20 ADRs | 2026-11-26 | ⚠️ |
+| Remote access and networking | 81 | `architecture/network.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +26 more | 2026-11-26 | ⚠️ |
 | Automations, blocks and declared devices | 313 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0954-actions-are-declared-list-entries-not-devices-one-actions-surface-over-action-source-providers.md`, +83 more, 3 ADRs | 2026-12-31 | ⚠️ |
 | Services | 17 | `architecture/services.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1286-a-service-is-declared-as-data-by-its-addon-and-read-only-through-one-door.md`, +1 more | 2026-12-27 | ⚠️ |
 | Alerts, liveness and system health | 66 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0850-numeric-history-has-one-mechanism-device-history.md`, +49 more | 2026-10-13 | ⚠️ |
@@ -163,7 +163,7 @@ Writes continuous recordings to disk and serves the recorded read path — scrub
 
 - **Owner doc**: — none
 - **Code**: `packages/addon-pipeline/src/recorder/**`, `packages/addon-pipeline/src/stream-broker/recorded/**`
-- **Files**: 155 (155 claimed by some document)
+- **Files**: 156 (156 claimed by some document)
 - **Uncovered**: —
 
 ### ✅ Stream broker, WebRTC and live delivery
@@ -253,7 +253,7 @@ Publishes Dominevo's devices into somebody else's ecosystem, and imports theirs.
 
 - **Owner doc**: — none
 - **Code**: `packages/addon-export-hap/**`, `packages/addon-export-alexa/**`, `packages/addon-export-google/**`, `packages/addon-import-alexa/**`, `packages/addon-matter-broker/**`, `packages/addon-mqtt-broker/**`, `packages/addon-provider-homeassistant/src/ha-export/**`
-- **Files**: 430 (430 claimed by some document)
+- **Files**: 431 (431 claimed by some document)
 - **Uncovered**: —
 
 ### ⚠️ Remote access and networking
@@ -262,7 +262,7 @@ How the hub is reachable from outside the LAN — tunnels, TLS and local network
 
 - **Owner doc**: — none
 - **Code**: `packages/addon-cloudflare/**`, `packages/addon-tailscale/**`, `packages/system/src/builtins/remote-access-orchestrator/**`, `packages/system/src/builtins/local-network/**`, `packages/system/src/builtins/hub-forwarder/**`, `packages/system/src/network/**`, `packages/system/src/tls/**`, `server/backend/src/core/network/**`
-- **Files**: 80 (78 claimed by some document)
+- **Files**: 81 (79 claimed by some document)
 - **Uncovered**: `server/backend/src/core/network` (2)
 
 ### ⚠️ Automations, blocks and declared devices

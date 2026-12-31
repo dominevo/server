@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Media search finds a title without typing the hyphens and other signs between its words
+- The information sheet of an episode, a film or a series leaves the page in sight above it, however long the description
+
 ## [0.1.70] - 2026-12-31
 
 ### Changed
