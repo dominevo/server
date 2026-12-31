@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A track answer declares how many points its trajectory holds, so a light track list can show it; a live track and, in a light list, an older one omit it.
+- A lamp's preset colours and whites have one declaration, which also says what colour each is drawn with.
 
 ## [0.1.195] - 2026-12-31
 
@@ -19,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Phone apps of addons are smaller: the client entry of the types package is taken file by file, not as one large copy
 - The device list has a schema of its own for phone apps, without the device manager capability
-- A lamp's preset colours and whites have one declaration, which also says what colour each is drawn with.
 
 ## [0.1.194] - 2026-12-30
 

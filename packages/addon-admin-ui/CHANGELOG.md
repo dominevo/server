@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The device Tracks tab loads much less data: a track's points are read when its row is opened.
+- Dashboards on the phone: a long press on a tile opens a sheet with the device's controls (brightness, choices, switches, buttons), and the remote of a TV that has one; a tile of four by four of such a TV carries the remote on the page.
+- Dashboards on the phone: a long press also opens the sheet from a blind, a lamp of a room, an alarm and a camera; the sheet asks its questions inside itself, also one about another device, under that device's name; the sheet of a device that holds others (an appliance) lists them with their own switch or level, and opens one in the same sheet with a way back; a camera opens the app's own camera page from its sheet, and from a tap on its tile where that tap plays nothing
+- The phone's device sheet writes numbers as your language does, draws a lamp's colours as dots and has a visible handle.
+- The phone's device sheet of an alarm chooses its mode, asks before it, and takes the panel's code on a keypad of its own (needs a viewer with host API 37); a panel that cannot say whether it takes a code can also be asked without one. The typed digits are cleared when the app switcher covers the app, and nothing is sent if the panel changed since the keypad opened.
+- The phone's device sheet ends with "Chart and details": the last day or week of a reading the hub keeps of the device, with its lowest and highest and the value where you touch, and for a lock its last openings. The line of the reading has the colour it has on the tile, and with the hub away the sheet says so instead of reading for ever.
 
 ## [0.1.223] - 2026-12-31
 
@@ -20,11 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Administrators get a second, beta Dashboard app drawn by the phone itself: it shows your dashboards with live tiles; weather, calendar and other widgets without a tile open on the web page (needs a viewer with host API 37).
 - The dashboards app on the phone (beta) now sends commands: lights, switches, scenes, sliders, thermostat steps, player buttons; locks, doors, garages and alarms ask first, and a command that did not run or may not have is said so.
 - Phone dashboards: a command and what came of it survive a change of page, failures stay pinned on screen, a double tap cannot confirm a lock, and values from before the app was away are shown as old
-- Dashboards on the phone: a long press on a tile opens a sheet with the device's controls (brightness, choices, switches, buttons), and the remote of a TV that has one; a tile of four by four of such a TV carries the remote on the page.
-- Dashboards on the phone: a long press also opens the sheet from a blind, a lamp of a room, an alarm and a camera; the sheet asks its questions inside itself, also one about another device, under that device's name; the sheet of a device that holds others (an appliance) lists them with their own switch or level, and opens one in the same sheet with a way back; a camera opens the app's own camera page from its sheet, and from a tap on its tile where that tap plays nothing
-- The phone's device sheet writes numbers as your language does, draws a lamp's colours as dots and has a visible handle.
-- The phone's device sheet of an alarm chooses its mode, asks before it, and takes the panel's code on a keypad of its own (needs a viewer with host API 37); a panel that cannot say whether it takes a code can also be asked without one. The typed digits are cleared when the app switcher covers the app, and nothing is sent if the panel changed since the keypad opened.
-- The phone's device sheet ends with "Chart and details": the last day or week of a reading the hub keeps of the device, with its lowest and highest and the value where you touch, and for a lock its last openings. The line of the reading has the colour it has on the tile, and with the hub away the sheet says so instead of reading for ever.
 
 ## [0.1.222] - 2026-12-30
 
