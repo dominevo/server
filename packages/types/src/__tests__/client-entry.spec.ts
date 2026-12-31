@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { deviceManagerCapability } from '../capabilities/device-manager.cap.js'
 import * as client from '../client.js'
 
 describe('the client entry', () => {
@@ -51,5 +52,19 @@ describe('the client entry', () => {
     ].map((match) => match[1])
     expect(specifiers).toEqual(['zod'])
     expect(source).not.toMatch(/\brequire\(|\bimport\(|\bprocess\.|\bBuffer\b/)
+  })
+})
+
+describe('the answers a phone app parses without the capability (planning#1696)', () => {
+  it('the device list is the schema `deviceManager.listAll` answers with', () => {
+    expect(client.DeviceInfoListSchema).toBe(deviceManagerCapability.methods.listAll.output)
+  })
+
+  it('that schema is built without any capability', () => {
+    const source = readFileSync(
+      fileURLToPath(new URL('../capabilities/schemas/device-info.ts', import.meta.url)),
+      'utf8',
+    )
+    expect(source).not.toMatch(/from ['"][^'"]*\.cap(\.js)?['"]/)
   })
 })

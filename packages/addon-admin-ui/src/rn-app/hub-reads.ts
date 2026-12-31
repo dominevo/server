@@ -8,12 +8,12 @@ import {
   calendarsReadCapability,
   dashboardsCapability,
   deviceHistoryCapability,
-  deviceManagerCapability,
   deviceTilesCapability,
-  pipelineAnalyticsCapability,
   placesCapability,
   weatherForecastCapability,
 } from '@dominevo/types'
+// The one list of the device manager, without its capability (planning#1696).
+import { DeviceInfoListSchema } from '@dominevo/types/client'
 import { type KitCapClient, logger } from '@dominevo/viewer-kit'
 import type { z } from 'zod'
 import type { DashboardHubReads } from '../dashboards/data/host'
@@ -75,24 +75,20 @@ export function createHubReads(client: KitCapClient): DashboardHubReads {
     },
     places: { list: read(client, 'places', 'list', placesCapability.methods.list.output) },
     deviceManager: {
-      listAll: read(
-        client,
-        'deviceManager',
-        'listAll',
-        deviceManagerCapability.methods.listAll.output,
-      ),
+      listAll: read(client, 'deviceManager', 'listAll', DeviceInfoListSchema),
     },
     calendarsRead: {
       listCalendars: read(client, 'calendarsRead', 'listCalendars', calendars.listCalendars.output),
       listEvents: read(client, 'calendarsRead', 'listEvents', calendars.listEvents.output),
     },
     pipelineAnalytics: {
-      listRecentTracks: read(
-        client,
-        'pipelineAnalytics',
-        'listRecentTracks',
-        pipelineAnalyticsCapability.methods.listRecentTracks.output,
-      ),
+      // The app draws no camera events: it carries no schema to read them with.
+      listRecentTracks: {
+        query: () =>
+          Promise.reject(
+            new Error('No procedure found on path "pipelineAnalytics.listRecentTracks"'),
+          ),
+      },
     },
     weatherForecast: {
       getForecast: read(client, 'weatherForecast', 'getForecast', weather.getForecast.output),

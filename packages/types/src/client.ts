@@ -663,3 +663,5 @@ export {
   hubProofText,
   hubProofViaFits,
 } from './auth/hub-proof.js'
+// planning#1696: a phone app parses the device list without carrying the capability.
+export { DeviceInfoListSchema } from './capabilities/schemas/device-info.js'

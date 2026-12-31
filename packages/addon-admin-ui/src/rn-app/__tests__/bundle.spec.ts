@@ -60,6 +60,14 @@ describe.each(TARGETS)('the %s bundle', (target) => {
     expect(statSync(join(out, `index.${target}.js`)).size).toBeLessThan(MAX_BYTES)
   })
 
+  // Their schemas are most of what those two weigh, and the app reads one list of the first.
+  it('carries neither the device manager nor the analytics capability', () => {
+    const code = source(target)
+    for (const name of ['deviceManagerCapability', 'pipelineAnalyticsCapability']) {
+      expect(code, name).not.toContain(name)
+    }
+  })
+
   it('carries none of the fixtures of the tiles', () => {
     const code = source(target)
     // Words only the fixtures say, and the screen that shows them.
@@ -110,4 +118,4 @@ describe('the tiles, built on their own', () => {
 })
 
 /** The phone downloads and compiles this: a growth past it is a decision, not an accident. */
-const MAX_BYTES = 2_000_000
+const MAX_BYTES = 1_280_000
