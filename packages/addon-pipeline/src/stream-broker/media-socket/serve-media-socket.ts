@@ -28,6 +28,7 @@ import { type ChannelDoorDeps, createChannelDoor } from '../media-channel/channe
 import { ownAddresses } from '../media-channel/own-addresses.js'
 import { ClipPlaces, ConnectionClips } from '../media-clips/index.js'
 import { ConnectionRecordings, MemoryWindows } from '../media-recorded/index.js'
+import type { ValueFeed } from '../media-session/index.js'
 import type { ClipAccess } from '../recorded/clip-access.js'
 import type { RecordedAccess } from '../recorded/recorded-reading.js'
 import { createTalkDesk, type TalkForStreams } from '../talk/talk-desk.js'
@@ -69,6 +70,8 @@ export interface ServeMediaSocketInput {
   readonly clips?: MediaClips
   /** The talk plane beside this one. Absent: nobody talks here. */
   readonly talk?: TalkForStreams
+  /** The values of cameras, for the streams that show them. Absent: none are placed on a stream. */
+  readonly values?: ValueFeed
   /** What a data channel is made with. Absent: the WebRTC stack and the addresses of this host. */
   readonly channel?: Pick<ChannelDoorDeps, 'werift' | 'addresses'>
 }
@@ -122,6 +125,7 @@ export async function serveMediaSocket(
     settings,
     liveProtocolDefault,
     logger,
+    ...(input.values === undefined ? {} : { values: input.values }),
     ...(recordings === undefined
       ? {}
       : {

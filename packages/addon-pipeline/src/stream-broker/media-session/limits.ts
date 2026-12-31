@@ -85,5 +85,11 @@ export const OPENS_PER_CONNECTION_MAX = 4_096
 export const LINES_AT_ONCE = 60
 export const LINE_EVERY_MS = 2_000
 
+/** The offsets of the values of a stream are gathered for this long, and then said in one line. */
+export const VALUE_OFFSET_WINDOW_MS = 30_000
+
+/** A window whose median is this near the one last said is not said again. */
+export const VALUE_OFFSET_MOVED_MS = 50
+
 /** A page introduces itself at once. A connection that did not by then is ended. */
 export const HELLO_MAX_MS = 10_000

@@ -880,6 +880,25 @@ data channel, with that ticket like any page.
   them does not shut the notification out. Tickets and data-channel offers that wait are counted the same way: for the
   person, once for the app and once for all live views together. The totals of the hub apply to both.
 
+**The values of a camera on the live protocol** (`media-session/stream-values.ts`, `value-clock.ts`,
+`value-feed.ts`, `value-offsets.ts`,
+[D1341](../decisions/adr-1341-a-value-shown-with-a-live-picture-stands-at-the-moment-its-own-picture-was-decoded.md)).
+A box or a level belongs to one picture, so it gets a time on the timeline of the stream it is shown with. For now
+the hub only measures: nothing of it is sent to the page.
+
+- **Its time is the moment its picture was decoded.** `pipeline-analytics.frame-tracked` carries `capturedAt`
+  (wall clock of the decoding node, from the inference payload) and `runnerNodeId`. The stream turns it into its
+  own time with the clock of its pictures, the one sound is placed with. Never `timestamp`: that is the end of
+  inference. No `capturedAt`: the time of the newest picture, never one made up.
+- **One subscription, only while somebody watches.** `BusValueFeed` subscribes when the first live stream begins a
+  run and gives the subscription back when the last one ends. A frame of a camera nobody watches is counted and
+  left. `media value feed closed` says `delivered` and `used`: what the subscription cost.
+- **What is measured.** `media stream value offset`, tagged with the camera, per stream and runner node:
+  `behindMedianMs` (how far the values stand behind the newest picture; negative: ahead), `sinceRunMedianMs` (the
+  placement minus `ptsBase + capturedAt - atMs`: how far the camera's clock has moved since the run began),
+  `ahead`, `beforeRun`, `unstamped`. Written for the first 30 s of a node and again only when the median moved by
+  50 ms; what was gathered last is judged the same way when the run or the stream ends.
+
 **Automatic quality on the live protocol** (`profile: 'auto'`,
 [D1316](../decisions/adr-1316-automatic-quality-on-the-live-protocol-is-the-ladder-of-the-webrtc-view-and-climbs-only-on-a-link-that-proved-it.md)).
 `media-session/auto-stream.ts` drives the `AdaptiveController` of the WebRTC view; `media-socket/quality-steps.ts`

@@ -51,3 +51,4 @@ export type {
 } from './recorded-source.js'
 export { reachKindOfStart, type StreamEntry, type StreamGate } from './stream-gate.js'
 export type { TalkDesk, TalkEndWord, TalkVoice } from './stream-talks.js'
+export { BusValueFeed, type TrackedFrameMoment, type ValueFeed } from './value-feed.js'

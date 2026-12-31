@@ -26,7 +26,9 @@ import { SoundLine } from './sound-line.js'
 import { StandStill, type StandStillReason } from './stand-still.js'
 import { StreamLine } from './stream-line.js'
 import { StreamSound } from './stream-sound.js'
+import { StreamValues } from './stream-values.js'
 import type { PlacedPicture } from './stream-timeline.js'
+import type { ValueFeed } from './value-feed.js'
 import { type VideoUnit, VideoUnits } from './video-units.js'
 
 export interface LiveStreamContext {
@@ -52,6 +54,8 @@ export interface LiveStreamContext {
   readonly soundLine?: SoundLine
   /** The number of the command that its first run answers. */
   readonly answers?: number
+  /** The values of cameras. Absent: none are placed on this stream. */
+  readonly values?: ValueFeed
 }
 
 /** What the queue and the ledger need to know of a picture besides its bytes. */
@@ -145,6 +149,7 @@ export class LiveStream implements MediaStream {
   private readonly pictures = new PictureClock()
   private readonly sound: StreamSound | null
   private readonly soundLine: SoundLine
+  private readonly values: StreamValues | null
   private answers: number | undefined
   private counts = NOTHING_YET
   private closed = false
@@ -160,6 +165,11 @@ export class LiveStream implements MediaStream {
         ? null
         : new StreamSound({ clock, sound, pictures: this.pictures, line: this.soundLine })
     this.delivery = new DeliveryRecord((at) => context.meter.hasArrived(at), this.openedAt)
+    const { stream, deviceId, logger, values: feed } = context
+    this.values =
+      feed === undefined
+        ? null
+        : new StreamValues({ stream, deviceId, clock, logger, feed, pictures: this.pictures })
   }
 
   get liveState(): 'loading' | 'live' {
@@ -299,6 +309,7 @@ export class LiveStream implements MediaStream {
     this.handle?.close()
     this.keepPictures()
     this.sound?.close()
+    this.values?.close()
     this.context.lane.close()
     const now = this.context.clock.now()
     const openMs = Math.round(now - this.openedAt)
@@ -354,6 +365,7 @@ export class LiveStream implements MediaStream {
     const atMs = Math.max(0, Math.round(clock.wallNow() - newestMs))
     const ptsBase = this.line.timeline.beginRun()
     this.pictures.begin(ptsBase + newestMs, clock.now())
+    this.values?.begin(this.run, { atMs, ptsBase }, ptsBase + newestMs)
     const answers = numbered(this.answers)
     this.answers = undefined
     say({ t: 'run', stream, run: this.run, source: 'live', atMs, rate: 1, ptsBase, ...answers })
@@ -389,6 +401,7 @@ export class LiveStream implements MediaStream {
   private takeLive(unit: GopAttachUnit): void {
     const placed = this.line.timeline.place(unit.mediaMs)
     this.pictures.came(placed.timeMs, this.context.clock.now())
+    this.values?.came(placed.timeMs)
     const picture = this.read(unit)
     if (picture === null) {
       if (this.standsStill('unreadable picture')) this.leaveOut([placed])

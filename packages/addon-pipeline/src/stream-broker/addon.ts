@@ -54,6 +54,7 @@ import { type LiveHlsServed, serveLiveHls } from './live-hls/serve-live-hls.js'
 // by VALUE is what pins it to one instance. A bare side-effect import let the
 // bundler emit it twice — see the note on `STREAM_BROKER_LOG_CHANNELS`.
 import { STREAM_BROKER_LOG_CHANNELS } from './log-channels.js'
+import { BusValueFeed } from './media-session/index.js'
 import {
   type MediaClips,
   type MediaRecordings,
@@ -1014,6 +1015,11 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       recordings,
       clips,
       talk: { sessions: () => this.watchTalk, hasIntercom },
+      // Subscribed only while a live stream of this plane is open (planning#1769).
+      values: new BusValueFeed({
+        eventBus: this.ctx.eventBus,
+        logger: this.ctx.logger.child('media-values'),
+      }),
     })
 
     // The watch talk plane: half-duplex push-to-talk onto a camera's speaker through the

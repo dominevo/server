@@ -16,6 +16,7 @@ import {
   NotRewrittenLog,
   type RecordedViewer,
   type TalkDesk,
+  type ValueFeed,
 } from '../media-session/index.js'
 import {
   type MediaSocketSettings,
@@ -49,6 +50,8 @@ export interface MediaConnectionsDeps {
   readonly clipsFor?: (caller: MediaConnectionCaller) => ClipViewer
   /** The talk sessions of who is asking. Absent: nobody talks here. */
   readonly talkFor?: (caller: MediaConnectionCaller) => TalkDesk | undefined
+  /** The values of cameras, one feed for every connection. Absent: none are placed on a stream. */
+  readonly values?: ValueFeed
 }
 
 export type NoPlace = 'person' | 'hub'
@@ -145,7 +148,7 @@ export class MediaConnections {
       connection.session?.close('protocol-error', 'too many messages')
       return true
     }
-    const { logger, settings, openerFor, recordedFor, clipsFor, talkFor } = this.deps
+    const { logger, settings, openerFor, recordedFor, clipsFor, talkFor, values } = this.deps
     const carrier = carrierOf({
       confirmed: (total) => connection.session?.confirmed(total),
       lost: (detail) => connection.session?.carrierLost(detail),
@@ -167,6 +170,7 @@ export class MediaConnections {
       ...(recordedFor === undefined ? {} : { recorded: recordedFor(caller) }),
       ...(clipsFor === undefined ? {} : { clips: clipsFor(caller) }),
       ...(talk === undefined ? {} : { talk }),
+      ...(values === undefined ? {} : { values }),
       logger,
       notRewritten: this.notRewritten,
     })
