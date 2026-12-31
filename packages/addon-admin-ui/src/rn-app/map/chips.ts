@@ -27,8 +27,8 @@ export interface ChipData {
   readonly value: string
   /** What a screen reader says: name, value and what a press does. */
   readonly spoken: string
-  /** Something to look at: the chip is tinted. */
-  readonly wash?: 'warning' | 'danger'
+  /** Something to look at: the chip is filled with that colour. */
+  readonly alert?: 'warning' | 'danger'
   /** Not reachable: a border and no fill. */
   readonly outline?: boolean
   readonly busy?: boolean
@@ -112,7 +112,7 @@ export function deviceChip(
   const runs = ask !== null && ask.needsInput !== true && tile.primary?.needsInput !== true
   const value = command === 'failed' ? text('dashboardsApp.command.notRun') : shown.value
   const troubled = command === 'failed' || command === 'unsure'
-  const wash = troubled ? 'warning' : isWrong(shown.tone) && !offline ? shown.tone : undefined
+  const alert = troubled ? 'warning' : isWrong(shown.tone) && !offline ? shown.tone : undefined
   const does = runs ? ask.label : text('dashboardsApp.chip.opens')
   return {
     data: {
@@ -129,7 +129,7 @@ export function deviceChip(
         command === 'unsure' ? text('dashboardsApp.command.outcomeUnknown') : undefined,
         does,
       ),
-      ...(wash && { wash }),
+      ...(alert && { alert }),
       ...(offline && { outline: true }),
       ...(command === 'running' && { busy: true }),
       ...(stale && { stale: true }),

@@ -81,13 +81,91 @@ describe('the line of chips', () => {
     expect(all.map(valueIn)).toEqual(['Off', '84 W', 'Open'])
     expect(all.map(nameIn)).toEqual(['Sofa', undefined, 'Window'])
     expect((await chipOf(1)).getAttribute('aria-label')).toBe('Plug, 84 W, opens the details')
-    expect(inside(open3, 'chip-wash-warning')).not.toBeNull()
+    expect(inside(open3, 'chip-solid-warning')).not.toBeNull()
   })
 
   it('does not draw a chip whose device is gone or not the person’s', async () => {
     show([lampOff(1, 'Sofa')], [chip(9), chip(1), chip(8, { source: 'forecast' })])
     await chipOf(1)
     expect(screen.getByTestId('chip-strip').querySelectorAll('button')).toHaveLength(1)
+  })
+})
+
+/** The colours named as their tokens, so that a spec reads which one was asked for. */
+const TOKENS = Object.fromEntries(
+  [
+    'backgroundElevated',
+    'border',
+    'foreground',
+    'foregroundMuted',
+    'primary',
+    'success',
+    'warning',
+    'warningFill',
+    'warningOn',
+    'danger',
+    'dangerFill',
+    'dangerOn',
+  ].map((token) => [token, token]),
+)
+
+const styleOf = (one: Element | null): Readonly<Record<string, unknown>> =>
+  Object(JSON.parse(one?.getAttribute('data-style') ?? '{}'))
+const pillIn = (one: HTMLElement): Readonly<Record<string, unknown>> =>
+  styleOf(inside(one, 'chip-pill'))
+const glyphColor = (one: HTMLElement): string | null | undefined =>
+  one.querySelector('i')?.getAttribute('data-color')
+
+const smoke = (deviceId: number): DeviceTile =>
+  tile(deviceId, {
+    name: 'Smoke',
+    kind: 'sensor-binary',
+    role: 'smoke',
+    state: 'on',
+    stateText: text('Smoke'),
+    tone: 'danger',
+  })
+
+describe('how a chip is drawn', () => {
+  it('is a pill lower than the place a finger has, with a bare glyph in its tone', async () => {
+    host.colors = TOKENS
+    show([lampOff(1, 'Sofa')], [chip(1)])
+
+    const one = await chipOf(1)
+    expect(styleOf(one)).toMatchObject({ height: 44 })
+    expect(pillIn(one)).toMatchObject({
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: 'backgroundElevated',
+    })
+    expect(glyphColor(one)).toBe('foregroundMuted')
+    // No tile behind the glyph: the pill is the only filled thing.
+    expect(one.innerHTML).not.toContain('position&quot;:&quot;absolute')
+  })
+
+  it.each([
+    ['dark', 'warningFill', 'warningOn'],
+    ['light', 'warning', 'foreground'],
+  ] as const)('is solid for a warning, dark words on it, in %s', async (mode, fill, ink) => {
+    host.mode = mode
+    host.colors = TOKENS
+    show([openWindow()], [chip(3)])
+
+    const one = await chipOf(3)
+    expect(pillIn(one)).toMatchObject({ backgroundColor: fill })
+    expect(styleOf(inside(one, 'chip-value'))).toMatchObject({ color: ink })
+    expect(styleOf(inside(one, 'chip-name'))).toMatchObject({ color: ink })
+    expect(glyphColor(one)).toBe(ink)
+  })
+
+  it('is solid for a danger', async () => {
+    host.colors = TOKENS
+    show([smoke(2)], [chip(2)])
+
+    const one = await chipOf(2)
+    expect(pillIn(one)).toMatchObject({ backgroundColor: 'dangerFill' })
+    expect(styleOf(inside(one, 'chip-value'))).toMatchObject({ color: 'dangerOn' })
+    expect(glyphColor(one)).toBe('dangerOn')
   })
 })
 
@@ -194,7 +272,7 @@ describe('the battery of a chip', () => {
 
     const low = await chipOf(3)
     expect(valueIn(low)).toBe('12%')
-    expect(inside(low, 'chip-wash-warning')).not.toBeNull()
+    expect(inside(low, 'chip-solid-warning')).not.toBeNull()
     expect(valueIn(await chipOf(4))).toBe('80%')
     expect(host.calls.filter((one) => one === 'deviceTiles.readValues')).toHaveLength(1)
   })

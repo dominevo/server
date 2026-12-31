@@ -256,8 +256,8 @@ export function EmptyState(props: {
   )
 }
 
-export const Icon = ({ name }: { name: string }): ReactElement =>
-  createElement('i', { 'data-icon': name })
+export const Icon = ({ name, color }: { name: string; color?: string }): ReactElement =>
+  createElement('i', { 'data-icon': name, 'data-color': color })
 
 export const Sparkline = (props: {
   samples?: readonly (number | null)[]

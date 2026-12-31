@@ -6,20 +6,53 @@ import { Icon } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
-import type { Chip, ChipRead } from '../map/chips'
-import { toneLook, useTileLook } from '../tiles/look'
+import type { Chip, ChipData, ChipRead } from '../map/chips'
+import { type TileLook, toneLook, useTileLook } from '../tiles/look'
 import { openerActions } from '../tiles/parts'
 import { useWords } from '../words'
 
+/** The place a finger has, and the pill drawn in the middle of it. */
 const HEIGHT = 44
+const PILL_HEIGHT = 38
 const MAX_WIDTH = 244
-const ICON_TILE = 32
 const GLYPH = 18
-const MARK = 18
+const MARK = 16
+const MARK_RULE = 20
 /** The line keeps its height at any text size: the words grow as far as they still stand in it. */
 const TEXT_SCALE = 1.3
-/** A tint under the words, soft enough for them in both themes. */
-const WASH = 0.24
+
+interface ChipLook {
+  readonly fill: string
+  /** Every word and mark of a chip that is filled; a quiet chip has its own colour for each. */
+  readonly ink: string | undefined
+  readonly glyph: string
+}
+
+/**
+ * A chip that asks to be seen is filled whole, and everything on it is one colour. The light theme's
+ * warning fill is a brown under white, so there the amber itself carries the dark words.
+ */
+function chipLook(theme: TileLook, data: ChipData): ChipLook {
+  const { colors, mode, tileColor } = theme
+  if (data.alert === 'danger') {
+    return { fill: colors.dangerFill, ink: colors.dangerOn, glyph: colors.dangerOn }
+  }
+  if (data.alert === 'warning') {
+    const [fill, ink] =
+      mode === 'light'
+        ? [colors.warning, colors.foreground]
+        : [colors.warningFill, colors.warningOn]
+    return { fill, ink, glyph: ink }
+  }
+  const tone = data.tone
+  const glyph =
+    tone === 'neutral'
+      ? colors.foregroundMuted
+      : tone === 'accent' || tone === 'accentDim'
+        ? colors.primary
+        : toneLook(colors, tone).ink
+  return { fill: tileColor, ink: undefined, glyph }
+}
 
 interface ChipActions {
   readonly onRun: (deviceId: number, ask: TileAsk) => void
@@ -29,7 +62,8 @@ interface ChipActions {
 
 function ChipView({ chip, onRun, onOpen, onList }: ChipActions & { chip: Chip }): ReactElement {
   const { data, press } = chip
-  const { colors, spacing, radius, typography, tileColor } = useTileLook()
+  const theme = useTileLook()
+  const { colors, spacing, typography } = theme
   const text = useWords()
   const open = (): void => {
     if (press.kind === 'list') return onList(press.title, press.deviceIds)
@@ -39,7 +73,7 @@ function ChipView({ chip, onRun, onOpen, onList }: ChipActions & { chip: Chip })
     if (press.kind === 'run') return onRun(press.deviceId, press.ask)
     open()
   }
-  const look = toneLook(colors, data.tone)
+  const look = chipLook(theme, data)
   const words = { fontSize: typography.size.md }
   return (
     <Pressable
@@ -49,103 +83,72 @@ function ChipView({ chip, onRun, onOpen, onList }: ChipActions & { chip: Chip })
       onPress={run}
       onLongPress={open}
       {...openerActions(open, text('dashboardsApp.sheet.open'))}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.md,
-        height: HEIGHT,
-        maxWidth: MAX_WIDTH,
-        paddingLeft: (HEIGHT - ICON_TILE) / 2,
-        paddingRight: spacing.lg,
-        borderRadius: radius.xl,
-        overflow: 'hidden',
-        opacity: data.stale === true ? 0.55 : 1,
-        ...(data.outline === true
-          ? { borderWidth: 1, borderColor: colors.border }
-          : { backgroundColor: tileColor }),
-      }}
+      style={{ height: HEIGHT, justifyContent: 'center', opacity: data.stale === true ? 0.55 : 1 }}
     >
-      {data.wash === undefined ? null : (
-        <View
-          testID={`chip-wash-${data.wash}`}
-          style={{
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            bottom: 0,
-            left: 0,
-            backgroundColor: colors[data.wash],
-            opacity: WASH,
-          }}
-        />
-      )}
       <View
+        testID="chip-pill"
         style={{
-          width: ICON_TILE,
-          height: ICON_TILE,
+          flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'center',
+          gap: spacing.md,
+          height: PILL_HEIGHT,
+          maxWidth: MAX_WIDTH,
+          paddingHorizontal: spacing.lg,
+          borderRadius: PILL_HEIGHT / 2,
+          ...(data.outline === true
+            ? { borderWidth: 1, borderColor: colors.border }
+            : { backgroundColor: look.fill }),
         }}
       >
-        <View
-          style={{
-            position: 'absolute',
-            width: ICON_TILE,
-            height: ICON_TILE,
-            borderRadius: radius.lg,
-            backgroundColor: look.fill,
-            opacity: look.strength,
-          }}
-        />
-        {/* In its own view: on the web a bare drawing is painted under the fill beside it. */}
-        <View>
+        <View testID={data.alert === undefined ? undefined : `chip-solid-${data.alert}`}>
           {data.busy === true ? (
-            <ActivityIndicator color={look.ink} />
+            <ActivityIndicator color={look.glyph} />
           ) : (
-            <Icon name={data.icon} size={GLYPH} color={look.ink} />
+            <Icon name={data.icon} size={GLYPH} color={look.glyph} />
           )}
         </View>
-      </View>
-      {data.name === null ? null : (
-        <Text
-          testID="chip-name"
-          numberOfLines={1}
-          maxFontSizeMultiplier={TEXT_SCALE}
-          style={{ ...words, color: colors.foregroundMuted, flexShrink: 1, minWidth: 0 }}
-        >
-          {data.name}
-        </Text>
-      )}
-      {data.value === '' ? null : (
-        <Text
-          testID="chip-value"
-          numberOfLines={1}
-          maxFontSizeMultiplier={TEXT_SCALE}
-          style={{
-            ...words,
-            color: colors.foreground,
-            fontWeight: typography.weight.bold,
-            flexShrink: 0,
-          }}
-        >
-          {data.value}
-        </Text>
-      )}
-      {data.mark === undefined ? null : (
-        <View
-          testID="chip-mark"
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.md,
-          }}
-        >
+        {data.name === null ? null : (
+          <Text
+            testID="chip-name"
+            numberOfLines={1}
+            maxFontSizeMultiplier={TEXT_SCALE}
+            style={{
+              ...words,
+              color: look.ink ?? colors.foregroundMuted,
+              flexShrink: 1,
+              minWidth: 0,
+            }}
+          >
+            {data.name}
+          </Text>
+        )}
+        {data.value === '' ? null : (
+          <Text
+            testID="chip-value"
+            numberOfLines={1}
+            maxFontSizeMultiplier={TEXT_SCALE}
+            style={{
+              ...words,
+              color: look.ink ?? colors.foreground,
+              fontWeight: typography.weight.bold,
+              flexShrink: 0,
+            }}
+          >
+            {data.value}
+          </Text>
+        )}
+        {data.mark === undefined ? null : (
           <View
-            style={{ width: 1, height: ICON_TILE - spacing.sm, backgroundColor: colors.border }}
-          />
-          <Icon name={data.mark} size={MARK} color={colors.foregroundMuted} />
-        </View>
-      )}
+            testID="chip-mark"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
+          >
+            <View
+              style={{ width: 1, height: MARK_RULE, backgroundColor: look.ink ?? colors.border }}
+            />
+            <Icon name={data.mark} size={MARK} color={look.ink ?? colors.foregroundMuted} />
+          </View>
+        )}
+      </View>
     </Pressable>
   )
 }
