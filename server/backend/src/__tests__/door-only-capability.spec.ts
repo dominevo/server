@@ -4,11 +4,18 @@
  * passes.
  */
 import {
+  builderMountedCapNames,
   CapabilityRegistry,
   createHubCapForwardService,
   HUB_CAP_FWD_ACTION,
 } from '@dominevo/server/system'
-import { BaseAddon, type AddonDeclaration, type IScopedLogger } from '@dominevo/types'
+import {
+  type AddonDeclaration,
+  automationHostCapability,
+  BaseAddon,
+  type IScopedLogger,
+  resolveCapMount,
+} from '@dominevo/types'
 import { ServiceBroker } from 'moleculer'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { remoteForwardRefusal } from '../api/trpc/core-cap-bridge.js'
@@ -79,6 +86,21 @@ it('another node does not ask a source of services, by either way in', async () 
   expect(forwarded).not.toHaveBeenCalled()
 })
 
+it('another node does not feed the automation host, by the forward into the hub', async () => {
+  const args = { storeLoaded: true, blocks: [], restartBlockIds: [] }
+  await expect(
+    agent.call(HUB_CAP_FWD_ACTION, { capName: 'automation-host', method: 'applyBlocks', args }),
+  ).rejects.toMatchObject({ code: 403 })
+  expect(forwarded).not.toHaveBeenCalled()
+})
+
 it('the hub itself does', async () => {
   await expect(hub.call(ACTION, input)).resolves.toEqual({ items: [], removed: [] })
+})
+
+it('the automation host has no HTTP route at all', () => {
+  expect(resolveCapMount(automationHostCapability).kind).toBe('skip')
+  // The mounted names are the router keys: camelCase, never the capability's own name.
+  expect(builderMountedCapNames()).not.toContain('automationHost')
+  expect(builderMountedCapNames()).toContain('coreBlocks')
 })

@@ -131,4 +131,13 @@ describe('LocalChildRegistry — what an addon may not ask', () => {
     ).rejects.toThrow(/asked by its door/)
     expect(answered).toEqual([])
   })
+
+  it('the automation host is fed by core-blocks alone, never by a child', async () => {
+    const { answered, block } = await hub()
+    const args = { storeLoaded: true, blocks: [], restartBlockIds: [] }
+    await expect(
+      block.callOut({ capName: 'automation-host', method: 'applyBlocks', args }),
+    ).rejects.toThrow(/asked by its door/)
+    expect(answered).toEqual([])
+  })
 })

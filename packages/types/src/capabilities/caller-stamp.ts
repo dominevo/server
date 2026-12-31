@@ -54,6 +54,8 @@ export const CALLER_STAMPED_CAPABILITIES: readonly string[] = [
   'services',
   // `listServiceMentions` answers only the services door.
   'notification-rules',
+  // The automation host answers `core-blocks` alone.
+  'automation-host',
 ]
 
 /** Whether the transport stamped this call as `addonId`'s own. */

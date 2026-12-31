@@ -39,6 +39,7 @@ import {
   heroLayoutCapability,
   historyRetentionFromSettings,
   hydrateSchema,
+  type IAutomationHostProvider,
   type IClusterBroker,
   type ICoreBlocksProvider,
   type IDeviceRemovalHookProvider,
@@ -71,11 +72,13 @@ import { isRecord, parseConfirmedStateChanged } from '../shared/device-state-cha
 import { KeyedSerialiser } from '../shared/serialise-per-key.js'
 import { type ActionsRuntime, buildActionsRuntime } from './actions-wiring.js'
 import { buildAutomationAiActions } from './ai-actions-wiring.js'
+import { automationHostDoor } from './automation-host-door.js'
 import { requestAutomationRun } from './automation-run-now.js'
 import {
   automationTemplateInstancesOver,
   listTemplateInstances,
 } from './automation-template-instances.js'
+import { createBlockAlerts, openRunnerAlerts } from './block-alerts.js'
 import { BlockSettingsStore } from './block-settings-store.js'
 import { staleBlockRefusal } from './block-stamp.js'
 import {
@@ -148,6 +151,11 @@ import {
 } from './scheduler/scheduler-wiring.js'
 import { serviceLeavesOfBlock, serviceSaveCheckOver } from './service-checks.js'
 import { listServiceMentions } from './service-mentions.js'
+import {
+  SHARED_HOST_SETTINGS_SECTION,
+  SharedHostSettingsSchema,
+  sharedHostEnabled,
+} from './shared-host-setting.js'
 import { SiteModesService } from './site-modes/site-modes-service.js'
 import { readComposedDeviceNames, writeComposedDeviceName } from './sync-composed-device-name.js'
 import type { TagsService } from './tags-service.js'
@@ -193,6 +201,14 @@ export class CoreBlocksAddon extends BaseAddon {
   private transpiler: BlockTranspiler | null = null
   private typeDefs: readonly BlockTypeLib[] | null = null
   private supervisor: BlockSupervisor | null = null
+
+  protected override scopedSettingsCapabilities(): readonly string[] {
+    return ['core-blocks']
+  }
+
+  protected override async clusterSettingsSchema(cap: string): Promise<ConfigUISchema | null> {
+    return cap === 'core-blocks' ? this.schema({ sections: [SHARED_HOST_SETTINGS_SECTION] }) : null
+  }
   /** The actions surface and the runs ledger — built with the store, gone with it. */
   private actions: ActionsRuntime | null = null
   /** The templates engine and the remote — needs the per-device settings store, so absent without one. */
@@ -1101,6 +1117,27 @@ export class CoreBlocksAddon extends BaseAddon {
         },
       },
       integrationId: () => this.blocksIntegrationId,
+      // Links and editor automations run in the shared `automation-host` builtin (D1339).
+      automationHost: automationHostDoor({
+        provider: () =>
+          this.ctx.kernel.capabilityRegistry?.getSingleton<IAutomationHostProvider>(
+            'automation-host',
+          ),
+        restartRunner: (name) =>
+          broker.call<{ name: string }, { success: boolean; reason?: string }>('$process.restart', {
+            name,
+          }),
+      }),
+      alerts: createBlockAlerts(this.ctx.eventBus, nodeId),
+      openAlerts: async () => {
+        const api = this.ctx.api
+        if (!api) throw new Error('no ctx.api on this node — the alert centre cannot be asked')
+        return openRunnerAlerts(await api.alerts.list.query({ limit: 1_000 }), nodeId)
+      },
+      sharedHostEnabled: async () =>
+        sharedHostEnabled(
+          await this.clusterSettings('core-blocks', SharedHostSettingsSchema).get(),
+        ),
       storeLoaded: () => store.isLoaded(),
       loadStore: async () => {
         await this.retiredRuns?.beforeLoad()
@@ -1459,6 +1496,7 @@ export class CoreBlocksAddon extends BaseAddon {
             eventBus: this.ctx.eventBus,
             ledger: this.requireActions().ledger,
             logger: this.ctx.logger,
+            notRunning: this.supervisor?.notRunningReason(input.blockId) ?? null,
           },
           input,
         ),

@@ -20,23 +20,22 @@
  * silently absent is the failure mode this whole feature has to avoid.
  */
 
-import * as path from 'node:path'
 import {
   type ComposerUnreadableBlock,
   type CoreBlock,
   coreBlockSourceKind,
   errMsg,
   type IScopedLogger,
-  resolveCoreBlockFiles,
   type UnreleasedClaim,
 } from '@dominevo/types'
+import { AutomationHostConverger } from './automation-host-converger.js'
+import type { AutomationHostPort } from './automation-host-port.js'
+import { AutomationHostWatch } from './automation-host-watch.js'
+import { moveRank, nextBatch } from './automation-moves.js'
+import { AutomationPlacement } from './automation-placement.js'
 import { isUntouchedLink } from './automation-template-instances.js'
-import {
-  type BuildStamp,
-  blockSourceHash,
-  readBuildStamp,
-  readBuiltJs,
-} from './block-build-stamp.js'
+import type { BlockAlerts } from './block-alerts.js'
+import { BlockLauncher } from './block-launch.js'
 import {
   inLanes,
   type LaunchOutcome,
@@ -44,57 +43,20 @@ import {
   LINK_LAUNCH_LANES,
   summarizeLaunches,
 } from './block-launch-queue.js'
-import {
-  blockAddonId,
-  blockIdFromAddonId,
-  materializeBlock,
-  removeBlockPackage,
-} from './block-package.js'
+import { blockAddonId, blockIdFromAddonId, removeBlockPackage } from './block-package.js'
+import type {
+  BlockCompileOutcome,
+  BlockCompileSource,
+  BlockProcessHost,
+  BlockRunnerSnapshot,
+  BlockRunnerState,
+} from './block-supervisor-ports.js'
 import { type ComposerPort, CompositionConverger } from './composition-converger.js'
 import { reportBlockStatus } from './report-block-status.js'
 
+export type { AutomationHostPort } from './automation-host-port.js'
+export type * from './block-supervisor-ports.js'
 export type { ComposerPort } from './composition-converger.js'
-
-/** The runner lifecycle states `$process.list` reports. `stopping`/`stopped`
- *  are transient states of a runner on its way out and are treated as absent. */
-export type BlockRunnerState =
-  | 'starting'
-  | 'running'
-  | 'stopping'
-  | 'stopped'
-  | 'crashed'
-  | 'failed'
-
-export interface BlockRunnerSnapshot {
-  /** The runner id — equal to the generated addon id for a block runner. */
-  readonly name: string
-  readonly state: BlockRunnerState
-}
-
-/**
- * The process plane, narrowed to the three things a block needs.
- *
- * Injected rather than reached for, so the decision logic above is testable
- * without a broker — and so the day a block runs on an agent, only this
- * implementation changes.
- */
-export interface BlockProcessHost {
-  list(): Promise<readonly BlockRunnerSnapshot[]>
-  spawn(input: { runnerId: string; addonId: string; addonDir: string }): Promise<void>
-  stop(runnerId: string): Promise<void>
-}
-
-export interface BlockCompileOutcome {
-  readonly ok: boolean
-  readonly error?: string
-  readonly js?: string
-}
-
-export interface BlockCompileSource {
-  readonly code: string
-  readonly files?: Readonly<Record<string, string>>
-  readonly entry?: string
-}
 
 export interface BlockSupervisorDeps {
   /** This node's id, already stripped of any `/<addon>` runner suffix. */
@@ -115,6 +77,14 @@ export interface BlockSupervisorDeps {
   readonly logger: IScopedLogger
   /** Null when this node exposes no composer, and then every composition says so. */
   readonly composer: ComposerPort | null
+  /** The shared automation host (D1339). Absent or null: every automation has its own process. */
+  readonly automationHost?: AutomationHostPort | null
+  /** Where a hosted automation that stopped for good, or a silent host, is told to the operator. */
+  readonly alerts?: BlockAlerts
+  /** The runner ids of the alerts still open, to end those of blocks that are gone. */
+  readonly openAlerts?: () => Promise<readonly string[]>
+  /** The cluster setting that keeps automations on the shared host; on when absent. */
+  readonly sharedHostEnabled?: () => Promise<boolean>
   /** The shared Blocks integration, null until it has reconciled. */
   readonly integrationId: () => string | null
   /** False while the `core_blocks` read has not succeeded — the composer then withdraws nothing (D49). */
@@ -142,6 +112,7 @@ const RUNNER_STATE_TO_STATUS: Readonly<Record<BlockRunnerState, CoreBlock['statu
   running: 'running',
   crashed: 'starting',
   failed: 'failed',
+  refused: 'failed',
   // A runner on its way out is not a state the block should report — the next
   // pass sees it gone and reports `stopped`.
   stopping: null,
@@ -157,29 +128,30 @@ const RUNNER_STATE_TO_STATUS: Readonly<Record<BlockRunnerState, CoreBlock['statu
  */
 export const TEMPLATES_WAIT_MS = 20_000
 
+/** The blocks of one batch changing plane, and whether more are waiting their turn. */
+interface Moves {
+  readonly toHost: readonly string[]
+  readonly toProcess: readonly string[]
+  readonly more: boolean
+}
+
 /** A block a pass found without a process, or with one that runs older code. */
 interface QueuedLaunch {
   readonly blockId: string
   readonly link: boolean
+  /** An automation that runs on its own because nothing is placed on the host: not one by one. */
+  readonly moved: boolean
+  /** Lower goes first among those started in lanes. */
+  readonly rank: number
   /** Its process runs the code of an earlier save: it is stopped first. */
   readonly restart: boolean
 }
 
 export class BlockSupervisor {
   private readonly deps: BlockSupervisorDeps
-  /**
-   * `blockId → updatedAt` of the source this supervisor last materialised.
-   * The only way to know a running block is running YESTERDAY'S code: the
-   * process is alive either way, and nothing on disk carries the version.
-   * In-memory is correct — a hub restart takes every child with it.
-   */
-  private readonly materialized = new Map<string, number>()
-  /**
-   * `blockId → why the build now running is not today's compile`: the compile
-   * failed and the last good build of the same source runs. Kept here because
-   * a runner-state report with no error would otherwise wipe it from the row.
-   */
-  private readonly fallbackNote = new Map<string, string>()
+  private readonly launcher: BlockLauncher
+  /** Hosted blocks whose package directory is gone already. */
+  private readonly cleared = new Set<string>()
   private timer: ReturnType<typeof setInterval> | null = null
   /** Serialises passes so a timer tick cannot interleave with a write-driven
    *  converge and spawn the same runner twice. */
@@ -193,6 +165,11 @@ export class BlockSupervisor {
   /** Launch passes asked for and not ended. */
   private passes = 0
   private readonly compositions: CompositionConverger
+  private readonly placement: AutomationPlacement
+  private readonly automations: AutomationHostConverger
+  private readonly watch: AutomationHostWatch | null
+  /** Hosted-kind blocks whose process stays: the host cannot take them over yet. */
+  private keptProcesses: ReadonlySet<string> = new Set()
 
   constructor(deps: BlockSupervisorDeps) {
     this.deps = deps
@@ -207,6 +184,56 @@ export class BlockSupervisor {
       isHalted: () => this.halted,
       ...(deps.afterPass === undefined ? {} : { afterPass: deps.afterPass }),
     })
+    const port = deps.automationHost ?? null
+    this.placement = new AutomationPlacement({
+      enabled: deps.sharedHostEnabled ?? (() => Promise.resolve(true)),
+      available: port !== null,
+      logger: deps.logger,
+    })
+    this.automations = new AutomationHostConverger({
+      store: deps.store,
+      host: deps.host,
+      port,
+      placement: this.placement,
+      storeLoaded: deps.storeLoaded,
+      logger: deps.logger,
+      ...(deps.alerts === undefined ? {} : { alerts: deps.alerts }),
+      ...(deps.openAlerts === undefined ? {} : { openAlerts: deps.openAlerts }),
+      isLaunching: (blockId) => this.launching.has(blockId),
+      hasProcess: (blockId) => this.launcher.materialized.has(blockId),
+      isHalted: () => this.halted,
+    })
+    this.launcher = new BlockLauncher({
+      root: deps.root,
+      host: deps.host,
+      compile: deps.compile,
+      ...(deps.compilerStamp === undefined ? {} : { compilerStamp: deps.compilerStamp }),
+      logger: deps.logger,
+      report: (blockId, status, error) => this.report(blockId, status, error),
+      stillWanted: (blockId) => this.wantedNow(blockId) !== null,
+      drop: (blockId) => this.dropLaunch(blockId),
+      noteFor: (block) => this.placement.noteFor(block),
+    })
+    this.watch =
+      port === null
+        ? null
+        : new AutomationHostWatch({
+            host: deps.host,
+            port,
+            placement: this.placement,
+            automations: this.automations,
+            logger: deps.logger,
+            ...(deps.alerts === undefined ? {} : { alerts: deps.alerts }),
+            converge: () => {
+              if (!this.halted) void this.converge()
+            },
+          })
+  }
+
+  /** Why an automation that should be running on the host is not; null when nothing is wrong. */
+  notRunningReason(blockId: string): string | null {
+    const block = this.deps.store.get(blockId)
+    return block === null ? null : this.automations.notRunningReason(block)
   }
 
   /**
@@ -219,11 +246,20 @@ export class BlockSupervisor {
     this.halted = false
     const settled = this.settledInTime(before)
     this.compositions.holdUntil(settled)
+    this.automations.holdUntil(settled)
     this.inFlight = this.inFlight.then(
       () => settled,
       () => settled,
     )
+    if (this.deps.storeLoaded()) {
+      void this.automations.markUnconfirmed().catch((err: unknown) => {
+        this.deps.logger.warn('core block status not written, the next pass tries again', {
+          meta: { error: errMsg(err) },
+        })
+      })
+    }
     void this.converge()
+    this.watch?.start()
     this.timer = setInterval(() => void this.converge(), intervalMs)
     this.timer.unref?.()
   }
@@ -258,6 +294,8 @@ export class BlockSupervisor {
   /** Stops the timer, and the queue in progress after the launches already under way. */
   stop(): void {
     this.halted = true
+    this.watch?.stop()
+    this.automations.stop()
     if (this.timer === null) return
     clearInterval(this.timer)
     this.timer = null
@@ -270,20 +308,24 @@ export class BlockSupervisor {
    * this call.
    */
   converge(): Promise<void> {
-    const { launched, composed } = this.requestPasses()
-    return Promise.all([launched, composed]).then(() => undefined)
+    const { launched, composed, hosted } = this.requestPasses()
+    return Promise.all([launched, composed, hosted]).then(() => undefined)
   }
 
   /**
-   * The two chains. With no launch pass under way, the next one sends the
-   * compositions once the runners that must go are stopped. With one under way
-   * (a queue can take over a minute) they are sent at once, never behind it.
+   * The three chains. With no launch pass under way, the next one sends the
+   * compositions and the hosted automations once the runners that must go are
+   * stopped. With one under way (a queue can take over a minute) they are sent
+   * at once, never behind it.
    */
   private requestPasses(): {
     readonly launched: Promise<void>
     readonly composed: Promise<void>
+    readonly hosted: Promise<void>
   } {
-    const now = this.passes > 0 ? this.compositions.request() : null
+    const busy = this.passes > 0
+    const now = busy ? this.compositions.request() : null
+    const hostNow = busy ? this.automations.request() : null
     this.passes += 1
     const pass = this.inFlight.then(
       () => this.runPass(),
@@ -294,7 +336,8 @@ export class BlockSupervisor {
     })
     // Boxed: the pass hands the composition promise on without waiting for it.
     const composed = now ?? pass.then(({ composed: asked }) => asked)
-    return { launched: this.inFlight, composed }
+    const hosted = hostNow ?? pass.then(({ hosted: asked }) => asked)
+    return { launched: this.inFlight, composed, hosted }
   }
 
   /**
@@ -348,6 +391,31 @@ export class BlockSupervisor {
       this.compositions.askRestart(blockId)
       return this.requestPasses().composed
     }
+    // One block's restart never restarts the shared host: whether that is needed is the watch's.
+    return this.restartPlaced(blockId).then(() => this.refuseWhileHostBusy(blockId))
+  }
+
+  private refuseWhileHostBusy(blockId: string): void {
+    if (this.automations.isAnswering) return
+    if (!this.automations.restartPending(blockId) && !this.automations.mayHold(blockId)) return
+    const name = this.deps.store.get(blockId)?.name ?? blockId
+    throw new Error(
+      `core-blocks: the shared automation host is busy — "${name}" was not restarted yet, ` +
+        'try again shortly. The other automations are left running.',
+    )
+  }
+
+  private restartPlaced(blockId: string): Promise<void> {
+    const block = this.deps.store.get(blockId)
+    if (
+      block !== null &&
+      this.placement.isHosted(block) &&
+      !this.launcher.materialized.has(blockId)
+    ) {
+      // The same as a composition: the host rebuilds its runtime.
+      this.automations.askRestart(blockId)
+      return this.requestPasses().hosted
+    }
     this.passes += 1
     const restarted = this.inFlight.then(
       () => this.runRestart(blockId),
@@ -371,60 +439,134 @@ export class BlockSupervisor {
         meta: { blockId, error: err instanceof Error ? err.message : String(err) },
       })
     }
-    this.materialized.delete(blockId)
-    this.fallbackNote.delete(blockId)
+    this.launcher.forget(blockId)
     await this.runPass()
   }
 
-  /** The launch half of a converge. `composed` is the composition pass it asked for, not awaited. */
-  private async runPass(): Promise<{ readonly composed: Promise<void> }> {
-    let composed: Promise<void> = Promise.resolve()
-    if (this.halted) return { composed }
+  /**
+   * The launch half of a converge, one batch of moving automations after another. `composed` and
+   * `hosted` are the passes it asked for, not awaited, except where a block waits for the host.
+   */
+  private async runPass(): Promise<{
+    readonly composed: Promise<void>
+    readonly hosted: Promise<void>
+  }> {
+    let composed: Promise<void> | null = null
+    let hosted: Promise<void> = Promise.resolve()
+    if (this.halted) return { composed: Promise.resolve(), hosted }
     try {
-      const { queued } = await this.reconcile()
-      // Asked here, after the runners that had to go are stopped.
-      composed = this.compositions.request()
-      await this.runQueue(queued)
+      for (;;) {
+        const { queued, moves } = await this.reconcile()
+        // Asked here, after the runners that had to go are stopped.
+        const asked = this.compositions.request()
+        composed ??= asked
+        hosted = this.automations.request()
+        await this.runQueue(queued, hosted)
+        if (!moves.more || this.halted) break
+        await hosted
+        // A batch that did not land stops the move: only the batch in hand is down.
+        if (!this.landed(moves)) break
+      }
       if (!this.halted) this.deps.afterPass?.()
     } catch (err) {
       this.deps.logger.error('core-blocks converge failed', {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
     }
-    return { composed }
+    return { composed: composed ?? Promise.resolve(), hosted }
   }
 
-  private async reconcile(): Promise<{ readonly queued: readonly QueuedLaunch[] }> {
+  private landed({ toHost, toProcess }: Moves): boolean {
+    return (
+      toHost.every((id) => this.automations.answeredFor(id)) &&
+      toProcess.every((id) => !this.automations.holds(id))
+    )
+  }
+
+  /** The next batch of automations to change plane, and those that keep running until theirs. */
+  private planMoves(
+    code: readonly CoreBlock[],
+    runners: ReadonlyMap<string, BlockRunnerSnapshot>,
+  ): Moves {
+    const rank = (block: CoreBlock): number =>
+      moveRank(this.placement.recipeOf(block), isUntouchedLink(block))
+    const ids = (blocks: readonly CoreBlock[]): string[] => blocks.map((block) => block.id)
+    const hosted = code.filter((b) => this.placement.isHosted(b) && runners.has(b.id))
+    const takes = this.placement.hostUp && this.automations.isAnswering
+    const toHost = nextBatch(takes ? hosted : [], rank)
+    // Only when nothing is placed any more: an edited block moves by itself.
+    const back = this.placement.placing
+      ? []
+      : code.filter((b) => this.automations.holds(b.id) && !runners.has(b.id))
+    const toProcess = nextBatch(back, rank)
+    const moving = new Set(ids(toHost.now))
+    this.keptProcesses = new Set(ids(hosted).filter((id) => !moving.has(id)))
+    this.automations.retain(new Set(ids(toProcess.later)))
+    return {
+      toHost: ids(toHost.now),
+      toProcess: ids(toProcess.now),
+      more: toHost.later.length > 0 || toProcess.later.length > 0,
+    }
+  }
+
+  private async reconcile(): Promise<{
+    readonly queued: readonly QueuedLaunch[]
+    readonly moves: Moves
+  }> {
     if (!this.deps.storeLoaded()) await this.deps.loadStore()
     const blocks = this.deps.store.list()
-    // Only CODE blocks get a runner of their own. A composition goes to the
-    // composer (below); a recipe is refused by name.
-    const mine = blocks.filter((b) => b.enabled && coreBlockSourceKind(b) === 'code')
+    const shared = this.placement.available && (await this.placement.read())
     const snapshots = await this.deps.host.list()
+    this.placement.noteRunners(snapshots)
+    await this.automations.markUnconfirmed()
     const runners = new Map(
       snapshots
         .map((r) => [blockIdFromAddonId(r.name), r] as const)
         .filter((pair): pair is readonly [string, BlockRunnerSnapshot] => pair[0] !== null),
     )
 
+    // Only CODE blocks get a runner of their own, and not those the shared host runs (D1339). A
+    // composition goes to the composer; a recipe is refused by name. A hosted automation that
+    // still has its process keeps it until its turn on the host.
+    const code = blocks.filter((b) => b.enabled && coreBlockSourceKind(b) === 'code')
+    // In one turn with the plan: no host pass may see the setting without what the plan retains.
+    this.placement.use(shared)
+    const moves = this.planMoves(code, runners)
+    const waitingTheirTurn = new Set(
+      this.placement.placing
+        ? []
+        : code
+            .filter((b) => this.automations.holds(b.id) && !moves.toProcess.includes(b.id))
+            .map((b) => b.id),
+    )
+    const mine = code.filter(
+      (b) =>
+        (!this.placement.isHosted(b) || this.keptProcesses.has(b.id)) &&
+        !waitingTheirTurn.has(b.id),
+    )
+
     // Tear down every block runner that should not be up: disabled, no longer
     // a code block, or deleted outright (the store knows nothing about it, so
     // its own runner name is the only handle on it).
     const wanted = new Set(mine.map((b) => b.id))
-    for (const [blockId, runner] of runners) {
-      if (wanted.has(blockId)) continue
-      this.deps.logger.info('stopping core block runner', {
-        meta: { blockId, runnerState: runner.state, reason: this.stopReason(blockId) },
-      })
-      await this.deps.host.stop(blockAddonId(blockId))
-      this.materialized.delete(blockId)
-      this.fallbackNote.delete(blockId)
-      if (this.deps.store.get(blockId) !== null) {
-        await this.reportStopped(blockId)
-      } else {
-        await removeBlockPackage(this.deps.root, blockId)
-      }
-    }
+    const unwanted = [...runners].filter(([blockId]) => !wanted.has(blockId))
+    await Promise.all(
+      unwanted.map(async ([blockId, runner]) => {
+        this.deps.logger.info('stopping core block runner', {
+          meta: { blockId, runnerState: runner.state, reason: this.stopReason(blockId) },
+        })
+        await this.deps.host.stop(blockAddonId(blockId))
+        this.launcher.forget(blockId)
+        const moved = code.some((b) => b.id === blockId)
+        if (this.deps.store.get(blockId) !== null) {
+          // A block that moved to the host is not stopped: the host's pass says what it is.
+          if (!moved) await this.reportStopped(blockId)
+        } else {
+          await removeBlockPackage(this.deps.root, blockId)
+        }
+      }),
+    )
+    await this.removeHostedPackages(blocks, runners)
 
     for (const block of blocks) {
       if (block.enabled && coreBlockSourceKind(block) === 'recipe') {
@@ -441,7 +583,8 @@ export class BlockSupervisor {
     const queued: QueuedLaunch[] = []
     for (const block of mine) {
       const runner = runners.get(block.id)
-      const stale = runner !== undefined && this.materialized.get(block.id) !== block.updatedAt
+      const stale =
+        runner !== undefined && this.launcher.materialized.get(block.id) !== block.updatedAt
       if (runner !== undefined && !stale) {
         // A status that cannot be written must not cost the other blocks their start.
         await this.reportRunnerState(block, runner).catch((err: unknown) =>
@@ -451,29 +594,59 @@ export class BlockSupervisor {
         )
         continue
       }
-      queued.push({ blockId: block.id, link: isUntouchedLink(block), restart: stale })
+      const link = isUntouchedLink(block)
+      const recipe = this.placement.available ? this.placement.recipeOf(block) : null
+      queued.push({
+        blockId: block.id,
+        link,
+        moved: recipe !== null && !this.placement.placing,
+        rank: moveRank(recipe, link),
+        restart: stale,
+      })
     }
-    return { queued }
+    return { queued, moves }
   }
 
-  /** The links first, {@link LINK_LAUNCH_LANES} at a time; then the rest, one after another. */
-  private async runQueue(queued: readonly QueuedLaunch[]): Promise<void> {
+  /** A block the host runs has no package on disk, whenever it moved there. */
+  private async removeHostedPackages(
+    blocks: readonly CoreBlock[],
+    runners: ReadonlyMap<string, BlockRunnerSnapshot>,
+  ): Promise<void> {
+    for (const block of blocks) {
+      if (!this.placement.isHosted(block) || this.keptProcesses.has(block.id)) continue
+      this.launcher.forget(block.id)
+      if (this.cleared.has(block.id)) continue
+      await removeBlockPackage(this.deps.root, block.id)
+      // Only once its runner is gone: a stop may still be under way.
+      if (!runners.has(block.id)) this.cleared.add(block.id)
+    }
+  }
+
+  /**
+   * The ones the host does not hold start at once; the others once it answered. In lanes: links and
+   * automations moving back, guards first. Then the rest, one after another.
+   */
+  private async runQueue(queued: readonly QueuedLaunch[], hosted: Promise<void>): Promise<void> {
     const startedAt = performance.now()
     const records: LaunchRecord[] = []
     const work = async (one: QueuedLaunch): Promise<void> => {
       const outcome = await this.launchQueued(one)
       records.push({ link: one.link, outcome, endedMs: elapsedMs(startedAt) })
     }
-    await inLanes(
-      queued.filter((q) => q.link),
-      LINK_LAUNCH_LANES,
-      work,
-    )
-    await inLanes(
-      queued.filter((q) => !q.link),
-      1,
-      work,
-    )
+    const inOrder = async (some: readonly QueuedLaunch[]): Promise<void> => {
+      const together = some.filter((q) => q.link || q.moved).toSorted((a, b) => a.rank - b.rank)
+      await inLanes(together, LINK_LAUNCH_LANES, work)
+      await inLanes(
+        some.filter((q) => !q.link && !q.moved),
+        1,
+        work,
+      )
+    }
+    const held = queued.filter((q) => this.automations.mayHold(q.blockId))
+    await Promise.all([
+      inOrder(queued.filter((q) => !held.includes(q))),
+      held.length === 0 ? Promise.resolve() : hosted.then(() => inOrder(held)),
+    ])
     // A store that has not been read yet shows no blocks: that is not the queue of the start.
     if (!this.startQueuePending || this.halted || !this.deps.storeLoaded()) return
     this.startQueuePending = false
@@ -493,15 +666,17 @@ export class BlockSupervisor {
       // Read again: the block may have been saved, switched off or deleted while it waited.
       const block = this.wantedNow(blockId)
       if (block === null) return await this.dropLaunch(blockId)
+      // Checked after the block is marked as launching, so the host's pass cannot take it now.
+      if (this.automations.mayHold(blockId)) return await this.waitForHost(blockId)
       if (restart) {
         this.deps.logger.info('core block code changed — restarting its runner', {
           meta: { blockId, name: block.name },
         })
         await this.deps.host.stop(blockAddonId(blockId))
-        this.materialized.delete(blockId)
-        this.fallbackNote.delete(blockId)
+        this.launcher.forget(blockId)
       }
-      return await this.launch(block, link, restart)
+      this.cleared.delete(blockId)
+      return await this.launcher.launch(block, link, restart)
     } catch (err: unknown) {
       this.deps.logger.error('core block launch failed, the queue goes on', {
         meta: { blockId, error: errMsg(err) },
@@ -516,144 +691,44 @@ export class BlockSupervisor {
   private wantedNow(blockId: string): CoreBlock | null {
     if (this.halted) return null
     const block = this.deps.store.get(blockId)
-    return block !== null && block.enabled && coreBlockSourceKind(block) === 'code' ? block : null
+    if (block === null || !block.enabled || coreBlockSourceKind(block) !== 'code') return null
+    return this.placement.isHosted(block) && !this.keptProcesses.has(blockId) ? null : block
+  }
+
+  /** The host may still run it: started by a following pass, once the host says it does not. */
+  private async waitForHost(blockId: string): Promise<LaunchOutcome> {
+    this.deps.logger.info('core block waits for the shared automation host to stop it', {
+      meta: { blockId },
+    })
+    await this.report(
+      blockId,
+      'starting',
+      'waiting for the shared automation host to stop it before it starts on its own',
+    )
+    return 'dropped'
   }
 
   /** A block that is no longer wanted when its turn comes is left as a stopped one is. */
   private async dropLaunch(blockId: string): Promise<LaunchOutcome> {
     const reason = this.halted ? 'the hub is stopping' : this.stopReason(blockId)
+    const now = this.deps.store.get(blockId)
+    const moved = now !== null && now.enabled && this.placement.isHosted(now)
     this.deps.logger.info('core block not started, it is no longer wanted', {
       meta: { blockId, reason },
     })
-    if (this.halted) return 'dropped'
+    if (this.halted || moved) return 'dropped'
     if (this.deps.store.get(blockId) === null) await removeBlockPackage(this.deps.root, blockId)
     else await this.reportStopped(blockId)
     return 'dropped'
   }
 
-  /** Compile, write the package, spawn. Each failure is reported ON the block
-   *  — the author asked for this to run, so they are owed the reason it does
-   *  not. */
-  private async launch(
-    block: CoreBlock,
-    link: boolean,
-    restarted: boolean,
-  ): Promise<LaunchOutcome> {
-    const startedAt = performance.now()
-    const { files, entry } = resolveCoreBlockFiles(block)
-    const source = { code: block.code, files, entry }
-    const addonDir = path.join(this.deps.root, block.id)
-    const sourceHash = blockSourceHash(source)
-    const diskStamp = await readBuildStamp(addonDir)
-    const sameSource = diskStamp !== null && diskStamp.source === sourceHash
-    const compiler = await this.compilerNow()
-
-    let js: string | undefined
-    let stamp: BuildStamp | undefined
-    let fallback: string | null = null
-    let compile: 'skipped' | 'compiled' | 'last-good-build' = 'compiled'
-    let compileMs: number | null = null
-    this.fallbackNote.delete(block.id)
-
-    // Built from this very source by this very compiler: nothing to compile.
-    const cached =
-      sameSource && compiler !== null && diskStamp.compiler === compiler
-        ? await readBuiltJs(addonDir)
-        : null
-    if (cached !== null && diskStamp !== null) {
-      js = cached
-      stamp = diskStamp
-      compile = 'skipped'
-      this.deps.logger.info('core block build is current, compile skipped', {
-        meta: { blockId: block.id, name: block.name },
-      })
-    } else {
-      const compileAt = performance.now()
-      const compiled = await this.deps.compile(source)
-      compileMs = elapsedMs(compileAt)
-      if (compiled.ok && compiled.js !== undefined) {
-        js = compiled.js
-        stamp = compiler !== null ? { source: sourceHash, compiler } : undefined
-      } else {
-        const reason = `the block does not compile: ${compiled.error ?? 'unknown'}`
-        // The last good build of THIS source still runs: a compiler that broke
-        // on the node (an upgrade, a missing package) must not kill a block
-        // that worked yesterday. A different source never falls back — that
-        // would run older logic than the operator saved.
-        const last = sameSource ? await readBuiltJs(addonDir) : null
-        if (last === null || diskStamp === null) {
-          await this.report(block.id, 'failed', reason)
-          return 'failed'
-        }
-        js = last
-        compile = 'last-good-build'
-        stamp = diskStamp
-        fallback = `${reason} — running the last good build of this source`
-        this.deps.logger.warn('core block compile failed, running the last good build', {
-          meta: { blockId: block.id, name: block.name, error: compiled.error ?? 'unknown' },
-        })
-      }
-    }
-    // Switched off or deleted while it was compiling, or the hub is stopping.
-    if (this.wantedNow(block.id) === null) return this.dropLaunch(block.id)
-    if (fallback !== null) this.fallbackNote.set(block.id, fallback)
-    try {
-      const writeAt = performance.now()
-      const pkg = await materializeBlock({
-        root: this.deps.root,
-        blockId: block.id,
-        blockName: block.name,
-        js,
-        files,
-        settingsSchema: block.settingsSchema,
-        stamp,
-      })
-      const writeMs = elapsedMs(writeAt)
-      const spawnAt = performance.now()
-      await this.deps.host.spawn({
-        runnerId: pkg.addonId,
-        addonId: pkg.addonId,
-        addonDir: pkg.addonDir,
-      })
-      this.materialized.set(block.id, block.updatedAt)
-      this.deps.logger.info('core block runner spawned', {
-        meta: {
-          blockId: block.id,
-          name: block.name,
-          runnerId: pkg.addonId,
-          link,
-          restarted,
-          compile,
-          compileMs,
-          writeMs,
-          spawnMs: elapsedMs(spawnAt),
-          launchMs: elapsedMs(startedAt),
-        },
-      })
-      await this.report(block.id, 'starting', fallback ?? undefined)
-      return 'spawned'
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      // A runner that is already up is the outcome we wanted, reached by
-      // somebody else — a converge that raced a write, most often. Reporting
-      // `failed` there would tell the operator their running block is broken.
-      // Same tolerance `ensureForkedRunner` applies to addons.
-      if (/already running/i.test(message)) {
-        this.materialized.set(block.id, block.updatedAt)
-        await this.report(block.id, 'starting', fallback ?? undefined)
-        return 'spawned'
-      }
-      this.deps.logger.error('core block failed to start', {
-        meta: { blockId: block.id, name: block.name, error: message },
-      })
-      await this.report(block.id, 'failed', `could not start the block: ${message}`)
-      return 'failed'
-    }
-  }
-
   private async reportRunnerState(block: CoreBlock, runner: BlockRunnerSnapshot): Promise<void> {
     const status = RUNNER_STATE_TO_STATUS[runner.state]
     if (status === null) return
+    if (runner.state === 'refused') {
+      await this.report(block.id, 'failed', 'the block was refused at start and is not respawned')
+      return
+    }
     if (runner.state === 'failed') {
       await this.report(
         block.id,
@@ -667,17 +742,11 @@ export class BlockSupervisor {
       await this.report(block.id, 'starting', 'the block crashed — a respawn is scheduled')
       return
     }
-    await this.report(block.id, status, this.fallbackNote.get(block.id))
-  }
-
-  /** The compiler stamp now, or null when it cannot be named (then nothing is skipped). */
-  private async compilerNow(): Promise<string | null> {
-    if (this.deps.compilerStamp === undefined) return null
-    try {
-      return await this.deps.compilerStamp()
-    } catch {
-      return null
-    }
+    await this.report(
+      block.id,
+      status,
+      this.launcher.fallbackNotes.get(block.id) ?? this.placement.noteFor(block),
+    )
   }
 
   private report(blockId: string, status: CoreBlock['status'], error?: string): Promise<void> {
@@ -695,6 +764,7 @@ export class BlockSupervisor {
     const block = this.deps.store.get(blockId)
     if (block === null) return 'deleted'
     if (!block.enabled) return 'disabled'
+    if (this.placement.isHosted(block)) return 'moved to the shared automation host'
     return 'not a code block'
   }
 }

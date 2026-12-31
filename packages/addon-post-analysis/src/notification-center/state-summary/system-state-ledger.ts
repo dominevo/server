@@ -35,11 +35,11 @@
  */
 import { isDeepStrictEqual } from 'node:util'
 import { compareVersions, type IScopedLogger, type NcSystemEventKind } from '@dominevo/types'
-import { BootWindowRows } from '../boot-window-rows.js'
 import { DurableLedger, type DurableLedgerSpec } from '../../durable/durable-ledger.js'
 import { type DurableKindDeps } from '../../durable/durable-wiring.js'
-import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import type { AddonUpdateComplete } from '../addon-update-complete.js'
+import { BootWindowRows } from '../boot-window-rows.js'
+import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import type { NcSystemEventSubject } from '../rule-engine.js'
 import type { NcRolloutFailure } from '../update-rollout-store.js'
 
@@ -323,7 +323,11 @@ export class NcSystemStateLedger {
       case 'device-disabled':
       case 'detection-blind':
       case 'node-inference-unavailable':
+        this.open(system, atMs)
+        return
       case 'addon-crash-loop':
+        // A restarted or left-out automation host stopped nothing: its automations run.
+        if (system.bodyKey?.startsWith('system.automation.host-') === true) return
         this.open(system, atMs)
         return
       case 'stream-online':

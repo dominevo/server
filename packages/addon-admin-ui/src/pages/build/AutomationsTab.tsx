@@ -243,11 +243,16 @@ export function AutomationsTab({
                     { name: block.name },
                   )
                 : result.reason === 'not-running'
-                  ? t(
-                      'automation.runNow.refused.notRunning',
-                      '{{name}} is not running yet: its engine is not up.',
-                      { name: block.name },
-                    )
+                  ? [
+                      t(
+                        'automation.runNow.refused.notRunning',
+                        '{{name}} is not running yet: its engine is not up.',
+                        { name: block.name },
+                      ),
+                      result.detail,
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
                   : t('automation.runNow.refused.other', '{{name}} cannot be run by hand.', {
                       name: block.name,
                     }),

@@ -511,6 +511,30 @@ export {
   UnreleasedClaimSchema,
 } from './composer.cap.js'
 export {
+  AUTOMATION_HOST_ADDON_ID,
+  AUTOMATION_HOST_ALERT_ID,
+  AUTOMATION_HOST_RUNNER_ID,
+  AUTOMATION_NOTICES,
+  type AutomationNotice,
+  automationNoticeOf,
+  type AutomationHostApplyInput,
+  AutomationHostApplyInputSchema,
+  type AutomationHostApplyResult,
+  AutomationHostApplyResultSchema,
+  type AutomationHostPingInput,
+  AutomationHostPingInputSchema,
+  type AutomationHostPingResult,
+  AutomationHostPingResultSchema,
+  automationHostCapability,
+  type HostedAutomation,
+  HostedAutomationSchema,
+  type HostedAutomationVerdict,
+  HostedAutomationVerdictSchema,
+  type IAutomationHostProvider,
+  mayActForBlock,
+  reservedRunnerRefusal,
+} from './automation-host.cap.js'
+export {
   type AutomationRunNowRefusal,
   AutomationRunNowRefusalSchema,
   type AutomationRunNowResult,
@@ -5977,6 +6001,7 @@ import type { climateWindowCapability } from './climate-window.cap.js'
 import type { clusterUpdateCapability } from './cluster-update.cap.js'
 import type { colorCapability } from './color.cap.js'
 import type { composerCapability } from './composer.cap.js'
+import type { automationHostCapability } from './automation-host.cap.js'
 import type { connectivityCapability } from './connectivity.cap.js'
 import type { consumablesCapability } from './consumables.cap.js'
 import type { contactCapability } from './contact.cap.js'
@@ -6308,6 +6333,7 @@ type AnyCapability =
   | typeof egressRoutesCapability
   | typeof notificationOutputCapability
   | typeof composerCapability
+  | typeof automationHostCapability
   | typeof coreBlocksCapability
   | typeof notificationRulesCapability
   | typeof pipelineAnalyticsCapability

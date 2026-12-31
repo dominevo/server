@@ -1,5 +1,6 @@
 import type { Alert, AlertSeverity, AlertStatus, ConfigUISchema } from '@dominevo/types'
 import {
+  automationNoticeOf,
   AlertSchema,
   alertEpisodeId,
   alertEpisodePayload,
@@ -189,6 +190,11 @@ function runnerCategoryOf(state: RunnerAlertState): string {
       : 'addon.crashed'
 }
 
+function noticeOf(value: unknown): Pick<RunnerAlertRecord, 'notice'> {
+  const notice = automationNoticeOf(value)
+  return notice === null ? {} : { notice }
+}
+
 function parseRunnerRecord(value: unknown): RunnerAlertRecord | null {
   if (typeof value !== 'object' || value === null) return null
   const rec = value as Record<string, unknown>
@@ -218,6 +224,7 @@ function parseRunnerRecord(value: unknown): RunnerAlertRecord | null {
     ...(typeof rec['crashesInWindow'] === 'number'
       ? { crashesInWindow: rec['crashesInWindow'] }
       : {}),
+    ...noticeOf(rec['notice']),
   }
 }
 

@@ -60,6 +60,24 @@ describe('NcSystemStateLedger', () => {
     expect(ledger.openRows()).toEqual([])
   })
 
+  it('a restarted or left-out automation host opens no row: nothing of it is stopped', () => {
+    const ledger = new NcSystemStateLedger({ rows: mapPort() })
+    const notice = (of: string, runnerId: string) =>
+      subject({
+        kind: 'addon-crash-loop',
+        subject: `addon-crash:hub:${runnerId}`,
+        nodeId: 'hub',
+        titleKey: `system.automation.${of}.title`,
+        bodyKey: `system.automation.${of}.body`,
+        textParams: { addons: 'x' },
+      })
+    ledger.observe(notice('host-restarted', 'automation-host-answering'), 1)
+    ledger.observe(notice('host-left-out', 'automation-host-answering'), 2)
+    expect(ledger.openRows()).toEqual([])
+    ledger.observe(notice('automation-stopped', 'core-block-a'), 3)
+    expect(ledger.openRows()).toHaveLength(1)
+  })
+
   describe('one-time migration of the pre-D883 per-cam-stream keys', () => {
     function legacyRow(key: string, deviceId: number): NcSystemStateRow {
       return {

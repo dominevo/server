@@ -43,6 +43,14 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
         create: { mutate: vi.fn() },
         setEnabled: { mutate: vi.fn() },
         delete: { mutate: vi.fn() },
+        runNow: {
+          mutate: () =>
+            Promise.resolve({
+              status: 'refused',
+              reason: 'not-running',
+              detail: 'the shared automation host does not answer',
+            }),
+        },
       },
     },
   }),
@@ -114,5 +122,23 @@ describe('AutomationsTab row click', () => {
     expect(toasts[0]?.message).toContain('step 1 (Run code)')
     expect(toasts[0]?.message).toContain('readField')
     expect(toasts[0]?.message).toContain('will not follow a device that is replaced or removed')
+  })
+})
+
+describe('AutomationsTab run by hand', () => {
+  it('a refusal says why the automation is not running, when that is known', async () => {
+    const toasts: LocalToast[] = []
+    const stop = subscribeToasts((toast) => toasts.push(toast))
+    renderTab()
+    await waitFor(() => expect(screen.getByText('Feed the dog')).toBeTruthy())
+    const [menu] = screen.getAllByTitle('More actions')
+    if (menu === undefined) throw new Error('setup: no row menu')
+    fireEvent.click(menu)
+    fireEvent.click(await screen.findByText('Run now'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Run now' }))
+    await waitFor(() => expect(toasts).toHaveLength(1))
+    stop()
+    expect(toasts[0]?.message).toContain('is not running yet')
+    expect(toasts[0]?.message).toContain('the shared automation host does not answer')
   })
 })

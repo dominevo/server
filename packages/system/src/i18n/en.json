@@ -899,5 +899,11 @@
   "calendars.service.endMs": "End",
   "calendars.service.allDay": "All day",
   "calendars.service.location": "Location",
-  "model.too-large-to-send": "Model \"{model}\" is {size} GiB: the hub sends models of up to {limit} GiB to a node"
+  "model.too-large-to-send": "Model \"{model}\" is {size} GiB: the hub sends models of up to {limit} GiB to a node",
+  "globalSettings.s_automation_host.title": "Automations",
+  "globalSettings.s_automation_host.description": "How the automations made in the app run on the hub.",
+  "globalSettings.s_automation_host.shared.label": "Run links and automations in one process",
+  "globalSettings.s_automation_host.shared.description": "On: device links and the automations made in the editor share one process. One that fails stops alone. Off: each has a process of its own, which uses more memory. Scripts and automations with a code step always have their own.",
+  "manifest.automation-host.name": "Automation Host",
+  "manifest.automation-host.description": "Runs the automations made in the app (Customize links and editor automations without a code step) in ONE process, fed by Core Blocks. One that fails stops alone and saving one does not restart the others. Hub-only, in its own runner."
 }

@@ -48,6 +48,9 @@ const base = buildLibPreset({
     'builtins/core-blocks/core-blocks.addon': 'src/builtins/core-blocks/core-blocks.addon.ts',
     'builtins/composer/index': 'src/builtins/composer/index.ts',
     'builtins/composer/composer.addon': 'src/builtins/composer/composer.addon.ts',
+    'builtins/automation-host/index': 'src/builtins/automation-host/index.ts',
+    'builtins/automation-host/automation-host.addon':
+      'src/builtins/automation-host/automation-host.addon.ts',
     'builtins/liveness-monitor/index': 'src/builtins/liveness-monitor/index.ts',
     'builtins/liveness-monitor/liveness-monitor.addon':
       'src/builtins/liveness-monitor/liveness-monitor.addon.ts',

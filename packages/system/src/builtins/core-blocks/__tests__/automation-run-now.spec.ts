@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { requestAutomationRun } from '../automation-run-now.js'
 import { recordingLogger } from './fixtures.js'
 
-type BlockFacts = Pick<CoreBlock, 'name' | 'code' | 'enabled' | 'status'>
+type BlockFacts = Pick<CoreBlock, 'name' | 'code' | 'enabled' | 'status' | 'lastError'>
 const AUTOMATION: BlockFacts = {
   name: 'Feed the cat',
   code: 'const AUTOMATION_RECIPE = {} as const',
@@ -11,13 +11,18 @@ const AUTOMATION: BlockFacts = {
   status: 'running',
 }
 
-async function run(block: BlockFacts | null, evaluateConditions = true) {
+async function run(
+  block: BlockFacts | null,
+  evaluateConditions = true,
+  notRunning: string | null = null,
+) {
   const requests: Array<{ owner: string; request: PendingManualRun }> = []
   const emitted: Array<{ category: string; data: Record<string, unknown> }> = []
   const log = recordingLogger()
   const result = await requestAutomationRun(
     {
       block,
+      notRunning,
       now: () => 777,
       ledger: { requestRun: async (owner, request) => void requests.push({ owner, request }) },
       eventBus: {
@@ -59,6 +64,18 @@ describe('requestAutomationRun', () => {
     expect(a.result).toEqual({ status: 'refused', reason: 'not-running' })
     expect(a.emitted).toEqual([])
     expect(a.requests).toEqual([])
+  })
+
+  it('refuses with the reason what no engine can claim, whatever the stored status says', async () => {
+    const a = await run(AUTOMATION, true, 'the shared automation host does not answer')
+    expect(a.result).toEqual({
+      status: 'refused',
+      reason: 'not-running',
+      detail: 'the shared automation host does not answer',
+    })
+    expect(a.requests).toEqual([])
+    const waiting = await run({ ...AUTOMATION, status: 'starting', lastError: 'waiting' })
+    expect(waiting.result).toMatchObject({ reason: 'not-running', detail: 'waiting' })
   })
 
   it('refuses a plain script and an unknown block', async () => {

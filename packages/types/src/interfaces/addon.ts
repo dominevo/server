@@ -1,15 +1,17 @@
-import type { AppAssetDigest } from '../capabilities/apps.cap.js'
 import type { z } from 'zod'
-import type { DefinedAddonEvent } from '../events/addon-event-kinds.js'
-import type { FetchDeviceOptions } from '../device/device-context.js'
 import type { PackageRequires } from '../addon/package-requires.js'
 import type { ScopedSettingsDeclaration, ScopedSettingsScope } from '../addon/scoped-settings.js'
+import type { AppAssetDigest } from '../capabilities/apps.cap.js'
 import type { CapabilityDefinition, InferProvider } from '../capabilities/capability-definition.js'
 import type { CustomActionCaller, CustomActionsSpec } from '../capabilities/custom-actions.js'
+import type { FetchDeviceOptions } from '../device/device-context.js'
+import type { DefinedAddonEvent } from '../events/addon-event-kinds.js'
 import type { SecretsAccess } from '../keychain/secrets-access.js'
 import type { DebugEmitter } from '../logging/debug-watch.js'
+import type { AcceleratorCompute } from '../pipeline/auto-tune/accelerator-compute.js'
 import type { RecordsAccess } from '../records/records-access.js'
 import type { PipelineSlot } from '../types/pipeline.js'
+import type { AddonDataFolder, AddonDataFolderDeclarer } from './addon-data-folder.js'
 import type { AddonDataPlane } from './addon-data-plane.js'
 import type { AddonNodeStreams } from './addon-node-streams.js'
 import type { AddonPeerBytes } from './addon-peer-bytes.js'
@@ -18,10 +20,8 @@ import type { ConfigUISchema, ConfigUISchemaWithValues, FieldProbeResult } from 
 import type { IEventBus, ReadinessScope } from './event-bus.js'
 import type { ICapabilityRegistry } from './kernel-abstractions.js'
 import type { IScopedLogger } from './logging.js'
-import type { AcceleratorCompute } from '../pipeline/auto-tune/accelerator-compute.js'
 import type { CoralInfo, NvidiaInfo } from './platform.js'
 import type { ICapabilityHandle } from './readiness.js'
-import type { AddonDataFolder, AddonDataFolderDeclarer } from './addon-data-folder.js'
 import type {
   StorageLocationDeclaration,
   StorageLocationDeclarer,
@@ -280,6 +280,12 @@ export interface ChildDeviceCaps {
  * Grouped under `ctx.kernel` to separate kernel plumbing from
  * addon-level concerns (logger, settings, devices, api).
  */
+/** What a runner that acts for a core block calls and logs with. */
+export interface ActingIdentity {
+  readonly api: AddonContext['api']
+  readonly logger: IScopedLogger
+}
+
 export interface IKernelServices {
   /**
    * The Moleculer nodeID for this process (e.g. `'hub'` on the hub, or the
@@ -296,6 +302,13 @@ export interface IKernelServices {
    * identity.
    */
   readonly runnerIdForAddon?: (addonId: string) => string
+
+  /**
+   * The hub client and the logger of another identity, for the one runner that hosts several core
+   * blocks (the automation host, D1339): its calls and log lines carry the block's addon id as a
+   * block's own process would. Refused for any other addon or identity, here and by the parent.
+   */
+  readonly actAs?: (addonId: string) => ActingIdentity
 
   /**
    * Local storage provider — direct filesystem access with zero serialization.

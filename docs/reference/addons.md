@@ -4,7 +4,7 @@
 
 # Addons
 
-115 addon manifests across 60 packages.
+116 addon manifests across 60 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -30,6 +30,7 @@ this column exists to stop.
 | `audio-analyzer` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | — | — | `audio-analysis` `audio-analyzer` |
 | `auth-oidc` | `@dominevo/addon-auth` | system | own runner | `hub-only` | `auth` | — | `addon-routes` `auth-provider` `integration-instances` `login-method` |
 | `auth-webauthn` | `@dominevo/addon-auth` | system | own runner | `hub-only` | `auth` | — | `addon-widgets-source` `login-method` `user-passkeys` |
+| `automation-host` | `@dominevo/server-framework` | system | own runner | `hub-only` | `automation-host` | — | `automation-host` |
 | `autotrack` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `ptz-autotrack` |
 | `backup-orchestrator` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `backup` |
 | `benchmark` | `@dominevo/addon-benchmark` | system | own runner | `hub-only` | `ml` | — | `addon-pages-source` |
@@ -142,4 +143,4 @@ this column exists to stop.
 - `networking` — 5
 - `pipeline` — 8
 - `providers` — 31
-- `system` — 56
+- `system` — 57

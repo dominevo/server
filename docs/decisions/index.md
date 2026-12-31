@@ -4,7 +4,7 @@
 
 # Decisions
 
-1294 architecture decision records. One file per decision, never
+1295 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1309,6 +1309,7 @@ that rots.
 | D1336 | [A live-view token can name a grant the hub holds, and it is good only while the hub holds it](adr-1336-a-live-token-can-carry-a-grant-the-hub-holds-on-an-allow-list.md) | ✅ accepted | 2026-12-30 |
 | D1337 | [An Android phone registers for doorbell calls only, proved by key attestation](adr-1337-an-android-phone-registers-for-doorbell-calls-only-proved-by-key-attestation.md) | ✅ accepted | 2026-12-30 |
 | D1338 | [On a phone's own methods, proven ownership of the phone is the owner's reach of it](adr-1338-owning-a-phone-is-its-owners-reach-of-it.md) | ✅ accepted | 2026-12-30 |
+| D1339 | [A recipe without a "Run code" step is run by one shared automation host](adr-1339-a-recipe-without-a-code-step-is-run-by-one-shared-automation-host.md) | ✅ accepted | 2026-12-31 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

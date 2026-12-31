@@ -5,6 +5,8 @@
 export const DOOR_ONLY_CAPABILITIES: readonly string[] = [
   // The `services` door.
   'service-source',
+  // The shared automation host: `core-blocks` alone feeds it.
+  'automation-host',
 ]
 
 /** The refusal of a call to a {@link DOOR_ONLY_CAPABILITIES}, in words. */

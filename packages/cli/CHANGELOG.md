@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Switching detection and camera functions is refused when the previewed state changed, warns first when the privacy mask comes off, and says when a write was not confirmed
 - The privacy mask warning names only what will get the picture, and error messages from the hub are shown with credentials redacted
 - Detection is not left without a detecting device unless that is asked for by name, also for a node whose devices are not usable at the moment
+- The API catalogue lists the automation host's new health question, answered to core-blocks alone.
 
 ## [0.1.125] - 2026-12-31
 

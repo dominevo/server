@@ -33,6 +33,9 @@ import type { NcReleasedImage } from './state-summary/state-summary-stamps.js'
 import type { NcUpdateFact } from './update-list.js'
 import {
   addonEventSubjectIds,
+  AUTOMATION_HOST_ALERT_ID,
+  type AutomationNotice,
+  automationNoticeOf,
   alertEpisodeKind,
   parseAlertEpisodePayload,
   deviceAttentionKind,
@@ -1463,8 +1466,11 @@ export function incomingFromSystemEvent(
       // because an operator narrows this by "where", not by "which addon".
       const nodeId = stringField(data, 'nodeId')
       const runnerId = stringField(data, 'runnerId')
+      if (nodeId === undefined || runnerId === undefined) return null
+      const notice = automationNoticeOf(data['notice'])
+      if (notice !== null) return automationNotice(facts, data, notice, nodeId, runnerId)
       const crashes = numberField(data, 'crashesInWindow')
-      if (nodeId === undefined || runnerId === undefined || crashes === undefined) return null
+      if (crashes === undefined) return null
       const ids = data['addonIds']
       const addons = Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []
       // The runner's own name (a core block's, an addon's manifest) and its real
@@ -1845,12 +1851,17 @@ function incomingFromAlertEpisode(
   if (attention !== null) return attention
   const kind = alertEpisodeKind(payload.severity, payload.phase)
   if (kind === null) return null
+  // The shared automation host answering again has words of its own, in every language.
+  const textKey =
+    payload.phase === 'resolved' && payload.sourceId === AUTOMATION_HOST_ALERT_ID
+      ? 'system.automation.host-answering'
+      : `system.${kind}`
   return systemSubject({
     facts,
     kind,
     subject: `alert:${payload.episodeId}`,
-    titleKey: `system.${kind}.title`,
-    bodyKey: `system.${kind}.body`,
+    titleKey: `${textKey}.title`,
+    bodyKey: `${textKey}.body`,
     textParams: {
       title: payload.title,
       message: payload.message,
@@ -1862,6 +1873,35 @@ function incomingFromAlertEpisode(
     },
     ...(payload.nodeId !== undefined ? { nodeId: payload.nodeId } : {}),
     ...raisedAlertAction(payload),
+  })
+}
+
+/**
+ * The shared automation host, or one of its automations (D1339). Delivered by the crash-loop kind,
+ * so a rule that watches for that hears of these too, but in words of their own: nothing crashed
+ * a number of times.
+ */
+function automationNotice(
+  facts: NcSystemEventFacts,
+  data: Record<string, unknown>,
+  notice: AutomationNotice,
+  nodeId: string,
+  runnerId: string,
+): NcIncomingEvent {
+  // A later, worse notice of the same host must not share the first one's cooldown.
+  const suffix = notice === 'host-left-out' ? ':left-out' : ''
+  return systemSubject({
+    facts,
+    kind: 'addon-crash-loop',
+    subject: `addon-crash:${nodeId}:${runnerId}${suffix}`,
+    titleKey: `system.automation.${notice}.title`,
+    bodyKey: `system.automation.${notice}.body`,
+    textParams: {
+      nodeId,
+      addons: stringField(data, 'displayName') ?? runnerId,
+      cause: stringField(data, 'lastError') ?? '',
+    },
+    nodeId,
   })
 }
 

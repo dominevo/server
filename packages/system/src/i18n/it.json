@@ -899,5 +899,11 @@
   "calendars.service.endMs": "Fine",
   "calendars.service.allDay": "Tutto il giorno",
   "calendars.service.location": "Luogo",
-  "model.too-large-to-send": "Il modello \"{model}\" è di {size} GiB: l'hub invia a un nodo modelli fino a {limit} GiB"
+  "model.too-large-to-send": "Il modello \"{model}\" è di {size} GiB: l'hub invia a un nodo modelli fino a {limit} GiB",
+  "globalSettings.s_automation_host.title": "Automazioni",
+  "globalSettings.s_automation_host.description": "Come girano sull'hub le automazioni create nell'app.",
+  "globalSettings.s_automation_host.shared.label": "Esegui collegamenti e automazioni in un solo processo",
+  "globalSettings.s_automation_host.shared.description": "Attivo: i collegamenti tra dispositivi e le automazioni create nell'editor condividono un processo. Se una si guasta, si ferma solo lei. Disattivo: ognuna ha un processo proprio, che usa più memoria. Gli script e le automazioni con un passo di codice ne hanno sempre uno proprio.",
+  "manifest.automation-host.name": "Host delle automazioni",
+  "manifest.automation-host.description": "Esegue in un solo processo le automazioni create nell'app (collegamenti e automazioni dell'editor senza un passo di codice). Quella che si guasta si ferma da sola."
 }

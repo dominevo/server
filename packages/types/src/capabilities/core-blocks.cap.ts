@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { LinkPausesSchema } from '../automation/link-pause.js'
+import { OnForHoldsSchema } from '../automation/on-for.js'
 import { AutomationRecipeSchema, MAX_TRACE_KEEP } from '../automation/recipe.js'
 import {
   TemplateInputValuesSchema,
@@ -9,8 +11,6 @@ import {
   AutomationStateDocSchema,
   PendingManualRunSchema,
 } from '../automation/trace.js'
-import { OnForHoldsSchema } from '../automation/on-for.js'
-import { LinkPausesSchema } from '../automation/link-pause.js'
 import {
   CapLinksReadSchema,
   MigrateCapLinksInputSchema,
@@ -70,17 +70,11 @@ import {
  * ```
  */
 
-/**
- * Prefix for a block's generated addon id AND its runner id — one addon, one
- * process, so the two are the same string (D2).
- *
- * It lives on the CONTRACT rather than beside the code that materialises the
- * package, because it is not an implementation detail: the operator surface
- * reads a block's logs by asking `logs.query` for `addonId = core-block-<id>`,
- * with no cap and no store of its own. Two copies of this string is one copy
- * too many — a drift would show as a logs pane that is simply always empty.
- */
-export const CORE_BLOCK_ADDON_PREFIX = 'core-block-'
+export {
+  CORE_BLOCK_ADDON_PREFIX,
+  coreBlockAddonId,
+  coreBlockIdFromAddonId,
+} from './core-block-addon-id.js'
 
 /**
  * The builtin's own addon id — and, because of that, the OWNER of the
@@ -99,19 +93,6 @@ export const CORE_BLOCK_ADDON_PREFIX = 'core-block-'
  * so a second copy of the string is a block that silently declares into nowhere.
  */
 export const CORE_BLOCKS_ADDON_ID = 'core-blocks'
-
-/** The addon/runner id a block's process runs under. */
-export function coreBlockAddonId(blockId: string): string {
-  return `${CORE_BLOCK_ADDON_PREFIX}${blockId}`
-}
-
-/** The block id behind a generated addon/runner id, or null when the id belongs
- *  to something else. The inverse of {@link coreBlockAddonId}. */
-export function coreBlockIdFromAddonId(addonId: string): string | null {
-  if (!addonId.startsWith(CORE_BLOCK_ADDON_PREFIX)) return null
-  const rest = addonId.slice(CORE_BLOCK_ADDON_PREFIX.length)
-  return rest.length > 0 ? rest : null
-}
 
 /** What a block's process is doing. Mirrors the addon runner's own lifecycle so
  *  a failing block reads the same way a failing addon does. `degraded` is a
@@ -457,7 +438,12 @@ export type AutomationRunNowRefusal = z.infer<typeof AutomationRunNowRefusalSche
 export const AutomationRunNowResultSchema = z.discriminatedUnion('status', [
   /** `requestedAt` is the hub's clock: a trace started at or after it answers this click. */
   z.object({ status: z.literal('requested'), requestedAt: z.number() }),
-  z.object({ status: z.literal('refused'), reason: AutomationRunNowRefusalSchema }),
+  z.object({
+    status: z.literal('refused'),
+    reason: AutomationRunNowRefusalSchema,
+    /** Why the block is not running, when that is known. */
+    detail: z.string().optional(),
+  }),
 ])
 export type AutomationRunNowResult = z.infer<typeof AutomationRunNowResultSchema>
 

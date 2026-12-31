@@ -8,6 +8,7 @@ import type {
   StorageLocationDeclarer,
 } from '@dominevo/types'
 import { asJsonObject, parseJsonUnknown, validateAddonDataFolders } from '@dominevo/types'
+import { reservedRunnerRefusal } from '@dominevo/types/addon'
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -376,6 +377,9 @@ export class AddonLoader {
     if (declaration.dataFolders !== undefined) {
       validateAddonDataFolders(declaration.id, declaration.dataFolders)
     }
+
+    const reserved = reservedRunnerRefusal(declaration.id, declaration.execution?.group)
+    if (reserved !== null) throw new Error(reserved)
 
     // An addon id belongs to the first PACKAGE that registered it. The hub
     // loads the closure's builtins before the addons dir, so a package that was

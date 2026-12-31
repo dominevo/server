@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Fixed: a doorbell (or other added feature) fed by a linked switch no longer stays deaf for a couple of minutes after a hub restart, and a device link waits quietly for its source device to come up.
+- Links and the automations made in the app now run in one shared process instead of one each, so they use less memory and are ready sooner after a restart; an error in one is logged and it goes on, a process that stops answering is restarted and you are told, and a setting brings back one process each.
 
 ## [0.1.267] - 2026-12-31
 

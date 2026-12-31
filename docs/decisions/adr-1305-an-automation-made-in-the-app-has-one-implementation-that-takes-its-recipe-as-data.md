@@ -58,11 +58,10 @@ recipe, one function per "Run code" step, and that one call.**
 - A press that arrives while the hub is stopped stays lost. Nothing is replayed at the start.
 - Hand-written scripts, and a generated block that was edited by hand, are not touched.
 
-This is the first of two approved parts and changes no process: one block, one process, as before.
-**The second part is approved and not built:** one host process that runs the recipes of all
-eligible blocks through this same function, fed like the composer (D659). A block with a "Run code"
-step, a script and a block edited by hand keep a process each. This record will say how it routes
-them when it lands.
+This was the first of two approved parts. The second is
+[D1339](adr-1339-a-recipe-without-a-code-step-is-run-by-one-shared-automation-host.md): one host
+process runs the recipes of all eligible blocks through this same function, and it says how a block
+is routed.
 
 It amends decision 4 of `docs/design/2026-08-08-automation-scripts-custom-devices.md` ("it does not
 get an engine"). Its reason stands: there is one store, one recipe and one implementation.
@@ -77,7 +76,7 @@ get an engine"). Its reason stands: there is one store, one recipe and one imple
   other automation when it is next saved. Until then that automation runs the glue it was saved
   with, on the library of today. So the library exports the old text imports must stay, and the
   second part must read the recipe of a block, never look for the call in its code.
-- The agreed next step, with the second part: a pass at the start writes the new text into the
+- The agreed next step, not built: a pass at the start writes the new text into the
   blocks whose `generatedHash` is intact, never into one with a "Run code" step, and keeps the old
   source until the new one has compiled.
 - A change of behaviour goes to `automation/run/`. From the next save on, an automation takes it by

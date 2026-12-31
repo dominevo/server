@@ -327,3 +327,15 @@ export {
   NodeStreamRefusalCodeSchema,
   NodeStreamRoleSchema,
 } from './interfaces/addon-node-streams.js'
+
+// --- Whom the shared automation host may act for (D1339) ---
+export {
+  AUTOMATION_HOST_ALERT_ID,
+  AUTOMATION_HOST_RUNNER_ID,
+  AUTOMATION_NOTICES,
+  type AutomationNotice,
+  automationNoticeOf,
+  mayActForBlock,
+  reservedRunnerRefusal,
+} from './capabilities/automation-host-identity.js'
+export { coreBlockIdFromAddonId } from './capabilities/core-block-addon-id.js'

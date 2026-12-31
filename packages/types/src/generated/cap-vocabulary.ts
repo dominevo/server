@@ -8,7 +8,7 @@ import { EventCategory } from '../enums/event-category.js'
 
 /**
  * THE cap vocabulary (D920), projected from the declarations of every
- * `*.cap.ts` (D1050): 273 caps (116 device, 157 system).
+ * `*.cap.ts` (D1050): 274 caps (116 device, 158 system).
  * Device caps in their declared picker order, then system caps by name.
  */
 export const CAP_VOCABULARY: CapVocabularyMap = {
@@ -7857,6 +7857,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   'auth-provider': {
     scope: 'system',
     notOperatorFacing: 'identity and access administration — users, sign-in and secrets',
+  },
+  'automation-host': {
+    scope: 'system',
+    notOperatorFacing: 'runs the automations made in the app — an engine, not an action',
   },
   'backup': {
     scope: 'system',

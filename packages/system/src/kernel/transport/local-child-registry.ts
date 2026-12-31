@@ -51,7 +51,9 @@ import type {
   SetLogLevelMessage,
 } from './child-cap-protocol.js'
 import { childNativeCapsDelta } from './child-cap-protocol.js'
-import { ADDON_KEYED_CAPS, ActingAddonRefusedError } from './acting-addon.js'
+import { ADDON_KEYED_CAPS, ActingAddonRefusedError, actingBlockOf } from './acting-addon.js'
+import { ActingGrants, isHostApply } from './acting-grants.js'
+import { AUTOMATION_HOST_RUNNER_ID, coreBlockIdFromAddonId } from '@dominevo/types/addon'
 import { childCallRefusal } from './child-call-refusal.js'
 import { unpackPayload } from './frame-codec.js'
 import type { LocalChannel, LocalTransportServer } from './local-transport.js'
@@ -443,6 +445,13 @@ function onceDecoded(payload: Uint8Array | undefined, inline: unknown): () => un
   }
 }
 
+/** Cap usage names the block the host acted for, not only the host (D1339). */
+function usageCaller(childId: string | null, callerStamp: string | null): string | null {
+  return callerStamp !== null && coreBlockIdFromAddonId(callerStamp) !== null
+    ? callerStamp
+    : childId
+}
+
 /**
  * Parent-side authority for local addon-runners reachable over a
  * `LocalTransportServer` (UDS). Children register their cap manifest on
@@ -450,6 +459,7 @@ function onceDecoded(payload: Uint8Array | undefined, inline: unknown): () => un
  * owning child over the channel and drops a child's caps on disconnect.
  */
 export class LocalChildRegistry {
+  private readonly actingGrants = new ActingGrants()
   private readonly children = new Map<string, ChildEntry>()
   private registeredHandler: (child: RegisteredChild) => void = () => {}
   private goneHandler: (childId: string, incarnation: number) => void = () => {}
@@ -1020,7 +1030,9 @@ export class LocalChildRegistry {
     if (!entry) {
       throw new Error(`no local child "${childId}" for cap "${input.capName}"`)
     }
-    return entry.channel.request(this.toCapCall(input), this.capRequestOpts(input))
+    const send = (): Promise<unknown> =>
+      entry.channel.request(this.toCapCall(input), this.capRequestOpts(input))
+    return isHostApply(childId, input) ? this.actingGrants.during(input.args, send) : send()
   }
 
   /** Forward a cap method call to the owning child over UDS; rejects if none. */
@@ -1264,6 +1276,9 @@ export class LocalChildRegistry {
   private callerStampOf(childId: string | null, out: CapCallOutMessage): string | null {
     const claimed = out.actingAddonId
     if (claimed === undefined || childId === null) return childId
+    // The host acts only as a block it is running now.
+    const block = this.actingGrants.allows(claimed) ? actingBlockOf(childId, claimed) : null
+    if (block !== null) return block
     // A registry wired without the runner->addons map cannot verify a claim. A cap keyed by the
     // addon is refused then, never silently re-keyed by the group; any other cap keeps the stamp.
     if (this.resolveChildIdForAddon === undefined) {
@@ -1468,7 +1483,8 @@ export class LocalChildRegistry {
         })
         // A device command is reported once, before any route below answers or
         // redirects it (D1022); `getStatus` and every other call is not a command.
-        this.recordCommand(childId, out, materialise, outcome)
+        // The stamp is the runner, except for the host acting as one of its blocks.
+        this.recordCommand(callerStamp, out, materialise, outcome)
         // `getStatus` of a CLAIMED cap — the hub mirror answers (D663, S3),
         // before any name-based resolution below. See
         // `LocalChildRegistryOptions.claimedStatus`. The device is the lifted
@@ -1487,7 +1503,7 @@ export class LocalChildRegistry {
             // served it. The channel census already counted the call; it is
             // neither `raw` nor `decoded` — nothing was forwarded and nothing
             // read — so `calls − raw − decoded` is what the parent answered (D456).
-            this.recordCapUsage(childId, null, out.capName, out.method)
+            this.recordCapUsage(usageCaller(childId, callerStamp), null, out.capName, out.method)
             return claimed.slice
           }
         }
@@ -1499,7 +1515,7 @@ export class LocalChildRegistry {
           args: materialise,
         })
         if (redirected !== null) {
-          this.recordCapUsage(childId, null, out.capName, out.method)
+          this.recordCapUsage(usageCaller(childId, callerStamp), null, out.capName, out.method)
           return redirected.result
         }
         // Explicit per-call node pin (op.context `nodeId`, or an inline `nodeId`
@@ -1593,7 +1609,7 @@ export class LocalChildRegistry {
         // dispatch would also have to survive both an await and a throw on the
         // hottest path in the parent. See
         // `LocalChildRegistryOptions.capUsageObserver` for what this cannot see.
-        this.recordCapUsage(childId, target, out.capName, out.method)
+        this.recordCapUsage(usageCaller(childId, callerStamp), target, out.capName, out.method)
         // The per-action half of the forward census: the SAME key the channel
         // charges this call's bytes to, so "150 MB to analytics" and "of which
         // this much was never read" are one row and not two instruments.
@@ -1686,6 +1702,7 @@ export class LocalChildRegistry {
       }
       this.children.delete(childId)
       this.invalidateCapIndex()
+      if (childId === AUTOMATION_HOST_RUNNER_ID) this.actingGrants.clear()
       getCommandHoldOverrideRegistry().replaceSource(childHoldSource(childId), [])
       getStateRefreshPolicyRegistry().replaceSource(childRefreshSource(childId), [])
       this.childEventStats.delete(childId)

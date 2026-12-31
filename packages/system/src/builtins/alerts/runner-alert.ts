@@ -13,8 +13,8 @@
  * crash bumps the count but never downgrades them. A dismissed record starts
  * a fresh one.
  */
-import type { AlertSeverity } from '@dominevo/types'
-import { CORE_BLOCK_ADDON_PREFIX } from '@dominevo/types'
+import type { AlertSeverity, AutomationNotice } from '@dominevo/types'
+import { automationNoticeOf, CORE_BLOCK_ADDON_PREFIX } from '@dominevo/types'
 import { CRASH_BREAKER_ERROR_PREFIX } from '../../kernel/moleculer/runner-failure-info.js'
 
 export type RunnerAlertState = 'crashed' | 'failed' | 'refused'
@@ -40,6 +40,8 @@ export interface RunnerAlertRecord {
   /** How the last process left, when the hub saw it. */
   readonly exitCode?: number
   readonly signal?: string
+  /** The shared automation host or one of its automations: not a crash loop, its own words. */
+  readonly notice?: AutomationNotice
 }
 
 export type RunnerAlertCategory =
@@ -128,6 +130,7 @@ export function foldRunnerEvent(
       const cause = str(data, 'lastError')
       const exitCode = data['exitCode']
       const signal = str(data, 'signal')
+      const notice = automationNoticeOf(data['notice'])
       return {
         ...base,
         ...named,
@@ -138,6 +141,7 @@ export function foldRunnerEvent(
         ...(typeof exitCode === 'number' ? { exitCode } : {}),
         ...(signal !== undefined ? { signal } : {}),
         ...(typeof crashes === 'number' ? { crashesInWindow: crashes } : {}),
+        ...(notice !== null ? { notice } : {}),
       }
     }
     case 'addon.crashed': {
@@ -181,7 +185,39 @@ function failureCause(record: RunnerAlertRecord): string {
   return ''
 }
 
+function renderAutomationNotice(
+  record: RunnerAlertRecord,
+  notice: AutomationNotice,
+): RenderedRunnerAlert {
+  const severity = 'critical'
+  switch (notice) {
+    case 'host-restarted':
+      return {
+        severity,
+        title: 'Shared automation host restarted',
+        message:
+          'The shared automation host did not answer and was restarted. Its automations are started in it again.',
+      }
+    case 'host-left-out':
+      return {
+        severity,
+        title: 'Automations running on their own',
+        message:
+          'The shared automation host keeps not answering. Its automations now run on their own, each in a process of its own.',
+      }
+    case 'automation-stopped':
+      return {
+        severity,
+        title: 'Automation stopped',
+        message: `Automation "${record.displayName ?? record.runnerId}" stopped${failureCause(record)}`,
+      }
+  }
+}
+
 export function renderRunnerAlert(record: RunnerAlertRecord): RenderedRunnerAlert {
+  if (record.state === 'failed' && record.notice !== undefined) {
+    return renderAutomationNotice(record, record.notice)
+  }
   const named = record.displayName !== undefined
   const on = record.nodeId === 'hub' ? '' : ` on ${record.nodeId}`
   const label = `${runnerLabel(record)}${on}`

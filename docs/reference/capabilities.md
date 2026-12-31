@@ -4,7 +4,7 @@
 
 # Capabilities
 
-273 capability definitions in `packages/types/src/capabilities/`.
+274 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (157)
+## System-scoped (158)
 
 Singleton or collection providers, addressed without a device.
 
@@ -171,6 +171,7 @@ Singleton or collection providers, addressed without a device.
 | `audit` | 1 | — | — | — | — | `local-auth` |
 | `audit-source` | 1 | — | — | — | ✓ | `media-library` `keychain` `local-auth` |
 | `auth-provider` | 4 | — | — | — | ✓ | `auth-oidc` `local-auth` |
+| `automation-host` | 2 | — | — | — | ✓ | `automation-host` |
 | `backup` | 20 | — | — | — | — | `backup-orchestrator` |
 | `board-key-source` | 3 | — | — | — | — | `provider-homeassistant` |
 | `broker` | 6 | ✓ | — | — | — | `google-services` `import-alexa` `matter-broker` `mqtt-broker` `provider-homeassistant` `provider-unraid` `smtp-nodemailer` |

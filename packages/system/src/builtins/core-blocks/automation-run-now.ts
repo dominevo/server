@@ -30,7 +30,9 @@ export interface RunNowInput {
 }
 
 export interface RunNowDeps {
-  readonly block: Pick<CoreBlock, 'name' | 'code' | 'enabled' | 'status'> | null
+  readonly block: Pick<CoreBlock, 'name' | 'code' | 'enabled' | 'status' | 'lastError'> | null
+  /** Why nothing runs it now, whatever its stored status says (D1339). */
+  readonly notRunning?: string | null
   readonly eventBus: Pick<IEventBus, 'emit'>
   readonly ledger: Pick<RunsLedger, 'requestRun'>
   readonly now?: () => number
@@ -41,18 +43,23 @@ export async function requestAutomationRun(
   deps: RunNowDeps,
   input: RunNowInput,
 ): Promise<AutomationRunNowResult> {
-  const refuse = (reason: Extract<AutomationRunNowResult, { status: 'refused' }>['reason']) => {
+  const refuse = (
+    reason: Extract<AutomationRunNowResult, { status: 'refused' }>['reason'],
+    detail?: string,
+  ) => {
     deps.logger.info('automation manual run refused', {
-      meta: { blockId: input.blockId, reason },
+      meta: { blockId: input.blockId, reason, ...(detail === undefined ? {} : { detail }) },
     })
-    return { status: 'refused', reason } as const
+    return { status: 'refused', reason, ...(detail === undefined ? {} : { detail }) } as const
   }
   const { block } = deps
   if (block === null) return refuse('not-found')
   if (!block.code.includes(AUTOMATION_DECLARATION)) return refuse('not-an-automation')
   if (!block.enabled) return refuse('disabled')
   // an enabled block that is not running has no engine to hand the request to
-  if (block.status !== 'running') return refuse('not-running')
+  const why = deps.notRunning ?? null
+  if (why !== null) return refuse('not-running', why)
+  if (block.status !== 'running') return refuse('not-running', block.lastError)
   const requestedAt = (deps.now ?? Date.now)()
   const requestId = randomUUID()
   await deps.ledger.requestRun(automationOwner(input.blockId), {

@@ -1,6 +1,6 @@
 ---
 title: Automations — conditions and stored code
-last-verified: 2026-12-28
+last-verified: 2026-12-31
 applies-to:
   - packages/types/src/automation/condition-eval.ts
   - packages/types/src/automation/step-condition.ts
@@ -9,13 +9,42 @@ applies-to:
   - packages/system/src/builtins/core-blocks/compile-block.ts
   - packages/system/src/builtins/core-blocks/block-supervisor.ts
   - packages/system/src/builtins/core-blocks/block-launch-queue.ts
+  - packages/system/src/builtins/core-blocks/automation-host-converger.ts
+  - packages/system/src/builtins/core-blocks/automation-placement.ts
+  - packages/system/src/builtins/automation-host/**
 ---
 
 # Automations
 
 A visual automation is a recipe: one `when` tree (D980) and a list of steps. Saving it
-generates TypeScript (`codegen.ts`), which is stored in the block and compiled into a
-bundle that runs as its own addon.
+generates TypeScript (`codegen.ts`), which is stored in the block with its recipe. Where it
+runs is said under "Where a block runs".
+
+## Where a block runs
+
+([D1339](../decisions/adr-1339-a-recipe-without-a-code-step-is-run-by-one-shared-automation-host.md))
+
+| Block | Runs in |
+| --- | --- |
+| a link, or an automation made in the app, unchanged by hand, with no "Run code" step | the `automation-host` runner, shared by all of them: the stored recipe is interpreted, nothing is compiled |
+| a script, a block edited by hand, an automation with a "Run code" step | a process of its own, `core-block-<id>` |
+| a composition | the composer |
+
+`core-blocks` sends the host the whole set (`automationHost.applyBlocks`, answered to it alone) on
+every converge, links first, on a chain of its own. The host keeps the runtime of a block whose
+`updatedAt` did not change, stops the ones that left the set, and logs what one of them throws
+without stopping it. Either way the block calls, logs and reports as `core-block-<id>`. No block
+ever has both at once: its process is stopped before the host takes it, and it is not launched while
+the host may run it. Blocks change plane 8 at a time, what acts on a lock or an alarm first.
+
+A hosted block reads `running` only once the host answered for it. The hub asks the host every 10 s
+(5 s limit); after four misses it restarts the process and raises an alert, which ends after 10
+minutes without a miss. After three restarts in 60 minutes, or a failed restart that leaves no
+process, every automation gets a process of its own for 30 minutes. A block that cannot start
+5 times in 10 minutes is left stopped, with an alert, until it is saved or restarted.
+
+The cluster setting "Run links and automations in one process" (`core-blocks`, on by default) is
+the way back, and works whether or not the host answers.
 
 ## Where the behaviour is
 
@@ -138,9 +167,10 @@ automation takes a change of the evaluator when its node starts on the new versi
 
 ## In what order they start with the hub
 
-Every enabled block that is not a composition runs in a process of its own, and the hub starts them
-all again after each of its own starts. Until its process listens, an automation does nothing: a
-press in that time is lost and is never replayed.
+The hub starts every block again after each of its own starts. Until its runtime listens, an
+automation does nothing: a press in that time is lost and is never replayed. What follows is about
+the blocks with a process of their own; the hosted ones wait only for the host and are not behind
+this queue.
 
 - **The links are launched first.** An untouched link is a block made from the built-in template
   `builtin:linked-trigger` whose code still carries the generator's fingerprint

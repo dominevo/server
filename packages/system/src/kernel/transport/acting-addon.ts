@@ -6,6 +6,7 @@
  * child therefore claims the addon it acts for, and the parent checks the claim against its own
  * runner map before it stamps the call with it.
  */
+import { mayActForBlock } from '@dominevo/types/addon'
 
 /**
  * The caps whose rows and secret refs are keyed by the calling ADDON, not by its runner.
@@ -29,6 +30,15 @@ export const ADDON_KEYED_CAPS: readonly string[] = [
   'calendar-digest-adoption',
   'services',
 ]
+
+/**
+ * The identity a child's call is stamped with when it claims to act for a core block: the block
+ * itself for every cap, for the one runner that hosts blocks (D1339). Null for any other claim,
+ * which then goes through the runner-map check.
+ */
+export function actingBlockOf(runnerId: string, claimed: string): string | null {
+  return mayActForBlock(runnerId, claimed) ? claimed : null
+}
 
 /** A child claimed an addon its runner does not host. Typed so a caller can tell it from a crash. */
 export class ActingAddonRefusedError extends Error {

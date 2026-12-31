@@ -926,6 +926,27 @@
         ]
       },
       {
+        "id": "automation-host",
+        "category": "system",
+        "name": "Automation Host",
+        "icon": "assets/automation-host/icon.svg",
+        "color": "#ea580c",
+        "description": "Runs the automations made in the app (Customize links and editor automations without a code step) in ONE process, fed by Core Blocks. One that fails stops alone and saving one does not restart the others. Hub-only, in its own runner.",
+        "entry": "./dist/builtins/automation-host/index.js",
+        "protected": true,
+        "execution": {
+          "isolate": true,
+          "placement": "hub-only",
+          "group": "automation-host",
+          "heapProfile": "light"
+        },
+        "capabilities": [
+          {
+            "name": "automation-host"
+          }
+        ]
+      },
+      {
         "id": "camera-grid",
         "category": "system",
         "name": "Camera Grids",

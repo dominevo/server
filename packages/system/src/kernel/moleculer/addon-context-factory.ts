@@ -20,7 +20,8 @@ import type {
   StorageLocationDeclaration,
   StorageLocationDeclarer,
 } from '@dominevo/types'
-import { createDebugEmitter } from '@dominevo/types/addon'
+import type { ActingIdentity } from '@dominevo/types'
+import { createDebugEmitter, mayActForBlock } from '@dominevo/types/addon'
 import {
   createDeviceProxy,
   addonSliceHandleApi,
@@ -460,8 +461,8 @@ async function buildAddonContext(
   // spots that remain). This wiring is kept because it is the correct hook if
   // per-process usage is ever aggregated; today it is a local counter.
   const usageRegistry = getCapUsageRegistry()
-  const observerOpts: CapUsageObserverOptions = {
-    callerAddonId: addonId,
+  const observerOptsOf = (callerAddonId: string): CapUsageObserverOptions => ({
+    callerAddonId,
     providerAddonIdForCap: (capName: string): string | null => {
       // First match in the local registry; cross-process providers
       // resolve to the addon that registered the cap when known.
@@ -475,7 +476,7 @@ async function buildAddonContext(
       return null
     },
     observer: (obs: CapUsageObservation): void => usageRegistry.recordCall(obs),
-  }
+  })
   // Link chain by mode:
   //   broker: [localProviderLink, (ipcParentLink?), brokerTransportLink]
   //           — UNCHANGED; unresolved caps fall through to Moleculer.
@@ -487,58 +488,73 @@ async function buildAddonContext(
   //             `$stream-probe` / core services) routes them (F0).
   // The caller guard is first: an addon holds no session, so a `caller: 'required'` method is
   // refused by name before any transport or provider (planning#1148).
-  const links: Array<TRPCLink<AnyRouter>> = [
-    callerRequiredLink({ addonId, logger: () => scopedLogger }),
-    localProviderLink(workerResolver, observerOpts),
-  ]
-  if (runtime.mode === 'uds') {
-    const udsClient = runtime.client
-    // The addon this context belongs to rides every call out: a grouped runner is stamped
-    // with its group, and the parent verifies the claim against the runner it spawned.
-    links.push(
-      ipcParentLink(
-        () => (input: CapCallInput) => udsClient.callOut({ ...input, actingAddonId: addonId }),
-      ),
-    )
-  } else {
-    const parentCallOutGetter = options?.getParentCallOut
-    if (parentCallOutGetter !== undefined) {
-      links.push(ipcParentLink(parentCallOutGetter))
+  // One chain per identity: the addon's own, and each core block the automation host acts as.
+  const apiActingAs = (callerId: string): AddonApi => {
+    const observerOpts = observerOptsOf(callerId)
+    const links: Array<TRPCLink<AnyRouter>> = [
+      callerRequiredLink({ addonId: callerId, logger: () => scopedLogger }),
+      localProviderLink(workerResolver, observerOpts),
+    ]
+    if (runtime.mode === 'uds') {
+      const udsClient = runtime.client
+      // The addon this context belongs to rides every call out: a grouped runner is stamped
+      // with its group, and the parent verifies the claim against the runner it spawned.
+      links.push(
+        ipcParentLink(
+          () => (input: CapCallInput) => udsClient.callOut({ ...input, actingAddonId: callerId }),
+        ),
+      )
+    } else {
+      const parentCallOutGetter = options?.getParentCallOut
+      if (parentCallOutGetter !== undefined) {
+        links.push(ipcParentLink(parentCallOutGetter))
+      }
+      links.push(
+        brokerTransportLink(
+          runtime.broker,
+          undefined,
+          observerOpts,
+          options?.forwardUnownedToHub !== undefined
+            ? {
+                hubForward: {
+                  localNodeId: nodeId,
+                  callerAddonId: callerId,
+                  isHubOwnedCap: options.forwardUnownedToHub.isHubOwnedCap,
+                  settled: options.forwardUnownedToHub.settled,
+                  onUnsettled: () =>
+                    scopedLogger.warn(
+                      'a stamped cap call went out before the registration settled',
+                      {
+                        tags: { addonId: callerId },
+                      },
+                    ),
+                },
+              }
+            : undefined,
+        ),
+      )
     }
-    links.push(
-      brokerTransportLink(
-        runtime.broker,
-        undefined,
-        observerOpts,
-        options?.forwardUnownedToHub !== undefined
-          ? {
-              hubForward: {
-                localNodeId: nodeId,
-                callerAddonId: addonId,
-                isHubOwnedCap: options.forwardUnownedToHub.isHubOwnedCap,
-                settled: options.forwardUnownedToHub.settled,
-                onUnsettled: () =>
-                  scopedLogger.warn('a stamped cap call went out before the registration settled', {
-                    tags: { addonId },
-                  }),
-              },
-            }
-          : undefined,
-      ),
-    )
+    const client: unknown = createTRPCClient({ links })
+    return client as AddonApi
   }
-  const client: unknown = createTRPCClient({ links })
-  const api = client as AddonApi
+  const api = apiActingAs(addonId)
 
   // Build the logger + event bus once so the outer ctx and the
   // worker-side device manager share the same instances — no duplicate
   // broker subscriptions, no split event streams. UDS-mode children route
   // both over the `LocalChildClient` channel instead of the broker.
-  const scopedLogger =
-    options?.createLogger?.(addonId) ??
+  const loggerFor = (id: string): IScopedLogger =>
+    options?.createLogger?.(id) ??
     (runtime.mode === 'broker'
-      ? createRemoteLogger(runtime.broker, addonId)
-      : createUdsLogger(runtime.client, addonId, nodeId))
+      ? createRemoteLogger(runtime.broker, id)
+      : createUdsLogger(runtime.client, id, nodeId))
+  const scopedLogger = loggerFor(addonId)
+  const actAs = (actingAddonId: string): ActingIdentity => {
+    if (!mayActForBlock(addonId, actingAddonId)) {
+      throw new Error(`addon "${addonId}" may not act as "${actingAddonId}"`)
+    }
+    return { api: apiActingAs(actingAddonId), logger: loggerFor(actingAddonId) }
+  }
   const transportEventBus =
     runtime.mode === 'broker'
       ? createBrokerEventBus(runtime.broker, addonId)
@@ -901,6 +917,7 @@ async function buildAddonContext(
       const inferenceEngine = createKernelInferenceEngine({ logger: scopedLogger })
       return {
         localNodeId: nodeId,
+        actAs,
         storage: options?.storageProvider ?? undefined,
         // The orchestrator (storage-orchestrator, pipeline-orchestrator …)
         // pattern queries `ctx.kernel.capabilityRegistry.getCollection(…)`

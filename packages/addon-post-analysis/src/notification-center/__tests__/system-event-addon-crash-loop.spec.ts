@@ -14,7 +14,7 @@
  *   3. the catalog RESOLVES both keys in every shipped language (a missing key
  *      renders an empty notification).
  */
-import { createEvent, EventCategory, type SystemEvent } from '@dominevo/types'
+import { alertEpisodePayload, createEvent, EventCategory, type SystemEvent } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { NC_SYSTEM_EVENT_CATEGORIES } from '../../pipeline-analytics/runtime/wire-subscriptions.js'
 import type { NcDeviceLookup } from '../device-directory.js'
@@ -110,5 +110,79 @@ describe('a runner the crash circuit-breaker gave up on', () => {
       expect(body).toContain('fetch failed')
       expect(body).not.toContain('{{')
     }
+  })
+})
+
+/** The shared automation host and its automations: the same kind, words of their own. */
+describe('what the shared automation host raises', () => {
+  const raised = (notice: string, runnerId: string): SystemEvent => ({
+    ...RUNNER_FAILED,
+    data: {
+      runnerId,
+      nodeId: 'hub',
+      addonIds: [runnerId],
+      displayName: 'Porch',
+      lastError: 'it could not start',
+      notice,
+    },
+  })
+
+  it.each([
+    ['host-restarted', 'automation-host-answering', 'addon-crash:hub:automation-host-answering'],
+    [
+      'host-left-out',
+      'automation-host-answering',
+      'addon-crash:hub:automation-host-answering:left-out',
+    ],
+    ['automation-stopped', 'core-block-abc', 'addon-crash:hub:core-block-abc'],
+  ])('%s reads as what happened, in every language', (notice, runnerId, subject) => {
+    const event = incomingFromSystemEvent(raised(notice, runnerId), NO_DEVICES)?.subject.systemEvent
+    expect(event).toMatchObject({
+      kind: 'addon-crash-loop',
+      subject,
+      titleKey: `system.automation.${notice}.title`,
+      bodyKey: `system.automation.${notice}.body`,
+    })
+    for (const language of NC_LANGUAGES) {
+      const catalog = new NcTextCatalog({ language })
+      const vars = event?.textParams ?? {}
+      const body = catalog.text({ key: `system.automation.${notice}.body`, vars })
+      expect(body.length).toBeGreaterThan(20)
+      expect(body).not.toContain('{{')
+      expect(body).not.toContain('system.')
+    }
+  })
+
+  it.each([
+    'automation-host-answering',
+    'recorder',
+  ])('a resolved alert of %s: only the host has words of its own', (sourceId) => {
+    const resolved = createEvent(
+      'alert.episode',
+      { type: 'addon', id: 'alerts' },
+      alertEpisodePayload(
+        {
+          id: `runner:hub:${sourceId}`,
+          metadata: { episodeId: 'e1' },
+          category: 'addon',
+          severity: 'critical',
+          status: 'dismissed',
+          title: 'T',
+          message: 'M',
+          source: { type: 'core', id: sourceId },
+          createdAt: 1,
+          updatedAt: 2,
+          read: false,
+        },
+        'resolved',
+        3,
+      ),
+    )
+    const own = sourceId === 'automation-host-answering'
+    const key = own ? 'system.automation.host-answering' : 'system.alert-critical-resolved'
+    expect(incomingFromSystemEvent(resolved, NO_DEVICES)?.subject.systemEvent).toMatchObject({
+      titleKey: `${key}.title`,
+      bodyKey: `${key}.body`,
+    })
   })
 })

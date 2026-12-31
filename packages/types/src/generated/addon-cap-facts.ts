@@ -55,6 +55,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "audit-source",
   "auth-provider",
   "automation-control",
+  "automation-host",
   "backup",
   "battery",
   "binary",

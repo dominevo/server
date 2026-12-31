@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The privacy mask's description says that nothing behind its zones is recorded while the mask is on
 
 ## [0.1.198] - 2026-12-31
+- A new internal automationHost capability, answered to core-blocks alone, and the kernel hook it needs to run core blocks in one shared process.
 
 ### Changed
 
