@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**324 units · 13117 source files · 313 units claimed by at least one document (13076 files).**
+**324 units · 13118 source files · 313 units claimed by at least one document (13077 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -95,9 +95,9 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-provider-velux` | 28 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-0976-a-physical-bridge-box-is-a-gateway-device-type-not-a-hub-container-or-parent-of-its-products.md`, `decisions/adr-1013-one-instance-model.md`, +1 more | 2026-11-26 |
 | `packages/types/src/addon` | 28 | `kernel`, `secrets` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1013-one-instance-model.md`, `architecture/secrets-keychain.md`, +18 more, 1 ADR | 2026-10-18 |
 | `packages/ui-library/src/lib` | 28 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md`, +6 more, 2 ADRs | 2026-12-29 |
+| `server/backend/src/device-tiles` | 28 | — | `decisions/adr-1189-device-tile-is-a-hero-projection.md`, `architecture/system-widgets.md`, `decisions/adr-1209-a-phones-widgets-are-reloaded-by-what-the-phone-itself-read-on-discrete-facts-within-a-ration.md`, +2 more, 4 ADRs | 2026-12-27 |
 | `packages/addon-provider-reolink/src/clips` | 27 | `device-providers` | `addons/addon-provider-reolink.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +20 more | 2026-11-26 |
 | `packages/desktop` | 27 | `secrets`, `tooling` | `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, `architecture/update-and-release.md`, `decisions/adr-0236-the-electron-bundle-seeds-addons-from-its-own-closure.md`, +7 more | 2026-12-24 |
-| `server/backend/src/device-tiles` | 27 | — | `decisions/adr-1189-device-tile-is-a-hero-projection.md`, `architecture/system-widgets.md`, `decisions/adr-1209-a-phones-widgets-are-reloaded-by-what-the-phone-itself-read-on-discrete-facts-within-a-ration.md`, +2 more, 4 ADRs | 2026-12-27 |
 | `packages/addon-notifiers` | 26 | `notification-center` | `architecture/notifications.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0981-a-notification-target-picks-a-broker-and-fetches-its-own-options-inside-its-form-there-is-no-mass-discovery.md`, +2 more, 1 ADR | 2026-12-30 |
 | `packages/addon-provider-mqtt-ha` | 26 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-0831-mqtt-ha-discovery-import-is-its-own-provider.md`, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `packages/types/src/schemas` | 26 | `shared-types` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/notifications.md` _(covers)_, `decisions/adr-1262-a-notification-carries-blocks-of-plain-data-and-the-hub-draws-says-and-closes-them.md`, +12 more | 2026-12-30 |
