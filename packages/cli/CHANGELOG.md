@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.128] - 2026-12-31
+
 ### Changed
 
 - The API catalogue lists the automation host's new health question, answered to core-blocks alone.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.53] - 2026-12-31
+
 ### Changed
 
 - Live video over a secure WebSocket is always available: the setting that switched it on is gone, and the app's choice decides. The hub also tells an app which protocol suits this setup: WebRTC if a TURN server is configured, its own live protocol if none is.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-31
+
 ### Changed
 
 - A command sent just as a board's connection drops is sent once more when the board is back within 15 seconds and nothing changed meanwhile: shutters, lights and outlets only, never anything that opens a way in

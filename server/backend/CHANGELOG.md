@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.271] - 2026-12-31
+
 ### Changed
 
 - The live protocol no longer needs to be switched on; the hub says which protocol to use when the app has no choice (WebRTC with a TURN server, otherwise its own).
