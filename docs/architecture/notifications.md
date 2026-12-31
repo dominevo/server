@@ -6840,13 +6840,14 @@ with `doorbellCall.getMine { deviceId }` and `setMine { deviceId, phoneId, mode 
   with the doorbell counts the phones left out. The press reads an answer held in memory
   (`call/doorbell-call-access.ts`), refreshed when a list is loaded or saved, after the phones are
   restored, on `DeviceMetaChanged`, and every 30 s (a change of a person's access carries no event,
-  so it applies within that period). A read that fails keeps the last answer; what was never read
-  lets the phone ring.
+  so it applies within that period). A read that fails, or has not answered in 10 s, keeps the last
+  answer; what was never read lets the phone ring.
 - **Turning a phone off.** `setMine` with `off` on an entry of the caller's own phone is accepted by
   the provider on a doorbell they cannot see, and answers `{ supported: false, phones: [] }`; every
   other mode there is `no-doorbell`. The API route in front of it still requires view of the device.
-- **While the phones are being restored**, a change that would split `user:<me>` is refused with an
-  error until every persisted phone of theirs is live: a split is written over the live ones.
+- **A phone of theirs that is not live** (not restored yet, or never) is kept in a split of
+  `user:<me>`, with the mode it had, from its persisted row. A persisted phone with no owner written
+  blocks nobody. While the persisted rows cannot be read, the split is refused with an error.
 
 ## The pass of one doorbell call (planning#1756, [D1336](../decisions/adr-1336-a-live-token-can-carry-a-grant-the-hub-holds-on-an-allow-list.md))
 

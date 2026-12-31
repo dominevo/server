@@ -7,7 +7,11 @@ import {
   type TypedSystemEvent,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { DOORBELL_ACCESS_REFRESH_MS, DoorbellCallAccess } from '../call/doorbell-call-access.js'
+import {
+  DOORBELL_ACCESS_READ_TIMEOUT_MS,
+  DOORBELL_ACCESS_REFRESH_MS,
+  DoorbellCallAccess,
+} from '../call/doorbell-call-access.js'
 import type { CallPhone } from '../call/doorbell-call-service.js'
 import { armDoorbellAccess, phonesNotBack } from '../call/doorbell-call-wiring.js'
 import { spyLogger } from './push-test-support.js'
@@ -54,17 +58,35 @@ function world() {
     if (state.fail) throw new Error('hub down')
     return userIds.filter((id) => state.seeing.includes(id))
   })
+  const timers: { ms: number; run: () => void; cancelled: boolean }[] = []
+  const ownerOf = vi.fn(async (_deviceId: number): Promise<string | null> => {
+    if (state.fail) throw new Error('hub down')
+    return state.owner
+  })
   const access = new DoorbellCallAccess({
     logger,
+    after: (ms, run) => {
+      const timer = { ms, run, cancelled: false }
+      timers.push(timer)
+      return () => {
+        timer.cancelled = true
+      }
+    },
     doorbells: () => [DOORBELL],
     phones: () => [PHONE],
-    ownerOf: async () => {
-      if (state.fail) throw new Error('hub down')
-      return state.owner
-    },
+    ownerOf,
     usersWhoSeeDevice,
   })
-  return { state, logger, access, usersWhoSeeDevice }
+  /** The bound of every read still out runs out. */
+  const timeOut = async (): Promise<void> => {
+    for (const timer of timers.filter((t) => !t.cancelled)) {
+      expect(timer.ms).toBe(DOORBELL_ACCESS_READ_TIMEOUT_MS)
+      timer.cancelled = true
+      timer.run()
+    }
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+  }
+  return { state, logger, access, ownerOf, usersWhoSeeDevice, timers, timeOut }
 }
 
 describe('who may see each doorbell, held in memory', () => {
@@ -109,6 +131,34 @@ describe('who may see each doorbell, held in memory', () => {
     gate.open()
     await Promise.all([first, second])
     expect(w.access.mayRing(DOORBELL, PHONE)).toBe(false)
+  })
+
+  it.each([
+    ['who may see the doorbell', 'usersWhoSeeDevice'],
+    ['who owns the phone', 'ownerOf'],
+  ] as const)('a read of %s that never settles is let go and changes nothing', async (_w, port) => {
+    const w = world()
+    w.state.seeing = []
+    await w.access.refresh()
+    w.state.seeing = ['u-alice']
+    w[port].mockImplementationOnce(() => new Promise<never>(() => {}))
+    if (port === 'ownerOf') w.state.seeing = []
+    void w.access.refresh()
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+    expect(w.access.mayRing(DOORBELL, PHONE)).toBe(false)
+    await w.timeOut()
+    expect(w.logger.warn).toHaveBeenCalled()
+    w.state.seeing = ['u-alice']
+    void w.access.refresh()
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+    expect(w.access.mayRing(DOORBELL, PHONE)).toBe(true)
+  })
+
+  it('leaves no bound running once a read has answered', async () => {
+    const w = world()
+    await w.access.refresh()
+    expect(w.timers.length).toBeGreaterThan(0)
+    expect(w.timers.every((t) => t.cancelled)).toBe(true)
   })
 
   it('is refreshed by a list change, a device change and the period, until the addon stops', () => {
@@ -159,16 +209,26 @@ describe('whether a phone of a person is not back yet', () => {
     registeredBy: async (id: number) => userOf[id],
   })
 
-  it('is true only for a persisted phone of theirs that is not live', async () => {
+  it('names the persisted phones of theirs that are not live', async () => {
     const userOf = { 31: 'u-alice', 32: 'u-alice' }
-    expect(await phonesNotBack(reads([31], userOf), 'u-alice')).toBe(true)
-    expect(await phonesNotBack(reads([31, 32], userOf), 'u-alice')).toBe(false)
-    expect(await phonesNotBack(reads([31], { 31: 'u-alice', 32: 'u-carol' }), 'u-alice')).toBe(
-      false,
+    expect(await phonesNotBack(reads([31], userOf), 'u-alice')).toEqual([32])
+    expect(await phonesNotBack(reads([31, 32], userOf), 'u-alice')).toEqual([])
+    expect(await phonesNotBack(reads([31], { 31: 'u-alice', 32: 'u-carol' }), 'u-alice')).toEqual(
+      [],
     )
   })
 
-  it('is true when who registered the missing phone is not written', async () => {
-    expect(await phonesNotBack(reads([31], {}), 'u-alice')).toBe(true)
+  it("counts a phone with no owner written as nobody's", async () => {
+    expect(await phonesNotBack(reads([31], {}), 'u-alice')).toEqual([])
+  })
+
+  it('answers nothing while the persisted rows cannot be read', async () => {
+    const failing = {
+      ...reads([31], {}),
+      listRows: async () => {
+        throw new Error('hub down')
+      },
+    }
+    await expect(phonesNotBack(failing, 'u-alice')).rejects.toThrow('hub down')
   })
 })

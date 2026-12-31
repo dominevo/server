@@ -41,8 +41,11 @@ export interface MyDoorbellCallPorts {
   boundCaps(deviceId: number): Promise<readonly string[]>
   /** Which of `userIds` may open the device (`auth.usersWhoSeeDevice`). */
   usersWhoSeeDevice(deviceId: number, userIds: readonly string[]): Promise<readonly string[]>
-  /** Whether a persisted phone registered by `userId` is not live yet: restore still going. */
-  phonesNotBack(userId: string): Promise<boolean>
+  /**
+   * The persisted phones registered by `userId` that are not live. Rejects while the persisted
+   * rows cannot be read.
+   */
+  phonesNotBack(userId: string): Promise<readonly number[]>
 }
 
 /** `null` = the read failed: not known, which is never "no" (D393). */
@@ -253,21 +256,13 @@ async function changeMine(
     return viewOf(ports, phones, entries, userId)
   }
   if (await reachesNothing(ports, phone, mode)) return refused('cannot-be-called')
-  // A split rewrites the person's entry over their live phones: one not restored yet would be lost.
+  // A split rewrites the person's entry over their phones: one not live keeps its place in it.
   const splits = entries.some((entry) => entry.recipient === personEntry(userId))
-  if (splits && (await ports.phonesNotBack(userId))) {
-    ports.logger.warn('doorbell call choice refused: the phones are not all restored', {
-      tags: { deviceId },
-      meta: { by: userId, mode },
-    })
-    throw new Error('the personal devices are not all restored yet')
-  }
+  const away = splits ? await ports.phonesNotBack(userId) : []
+  const live = ports.phones().filter((other) => other.userId === userId)
   const next = withPhoneMode(entries, {
     userId,
-    personPhoneIds: ports
-      .phones()
-      .filter((other) => other.userId === userId)
-      .map((other) => other.deviceId),
+    personPhoneIds: [...live.map((other) => other.deviceId), ...away],
     phoneId,
     mode,
   })

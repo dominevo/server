@@ -138,8 +138,14 @@ export interface PhoneRestoreReads {
   registeredBy(deviceId: number): Promise<unknown>
 }
 
-/** Whether a persisted phone registered by `userId`, or by nobody written, is not live. */
-export async function phonesNotBack(reads: PhoneRestoreReads, userId: string): Promise<boolean> {
+/**
+ * The persisted phones registered by `userId` that are not live: not restored yet, or never. A
+ * phone with no owner written is nobody's. Rejects while the persisted rows cannot be read.
+ */
+export async function phonesNotBack(
+  reads: PhoneRestoreReads,
+  userId: string,
+): Promise<readonly number[]> {
   const rows = await reads.listRows()
   const missing = rows.filter(
     (row) =>
@@ -148,5 +154,5 @@ export async function phonesNotBack(reads: PhoneRestoreReads, userId: string): P
       !reads.isLive(row.id),
   )
   const owners = await Promise.all(missing.map((row) => reads.registeredBy(row.id)))
-  return owners.some((owner) => typeof owner !== 'string' || owner === userId)
+  return missing.filter((_, index) => owners[index] === userId).map((row) => row.id)
 }

@@ -216,6 +216,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     const widgetSender = this.buildWidgetSender(pushStore, relay, push)
     const callAccess = new DoorbellCallAccess({
       logger: this.ctx.logger,
+      after: (ms, run) => {
+        const timer = setTimeout(run, ms)
+        return () => clearTimeout(timer)
+      },
       doorbells: () => callLists.doorbellIds(),
       phones: () => this.phones(),
       ownerOf: async (deviceId) =>

@@ -8,14 +8,20 @@ import type { CallPhone } from './doorbell-call-service.js'
  * The press reads the memory only (D49). It is refreshed off that path: when the lists are loaded
  * or saved, when the phones are restored, when a device changes, and on a period, because a change
  * of a person's access is announced to nobody. A read that fails keeps the last known answer, and
- * what was never known lets the phone ring.
+ * what was never known lets the phone ring. A read that never settles is let go after a bound and
+ * counts as failed, so it cannot hold back the reads after it.
  */
 
 /** As often as the hub judges open media again (`OPEN_MEDIA_REVIEW_MS`). */
 export const DOORBELL_ACCESS_REFRESH_MS = 30_000
 
+/** How long one read may take before it counts as failed. */
+export const DOORBELL_ACCESS_READ_TIMEOUT_MS = 10_000
+
 export interface DoorbellCallAccessPorts {
   readonly logger: IScopedLogger
+  /** Run `run` once after `ms`; the answer cancels it. */
+  after(ms: number, run: () => void): () => void
   /** The doorbells that have a call list. */
   doorbells(): readonly number[]
   phones(): readonly CallPhone[]
@@ -70,7 +76,7 @@ export class DoorbellCallAccess {
 
   private async readOwner(phoneDeviceId: number): Promise<void> {
     try {
-      const owner = await this.ports.ownerOf(phoneDeviceId)
+      const owner = await this.bounded(this.ports.ownerOf(phoneDeviceId))
       if (owner === null) this.owners.delete(phoneDeviceId)
       else this.owners.set(phoneDeviceId, owner)
     } catch (err: unknown) {
@@ -80,10 +86,25 @@ export class DoorbellCallAccess {
 
   private async readDoorbell(doorbellId: number, userIds: readonly string[]): Promise<void> {
     try {
-      const may = new Set(await this.ports.usersWhoSeeDevice(doorbellId, userIds))
+      const may = new Set(await this.bounded(this.ports.usersWhoSeeDevice(doorbellId, userIds)))
       this.seen.set(doorbellId, new Map(userIds.map((id) => [id, may.has(id)])))
     } catch (err: unknown) {
       this.failed(doorbellId, 'who may see this doorbell', err)
+    }
+  }
+
+  /** `read`, or a failure once the bound runs out; a late answer is then ignored. */
+  private async bounded<T>(read: Promise<T>): Promise<T> {
+    let cancel = (): void => {}
+    const expired = new Promise<never>((_resolve, reject) => {
+      cancel = this.ports.after(DOORBELL_ACCESS_READ_TIMEOUT_MS, () =>
+        reject(new Error(`no answer in ${DOORBELL_ACCESS_READ_TIMEOUT_MS} ms`)),
+      )
+    })
+    try {
+      return await Promise.race([read, expired])
+    } finally {
+      cancel()
     }
   }
 

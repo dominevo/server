@@ -37,7 +37,8 @@ interface WorldOptions {
   readonly phones?: typeof PHONES
   readonly owners?: ReadonlyMap<number, string>
   readonly writeDelay?: boolean
-  readonly phonesNotBack?: boolean
+  /** The person's phones that are persisted and not live; 'unread' = the rows cannot be read. */
+  readonly phonesNotBack?: readonly number[] | 'unread'
 }
 
 async function world(options: WorldOptions = {}) {
@@ -75,7 +76,10 @@ async function world(options: WorldOptions = {}) {
     canRing: options.canRing ?? (async () => true),
     callsOnly: options.callsOnly ?? (async () => false),
     users: async () => [],
-    phonesNotBack: async () => options.phonesNotBack === true,
+    phonesNotBack: async () => {
+      if (options.phonesNotBack === 'unread') throw new Error('the rows were not read')
+      return options.phonesNotBack ?? []
+    },
     ownerOf: async (id) => owners.get(id) ?? null,
     boundCaps: async () => options.caps ?? ['doorbell'],
     usersWhoSeeDevice: async (_id, userIds) => (options.sees === false ? [] : [...userIds]),
@@ -196,18 +200,30 @@ describe('doorbell-call: my own phones', () => {
     expect(w.writes).not.toHaveBeenCalled()
   })
 
-  it('does not split a person entry while a phone of theirs is not back yet', async () => {
+  it('keeps a phone of theirs that is not back yet in the split, with the mode it had', async () => {
     const w = await world({
-      phonesNotBack: true,
+      phonesNotBack: [33],
       entries: [{ recipient: 'user:u-alice', mode: 'call' }],
     })
-    await expect(w.set(31, 'off')).rejects.toThrow('not all restored')
+    await w.set(31, 'off')
+    expect(w.stored()).toEqual([
+      { recipient: 'device:32', mode: 'call' },
+      { recipient: 'device:33', mode: 'call' },
+    ])
+  })
+
+  it('does not split a person entry while the persisted phones were never read', async () => {
+    const w = await world({
+      phonesNotBack: 'unread',
+      entries: [{ recipient: 'user:u-alice', mode: 'call' }],
+    })
+    await expect(w.set(31, 'off')).rejects.toThrow('not read')
     expect(w.writes).not.toHaveBeenCalled()
   })
 
-  it('still changes a phone own entry while another phone is not back yet', async () => {
+  it('changes a phone own entry without reading the persisted phones', async () => {
     const w = await world({
-      phonesNotBack: true,
+      phonesNotBack: 'unread',
       entries: [{ recipient: 'device:31', mode: 'call' }],
     })
     await w.set(31, 'off')

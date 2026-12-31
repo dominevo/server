@@ -53,7 +53,7 @@ function setup(
     canRing,
     ownerOf: async () => null,
     boundCaps: async () => ['doorbell'],
-    phonesNotBack: async () => false,
+    phonesNotBack: async () => [],
     usersWhoSeeDevice: async () => [],
     users: async () => [
       { userId: 'u-alice', label: 'alice' },

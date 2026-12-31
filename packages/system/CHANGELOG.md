@@ -463,6 +463,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - What a change of form left on a device stays listed also when the child it belongs to is gone
 - A form that was not taken gives back what it had moved for about a day and then lists what stayed, instead of asking for ever; a waiting change of form says what it waits for
 - An addon that cannot say what names a device no longer blocks a change of form it has nothing to do with; the preview names it
+- Doorbell calls: a phone that is not back no longer blocks changing how a person is called, and an access check that never answers no longer holds back the next ones
 
 ## [1.2.537] - 2026-11-01
 
