@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A read hook for the live protocol the hub suggests.
+
 ## [0.1.149] - 2026-12-31
 
 ### Changed

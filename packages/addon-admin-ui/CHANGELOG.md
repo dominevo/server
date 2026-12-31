@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- "Run now" on an automation that is not running yet also says why.
+
 ## [0.1.228] - 2026-12-31
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
-- "Run now" on an automation that is not running yet also says why.
 
 ## [0.1.227] - 2026-12-31
 

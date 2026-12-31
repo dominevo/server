@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New: liveProtocolDefault in the media protocol and on the stream broker; a phone's live protocol may be automatic.
+- A new internal automationHost capability, answered to core-blocks alone, and the kernel hook it needs to run core blocks in one shared process.
+
 ## [0.1.200] - 2026-12-31
 
 ### Added
@@ -17,9 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Discarded tracks: getDiscardReport and listDiscardLabelQueue replace getDiscardLabelCensus; labelDiscardedTrack also answers what happened to the retraining picture.
-### Changed
-
-- New: liveProtocolDefault in the media protocol and on the stream broker; a phone's live protocol may be automatic.
 
 ## [0.1.199] - 2026-12-31
 
@@ -32,7 +34,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The privacy mask's description says that nothing behind its zones is recorded while the mask is on
 
 ## [0.1.198] - 2026-12-31
-- A new internal automationHost capability, answered to core-blocks alone, and the kernel hook it needs to run core blocks in one shared process.
 
 ### Changed
 
