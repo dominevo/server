@@ -9,6 +9,7 @@ import { deviceTile } from './device'
 import type { Drawn } from './drawn'
 import { lightsTile } from './lights'
 import { missingTile, webTile } from './plain'
+import { roomTile } from './room'
 import { sensorTile } from './sensor'
 
 /** The kinds of core widget drawn here that are of one device. */
@@ -34,6 +35,9 @@ export function mapWidget(context: MapContext, reads: WidgetReads): Drawn {
   const { widget } = context
   if (widget.source === 'core' && widget.widgetId === 'room-lights') {
     return lightsTile(context, reads.room, reads.tileOf)
+  }
+  if (widget.source === 'core' && widget.widgetId === 'room') {
+    return roomTile(context, reads.room, reads.tileOf)
   }
   if (widget.source !== 'core' || !OF_DEVICE.has(widget.widgetId)) return webTile(context)
   const deviceId = drawnDeviceOf(context)

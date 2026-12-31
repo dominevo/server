@@ -8,6 +8,7 @@ import type { LightsTileData } from '../tiles/LightsTile'
 import type { LockTileData } from '../tiles/LockTile'
 import type { MediaTileData } from '../tiles/MediaTile'
 import type { RemoteTileData } from '../tiles/RemoteTile'
+import type { RoomTileData } from '../tiles/RoomTile'
 import type { SliderTileData } from '../tiles/SliderTile'
 import type { ValueTileData } from '../tiles/ValueTile'
 
@@ -19,6 +20,7 @@ export type Drawn =
   | { readonly kind: 'climate'; readonly data: ClimateTileData }
   | { readonly kind: 'blinds'; readonly data: BlindsTileData }
   | { readonly kind: 'lights'; readonly data: LightsTileData }
+  | { readonly kind: 'room'; readonly data: RoomTileData }
   | { readonly kind: 'alarm'; readonly data: AlarmTileData }
   | { readonly kind: 'media'; readonly data: MediaTileData }
   | { readonly kind: 'remote'; readonly data: RemoteTileData }

@@ -11,6 +11,7 @@ import { LightsTile } from '../tiles/LightsTile'
 import { LockTile } from '../tiles/LockTile'
 import { MediaTile } from '../tiles/MediaTile'
 import { RemoteTile } from '../tiles/RemoteTile'
+import { RoomTile } from '../tiles/RoomTile'
 import { SliderTile } from '../tiles/SliderTile'
 import { ValueTile } from '../tiles/ValueTile'
 
@@ -38,6 +39,10 @@ export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
       return <BlindsTile data={drawn.data} {...hold} onPress={onPress} />
     case 'lights':
       return <LightsTile data={drawn.data} onToggle={onToggle} onOpen={onOpen} />
+    case 'room':
+      return (
+        <RoomTile data={drawn.data} onPress={onPress} openLabel={openLabel} onButton={onButton} />
+      )
     case 'alarm':
       return <AlarmTile data={drawn.data} {...hold} onAsk={onAsk} />
     case 'media':

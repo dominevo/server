@@ -96,6 +96,10 @@ function OpenDashboard({
   // A dashboard of one page goes by its own name.
   const names = pages.length > 1 ? pages : pages.map((one) => ({ ...one, title: summary.title }))
   const shown = content?.pages.find((one) => one.id === chosen?.id)
+  const pageTitles = useMemo(
+    () => new Map(content?.pages.map((one) => [one.id, one.title] as const) ?? []),
+    [content],
+  )
   return (
     <>
       <PageNames
@@ -119,6 +123,8 @@ function OpenDashboard({
             commander={commander}
             sheet={sheet}
             onSheet={onSheet}
+            pageTitles={pageTitles}
+            onPage={onPage}
           />
         ) : (
           <EmptyState title={text('dashboardsApp.gone')} />

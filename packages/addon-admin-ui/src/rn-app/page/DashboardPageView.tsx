@@ -12,6 +12,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import { Text, useWindowDimensions, View } from 'react-native'
@@ -33,6 +34,7 @@ import { useSignedInId } from '../use-signed-in'
 import { useWords } from '../words'
 import { type CellDevice, PageCell } from './PageCell'
 import { PageGrid } from './PageGrid'
+import { type ShadesChoice, ShadesSheet } from './ShadesSheet'
 import { useReadBefore } from './use-return'
 
 const NO_ROOM = { status: 'nothing' } as const
@@ -48,6 +50,9 @@ interface DashboardPageViewProps {
   /** The device whose sheet is open: one at a time. */
   readonly sheet: number | null
   readonly onSheet: Dispatch<SetStateAction<number | null>>
+  /** The other pages of the dashboard, by id: what a tap may open. */
+  readonly pageTitles: ReadonlyMap<string, string>
+  readonly onPage: (pageId: string) => void
 }
 
 /** The layout of this screen without what is hidden from it. */
@@ -70,15 +75,14 @@ function useShownLayout(
 }
 
 export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
-  const { page, judge, old, since, commander, sheet, onSheet } = props
+  const { page, judge, old, since, commander, sheet, onSheet, pageTitles, onPage: turnTo } = props
   const { colors, spacing, typography } = useKitTheme()
   const text = useWords()
   const window = useWindowDimensions()
   const [measured, setMeasured] = useState<number | null>(null)
   const width = measured ?? window.width - 2 * spacing.lg
   const widgets = useMemo(() => widgetsOf(page), [page])
-  const lights = useMemo(() => widgets.filter((one) => one.widgetId === 'room-lights'), [widgets])
-  const rooms: Rooms = useRoomsRead(PERSON, lights)
+  const rooms: Rooms = useRoomsRead(PERSON, widgets)
   const own = useMemo(() => devicesOf(page), [page])
   const onPage = useMemo(() => [...own, ...rooms.deviceIds], [own, rooms.deviceIds])
   const childIds = useChildIds(onPage)
@@ -113,6 +117,16 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   // Another page or dashboard: the sheet does not follow.
   useEffect(() => () => onSheet(null), [onSheet])
 
+  // Stable, so that no cell is drawn again because the screen above was.
+  const turn = useRef(turnTo)
+  turn.current = turnTo
+  const goTo = useCallback((pageId: string) => turn.current(pageId), [])
+  const [shades, setShades] = useState<ShadesChoice | null>(null)
+  const listShades = useCallback(
+    (name: string, deviceIds: readonly number[]) => setShades({ name, deviceIds }),
+    [],
+  )
+
   const renderWidget = useCallback(
     (id: string, w: number, h: number): ReactNode => {
       const widget = byId.get(id)
@@ -137,10 +151,13 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
           running={running}
           onCommand={ask}
           onOpen={openSheet}
+          tapTitle={widget.tap?.kind === 'page' ? pageTitles.get(widget.tap.pageId) : undefined}
+          onPage={goTo}
+          onShades={listShades}
         />
       )
     },
-    [byId, rooms, tiles, stale, outcomes, ask, openSheet],
+    [byId, rooms, tiles, stale, outcomes, ask, openSheet, pageTitles, goTo, listShades],
   )
 
   const quiet = { color: colors.foregroundMuted, fontSize: typography.size.md }
@@ -159,6 +176,17 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
           renderWidget={renderWidget}
         />
       )}
+      {shades !== null && looking ? (
+        <ShadesSheet
+          choice={shades}
+          tileOf={tiles.tileOf}
+          onChoose={(id) => {
+            setShades(null)
+            openSheet(id)
+          }}
+          onClose={() => setShades(null)}
+        />
+      ) : null}
       {sheet !== null && opened?.status === 'ok' && looking ? (
         <DeviceSheet
           key={sheet}

@@ -7,6 +7,7 @@ import type { TileRead } from '../../dashboards/data/page-tiles'
 import { drawnDevice } from '../../dashboards/model/containers'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import type { Drawn } from '../map/drawn'
+import type { RoomTileData } from '../tiles/RoomTile'
 import type { TileAsk as Press } from '../tiles/types'
 import { buttonAsk, levelAsk, mainAsk, modeAsk, onlyLooked } from './offered'
 
@@ -32,6 +33,10 @@ export interface Reach {
   readonly ask: (deviceId: number, ask: TileAsk) => void
   readonly step: ((by: -1 | 1) => void) | undefined
   readonly open: (deviceId: number) => void
+  /** The page a tap on the widget was set to open, where the dashboard still has it. */
+  readonly page?: { readonly label: string; readonly open: () => void } | undefined
+  /** Several blinds of a room: one of them is chosen. */
+  readonly listShades?: (name: string, deviceIds: readonly number[]) => void
   /** The viewer's own page of a camera. */
   readonly openCamera: (deviceId: number) => void
   readonly openLabel: string
@@ -39,6 +44,7 @@ export interface Reach {
 
 export function handlersFor(drawn: Drawn, reach: Reach): TileHandlers {
   const { deviceId, tileOf, open, openLabel } = reach
+  if (drawn.kind === 'room') return roomHandlers(drawn.data, reach)
   const commands = commandsFor(drawn, reach)
   // Each lamp of a room has its own sheet.
   if (drawn.kind === 'lights') {
@@ -59,6 +65,19 @@ export function handlersFor(drawn: Drawn, reach: Reach): TileHandlers {
   const idle = !commands.onPress && !commands.onAsk
   const pressOpens = idle && (drawn.kind === 'base' || drawn.kind === 'value')
   return { ...commands, onLongPress, openLabel, ...(pressOpens && { onPress: onLongPress }) }
+}
+
+/** The lamp button does what the web's does: what the hub offers on each lamp, one command each. */
+function roomHandlers(data: RoomTileData, reach: Reach): TileHandlers {
+  const { ask, open, page, listShades } = reach
+  const onButton = (id: string): void => {
+    if (id === 'lamps') for (const one of data.lamps?.asks ?? []) ask(one.deviceId, one.ask)
+    const [first, ...others] = id === 'shades' ? (data.shades?.deviceIds ?? []) : []
+    if (first === undefined) return
+    if (others.length === 0) return open(first)
+    listShades?.(data.name, [first, ...others])
+  }
+  return { onButton, ...(page && { onPress: page.open, openLabel: page.label }) }
 }
 
 function commandsFor(drawn: Drawn, { deviceId, tileOf, ask, step, open }: Reach): TileHandlers {

@@ -295,7 +295,7 @@ describe('the last openings of a lock', () => {
       nextCursor,
     }))
     const shown = await openHistory('Front door')
-    await within(shown).findByText('Latest records')
+    await within(shown).findByText('Latest openings')
     await pause(100)
     return shown
   }
@@ -337,7 +337,7 @@ describe('the last openings of a lock', () => {
     host.answers.set('deviceHistory.listSeries', () => [])
     const shown = await openHistory('Front door')
     await pause(150)
-    expect(within(shown).queryByText('Latest records')).toBeNull()
+    expect(within(shown).queryByText('Latest openings')).toBeNull()
   })
 
   it('is not asked for another kind of device, nor while closed', async () => {

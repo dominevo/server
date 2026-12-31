@@ -39,6 +39,10 @@ export interface PageCellProps {
   readonly running: string
   readonly onCommand: (deviceId: number, ask: TileAsk) => void
   readonly onOpen: (deviceId: number) => void
+  /** The name of the page a tap was set to open; absent where the dashboard has none. */
+  readonly tapTitle?: string | undefined
+  readonly onPage: (pageId: string) => void
+  readonly onShades: (name: string, deviceIds: readonly number[]) => void
 }
 
 /** A line is drawn only where the tile is tall enough for it, and only for a reading. */
@@ -58,6 +62,7 @@ function playerTile(size: GridSize, read: TileRead | undefined) {
 
 function Cell(props: PageCellProps): ReactElement {
   const { widget, w, h, devices, room, stale, command, running, onCommand, onOpen } = props
+  const { tapTitle, onPage, onShades } = props
   const text = useWords()
   const { language } = useDashboardHost()
   const size = { w, h }
@@ -91,7 +96,16 @@ function Cell(props: PageCellProps): ReactElement {
     },
     { tileOf, room, trend, playing },
   )
+  const tap = widget.tap?.kind === 'page' ? widget.tap.pageId : undefined
   const handlers = handlersFor(drawn, {
+    page:
+      tap === undefined || tapTitle === undefined
+        ? undefined
+        : {
+            label: text('dashboardsApp.room.openPage', { title: tapTitle }),
+            open: () => onPage(tap),
+          },
+    listShades: onShades,
     deviceId,
     tileOf,
     ask: onCommand,
@@ -107,7 +121,9 @@ const sameRead = (a: TileRead, b: TileRead): boolean =>
   a.status === 'ok' ? b.status === 'ok' && a.tile === b.tile : a.status === b.status
 
 const sameRoom = (a: RoomRead, b: RoomRead): boolean =>
-  a.status === 'ok' ? b.status === 'ok' && a.room.name === b.room.name : a.status === b.status
+  a.status === 'ok'
+    ? b.status === 'ok' && a.room.name === b.room.name && a.room.icon === b.room.icon
+    : a.status === b.status
 
 const same = (a: PageCellProps, b: PageCellProps): boolean =>
   a.widget === b.widget &&
@@ -118,6 +134,9 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
   a.running === b.running &&
   a.onCommand === b.onCommand &&
   a.onOpen === b.onOpen &&
+  a.tapTitle === b.tapTitle &&
+  a.onPage === b.onPage &&
+  a.onShades === b.onShades &&
   sameRoom(a.room, b.room) &&
   a.devices.length === b.devices.length &&
   a.devices.every((one, i) => {
