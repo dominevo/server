@@ -19,7 +19,8 @@ interface TileViewProps {
 }
 
 export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
-  const { onPress, onSet, onStep, onToggle, onButton, onAsk, onLongPress, openLabel } = handlers
+  const { onPress, onSet, onStep, onToggle, onButton, onAsk, onOpen, onLongPress, openLabel } =
+    handlers
   const hold = { onLongPress, openLabel }
   switch (drawn.kind) {
     case 'base':
@@ -33,15 +34,15 @@ export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
     case 'climate':
       return <ClimateTile data={drawn.data} {...hold} onStep={onStep} />
     case 'blinds':
-      return <BlindsTile data={drawn.data} onPress={onPress} />
+      return <BlindsTile data={drawn.data} {...hold} onPress={onPress} />
     case 'lights':
-      return <LightsTile data={drawn.data} onToggle={onToggle} />
+      return <LightsTile data={drawn.data} onToggle={onToggle} onOpen={onOpen} />
     case 'alarm':
-      return <AlarmTile data={drawn.data} onAsk={onAsk} />
+      return <AlarmTile data={drawn.data} {...hold} onAsk={onAsk} />
     case 'media':
       return <MediaTile data={drawn.data} {...hold} onButton={onButton} />
     case 'camera':
       // Another camera in the same place starts as a still.
-      return <CameraTile key={drawn.data.deviceId} data={drawn.data} />
+      return <CameraTile key={drawn.data.deviceId} data={drawn.data} onLongPress={onLongPress} />
   }
 }

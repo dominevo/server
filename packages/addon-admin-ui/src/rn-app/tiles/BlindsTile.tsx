@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
 import { BlindPicture } from './BlindPicture'
 import { useTileLook } from './look'
-import { TitleRow } from './parts'
+import { openerActions, TitleRow } from './parts'
 import { commandOf, isBlind, knownOf, labelOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileState } from './types'
@@ -30,6 +30,9 @@ interface BlindsTileProps {
   readonly onOpen?: (id: string) => void
   /** The main command of the cover: a press on a picture, where one is offered. */
   readonly onPress?: () => void
+  /** Opens the sheet of the cover; it commands nothing. */
+  readonly onLongPress?: () => void
+  readonly openLabel?: string
 }
 
 /** Under a picture: which blind it is; where there is one, the title says that, so where it stands. */
@@ -38,7 +41,8 @@ function under(data: BlindsTileData, blind: BlindData): string {
   return isBlind(data) ? '' : blind.line
 }
 
-export function BlindsTile({ data, onOpen, onPress }: BlindsTileProps): ReactElement {
+export function BlindsTile(props: BlindsTileProps): ReactElement {
+  const { data, onOpen, onPress, onLongPress, openLabel } = props
   const command = commandOf(data, undefined, { kind: 'press' }, onPress)
   const { colors, spacing, typography } = useTileLook()
   return (
@@ -59,6 +63,8 @@ export function BlindsTile({ data, onOpen, onPress }: BlindsTileProps): ReactEle
               accessibilityRole="button"
               accessibilityLabel={labelOf(blind.name, blind.line, data.statusWord)}
               onPress={command ?? (onOpen && (() => onOpen(blind.id)))}
+              onLongPress={onLongPress}
+              {...openerActions(onLongPress, openLabel)}
               style={{ flex: 1, minWidth: 0, gap: spacing.sm }}
             >
               <BlindPicture open={knownOf(data, blind.open)} height={PICTURE_HEIGHT} />

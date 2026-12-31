@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
 import { useTileLook } from './look'
-import { TitleRow } from './parts'
+import { openerActions, TitleRow } from './parts'
 import { isBlind, labelOf, mayCommand } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileState } from './types'
@@ -27,7 +27,7 @@ export interface AlarmTileData extends Omit<TileState, 'asks'> {
   readonly modes: readonly AlarmModeData[]
 }
 
-interface AlarmTileProps extends Pick<TileActions, 'onAsk'> {
+interface AlarmTileProps extends Pick<TileActions, 'onAsk' | 'onLongPress' | 'openLabel'> {
   readonly data: AlarmTileData
 }
 
@@ -36,7 +36,7 @@ const rowsOf = <T,>(items: readonly T[]): readonly (readonly T[])[] =>
     items.slice(row * COLUMNS, (row + 1) * COLUMNS),
   )
 
-export function AlarmTile({ data, onAsk }: AlarmTileProps): ReactElement {
+export function AlarmTile({ data, onAsk, onLongPress, openLabel }: AlarmTileProps): ReactElement {
   const { colors, radius, spacing, typography } = useTileLook()
   const mode = (one: AlarmModeData): ReactElement => {
     const current = one.current && !isBlind(data)
@@ -49,6 +49,8 @@ export function AlarmTile({ data, onAsk }: AlarmTileProps): ReactElement {
         accessibilityState={{ selected: current, disabled: !choose }}
         disabled={!choose}
         onPress={choose ? () => onAsk({ kind: 'choose', id: one.id }) : undefined}
+        onLongPress={onLongPress}
+        {...openerActions(onLongPress, openLabel)}
         style={{
           flex: 1,
           minWidth: 0,

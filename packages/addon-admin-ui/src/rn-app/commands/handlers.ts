@@ -18,6 +18,8 @@ export interface TileHandlers {
   readonly onAsk?: (press: Press) => void
   /** Opens the sheet of the device; it commands nothing. */
   readonly onLongPress?: () => void
+  /** The same for one member of a widget that draws several, as the lamps of a room. */
+  readonly onOpen?: (id: string) => void
   /** What that is called, for a screen reader. */
   readonly openLabel?: string
 }
@@ -35,6 +37,13 @@ export interface Reach {
 export function handlersFor(drawn: Drawn, reach: Reach): TileHandlers {
   const { deviceId, tileOf, open, openLabel } = reach
   const commands = commandsFor(drawn, reach)
+  // Each lamp of a room has its own sheet.
+  if (drawn.kind === 'lights') {
+    const onOpen = (lamp: string): void => {
+      if (tileOf(Number(lamp)).status === 'ok') open(Number(lamp))
+    }
+    return { ...commands, onOpen }
+  }
   // Whoever may only look opens the sheet too: it reads.
   if (deviceId === undefined || tileOf(deviceId).status !== 'ok') return commands
   const onLongPress = (): void => open(deviceId)
