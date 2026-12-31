@@ -51,6 +51,9 @@ export function AlarmSheet(props: AlarmSheetProps): ReactElement {
   const wantsCode =
     tile.primary?.needsInput === true || (status !== null && status.codeRequired !== false)
 
+  // The panel was read and says neither: it may take none, so it may be asked without one.
+  const mayTakeNone = status !== null && status.codeRequired === null
+
   // Sent: a refusal gives the pad back, any other answer closes it.
   const sent = typing?.sent === true
   useEffect(() => {
@@ -95,6 +98,14 @@ export function AlarmSheet(props: AlarmSheetProps): ReactElement {
           commander.sendCode(deviceId, orderOf(mode), code)
         }}
         onCancel={() => setTyping(null)}
+        onWithout={
+          mayTakeNone
+            ? () => {
+                setTyping(null)
+                commander.askAlarm(deviceId, orderOf(mode))
+              }
+            : undefined
+        }
       />
     )
   }

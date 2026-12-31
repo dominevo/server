@@ -116,5 +116,6 @@
   "dashboardsApp.alarm.codeToDisarm": "Code to disarm",
   "dashboardsApp.alarm.code": "Code",
   "dashboardsApp.alarm.erase": "Delete",
+  "dashboardsApp.alarm.withoutCode": "Without a code",
   "dashboardsApp.alarm.sending": "Sending…"
 }

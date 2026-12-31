@@ -236,7 +236,7 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
           {text('dashboardsApp.sheet.old')}
         </Text>
       ) : null}
-      <CommandNotes commander={commander} />
+      <CommandNotes commander={commander} flush />
       {asking ? (
         <>
           <Text

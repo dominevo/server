@@ -110,6 +110,36 @@ describe('the sheet of an alarm', () => {
     expect(host.attempts).toHaveLength(0)
   })
 
+  it('lets a panel that cannot say be operated without a code, asked, and with no code field', async () => {
+    serve(alarmOff(1), { state: 'disarmed', codeRequired: null })
+    const sheet = await hold()
+    await choose(sheet, 'Home')
+    type(sheet, '42')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Without a code' }))
+    await pause()
+    expect(host.attempts).toHaveLength(0)
+    await yes('Arm · Home')
+    await pause()
+    expect(host.sent.map(({ path, input }) => [path, input])).toEqual([
+      ['alarmPanel.arm', { deviceId: 1, mode: 'home' }],
+    ])
+    expect(Object.keys(Object(host.sent[0]?.input))).not.toContain('code')
+  })
+
+  it('offers no way around the code of a panel that wants one, or one whose state is not read', async () => {
+    serve(coded())
+    const sheet = await hold()
+    await choose(sheet, 'Night')
+    expect(within(sheet).queryByRole('button', { name: 'Without a code' })).toBeNull()
+    cleanup()
+    resetHost()
+    serve(coded(), { codeRequired: null })
+    host.answers.set('alarmPanel.getStatus', () => null)
+    const unread = await hold()
+    await choose(unread, 'Off')
+    expect(within(unread).queryByRole('button', { name: 'Without a code' })).toBeNull()
+  })
+
   it('arms with the mode and the code', async () => {
     serve(coded())
     const sheet = await hold()

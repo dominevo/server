@@ -116,5 +116,6 @@
   "dashboardsApp.alarm.codeToDisarm": "Codice per disinserire",
   "dashboardsApp.alarm.code": "Codice",
   "dashboardsApp.alarm.erase": "Cancella",
+  "dashboardsApp.alarm.withoutCode": "Senza codice",
   "dashboardsApp.alarm.sending": "Invio in corso…"
 }

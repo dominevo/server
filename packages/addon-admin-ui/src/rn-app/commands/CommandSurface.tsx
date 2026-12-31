@@ -27,9 +27,10 @@ const CLOSE = 18
 interface NoteProps extends SurfaceProps {
   readonly deviceId: number
   readonly outcome: Outcome
+  readonly flush: boolean
 }
 
-function CommandNote({ commander, deviceId, outcome }: NoteProps): ReactElement {
+function CommandNote({ commander, deviceId, outcome, flush }: NoteProps): ReactElement {
   const { colors, spacing, typography, radius } = useKitTheme()
   const text = useWords()
   const { name, icon, status, reason, ask, noRetry } = outcome
@@ -43,7 +44,9 @@ function CommandNote({ commander, deviceId, outcome }: NoteProps): ReactElement 
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.lg,
-        padding: spacing.lg,
+        paddingVertical: spacing.lg,
+        // Its box is the colour of a sheet: there its padding would only read as an inset.
+        paddingHorizontal: flush ? 0 : spacing.lg,
         borderRadius: radius.tile,
         backgroundColor: colors.surface,
       }}
@@ -90,19 +93,30 @@ function CommandNote({ commander, deviceId, outcome }: NoteProps): ReactElement 
 }
 
 /** One line for each device whose command did not run, or may have, outside what scrolls. */
-export function CommandNotes({ commander }: SurfaceProps): ReactElement | null {
+interface NotesProps extends SurfaceProps {
+  /** What holds them has its own margin, as a sheet: they keep to the edge of its text. */
+  readonly flush?: boolean
+}
+
+export function CommandNotes({ commander, flush }: NotesProps): ReactElement | null {
   const { spacing } = useKitTheme()
   const said = [...commander.outcomes].filter(([, { status }]) => status !== 'running')
   if (said.length === 0) return null
   return (
-    <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
+    <View style={{ paddingHorizontal: flush ? 0 : spacing.lg, paddingBottom: spacing.sm }}>
       {/* scroll-inset-ok: a short list above the screen's own scroller, bounded in height */}
       <ScrollView
         style={{ maxHeight: NOTES_HEIGHT, flexGrow: 0 }}
         contentContainerStyle={{ gap: spacing.sm }}
       >
         {said.map(([deviceId, outcome]) => (
-          <CommandNote key={deviceId} commander={commander} deviceId={deviceId} outcome={outcome} />
+          <CommandNote
+            flush={flush === true}
+            key={deviceId}
+            commander={commander}
+            deviceId={deviceId}
+            outcome={outcome}
+          />
         ))}
       </ScrollView>
     </View>

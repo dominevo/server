@@ -28,10 +28,12 @@ interface AlarmCodePadProps {
   readonly disabled: boolean
   readonly onSubmit: (code: string) => void
   readonly onCancel: () => void
+  /** Only where the panel cannot say whether it takes a code: the same order with none. */
+  readonly onWithout?: () => void
 }
 
 export function AlarmCodePad(props: AlarmCodePadProps): ReactElement {
-  const { title, submitLabel, sending, disabled, onSubmit, onCancel } = props
+  const { title, submitLabel, sending, disabled, onSubmit, onCancel, onWithout } = props
   const { colors, spacing, typography, radius } = useKitTheme()
   const text = useWords()
   const active = useKitFrameActive()
@@ -155,6 +157,14 @@ export function AlarmCodePad(props: AlarmCodePadProps): ReactElement {
           disabled={off || typed === 0}
           onPress={submit}
         />
+        {onWithout ? (
+          <Button
+            label={text('dashboardsApp.alarm.withoutCode')}
+            kind="secondary"
+            disabled={off}
+            onPress={onWithout}
+          />
+        ) : null}
         <Button label={text('dashboardsApp.command.cancel')} kind="secondary" onPress={onCancel} />
       </View>
     </View>
