@@ -43,6 +43,7 @@ import { errMsg } from '../utils/err-msg.js'
 import type { IDevice } from './device.js'
 import type { DeviceConstructor, DeviceManagerApi } from './device-context.js'
 import type { DeviceType } from './device-type.js'
+import { mapBounded } from './map-bounded.js'
 
 /** Marker written to a declared integration's `info`. */
 export const DECLARED_INTEGRATION_FIXED_KEY = 'fixed'
@@ -192,6 +193,11 @@ export interface DeclaredDevicesSpec {
    * per-node.
    */
   readonly placement?: DeclarationPlacement
+  /**
+   * How many declarations are brought up at once. Default 1. Ids of new
+   * devices are then allocated in no fixed order.
+   */
+  readonly concurrency?: number
 }
 
 export interface DeclaredDeviceOutcome {
@@ -295,11 +301,10 @@ export class DeclaredDevices {
     // declared device and `getAll` is not free.
     const live = await this.readLiveByStableId()
 
-    const outcomes: DeclaredDeviceOutcome[] = []
-    for (const declaration of spec.devices) {
-      const outcome = await this.applyDeclaration(declaration, integrationId, index, live)
-      if (outcome !== null) outcomes.push(outcome)
-    }
+    const brought = await mapBounded(spec.devices, spec.concurrency ?? 1, (declaration) =>
+      this.applyDeclaration(declaration, integrationId, index, live),
+    )
+    const outcomes = brought.flatMap((outcome) => (outcome === null ? [] : [outcome]))
 
     const removed = await this.sweepWithdrawn(spec.devices, integrationId, index)
     return { integrationId, devices: outcomes, removed, owned: true }

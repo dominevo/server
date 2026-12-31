@@ -4,9 +4,9 @@ import {
   type DeclaredDevicePorts,
   type DeclaredDeviceRow,
   DeclaredDevices,
+  type DeclaredInstanceSeed,
   type DeviceDeclaration,
   declarationOwnerNodeId,
-  type DeclaredInstanceSeed,
   seedInstanceOnce,
 } from '../declared-device.js'
 import type { IDevice } from '../device.js'
@@ -533,5 +533,63 @@ describe('seedInstanceOnce', () => {
       ),
     ).rejects.toThrow('read failed')
     expect(createInstance).not.toHaveBeenCalled()
+  })
+})
+
+describe('bounded concurrency', () => {
+  const declarations = Array.from({ length: 9 }, (_, i) => ({
+    ...DECLARATION,
+    stableId: `panel-${i}`,
+  }))
+  const rows = declarations.map((d, i) => ({
+    id: 100 + i,
+    stableId: d.stableId,
+    integrationId: INTEGRATION_ID,
+  }))
+  const gone = { id: 200, stableId: 'withdrawn', integrationId: INTEGRATION_ID }
+
+  function gated(failing: string | null) {
+    const h = harness({ indexReads: [[...rows, gone]] })
+    const open: Array<() => void> = []
+    let running = 0
+    let most = 0
+    h.create.mockImplementation(async (stableId: string) => {
+      running += 1
+      most = Math.max(most, running)
+      await new Promise<void>((resolve) => open.push(resolve))
+      running -= 1
+      if (stableId === failing) throw new Error('refused')
+      return new FakePanel(Number(stableId.slice(6)) + 100, stableId)
+    })
+    const done = new DeclaredDevices(h.ports).reconcile({
+      integrationName: 'x',
+      integrationId: INTEGRATION_ID,
+      devices: declarations,
+      concurrency: 4,
+    })
+    return { h, open, done, most: () => most }
+  }
+
+  const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+
+  it('brings up four at a time, reads index and live set once, sweeps after all ended', async () => {
+    const { h, open, done, most } = gated('panel-2')
+    for (let released = 0; released < declarations.length; released += 1) {
+      await tick()
+      expect(h.remove).not.toHaveBeenCalled()
+      // The last started ends first: the outcomes still come in declaration order.
+      open.pop()?.()
+    }
+    const result = await done
+
+    expect(most()).toBe(4)
+    expect(h.listOwnDevices).toHaveBeenCalledTimes(1)
+    expect(h.getAll).toHaveBeenCalledTimes(1)
+    expect(result.devices.map((d) => d.stableId)).toEqual(
+      declarations.map((d) => d.stableId).filter((id) => id !== 'panel-2'),
+    )
+    // As one at a time: a declaration that failed does not stop the sweep of a withdrawn row.
+    expect(h.remove.mock.calls.map((call) => call[0])).toEqual([200])
+    expect(result.removed).toEqual([200])
   })
 })

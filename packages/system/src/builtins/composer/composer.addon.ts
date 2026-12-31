@@ -20,29 +20,31 @@ import {
   composerCapability,
   type DeclaredDeviceRow,
   DeclaredDevices,
-  historyRetentionFromSettings,
-  errMsg,
-  mediaPlayerFeaturesOfRoles,
   EventCategory,
+  errMsg,
+  historyRetentionFromSettings,
   type IComposerProvider,
   isReadingQuantity,
   kebabToCamel,
+  mediaPlayerFeaturesOfRoles,
   type ProviderRegistration,
-  resolveMutate,
   processTimeZoneOr,
+  resolveMutate,
 } from '@dominevo/types'
-import { isRecord, parseConfirmedStateChanged } from '../shared/device-state-changed.js'
 import { normalizedNativeOwner } from '../core-blocks/composition-sources.js'
+import { renameCompositionBlock } from '../core-blocks/rename-composition-block.js'
+import { isRecord, parseConfirmedStateChanged } from '../shared/device-state-changed.js'
 import { invokeActuatorCall } from './actuator-invoke.js'
 import { type ComposedDeviceHandle, isComposedDevice } from './composed-device.js'
-import { INPUT_VALUE_STORE_KEY, type InputValuePort } from './input-device.js'
 import { Composer, type NativeShadowChangedData } from './composer.js'
 import { NodeDeadlineTimer } from './deadline-timer.js'
-import { renameCompositionBlock } from '../core-blocks/rename-composition-block.js'
-import { historySeriesKey, pulseHistoryFromQuery } from './pulse-seed-resolve.js'
 import { GraftHost } from './graft-host.js'
+import { INPUT_VALUE_STORE_KEY, type InputValuePort } from './input-device.js'
+import { historySeriesKey, pulseHistoryFromQuery } from './pulse-seed-resolve.js'
 import { type BoundCapsRead, SourceTracker } from './source-tracker.js'
 
+/** Own rows brought up at once: one at a time took over a minute at boot. */
+const DECLARATION_CONCURRENCY = 4
 /** Ignored by `DeclaredDevices` whenever `integrationId` is supplied, which is always here. */
 const DECLARED_INTEGRATION_NAME_UNUSED = 'Blocks'
 
@@ -173,6 +175,7 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
           integrationName: DECLARED_INTEGRATION_NAME_UNUSED,
           integrationId,
           devices: declarations,
+          concurrency: DECLARATION_CONCURRENCY,
         })
         const handles = new Map<string, ComposedDeviceHandle>()
         for (const outcome of result.devices) {
