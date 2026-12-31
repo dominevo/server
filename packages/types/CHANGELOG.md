@@ -7,14 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A track answer declares how many points its trajectory holds, so a light track list can show it; a live track and, in a light list, an older one omit it.
+
 ## [0.1.195] - 2026-12-31
 
 ### Changed
 
 - Phone apps of addons are smaller: the client entry of the types package is taken file by file, not as one large copy
 - The device list has a schema of its own for phone apps, without the device manager capability
-- A track answer declares how many points its trajectory holds, so a light track list can show it.
-- A track answer declares how many points its trajectory holds, so a light track list can show it; a live track and, in a light list, an older one omit it.
 
 ## [0.1.194] - 2026-12-30
 
