@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**324 units · 13090 source files · 313 units claimed by at least one document (13049 files).**
+**324 units · 13117 source files · 313 units claimed by at least one document (13076 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -40,6 +40,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-ai/src/rn-app` | 109 | `ai` | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +1 more | 2026-08-28 |
 | `packages/addon-net-tools/src/rn-app` | 109 | — | `architecture/native-apps.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, +1 more | 2026-12-28 |
 | `packages/addon-core-apps/src/apps` | 104 | — | `architecture/native-apps.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1215-core-apps-addon.md` | 2026-12-28 |
+| `packages/addon-admin-ui/src/rn-app` | 96 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-29 |
 | `packages/addon-pipeline-orchestrator` | 93 | `pipeline-orchestration`, `zones` | `decisions/adr-1013-one-instance-model.md`, `architecture/inference-devices.md`, `decisions/adr-0650-a-detail-step-the-elected-device-cannot-run-is-delegated-within-the-node.md`, +62 more, 13 ADRs | 2026-12-29 |
 | `packages/cli/src/mcp` | 93 | `tooling` | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `architecture/assisted-setup-mcp.md`, `decisions/adr-1179-a-camera-password-reaches-the-hub-at-creation-through-the-local-drop-file-and-one-confirmation-covers-a-batch.md`, +9 more | 2026-12-27 |
 | `packages/types/src/interfaces` | 93 | `capabilities` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/ui.md`, `decisions/adr-0385-a-storage-location-has-one-typed-state-interpreted-in-one-place.md`, +55 more, 11 ADRs | 2026-12-29 |
@@ -50,7 +51,6 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/types/src/composition` | 74 | `automations` | `architecture/device-model.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, +24 more | 2026-11-26 |
 | `packages/addon-pipeline` | 70 | `detection-execution`, `tooling` | `architecture/detection-execution.md`, `decisions/adr-0742-a-coreml-package-is-loaded-once-in-a-child-before-the-pool-loads-it-and-a-yolo26-coreml-export-is-static.md`, `decisions/adr-0823-onnx-webgpu-holds-one-inference-session-per-os-process.md`, +20 more | 2026-12-22 |
 | `server/backend/src/auth` | 70 | `auth` | `architecture/authentication.md`, `decisions/adr-0858-the-native-app-signs-in-through-dedicated-hub-app-flows-never-the-admin-ui.md`, `decisions/adr-1276-a-relayed-request-from-an-unknown-proxy-is-never-the-home-network.md`, +33 more, 1 ADR | 2026-12-26 |
-| `packages/addon-admin-ui/src/rn-app` | 69 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-29 |
 | `packages/types/src/notification` | 69 | `notification-center` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `design/2026-08-19-viewer-notification-rule-parity.md` _(covers)_, `architecture/notifications.md`, +46 more, 3 ADRs | 2026-12-30 |
 | `packages/addon-pipeline/src/pipeline-runner` | 68 | `pipeline-orchestration`, `zones` | `architecture/data-planes.md`, `architecture/detection-execution.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +46 more, 14 ADRs | 2026-12-22 |
 | `packages/addon-pipeline/src/detection-pipeline` | 65 | `detection-execution` | `architecture/data-planes.md` _(covers)_, `architecture/detection-execution.md`, `decisions/adr-1013-one-instance-model.md`, +54 more, 5 ADRs | 2026-12-22 |
