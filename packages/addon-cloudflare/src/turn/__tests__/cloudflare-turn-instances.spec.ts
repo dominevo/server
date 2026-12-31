@@ -194,6 +194,23 @@ describe('CloudflareTurnAddon: the account is an integration instance (D996)', (
     expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer tok-NEW')
   })
 
+  it('changed settings are tried at once, whatever pause the old ones had earned', async () => {
+    fetchMock.mockImplementation(async () => new Response('nope', { status: 401 }))
+    const w = await boot(CONFIGURED)
+    addons.push(w.addon)
+    await w.getTurnServers()
+    await w.getTurnServers()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    await w.instances.updateInstance({
+      id: CLOUDFLARE_TURN_RECORD_ID,
+      values: { keyId: 'KEY-2', apiToken: 'tok-NEW' },
+    })
+    await w.getTurnServers()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const [url] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(url).toContain('/keys/KEY-2/')
+  })
+
   it('the token never leaves the record through the instance view', async () => {
     const w = await boot(CONFIGURED)
     addons.push(w.addon)

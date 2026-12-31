@@ -1,4 +1,6 @@
-import type { IScopedLogger } from '@dominevo/types'
+import type { EpisodeStep, IScopedLogger } from '@dominevo/types'
+import { EpisodeTracker } from '@dominevo/types'
+import { RetryPause } from './retry-pause'
 
 export interface CloudflareTurnConfig {
   /**
@@ -101,6 +103,20 @@ const TTL_SECONDS = 86_400
 /** Refresh slightly before TTL/2 so a slow request never returns expired creds. */
 const REFRESH_BEFORE_MS = (TTL_SECONDS * 1000) / 2
 
+/** A fetch that gave no servers: `reason` names the kind of failure, `meta` what the log line carries. */
+interface FetchFailure {
+  readonly reason: string
+  readonly message: string
+  readonly meta: Readonly<Record<string, unknown>>
+}
+
+type FetchOutcome =
+  | { readonly ok: true; readonly servers: readonly TurnServer[] }
+  | { readonly ok: false; readonly failure: FetchFailure }
+
+/** The one condition this service follows: the credential fetch fails. */
+const FETCH_EPISODE = 'fetch'
+
 interface CachedServers {
   readonly servers: readonly TurnServer[]
   readonly fetchedAt: number
@@ -114,6 +130,11 @@ interface CachedServers {
  * before expiry). The first call kicks off the initial fetch — until
  * it completes, an empty list is returned so the WebRTC layer falls
  * back to other providers / no TURN.
+ *
+ * A fetch that failed is not repeated by the next caller: the service waits a pause that doubles
+ * with each failure in a row, up to a ceiling, and answers from what it holds meanwhile. A failing
+ * stretch is one episode in the log: its start, a change of reason and its end are said, the
+ * repeats are debug. Changed settings make a new service, which tries at once.
  */
 export class CloudflareTurnService {
   readonly id = 'cloudflare-turn'
@@ -123,10 +144,17 @@ export class CloudflareTurnService {
   /** In-flight refresh promise — coalesces concurrent fetches. */
   private inflight: Promise<readonly TurnServer[]> | null = null
 
+  private readonly pause: RetryPause
+  private readonly episodes: EpisodeTracker
+
   constructor(
     private readonly config: CloudflareTurnConfig,
     private readonly logger: IScopedLogger,
-  ) {}
+    private readonly now: () => number = Date.now,
+  ) {
+    this.pause = new RetryPause(now)
+    this.episodes = new EpisodeTracker(now)
+  }
 
   /**
    * One-shot probe used by the settings UI's "Test credentials" button.
@@ -210,30 +238,64 @@ export class CloudflareTurnService {
       this.logger.debug('Cloudflare TURN: credentials not configured — skipping fetch')
       return []
     }
-    // Cache hit: return immediately + refresh in the background when
-    // we're past the halfway mark.
+    const held = this.cached?.servers ?? []
+    if (this.cached && this.now() - this.cached.fetchedAt < REFRESH_BEFORE_MS) return held
+    // An attempt already runs, or the last one failed and its pause is not over: nothing is asked.
+    if (this.inflight === null && !this.pause.mayTry()) return held
+    // Past the halfway mark the cache still holds: it is served while the refresh runs. Cold, the
+    // first fetch is awaited so the consumer does not see [] when credentials ARE configured.
+    const refreshed = this.refresh()
     if (this.cached) {
-      const age = Date.now() - this.cached.fetchedAt
-      if (age < REFRESH_BEFORE_MS) return this.cached.servers
-      // Stale — kick off refresh but serve the (still-valid) cache to
-      // the caller. The next caller after refresh completes gets fresh.
-      void this.refresh()
-      return this.cached.servers
+      void refreshed.catch(() => undefined)
+      return held
     }
-    // Cold: await the first fetch so the consumer doesn't see []
-    // when credentials ARE configured.
-    return this.refresh()
+    return refreshed
   }
 
+  /** One attempt at a time: whoever asks while it runs gets the same answer. */
   private async refresh(): Promise<readonly TurnServer[]> {
     if (this.inflight) return this.inflight
-    this.inflight = this.doFetch().finally(() => {
+    this.inflight = this.attempt().finally(() => {
       this.inflight = null
     })
     return this.inflight
   }
 
-  private async doFetch(): Promise<readonly TurnServer[]> {
+  private async attempt(): Promise<readonly TurnServer[]> {
+    const outcome = await this.doFetch()
+    if (!outcome.ok) {
+      const pauseMs = this.pause.failed()
+      this.sayFailure(
+        outcome.failure,
+        this.episodes.observe(FETCH_EPISODE, outcome.failure.reason),
+        pauseMs,
+      )
+      return this.cached?.servers ?? []
+    }
+    this.pause.succeeded()
+    this.cached = { servers: outcome.servers, fetchedAt: this.now() }
+    const ended = this.episodes.end(FETCH_EPISODE)
+    if (ended !== null) {
+      this.logger.info('Cloudflare TURN fetch works again', {
+        meta: { was: ended.reason, durationMs: ended.durationMs, repeats: ended.repeats },
+      })
+    }
+    return outcome.servers
+  }
+
+  /** The start of a failing stretch, a new reason and a very long one are errors; a repeat is debug. */
+  private sayFailure(failure: FetchFailure, step: EpisodeStep, pauseMs: number): void {
+    const meta = { ...failure.meta, reason: failure.reason, nextAttemptInMs: pauseMs }
+    if (step.kind === 'repeat') return this.logger.debug(failure.message, { meta })
+    if (step.kind === 'continuing') {
+      return this.logger.error(failure.message, {
+        meta: { ...meta, failingForMs: step.durationMs, repeats: step.repeats },
+      })
+    }
+    this.logger.error(failure.message, { meta })
+  }
+
+  private async doFetch(): Promise<FetchOutcome> {
     const url = `${TURN_API_BASE}/${encodeURIComponent(this.config.accountId)}/credentials/generate-ice-servers`
     this.logger.debug('Fetching TURN servers from Cloudflare', { meta: { url } })
     let res: Response
@@ -248,8 +310,7 @@ export class CloudflareTurnService {
       })
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      this.logger.error('Cloudflare TURN fetch failed (network error)', { meta: { error: msg } })
-      return this.cached?.servers ?? []
+      return failed('network', 'Cloudflare TURN fetch failed (network error)', { error: msg })
     }
     if (!res.ok) {
       const text = await res.text().catch(() => '')
@@ -261,37 +322,31 @@ export class CloudflareTurnService {
       // log + paste into a bug report.
       const k = this.config.accountId
       const keyMasked = k.length > 8 ? `${k.slice(0, 4)}…${k.slice(-4)}` : '***'
-      this.logger.error('Cloudflare TURN fetch failed', {
-        meta: {
-          status: res.status,
-          statusText: res.statusText,
-          body: text.slice(0, 500),
-          url: `${TURN_API_BASE}/${keyMasked}/credentials/generate-ice-servers`,
-          keyMasked,
-          tokenLength: this.config.apiToken.length,
-          hint: looksLikeKeyMismatch
-            ? 'The "TURN Key ID" field does NOT accept the Cloudflare Account ID. Open dash.cloudflare.com → Realtime → TURN and copy the Token ID shown there (a separate hex id from your account).'
-            : undefined,
-        },
+      return failed(`http-${res.status}`, 'Cloudflare TURN fetch failed', {
+        status: res.status,
+        statusText: res.statusText,
+        body: text.slice(0, 500),
+        url: `${TURN_API_BASE}/${keyMasked}/credentials/generate-ice-servers`,
+        keyMasked,
+        tokenLength: this.config.apiToken.length,
+        hint: looksLikeKeyMismatch
+          ? 'The "TURN Key ID" field does NOT accept the Cloudflare Account ID. Open dash.cloudflare.com → Realtime → TURN and copy the Token ID shown there (a separate hex id from your account).'
+          : undefined,
       })
-      return this.cached?.servers ?? []
     }
     let body: unknown
     try {
       body = await res.json()
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      this.logger.error('Cloudflare TURN response not JSON', { meta: { error: msg } })
-      return this.cached?.servers ?? []
+      return failed('not-json', 'Cloudflare TURN response not JSON', { error: msg })
     }
     const servers = parseCloudflareTurnResponse(body)
     if (servers.length === 0) {
-      this.logger.error('Cloudflare TURN response had no usable ICE servers', {
-        meta: { body: JSON.stringify(body).slice(0, 800) },
+      return failed('no-servers', 'Cloudflare TURN response had no usable ICE servers', {
+        body: JSON.stringify(body).slice(0, 800),
       })
-      return this.cached?.servers ?? []
     }
-    this.cached = { servers, fetchedAt: Date.now() }
     const totalUrls = servers.reduce((n, s) => n + (Array.isArray(s.urls) ? s.urls.length : 1), 0)
     const hasCredentials = servers.some((s) => s.username && s.credential)
     this.logger.info('Cloudflare TURN servers fetched', {
@@ -302,6 +357,14 @@ export class CloudflareTurnService {
         ttlSeconds: TTL_SECONDS,
       },
     })
-    return servers
+    return { ok: true, servers }
   }
+}
+
+function failed(
+  reason: string,
+  message: string,
+  meta: Readonly<Record<string, unknown>>,
+): FetchOutcome {
+  return { ok: false, failure: { reason, message, meta } }
 }

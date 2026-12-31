@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- After a failed relay credential fetch the addon waits before asking again (30 s, doubling up to 30 min), logs the failing stretch once, and tries at once when the account settings change.
+
 ## [0.1.8] - 2026-12-26
 
 ### Changed
