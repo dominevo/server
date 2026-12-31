@@ -411,16 +411,11 @@ export class ViewStream implements TimelineStream, TalkStream {
   }
 
   private media(header: MediaHeader, payload: Uint8Array): void {
-    if (this.isOver || (this.hasRuns && header.run !== this.run?.number)) return
-    if (header.kind === 'video-config') {
-      const config = decodeVideoConfig(payload)
-      if (!config.ok) return
-      const { value } = config
-      this.codec = value.codecString
-      // It outlives the message it came in.
-      const parameterSets = value.parameterSets.map((set) => set.slice())
-      this.feed.config({ ...value, parameterSets })
-    }
+    if (this.isOver) return
+    // A config holds for the stream, not for its run: the hub sends it once, so it is kept
+    // also from a run whose pictures are not taken.
+    if (header.kind === 'video-config') return this.configured(payload)
+    if (this.hasRuns && header.run !== this.run?.number) return
     if (header.kind === 'audio-config' || header.kind === 'audio-frame') {
       return this.heard(header, payload)
     }
@@ -432,6 +427,16 @@ export class ViewStream implements TimelineStream, TalkStream {
     const isTarget = this.input.timeline.arrives({ part, timeMs, burst, still })
     const capturedAtMs = this.momentOf(timeMs)
     this.feed.picture({ timeMs, keyframe, burst, capturedAtMs, payload, still, isTarget })
+  }
+
+  private configured(payload: Uint8Array): void {
+    const config = decodeVideoConfig(payload)
+    if (!config.ok) return
+    const { value } = config
+    this.codec = value.codecString
+    // It outlives the message it came in.
+    const parameterSets = value.parameterSets.map((set) => set.slice())
+    this.feed.config({ ...value, parameterSets })
   }
 
   private heard({ kind, timeMs }: MediaHeader, payload: Uint8Array): void {
