@@ -130,8 +130,10 @@ export function useCommander(): Commander {
     (deviceId: number, given: TileAsk) => {
       const before = known.current.get(deviceId)
       // On its way, or nobody knows its end: the tile and the pinned line say so already.
-      if (flying.current.has(deviceId) || before?.status === 'unsure') return
-      if (before?.status === 'running' || asked.current) return
+      if (flying.current.has(deviceId) || before?.status === 'running')
+        return notSent(deviceId, 'running')
+      if (before?.status === 'unsure') return notSent(deviceId, 'unsure')
+      if (asked.current) return notSent(deviceId, 'question open')
       const page = shown.current
       const read = page?.tiles.tileOf(deviceId)
       if (!page || read?.status !== 'ok') {
