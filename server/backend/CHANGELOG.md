@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.267] - 2026-12-31
+
 ### Changed
 
 - The detail of a light, blind or other device group now lists the ids of its members that the person asking may see, so a phone dashboard can show them.

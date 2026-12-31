@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.225] - 2026-12-31
+
 ### Changed
 
 - Dashboards on the phone: a long press on a tile opens a sheet with the device's controls (brightness, choices, switches, buttons), and the remote of a TV that has one; a tile of four by four of such a TV carries the remote on the page.

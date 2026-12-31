@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.197] - 2026-12-31
+
 ### Changed
 
 - A lamp's preset colours and whites have one declaration, which also says what colour each is drawn with.
