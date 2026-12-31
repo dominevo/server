@@ -274,7 +274,7 @@ describe('the last openings of a lock', () => {
     await within(shown).findByText('Opened by Robin')
     within(shown).getByText('Unlock sent by alex')
     within(shown).getByText(
-      "Last 2 records. A request and the lock's report of it are listed separately.",
+      "Last 2 openings. A request and the lock's report of it are listed separately.",
     )
     expect(within(shown).getAllByTestId('opening')).toHaveLength(2)
     expect(within(shown).queryByText('This device keeps no readings to chart')).toBeNull()
@@ -314,7 +314,7 @@ describe('the last openings of a lock', () => {
 
   it('does not say there was none where older records were not read', async () => {
     const shown = await lockHistory([row({ to: 'locked', from: 'unlocked' })], 'older')
-    within(shown).getByText('No openings among the latest records')
+    within(shown).getByText('No openings among the latest entries')
   })
 
   it('shows the last five records, and reads them again when the lock changes', async () => {

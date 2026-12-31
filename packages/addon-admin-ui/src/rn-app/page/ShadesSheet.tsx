@@ -2,7 +2,9 @@
 import { Icon, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import { useDashboardHost } from '../../dashboards/data/host'
 import type { TileRead } from '../../dashboards/data/page-tiles'
+import { localTile } from '../map/local'
 import { IconCircle } from '../tiles/IconCircle'
 import { labelOf } from '../tiles/rules'
 import { useWords } from '../words'
@@ -28,6 +30,7 @@ export function ShadesSheet(props: ShadesSheetProps): ReactElement {
   const { choice, tileOf, onChoose, onClose } = props
   const { colors, spacing, radius, typography } = useKitTheme()
   const text = useWords()
+  const { language } = useDashboardHost()
   const { height } = useWindowDimensions()
   const title = `${text('dashboardsApp.room.blinds')}, ${choice.name}`
   return (
@@ -54,7 +57,7 @@ export function ShadesSheet(props: ShadesSheetProps): ReactElement {
         {choice.deviceIds.map((deviceId) => {
           const read = tileOf(deviceId)
           if (read.status !== 'ok') return null
-          const { name, icon, stateText } = read.tile
+          const { name, icon, stateText } = localTile(read.tile, language)
           return (
             <Pressable
               key={deviceId}

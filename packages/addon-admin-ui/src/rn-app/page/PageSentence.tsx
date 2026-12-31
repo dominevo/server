@@ -12,6 +12,7 @@ import {
 } from '../../dashboards/model/page-sentence'
 import { roomDevicesOf } from '../../dashboards/model/room-tiles'
 import { tenths } from '../../dashboards/model/tenths'
+import { localTile } from '../map/local'
 import { useWords } from '../words'
 import type { SentenceScope } from './sentence-scope'
 
@@ -46,7 +47,7 @@ export function PageSentence({ scope, tileOf, width }: PageSentenceProps): React
   const failed = found.status === 'failed'
   const size = typography.size.xl
   const pieces = pageSentence({
-    devices: failed ? [] : found.devices.map(({ tile }) => tile),
+    devices: failed ? [] : found.devices.map(({ tile }) => localTile(tile, language)),
     unread: scope.unread || failed || found.unread > 0,
     readings: scope.readings,
     say: (id, vars) => text(`dashboardsApp.sentence.${id}`, vars),
@@ -57,8 +58,8 @@ export function PageSentence({ scope, tileOf, width }: PageSentenceProps): React
   const color: Readonly<Record<SentenceTone, string>> = {
     muted: colors.foregroundMuted,
     strong: colors.foreground,
-    lights: colors.primary,
-    // The bright amber of the dark theme does not read on a light page.
+    // The bright ambers of the dark theme do not read on a light page.
+    lights: mode === 'light' ? colors.warningFill : colors.primary,
     open: mode === 'light' ? colors.warningFill : colors.warning,
     danger: colors.danger,
   }
@@ -79,7 +80,7 @@ export function PageSentence({ scope, tileOf, width }: PageSentenceProps): React
         }}
       >
         {pieces.map((piece, at) => (
-          <Text key={piece.id} style={{ color: color[piece.tone] }}>
+          <Text key={piece.id} testID={`sentence-${piece.id}`} style={{ color: color[piece.tone] }}>
             {at === 0 ? '' : ' '}
             {parts(piece).map((part) => (
               <Text

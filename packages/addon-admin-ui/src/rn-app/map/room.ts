@@ -10,6 +10,7 @@ import { roomPartsOf } from '../../dashboards/widgets/room/room-parts'
 import { sectionFacts } from '../../dashboards/widgets/section-facts'
 import { drawingSize, type MapContext } from './context'
 import type { Drawn } from './drawn'
+import { localTile } from './local'
 import { quietTile } from './plain'
 import { stateOf } from './state'
 
@@ -33,7 +34,7 @@ function readingsOf(
   unread: number,
 ): string {
   const write = (value: number): string => tenths(value, language)
-  const tiles = devices.map(({ tile }) => tile)
+  const tiles = devices.map(({ tile }) => localTile(tile, language))
   const facts = sectionFacts(tiles, tiles.length, write).filter(
     ({ kind }) => kind === 'temperature' || kind === 'humidity',
   )

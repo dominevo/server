@@ -31,6 +31,9 @@ interface FakeHost {
   status: 'connected' | 'connecting' | 'offline'
   frameActive: boolean
   language: 'en' | 'it'
+  /** The theme: a spec that looks at a colour names the tokens it wants to see. */
+  mode: 'dark' | 'light'
+  colors: Readonly<Record<string, string>>
   /** `capability.method` to what the hub answers; a method that is not here does not exist on it. */
   answers: Map<string, FakeAnswer>
   calls: string[]
@@ -66,6 +69,8 @@ const fresh = (): FakeHost => ({
   status: 'connected',
   frameActive: true,
   language: 'en',
+  mode: 'dark',
+  colors: {},
   answers: new Map(),
   calls: [],
   places: new Map(),
@@ -189,8 +194,8 @@ export function useKitPlace(name: string) {
 }
 
 export const useKitTheme = () => ({
-  mode: 'dark',
-  colors: {},
+  mode: host.mode,
+  colors: host.colors,
   spacing: { xs: 2, sm: 4, md: 8, lg: 12, xl: 16, '2xl': 24, '3xl': 32 },
   radius: { sm: 4, md: 6, lg: 8, xl: 12, tile: 24, pill: 999 },
   typography: {
