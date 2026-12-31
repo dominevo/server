@@ -42,6 +42,8 @@ const REMEMBERED = 32
 export class DecoderAnswers {
   private readonly answers = new Map<string, boolean>()
   private readonly broken = new Set<string>()
+  /** Gave a picture, and has not broken since. */
+  private readonly proven = new Set<string>()
 
   constructor(private readonly canPlay: (mime: string) => boolean) {}
 
@@ -53,7 +55,16 @@ export class DecoderAnswers {
     return answer
   }
 
+  played(codecString: string): void {
+    this.proven.add(codecString)
+  }
+
+  /**
+   * A codec that gave a picture is not at fault the first time: something else broke its decoder.
+   * One that breaks again before it gives another is.
+   */
   failed(codecString: string): void {
+    if (this.proven.delete(codecString)) return
     this.broken.add(codecString)
     this.remember(codecString, false)
   }

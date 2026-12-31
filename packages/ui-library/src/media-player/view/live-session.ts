@@ -83,6 +83,7 @@ export class LiveSession {
         shown: (feed) => this.onShown(feed),
         stalled: (feed, standing) => this.still.stands(feed, standing),
         failed: (detail, codec) => this.faults.broken(detail, codec),
+        played: (codec) => this.answers.played(codec),
       },
       isOwn: (part) => this.time.isOwn(part),
       drawn: (picture, isOfCamera) => {

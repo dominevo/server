@@ -179,7 +179,7 @@ describe('a picture that is frozen', () => {
 
 describe('what a failure says of the codec', () => {
   const codec = 'avc1.64000b'
-  async function withAnswers(options: RigOptions = {}) {
+  async function withAnswers(options: RigOptions = {}, picture: 'drawn' | 'undrawn' = 'drawn') {
     const view = rig(options)
     const answers = new DecoderAnswers(() => true)
     answers.ask(codec)
@@ -196,7 +196,8 @@ describe('what a failure says of the codec', () => {
       events: view.events,
     })
     session.start()
-    await view.drawn()
+    if (picture === 'drawn') await view.drawn()
+    else await flush()
     return { view, answers }
   }
   const breaks = (view: Rig, code: number): void => {
@@ -249,14 +250,55 @@ describe('what a failure says of the codec', () => {
     view.session.close()
   })
 
-  it('that it cannot be played after a decode error', async () => {
-    const { view, answers } = await withAnswers()
+  it('that it cannot be played after a decode error, when it never gave a picture here', async () => {
+    const { view, answers } = await withAnswers({}, 'undrawn')
     breaks(view, 3)
     expect(troubles(view)).toEqual([['buffer-error', 'media 3']])
     expect(answers.accept).toEqual({ yes: [], no: [codec] })
     // The hub is asked for something else.
     await flush()
     expect(view.opens().at(-1)?.accept).toEqual({ yes: [], no: [codec] })
+  })
+
+  it('nothing after a decode error of a codec that had given a picture', async () => {
+    const { view, answers } = await withAnswers()
+    breaks(view, 3)
+    expect(troubles(view)).toEqual([['buffer-error', 'media 3']])
+    expect(answers.accept).toEqual({ yes: [codec], no: [] })
+    await flush()
+    expect(view.opens().at(-1)?.accept).toEqual({ yes: [codec], no: [] })
+  })
+
+  it('that it cannot be played when it breaks again before another picture: no endless retry', async () => {
+    const { view, answers } = await withAnswers()
+    breaks(view, 3)
+    await flush(10)
+    breaks(view, 3)
+    expect(answers.accept).toEqual({ yes: [], no: [codec] })
+  })
+
+  it('that another codec cannot be played, when only the one before it gave pictures', async () => {
+    const { view, answers } = await withAnswers()
+    const other = 'avc1.640033'
+    view.hub.last().config(1, other, 2)
+    view.hub.last().picture(1, 200, { keyframe: true })
+    await flush()
+    // The picture on the screen is still one of the first codec.
+    view.screen.draw()
+    breaks(view, 3)
+    expect(answers.accept).toEqual({ yes: [codec], no: [other] })
+  })
+
+  it('nothing after a decode error of a codec that had played after another one', async () => {
+    const { view, answers } = await withAnswers()
+    const other = 'avc1.640033'
+    answers.ask(other)
+    view.hub.last().config(1, other, 2)
+    view.hub.last().picture(1, 200, { keyframe: true })
+    await flush()
+    view.screen.draw(view.screen.source().buffer?.buffered.end(0))
+    breaks(view, 3)
+    expect(answers.accept.no).toEqual([])
   })
 
   it('and a hub without another stream: what broke is tried again, what the device refuses is not', async () => {
@@ -299,6 +341,42 @@ describe('what a failure says of the codec', () => {
     await open()
     expect(troubles(refuses)).toEqual([['buffer-error', 'codec-unsupported']])
     expect(refuses.opens().at(-1)?.accept).toEqual({ yes: [], no: [] })
+  })
+})
+
+describe('a hub that asks again about a codec that broke here', () => {
+  const codec = 'avc1.64000b'
+
+  it('gets it tried again, once it has asked its last', async () => {
+    const answers = new DecoderAnswers(() => true)
+    answers.failed(codec)
+    const view = rig({
+      onOpen: ({ stream }, socket) =>
+        socket.say({
+          t: 'refused',
+          stream,
+          command: 'open',
+          reason: 'codec-unasked',
+          fallback: false,
+          codec,
+        }),
+    })
+    new LiveSession({
+      link: view.link,
+      video: view.screen.video,
+      camera: 616,
+      quality: 'low',
+      mediaSource: view.screen.choice,
+      answers,
+      measureLink: view.measureLink,
+      surfacePx: () => 1_179,
+      viewSize: () => null,
+      events: view.events,
+    }).start()
+    await flush()
+    expect(view.opens()[1]?.accept).toEqual({ yes: [], no: [codec] })
+    expect(troubles(view)[0]).toEqual(['buffer-error', 'codec-unasked'])
+    expect(answers.accept.no).toEqual([])
   })
 })
 

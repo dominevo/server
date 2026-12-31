@@ -66,6 +66,8 @@ export interface LiveSinkEvents {
   stalled(feed: number, standing: StandingPicture): void
   /** Nothing more can be shown. `codec`: what the decoder broke on, `null` when it was not that. */
   failed(detail: string, codec: string | null): void
+  /** A picture of this codec was drawn. */
+  played?(codec: string): void
   /** Each picture that is drawn, but those nobody was meant to see. */
   drawn?(picture: PictureOrigin): void
 }
@@ -98,6 +100,8 @@ export class LiveSink {
   private readonly listeners = new AbortController()
   private feeds: readonly FeedState[] = []
   private active: FeedState | null = null
+  /** From where on the timeline the pictures are of which codec, the one on the screen first. */
+  private codecs: readonly { readonly fromMs: number; readonly codec: string }[] = []
   private lastFeed = 0
   private fragments = 0
   private takeoverAt: number | null = null
@@ -304,6 +308,7 @@ export class LiveSink {
       const config = this.configBefore(feed, picture)
       if (config === 'unusable') return []
       const { startMs, durationMs } = this.placeOf(feed, picture)
+      if (config !== null) this.codecBegins(startMs, feed.codec?.codecString)
       this.fragments += 1
       const { keyframe, payload } = picture
       const sample = { atMs: startMs, durationMs, keyframe, payload }
@@ -311,6 +316,21 @@ export class LiveSink {
       return config === null ? [fragment] : [config, fragment]
     })
     this.queue.push(...segments)
+  }
+
+  private codecBegins(fromMs: number, codec: string | undefined): void {
+    if (codec === undefined || codec === this.codecs.at(-1)?.codec) return
+    this.codecs = [...this.codecs, { fromMs, codec }]
+  }
+
+  /** Tells of the codec of the picture at this time. What lies before it is not drawn again. */
+  private tellsPlayed(mediaMs: number): void {
+    // Half a picture time of a browser's rounding.
+    const at = this.codecs.findLastIndex(({ fromMs }) => fromMs <= mediaMs + 1.5)
+    const found = this.codecs[at]
+    if (found === undefined) return
+    this.codecs = this.codecs.slice(at)
+    this.events.played?.(found.codec)
   }
 
   private placeOf({ part, recorded }: FeedState, picture: LivePicture): PlacedPicture {
@@ -356,6 +376,7 @@ export class LiveSink {
     // The feed may be the one that showed the recording before.
     const isTaken = takeoverAt !== null && mediaSeconds + 0.0015 >= takeoverAt
     if (isTaken && origin.part.feed === this.active?.id) this.takeoverAt = null
+    this.tellsPlayed(mediaSeconds * 1000)
     this.events.drawn?.(origin)
     const feed = this.feeds.find(({ id }) => id === origin.part.feed)
     if (feed === undefined || feed.wasShown) return

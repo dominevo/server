@@ -28,8 +28,9 @@ export interface RefusedOpen {
 
 export function afterRefusal({ refusal, stream, answers, wake }: RefusedOpen): AfterRefusal {
   const { reason, codec, retryAfterS } = refusal
-  // The hub has no other stream for a decoder that broke once.
-  if (reason === 'codec-unsupported' && answers.forgive(codec ?? undefined)) {
+  // The hub has no other stream for a decoder that broke once: it says so, or keeps asking about it.
+  const isOfTheDecoder = reason === 'codec-unsupported' || reason === 'codec-unasked'
+  if (isOfTheDecoder && answers.forgive(codec ?? undefined)) {
     return { does: 'fails', failure: { reason: 'buffer-error', detail: reason, leastMs: 0 } }
   }
   switch (verdictOf(reason)) {

@@ -58,7 +58,7 @@ export class StreamFaults {
     const { input } = this
     const attempt = input.attempt()
     const clip = input.clips().current
-    // A decoder that said yes and broke is not asked for the same again.
+    // A decoder that said yes and broke, and never showed it can, is not asked for the same again.
     if (codec !== null) input.answers.failed(codec)
     input.closeStreams()
     input.drops()
