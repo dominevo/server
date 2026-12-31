@@ -76,11 +76,9 @@ jobs:
   #
   # Concurrency: hosted `ubuntu-latest` runners, so the cap is the account's
   # concurrent-job limit (20), not a self-hosted label. A run is EXACTLY 20 jobs
-  # (19 test shards + `typecheck`): 21 made the last one wait for a slot, and
+  # (18 test shards + `typecheck` + `guards`): 21 made the last one wait for a slot, and
   # the queue was 3-7 min on nine shards of a run (planning#319, 2026-12-17).
-  # `guards` is folded into `typecheck`, which is the cheapest job to carry it
-  # (both read every dist). A burst of pushes is still cancelled by the
-  # concurrency group.
+  # A burst of pushes is still cancelled by the concurrency group.
   # Each job pays install + the Nx-cache build read on its own VM, which is the
   # price of parallelism: wall clock is that setup plus the slowest shard. The
   # slices are sized from measured vitest durations (the table in
@@ -104,7 +102,6 @@ jobs:
         shard:
           - light-b
           - light-d
-          - post-analysis
           - light-c
           - light-a
           - admin-ui-1
@@ -120,7 +117,8 @@ jobs:
           - pipeline-2
           - server-1
           - server-2
-          - ui-library
+          - ui-library-1
+          - ui-library-2
           - guards
     steps:
       # Depth 1: a full-history fetch cost 42-56 s in every job and only
@@ -480,7 +478,7 @@ jobs:
           VITEST_MAX_WORKERS: "2"
           LIGHT_PARALLEL: "2"
         # Per shard now (the history below is the single serial job). 60 is far
-        # above the slowest shard (post-analysis, ~20 min) and still names a hang.
+        # above the slowest shard (~15 min) and still names a hang.
         #
         # 55, not 40, and the job's own budget is 60 — the step could never
         # reach it. A change to `packages/types` makes nx mark EVERY package

@@ -8,7 +8,7 @@
 # Light addons are small enough to share --parallel safely.
 #
 # Shards: CI runs one matrix job per shard (heavy package(s) alone, light addons
-# in three hash-assigned groups). A shard job is the serial schedule below —
+# in four weight-assigned groups). A shard job is the serial schedule below —
 # the same projects and the same nx commands as before. `npm run verify:push`
 # on a developer machine (no `CI` env) does not walk the shards: it runs the
 # heavy and light lanes together (`scripts/ci/run-test-lanes.mjs`). The shard
@@ -19,6 +19,7 @@
 #   scripts/ci/test-affected.sh [--shard <name>] --files-from <file>   (comma or newline list)
 #   scripts/ci/test-affected.sh [--shard <name>] --all
 #   scripts/ci/test-affected.sh --list-shards
+#   scripts/ci/test-affected.sh --shard-table     (JSON: heavy shard -> projects and vitest slice)
 set -euo pipefail
 
 LIGHT_PARALLEL="${LIGHT_PARALLEL:-2}"
@@ -45,8 +46,13 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --list-shards)
-      echo "system-1 system-2 system-3 pipeline-1 pipeline-2 post-analysis admin-ui-1 admin-ui-2 admin-ui-3 admin-ui-4 ui-library server-1 server-2 core light-a light-b light-c light-d"
-      exit 0
+      # Both answers are printed from the one table below, by the node block.
+      MODE=list
+      shift
+      ;;
+    --shard-table)
+      MODE=table
+      shift
       ;;
     --projects-only)
       # Print the nx projects this shard tests (comma list) and exit: CI builds
@@ -100,35 +106,39 @@ const { execFileSync } = require('node:child_process')
 // project is light and lands in one of four groups (LIGHT_WEIGHTS) —
 // stable whatever the affected set is, so a project can never fall between
 // shards. `vitest` is the shard `v` ("i/n") handed to the package's own test
-// script after `--`; an unsplit shard has none.
+// script after `--`; an unsplit shard has none. Vitest orders a project's spec
+// files by a hash of their path and cuts that list into n consecutive ranges,
+// so slices 1/n to n/n of one n hold every file exactly once; the parity spec
+// refuses a project whose slices are not that complete set.
 const SHARDS = {
   'system-1': { p: ['@dominevo/server-framework'], v: '1/3' },
   'system-2': { p: ['@dominevo/server-framework'], v: '2/3' },
   'system-3': { p: ['@dominevo/server-framework'], v: '3/3' },
   'pipeline-1': { p: ['@dominevo/addon-pipeline'], v: '1/2' },
   'pipeline-2': { p: ['@dominevo/addon-pipeline'], v: '2/2' },
-  // One job: both halves were ~130 s of tests; the slot went to a fourth light group.
-  'post-analysis': { p: ['@dominevo/addon-post-analysis'] },
   'admin-ui-1': { p: ['@dominevo/addon-admin-ui'], v: '1/4' },
   'admin-ui-2': { p: ['@dominevo/addon-admin-ui'], v: '2/4' },
   'admin-ui-3': { p: ['@dominevo/addon-admin-ui'], v: '3/4' },
   'admin-ui-4': { p: ['@dominevo/addon-admin-ui'], v: '4/4' },
-  // One job since planning#1327: both halves were ~40 s of tests under ~60 s of
-  // setup, and the slot went to the guards shard (full build + D28 guards).
-  'ui-library': { p: ['@dominevo/ui-library'] },
+  // Two jobs again: one job was 948 s of tests for 644 files on 2026-12-30
+  // (52828861260), the slowest of the run by three minutes.
+  'ui-library-1': { p: ['@dominevo/ui-library'], v: '1/2' },
+  'ui-library-2': { p: ['@dominevo/ui-library'], v: '2/2' },
   'server-1': { p: ['@dominevo/server'], v: '1/2' },
   'server-2': { p: ['@dominevo/server'], v: '2/2' },
-  core: { p: ['@dominevo/types', '@dominevo/addon-pipeline-orchestrator'] },
+  // post-analysis (166 s of tests in a job of its own) rides here: its slot
+  // went to the second half of ui-library.
+  core: { p: ['@dominevo/types', '@dominevo/addon-pipeline-orchestrator', '@dominevo/addon-post-analysis'] },
 }
 const HEAVY_SHARDS = Object.keys(SHARDS)
 const LIGHT_SHARDS = ['light-a', 'light-b', 'light-c', 'light-d']
 // A run is capped at 20 jobs (hosted concurrency), so the slice counts above are
-// the ones that balance the measured work over 19 test jobs: wall time of each
+// the ones that balance the measured work over 18 test jobs: wall time of each
 // heavy package / slices, from the vitest `Duration` of two full-scope runs on
 // 2026-12-17 (50054039243, 50059211346): admin-ui 1624 s (4 slices), server-framework 1082
 // (3), server 722 (2), pipeline 706 (2), types + orchestrator 320 (1). The light
-// weights and the one job of post-analysis were measured again on 2026-12-30
-// (52745765483), and the light addons now fill four groups. The light addons are placed by that weight table, longest
+// weights were measured again on 2026-12-30 (52745765483), and the light
+// addons now fill four groups. The light addons are placed by that weight table, longest
 // first onto the least loaded group (LPT) — the same answer in every shard job,
 // because it is computed from the whole table, never from the affected set. A
 // project the table does not know still lands by hash of its NAME, so it can
@@ -219,6 +229,14 @@ if (wanted !== 'all' && !HEAVY_SHARDS.includes(wanted) && !LIGHT_SHARDS.includes
   process.exit(2)
 }
 const mode = process.env.MODE
+if (mode === 'list') {
+  console.log([...HEAVY_SHARDS, ...LIGHT_SHARDS].join(' '))
+  process.exit(0)
+}
+if (mode === 'table') {
+  console.log(JSON.stringify(Object.fromEntries(HEAVY_SHARDS.map((s) => [s, { projects: SHARDS[s].p, slice: SHARDS[s].v ?? null }]))))
+  process.exit(0)
+}
 const files = process.env.FILES_FROM
   ? require('node:fs').readFileSync(process.env.FILES_FROM, 'utf8').split(/[\n,]/).filter(Boolean).join(',')
   : process.env.FILES || ''
@@ -255,6 +273,10 @@ console.log(`HEAVY_CSV=${sh(H.join(','))}`)
 console.log(`LIGHT_CSV=${sh(L.join(','))}`)
 console.log(`VITEST_SHARD=${sh(SHARDS[wanted]?.v ?? '')}`)
 NODE
+if [[ "$MODE" == list || "$MODE" == table ]]; then
+  cat "$PROJECT_LISTS"
+  exit 0
+fi
 eval "$(cat "$PROJECT_LISTS")"
 
 if [[ -n "$PROJECTS_ONLY" ]]; then

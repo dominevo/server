@@ -27,7 +27,62 @@ function scriptShards(): string[] {
     .split(/\s+/)
 }
 
+interface ShardEntry {
+  readonly projects: readonly string[]
+  readonly slice: string | null
+}
+
+/** What each heavy shard tests: its projects and the vitest slice ("i/n") it hands them. */
+function shardTable(): Record<string, ShardEntry> {
+  const parsed: unknown = JSON.parse(
+    execFileSync('bash', ['scripts/ci/test-affected.sh', '--shard-table'], { encoding: 'utf8' }),
+  )
+  if (typeof parsed !== 'object' || parsed === null)
+    throw new Error('--shard-table is not an object')
+  const table: Record<string, ShardEntry> = {}
+  for (const [shard, entry] of Object.entries(parsed)) {
+    const projects: unknown = entry?.projects
+    const slice: unknown = entry?.slice
+    if (!Array.isArray(projects) || !projects.every((p) => typeof p === 'string')) {
+      throw new Error(`--shard-table: ${shard} has no project list`)
+    }
+    if (slice !== null && typeof slice !== 'string') {
+      throw new Error(`--shard-table: ${shard} has a slice that is not "i/n"`)
+    }
+    table[shard] = { projects, slice }
+  }
+  return table
+}
+
 describe('CI test shards', () => {
+  it('ui-library runs as two slices, in two jobs', () => {
+    const table = shardTable()
+    expect(table['ui-library']).toBeUndefined()
+    expect(table['ui-library-1']).toEqual({ projects: ['@dominevo/ui-library'], slice: '1/2' })
+    expect(table['ui-library-2']).toEqual({ projects: ['@dominevo/ui-library'], slice: '2/2' })
+  })
+
+  it('every spec file of a heavy project runs exactly once: whole in one job, or as slices 1/n to n/n', () => {
+    const slicesOf = new Map<string, string[]>()
+    for (const { projects, slice } of Object.values(shardTable())) {
+      for (const project of projects) {
+        slicesOf.set(project, [...(slicesOf.get(project) ?? []), slice ?? 'whole'])
+      }
+    }
+    expect(slicesOf.size).toBeGreaterThan(0)
+    for (const [project, slices] of slicesOf) {
+      const n = slices.length
+      const complete =
+        n === 1 ? ['whole'] : Array.from({ length: n }, (_unused, i) => `${i + 1}/${n}`)
+      expect([...slices].sort(), project).toEqual(complete)
+    }
+  })
+
+  it('the shard names come from the table, never from a second list', () => {
+    const light = scriptShards().filter((s) => s.startsWith('light-'))
+    expect(scriptShards()).toEqual([...Object.keys(shardTable()), ...light])
+  })
+
   it('ci.yml runs exactly the shards test-affected.sh knows (plus typecheck and guards)', () => {
     expect([...scriptShards(), 'typecheck', 'guards'].sort()).toEqual(matrixShards().sort())
   })
