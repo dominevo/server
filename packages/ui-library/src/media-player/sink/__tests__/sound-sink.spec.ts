@@ -39,6 +39,12 @@ interface Room {
 
 const part = { feed: 1 }
 
+/** As the clock of a browser: no two readings are the same. */
+const ticking = (): (() => number) => {
+  let reads = 0
+  return () => performance.now() + (reads += 1) / 1_000
+}
+
 type Api = MediaSourceChoice['api']
 
 interface RoomOptions {
@@ -67,7 +73,7 @@ function room(options: RoomOptions = {}): Room {
     aheadMs: 300,
     sends: true,
     lost: [0, 0],
-    sink: new SoundSink(speaker.audio, choice, () => made.picture, events),
+    sink: new SoundSink(speaker.audio, choice, () => made.picture, events, ticking()),
     runs: async (ms, each) => {
       for (let passed = 0; passed < ms; passed += STEP_MS) {
         const { picture } = made
@@ -452,11 +458,38 @@ describe('how the sound stood', () => {
     expect(made.sink.restarts).toBe(1)
   })
 
-  it('counts a frame that was lost and closed up', async () => {
+  it('counts no hole where a frame is only badly timed: up to what is not filled either', async () => {
     const made = room()
+    // One frame of 64 ms.
     made.lost = [3_000, 3_060]
     await made.runs(5_000)
+    expect(made.sink.tally).toMatchObject({ stalls: 0, holes: 0 })
+  })
+
+  it('counts a hole that is filled', async () => {
+    const made = room()
+    made.lost = [3_000, 3_130]
+    await made.runs(5_000)
     expect(made.sink.tally).toMatchObject({ stalls: 0, holes: 1 })
+  })
+
+  it('counts no stall while the sound of another stream starts', async () => {
+    const made = room()
+    await made.runs(2_000)
+    made.speaker.startsAfterMs = 600
+    const other = { feed: 2 }
+    made.sink.config(other, aac(16_000))
+    for (let index = 0; index < 100; index += 1) {
+      made.sink.frame(other, index * 64, marked(index))
+    }
+    made.picture = { part: other, timeMs: 500, rate: 1 }
+    // Only the start for the other stream is slow.
+    await made.runs(2_000, () => {
+      const { sources, audio } = made.speaker
+      if (sources() === 2 && audio.currentTime > 0) made.speaker.startsAfterMs = 0
+    })
+    expect(made.speaker.hears()).not.toBeNull()
+    expect(made.sink.tally).toMatchObject({ stalls: 0, stalledMs: 0 })
   })
 
   it('counts no stall while the picture stands: the sound stops on purpose', async () => {
@@ -478,7 +511,7 @@ describe('an element that does not play', () => {
     const { choice } = fakeScreen()
     speaker.needsTouch = true
     const plays = speaker.plays()
-    const next = new SoundSink(speaker.audio, choice, () => null, events)
+    const next = new SoundSink(speaker.audio, choice, () => null, events, ticking())
     await runs(2_000)
     expect(events.blocked.mock.calls).toEqual([[true]])
     expect(speaker.plays()).toBe(plays + 1)

@@ -9,7 +9,7 @@ import type { AacFraming } from '../fmp4'
 /** Frames that were left out or repeated are far behind the playhead by then. */
 const REMEMBERED = 100
 /** Up to here a frame is only badly timed. The hub corrects its own times from there on. */
-const BADLY_TIMED_MS = 100
+export const BADLY_TIMED_MS = 100
 /** A longer hole is not filled: the sound starts again at the picture behind it. */
 const FILL_MAX_MS = 10_000
 

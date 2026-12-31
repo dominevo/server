@@ -27,7 +27,10 @@ async function hearing(isRecorded: boolean) {
   const from: PicturePart = { feed: 1 }
   let picture: PictureMoment = { part: from, timeMs: 0, rate: 1, isRecorded }
   const events = { heard: vi.fn(), blocked: vi.fn(), late: vi.fn(), failed: vi.fn() }
-  const sink = new SoundSink(speaker.audio, fakeScreen().choice, () => picture, events)
+  let reads = 0
+  // As the clock of a browser: no two readings are the same.
+  const now = (): number => performance.now() + (reads += 1) / 1_000
+  const sink = new SoundSink(speaker.audio, fakeScreen().choice, () => picture, events, now)
   sink.config(from, AAC)
   for (let at = 0; at < 3_000; at += FRAME_MS) sink.frame(from, at, Uint8Array.of(0, 1))
   const runs = async (ms: number): Promise<void> => {
