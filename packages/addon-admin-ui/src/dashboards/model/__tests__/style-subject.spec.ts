@@ -12,8 +12,8 @@ import {
   siren,
   thermostat,
   vacuum,
-} from '../../../__fixtures__/controls'
-import { widget } from '../../../__fixtures__/documents'
+} from '../../__fixtures__/controls'
+import { widget } from '../../__fixtures__/documents'
 import {
   camera,
   lampOn,
@@ -25,8 +25,8 @@ import {
   reading,
   scene,
   tile,
-} from '../../../__fixtures__/tiles'
-import { firstOf, type StyleSubject, scaleOf, stylesOf } from '../../../model/style-sizes'
+} from '../../__fixtures__/tiles'
+import { firstOf, type StyleSubject, scaleOf, stylesOf } from '../style-sizes'
 import {
   chosenSubjectOf,
   drawnSubjectOf,
