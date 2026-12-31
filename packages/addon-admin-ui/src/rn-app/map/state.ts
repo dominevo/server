@@ -2,7 +2,7 @@
 import type { DeviceTile } from '@dominevo/types'
 import { rewritten } from '../../dashboards/model/tenths'
 import { textSetting } from '../../dashboards/model/widget-name'
-import { LOOK_ONLY } from '../look-only'
+import { onlyLooked } from '../commands/offered'
 import type { TileState, TileTone } from '../tiles/types'
 import type { MapContext } from './context'
 
@@ -12,7 +12,6 @@ export function stateOf(
 ): TileState {
   return {
     status,
-    readOnly: LOOK_ONLY,
     ...(stale && { stale: true, statusWord: text('dashboardsApp.tile.old') }),
   }
 }
@@ -22,8 +21,18 @@ export const statusOf = ({ state }: DeviceTile): TileState['status'] => {
   return state === 'unknown' ? 'unknown' : 'ok'
 }
 
-export const tileState = (context: MapContext, tile: DeviceTile): TileState =>
-  stateOf(context, statusOf(tile))
+/** The state of one device's tile, with what became of the last command sent to it. */
+export function tileState(context: MapContext, tile: DeviceTile): TileState {
+  const { command, text } = context
+  const state = stateOf(context, command ?? statusOf(tile))
+  return {
+    ...state,
+    ...(onlyLooked(tile) && { readOnly: true }),
+    ...(command === 'running' && { statusWord: text('dashboardsApp.command.running') }),
+    ...(command === 'failed' && { statusWord: text('dashboardsApp.command.notRun') }),
+    ...(command === 'unsure' && { statusWord: text('dashboardsApp.command.outcomeUnknown') }),
+  }
+}
 
 export const nameOf = ({ widget }: MapContext, tile: DeviceTile): string =>
   textSetting(widget, 'title') ?? tile.name

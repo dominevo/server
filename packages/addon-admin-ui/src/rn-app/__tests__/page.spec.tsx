@@ -65,12 +65,12 @@ describe('a page of a dashboard on the phone', () => {
     expect(label('Sofa')).toContain('60%')
   })
 
-  it('looks only: nothing is tappable and nothing is sent', async () => {
-    servePage([plug(1, 'Iron'), lampOn(2, 'Sofa'), camera(3, 'Yard')])
+  it('gives who may only look nothing to press, and never plays a camera by itself', async () => {
+    servePage([{ ...plug(1, 'Iron'), primary: null, primaryGated: true }, camera(3, 'Yard')])
     open()
 
     await found('Iron')
-    for (const name of ['Iron', 'Sofa', 'Yard']) {
+    for (const name of ['Iron', 'Yard']) {
       const one = screen.getAllByRole('button', { name: new RegExp(`^${name}`) })[0]
       expect(one?.getAttribute('aria-disabled')).toBe('true')
     }

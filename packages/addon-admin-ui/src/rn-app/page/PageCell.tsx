@@ -4,12 +4,15 @@
  */
 import type { DashboardWidget } from '@dominevo/types/client'
 import { memo, type ReactElement, useCallback } from 'react'
-import { useWindowDimensions } from 'react-native'
 import { useDashboardHost } from '../../dashboards/data/host'
 import type { TileRead } from '../../dashboards/data/page-tiles'
 import type { RoomRead } from '../../dashboards/data/rooms'
 import type { GridSize } from '../../dashboards/model/layout'
+import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { textSetting } from '../../dashboards/model/widget-name'
+import { handlersFor } from '../commands/handlers'
+import { useAim } from '../commands/use-aim'
+import type { Outcome } from '../commands/use-commander'
 import { drawnDeviceOf, mapWidget } from '../map/widget'
 import { useWords } from '../words'
 import { TileView } from './TileView'
@@ -29,6 +32,9 @@ export interface PageCellProps {
   readonly devices: readonly CellDevice[]
   readonly room: RoomRead
   readonly stale: boolean
+  /** What became of the last command of the widget's device. */
+  readonly command: Outcome['status'] | undefined
+  readonly onCommand: (deviceId: number, ask: TileAsk) => void
 }
 
 /** A line is drawn only where the tile is tall enough for it, and only for a reading. */
@@ -46,7 +52,8 @@ function playerTile(size: GridSize, read: TileRead | undefined) {
   return state === 'off' || state === 'offline' || state === 'unknown' ? undefined : read.tile
 }
 
-function Cell({ widget, w, h, devices, room, stale }: PageCellProps): ReactElement {
+function Cell(props: PageCellProps): ReactElement {
+  const { widget, w, h, devices, room, stale, command, onCommand } = props
   const text = useWords()
   const { language } = useDashboardHost()
   const size = { w, h }
@@ -63,11 +70,23 @@ function Cell({ widget, w, h, devices, room, stale }: PageCellProps): ReactEleme
     seriesKey: textSetting(widget, 'series'),
   })
   const playing = usePlaying(playerTile(size, read))
+  const { aimed, step } = useAim(read?.status === 'ok' ? read.tile : undefined, (ask) => {
+    if (deviceId !== undefined) onCommand(deviceId, ask)
+  })
   const drawn = mapWidget(
-    { widget, size, text, language, stale: stale && read?.status !== 'pending' },
+    {
+      widget,
+      size,
+      text,
+      language,
+      stale: stale && read?.status !== 'pending',
+      command,
+      aimed,
+    },
     { tileOf, room, trend, playing },
   )
-  return <TileView drawn={drawn} />
+  const handlers = handlersFor(drawn, { deviceId, tileOf, ask: onCommand, step })
+  return <TileView drawn={drawn} handlers={handlers} />
 }
 
 const sameRead = (a: TileRead, b: TileRead): boolean =>
@@ -81,6 +100,8 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
   a.w === b.w &&
   a.h === b.h &&
   a.stale === b.stale &&
+  a.command === b.command &&
+  a.onCommand === b.onCommand &&
   sameRoom(a.room, b.room) &&
   a.devices.length === b.devices.length &&
   a.devices.every((one, i) => {

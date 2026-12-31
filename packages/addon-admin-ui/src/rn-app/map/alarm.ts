@@ -1,6 +1,7 @@
 /** An alarm panel: its modes where the tile has the room. It asks before it does anything. */
 import type { DeviceTile } from '@dominevo/types'
 import { secondaryOf } from '../../dashboards/model/large-form'
+import { modeAsk } from '../commands/offered'
 import { drawingSize, type MapContext } from './context'
 import type { Drawn } from './drawn'
 import { baseTile } from './plain'
@@ -22,6 +23,7 @@ export function alarmTile(context: MapContext, tile: DeviceTile): Drawn {
         id: value,
         label: label.text,
         current: value === modes.current,
+        fixed: modeAsk(tile, value) === null,
       })),
     },
   }

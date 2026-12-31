@@ -2203,20 +2203,28 @@ are still of the web page.
 **The phone app of the dashboards** (planning#1696, beta) is `src/rn-app/`, an `rn-plugin` app of the
 viewer shell (`native-apps.md`), host API 37, built into `dist/rn-app`. It is a second declaration,
 `dashboards-native`, for administrators only, offered only while the bundle is built; the web app is
-unchanged. It reads the hub and writes nothing. The line on top holds the pages of the open dashboard (of a
+unchanged. It reads the hub and writes only device commands. The line on top holds the pages of the open dashboard (of a
 dashboard with one page, its own name), and the current name opens the sheet of the person's dashboards;
 dashboard and page are remembered per person (`useKitPlace`). A page is drawn with the tiles (below), on
-the layout of the screen's width, sections and visibility rules included (`page/`). A rule about who is
-looking hides nothing: the app is not told who that is. `map/` turns a widget and its device's tile into
+the layout of the screen's width, sections and visibility rules included (`page/`). Who is signed in is
+asked of the hub (`auth.me`); until it answers, what carries a rule about a person stays hidden. `map/` turns a widget and its device's tile into
 a tile's plain data, one file per kind, with no React; a widget that is of no device, the lights of a
 room apart, is a tile with its name that opens on the web page. A size a tile has no drawing for takes
-the nearest smaller one in the same cells. Until the app sends commands every tile is "look only", set by
-`look-only.ts`, and no callback is handed to a tile. A device change is read at once, the rest at the
+the nearest smaller one in the same cells. A device change is read at once, the rest at the
 data layer's intervals, and nothing while the app is not looked at.
 **The tiles of the app** are `src/rn-app/tiles/`, drawn from plain data: words already translated, values
 already read, the hub's icon key, the size in grid cells. A tile holds no device and calls nothing of the
 hub; what a person does comes back as a callback, so something that is not the app's code can describe the
 same tiles later. An unknown or offline value draws no number and no fill. A lock and an alarm only ask.
+**Commands of the app** are `rn-app/commands/`. A control gets a callback only where the hub offers
+something on the tile, so who may only look is offered nothing (`primaryGated`, no rule of the app's
+own). A command is sent once through the kit's `mutate`, with a signal and a deadline: not sent offers
+Retry, refused says why, and no proof of either (no answer, a time out of the hub) says it may have run
+and offers Check, which only reads. A device stays "running" until the hub says something else of it, or
+a bound passes. A lock, a motorised door, a gate, a garage and an alarm are asked first; the question
+closes with its page, its device or the app, and a yes over a state that is old or changed sends
+nothing. A code is neither asked nor kept: such an alarm opens on the web page. The words, input shape
+and refusal keys both clients use are `model/tile-command.ts`, `asks-first.ts` and `alarm-modes.ts`.
 A slider is the kit's gesture, sent once at the release. The fixtures and their screen
 (`tiles/__fixtures__/`) are not in the bundle.
 `native-host.tsx` gives the `DashboardHost` over the kit and `hub-reads.ts` parses every answer with the

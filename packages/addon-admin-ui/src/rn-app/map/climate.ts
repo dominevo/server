@@ -23,7 +23,9 @@ export function climateTile(context: MapContext, tile: DeviceTile, thermal: Tile
   const { size, text, language } = context
   const measured =
     thermal.current === null ? null : withUnit(thermal.current, thermal.unit, language)
-  const goal = goalOf(context, thermal)
+  const { aimed } = context
+  const goal =
+    aimed === undefined ? goalOf(context, thermal) : withUnit(aimed, thermal.unit, language)
   if (size.w < 2 || size.h < 2) {
     const both = [measured, goal].filter((one) => one !== null).join(' → ')
     return baseTile(context, tile, tile.state === 'off' || both === '' ? undefined : both)

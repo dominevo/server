@@ -26,4 +26,17 @@ describe.each([
     expect(app['dashboardsApp.owner']).toBe(web.dashboards.people.owner)
     expect(app['dashboardsApp.nameless']).toBe(web.dashboards.people.nameless)
   })
+
+  it('says what came of a command as the web page does', () => {
+    const tile = web.dashboards.tile
+    const groups = { refused: tile.refused, confirm: tile.confirm }
+    for (const [group, words] of Object.entries(groups)) {
+      for (const [key, said] of Object.entries(words)) {
+        expect(app[`dashboardsApp.command.${group}.${key}`], key).toBe(said)
+      }
+    }
+    expect(app['dashboardsApp.command.notConnected']).toBe(tile.notConnected)
+    expect(app['dashboardsApp.command.outcomeUnknown']).toBe(tile.outcomeUnknown)
+    expect(app['dashboardsApp.command.commandFailed']).toBe(tile.commandFailed)
+  })
 })

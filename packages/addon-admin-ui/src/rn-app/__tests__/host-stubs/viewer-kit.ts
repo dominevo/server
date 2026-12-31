@@ -15,6 +15,16 @@ export { useKitValueDrag } from './value-drag'
 
 export type FakeAnswer = (input: unknown) => unknown
 
+export interface SentCommand {
+  readonly path: string
+  readonly input: object | undefined
+  readonly options: { readonly signal?: AbortSignal; readonly deadlineMs?: number } | undefined
+}
+
+/** What the kit's `mutate` rejects with. */
+export const commandError = (failure: 'not-sent' | 'refused' | 'unknown', code?: string): Error =>
+  Object.assign(new Error(failure), { failure, ...(code !== undefined && { code }) })
+
 interface FakeHost {
   person: string
   status: 'connected' | 'connecting' | 'offline'
@@ -26,6 +36,10 @@ interface FakeHost {
   /** Person to place name to value: kept as the viewer keeps it, per person. */
   places: Map<string, Map<string, unknown>>
   warnings: string[]
+  /** `capability.method` to what a command is answered, or throws. */
+  commands: Map<string, FakeAnswer>
+  /** Every command that left, with its signal and deadline. */
+  sent: SentCommand[]
   /** Who is told when devices change: the app registers, a spec fires. */
   deviceListeners: Set<(ids: readonly number[]) => void>
 }
@@ -39,6 +53,8 @@ const fresh = (): FakeHost => ({
   calls: [],
   places: new Map(),
   warnings: [],
+  commands: new Map(),
+  sent: [],
   deviceListeners: new Set(),
 })
 
@@ -75,8 +91,18 @@ const client = {
     const answer = host.answers.get(path)
     return answer ? answer(input) : null
   },
-  mutate: async (): Promise<never> => {
-    throw new Error('the app sends no command')
+  mutate: async (
+    capability: string,
+    method: string,
+    input?: object,
+    options?: { readonly signal?: AbortSignal; readonly deadlineMs?: number },
+  ): Promise<unknown> => {
+    const path = `${capability}.${method}`
+    if (host.status !== 'connected') throw commandError('not-sent')
+    host.sent.push({ path, input, options })
+    const answer = host.commands.get(path)
+    if (!answer) throw commandError('not-sent')
+    return answer(input)
   },
 }
 
@@ -228,5 +254,17 @@ export function SheetHeader(props: {
     null,
     createElement('h2', null, props.title),
     createElement('button', { 'aria-label': props.closeLabel, onClick: props.onClose }),
+  )
+}
+
+export function Button(props: {
+  label: string
+  onPress: () => void
+  disabled?: boolean
+}): ReactElement {
+  return createElement(
+    'button',
+    { onClick: props.onPress, disabled: props.disabled === true },
+    props.label,
   )
 }

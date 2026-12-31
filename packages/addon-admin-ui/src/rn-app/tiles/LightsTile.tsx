@@ -15,6 +15,8 @@ const CELL = 72
 const EVEN_UP_TO = 3
 
 export interface LampData {
+  /** Nothing is offered on it: a press does nothing. */
+  readonly fixed?: boolean
   readonly id: string
   readonly name: string
   readonly icon: string
@@ -78,7 +80,7 @@ export function LightsTile({ data, onToggle, onOpen, onAsk }: LightsTileProps): 
               state,
               onAsk,
               { kind: 'choose', id: lamp.id },
-              onToggle && (() => onToggle(lamp.id)),
+              onToggle && lamp.fixed !== true ? () => onToggle(lamp.id) : undefined,
             )
             return (
               <Pressable

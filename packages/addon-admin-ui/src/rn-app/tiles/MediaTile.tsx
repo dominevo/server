@@ -58,6 +58,7 @@ export function MediaTile({ data, onButton, onLongPress, onAsk }: MediaTileProps
           accessibilityRole="button"
           accessibilityLabel={labelOf(data.name, data.line, data.statusWord)}
           onPress={onLongPress}
+          disabled={!onLongPress}
           onLongPress={onLongPress}
           style={{
             flex: 1,

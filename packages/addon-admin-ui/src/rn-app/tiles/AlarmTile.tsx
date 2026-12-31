@@ -12,6 +12,8 @@ const COLUMNS = 3
 const MODE_HEIGHT = 44
 
 export interface AlarmModeData {
+  /** The tile offers nothing that brings the panel there. */
+  readonly fixed?: boolean
   readonly id: string
   readonly label: string
   readonly current: boolean
@@ -38,7 +40,7 @@ export function AlarmTile({ data, onAsk }: AlarmTileProps): ReactElement {
   const { colors, radius, spacing, typography } = useTileLook()
   const mode = (one: AlarmModeData): ReactElement => {
     const current = one.current && !isBlind(data)
-    const choose = !current && mayCommand(data) && onAsk
+    const choose = !current && one.fixed !== true && mayCommand(data) && onAsk
     return (
       <Pressable
         key={one.id}

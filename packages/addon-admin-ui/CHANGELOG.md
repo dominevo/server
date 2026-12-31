@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Dashboards look and behave as before; preparation for showing them natively in the phone app.
 - Administrators get a second, beta Dashboard app drawn by the phone itself: it shows your dashboards with live tiles, to look at only for now; weather, calendar and other widgets without a tile open on the web page (needs a viewer with host API 37).
+- The dashboards app on the phone (beta) now sends commands: lights, switches, scenes, sliders, thermostat steps, player buttons; locks, doors, garages and alarms ask first, and a command that did not run or may not have is said so.
 
 ## [0.1.221] - 2026-12-30
 

@@ -14,6 +14,8 @@ import { breakpointOf } from '../../dashboards/model/breakpoints'
 import { layoutFor } from '../../dashboards/model/derive'
 import { conditionsOf, hiddenOn, shownLayout, widgetsOf } from '../../dashboards/model/visibility'
 import { devicesOf } from '../../dashboards/model/widget-name'
+import { CommandNotes, CommandQuestion } from '../commands/CommandSurface'
+import { useCommander } from '../commands/use-commander'
 import { drawnDeviceOf } from '../map/widget'
 import { PERSON } from '../native-host'
 import { StaleNote } from '../StaleNote'
@@ -64,6 +66,9 @@ export function DashboardPageView({ page, judge, old }: DashboardPageViewProps):
   const { layout, columns } = useShownLayout(page, window.width, judge)
   const byId = useMemo(() => new Map(widgets.map((one) => [one.id, one] as const)), [widgets])
   const stale = old || tiles.stale || rooms.stale
+  const current = useMemo(() => ({ ...tiles, stale }), [tiles, stale])
+  const commander = useCommander(current, page.id)
+  const { outcomes, ask } = commander
 
   const renderWidget = useCallback(
     (id: string, w: number, h: number): ReactNode => {
@@ -75,9 +80,21 @@ export function DashboardPageView({ page, judge, old }: DashboardPageViewProps):
       const ids =
         room.status === 'ok' ? room.room.deviceIds : deviceId === undefined ? [] : [deviceId]
       const devices = ids.map((one): CellDevice => ({ deviceId: one, read: tiles.tileOf(one) }))
-      return <PageCell widget={widget} w={w} h={h} devices={devices} room={room} stale={stale} />
+      const command = deviceId === undefined ? undefined : outcomes.get(deviceId)?.status
+      return (
+        <PageCell
+          widget={widget}
+          w={w}
+          h={h}
+          devices={devices}
+          room={room}
+          stale={stale}
+          command={command}
+          onCommand={ask}
+        />
+      )
     },
-    [byId, rooms, tiles, stale],
+    [byId, rooms, tiles, stale, outcomes, ask],
   )
 
   const quiet = { color: colors.foregroundMuted, fontSize: typography.size.md }
@@ -85,6 +102,7 @@ export function DashboardPageView({ page, judge, old }: DashboardPageViewProps):
   return (
     <View onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}>
       {!old && tiles.stale && tiles.connected ? <StaleNote onRetry={tiles.reload} /> : null}
+      <CommandNotes commander={commander} />
       {layout.sections.every((section) => section.widgets.length === 0) ? (
         <Text style={quiet}>{text(`dashboardsApp.${empty}`)}</Text>
       ) : (
@@ -96,6 +114,7 @@ export function DashboardPageView({ page, judge, old }: DashboardPageViewProps):
           renderWidget={renderWidget}
         />
       )}
+      <CommandQuestion commander={commander} />
     </View>
   )
 }

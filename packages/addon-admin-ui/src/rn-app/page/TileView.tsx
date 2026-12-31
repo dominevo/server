@@ -1,5 +1,6 @@
-/** The tile a drawing is for. No callback is given: the app sends nothing yet. */
+/** The tile a drawing is for, with the callbacks of what it offers. */
 import type { ReactElement } from 'react'
+import type { TileHandlers } from '../commands/handlers'
 import type { Drawn } from '../map/drawn'
 import { AlarmTile } from '../tiles/AlarmTile'
 import { BaseTile } from '../tiles/BaseTile'
@@ -14,28 +15,30 @@ import { ValueTile } from '../tiles/ValueTile'
 
 interface TileViewProps {
   readonly drawn: Drawn
+  readonly handlers: TileHandlers
 }
 
-export function TileView({ drawn }: TileViewProps): ReactElement {
+export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
+  const { onPress, onSet, onStep, onToggle, onButton, onAsk } = handlers
   switch (drawn.kind) {
     case 'base':
-      return <BaseTile data={drawn.data} />
+      return <BaseTile data={drawn.data} onPress={onPress} />
     case 'lock':
-      return <LockTile data={drawn.data} />
+      return <LockTile data={drawn.data} onAsk={onAsk} />
     case 'slider':
-      return <SliderTile data={drawn.data} />
+      return <SliderTile data={drawn.data} onPress={onPress} onSet={onSet} />
     case 'value':
       return <ValueTile data={drawn.data} />
     case 'climate':
-      return <ClimateTile data={drawn.data} />
+      return <ClimateTile data={drawn.data} onStep={onStep} />
     case 'blinds':
       return <BlindsTile data={drawn.data} />
     case 'lights':
-      return <LightsTile data={drawn.data} />
+      return <LightsTile data={drawn.data} onToggle={onToggle} />
     case 'alarm':
-      return <AlarmTile data={drawn.data} />
+      return <AlarmTile data={drawn.data} onAsk={onAsk} />
     case 'media':
-      return <MediaTile data={drawn.data} />
+      return <MediaTile data={drawn.data} onButton={onButton} />
     case 'camera':
       // Another camera in the same place starts as a still.
       return <CameraTile key={drawn.data.deviceId} data={drawn.data} />

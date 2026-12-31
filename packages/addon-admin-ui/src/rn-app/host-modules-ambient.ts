@@ -62,6 +62,7 @@ declare module 'react-native' {
     readonly children?: ReactNode
     readonly accessible?: boolean
     readonly accessibilityRole?: 'tab' | 'button' | 'header' | 'text' | 'image' | 'adjustable'
+    readonly accessibilityLiveRegion?: 'polite'
     readonly accessibilityLabel?: string
     readonly accessibilityState?: { readonly selected?: boolean; readonly disabled?: boolean }
     readonly onLayout?: (event: LayoutChangeEvent) => void

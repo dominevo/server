@@ -6,6 +6,7 @@ import { lampsOf, lampsSummary } from '../../dashboards/model/lamps'
 import { secondaryOf } from '../../dashboards/model/large-form'
 import { type RoomDevice, roomDevicesOf } from '../../dashboards/model/room-tiles'
 import { textSetting } from '../../dashboards/model/widget-name'
+import { mainAsk } from '../commands/offered'
 import type { LampData } from '../tiles/LightsTile'
 import { drawingSize, type MapContext } from './context'
 import type { Drawn } from './drawn'
@@ -24,6 +25,7 @@ function litOf(tile: DeviceTile): LampData['lit'] {
 
 const lampOf = (context: MapContext, { deviceId, tile }: RoomDevice): LampData => ({
   id: String(deviceId),
+  fixed: statusOf(tile) !== 'ok' || mainAsk(tile) === null,
   name: tile.name,
   icon: tile.state === 'offline' ? 'wifi-off' : tile.icon,
   lit: litOf(tile),

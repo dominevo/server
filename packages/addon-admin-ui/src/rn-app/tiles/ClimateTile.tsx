@@ -19,6 +19,8 @@ const BUTTONS_DOWN = 90
 const STEP = 34
 /** The words inside the ring grow no further than the ring has room for. */
 const RING_TEXT_SCALE = 1.2
+/** How far down the ring its two lines reach: the buttons follow them as they grow. */
+const RING_WORDS = 60
 
 export interface ClimateTileData extends TileState {
   readonly size: GridSize
@@ -102,6 +104,7 @@ export function ClimateTile({ data, onStep, onAsk, onLongPress }: ClimateTilePro
         accessibilityLabel={labelOf(data.title, value, data.line, data.statusWord)}
         onLongPress={onLongPress}
         onPress={onLongPress}
+        disabled={!onLongPress}
         style={{ flex: 1, padding: spacing.lg }}
       >
         <TitleRow title={data.title} state={data} />
@@ -162,7 +165,7 @@ export function ClimateTile({ data, onStep, onAsk, onLongPress }: ClimateTilePro
         style={{
           position: 'absolute',
           // Across the gap of the ring, wherever the title leaves it.
-          top: ringTop + BUTTONS_DOWN,
+          top: ringTop + BUTTONS_DOWN + (Math.min(fontScale, RING_TEXT_SCALE) - 1) * RING_WORDS,
           left: 0,
           right: 0,
           flexDirection: 'row',

@@ -22,6 +22,10 @@ export interface MapContext {
   readonly language: string
   /** The values are from before: the hub is away or could not be asked. */
   readonly stale: boolean
+  /** What became of the last command of the widget's device, while there is something to say. */
+  readonly command?: 'running' | 'failed' | 'unsure'
+  /** The temperature being asked for, while the stepper is still being pressed. */
+  readonly aimed?: number
 }
 
 /** The drawing a tile has in these cells: as high as it can be, never higher than them. */
