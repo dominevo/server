@@ -6833,7 +6833,20 @@ with `doorbellCall.getMine { deviceId }` and `setMine { deviceId, phoneId, mode 
   untouched. Past `DOORBELL_CALL_MAX_ENTRIES` the answer is `list-full` and nothing is saved.
 - **Writes** of one doorbell's list run one after the other (`DoorbellCallSettingsStore.exclusive`):
   this method, the administrator's save and the phone re-point. A list that could not be loaded is
-  never written over.
+  never written over. A list is loaded once at a time, and a load that ends after a save keeps what
+  was saved.
+- **A phone rings only while its owner may see the doorbell** (administrators always may): otherwise
+  it gets neither the call nor the press or missed-call notification, and one `info` line tagged
+  with the doorbell counts the phones left out. The press reads an answer held in memory
+  (`call/doorbell-call-access.ts`), refreshed when a list is loaded or saved, after the phones are
+  restored, on `DeviceMetaChanged`, and every 30 s (a change of a person's access carries no event,
+  so it applies within that period). A read that fails keeps the last answer; what was never read
+  lets the phone ring.
+- **Turning a phone off.** `setMine` with `off` on an entry of the caller's own phone is accepted by
+  the provider on a doorbell they cannot see, and answers `{ supported: false, phones: [] }`; every
+  other mode there is `no-doorbell`. The API route in front of it still requires view of the device.
+- **While the phones are being restored**, a change that would split `user:<me>` is refused with an
+  error until every persisted phone of theirs is live: a split is written over the live ones.
 
 ## The pass of one doorbell call (planning#1756, [D1336](../decisions/adr-1336-a-live-token-can-carry-a-grant-the-hub-holds-on-an-allow-list.md))
 

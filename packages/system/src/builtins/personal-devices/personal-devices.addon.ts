@@ -39,16 +39,19 @@ import {
   serveCallPasses,
 } from './call/call-live-wiring.js'
 import { CallPushSender, relayCallTransports } from './call/call-push-sender.js'
+import { DoorbellCallAccess } from './call/doorbell-call-access.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
 import { neutralBodyPort, readDoorbellCallTexts } from './call/doorbell-call-texts.js'
 import {
+  armDoorbellAccess,
   armDoorbellCalls,
   buildCallReplies,
   type CameraDeviceLookup,
   callerCanView,
   cameraOf,
+  phonesNotBack,
 } from './call/doorbell-call-wiring.js'
 import { SelfTestCallService } from './call/self-test-call.js'
 import { serverCatalogLookup } from './call/server-catalog-lookup.js'
@@ -136,6 +139,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   protected override readonly secretStatePaths: readonly string[] = ['pushActionKey']
   private readonly pushActionKeyState = this.state('pushActionKey', z.string(), '')
   private callLists: DoorbellCallSettingsStore | null = null
+  private callAccess: DoorbellCallAccess | null = null
   private phoneMutes: PhoneMuteStore | null = null
   private walkieDnd: WalkieDndStore | null = null
   private stayRecorder: StayRecorder | null = null
@@ -210,7 +214,28 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     const callSender = this.buildCallSender(pushStore, relay, push)
     const widgetSender = this.buildWidgetSender(pushStore, relay, push)
-    const calls = this.buildCalls(callLists, callSender, hubId, push)
+    const callAccess = new DoorbellCallAccess({
+      logger: this.ctx.logger,
+      doorbells: () => callLists.doorbellIds(),
+      phones: () => this.phones(),
+      ownerOf: async (deviceId) =>
+        (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
+      usersWhoSeeDevice: async (deviceId, userIds) =>
+        (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
+          .userIds,
+    })
+    this.callAccess = callAccess
+    armDoorbellAccess({
+      access: callAccess,
+      lists: callLists,
+      eventBus: this.ctx.eventBus,
+      every: (ms, run) => {
+        const timer = setInterval(run, ms)
+        return () => clearInterval(timer)
+      },
+      addDisposer: (fn) => this.ctx.addDisposer(fn),
+    })
+    const calls = this.buildCalls(callLists, callAccess, callSender, hubId, push)
     armDoorbellCalls({
       eventBus: this.ctx.eventBus,
       calls,
@@ -301,6 +326,17 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       cameraOf: (deviceId) => cameraOf(getDevice, deviceId),
       phones: () => this.phones(),
       canRing: (phoneDeviceId) => callSender.canRing(phoneDeviceId),
+      phonesNotBack: (userId) =>
+        phonesNotBack(
+          {
+            listRows: () =>
+              this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId }),
+            isLive: (deviceId) => personalDeviceRegistry.device(deviceId) !== null,
+            registeredBy: async (deviceId) =>
+              (await this.ctx.api.deviceManager.loadConfig.query({ deviceId }))['userId'],
+          },
+          userId,
+        ),
       callsOnly: (phoneDeviceId) => push.callsOnly(phoneDeviceId),
       ownerOf: async (deviceId) =>
         (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
@@ -736,8 +772,14 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
   }
 
+  /** The phones are only now there to be asked about. */
+  protected override async onRestorePassDone(): Promise<void> {
+    await this.callAccess?.refresh()
+  }
+
   private buildCalls(
     callLists: DoorbellCallSettingsStore,
+    access: DoorbellCallAccess,
     sender: CallPushSender,
     hubId: PushHubId,
     push: PersonalPushService,
@@ -745,6 +787,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     return new DoorbellCallService({
       logger: this.ctx.logger,
       setting: (deviceId) => callLists.read(deviceId),
+      mayRing: (doorbellId, phone) => access.mayRing(doorbellId, phone),
       phones: () => this.phones(),
       hubId: () => hubId.get(),
       cameraName: async (cameraId) => {

@@ -155,7 +155,7 @@ export const doorbellCallCapability = {
      * When an entry names the person, the first change splits it into one entry per phone they have
      * now, each keeping the mode it had: a phone they add later is then NOT included. Other
      * people's entries and their order are not touched. A list that would pass
-     * `DOORBELL_CALL_MAX_ENTRIES` is not saved and the call fails.
+     * `DOORBELL_CALL_MAX_ENTRIES` is not saved: the answer is `list-full`.
      */
     setMine: method(
       z.object({

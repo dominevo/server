@@ -54,10 +54,31 @@ export class DoorbellCallSettingsStore {
   private readonly byDevice = new Map<number, DoorbellCallSetting>();
   private loaded = false;
   private readonly writes = new KeyedSerialiser();
+  private loading: Promise<void> | null = null;
+  /** The doorbells saved while a load is out: what the load read of them is older. */
+  private readonly savedWhileLoading = new Set<number>();
+  private changed: () => void = () => {};
 
   constructor(private readonly deps: DoorbellCallSettingsDeps) {}
 
-  async load(): Promise<void> {
+  /** Told after every load that answered and every save. */
+  onChanged(listener: () => void): void {
+    this.changed = listener;
+  }
+
+  /** The doorbells that have a call list. */
+  doorbellIds(): readonly number[] {
+    return [...this.byDevice.keys()];
+  }
+
+  /** Callers that ask while a load is out share it. Never rejects. */
+  load(): Promise<void> {
+    this.loading ??= this.readAll();
+    return this.loading;
+  }
+
+  private async readAll(): Promise<void> {
+    this.savedWhileLoading.clear();
     try {
       const ids = await this.deps.settings.listDeviceStoreIds();
       const blobs = await this.deps.settings.readDeviceStoreBatch(ids);
@@ -78,10 +99,14 @@ export class DoorbellCallSettingsStore {
           );
         }
       }
-      this.byDevice.clear();
-      for (const [deviceId, setting] of next)
-        this.byDevice.set(deviceId, setting);
+      for (const deviceId of [...this.byDevice.keys()]) {
+        if (!this.savedWhileLoading.has(deviceId)) this.byDevice.delete(deviceId);
+      }
+      for (const [deviceId, setting] of next) {
+        if (!this.savedWhileLoading.has(deviceId)) this.byDevice.set(deviceId, setting);
+      }
       this.loaded = true;
+      this.changed();
     } catch (err: unknown) {
       this.deps.logger.warn(
         "doorbell call lists not loaded: keeping the ones in memory",
@@ -92,6 +117,8 @@ export class DoorbellCallSettingsStore {
           },
         },
       );
+    } finally {
+      this.loading = null;
     }
   }
 
@@ -131,12 +158,14 @@ export class DoorbellCallSettingsStore {
         [DOORBELL_CALL_KEY]: undefined,
       });
       this.byDevice.delete(deviceId);
-      return;
+    } else {
+      await this.deps.settings.writeDeviceStore(deviceId, {
+        [DOORBELL_CALL_KEY]: setting,
+      });
+      this.byDevice.set(deviceId, setting);
     }
-    await this.deps.settings.writeDeviceStore(deviceId, {
-      [DOORBELL_CALL_KEY]: setting,
-    });
-    this.byDevice.set(deviceId, setting);
+    if (this.loading !== null) this.savedWhileLoading.add(deviceId);
+    this.changed();
   }
 
   /**

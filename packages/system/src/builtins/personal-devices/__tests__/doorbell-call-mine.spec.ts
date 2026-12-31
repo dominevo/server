@@ -13,16 +13,18 @@ const DOORBELL = 700
 const CAMERA = 615
 const ALICE: CapCaller = { userId: 'u-alice', isAdmin: false, features: [] }
 
-/** Phones 31 and 32 are Alice's, 51 is Carol's, 61 was registered by Alice and handed to Carol. */
+/** Phones 31 and 32 are Alice's, 51 is Carol's, 61 was registered by Carol and is Alice's now. */
 const PHONES = [
   { deviceId: 31, userId: 'u-alice', name: 'First' },
   { deviceId: 32, userId: 'u-alice', name: 'Second' },
   { deviceId: 51, userId: 'u-carol', name: 'Third' },
+  { deviceId: 61, userId: 'u-carol', name: 'Fourth' },
 ]
 const OWNERS = new Map<number, string>([
   [31, 'u-alice'],
   [32, 'u-alice'],
   [51, 'u-carol'],
+  [61, 'u-alice'],
 ])
 
 interface WorldOptions {
@@ -35,6 +37,7 @@ interface WorldOptions {
   readonly phones?: typeof PHONES
   readonly owners?: ReadonlyMap<number, string>
   readonly writeDelay?: boolean
+  readonly phonesNotBack?: boolean
 }
 
 async function world(options: WorldOptions = {}) {
@@ -72,6 +75,7 @@ async function world(options: WorldOptions = {}) {
     canRing: options.canRing ?? (async () => true),
     callsOnly: options.callsOnly ?? (async () => false),
     users: async () => [],
+    phonesNotBack: async () => options.phonesNotBack === true,
     ownerOf: async (id) => owners.get(id) ?? null,
     boundCaps: async () => options.caps ?? ['doorbell'],
     usersWhoSeeDevice: async (_id, userIds) => (options.sees === false ? [] : [...userIds]),
@@ -131,6 +135,12 @@ describe('doorbell-call: my own phones', () => {
     expect(await w.set(32, 'call')).toEqual({ status: 'refused', reason: 'not-yours' })
   })
 
+  it('does not list a phone somebody else registered, though the caller owns it now', async () => {
+    const w = await world()
+    expect((await w.get()).phones.map((p) => p.deviceId)).toEqual([31, 32])
+    expect(await w.set(61, 'call')).toEqual({ status: 'refused', reason: 'not-yours' })
+  })
+
   it('refuses another person phone as it refuses one that does not exist, writing nothing', async () => {
     const w = await world({ entries: [{ recipient: 'device:51', mode: 'call' }] })
     const theirs = await w.set(51, 'off')
@@ -146,8 +156,62 @@ describe('doorbell-call: my own phones', () => {
   ])('answers a doorbell %s as one that does not exist', async (_name, options) => {
     const w = await world({ ...options, entries: [{ recipient: 'device:31', mode: 'call' }] })
     expect(await w.get()).toEqual({ supported: false, phones: [] })
-    expect(await w.set(31, 'off')).toEqual({ status: 'refused', reason: 'no-doorbell' })
+    expect(await w.set(31, 'call')).toEqual({ status: 'refused', reason: 'no-doorbell' })
     expect(w.writes).not.toHaveBeenCalled()
+  })
+
+  it('lets a person turn their own phone off on a doorbell they cannot see', async () => {
+    const w = await world({
+      sees: false,
+      entries: [
+        { recipient: 'device:31', mode: 'call' },
+        { recipient: 'device:51', mode: 'both' },
+      ],
+    })
+    expect(await w.set(31, 'off')).toEqual({ supported: false, phones: [] })
+    expect(w.stored()).toEqual([{ recipient: 'device:51', mode: 'both' }])
+  })
+
+  it('splits the person entry when turning a phone off on a doorbell they cannot see', async () => {
+    const w = await world({ sees: false, entries: [{ recipient: 'user:u-alice', mode: 'call' }] })
+    expect(await w.set(31, 'off')).toEqual({ supported: false, phones: [] })
+    expect(w.stored()).toEqual([{ recipient: 'device:32', mode: 'call' }])
+  })
+
+  it('answers no-doorbell on an unseen doorbell for every other mode and for no entry', async () => {
+    const w = await world({
+      sees: false,
+      entries: [
+        { recipient: 'device:31', mode: 'call' },
+        { recipient: 'device:51', mode: 'both' },
+      ],
+    })
+    const none = { status: 'refused', reason: 'no-doorbell' }
+    expect(await w.set(31, 'call')).toEqual(none)
+    expect(await w.set(31, 'notification')).toEqual(none)
+    expect(await w.set(31, 'both')).toEqual(none)
+    expect(await w.set(32, 'off')).toEqual(none)
+    expect(await w.set(51, 'off')).toEqual(none)
+    expect(await w.set(999, 'off')).toEqual(none)
+    expect(w.writes).not.toHaveBeenCalled()
+  })
+
+  it('does not split a person entry while a phone of theirs is not back yet', async () => {
+    const w = await world({
+      phonesNotBack: true,
+      entries: [{ recipient: 'user:u-alice', mode: 'call' }],
+    })
+    await expect(w.set(31, 'off')).rejects.toThrow('not all restored')
+    expect(w.writes).not.toHaveBeenCalled()
+  })
+
+  it('still changes a phone own entry while another phone is not back yet', async () => {
+    const w = await world({
+      phonesNotBack: true,
+      entries: [{ recipient: 'device:31', mode: 'call' }],
+    })
+    await w.set(31, 'off')
+    expect(w.stored()).toEqual([])
   })
 
   it('lets an administrator who signed in choose for their own phones only', async () => {

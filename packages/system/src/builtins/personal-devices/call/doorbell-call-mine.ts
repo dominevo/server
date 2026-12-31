@@ -41,6 +41,8 @@ export interface MyDoorbellCallPorts {
   boundCaps(deviceId: number): Promise<readonly string[]>
   /** Which of `userIds` may open the device (`auth.usersWhoSeeDevice`). */
   usersWhoSeeDevice(deviceId: number, userIds: readonly string[]): Promise<readonly string[]>
+  /** Whether a persisted phone registered by `userId` is not live yet: restore still going. */
+  phonesNotBack(userId: string): Promise<boolean>
 }
 
 /** `null` = the read failed: not known, which is never "no" (D393). */
@@ -164,18 +166,25 @@ function signedInPerson(logger: IScopedLogger, method: string, caller: CapCaller
   return { userId: caller.userId, isAdmin: caller.isAdmin }
 }
 
-/** The camera behind a doorbell the person can see; null for every other device id. */
+/** What a device id is to a person: a doorbell they see, one they may not, or no doorbell. */
+type Doorbell =
+  | { readonly kind: 'doorbell'; readonly cameraId: number }
+  | { readonly kind: 'unseen' }
+  | { readonly kind: 'none' }
+
 async function doorbellOf(
   ports: MyDoorbellCallPorts,
   deviceId: number,
   who: Who,
-): Promise<number | null> {
+): Promise<Doorbell> {
   const seen =
     who.isAdmin || (await ports.usersWhoSeeDevice(deviceId, [who.userId])).includes(who.userId)
-  if (!seen) return null
+  if (!seen) return { kind: 'unseen' }
   const cameraId = await ports.cameraOf(deviceId)
-  if (cameraId === null) return null
-  return (await ports.boundCaps(deviceId)).includes(DOORBELL_CAP) ? cameraId : null
+  if (cameraId === null) return { kind: 'none' }
+  return (await ports.boundCaps(deviceId)).includes(DOORBELL_CAP)
+    ? { kind: 'doorbell', cameraId }
+    : { kind: 'none' }
 }
 
 /** The person's personal devices: registered by them and still theirs. */
@@ -244,6 +253,15 @@ async function changeMine(
     return viewOf(ports, phones, entries, userId)
   }
   if (await reachesNothing(ports, phone, mode)) return refused('cannot-be-called')
+  // A split rewrites the person's entry over their live phones: one not restored yet would be lost.
+  const splits = entries.some((entry) => entry.recipient === personEntry(userId))
+  if (splits && (await ports.phonesNotBack(userId))) {
+    ports.logger.warn('doorbell call choice refused: the phones are not all restored', {
+      tags: { deviceId },
+      meta: { by: userId, mode },
+    })
+    throw new Error('the personal devices are not all restored yet')
+  }
   const next = withPhoneMode(entries, {
     userId,
     personPhoneIds: ports
@@ -264,13 +282,46 @@ async function changeMine(
   return viewOf(ports, phones, next, userId)
 }
 
+function noDoorbell(
+  ports: MyDoorbellCallPorts,
+  deviceId: number,
+  userId: string,
+): DoorbellCallSetMineResult {
+  ports.logger.warn('doorbell call choice refused: no-doorbell', {
+    tags: { deviceId },
+    meta: { by: userId },
+  })
+  return { status: 'refused', reason: 'no-doorbell' }
+}
+
+/**
+ * A person may always turn their own phone off, on a doorbell they no longer see too. It answers
+ * as an unseen doorbell reads, and only an entry they have is touched.
+ */
+async function turnOffUnseen(
+  ports: MyDoorbellCallPorts,
+  deviceId: number,
+  userId: string,
+  phoneId: number,
+): Promise<DoorbellCallSetMineResult> {
+  const entries = await ports.store.readLoaded(deviceId)
+  const read = ports.store.read(deviceId)
+  const theirs = (await ownPhones(ports, userId)).some((own) => own.deviceId === phoneId)
+  if (read.kind !== 'set' || !theirs || modeOfPhone(entries, phoneId, userId).mode === 'off') {
+    return noDoorbell(ports, deviceId, userId)
+  }
+  const doorbell = { deviceId, cameraId: read.setting.cameraId }
+  const result = await changeMine(ports, doorbell, userId, phoneId, 'off')
+  return 'status' in result ? result : { supported: false, phones: [] }
+}
+
 export function buildMyDoorbellCalls(
   ports: MyDoorbellCallPorts,
 ): Pick<IDoorbellCallProvider, 'getMine' | 'setMine'> {
   return {
     getMine: async ({ deviceId, caller }) => {
       const who = signedInPerson(ports.logger, 'getMine', caller)
-      if ((await doorbellOf(ports, deviceId, who)) === null) {
+      if ((await doorbellOf(ports, deviceId, who)).kind !== 'doorbell') {
         return { supported: false, phones: [] }
       }
       const phones = await ownPhones(ports, who.userId)
@@ -278,14 +329,14 @@ export function buildMyDoorbellCalls(
     },
     setMine: async ({ deviceId, phoneId, mode, caller }) => {
       const who = signedInPerson(ports.logger, 'setMine', caller)
-      const cameraId = await doorbellOf(ports, deviceId, who)
-      if (cameraId === null) {
-        ports.logger.warn('doorbell call choice refused: no-doorbell', {
-          tags: { deviceId },
-          meta: { by: who.userId },
-        })
-        return { status: 'refused', reason: 'no-doorbell' }
+      const doorbell = await doorbellOf(ports, deviceId, who)
+      if (doorbell.kind === 'unseen' && mode === 'off') {
+        return ports.store.exclusive(deviceId, () =>
+          turnOffUnseen(ports, deviceId, who.userId, phoneId),
+        )
       }
+      if (doorbell.kind !== 'doorbell') return noDoorbell(ports, deviceId, who.userId)
+      const { cameraId } = doorbell
       return ports.store.exclusive(deviceId, () =>
         changeMine(ports, { deviceId, cameraId }, who.userId, phoneId, mode),
       )

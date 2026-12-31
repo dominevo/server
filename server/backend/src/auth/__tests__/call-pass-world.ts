@@ -199,6 +199,7 @@ export async function callPassWorld() {
     logger,
     setting: () => ({ kind: 'set', setting: { cameraId: CAMERA, entries: [...list.entries] } }),
     phones: () => PHONES,
+    mayRing: () => true,
     hubId: async () => 'hub-1',
     cameraName: async () => 'Front door',
     liveUrl: async () => null,

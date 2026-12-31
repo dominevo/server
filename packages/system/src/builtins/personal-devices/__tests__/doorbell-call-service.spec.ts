@@ -59,6 +59,8 @@ interface Options {
   readonly texts?: () => Promise<DoorbellCallTexts>
   /** callRefusal waits for this before answering. */
   readonly refusalGate?: Promise<void>
+  /** Phones whose owner may not see the doorbell, read at each press. */
+  readonly blocked?: Set<number>
   readonly endGrants?: () => Promise<void>
 }
 
@@ -144,6 +146,7 @@ async function setup(options: Options = {}) {
         },
       },
     phones: () => PHONES,
+    mayRing: (_doorbell, phone) => options.blocked?.has(phone.deviceId) !== true,
     hubId: async () => HUB_ID,
     cameraName: async () => 'Front door',
     liveUrl: async () => options.liveUrl ?? null,
@@ -391,6 +394,56 @@ describe('a press that reaches nobody', () => {
     await world.service.onPressed(DOORBELL)
     expect(world.lost).toEqual([ALICE_TABLET])
     expect(world.rings.map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+  })
+})
+
+describe('a phone rings only while its owner may see the doorbell', () => {
+  it('neither rings nor notifies the phone left out, and says so once without names', async () => {
+    const world = await setup({
+      entries: [
+        { recipient: 'user:alice', mode: 'both' },
+        { recipient: 'user:bob', mode: 'both' },
+      ],
+      blocked: new Set([BOB_PHONE]),
+    })
+    await world.service.onPressed(DOORBELL)
+    expect(world.rings.map((sent) => sent.phone).toSorted()).toEqual([ALICE_PHONE, ALICE_TABLET])
+    expect(world.notifications.map((sent) => sent.phone).toSorted()).toEqual([
+      ALICE_PHONE,
+      ALICE_TABLET,
+    ])
+    const left = world.logger.info.mock.calls.filter(([message]) =>
+      String(message).includes('left out'),
+    )
+    expect(left).toEqual([
+      [
+        'doorbell press: phones left out, their owner may not see the doorbell',
+        { tags: { deviceId: DOORBELL }, meta: { reason: 'no-access', leftOut: 1 } },
+      ],
+    ])
+  })
+
+  it('starts no call when every phone of the list is left out', async () => {
+    const world = await setup({
+      entries: [{ recipient: 'user:bob', mode: 'both' }],
+      blocked: new Set([BOB_PHONE]),
+    })
+    await world.service.onPressed(DOORBELL)
+    expect(world.rings).toEqual([])
+    expect(world.notifications).toEqual([])
+    expect(world.liveTimers()).toEqual([])
+  })
+
+  it('rings no more, and tells no missed call to, a phone left out while the call rings', async () => {
+    const blocked = new Set<number>()
+    const world = await setup({ entries: [{ recipient: 'user:alice', mode: 'call' }], blocked })
+    await world.service.onPressed(DOORBELL)
+    blocked.add(ALICE_TABLET)
+    await world.service.onPressed(DOORBELL)
+    expect(ops(world, 'ring').filter((sent) => sent.phone === ALICE_TABLET)).toHaveLength(1)
+    await world.advance(DOORBELL_CALL_RING_MS)
+    expect(world.notifications.map((sent) => sent.phone)).toEqual([ALICE_PHONE])
+    expect(ops(world, 'cancel').map((sent) => sent.phone)).toContain(ALICE_TABLET)
   })
 })
 

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed: a doorbell or lock feature that is rebuilt no longer loses a press made meanwhile, rings for a switch that was already on after an outage, or goes back to an older state.
 - Discarded tracks: the threshold report and the labelling queue are served by the hub, replacing the label census.
 - A signed-in person can choose, from the app, how a doorbell reaches their own phones (doorbellCall.getMine / setMine)
+- A doorbell calls or notifies a phone only while its owner may see that doorbell
 
 ## [0.1.269] - 2026-12-31
 

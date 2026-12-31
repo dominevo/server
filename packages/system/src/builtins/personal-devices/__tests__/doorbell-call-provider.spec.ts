@@ -1,3 +1,4 @@
+import type { DoorbellCallEntry } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import {
   DoorbellCallUnsupportedError,
@@ -52,6 +53,7 @@ function setup(
     canRing,
     ownerOf: async () => null,
     boundCaps: async () => ['doorbell'],
+    phonesNotBack: async () => false,
     usersWhoSeeDevice: async () => [],
     users: async () => [
       { userId: 'u-alice', label: 'alice' },
@@ -60,6 +62,14 @@ function setup(
     ],
   })
   return { logger, store, provider, settings }
+}
+
+function gateOf(): { readonly opened: Promise<void>; open(): void } {
+  let open = (): void => {}
+  const opened = new Promise<void>((resolve) => {
+    open = () => resolve()
+  })
+  return { opened, open: () => open() }
 }
 
 describe('doorbell-call provider', () => {
@@ -193,5 +203,46 @@ describe('the call list store', () => {
     await world.store.load()
     expect(world.store.read(DOORBELL).kind).toBe('set')
     expect(world.logger.warn).toHaveBeenCalled()
+  })
+
+  it('shares one load between callers that ask at the same time', async () => {
+    const settings = backend()
+    const listed = vi.spyOn(settings, 'listDeviceStoreIds')
+    const world = setup(CAMERA, settings)
+    await Promise.all([world.store.load(), world.store.load()])
+    expect(listed).toHaveBeenCalledTimes(1)
+    await world.store.load()
+    expect(listed).toHaveBeenCalledTimes(2)
+  })
+
+  it.each<[string, readonly DoorbellCallEntry[]]>([
+    ['a saved list', [{ recipient: 'device:32', mode: 'both' }]],
+    ['an emptied list', []],
+  ])('a load that ends after a save keeps %s', async (_name, entries) => {
+    const settings = backend({
+      [DOORBELL]: {
+        [DOORBELL_CALL_KEY]: {
+          cameraId: CAMERA,
+          entries: [{ recipient: 'device:31', mode: 'call' }],
+        },
+      },
+    })
+    const gate = gateOf()
+    const readDone = gateOf()
+    const read = settings.readDeviceStoreBatch.bind(settings)
+    settings.readDeviceStoreBatch = async (ids) => {
+      const before = await read(ids)
+      readDone.open()
+      await gate.opened
+      return before
+    }
+    const world = setup(CAMERA, settings)
+    const loading = world.store.load()
+    await readDone.opened
+    await world.store.write(DOORBELL, { cameraId: CAMERA, entries: [...entries] })
+    gate.open()
+    await loading
+    const now = world.store.read(DOORBELL)
+    expect(now.kind === 'set' ? now.setting.entries : []).toEqual(entries)
   })
 })

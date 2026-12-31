@@ -303,6 +303,7 @@ describe('an Android phone gets calls only', () => {
     await w.register()
     const provider = buildDoorbellCallProvider({
       logger: w.logger,
+      phonesNotBack: async () => false,
       store: {
         read: () => ({ kind: 'none' }),
         write: async () => {},
@@ -445,6 +446,7 @@ describe('ringing an Android phone', () => {
     const w = await world()
     await w.register()
     const service = new DoorbellCallService({
+      mayRing: () => true,
       logger: w.logger,
       setting: () => ({
         kind: 'set',

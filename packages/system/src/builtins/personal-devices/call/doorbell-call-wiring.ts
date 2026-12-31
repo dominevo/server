@@ -5,7 +5,9 @@ import {
   type IEventBus,
   type IPersonalDeviceSelfProvider,
 } from '@dominevo/types'
+import { DOORBELL_ACCESS_REFRESH_MS, type DoorbellCallAccess } from './doorbell-call-access.js'
 import type { DoorbellCallService } from './doorbell-call-service.js'
+import type { DoorbellCallSettingsStore } from './doorbell-call-settings.js'
 
 /**
  * What ties the doorbell call service to the rest of the addon (D1160): the camera a doorbell
@@ -98,4 +100,53 @@ export function armDoorbellCalls(arming: DoorbellCallArming): void {
     }),
   )
   arming.addDisposer(() => arming.calls.dispose())
+}
+
+export interface DoorbellAccessArming {
+  readonly access: Pick<DoorbellCallAccess, 'refresh'>
+  readonly lists: Pick<DoorbellCallSettingsStore, 'onChanged'>
+  readonly eventBus: Pick<IEventBus, 'subscribe'>
+  /** Run `run` every `ms`; the answer stops it. */
+  every(ms: number, run: () => void): () => void
+  addDisposer(fn: () => void | Promise<void>): () => void
+}
+
+/**
+ * What refreshes who may see each doorbell: a list loaded or saved, a device that changed (its
+ * owner, its sharing), and a period, for the changes of a person's access that no event carries.
+ */
+export function armDoorbellAccess(arming: DoorbellAccessArming): void {
+  const refresh = (): void => void arming.access.refresh()
+  arming.lists.onChanged(refresh)
+  arming.addDisposer(
+    arming.eventBus.subscribe({ category: EventCategory.DeviceMetaChanged }, refresh),
+  )
+  arming.addDisposer(arming.every(DOORBELL_ACCESS_REFRESH_MS, refresh))
+}
+
+/** The persisted rows and the live phones, as far as knowing what is not restored needs. */
+export interface PhoneRestoreReads {
+  listRows(): Promise<
+    readonly {
+      readonly id: number
+      readonly type: string
+      readonly parentDeviceId: number | null
+    }[]
+  >
+  isLive(deviceId: number): boolean
+  /** The `userId` in the stored config of a phone. */
+  registeredBy(deviceId: number): Promise<unknown>
+}
+
+/** Whether a persisted phone registered by `userId`, or by nobody written, is not live. */
+export async function phonesNotBack(reads: PhoneRestoreReads, userId: string): Promise<boolean> {
+  const rows = await reads.listRows()
+  const missing = rows.filter(
+    (row) =>
+      row.type === DeviceType.PersonalDevice &&
+      row.parentDeviceId === null &&
+      !reads.isLive(row.id),
+  )
+  const owners = await Promise.all(missing.map((row) => reads.registeredBy(row.id)))
+  return owners.some((owner) => typeof owner !== 'string' || owner === userId)
 }

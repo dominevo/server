@@ -49,6 +49,8 @@ export interface DoorbellCallPorts {
   setting(doorbellDeviceId: number): DoorbellCallSettingRead
   /** Every live personal device, from memory. */
   phones(): readonly CallPhone[]
+  /** Whether the phone's owner may see the doorbell, from memory. */
+  mayRing(doorbellDeviceId: number, phone: CallPhone): boolean
   /** The hub's id at the relay: which saved server is calling. */
   hubId(): Promise<string>
   cameraName(cameraId: number): Promise<string | null>
@@ -450,6 +452,7 @@ export class DoorbellCallService {
   ): Map<number, DoorbellCallMode> {
     const phones = this.ports.phones()
     const targets = new Map<number, DoorbellCallMode>()
+    const leftOut = new Set<number>()
     for (const entry of entries) {
       const reached = phones.filter((phone) =>
         entry.recipient.startsWith('user:')
@@ -467,10 +470,29 @@ export class DoorbellCallService {
         })
       }
       for (const phone of reached) {
+        if (!this.ports.mayRing(doorbellDeviceId, phone)) {
+          leftOut.add(phone.deviceId)
+          continue
+        }
         targets.set(phone.deviceId, mergeModes(targets.get(phone.deviceId), entry.mode))
       }
     }
+    if (leftOut.size > 0) {
+      this.ports.logger.info(
+        'doorbell press: phones left out, their owner may not see the doorbell',
+        {
+          tags: { deviceId: doorbellDeviceId },
+          meta: { reason: 'no-access', leftOut: leftOut.size },
+        },
+      )
+    }
     return targets
+  }
+
+  /** For a phone already in a call: its owner may have lost the doorbell since it was rung. */
+  private stillMayRing(doorbellDeviceId: number, phoneId: number): boolean {
+    const phone = this.ports.phones().find((live) => live.deviceId === phoneId)
+    return phone === undefined || this.ports.mayRing(doorbellDeviceId, phone)
   }
 
   private begin(
@@ -619,7 +641,7 @@ export class DoorbellCallService {
     call.cancelTimer()
     call.expiresAtMs = this.ports.now() + DOORBELL_CALL_RING_MS
     call.cancelTimer = this.ports.schedule(DOORBELL_CALL_RING_MS, () => this.timedOut(call.callId))
-    const again = this.ringing(call)
+    const again = this.ringing(call).filter((id) => this.stillMayRing(doorbellDeviceId, id))
     const joined = toCall.filter((id) => !call.phones.has(id))
     for (const id of joined) call.phones.set(id, 'ringing')
     const notifyNow = toNotify.filter((id) => !call.notified.has(id))
@@ -654,8 +676,9 @@ export class DoorbellCallService {
     try {
       await this.cancel(call, missed, 'timeout')
       const [context, texts] = await Promise.all([call.context, this.texts()])
+      const told = missed.filter((id) => this.stillMayRing(call.doorbellDeviceId, id))
       await Promise.all(
-        missed.map((phoneId) =>
+        told.map((phoneId) =>
           this.notify(call.doorbellDeviceId, phoneId, 'missed', {
             title: context?.cameraName ?? texts.title,
             body: texts.missedBody,
