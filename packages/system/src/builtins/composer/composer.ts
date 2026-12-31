@@ -53,47 +53,46 @@ import {
   type ComposerApplyInput,
   type ComposerApplyResult,
   type ComposerBlock,
-  rederiveHelperFeatures,
   type ComposerBlockVerdict,
-  type FanOutCall,
   type CompositionBlockState,
   type CompositionFieldState,
   composedDeviceStableId,
   compositionActiveFeature,
   type DeviceDeclaration,
   type DeviceFeature,
-  featuresOfBoundCaps,
   type DeviceHistoryQueryResult,
-  type HistoryRetention,
-  type ReadingQuantity,
-  type HistoryHelperSpec,
-  isHistoryHelper,
   errMsg,
+  type FanOutCall,
   type FieldClaim,
+  featuresOfBoundCaps,
+  type HistoryHelperSpec,
+  type HistoryRetention,
   type IScopedLogger,
+  isHistoryHelper,
   type LogTags,
-  type UnreleasedClaim,
   processTimeZoneOr,
+  type ReadingQuantity,
+  rederiveHelperFeatures,
+  type UnreleasedClaim,
 } from '@dominevo/types'
 import type { DeviceStateChangedData } from '../shared/device-state-changed.js'
-import { ClaimGate, type ClaimKey } from './claim-gate.js'
-import { adoptMathQuantities } from './math-quantity.js'
 import {
   ActuatorGroups,
-  actuatorBlocksOf,
   type ActuatorMemberLookup,
+  actuatorBlocksOf,
   isActuatorGroupDevice,
 } from './actuator-groups.js'
+import { ClaimGate, type ClaimKey } from './claim-gate.js'
 import type { ComposedDeviceHandle } from './composed-device.js'
-import type { InputValuePort } from './input-device.js'
-import { composedNameAuthority, type RememberedCompositionName } from './composed-name.js'
 import {
-  type ComposerDeclare,
   ComposedDeviceSet,
+  type ComposerDeclare,
   type ComposerDevicePorts,
 } from './composed-device-set.js'
-import { type ForwardBlock, ForwardCommands, type ForwardCommandsDeps } from './forward-commands.js'
+import { composedNameAuthority, type RememberedCompositionName } from './composed-name.js'
+import { applyPhases } from './composer-apply-phases.js'
 import { ApplyWaits, waitingResult } from './composer-apply-waits.js'
+import { ComposerBootTiming } from './composer-boot-timing.js'
 import { ComposerGrafts } from './composer-grafts.js'
 import {
   confirmedReleaseKeys,
@@ -132,15 +131,18 @@ import {
   heldFieldsOf,
   readExistingTargetSeeds,
   reportSeedlessRestoredCaps,
-  ungraftGoneTarget,
   TargetDescriptions,
+  ungraftGoneTarget,
 } from './existing-target.js'
+import { type ForwardBlock, ForwardCommands, type ForwardCommandsDeps } from './forward-commands.js'
 import type { ClaimEvent } from './held-claims.js'
 import { type HistoryBlockView, HistoryHelpers, type HistoryQuery } from './history-helpers.js'
+import type { InputValuePort } from './input-device.js'
+import { adoptMathQuantities } from './math-quantity.js'
 import {
-  resolvePulseSeeds,
   type PulseFieldSeed,
   type ReadPulseHistory,
+  resolvePulseSeeds,
 } from './pulse-seed-resolve.js'
 import type {
   SourceBindingsChangeReason,
@@ -148,11 +150,11 @@ import type {
   TrackedSourceRequest,
 } from './source-tracker.js'
 
-export type { ComposerDerivedSpec } from './composer-plan.js'
 export type {
   ComposerDeclareResult,
   ComposerDevicePorts,
 } from './composed-device-set.js'
+export type { ComposerDerivedSpec } from './composer-plan.js'
 
 /** What the composer reads of a `device.bindings-changed` payload; the typed `EventCatalog` payload is assignable to it. */
 export interface DeviceBindingsChangedData {
@@ -248,6 +250,27 @@ export interface ComposerDeps {
   readonly inputValues?: InputValuePort
 }
 
+/** What one group of an apply's blocks is brought up with. */
+interface BringUp {
+  readonly planned: readonly PlannedBlock[]
+  readonly declarations: readonly DeviceDeclaration[]
+  readonly restart: ReadonlySet<string>
+  readonly rebuildErrors: ReadonlyMap<string, string>
+  /** Live entries of other blocks, left as they are. */
+  readonly kept: ReadonlySet<string>
+  readonly releasing: readonly ClaimKey[]
+  /** Source keys an earlier group of this apply re-opened already. */
+  readonly alreadyReset: ReadonlySet<string>
+  readonly sync: boolean
+}
+
+interface BroughtUp {
+  readonly unreleased: readonly UnreleasedClaim[]
+  readonly reset: ReadonlySet<string>
+}
+
+const NOTHING_BROUGHT_UP: BroughtUp = { unreleased: [], reset: new Set() }
+
 interface RuntimeRebuild {
   /** Source keys an operator action re-opened. Runtimes built by this apply are `unsynced`: started by its sync. */
   readonly reset: ReadonlySet<string>
@@ -302,10 +325,16 @@ export class Composer {
    */
   private unsynced: ReadonlySet<CompositionRuntime> = new Set()
 
+  private readonly boot: ComposerBootTiming
+
   constructor(private readonly deps: ComposerDeps) {
+    this.boot = new ComposerBootTiming(deps.logger, deps.now)
     this.composed = new ComposedDeviceSet({
       logger: deps.logger,
-      declare: deps.declare,
+      declare: this.boot.timedOnce(
+        'composer boot: first declaration of its own rows done',
+        deps.declare,
+      ),
       devices: deps.devices,
     })
     this.gate = new WithdrawalGate(deps.logger.child('withdrawal'), (stableId) =>
@@ -323,7 +352,10 @@ export class Composer {
     this.waits = new ApplyWaits(deps.logger)
     this.rowSeed = composedRowSeed({
       logger: deps.logger,
-      readPersisted: deps.readPersisted,
+      readPersisted: this.boot.timedOnce(
+        'composer boot: first read of its own rows done',
+        deps.readPersisted,
+      ),
       onSeeded: (rows) => {
         this.gate.seed(rows)
         this.composed.seedRows(rows)
@@ -340,6 +372,7 @@ export class Composer {
   }
 
   apply(input: ComposerApplyInput): Promise<ComposerApplyResult> {
+    this.boot.applyReceived()
     return this.chained(() => {
       this.lastInput = input
       return this.applyNow(input)
@@ -595,6 +628,27 @@ export class Composer {
       planned.flatMap((p) => (p.declaration === null ? [] : [p.declaration])),
       new Set((input.retiredBlockIds ?? []).map((id) => composedDeviceStableId(id))),
     )
+    const releasing = confirmedReleaseKeys(
+      input.retiredBlockIds ?? [],
+      planned,
+      this.live,
+      this.claimGate,
+    )
+    // Blocks on existing devices come up first: declaring the own rows is slow.
+    const phases = applyPhases(planned, this.live, releasing)
+    const early =
+      phases === null
+        ? NOTHING_BROUGHT_UP
+        : await this.bringUp({
+            planned: phases.early,
+            declarations,
+            restart,
+            rebuildErrors: new Map(),
+            kept: phases.keptByEarly,
+            releasing,
+            alreadyReset: new Set(),
+            sync: true,
+          })
     const rebuildErrors = await this.composed.rebuildShapes(planned, (blockId) => {
       const previous = this.live.get(blockId)
       return previous === undefined
@@ -602,16 +656,17 @@ export class Composer {
         : { device: previous.device, shape: previous.planned.shape }
     })
     await this.composed.reconcile(gate.integrationId, declarations, planned)
-    const releasing = confirmedReleaseKeys(
-      input.retiredBlockIds ?? [],
-      planned,
-      this.live,
-      this.claimGate,
-    )
-    const rebuilt = await this.rebuildRuntimes(planned, declarations, restart, rebuildErrors)
-    await Promise.all(rebuilt.stopped.map((runtime) => runtime.quiesce()))
-    const unreleasedClaims = await this.releaseConfirmed(releasing)
-    await this.syncSources(rebuilt)
+    const late = await this.bringUp({
+      planned: phases?.deferred ?? planned,
+      declarations,
+      restart,
+      rebuildErrors,
+      kept: new Set(phases?.early.map((p) => p.block.id)),
+      releasing: phases === null ? releasing : [],
+      alreadyReset: early.reset,
+      sync: phases === null || phases.deferred.length > 0,
+    })
+    const unreleasedClaims = [...early.unreleased, ...late.unreleased]
     await this.seedHeldValues()
     this.forwards?.sync(forwardBlocksOf(input.blocks))
     await this.syncExtensionFeatures(forwardBlocksOf(input.blocks))
@@ -648,6 +703,16 @@ export class Composer {
     }
   }
 
+  /** Runtimes, then confirmed releases, then sources: a replacement claims only after. */
+  private async bringUp(group: BringUp): Promise<BroughtUp> {
+    const rebuilt = await this.rebuildRuntimes(group)
+    await Promise.all(rebuilt.stopped.map((runtime) => runtime.quiesce()))
+    const unreleased = await this.releaseConfirmed(group.releasing)
+    const reset = new Set([...rebuilt.reset].filter((key) => !group.alreadyReset.has(key)))
+    if (group.sync) await this.syncSources({ reset, stopped: rebuilt.stopped })
+    return { unreleased, reset }
+  }
+
   private plan(
     block: ComposerBlock,
     restart: ReadonlySet<string>,
@@ -674,12 +739,13 @@ export class Composer {
     })
   }
 
-  private async rebuildRuntimes(
-    planned: readonly PlannedBlock[],
-    declarations: readonly DeviceDeclaration[],
-    restart: ReadonlySet<string>,
-    rebuildErrors: ReadonlyMap<string, string>,
-  ): Promise<RuntimeRebuild> {
+  private async rebuildRuntimes({
+    planned,
+    declarations,
+    restart,
+    rebuildErrors,
+    kept,
+  }: BringUp): Promise<RuntimeRebuild> {
     const reset = new Set<string>()
     const fresh = new Set<CompositionRuntime>()
     const stopped: CompositionRuntime[] = []
@@ -875,7 +941,7 @@ export class Composer {
     const held = new Set(declarations.map((d) => d.stableId))
     for (const [blockId, entry] of this.live) {
       if (next.has(blockId)) continue
-      if (held.has(composedDeviceStableId(blockId))) next.set(blockId, entry)
+      if (kept.has(blockId) || held.has(composedDeviceStableId(blockId))) next.set(blockId, entry)
       else halt(entry.runtime)
     }
     this.live = next
