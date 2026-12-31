@@ -6,7 +6,7 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 773 methods carry a device reference, of which
+ * Coverage: 775 methods carry a device reference, of which
  * 283 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
@@ -492,6 +492,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'pipelineAnalytics.getDeviceLiveContribution': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getDeviceSettingsContribution': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getDiscardedTrack': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'pipelineAnalytics.getDiscardReport': [{ name: "deviceId", form: "single", optional: true }] as const,
   'pipelineAnalytics.getEventDensity': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getEventDensityBatch': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'pipelineAnalytics.getEventMedia': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -515,6 +516,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'pipelineAnalytics.listBirthDecisions': [{ name: "deviceId", form: "single", optional: true }] as const,
   'pipelineAnalytics.listDiscardedTrackMedia': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.listDiscardedTracks': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'pipelineAnalytics.listDiscardLabelQueue': [{ name: "deviceId", form: "single", optional: true }] as const,
   'pipelineAnalytics.listEventKinds': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.listEventKindsBatch': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'pipelineAnalytics.listEventMedia': [{ name: "deviceId", form: "single", optional: false }] as const,

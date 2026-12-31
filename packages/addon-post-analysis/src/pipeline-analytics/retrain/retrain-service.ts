@@ -16,9 +16,9 @@
  */
 
 import {
-  classifyRetrainReview,
-  callerMayView,
   type CapCaller,
+  callerMayView,
+  classifyRetrainReview,
   type IScopedLogger,
   type MediaFileRef,
   type PreparedTransactOp,
@@ -30,9 +30,8 @@ import {
   type RetrainFrameList,
   type RetrainFrameReview,
   type RetrainFrameSelection,
+  type RetrainMacroClass,
   type RetrainOrigin,
-  retrainRevisionConflictMessage,
-  summarizeReview,
   type RetrainPipelineBox,
   type RetrainStatus,
   type RetrainTrack,
@@ -40,37 +39,38 @@ import {
   type RetrainVerdict,
   type RunStatelessStepInput,
   type RunStatelessStepResult,
+  retrainRevisionConflictMessage,
+  summarizeReview,
   type Track,
   type RetrainAnnotation as WireAnnotation,
   type RetrainAnnotationDraft as WireDraft,
   type RetrainFrame as WireFrame,
-  type RetrainMacroClass,
 } from '@dominevo/types'
+import { isAnnotatedSceneKind } from '../../notification-center/rule-engine.js'
 import { displayLabel } from '../pipeline/label-tier.js'
 import {
   type RetrainAnnotation,
   type RetrainAnnotationDraft,
   RetrainAnnotationStore,
 } from './retrain-annotation-store.js'
-import { pipelineBoxOrigin, proposalOrigin } from './retrain-origin.js'
 import {
   type AssistSubject,
   mapAssistDetails,
   planAssist,
   proposalToDraft,
 } from './retrain-assist.js'
-import { autoPickRetrainFrame, selectableRetrainFrames } from './retrain-frame-selection.js'
 import { loadRetrainCorpusPage } from './retrain-corpus-page-load.js'
 import { aggregateCorpusKpi, type CorpusFrameRow } from './retrain-corpus-query.js'
+import { autoPickRetrainFrame, selectableRetrainFrames } from './retrain-frame-selection.js'
 import { type RetrainFrame, RetrainFrameStore } from './retrain-frame-store.js'
 import { completeRetrainTrack, restageRetrainTrack } from './retrain-lifecycle.js'
+import { pipelineBoxOrigin, proposalOrigin } from './retrain-origin.js'
 import {
   type FrameSubjectBox,
   pipelineBoxesForFrame,
   toRetrainVerdict,
 } from './retrain-pipeline-boxes.js'
 import { checkTierSeparation, isRetrainMacroClass } from './retrain-taxonomy.js'
-import { isAnnotatedSceneKind } from '../../notification-center/rule-engine.js'
 
 /** Default page size for the staging worklist. Staging is bounded at 500 per
  *  camera (D81), so this is a page, not a ceiling. */
@@ -423,7 +423,7 @@ export class RetrainService {
         subjectBoxes.set(trackId, await this.readSubjectBoxes(evidence, trackId, copy.deviceId))
       }
       const neighbours =
-        copy.capturedAt !== undefined
+        copy.capturedAt !== undefined && copy.cropPicture !== true
           ? await this.readTracksAround(evidence, copy.deviceId, copy.capturedAt)
           : []
       const pipelineBoxes = pipelineBoxesForFrame({
@@ -601,6 +601,7 @@ export class RetrainService {
       if (source === undefined) {
         const earlier = foreign ? null : await this.deps.frames.findCopy(selection)
         if (earlier !== null) {
+          if (earlier.heldByLabel === true) await this.deps.frames.claimByHand(earlier.frameId)
           copied.push({ ...toWireFrame(earlier), ...this.frameUrls(earlier.frameId) })
           continue
         }

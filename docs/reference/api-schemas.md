@@ -3587,6 +3587,13 @@ Enum: `"request-census"`
 - `remainingMs`: `number`
 - `persisted`: `boolean`
 
+### `DiscardBarProposalSchema`
+
+- `{ kind: "needs-labels"; missing: number }`
+- `{ kind: "keep"; reason: "gate-off" \| "bar-at-floor" \| "too-few-real" \| "too-many-wrong" }`
+- `{ kind: "lower"; bar: number; realRecovered: number; realTotal: number; wrongAdmitted: number; wrongTotal: number }`
+- `{ kind: "cannot-measure" }`
+
 ### `DiscardedTrackSchema`
 
 - `trackId`: `string`
@@ -3644,18 +3651,34 @@ Enum: `"request-census"`
 - `cell`: `string`
 - `label?`: `DiscardLabelSchema`
 - `labelledAt?`: `number`
-
-### `DiscardLabelCensusRowSchema`
-
-- `deviceId`: `number`
-- `wasReal`: `number`
-- `correctDiscard`: `number`
-- `unlabelled`: `number`
-- `wasRealMeanMargin`: `number \| null`
+- `pictureBox?`: `{ x: number; y: number; w: number; h: number }`
+- `barRaisedBy?`: `number`
 
 ### `DiscardLabelSchema`
 
 Enum: `"was-real" \| "correct-discard"`
+
+### `DiscardReportRowSchema`
+
+- `deviceId`: `number`
+- `discarded`: `number`
+- `labelled`: `number`
+- `wasReal`: `number`
+- `correctDiscard`: `number`
+- `bar`: `number \| null`
+- `gateEnabled`: `boolean \| null`
+- `proposal`: `DiscardBarProposalSchema`
+- `distribution`: `DiscardScoreBinSchema[]`
+
+### `DiscardRetrainPictureSchema`
+
+Enum: `"added" \| "already-there" \| "removed" \| "kept-by-hand" \| "unavailable" \| "none"`
+
+### `DiscardScoreBinSchema`
+
+- `from`: `number`
+- `wasReal`: `number`
+- `correctDiscard`: `number`
 
 ### `DiscoveredChildStatusSchema`
 
@@ -5835,6 +5858,52 @@ Enum: `"key-missing" \| "wrong-key" \| "key-file-unreadable" \| "store-unavailab
 - `modelId?`: `string`
 - `decidedAt`: `number`
 - `identityId?`: `string`
+
+### `LabelledDiscardedTrackSchema`
+
+- `trackId`: `string`
+- `deviceId`: `number`
+- `className`: `string`
+- `label?`: `string`
+- `labelScore?`: `number`
+- `labelMeta?`: `LabelAttributionSchema`
+- `subLabel?`: `string`
+- `subLabelScore?`: `number`
+- `subLabelMeta?`: `LabelAttributionSchema`
+- `producingDeviceName?`: `string`
+- `source?`: `TrackSourceSchema`
+- `firstSeen`: `number`
+- `lastSeen`: `number`
+- `positions`: `({ x: number; y: number; timestamp: number; bbox: BoundingBoxSchema; source?: "frame" \| "recovery"; score?: number })[]`
+- `observations?`: `number`
+- `snapshots`: `({ timestamp: number; position: { x: number; y: number; timestamp: number; bbox: BoundingBoxSchema; source?: "frame" \| "recovery"; score?: number }; mediaId: number })[]`
+- `zonesVisited`: `string[]`
+- `zoneNames?`: `string[]`
+- `classes?`: `string[]`
+- `totalDistance`: `number`
+- `state`: `TrackStateSchema`
+- `active`: `boolean`
+- `importance?`: `number`
+- `bestEventId?`: `string`
+- `importanceReason?`: `string`
+- `audioLabels?`: `({ label: string; peakScore: number; count: number; firstAt: number; lastAt: number })[]`
+- `envelope?`: `TrackEnvelopeSchema`
+- `hasFace?`: `boolean`
+- `hasEmbeddedFace?`: `boolean`
+- `hasRider?`: `boolean`
+- `previewMissReason?`: `string`
+- `modelId?`: `string`
+- `openedPlacement?`: `TrackPlacementSchema`
+- `closedPlacement?`: `TrackPlacementSchema`
+- `frameWidth?`: `number`
+- `frameHeight?`: `number`
+- `markForTrain?`: `boolean`
+- `debug?`: `boolean`
+- `debugNote?`: `string`
+- `favourited?`: `boolean`
+- `retrainStatus?`: `RetrainStatusSchema`
+- `discard`: `DiscardInfoSchema`
+- `retrainPicture`: `DiscardRetrainPictureSchema`
 
 ### `LawnMowerActivitySchema`
 

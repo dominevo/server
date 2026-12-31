@@ -8,8 +8,9 @@
  * would have seen more context than it ever gets live. Discriminating: with
  * the old literal both assertions below fail.
  */
-import { describe, expect, it } from 'vitest'
+
 import { DEFAULT_DETAIL_CROP_CONVENTION } from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
 import type { RetrainAnnotation } from '../retrain-annotation-store.js'
 import {
   buildRetrainManifest,
@@ -209,5 +210,21 @@ describe('retrain export filter (P3)', () => {
         ),
       ),
     ).toEqual(['retrain:t:1'])
+  })
+})
+
+describe('retrain export manifest: a crop picture', () => {
+  it('takes no zone geometry: the device zone is of the camera view, not of the crop', () => {
+    const plain = frameFixture()
+    const crop = frameFixture({ frameId: 'retrain:track-a:bbbb', cropPicture: true })
+    const manifest = buildRetrainManifest({
+      frames: [plain, crop],
+      annotationsByFrame: new Map(),
+      zoneForDevice: () => ({ x: 0.1, y: 0.1, w: 0.8, h: 0.8 }),
+      generatedAt: 1,
+      batchId: 'b',
+    })
+    expect(manifest.frames[0]?.zoneUsed).toBeDefined()
+    expect(manifest.frames[1]?.zoneUsed).toBeUndefined()
   })
 })

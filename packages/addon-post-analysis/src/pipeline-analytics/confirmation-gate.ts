@@ -333,6 +333,8 @@ export interface ConfirmationDecision {
    * config. Absent on an `undecided`: no measurement was taken.
    */
   readonly appliedMinConfidence?: number
+  /** How far that bar sat above the configured one. Absent when it was not raised. */
+  readonly barRaisedBy?: number
   /**
    * The strongest incompatible detection PROMOTED: it cleared the same bar the
    * candidate faced, it carried a box, and the crop's frame rectangle was
@@ -591,6 +593,7 @@ async function measure(
     reason: confirmed ? 'confirmed' : suppressionReason(best, bestIncompatible),
     className: candidate.className,
     appliedMinConfidence: bar,
+    ...(bar > config.minConfidence ? { barRaisedBy: bar - config.minConfidence } : {}),
     cropSource,
     ...(best ? { bestScore: best.score } : {}),
     ...(bestIncompatible

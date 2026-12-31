@@ -14,13 +14,13 @@
 import type { DiscardedTrack, IScopedLogger, Track } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
 import { deriveKeyFrameSmall } from '../pipeline/key-frame-capture.js'
-import { DISCARDED_TRACK_OWNER_KIND, type MediaStore } from '../store/media-store.js'
 import type { DiscardedTrackStore } from '../store/discarded-track-store.js'
+import { DISCARDED_TRACK_OWNER_KIND, type MediaStore } from '../store/media-store.js'
 import {
   cellOf,
   DISCARD_COLLAPSE_WINDOW_MS,
-  reduceDiscard,
   type DiscardBox,
+  reduceDiscard,
 } from './discard-reduction.js'
 
 /** The slice of the store the recorder decides and writes through. */
@@ -44,6 +44,10 @@ export interface DiscardOffer {
   readonly bestScore?: number
   readonly appliedMinConfidence?: number
   readonly detectorModelId?: string
+  /** How much the bar faced sat above the configured one. */
+  readonly barRaisedBy?: number
+  /** The box inside the kept picture, normalised to it. */
+  readonly pictureBox?: DiscardBox
   readonly decidedAtMs: number
   /** The pixels the gate judged. Absent when none survived. */
   readonly keyFrame: Buffer | null
@@ -55,6 +59,26 @@ export interface DiscardedTrackRecorderDeps {
   /** Whether an immediate rule fired for the track. Fails to `true` upstream. */
   readonly wasNotified: (deviceId: number, trackId: string) => Promise<boolean>
   readonly logger: IScopedLogger
+}
+
+/** The fields of one verdict: they describe the kept picture, so they move with it. */
+function verdictOf(
+  offer: DiscardOffer,
+): Pick<
+  DiscardedTrack['discard'],
+  'reason' | 'bestScore' | 'appliedMinConfidence' | 'barRaisedBy' | 'pictureBox'
+> {
+  return {
+    reason: offer.reason,
+    ...(offer.bestScore !== undefined ? { bestScore: offer.bestScore } : {}),
+    ...(offer.appliedMinConfidence !== undefined
+      ? { appliedMinConfidence: offer.appliedMinConfidence }
+      : {}),
+    ...(offer.barRaisedBy !== undefined ? { barRaisedBy: offer.barRaisedBy } : {}),
+    ...(offer.pictureBox !== undefined && offer.keyFrame !== null
+      ? { pictureBox: offer.pictureBox }
+      : {}),
+  }
 }
 
 export class DiscardedTrackRecorder {
@@ -145,22 +169,20 @@ export class DiscardedTrackRecorder {
         await this.keep(store, offer, notified, cell)
         return
       }
+      // A label was given on the picture and score it has: a later repeat changes neither.
+      const replace = decision.replaceKeyFrame && existing.discard.label === undefined
+      const { barRaisedBy: _raised, pictureBox: _box, ...held } = existing.discard
       const next: DiscardedTrack = {
         ...existing,
         lastSeen: Math.max(existing.lastSeen, track.lastSeen),
         discard: {
-          ...existing.discard,
+          ...(replace ? held : existing.discard),
           collapsedCount: existing.discard.collapsedCount + 1,
-          ...(decision.replaceKeyFrame
-            ? {
-                ...(offer.bestScore !== undefined ? { bestScore: offer.bestScore } : {}),
-                decidedAt: offer.decidedAtMs,
-              }
-            : {}),
+          ...(replace ? { ...verdictOf(offer), decidedAt: offer.decidedAtMs } : {}),
         },
       }
       await store.put(next)
-      if (decision.replaceKeyFrame) {
+      if (replace) {
         await this.writeMedia(offer, decision.into)
       }
       log.info('discarded track collapsed into an earlier record', {
@@ -169,7 +191,7 @@ export class DiscardedTrackRecorder {
           ...meta,
           into: decision.into,
           collapsedCount: next.discard.collapsedCount,
-          keyFrameReplaced: decision.replaceKeyFrame,
+          keyFrameReplaced: replace,
         },
       })
       return
@@ -188,11 +210,7 @@ export class DiscardedTrackRecorder {
       ...track,
       active: false,
       discard: {
-        reason: offer.reason,
-        ...(offer.bestScore !== undefined ? { bestScore: offer.bestScore } : {}),
-        ...(offer.appliedMinConfidence !== undefined
-          ? { appliedMinConfidence: offer.appliedMinConfidence }
-          : {}),
+        ...verdictOf(offer),
         decidedAt: offer.decidedAtMs,
         ...(offer.detectorModelId !== undefined ? { detectorModelId: offer.detectorModelId } : {}),
         notified,

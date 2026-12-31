@@ -6,8 +6,8 @@
 import type { DiscardedTrack, IScopedLogger, Track, TrackZoneFilter } from '@dominevo/types'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { type DiscardOffer, DiscardedTrackRecorder } from '../birth/discarded-track-recorder.js'
 import { DISCARD_MAX_PER_DEVICE } from '../birth/discard-reduction.js'
+import { DiscardedTrackRecorder, type DiscardOffer } from '../birth/discarded-track-recorder.js'
 import { DiscardedTrackFacade } from '../discarded-track-facade.js'
 import { DiscardedTrackStore, discardedRecordId } from '../store/discarded-track-store.js'
 import { DISCARDED_TRACK_OWNER_KIND, type MediaPutInput } from '../store/media-store.js'
@@ -267,18 +267,20 @@ describe('DiscardedTrackStore retention', () => {
       deviceId: DEVICE,
       trackCutoffMs: NOW - 30 * DAY,
       discardedCutoffMs: NOW - 7 * DAY,
+      labelledCutoffMs: NOW - 90 * DAY,
     })
     expect(removed).toEqual(['plain'])
     expect(await store.get(DEVICE, 'notified')).not.toBeNull()
     expect(await store.get(DEVICE, 'real')).not.toBeNull()
 
-    // Track window shrinks to 5 days: now the other two follow it out.
+    // Track window shrinks to 5 days: the notified one follows it out; the labelled one stays.
     const later = await store.sweep({
       deviceId: DEVICE,
       trackCutoffMs: NOW - 5 * DAY,
       discardedCutoffMs: null,
+      labelledCutoffMs: NOW - 90 * DAY,
     })
-    expect([...later].toSorted()).toEqual(['notified', 'real'])
+    expect(later).toEqual(['notified'])
     expect(await store.get(DEVICE, 'fresh')).not.toBeNull()
   })
 
@@ -287,7 +289,12 @@ describe('DiscardedTrackStore retention', () => {
     const store = DiscardedTrackStore.of(world.records)
     await seed(store, 'plain', NOW - 400 * DAY)
     expect(
-      await store.sweep({ deviceId: DEVICE, trackCutoffMs: NOW, discardedCutoffMs: null }),
+      await store.sweep({
+        deviceId: DEVICE,
+        trackCutoffMs: NOW,
+        discardedCutoffMs: null,
+        labelledCutoffMs: NOW,
+      }),
     ).toEqual([])
   })
 
@@ -302,6 +309,7 @@ describe('DiscardedTrackStore retention', () => {
         deviceId: DEVICE,
         trackCutoffMs: NOW - 30 * DAY,
         discardedCutoffMs: NOW - 7 * DAY,
+        labelledCutoffMs: NOW - 90 * DAY,
       }),
     ).toEqual([])
     const cleared = await store.setLabel(DEVICE, 'plain', null, NOW)
@@ -363,6 +371,9 @@ describe('DiscardedTrackStore retention', () => {
       eventMediaPathPrefix: () => '',
       zoneCatalogue: () => null,
       now: () => NOW,
+      picture: () => null,
+      gateSettings: async () => ({ enabled: true, minConfidence: 0.4 }),
+      logger: logger(),
     })
     const listed = await facade.listDiscardedTracks({ deviceId: DEVICE, zone: rightHalf })
     expect(listed.map((t) => t.trackId).toSorted()).toEqual(['right', 'unknown'])
@@ -390,5 +401,23 @@ describe('DiscardedTrackStore retention', () => {
 
   it('keys a record by camera and track', () => {
     expect(discardedRecordId(101, 't')).toBe('101:t')
+  })
+})
+
+describe('DiscardedTrackRecorder and a labelled record', () => {
+  it('counts a repeat on it and changes neither its score nor its picture', async () => {
+    const h = await harness()
+    h.recorder.offer(offer('t1', { pictureBox: { x: 0.2, y: 0.2, w: 0.5, h: 0.5 } }))
+    await h.recorder.idle()
+    await h.store.setLabel(DEVICE, 't1', 'was-real', NOW)
+    const pictures = h.puts.length
+    h.recorder.offer(offer('t2', { bestScore: 0.38 }))
+    await h.recorder.idle()
+    expect((await h.store.get(DEVICE, 't1'))?.discard).toMatchObject({
+      collapsedCount: 2,
+      bestScore: 0.3,
+      pictureBox: { x: 0.2, y: 0.2, w: 0.5, h: 0.5 },
+    })
+    expect(h.puts).toHaveLength(pictures)
   })
 })

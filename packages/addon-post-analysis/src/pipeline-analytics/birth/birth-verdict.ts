@@ -7,12 +7,15 @@
  * `resolve`, and each `continue` a `return false`. `true` means the birth
  * proceeds to the start ritual, which stays in `processFrame`.
  */
+import { boxInPicture } from '../discard-bar-proposal.js'
+import type { FrameState } from '../frame/frame-state.js'
+import { captureCropFrameRect } from '../pipeline/capture-crop.js'
 import type { DebugCropCaptureInput } from '../pipeline/debug-crop-capture.js'
 import { suppressionMayRetract } from '../pipeline/onboard-birth-authority.js'
-import type { FrameState } from '../frame/frame-state.js'
 import type { MediaStore } from '../store/media-store.js'
 import type { TrackStore } from '../store/track-store.js'
 import type { BirthLedger } from './birth-ledger.js'
+import { CARRIED_EVIDENCE_PADDING, confirmationCropWindow } from './birth-redetect.js'
 import type { BirthVerdictDeps, BirthVerdictInput } from './birth-types.js'
 
 export class BirthVerdict {
@@ -94,9 +97,12 @@ export class BirthVerdict {
     // A discarded track keeps the pixels the gate judged (planning#1377), so a
     // SUPPRESSED birth's evidence is read BEFORE the slot is freed below. The
     // judged crop is the fallback when no evidence was carried.
+    const carriedEvidence = outcome.confirmed.has(id)
+      ? null
+      : this.frameState.birthEvidence.get(key, id, gateNowMs)
     const judgedEvidence = outcome.confirmed.has(id)
       ? null
-      : (this.frameState.birthEvidence.get(key, id, gateNowMs) ?? run.crops.get(id) ?? null)
+      : (carriedEvidence ?? run.crops.get(id) ?? null)
     this.frameState.birthEvidence.resolve(key, id)
 
     // Confirmation gate verdict — a suppressed birth is a rejected false
@@ -263,6 +269,19 @@ export class BirthVerdict {
       const suppression = run.decisions.get(id)
       if (retracted !== null && suppression !== undefined) {
         // Off the frame path: the recorder decides, stores and logs later.
+        // Which window the kept picture was cut at, so the box can be put inside it: the
+        // carried crop is the box + 15%, a judged one the context window.
+        const pictureBox = boxInPicture(
+          t.bbox,
+          carriedEvidence !== null
+            ? captureCropFrameRect(
+                t.bbox,
+                result.frameWidth,
+                result.frameHeight,
+                CARRIED_EVIDENCE_PADDING,
+              )
+            : confirmationCropWindow(t.bbox, result.frameWidth, result.frameHeight),
+        )
         this.deps.discardedRecorder().offer({
           deviceId,
           track: retracted,
@@ -274,6 +293,10 @@ export class BirthVerdict {
           ...(suppression.appliedMinConfidence !== undefined
             ? { appliedMinConfidence: suppression.appliedMinConfidence }
             : {}),
+          ...(suppression.barRaisedBy !== undefined
+            ? { barRaisedBy: suppression.barRaisedBy }
+            : {}),
+          ...(judgedEvidence !== null && pictureBox !== null ? { pictureBox } : {}),
           ...(sessionDetector?.modelId !== undefined
             ? { detectorModelId: sessionDetector.modelId }
             : {}),

@@ -37,15 +37,15 @@ import type {
   IScopedLogger,
   MediaFileKind,
   PreparedTransactOp,
-  RetrainDismissed,
   RetrainCountVerdict,
+  RetrainDismissed,
   RetrainVerdictSubject,
 } from '@dominevo/types'
 import { RetrainCountVerdictSchema, RetrainVerdictSubjectSchema } from '@dominevo/types'
 import { z } from 'zod'
-import type { EventLedgerCollection } from '../store/event-ledger-collection.js'
 import type { MediaBlobStorage } from '../location-aware-media-storage.js'
 import type { MediaWriteGate } from '../media-write-gate.js'
+import type { EventLedgerCollection } from '../store/event-ledger-collection.js'
 import { readJpegSize } from './jpeg-dimensions.js'
 import { corpusDeviceIds, takeCorpusPage } from './retrain-corpus-walk.js'
 import { narrowDismissed } from './retrain-origin.js'
@@ -172,6 +172,11 @@ export interface RetrainFrame {
   readonly chromaSpread?: number
   /** Every subject in the frame is boxed — set by the operator only. */
   readonly complete: boolean
+  /** The picture is a CROP around one subject, not a view of the camera: frame geometry
+   *  (neighbouring tracks, device zones) does not apply to it. */
+  readonly cropPicture?: boolean
+  /** Added by "it was real" on a discarded track and not selected by hand since. */
+  readonly heldByLabel?: boolean
   /** A recording still: the instant it was asked for. */
   readonly epochMs?: number
   /** Annotation-save counter (absent reads as `0`). */
@@ -329,6 +334,8 @@ export class RetrainFrameStore {
         ? { chromaSpread: finiteNumber(data['chromaSpread']) }
         : {}),
       complete: data['complete'] === true || data['complete'] === 1,
+      ...(data['cropPicture'] === true ? { cropPicture: true } : {}),
+      ...(data['heldByLabel'] === true ? { heldByLabel: true } : {}),
       ...(finiteNumber(data['epochMs']) !== undefined
         ? { epochMs: finiteNumber(data['epochMs']) }
         : {}),
@@ -594,6 +601,8 @@ export class RetrainFrameStore {
     readonly sourceKind: MediaFileKind
     /** The source media row's timestamp — when the camera saw the frame. */
     readonly capturedAt?: number
+    /** A discarded track's picture, added by its label (see {@link RetrainFrame}). */
+    readonly fromDiscardLabel?: boolean
   }): Promise<RetrainCopyResult> {
     const frameId = retrainFrameId(input.trackId, input.sourceMediaId)
     const existing = await this.get(frameId)
@@ -645,6 +654,7 @@ export class RetrainFrameStore {
       ...(input.capturedAt !== undefined ? { capturedAt: input.capturedAt } : {}),
       ...(chromaSpread !== undefined ? { chromaSpread } : {}),
       complete: false,
+      ...(input.fromDiscardLabel === true ? { cropPicture: true, heldByLabel: true } : {}),
     }
     const persist = async (): Promise<void> => {
       await this.storage.write({
@@ -670,6 +680,7 @@ export class RetrainFrameStore {
         capturedAt: frame.capturedAt ?? null,
         chromaSpread: frame.chromaSpread ?? null,
         complete: false,
+        ...(frame.cropPicture === true ? { cropPicture: true, heldByLabel: true } : {}),
       })
     }
     try {
@@ -790,6 +801,11 @@ export class RetrainFrameStore {
       meta: { frameId, epochMs: input.epochMs, width: frame.width, height: frame.height },
     })
     return { kind: 'copied', frame, reused: false }
+  }
+
+  /** Somebody selected this frame by hand: clearing a discard label no longer takes it out. */
+  async claimByHand(frameId: string): Promise<void> {
+    await this.ledger.update(frameId, { heldByLabel: false })
   }
 
   /**

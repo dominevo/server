@@ -57,7 +57,9 @@ export const REVIEWED_METHODS: Readonly<Record<string, string>> = {
   'homeRead.weather': OWN_CALLS,
   'homeRead.calendar': OWN_CALLS,
   'homeRead.energy': OWN_CALLS,
-  'pipelineAnalytics.getDiscardLabelCensus': COUNTS,
+  'pipelineAnalytics.getDiscardReport': COUNTS,
+  'pipelineAnalytics.listDiscardLabelQueue':
+    'the administrators’ labelling queue: unlabelled discards of the review set',
   'pipelineAnalytics.getRetrainCorpusKpi': COUNTS,
   'pipelineAnalytics.listRetrainCollections': 'names and sizes of the collections, no camera',
   'pipelineAnalytics.listRetrainAssistProfiles': 'the vision models an administrator set up',

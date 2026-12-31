@@ -129,6 +129,15 @@ or media ([D665](../decisions/adr-0665-a-box-under-the-class-floor-may-continue-
 The floor still decides everything an operator sees; it no longer decides
 whether a subject the detector is unsure about keeps its id.
 
+### The birth bar is not a floor
+
+After the floors, a NEW track passes the confirmation gate: one bar per camera for
+every class (`confirmationGateMinConfidence`, default 0.40), judged on a native
+crop whether or not the floor had refused the box (D925). What it retracts is kept
+as a discarded track, and the operator's labels on those feed a proposal to lower
+that one bar, never a floor
+([post-analysis.md](post-analysis.md), discarded tracks).
+
 ## Enablement follows configuration
 
 **When a feature has a configuration surface, that surface is the switch.**

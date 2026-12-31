@@ -11,7 +11,10 @@ import type { AddonContext, TrackCascadeCounts } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
 import { deriveSuggestedBufferCap, FACE_DEFAULTS, resolveFaceSettings } from '../face-settings.js'
 import { type DeviceRetentionCutoffs, resolveRetentionSettings } from '../retention-policy.js'
-import type { DiscardedTrackStore } from '../store/discarded-track-store.js'
+import {
+  DISCARD_LABELLED_KEEP_MS,
+  type DiscardedTrackStore,
+} from '../store/discarded-track-store.js'
 import type { EventStore } from '../store/event-store.js'
 import type { FaceStore } from '../store/face-store.js'
 import { DISCARDED_TRACK_OWNER_KIND, type MediaStore } from '../store/media-store.js'
@@ -411,7 +414,8 @@ export class RetentionSweepRunner {
    */
   /**
    * Age out the discarded tracks. A notified record and one labelled `was-real`
-   * follow the camera's track window; the rest follow `discardedRetentionDays`.
+   * follow the camera's track window; the rest follow `discardedRetentionDays`; a
+   * labelled one is kept at least `DISCARD_LABELLED_KEEP_MS`.
    * Rows and their pictures leave in the same pass. A camera whose follow-
    * recordings floor could not be read is skipped, like its tracks.
    */
@@ -430,6 +434,7 @@ export class RetentionSweepRunner {
           deviceId,
           trackCutoffMs: cutoffs.cutoffMs,
           discardedCutoffMs: cutoffs.discardedCutoffMs,
+          labelledCutoffMs: nowMs - DISCARD_LABELLED_KEEP_MS,
         })
         if (removed.length === 0) continue
         await this.mediaStore?.deleteForOwner(DISCARDED_TRACK_OWNER_KIND, removed)

@@ -8,27 +8,28 @@
  * `execution.group`, so the hub owner stamp is the addon id
  * (`pipeline-analytics`).
  */
-import { z } from 'zod'
+
 import {
   DiscardedTrackSchema,
   defineRecordKinds,
   RECORD_MAX_DATA_BYTES,
   SceneMonitorSchema,
 } from '@dominevo/types'
+import { z } from 'zod'
 import { DurableLedgerBodySchema } from '../durable/durable-record-body.js'
+import { FaceRescoreJobStatusSchema } from './face-rescore-job-status.js'
 import {
   AudioEventBodySchema,
   FaceLedgerBodySchema,
-  MotionEventBodySchema,
   IdentityConfigBodySchema,
   IdentitySampleLedgerBodySchema,
+  MotionEventBodySchema,
   PaEventsLedgerBodySchema,
   PlateLedgerBodySchema,
   SensorEventBodySchema,
   VehicleConfigBodySchema,
   VehicleSampleLedgerBodySchema,
 } from './store/event-record-bodies.js'
-import { FaceRescoreJobStatusSchema } from './face-rescore-job-status.js'
 
 /**
  * Kinds that must agree through ONE `transact` sit in one file under one family
@@ -440,7 +441,7 @@ export const pipelineAnalyticsRecordKinds = defineRecordKinds({
     // Rows AND media leave together through the device-removal hook, which
     // knows the media owner ids; an engine-side delete would orphan the pictures.
     retention: {
-      none: 'swept by DiscardedTrackStore: notified and was-real rows on trackRetentionDays, the rest on discardedRetentionDays, plus a per-camera cap',
+      none: 'swept by DiscardedTrackStore: notified and was-real rows on trackRetentionDays, the rest on discardedRetentionDays, labelled rows at least 90 days, plus a per-camera cap for unlabelled and one for labelled',
     },
   },
   'debug-note-archive': {

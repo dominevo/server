@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The privacy mask's description says that nothing behind its zones is recorded while the mask is on
+### Changed
+
+- Discarded tracks: getDiscardReport and listDiscardLabelQueue replace getDiscardLabelCensus; labelDiscardedTrack also answers what happened to the retraining picture.
 
 ## [0.1.198] - 2026-12-31
 

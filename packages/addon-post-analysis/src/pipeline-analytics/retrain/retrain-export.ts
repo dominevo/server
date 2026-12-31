@@ -253,7 +253,8 @@ export function buildRetrainManifest(input: RetrainExportPlanInput): RetrainExpo
   let annotationCount = 0
   let modelErrorCount = 0
   const frames = input.frames.map((frame): RetrainManifestFrame => {
-    const zone = input.zoneForDevice(frame.deviceId)
+    // A crop picture is not the camera's view: the device zone says nothing about it.
+    const zone = frame.cropPicture === true ? null : input.zoneForDevice(frame.deviceId)
     const annotations = (input.annotationsByFrame.get(frame.frameId) ?? []).map(
       (a): RetrainManifestAnnotation => {
         annotationCount += 1

@@ -1,23 +1,7 @@
 import { z } from 'zod'
 import { DeviceType } from '../device/device-type.js'
+import { EventCategory } from '../enums/event-category.js'
 import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
-import {
-  OccupancyAuditInputSchema,
-  OccupancyAuditResultSchema,
-} from '../interfaces/occupancy-audit.js'
-import { TrackFunnelInputSchema, TrackFunnelResultSchema } from '../interfaces/track-funnel.js'
-import { TRACK_FINDING_CODES } from './schemas/track-finding-codes.js'
-import { EventSearchInputSchema, EventSearchResultSchema } from '../interfaces/event-search.js'
-import { type TrackSource, TrackSourceSchema } from './track-source.js'
-import {
-  TimelineAuditInputSchema,
-  TimelineAuditResultSchema,
-} from '../interfaces/timeline-audit.js'
-import { TrackReportInputSchema, TrackReportResultSchema } from '../interfaces/track-report.js'
-import {
-  TrackReviewTriageInputSchema,
-  TrackReviewTriageResultSchema,
-} from '../interfaces/track-review-triage.js'
 import {
   BirthDecisionQueryInputSchema,
   BirthDecisionRecordSchema,
@@ -26,12 +10,19 @@ import {
   ArchivedDebugNoteQueryInputSchema,
   ArchivedDebugNoteSchema,
 } from '../interfaces/debug-note-archive.js'
+import { EventSearchInputSchema, EventSearchResultSchema } from '../interfaces/event-search.js'
+import {
+  OccupancyAuditInputSchema,
+  OccupancyAuditResultSchema,
+} from '../interfaces/occupancy-audit.js'
 import {
   OpsLogEntrySchema,
   OpsLogQueryInputSchema,
   OpsLogReasonSchema,
 } from '../interfaces/ops-log.js'
 import {
+  MediaLocationCensusInputSchema,
+  MediaLocationCensusSchema,
   RelocatableMediaCountInputSchema,
   RelocatableMediaCountSchema,
   RelocateJobSchema,
@@ -39,11 +30,12 @@ import {
   StorageMigrationLeaseInputSchema,
   StorageMigrationMediaMoveInputSchema,
   UnstampedEventMediaCountSchema,
-  MediaLocationCensusInputSchema,
-  MediaLocationCensusSchema,
 } from '../interfaces/relocate.js'
-import { EventOwnerTypeSchema, MediaPresenceOwnerKindSchema } from '../media/media-owner-key.js'
-import { MotionTriggeredBySchema } from '../pipeline/camera-sensors.js'
+import {
+  TimelineAuditInputSchema,
+  TimelineAuditResultSchema,
+} from '../interfaces/timeline-audit.js'
+import { TrackFunnelInputSchema, TrackFunnelResultSchema } from '../interfaces/track-funnel.js'
 import {
   ClearTrackRelationInputSchema,
   ClearTrackRelationResultSchema,
@@ -54,17 +46,24 @@ import {
   SetTrackRelationInputSchema,
   TrackRelationSchema,
 } from '../interfaces/track-relations.js'
+import { TrackReportInputSchema, TrackReportResultSchema } from '../interfaces/track-report.js'
+import {
+  TrackReviewTriageInputSchema,
+  TrackReviewTriageResultSchema,
+} from '../interfaces/track-review-triage.js'
+import { EventOwnerTypeSchema, MediaPresenceOwnerKindSchema } from '../media/media-owner-key.js'
+import { MotionTriggeredBySchema } from '../pipeline/camera-sensors.js'
+import { CLUSTER_MODEL_CHOICE_UNREADABLE_REASONS } from '../pipeline/cluster-model-scope.js'
+import { RETRAIN_REVIEW_STATUSES } from '../retrain-review.js'
+import { ClipSearchStrictnessSchema } from '../types/clip-model.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
+import { MaskPolygonShapeSchema, MaskRectShapeSchema } from './mask-shape.js'
+import { AudioHeardSchema } from './schemas/audio-heard.js'
+import { AudioClassifyOutcomeSchema, BoundingBoxSchema } from './schemas/detection-shared.js'
 import { PackageLlmVerdictSchema } from './schemas/package-llm-verdict.js'
 import { PackageSeenSchema } from './schemas/package-seen.js'
-import { MaskPolygonShapeSchema, MaskRectShapeSchema } from './mask-shape.js'
-import { RETRAIN_REVIEW_STATUSES } from '../retrain-review.js'
-import { CLUSTER_MODEL_CHOICE_UNREADABLE_REASONS } from '../pipeline/cluster-model-scope.js'
-import { AudioClassifyOutcomeSchema } from './schemas/detection-shared.js'
-import { AudioHeardSchema } from './schemas/audio-heard.js'
-import { ClipSearchStrictnessSchema } from '../types/clip-model.js'
-import { BoundingBoxSchema } from './schemas/detection-shared.js'
-import { EventCategory } from '../enums/event-category.js'
+import { TRACK_FINDING_CODES } from './schemas/track-finding-codes.js'
+import { type TrackSource, TrackSourceSchema } from './track-source.js'
 
 /**
  * pipeline-analytics — device-scoped wrapper cap. Refines raw
@@ -871,6 +870,16 @@ const DiscardInfoSchema = z.object({
   label: DiscardLabelSchema.optional(),
   /** When `label` was set (epoch ms). */
   labelledAt: z.number().optional(),
+  /**
+   * The subject's box inside the stored picture, normalised to it: the picture is the crop the
+   * gate judged, never the full frame. Absent when no picture survived.
+   */
+  pictureBox: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
+  /**
+   * How much the bar this birth faced was raised above the camera's configured one (a phantom
+   * cell). Absent when it was not: the threshold report subtracts it from `bestScore`.
+   */
+  barRaisedBy: z.number().optional(),
 })
 export type DiscardInfo = z.infer<typeof DiscardInfoSchema>
 
@@ -1439,6 +1448,7 @@ export type MediaFileInfo = z.infer<typeof MediaFileInfoSchema>
  * not meet a code it has never heard of.
  */
 export { TRACK_FINDING_CODES }
+
 const TrackFindingCodeSchema = z.enum(TRACK_FINDING_CODES)
 export type TrackFindingCode = z.infer<typeof TrackFindingCodeSchema>
 
@@ -2419,18 +2429,68 @@ export type ListDiscardedTracksInput = z.infer<typeof ListDiscardedTracksInputSc
 export type RecentDiscardedTracksQuery = z.infer<typeof RecentDiscardedTracksQueryInput>
 
 /**
- * One camera's discard labels, for the retrain census and the per-camera threshold report.
- * `wasReal` is the confirmation gate's false negatives; `wasRealMeanMargin` is how far below the
- * bar the measured ones fell (`appliedMinConfidence - bestScore`), `null` when none was measured.
+ * What the labels of one camera say about the confirmation gate's bar. It only ever proposes to
+ * LOWER it; `cannot-measure` means the camera's settings could not be read, never a zero.
  */
-const DiscardLabelCensusRowSchema = z.object({
-  deviceId: z.number(),
+const DiscardBarProposalSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('needs-labels'), missing: z.number().int().min(1) }),
+  z.object({
+    kind: z.literal('keep'),
+    reason: z.enum(['gate-off', 'bar-at-floor', 'too-few-real', 'too-many-wrong']),
+  }),
+  z.object({
+    kind: z.literal('lower'),
+    bar: z.number(),
+    realRecovered: z.number().int(),
+    realTotal: z.number().int(),
+    wrongAdmitted: z.number().int(),
+    wrongTotal: z.number().int(),
+  }),
+  z.object({ kind: z.literal('cannot-measure') }),
+])
+export type DiscardBarProposal = z.infer<typeof DiscardBarProposalSchema>
+
+/** Labelled discards whose score lies in `[from, from + 0.05)`. */
+const DiscardScoreBinSchema = z.object({
+  from: z.number(),
   wasReal: z.number().int(),
   correctDiscard: z.number().int(),
-  unlabelled: z.number().int(),
-  wasRealMeanMargin: z.number().nullable(),
 })
-export type DiscardLabelCensusRow = z.infer<typeof DiscardLabelCensusRowSchema>
+export type DiscardScoreBin = z.infer<typeof DiscardScoreBinSchema>
+
+/**
+ * One camera's row of the discarded-track report. A collapsed record counts once. `bar` and
+ * `gateEnabled` are `null` when the settings could not be read. `distribution` holds the non-empty
+ * steps of the labelled, scored, bar-measured discards, ascending.
+ */
+const DiscardReportRowSchema = z.object({
+  deviceId: z.number(),
+  discarded: z.number().int(),
+  labelled: z.number().int(),
+  wasReal: z.number().int(),
+  correctDiscard: z.number().int(),
+  bar: z.number().nullable(),
+  gateEnabled: z.boolean().nullable(),
+  proposal: DiscardBarProposalSchema,
+  distribution: z.array(DiscardScoreBinSchema).readonly(),
+})
+export type DiscardReportRow = z.infer<typeof DiscardReportRowSchema>
+
+/** What "it was real" (or taking it back) did to the retraining set. */
+const DiscardRetrainPictureSchema = z.enum([
+  'added',
+  'already-there',
+  'removed',
+  'kept-by-hand',
+  'unavailable',
+  'none',
+])
+export type DiscardRetrainPicture = z.infer<typeof DiscardRetrainPictureSchema>
+
+const LabelledDiscardedTrackSchema = DiscardedTrackSchema.extend({
+  retrainPicture: DiscardRetrainPictureSchema,
+})
+export type LabelledDiscardedTrack = z.infer<typeof LabelledDiscardedTrackSchema>
 
 // ── Key events (importance-ranked highlights) ───────────────────────
 //
@@ -3144,14 +3204,25 @@ export const pipelineAnalyticsCapability = {
       { auth: 'admin' },
     ),
     /**
-     * Per camera: how many discarded tracks the operator labelled `was-real` (the gate's false
-     * negatives), `correct-discard`, or left unlabelled. Cluster-wide by design (no `deviceId`):
-     * the retrain census reads every camera in one call.
+     * Per camera with discards (or the one asked for): the counts, the bar in force, whether the
+     * gate is on, the proposal to lower the bar and the score distribution. Never writes: apply a
+     * bar with `deviceManager.updateDeviceField` on `confirmationGateMinConfidence`.
      */
-    getDiscardLabelCensus: method(z.object({}), z.array(DiscardLabelCensusRowSchema).readonly(), {
-      role: { feature: 'analytics.retrain' },
-      auth: 'admin',
-    }),
+    getDiscardReport: method(
+      z.object({ deviceId: z.number().optional() }),
+      z.array(DiscardReportRowSchema).readonly(),
+      { role: { feature: 'analytics.retrain' }, auth: 'admin' },
+    ),
+    /**
+     * The next unlabelled discards that still have a picture, for one camera or all: the ones
+     * nearest under the bar in force first, then the rest newest first. No bytes: the picture is
+     * read through `listDiscardedTrackMedia`.
+     */
+    listDiscardLabelQueue: method(
+      z.object({ deviceId: z.number().optional(), limit: z.number().int().min(1).max(20) }),
+      z.array(DiscardedTrackSchema).readonly(),
+      { role: { feature: 'analytics.retrain' }, auth: 'admin' },
+    ),
     /** What media a discarded track HAS (`keyFrame`, `keyFrameSmall`), without any of it. */
     listDiscardedTrackMedia: method(
       z.object({ trackId: z.string(), deviceId: z.number() }),
@@ -3159,9 +3230,11 @@ export const pipelineAnalyticsCapability = {
     ),
     /**
      * "It was real" / "Correct discard" on ONE discarded track; `label: null`
-     * clears it. A `was-real` record leaves with the track retention, not the
-     * discarded one. Never promotes the record to a track. Answers the updated
-     * record, null when the track is unknown.
+     * clears it. "It was real" also adds the picture to the retraining set, once
+     * per track; any other value takes it out again unless it was worked on by
+     * hand. A labelled record is kept 90 days. Never promotes the record to a
+     * track. Answers the updated record and what happened to the picture, null
+     * when the track is unknown.
      */
     labelDiscardedTrack: method(
       z.object({
@@ -3169,7 +3242,7 @@ export const pipelineAnalyticsCapability = {
         trackId: z.string(),
         label: DiscardLabelSchema.nullable(),
       }),
-      DiscardedTrackSchema.nullable(),
+      LabelledDiscardedTrackSchema.nullable(),
       {
         role: { feature: 'analytics.retrain' },
         kind: 'mutation',
@@ -4820,10 +4893,18 @@ export type IPipelineAnalyticsProvider = InferProvider<typeof pipelineAnalyticsC
 
 export {
   AudioEventSchema,
+  DiscardBarProposalSchema,
+  DiscardedTrackSchema,
+  DiscardInfoSchema,
+  DiscardLabelSchema,
+  DiscardReportRowSchema,
+  DiscardRetrainPictureSchema,
+  DiscardScoreBinSchema,
   EventKindDescriptorSchema,
   EventKindSchema,
   EventKindsForDeviceSchema,
   KeyEventSchema,
+  LabelledDiscardedTrackSchema,
   MediaFileInfoSchema,
   MediaFileKindEnum,
   MediaFileRefSchema,
@@ -4839,10 +4920,6 @@ export {
   /** No longer carried on onFrameTracked (two-plane re-injection) — kept for compat. */
   TrackedDetectionSchema,
   TrackProjectionSchema,
-  DiscardedTrackSchema,
-  DiscardInfoSchema,
-  DiscardLabelSchema,
-  DiscardLabelCensusRowSchema,
   TrackSchema,
   TrackStateSchema,
   TrackZoneFilterSchema,

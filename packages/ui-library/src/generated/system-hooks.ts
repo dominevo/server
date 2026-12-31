@@ -3536,8 +3536,11 @@ export const usePipelineAnalyticsGetDiscardedTrack: typeof trpc.pipelineAnalytic
 /** Generated alias around `trpc.pipelineAnalytics.listTrackNotifications.useQuery`. */
 export const usePipelineAnalyticsListTrackNotifications: typeof trpc.pipelineAnalytics.listTrackNotifications.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listTrackNotifications.useQuery)
 
-/** Generated alias around `trpc.pipelineAnalytics.getDiscardLabelCensus.useQuery`. */
-export const usePipelineAnalyticsGetDiscardLabelCensus: typeof trpc.pipelineAnalytics.getDiscardLabelCensus.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.getDiscardLabelCensus.useQuery)
+/** Generated alias around `trpc.pipelineAnalytics.getDiscardReport.useQuery`. */
+export const usePipelineAnalyticsGetDiscardReport: typeof trpc.pipelineAnalytics.getDiscardReport.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.getDiscardReport.useQuery)
+
+/** Generated alias around `trpc.pipelineAnalytics.listDiscardLabelQueue.useQuery`. */
+export const usePipelineAnalyticsListDiscardLabelQueue: typeof trpc.pipelineAnalytics.listDiscardLabelQueue.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listDiscardLabelQueue.useQuery)
 
 /** Generated alias around `trpc.pipelineAnalytics.listDiscardedTrackMedia.useQuery`. */
 export const usePipelineAnalyticsListDiscardedTrackMedia: typeof trpc.pipelineAnalytics.listDiscardedTrackMedia.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listDiscardedTrackMedia.useQuery)

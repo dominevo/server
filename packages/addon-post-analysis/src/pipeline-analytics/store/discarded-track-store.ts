@@ -9,14 +9,15 @@
  *
  * Retention is two windows on ONE kind: a notified record and a record labelled
  * `was-real` follow the camera's track window, the rest follow
- * `discardedRetentionDays`; non-notified records are also capped per camera.
+ * `discardedRetentionDays`; non-notified records are also capped per camera. A
+ * LABELLED record is kept at least {@link DISCARD_LABELLED_KEEP_MS} whatever its
+ * window, with a cap of its own: the threshold report counts labels.
  * Media is owned by the record (`discarded-track` owner kind) and leaves with
  * it — this store returns the trackIds it removed so the caller deletes theirs.
  */
 import type {
   DiscardedTrack,
   DiscardLabel,
-  DiscardLabelCensusRow,
   RecordKindHandle,
   RecordsAccess,
   TrackZoneFilter,
@@ -29,6 +30,11 @@ import { positionsIntersectZone } from './zone-geometry.js'
 export function discardedRecordId(deviceId: number, trackId: string): string {
   return `${deviceId}:${trackId}`
 }
+
+/** A labelled record is kept this long from the last sighting. */
+export const DISCARD_LABELLED_KEEP_MS = 90 * 86_400_000
+/** Labelled non-notified records kept per camera, oldest out. */
+export const DISCARD_LABELLED_MAX_PER_DEVICE = 200
 
 /** One page of a device's records is read at this size when walking them. */
 const WALK_PAGE = 500
@@ -50,6 +56,8 @@ export interface DiscardedSweepInput {
   readonly trackCutoffMs: number | null
   /** The discarded window cutoff; `null` = the rest are kept. */
   readonly discardedCutoffMs: number | null
+  /** A labelled record older than this AND than its own window goes. */
+  readonly labelledCutoffMs: number
 }
 
 /** Whether a record follows the track window (true) or the discarded one. */
@@ -152,21 +160,34 @@ export class DiscardedTrackStore {
   async sweep(input: DiscardedSweepInput): Promise<readonly string[]> {
     const expired: DiscardedTrack[] = []
     await this.walk(input.deviceId, (track) => {
-      const cutoff = followsTrackWindow(track) ? input.trackCutoffMs : input.discardedCutoffMs
+      const window = followsTrackWindow(track) ? input.trackCutoffMs : input.discardedCutoffMs
+      const cutoff =
+        window === null || track.discard.label === undefined
+          ? window
+          : Math.min(window, input.labelledCutoffMs)
       if (cutoff !== null && track.lastSeen < cutoff) expired.push(track)
     })
     return this.remove(expired)
   }
 
-  /** Hold one camera's non-notified records to `max`, oldest out. */
-  async trim(deviceId: number, max: number = DISCARD_MAX_PER_DEVICE): Promise<readonly string[]> {
-    const capped: DiscardedTrack[] = []
+  /**
+   * Hold one camera's non-notified records to their caps, oldest out: the
+   * unlabelled to `max`, the labelled to `maxLabelled`.
+   */
+  async trim(
+    deviceId: number,
+    max: number = DISCARD_MAX_PER_DEVICE,
+    maxLabelled: number = DISCARD_LABELLED_MAX_PER_DEVICE,
+  ): Promise<readonly string[]> {
+    const unlabelled: DiscardedTrack[] = []
+    const labelled: DiscardedTrack[] = []
     await this.walk(deviceId, (track) => {
-      if (!track.discard.notified && track.discard.label === undefined) capped.push(track)
+      if (track.discard.notified) return
+      ;(track.discard.label === undefined ? unlabelled : labelled).push(track)
     })
-    if (capped.length <= max) return []
-    const oldestFirst = [...capped].sort((a, b) => a.lastSeen - b.lastSeen)
-    return this.remove(oldestFirst.slice(0, capped.length - max))
+    const over = (rows: DiscardedTrack[], cap: number): readonly DiscardedTrack[] =>
+      [...rows].sort((a, b) => a.lastSeen - b.lastSeen).slice(0, Math.max(0, rows.length - cap))
+    return this.remove([...over(unlabelled, max), ...over(labelled, maxLabelled)])
   }
 
   /** Every record of a removed camera. Returns the trackIds that left. */
@@ -186,41 +207,11 @@ export class DiscardedTrackStore {
     return out
   }
 
-  /**
-   * Labels per camera, for the retrain census. Walks EVERY record of every camera that holds one
-   * (O(all discards)), so it is for the census and report, never a per-frame or per-render read.
-   * A collapsed record counts once, whatever its `collapsedCount`: the census counts records the
-   * operator can label, not the repeats folded into them.
-   */
-  async labelCensus(): Promise<readonly DiscardLabelCensusRow[]> {
-    const rows: DiscardLabelCensusRow[] = []
-    for (const deviceId of (await this.countByDevice()).keys()) {
-      let wasReal = 0
-      let correctDiscard = 0
-      let unlabelled = 0
-      let marginSum = 0
-      let measured = 0
-      await this.walk(deviceId, (track) => {
-        const { label, bestScore, appliedMinConfidence } = track.discard
-        if (label === 'correct-discard') correctDiscard += 1
-        else if (label === undefined) unlabelled += 1
-        else {
-          wasReal += 1
-          if (bestScore !== undefined && appliedMinConfidence !== undefined) {
-            marginSum += appliedMinConfidence - bestScore
-            measured += 1
-          }
-        }
-      })
-      rows.push({
-        deviceId,
-        wasReal,
-        correctDiscard,
-        unlabelled,
-        wasRealMeanMargin: measured === 0 ? null : marginSum / measured,
-      })
-    }
-    return rows
+  /** Every record of one camera, for the report and the labelling queue. */
+  async recordsOf(deviceId: number): Promise<readonly DiscardedTrack[]> {
+    const all: DiscardedTrack[] = []
+    await this.walk(deviceId, (track) => all.push(track))
+    return all
   }
 
   private async remove(tracks: readonly DiscardedTrack[]): Promise<readonly string[]> {

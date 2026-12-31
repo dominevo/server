@@ -23,10 +23,15 @@ import type {
   DetailStepAnnounce,
   DetectionSource,
   DeviceProxy,
+  DiscardedTrack,
+  DiscardLabel,
+  DiscardReportRow,
   DurableState,
   EventDensityForDevice,
   EventKindDescriptor,
   EventKindsForDevice,
+  EventSearchInput,
+  EventSearchResult,
   FrameHandle,
   FrameResult,
   InferenceOccasion,
@@ -34,6 +39,8 @@ import type {
   IScopedLogger,
   KeyEvent,
   KeyEventsForDevice,
+  LabelledDiscardedTrack,
+  ListDiscardedTracksInput,
   ListTrackRelationsInput,
   ListTrackRelationsResult,
   LtsBucket,
@@ -52,16 +59,14 @@ import type {
   ObjectDetection,
   ObjectEvent,
   ObjectEventDraft,
+  OccupancyAuditInput,
+  OccupancyAuditResult,
   PeerBytesTicket,
   PipelineAnalyticsFaceGalleryChangedPayload,
   PipelineAnalyticsPlateGalleryChangedPayload,
   PipelineAnalyticsTrackLifecyclePayload,
   PipelineAudioInferenceResultPayload,
   ProviderRegistration,
-  DiscardedTrack,
-  DiscardLabel,
-  DiscardLabelCensusRow,
-  ListDiscardedTracksInput,
   RecentDiscardedTracksPage,
   RecentDiscardedTracksQuery,
   RecentTracksPage,
@@ -75,6 +80,7 @@ import type {
   RetrainCorpusFilter,
   RetrainCorpusKpi,
   RetrainCorpusPage,
+  RetrainCountVerdict,
   RetrainDismissed,
   RetrainExportFilter,
   RetrainExportLayout,
@@ -87,7 +93,6 @@ import type {
   RetrainTrainingCorpusResolveResult,
   RetrainTrainingCorpusSelection,
   RetrainTransitionResult,
-  RetrainCountVerdict,
   RetrainVerdictSubject,
   RetrainCollection as RetrainWireCollection,
   RetrainCollectionCreateResult as RetrainWireCollectionCreateResult,
@@ -103,27 +108,23 @@ import type {
   SetTrackPurityResult,
   SetTrackRelationInput,
   SettingsStoreClient,
+  TimelineAuditInput,
+  TimelineAuditResult,
   Track,
   TrackedDetection,
-  TrackMediaAudit,
-  OccupancyAuditInput,
-  OccupancyAuditResult,
-  TimelineAuditInput,
-  EventSearchInput,
-  EventSearchResult,
-  TrackReportInput,
-  TrackReportResult,
-  TimelineAuditResult,
-  TrackReviewTriageInput,
-  TrackReviewTriageResult,
   TrackFunnelInput,
   TrackFunnelResult,
+  TrackMediaAudit,
+  TrackNotificationsResult,
   TrackProjection,
   TrackRelation,
+  TrackReportInput,
+  TrackReportResult,
+  TrackReviewTriageInput,
+  TrackReviewTriageResult,
   TrackSource,
   TrackZoneFilter,
   Unsubscribe,
-  TrackNotificationsResult,
 } from '@dominevo/types'
 import {
   addonWidgetsSourceCapability,
@@ -132,7 +133,6 @@ import {
   armRemovalReconcile,
   audioMetricsCapability,
   BaseAddon,
-  searchableDevices,
   type CapCaller,
   type ClipSearchStrictness,
   DeviceType,
@@ -151,17 +151,18 @@ import {
   MAX_TRACK_PURITIES,
   MAX_TRACK_RELATIONS,
   memoizePinnedFfmpeg,
+  type NcSensorRaised,
   nodePin,
   nodeRemovalHookCapability,
   notificationOwnHistoryCapability,
-  notificationSendCapability,
   notificationRulesCapability,
+  notificationSendCapability,
   pipelineAnalyticsCapability,
   plateGalleryCapability,
-  type NcSensorRaised,
   readMotionTriggeredBy,
   type StorageOccupancyReport,
   sceneMonitorCapability,
+  searchableDevices,
   sleep,
   startMoverUnderClearance,
   storageOccupancyCapability,
@@ -181,9 +182,6 @@ import { LOCK_SETTLE_BOUND_MS, settleLockOperation } from './services/lock-opera
  *  interface — never an inline object type on a signature. */
 type StorageOccupancyInput = Parameters<IStorageOccupancyProvider['getOccupancy']>[0]
 
-import { lockRaisedForAlarm } from '../notification-center/lock-door-edge.js'
-import { sensorEdgeReadingOf } from '../notification-center/rule-engine.js'
-import type { NcSensorEdgeFacts } from '../notification-center/sensor-edge-facts.js'
 import { NcActionPlane } from '../notification-center/action-plane.js'
 import { buildActionUrl } from '../notification-center/action-token.js'
 import { NcAlarmPanelDevice } from '../notification-center/alarm/alarm-panel-device.js'
@@ -192,14 +190,18 @@ import {
   ARTIFACTS_MEDIA_LOCATION,
   artifactShelfRefusal,
 } from '../notification-center/artifact-locality.js'
-import { collectMediaReadersOfTargetIds } from '../notification-center/media-readers.js'
-import { NcHubArtifactPlane, releaseNcMedia } from '../notification-center/hub-artifact-plane.js'
-import { removeLegacyNcMedia } from '../notification-center/legacy-media-cleanup.js'
+import {
+  ANSWERS_READ_RATE_MAX,
+  NcAnswerRateLimiter,
+} from '../notification-center/content-answers.js'
+import { CONTENT_PREFIX, createContentHandler } from '../notification-center/content-plane.js'
 import { NcDeliveryIndex } from '../notification-center/delivery-index.js'
 import {
   NcDeliveryIndexStore,
   onceUnlessFailed,
 } from '../notification-center/delivery-index-store.js'
+import { NcHubArtifactPlane, releaseNcMedia } from '../notification-center/hub-artifact-plane.js'
+import { removeLegacyNcMedia } from '../notification-center/legacy-media-cleanup.js'
 import {
   type ArtifactEndpoint,
   notificationLinkEndpoints,
@@ -212,22 +214,21 @@ import {
   LIVE_EXCHANGE_PREFIX,
   type NcLiveExchangePorts,
 } from '../notification-center/live-exchange-plane.js'
-import { mayAnswerReview, type NcReviewAccessReads } from '../notification-center/review-access.js'
-import { createReviewHandler, REVIEW_PREFIX } from '../notification-center/review-plane.js'
-import {
-  ANSWERS_READ_RATE_MAX,
-  NcAnswerRateLimiter,
-} from '../notification-center/content-answers.js'
-import { createContentHandler, CONTENT_PREFIX } from '../notification-center/content-plane.js'
+import { lockRaisedForAlarm } from '../notification-center/lock-door-edge.js'
+import { collectMediaReadersOfTargetIds } from '../notification-center/media-readers.js'
 import {
   PRUNE_SETTING_KEYS,
   type PruneWindows,
   resolvePruneWindows,
 } from '../notification-center/prune-windows.js'
+import { mayAnswerReview, type NcReviewAccessReads } from '../notification-center/review-access.js'
+import { createReviewHandler, REVIEW_PREFIX } from '../notification-center/review-plane.js'
 import {
   createRuleActionHandler,
   RULE_ACTION_PREFIX,
 } from '../notification-center/rule-action-plane.js'
+import { sensorEdgeReadingOf } from '../notification-center/rule-engine.js'
+import type { NcSensorEdgeFacts } from '../notification-center/sensor-edge-facts.js'
 import { ncAudioSampleFromFrame } from './audio-classify-outcome.js'
 import { resolveCondition } from './scene/condition-resolver.js'
 import { downscaleSceneCrop, SceneConfirmGate } from './scene/scene-confirm-gate.js'
@@ -528,9 +529,9 @@ import { TrackerSweep, TTL_SWEEP_INTERVAL_MS } from './pipeline/tracker-sweep.js
 import type { EventLedgerWiringDeps } from './store/event-ledger-wiring.js'
 import {
   wireBirthDecisionLedger,
-  wireParkedRegistryEventLedger,
   wireDebugNoteArchiveLedger,
   wireOpsLogLedger,
+  wireParkedRegistryEventLedger,
   wirePlateLedger,
   wireRetrainFrameLedger,
   wireTrackingTapeLedger,
@@ -544,6 +545,13 @@ const RESIDENT_HEARTBEAT_INTERVAL_MS = 5 * 60_000
 /** A resident idle this long that nothing carries is an orphan. */
 const RESIDENT_ORPHAN_IDLE_MS = 2 * 60_000
 
+import { searchEvents } from './analysis/event-search/run.js'
+import { type OccupancyAuditPorts, occupancyAudit } from './analysis/occupancy-audit/audit.js'
+import { readRegistryEvents } from './analysis/occupancy-audit/registry-events.js'
+import { timelineAudit } from './analysis/timeline-audit/run.js'
+import { type TrackFunnelPorts, trackFunnel } from './analysis/track-funnel/funnel.js'
+import { trackReport } from './analysis/track-report/run.js'
+import { trackReviewTriage } from './analysis/track-review-triage/run.js'
 import {
   confirmedPredecessorRejections,
   type LinkDecisionFacts,
@@ -601,13 +609,6 @@ import {
   evaluateTrackLifecycleUpdate,
   resolveLifecycleUpdateLabel,
 } from './track-lifecycle.js'
-import { type OccupancyAuditPorts, occupancyAudit } from './analysis/occupancy-audit/audit.js'
-import { timelineAudit } from './analysis/timeline-audit/run.js'
-import { searchEvents } from './analysis/event-search/run.js'
-import { trackReport } from './analysis/track-report/run.js'
-import { trackReviewTriage } from './analysis/track-review-triage/run.js'
-import { readRegistryEvents } from './analysis/occupancy-audit/registry-events.js'
-import { trackFunnel, type TrackFunnelPorts } from './analysis/track-funnel/funnel.js'
 import { TrackMediaAuditor } from './track-media-audit.js'
 import { exportGroundTruth } from './tracking-bench/ground-truth.js'
 import { hubFacePseudonymizer } from './tracking-bench/recorder/frame-record.js'
@@ -723,11 +724,17 @@ const DEBUG_CROP_FETCH_MAX_WIDTH = 1280
  *  weight in a lane real media is waiting in. */
 const DEBUG_CROP_FETCH_STALE_MS = 2_000
 
+import {
+  CAMERA_PICTURES_DEFAULTS,
+  type CameraPicturesSettings,
+  cameraPicturesFromStore,
+} from '../notification-center/camera-pictures-settings.js'
 import { createNcNodeRemovalHook } from '../notification-center/node-removal.js'
 import { decodeJpegToRgb } from '../shared/frame/encode-crop.js'
 import { cropWideCentralSquareFromRgb } from '../shared/frame/keyframe-wide-thumbnail.js'
 import { makeSquareThumb } from '../shared/frame/square-thumb.js'
 import { deriveThumbnailSmall } from '../shared/frame/subject-crop-variants.js'
+import { ALARM_ZONE_WARM_TIMEOUT_MS, alarmZoneStateOf, warmAllWithin } from './alarm-zone-state.js'
 import type { GetEventMediaInput, ListEventMediaInput } from './analytics-query-facade.js'
 import { AnalyticsQueryFacade } from './analytics-query-facade.js'
 import { emptyAudioConfirmState, observeAudioConfirm } from './audio-confirm-window.js'
@@ -744,6 +751,7 @@ import {
 import { classifyAudioFrame } from './audio-event-router.js'
 import { emptyLevelState, observeLevel } from './audio-level-detector.js'
 import { AudioMetricsProvider } from './audio-metrics-provider.js'
+import { buildCameraPicturesClusterSchema } from './camera-pictures-schema.js'
 import {
   type ConfirmationGateSettings,
   resolveConfirmationGateSettings,
@@ -754,19 +762,12 @@ import {
   resolveDetectionSensitivitySettings,
 } from './detection-sensitivity-settings.js'
 import {
-  CAMERA_PICTURES_DEFAULTS,
-  type CameraPicturesSettings,
-  cameraPicturesFromStore,
-} from '../notification-center/camera-pictures-settings.js'
-import { buildCameraPicturesClusterSchema } from './camera-pictures-schema.js'
-import {
   DEVICE_ALERT_DEFAULTS,
   type DeviceAlertSettings,
   DeviceAlertSettingsSchema,
 } from './device-alert-settings.js'
 import { createAnalyticsRemovalHook } from './device-removal-hook.js'
 import { DeviceSettingsCacheHub } from './device-settings-cache.js'
-import { ALARM_ZONE_WARM_TIMEOUT_MS, alarmZoneStateOf, warmAllWithin } from './alarm-zone-state.js'
 import { DeviceZoneResolver } from './device-zone-resolver.js'
 import { DEFAULT_EMBEDDING_CONFIG } from './embedding/embedding-config.js'
 import type { EmbeddingEncoderClient } from './embedding/embedding-dispatcher.js'
@@ -811,6 +812,7 @@ import {
 } from './location-aware-media-storage.js'
 import { MediaWriteGate } from './media-write-gate.js'
 import { injectSecondarySubjects } from './pipeline/secondary-subjects.js'
+import { hasRoomForCountFrame } from './retrain/count-frame-budget.js'
 import {
   type RetrainAnnotation as RetrainAnnotationRow,
   RetrainAnnotationStore,
@@ -841,7 +843,6 @@ import {
   retrainExportQuery,
 } from './retrain/retrain-export-handler.js'
 import { createRetrainFrameHandler, RETRAIN_FRAME_PREFIX } from './retrain/retrain-frame-handler.js'
-import { hasRoomForCountFrame } from './retrain/count-frame-budget.js'
 import {
   RETRAIN_MEDIA_LOCATION,
   type RetrainFrame as RetrainFrameRow,
@@ -883,9 +884,9 @@ import {
   type INotificationSourceProvider,
   notificationSourceCapability,
 } from '@dominevo/types/notification-source'
-import { createNcRuleSource } from '../notification-center/rule-source/rule-source.js'
 import { buildNotificationsApps, PLUGIN_HOST_API } from '../app-source.js'
 import { applianceCycleFactsFromRuns } from '../notification-center/appliance-cycle-runs.js'
+import { createNcRuleSource } from '../notification-center/rule-source/rule-source.js'
 import { packageRootOf } from '../package-root.js'
 import { BUILTIN_CLIP_MODELS } from '../shared/clip/clip-model-registry.js'
 import { encodeClipQuery, pinClipRebuild, resolveClipSearchPlan } from './clip-space-plan.js'
@@ -1048,7 +1049,6 @@ import type {
   TrackFusionMediaPort,
   TrackLeafStore,
 } from './pipeline/track-fusion-leaf.js'
-import { listTrackNotifications } from './track-notifications.js'
 import { TrackFusionService } from './pipeline/track-fusion-service.js'
 import {
   clearTrackRelation,
@@ -1159,10 +1159,12 @@ import {
   type SensorLevelSeed,
   SensorTransitionGate,
 } from './services/sensor-transition-gate.js'
+import { listTrackNotifications } from './track-notifications.js'
 
 /** How far back a restart looks for a level cap's last persisted boolean. */
 const LEVEL_SEED_WINDOW_MS = 48 * 3_600_000
 
+import { RegistryEventRecorder } from './pipeline/stationary/registry-event-recorder.js'
 import { SyntheticTrackMaterializer } from './services/synthetic-track.js'
 import {
   buildAnalyticsClusterSchema,
@@ -1186,8 +1188,6 @@ import {
 import { AnalyticsHistoryProducer } from './store/analytics-history-producer.js'
 import { AUDIO_TRACK_CLASS } from './store/audio-track-class.js'
 import { BirthDecisionLedgerStore } from './store/birth-decision-ledger-store.js'
-import { ParkedRegistryEventStore } from './store/parked-registry-event-store.js'
-import { RegistryEventRecorder } from './pipeline/stationary/registry-event-recorder.js'
 import { DebugNoteArchiveStore } from './store/debug-note-archive-store.js'
 import {
   convertJsonEmbeddings,
@@ -1196,6 +1196,7 @@ import {
 import { type EventDensityBucket, EventStore } from './store/event-store.js'
 import { type FaceRecord, FaceStore } from './store/face-store.js'
 import { IdentityStore } from './store/identity-store.js'
+import { ParkedRegistryEventStore } from './store/parked-registry-event-store.js'
 
 type AnalyticsLtsSeries = z.infer<typeof AnalyticsLtsSeriesSchema>
 
@@ -1204,8 +1205,6 @@ import { BirthGate } from './birth/birth-gate.js'
 import { BirthLedger } from './birth/birth-ledger.js'
 import { BirthVerdict } from './birth/birth-verdict.js'
 import { DiscardedTrackRecorder } from './birth/discarded-track-recorder.js'
-import { DiscardedTrackFacade } from './discarded-track-facade.js'
-import { DiscardedTrackStore } from './store/discarded-track-store.js'
 import { buildRuleAiActions } from './boot/ai-actions-wiring.js'
 import type {
   AnalyticsApi,
@@ -1228,6 +1227,7 @@ import { BuildNotificationPorts } from './boot/build-timelapse-ports.js'
 import { DeclareCollections } from './boot/declare-collections.js'
 import { listLlmProfileFacts } from './boot/llm-profile-instances.js'
 import { ResolveMediaStorage } from './boot/resolve-media-storage.js'
+import { DiscardedTrackFacade } from './discarded-track-facade.js'
 import { DetailRoute } from './frame/detail-route.js'
 import { EnrichmentFanout } from './frame/enrichment-fanout.js'
 import { FrameAdmission } from './frame/frame-admission.js'
@@ -1235,9 +1235,11 @@ import { ENRICHMENT_CAPTURE_STALE_MS } from './media/capture-timing.js'
 import { FrameMediaCapture } from './media/frame-media-capture.js'
 import { SemanticBestShot } from './media/semantic-best-shot.js'
 import { SnapshotTargetPlanner } from './media/snapshot-targets.js'
+import { DiscardPicture } from './retrain/discard-picture.js'
+import { DiscardedTrackStore } from './store/discarded-track-store.js'
 import {
-  GALLERY_MEDIA_LOCATION,
   DISCARDED_TRACK_OWNER_KIND,
+  GALLERY_MEDIA_LOCATION,
   GALLERY_TENANT_SUBPATH,
   isMediaOwnerKind,
   MEDIA_COLLECTION,
@@ -9146,8 +9148,39 @@ export default class PipelineAnalyticsAddon
       eventMediaPathPrefix: () => this.eventMediaPathPrefix(),
       zoneCatalogue: () => this.zoneCatalogue,
       now: () => Date.now(),
+      picture: () => this.discardPicture(),
+      gateSettings: (deviceId) => this.readGateSettingsStrict(deviceId),
+      logger: this.ctx.logger,
     })
     return this.discardedFacadeInstance
+  }
+
+  private discardPicture(): DiscardPicture | null {
+    const { retrain, retrainFrames: frames, retrainAnnotations: annotations, mediaStore } = this
+    if (retrain === null || frames === null || annotations === null || mediaStore === null) {
+      return null
+    }
+    return new DiscardPicture({
+      frames,
+      annotations,
+      ...(this.retrainCollectionStore !== null ? { memberships: this.retrainCollectionStore } : {}),
+      retrain,
+      media: mediaStore,
+      logger: this.ctx.logger,
+      now: () => Date.now(),
+    })
+  }
+
+  /**
+   * The camera's gate settings read from the stores, not the runtime's mirrors: those answer the
+   * last value, or the defaults, when a read fails, and the report must say it could not measure.
+   */
+  private async readGateSettingsStrict(deviceId: number): Promise<ConfirmationGateSettings> {
+    const settings = this.ctxIfReady?.settings
+    if (settings === undefined) throw new Error('the settings store is not available')
+    const globalRaw = await this.resolveGlobalStore()
+    const deviceRaw = await settings.readDeviceStore(deviceId)
+    return resolveConfirmationGateSettings({ ...globalRaw, ...deviceRaw })
   }
 
   private get birthVerdict(): BirthVerdict {
@@ -11771,12 +11804,21 @@ export default class PipelineAnalyticsAddon
     deviceId: number
     trackId: string
     label: DiscardLabel | null
-  }): Promise<DiscardedTrack | null> {
+  }): Promise<LabelledDiscardedTrack | null> {
     return this.discardedFacade.labelDiscardedTrack(input)
   }
 
-  async getDiscardLabelCensus(): Promise<readonly DiscardLabelCensusRow[]> {
-    return this.discardedFacade.getDiscardLabelCensus()
+  async getDiscardReport(input: {
+    deviceId?: number | undefined
+  }): Promise<readonly DiscardReportRow[]> {
+    return this.discardedFacade.getDiscardReport(input)
+  }
+
+  async listDiscardLabelQueue(input: {
+    deviceId?: number | undefined
+    limit: number
+  }): Promise<readonly DiscardedTrack[]> {
+    return this.discardedFacade.listDiscardLabelQueue(input)
   }
 
   /**
