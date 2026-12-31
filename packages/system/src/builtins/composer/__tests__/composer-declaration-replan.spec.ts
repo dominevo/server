@@ -108,6 +108,8 @@ let declaring: 'answer' | 'hang'
 let answer: () => void
 /** Re-checks armed and not cancelled. */
 let armed: Set<() => void>
+/** Every capability lookup throws: a plan that fails. */
+let lookupFails: boolean
 let declareCalls: number
 
 function makeComposer(): Composer {
@@ -116,7 +118,10 @@ function makeComposer(): Composer {
   return new Composer({
     logger: log.logger,
     tracker: new SourceTracker(ports),
-    lookupCap: LOOKUP_CAP,
+    lookupCap: (name) => {
+      if (lookupFails) throw new Error('no lookup')
+      return LOOKUP_CAP(name)
+    },
     readPersisted: async () => {
       clock += 40
       return []
@@ -178,6 +183,7 @@ beforeEach(() => {
   declaring = 'answer'
   declareCalls = 0
   armed = new Set()
+  lookupFails = false
   answer = () => undefined
 })
 
@@ -295,6 +301,62 @@ describe('planning#1763: a waiting block is planned again while the own rows are
     }
 
     expect(fired).toBe(12)
+  })
+})
+
+describe('planning#1763: the re-plan after shutdown', () => {
+  it('cancels the re-check and brings nothing up', async () => {
+    declaring = 'hang'
+    const composer = await seeded()
+    hub.scriptedLists.set('provider-a', [{ kind: 'unreadable', error: 'cold' }])
+    const applied = composer.apply(
+      input([block('own', NEW_DEVICE), block('bell', doorbellFrom(SWITCH))]),
+    )
+    await flush()
+    expect(armed.size).toBe(1)
+
+    composer.shutdown()
+    expect(armed.size).toBe(0)
+    void composer.onBindingsChanged({
+      deviceId: CAM_ID,
+      capName: 'binary',
+      reason: 'native-registered',
+      addonId: 'provider-a',
+    })
+    await flush()
+    // The loop ran on after the shutdown: it must not have armed a re-check again.
+    expect(armed.size).toBe(0)
+    answer()
+    await applied
+    await flush()
+
+    expect(hub.calls.filter((c) => c.startsWith('claim:'))).toEqual([])
+    await press(composer, clock + 1)
+    expect(rings()).toEqual([])
+  })
+})
+
+describe('planning#1763: a failing re-plan', () => {
+  it('warns with the device and the block', async () => {
+    declaring = 'hang'
+    const composer = await seeded()
+    hub.failBindings(CAM_ID)
+    void composer.apply(input([block('own', NEW_DEVICE), block('bell', doorbellFrom(SWITCH))]))
+    await flush()
+    hub.healBindings(CAM_ID)
+    lookupFails = true
+    void composer.onBindingsChanged({
+      deviceId: CAM_ID,
+      capName: 'binary',
+      reason: 'native-registered',
+      addonId: 'provider-a',
+    })
+    await flush()
+
+    const warned = log.lines.filter((l) => l.message.includes('planning a waiting block again'))
+    expect(warned.map((l) => [l.level, l.extras?.tags, l.extras?.meta?.['blockId']])).toEqual([
+      ['warn', { deviceId: CAM_ID }, 'bell'],
+    ])
   })
 })
 

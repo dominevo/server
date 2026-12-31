@@ -813,7 +813,9 @@ runner (a group of one) for every declarative composition. Existing devices are 
   expression did not change (`composer/field-inheritance.ts`): a press still on
   at its first pass rings once, a restored stamp never does, and a source that
   was down is only a baseline (D716). One that went on and off between the stop
-  and that first pass is lost.
+  and that first pass is lost. Nothing is taken over when the block writes
+  somewhere else: another target, or a composed device rebuilt for a shape
+  change. What the old runtime wrote wins over a seed read while it still ran.
 - **No polling, no timers waiting for a source.** Sources are read once to
   hydrate; events do the rest, and the reconcile for a dropped event is the
   source's own (re)registration. A time window arms one deadline, and every

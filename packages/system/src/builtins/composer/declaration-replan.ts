@@ -49,6 +49,7 @@ export class DeclarationReplan {
   /** Device ids with a bindings event not yet looked at; null when no apply listens. */
   private signals: ReadonlySet<number> | null = null
   private wake: () => void = () => undefined
+  private closed = false
 
   constructor(
     private readonly logger: IScopedLogger,
@@ -57,12 +58,20 @@ export class DeclarationReplan {
 
   /** Events are remembered from here on, so one that arrives before {@link during} is not lost. */
   open(): void {
+    if (this.closed) return
     this.signals = new Set()
   }
 
   note(deviceId: number): void {
     if (this.signals === null) return
     this.signals = new Set([...this.signals, deviceId])
+    this.wake()
+  }
+
+  /** The composer shut down: no pass runs or ends in a bring-up, no re-check stays armed. */
+  close(): void {
+    this.closed = true
+    this.signals = null
     this.wake()
   }
 
@@ -76,7 +85,7 @@ export class DeclarationReplan {
     void declaring.then(end, end)
     let rechecks = 0
     try {
-      while (!declared) {
+      while (!declared && !this.closed) {
         const signals = this.signals ?? new Set<number>()
         if (signals.size > 0) {
           this.signals = new Set()
@@ -109,26 +118,38 @@ export class DeclarationReplan {
     })
   }
 
-  /** A failure is said and left to the next apply: the declaration must still be awaited. */
+  /** A failure is said per block and left to the next apply: the declaration must still be awaited. */
   private async pass(
     ports: ReplanPorts,
     matches: (deviceId: number | null) => boolean,
   ): Promise<void> {
-    try {
-      const ready: PlannedBlock[] = []
-      for (const { block, deviceId } of ports.waiting()) {
-        if (!matches(deviceId)) continue
-        const planned = await ports.plan(block)
+    const ready: Array<{ readonly waiting: WaitingBlock; readonly planned: PlannedBlock }> = []
+    for (const waiting of ports.waiting()) {
+      if (!matches(waiting.deviceId)) continue
+      try {
+        const planned = await ports.plan(waiting.block)
         if (planned.target.kind === 'existing' && planned.target.waiting === null) {
-          ready.push(planned)
+          ready.push({ waiting, planned })
         }
+      } catch (err: unknown) {
+        this.failed(waiting, err)
       }
-      if (ready.length > 0) await ports.bringUp(ready)
-    } catch (err: unknown) {
-      this.logger.warn(
-        'composer: planning a waiting block again failed — the next apply retries it',
-        { meta: { error: errMsg(err) } },
-      )
     }
+    if (ready.length === 0 || this.closed) return
+    try {
+      await ports.bringUp(ready.map((r) => r.planned))
+    } catch (err: unknown) {
+      for (const { waiting } of ready) this.failed(waiting, err)
+    }
+  }
+
+  private failed({ block, deviceId }: WaitingBlock, err: unknown): void {
+    this.logger.warn(
+      'composer: planning a waiting block again failed — the next apply retries it',
+      {
+        ...(deviceId === null ? {} : { tags: { deviceId } }),
+        meta: { blockId: block.id, error: errMsg(err) },
+      },
+    )
   }
 }

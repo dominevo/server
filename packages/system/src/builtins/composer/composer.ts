@@ -113,8 +113,8 @@ import {
   sameTarget,
   withExistingTargetWait,
 } from './composer-plan.js'
-import { newCompositionRuntime, writerFor } from './composer-runtime-factory.js'
 import { claimIndexSeed, composedRowSeed } from './composer-seeds.js'
+import { type SwapDeps, swapRuntime } from './composer-swap.js'
 import { type LiveComposition, verdictOf } from './composer-verdict.js'
 import { type PersistedComposedRow, WithdrawalGate } from './composition-declarations.js'
 import type {
@@ -145,7 +145,6 @@ import {
   type ReadPulseHistory,
   resolvePulseSeeds,
 } from './pulse-seed-resolve.js'
-import { rebuildReasons, sameWriteTarget } from './rebuild-reason.js'
 import type {
   SourceBindingsChangeReason,
   SourceTracker,
@@ -330,6 +329,8 @@ export class Composer {
   private unsynced: ReadonlySet<CompositionRuntime> = new Set()
 
   private readonly boot: ComposerBootTiming
+  /** Set by {@link shutdown}: no runtime is built or started after it. */
+  private closed = false
   /** Waiting blocks planned again while the own rows are declared. */
   private readonly replan: DeclarationReplan
 
@@ -474,6 +475,8 @@ export class Composer {
   }
 
   shutdown(): void {
+    this.closed = true
+    this.replan.close()
     for (const entry of this.live.values()) entry.runtime?.stop()
     this.actuators?.shutdown()
     this.history?.stop()
@@ -702,7 +705,7 @@ export class Composer {
       },
     )
     this.historySpecs = historySpecsOf(input.blocks)
-    this.history?.start()
+    if (!this.closed) this.history?.start()
     await this.reconcileClaims()
     return {
       blocks: planned.map((p) => this.verdict(p.block.id)),
@@ -817,6 +820,16 @@ export class Composer {
       if (runtime === null) return
       runtime.stop()
       stopped.push(runtime)
+    }
+    const swapDeps: SwapDeps = {
+      factory: this.deps,
+      onClaimEvent: (deviceId, cap, owner, event) => {
+        void this.onClaimEvent(deviceId, cap, owner, event)
+      },
+      grafts: this.grafts,
+      logger: this.deps.logger,
+      tagsOf: (blockId) => this.tagsOf(blockId),
+      halt,
     }
     for (const p of planned) {
       const previous = this.live.get(p.block.id)
@@ -973,41 +986,14 @@ export class Composer {
         // Rule 4: a customization that stops planning keeps its claims, so the hub
         // keeps its last values — read them before the runtime goes.
         const heldFields = this.heldFieldsFor(p, previous)
-        // A placeholder plans no field, so it never runs a runtime.
-        const writer = writerFor(this.deps, p, device, (deviceId, cap, owner, event) => {
-          void this.onClaimEvent(deviceId, cap, owner, event)
+        const runtime = swapRuntime(swapDeps, {
+          planned: p,
+          previous,
+          device,
+          restarted: restart.has(p.block.id),
+          targetSeed,
+          pulseSeeds,
         })
-        // Stopped first: its memory is final when the new runtime takes it.
-        halt(previous?.runtime ?? null)
-        const inherited =
-          previous?.runtime != null && sameWriteTarget(previous, p, device)
-            ? previous.runtime.memory()
-            : undefined
-        const runtime =
-          writer === null || p.fields.length === 0
-            ? null
-            : newCompositionRuntime(this.deps, p, writer, targetSeed, pulseSeeds, inherited)
-        if (writer !== null && p.target.kind === 'existing' && p.target.deviceId !== null)
-          this.grafts.plan({
-            deviceId: p.target.deviceId,
-            ref: p.target.ref,
-            features: p.target.features,
-            nativeCaps: p.target.nativeCaps,
-            enabled: p.block.enabled,
-            settled: p.problems.length === 0,
-          })
-        if (previous !== undefined && (previous.runtime !== null || runtime !== null)) {
-          this.deps.logger.info('composition rebuilt', {
-            tags:
-              p.target.kind === 'existing' && p.target.deviceId !== null
-                ? { deviceId: p.target.deviceId }
-                : this.tagsOf(p.block.id),
-            meta: {
-              blockId: p.block.id,
-              reasons: rebuildReasons(previous, p, restart.has(p.block.id)),
-            },
-          })
-        }
         if (runtime !== null) fresh.add(runtime)
         next.set(p.block.id, {
           planned: p,
@@ -1019,6 +1005,8 @@ export class Composer {
         })
       })
     }
+    // Reads ran since this began: a composer shut down meanwhile starts nothing.
+    if (this.closed) return { reset, stopped }
     for (const swap of swaps) swap()
     // A block missing once is carried by the gate: keep its runtime too.
     const held = new Set(declarations.map((d) => d.stableId))
@@ -1171,6 +1159,7 @@ export class Composer {
   private async syncSources(rebuilt: RuntimeRebuild): Promise<void> {
     const requests = trackedSourceRequests(this.live.values())
     const changed = await this.syncTracker(requests, rebuilt.reset)
+    if (this.closed) return
     for (const entry of this.live.values()) {
       const runtime = entry.runtime
       if (runtime === null) continue

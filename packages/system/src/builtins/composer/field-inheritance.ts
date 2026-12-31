@@ -22,11 +22,16 @@ import {
 import { wasDown } from './composition-evaluation.js'
 import { currentOutput, type FieldRecord } from './field-record.js'
 
+function isEdge(plan: CompositionFieldPlan): boolean {
+  return (
+    plan.source.kind === 'expression' && expressionContainsBuiltinCall(plan.source.expr, 'rose')
+  )
+}
+
 function carriesMemory(plan: CompositionFieldPlan): boolean {
   return (
-    plan.source.kind === 'expression' &&
-    (expressionContainsBuiltinCall(plan.source.expr, 'rose') ||
-      expressionContainsBuiltinCall(plan.source.expr, 'count'))
+    isEdge(plan) ||
+    (plan.source.kind === 'expression' && expressionContainsBuiltinCall(plan.source.expr, 'count'))
   )
 }
 
@@ -36,10 +41,23 @@ function sameDerivation(a: CompositionFieldPlan, b: CompositionFieldPlan): boole
   )
 }
 
+/** The newest answer the old runtime evaluated, written or not (an unseeded cap, the boot hold). */
+function answered(record: FieldRecord): unknown {
+  const value = record.outcome?.value
+  return typeof value === 'number' ? value : currentOutput(record)
+}
+
 function inherit(fresh: FieldRecord, previous: FieldRecord): FieldRecord {
   const memory = cloneStatefulExpressionMemory(previous.expressionMemory)
   const down = wasDown(previous.outcome)
-  if (down) disarmRoseMemory(memory)
+  if (down) {
+    // The level seen before the outage says nothing about the one after it: a
+    // switch turned on meanwhile and left on is a baseline, not a press.
+    for (const [path, call] of memory.calls) {
+      if (call.kind === 'rose') memory.calls.set(path, { kind: 'rose' })
+    }
+    disarmRoseMemory(memory)
+  }
   // Never answered: there is nothing to take but the down state.
   if (memory.calls.size === 0) return down ? { ...fresh, expressionMemory: memory } : fresh
   // A stamp the previous runtime could not read is not one to hand on.
@@ -47,8 +65,38 @@ function inherit(fresh: FieldRecord, previous: FieldRecord): FieldRecord {
   return {
     ...fresh,
     expressionMemory: memory,
-    initial: currentOutput(previous),
+    initial: answered(previous),
     eventHighWater: previous.eventHighWater,
+    pulseHold: false,
+  }
+}
+
+function sameField(a: CompositionFieldPlan, b: CompositionFieldPlan): boolean {
+  return a.cap === b.cap && a.path === b.path && a.item?.key === b.item?.key && a.kind === b.kind
+}
+
+function latest(a: unknown, b: number | null): number | null {
+  if (typeof a !== 'number' || !Number.isFinite(a)) return b
+  return b === null ? a : Math.max(a, b)
+}
+
+/**
+ * The new runtime's seeds were read while the old one could still write. What
+ * the old one wrote is the newer answer of the field: a slower seed must not
+ * make the new runtime publish an older one again (a `dwell` holds its previous
+ * output, a lock included).
+ */
+function overlayWritten(fresh: FieldRecord, previous: FieldRecord): FieldRecord {
+  if (!previous.hasWritten) return fresh
+  // An edge whose reads changed may have a newer stamp from its new source.
+  const value =
+    isEdge(fresh.plan) && typeof fresh.initial === 'number'
+      ? latest(previous.written, fresh.initial)
+      : previous.written
+  return {
+    ...fresh,
+    initial: value,
+    eventHighWater: latest(value, fresh.eventHighWater),
     pulseHold: false,
   }
 }
@@ -60,12 +108,14 @@ export function inheritFieldMemory(
   return new Map(
     [...fresh].map(([key, record]) => {
       const before = previous.get(key)
+      if (before === undefined || !sameField(before.plan, record.plan)) {
+        return [key, record] as const
+      }
+      const written = overlayWritten(record, before)
       const taken =
-        before !== undefined &&
-        carriesMemory(record.plan) &&
-        sameDerivation(before.plan, record.plan)
-          ? inherit(record, before)
-          : record
+        carriesMemory(record.plan) && sameDerivation(before.plan, record.plan)
+          ? inherit(written, before)
+          : written
       return [key, taken] as const
     }),
   )

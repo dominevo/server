@@ -90,6 +90,7 @@ let clock: number
 let onStop: (() => void) | null
 /** Reads of this device's slice wait for it. */
 let held: { readonly deviceId: number; readonly until: Promise<void> } | null
+let timers: FakeTimer[]
 
 function makeComposer(): Composer {
   log = recordingLogger()
@@ -116,6 +117,7 @@ function makeComposer(): Composer {
     now: () => clock,
     newTimer: () => {
       const timer = new FakeTimer()
+      timers.push(timer)
       const disarm = timer.disarm.bind(timer)
       timer.disarm = () => {
         const fire = onStop
@@ -148,6 +150,7 @@ beforeEach(async () => {
   clock = 1_000_000
   onStop = null
   held = null
+  timers = []
   composer = makeComposer()
   await composer.apply(input([]))
   await composer.apply(input([]))
@@ -217,5 +220,173 @@ describe('planning#1763: a rebuild keeps the old runtime memory', () => {
     expect(during).toBe(2)
     expect(rings()).toHaveLength(2)
     expect([count(), count(OTHER_ID)]).toEqual([1, 1])
+  })
+})
+
+describe('planning#1763: a source that was down is a baseline after the rebuild (D716)', () => {
+  /** Two pushes of the level found on return: neither may ring. */
+  async function pushTwice(): Promise<void> {
+    for (let i = 0; i < 2; i++) {
+      clock += 5_000
+      await level(true, clock)
+      await flush()
+    }
+  }
+
+  async function laterPressRings(): Promise<void> {
+    clock += 5_000
+    await level(false, clock)
+    clock += 5_000
+    await level(true, clock)
+    await flush()
+    expect(rings()).toHaveLength(1)
+  }
+
+  it('disable, switch turned on and left on, enable: silent', async () => {
+    const bell = block('bell', CAM)
+    await composer.apply(input([bell]))
+    await flush()
+    await composer.apply(input([{ ...bell, updatedAt: 2, enabled: false }]))
+    clock += 5_000
+    await level(true, clock)
+    await composer.apply(input([{ ...bell, updatedAt: 3 }]))
+    await flush()
+    await pushTwice()
+
+    expect(rings()).toEqual([])
+    await laterPressRings()
+  })
+
+  it('edit while the source is unbound, switch left on: silent when it returns', async () => {
+    const bindings = (reason: 'native-registered' | 'native-unregistered') =>
+      composer.onBindingsChanged({
+        deviceId: SWITCH_ID,
+        capName: 'binary',
+        reason,
+        addonId: 'provider-a',
+      })
+    await composer.apply(input([block('bell', CAM)]))
+    await flush()
+    hub.unbind(SWITCH_ID, 'binary')
+    await bindings('native-unregistered')
+    await flush()
+    await composer.apply(input([block('bell', CAM, 2)]))
+    await flush()
+    hub.setSlice(SWITCH_ID, 'binary', { on: true, lastChangedAt: clock + 1_000 })
+    hub.bind(SWITCH_ID, 'binary')
+    await bindings('native-registered')
+    await flush()
+    await pushTwice()
+
+    expect(rings()).toEqual([])
+    await laterPressRings()
+  })
+})
+
+// A dwell takes its previous output from the field only when that is a boolean,
+// so the field here is one (a lock's `state` is text and takes none).
+describe('planning#1763: a state built on a dwell never goes back to an older one', () => {
+  const DWELLED: CompositionSourceRef = { addonId: 'provider-a', stableId: 'sensor-9' }
+  const DWELL_ID = 54
+  beforeEach(() => {
+    hub.add(DWELLED, DWELL_ID, {}, DeviceType.Sensor)
+  })
+
+  /** A companion field the cap requires and this spec does not read. */
+  const zero = {
+    kind: 'expression',
+    expr: 'zero',
+    bindings: { zero: { kind: 'literal', value: 0 } },
+  }
+  const dwelled = (updatedAt: number): Block => ({
+    id: 'dwell',
+    name: 'dwell',
+    enabled: true,
+    updatedAt,
+    composition: CompositionSchema.parse({
+      target: { kind: 'existing', device: DWELLED },
+      features: [
+        {
+          kind: 'fields',
+          cap: 'power-source',
+          fields: {
+            switchOn: {
+              kind: 'expression',
+              expr: 'dwell(locked, 1000, 1000)',
+              bindings: {
+                locked: { kind: 'from', source: SWITCH, cap: 'binary', fieldPath: 'on' },
+              },
+            },
+            offSeconds: zero,
+            lastFetchedAt: zero,
+          },
+        },
+      ],
+    }),
+  })
+  const shown = () => hub.claim(DWELL_ID, 'power-source')?.values['switchOn']
+
+  async function elapse(): Promise<void> {
+    clock += 1_000
+    for (const timer of [...timers]) timer.trigger()
+    await flush()
+  }
+
+  it('keeps the newer state written while the rebuild was reading', async () => {
+    await level(true, clock)
+    await composer.apply(input([dwelled(1), block('other', OTHER)]))
+    await flush()
+    await elapse()
+    expect(shown()).toBe(true)
+
+    let release = (): void => undefined
+    held = {
+      deviceId: OTHER_ID,
+      until: new Promise<void>((resolve) => {
+        release = resolve
+      }),
+    }
+    const applied = composer.apply(input([dwelled(2), block('other', OTHER, 2)]))
+    await flush()
+    await level(false, clock)
+    await flush()
+    await elapse()
+    expect(shown()).toBe(false)
+    release()
+    held = null
+    await applied
+    await flush()
+
+    expect(shown()).toBe(false)
+  })
+})
+
+describe('planning#1763: nothing starts after shutdown', () => {
+  it('a rebuild still reading when the composer shuts down builds no runtime', async () => {
+    const blocks = (updatedAt: number) => [
+      block('bell', CAM, updatedAt),
+      block('other', OTHER, updatedAt),
+    ]
+    await composer.apply(input(blocks(1)))
+    await flush()
+    let release = (): void => undefined
+    held = {
+      deviceId: OTHER_ID,
+      until: new Promise<void>((resolve) => {
+        release = resolve
+      }),
+    }
+    const applied = composer.apply(input(blocks(2)))
+    await flush()
+    composer.shutdown()
+    const built = timers.length
+    release()
+    await applied
+    clock += 100
+    await level(true, clock)
+    await flush()
+
+    expect(timers).toHaveLength(built)
+    expect(rings()).toEqual([])
   })
 })

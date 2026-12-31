@@ -61,16 +61,21 @@ describe('planning#1763: what a new runtime takes over', () => {
     expect(taken.expressionMemory.disarmRoseNext).toBe(false)
   })
 
-  it('takes nothing when the expression changed', () => {
+  it('takes no memory when the expression changed, and keeps the newer stamp', () => {
     const fresh = record({ plan: plan('rose(other, changedAt)') })
+    const taken = inherit(fresh, seen())
 
-    expect(inherit(fresh, seen())).toBe(fresh)
+    expect(taken.expressionMemory).toBe(fresh.expressionMemory)
+    expect([taken.initial, taken.eventHighWater]).toEqual([500, 500])
   })
 
-  it('takes nothing for a field with no edge and no count', () => {
+  it('a field with no edge and no count takes only what was last written', () => {
     const fresh = record({ plan: plan('active') })
+    const taken = inherit(fresh, seen({ plan: plan('active') }))
 
-    expect(inherit(fresh, seen({ plan: plan('active') }))).toBe(fresh)
+    expect(taken.expressionMemory).toBe(fresh.expressionMemory)
+    expect(taken.initial).toBe(100)
+    expect(inherit(fresh, record({ plan: plan('active') }))).toBe(fresh)
   })
 
   it('a source that was down is still a baseline (D716)', () => {
@@ -82,5 +87,21 @@ describe('planning#1763: what a new runtime takes over', () => {
     const taken = inherit(record(), seen({ pulseHold: true }))
 
     expect([taken.initial, taken.eventHighWater]).toEqual([500, 500])
+  })
+
+  it('drops the level seen before an outage', () => {
+    const taken = inherit(record(), seen({ outcome: DOWN }))
+
+    expect(taken.expressionMemory.calls.get('doorbell.lastPressedAt')).toEqual({
+      kind: 'rose',
+      disarmNext: true,
+    })
+  })
+
+  it('takes a total evaluated and not yet written', () => {
+    const counted: FieldOutcome = { state: 'fresh', value: 3, reason: null, deadline: null }
+    const taken = inherit(record(), seen({ hasWritten: false, initial: 2, outcome: counted }))
+
+    expect(taken.initial).toBe(3)
   })
 })
