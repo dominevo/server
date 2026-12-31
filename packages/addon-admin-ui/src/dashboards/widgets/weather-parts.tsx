@@ -1,5 +1,5 @@
 /** What the weather is drawn of, with a style and without one. */
-import { formatReading, type WeatherHour, type WeatherNextPrecipitation } from '@dominevo/types'
+import type { WeatherHour, WeatherNextPrecipitation } from '@dominevo/types'
 import {
   CardIcon,
   cn,
@@ -11,26 +11,20 @@ import { ArrowUpCircle, CloudSun, type LucideIcon, MapPinOff, RefreshCw } from '
 import { type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ageOf, type Forecast, isTooOld } from '../data/use-weather'
-import type { GridSize } from '../model/layout'
+import { degreesOf, hoursAhead, type NotReadyReason, precipitationOf } from '../model/weather'
 import { PictureOnly, WideLinks } from './TileLink'
 import { useSeenNow } from './use-seen-now'
 import { skyGlyph, skyWord } from './weather-words'
 
-const HOUR_MS = 3_600_000
+export { hoursShown, reasonOf } from '../model/weather'
 
 export type LiveForecast = Extract<Forecast, { readonly state: 'ready' }>
-type NotReady = Exclude<Forecast, LiveForecast>
-
-export const hoursShown = ({ w }: GridSize): number => (w >= 6 ? 8 : w >= 4 ? 5 : 3)
 
 /** "12°" in the scale of the person; a dash for what the source did not say. */
 function useDegrees(): (celsius: number | null) => string {
   const preferences = useUnitPreferences()
-  return (value) => {
-    if (value === null) return '—'
-    const preference = preferenceForQuantity(preferences, 'temperature')
-    return `${formatReading({ value, quantity: 'temperature', precision: 0, preference }).text}°`
-  }
+  const preference = preferenceForQuantity(preferences, 'temperature')
+  return (value) => degreesOf(value, preference)
 }
 
 /** A moment as the clock at the place shows it. */
@@ -48,11 +42,10 @@ function usePrecipitationText(
 ): (next: WeatherNextPrecipitation, now: number) => string | null {
   const { t } = useTranslation()
   return (next, now) => {
-    if (next.state !== 'expected') return null
-    const { kind, startMs, endMs } = next
-    if (startMs > now) return t(`dashboards.weather.${kind}From`, { time: timeOf(startMs) })
-    if (endMs === null) return t(`dashboards.weather.${kind}Now`)
-    return endMs > now ? t(`dashboards.weather.${kind}Until`, { time: timeOf(endMs) }) : null
+    const words = precipitationOf(next, now)
+    if (words === null) return null
+    const { word, atMs } = words
+    return t(`dashboards.weather.${word}`, atMs === undefined ? {} : { time: timeOf(atMs) })
   }
 }
 
@@ -80,11 +73,7 @@ export function useWeatherNow(forecast: LiveForecast): WeatherNow {
   const precipitation = usePrecipitationText(clock.time)
   const { current, hourly } = forecast.forecast
   const age = ageOf(forecast, now)
-  // An hour stays until it is over.
-  const ahead = (hourly ?? []).filter(({ startMs }) => startMs + HOUR_MS > now)
-  const isOver = ahead.length === 0 && hourly !== null && hourly.length > 0
-  const isOld = isTooOld(age) || (isOver && age >= HOUR_MS)
-  const ageHours = Math.floor(age / HOUR_MS)
+  const { ahead, isOver, isOld, ageHours } = hoursAhead(hourly, now, age, isTooOld(age))
   return {
     sky: current && skyWord(current, text),
     rain: precipitation(forecast.nextPrecipitation, now),
@@ -170,10 +159,9 @@ export function Credit({ credit, inCell = false }: CreditProps): ReactNode {
   )
 }
 
-type Unavailable = Extract<NotReady, { readonly state: 'unavailable' }>
-type Reason = Exclude<NotReady, Unavailable>['state'] | Unavailable['reason']
-
-export const NOT_READY: Readonly<Record<Reason, readonly [icon: LucideIcon, line: string]>> = {
+export const NOT_READY: Readonly<
+  Record<NotReadyReason, readonly [icon: LucideIcon, line: string]>
+> = {
   'needs-update': [ArrowUpCircle, 'dashboards.auto.hubNeedsUpdate'],
   'home-not-set': [MapPinOff, 'dashboards.weather.homeNotSet'],
   'place-removed': [MapPinOff, 'dashboards.weather.placeRemoved'],
@@ -182,6 +170,3 @@ export const NOT_READY: Readonly<Record<Reason, readonly [icon: LucideIcon, line
   'home-position-unread': [RefreshCw, 'dashboards.weather.homeUnread'],
   'no-forecast-yet': [CloudSun, 'dashboards.weather.notYet'],
 }
-
-export const reasonOf = (answer: NotReady): Reason =>
-  answer.state === 'unavailable' ? answer.reason : answer.state

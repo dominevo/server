@@ -172,12 +172,12 @@ describe('a page of a dashboard on the phone', () => {
   it('draws a kind of widget it does not know as one that opens on the web page', async () => {
     const hub = servePage(
       [],
-      [widget('newkind1', 'hologram', [99]), widget('weather1', 'weather', [])],
+      [widget('newkind1', 'hologram', [99]), widget('people01', 'people', [])],
     )
     open()
 
-    await found('Weather')
-    expect(label('Weather')).toContain('Opens on the web page')
+    await found('People at home')
+    expect(label('People at home')).toContain('Opens on the web page')
     expect(label('Widget')).toContain('Opens on the web page')
     expect(hub.asked).not.toContain(99)
   })

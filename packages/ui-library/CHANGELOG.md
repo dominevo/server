@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The headless entry also gives the unit preferences of the account, for the phone app's widgets
+
 ## [0.1.146] - 2026-12-31
 
 ### Changed

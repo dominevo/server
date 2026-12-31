@@ -22,6 +22,7 @@ import { NoteCell } from './NoteCell'
 import { TileView } from './TileView'
 import { useDayTrend } from './use-day-trend'
 import { usePlaying } from './use-playing'
+import { WeatherCell } from './WeatherCell'
 
 export interface CellDevice {
   readonly deviceId: number
@@ -152,6 +153,7 @@ const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
   'camera-events': EventsCell,
   clock: ClockCell,
   note: NoteCell,
+  weather: WeatherCell,
 }
 
 function AnyCell(props: PageCellProps): ReactElement {

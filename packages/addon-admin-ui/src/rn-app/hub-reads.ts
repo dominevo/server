@@ -9,6 +9,7 @@ import {
   dashboardsCapability,
   deviceHistoryCapability,
   deviceTilesCapability,
+  PreferencesGetOutputSchema,
   placesCapability,
   weatherForecastCapability,
 } from '@dominevo/types'
@@ -107,6 +108,17 @@ export function createHubReads(client: KitCapClient): DashboardHubReads {
     deviceHistory: {
       listSeries: read(client, 'deviceHistory', 'listSeries', history.listSeries.output),
       query: read(client, 'deviceHistory', 'query', history.query.output),
+    },
+  }
+}
+
+/** The person's own preferences of one namespace, as stored. */
+export function createPreferenceReads(client: KitCapClient) {
+  const got = read(client, 'preferences', 'get', PreferencesGetOutputSchema)
+  return {
+    valueOf: async (namespace: string): Promise<unknown> => {
+      const { rows } = await got.query({ namespaces: [namespace] })
+      return rows.find((row) => row.namespace === namespace)?.value ?? null
     },
   }
 }

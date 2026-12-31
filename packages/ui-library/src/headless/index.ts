@@ -9,6 +9,13 @@ export type { DataTablePage } from '../composites/data-table-pagination'
 export { paginateRows } from '../composites/data-table-pagination'
 export { fuzzyMatch } from '../composites/fuzzy-match'
 export { nextTableSort, sortRowsByColumn } from '../composites/table-sort'
+export type { UnitPreferences } from '../lib/unit-preferences'
+export {
+  DEFAULT_UNIT_PREFERENCES,
+  preferenceForQuantity,
+  readUnitPreferences,
+  UNIT_PREFERENCES_NAMESPACE,
+} from '../lib/unit-preferences'
 export * from '../selector/core'
 export type {
   PathCrumb,
