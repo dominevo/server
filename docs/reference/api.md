@@ -5380,7 +5380,7 @@
 
 ### `pipeline-analytics` → `pipelineAnalytics.*`
 
-- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:3064`
+- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:3065`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `IPipelineAnalyticsProvider`

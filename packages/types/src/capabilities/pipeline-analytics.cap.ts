@@ -651,7 +651,8 @@ const TrackSchema = z.object({
   positions: z.array(TrackPositionSchema).readonly(),
   /**
    * How many points the stored trajectory holds, so a `slim` list (empty `positions`) can
-   * still say it. Absent ⇒ not known (a slim read of an older row), never zero.
+   * still say it. Absent ⇒ not known, never zero: a live track (`getActiveTracks`, `getTrack`
+   * on a live one) omits it, and so does a slim read of an older row.
    */
   observations: z.number().int().nonnegative().optional(),
   /** Periodic snapshots at snapshotIntervalMs cadence — DEBUG media, produced

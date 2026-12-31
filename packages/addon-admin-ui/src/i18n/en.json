@@ -5507,7 +5507,8 @@
         "labelledCorrect": "Labelled: correct discard",
         "labelFailed": "The label was not saved"
       },
-      "pointsFailed": "The points of this track could not be read"
+      "pointsFailed": "The points of this track could not be read",
+      "trackGone": "This track is no longer available"
     },
     "floatingPanels": {
       "repl": "REPL",

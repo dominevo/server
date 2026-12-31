@@ -182,4 +182,32 @@ describe('TracksTab kept tracks are listed light (planning#1742)', () => {
       await screen.findByText('The points of this track could not be read'),
     ).toBeInTheDocument()
   })
+
+  it('shows no count on a row that carries none, and still reads its points', async () => {
+    fake.analytics.listTracks.mockResolvedValue([track('k2', 1_700_000_000_000)])
+    fake.analytics.getTrack.mockResolvedValue({ ...full, trackId: 'k2' })
+    renderTab()
+    const distance = await screen.findByText('0cm')
+    expect(screen.queryByText(/\d+ pts/)).not.toBeInTheDocument()
+    fireEvent.click(distance)
+    expect(await screen.findByText('0.125')).toBeInTheDocument()
+  })
+
+  it('draws an opened discarded row from the points it carries, with no read', async () => {
+    fake.analytics.listTracks.mockResolvedValue([])
+    fake.analytics.listDiscardedTracks.mockResolvedValue([
+      { ...DISCARD, positions: full.positions },
+    ])
+    renderTab()
+    fireEvent.click(await screen.findByText('1 pts'))
+    expect(await screen.findByText('0.125')).toBeInTheDocument()
+    expect(fake.analytics.getTrack).not.toHaveBeenCalled()
+  })
+
+  it('says the track is gone, with no empty table, when getTrack answers null', async () => {
+    renderTab()
+    fireEvent.click(await screen.findByText('7 pts'))
+    expect(await screen.findByText('This track is no longer available')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
 })

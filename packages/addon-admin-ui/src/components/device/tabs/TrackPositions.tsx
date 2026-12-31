@@ -94,5 +94,12 @@ export function KeptTrackPositions({
     )
   }
   if (isPending) return <Skeleton className="h-6 w-full" />
-  return <PositionsTable positions={data?.positions ?? []} />
+  if (data === null) {
+    return (
+      <p className="text-caption text-foreground-subtle">
+        {t('device.tracksTab.trackGone', 'This track is no longer available')}
+      </p>
+    )
+  }
+  return <PositionsTable positions={data.positions} />
 }
