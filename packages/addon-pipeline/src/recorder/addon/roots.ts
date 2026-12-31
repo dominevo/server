@@ -29,6 +29,7 @@ import {
 } from '@dominevo/types'
 import type { RecordingIndex } from '../recording-index.js'
 import type { WalkedHourOutcome } from './segment-hour-ledger.js'
+import { walkedHourReadsOf } from './walked-hour-reads.js'
 
 /**
  * A resolved recordings storage location: its ref id (`<type>:<instance>`, e.g.
@@ -586,6 +587,10 @@ export async function hydrateWindowFromStorage(
     deviceId,
     [...hoursToRead].filter((h) => index.hydrationOf(deviceId, h, h + HOUR_MS) !== 'hydrated'),
   )
+  // Lookups of an hour that come in while it is read take that read. One that verifies asks the
+  // array itself.
+  const shared = walkedHourReadsOf(index)
+  const leave = shared.join(deviceId, [...hoursToRead])
   let isRead = false
   try {
     for (const [root, aliases] of aliasesByRoot(locations)) {
@@ -629,40 +634,52 @@ export async function hydrateWindowFromStorage(
         if (!hoursToRead.has(hour)) continue
         for (const profile of profiles) {
           const rel = hourDirRelPath(deviceId, profile, hour)
-          let files: string[]
-          try {
-            files = await fs.readdir(path.join(root, rel))
-          } catch {
-            // A missing hour dir is the common case (recorder off, or that profile
-            // not recorded then) — it is data, not a failure.
-            continue
-          }
-          hoursRead += 1
-          const locationId = locationForHydratedProfile(aliases, profile).id
-          const relPaths = files.filter((f) => f.endsWith('.m4s')).map((f) => `${rel}/${f}`)
-          index.hydrateHour(deviceId, locationId, hour, relPaths)
+          const read = async (): Promise<void> => {
+            let files: string[]
+            try {
+              files = await fs.readdir(path.join(root, rel))
+            } catch {
+              // A missing hour dir is the common case (recorder off, or that profile
+              // not recorded then) — it is data, not a failure.
+              return
+            }
+            hoursRead += 1
+            const locationId = locationForHydratedProfile(aliases, profile).id
+            const relPaths = files.filter((f) => f.endsWith('.m4s')).map((f) => `${rel}/${f}`)
+            index.hydrateHour(deviceId, locationId, hour, relPaths)
 
-          // The reader repairs the durable account it just rebuilt
-          // (`docs/design/2026-08-29-reference-nvr-recording-model.md` §4.2),
-          // and SEALS it. Only for a CLOSED hour — a live hour's directory races
-          // its writer, so a listing of it is a lower bound. The difference
-          // between what the row accounted for and what the array holds is
-          // counted per camera.
-          if (ledger === undefined || relPaths.length === 0 || hour + HOUR_MS > Date.now()) continue
-          const outcome = await ledger.adoptWalkedHour(
-            deviceId,
-            profile,
-            locationId,
-            hour,
-            relPaths,
-          )
-          if (outcome === null) continue
-          if (outcome.created) repaired += 1
-          else if (outcome.added > 0) {
-            forgottenSegments += outcome.added
-            forgottenHours += 1
+            // The reader repairs the durable account it just rebuilt
+            // (`docs/design/2026-08-29-reference-nvr-recording-model.md` §4.2),
+            // and SEALS it. Only for a CLOSED hour — a live hour's directory races
+            // its writer, so a listing of it is a lower bound. The difference
+            // between what the row accounted for and what the array holds is
+            // counted per camera.
+            if (ledger === undefined || relPaths.length === 0 || hour + HOUR_MS > Date.now()) return
+            let outcome: WalkedHourOutcome | null
+            try {
+              outcome = await ledger.adoptWalkedHour(deviceId, profile, locationId, hour, relPaths)
+            } catch (err: unknown) {
+              // The index holds what the directory holds: the lookup is served. The hour stays
+              // unsealed for the adoption sweep.
+              if (shared.isFirstFailureOf(deviceId, hour)) {
+                logger.warn('recorder: a walked hour could not be adopted by the ledger', {
+                  tags: { deviceId },
+                  meta: { root, profile, hourStartMs: hour, error: errMsg(err) },
+                })
+              }
+              return
+            }
+            if (outcome === null) return
+            if (outcome.created) repaired += 1
+            else if (outcome.added > 0) {
+              forgottenSegments += outcome.added
+              forgottenHours += 1
+            }
+            if (outcome.sealedNow) sealed += 1
           }
-          if (outcome.sealedNow) sealed += 1
+          await (verify
+            ? read()
+            : shared.share(deviceId, hour, path.join(root, rel), hour >= liveHour, read))
         }
       }
       // Mark the SPAN walked even where no hour dir existed: we looked, and the
@@ -701,6 +718,7 @@ export async function hydrateWindowFromStorage(
     }
     isRead = true
   } finally {
+    leave()
     endWalk(isRead)
   }
 }
