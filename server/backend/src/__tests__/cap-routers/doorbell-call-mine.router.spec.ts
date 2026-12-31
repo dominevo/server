@@ -59,7 +59,7 @@ function makeRouter(): {
     canRing: async () => true,
     ownerOf: async () => 'alice',
     boundCaps: async () => ['doorbell'],
-    phonesNotBack: async () => false,
+    phonesNotBack: async () => [],
     usersWhoSeeDevice: async (_id, userIds) => [...userIds],
   })
   return {
