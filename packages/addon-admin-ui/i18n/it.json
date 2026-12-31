@@ -91,5 +91,6 @@
   "dashboardsApp.command.running": "In corso",
   "dashboardsApp.command.notRun": "Non eseguito",
   "dashboardsApp.command.checkFailed": "Verifica non riuscita",
-  "dashboardsApp.command.old": "Non inviato: lo stato mostrato è vecchio"
+  "dashboardsApp.command.old": "Non inviato: lo stato mostrato è vecchio",
+  "dashboardsApp.command.elsewhere": "Non inviato: apri la sua pagina per riprovare"
 }

@@ -37,6 +37,9 @@
       "@dominevo/ui-library/headless/testing": [
         "../ui-library/src/headless/testing.ts"
       ],
+      "@dominevo/ui-library/headless": [
+        "../ui-library/src/headless/index.ts"
+      ],
       "@dominevo/ui-library/testing": [
         "../ui-library/src/testing/select-option.ts"
       ],

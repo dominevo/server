@@ -2220,10 +2220,19 @@ same tiles later. An unknown or offline value draws no number and no fill. A loc
 something on the tile, so who may only look is offered nothing (`primaryGated`, no rule of the app's
 own). A command is sent once through the kit's `mutate`, with a signal and a deadline: not sent offers
 Retry, refused says why, and no proof of either (no answer, a time out of the hub) says it may have run
-and offers Check, which only reads. A device stays "running" until the hub says something else of it, or
-a bound passes. A lock, a motorised door, a gate, a garage and an alarm are asked first; the question
-closes with its page, its device or the app, and a yes over a state that is old or changed sends
-nothing. A code is neither asked nor kept: such an alarm opens on the web page. The words, input shape
+and offers Check, which only reads. What was sent and what came of it is kept above the pages
+(`use-commander.ts`): changing page or dashboard neither ends the wait nor loses the outcome, and it is
+let go with the app (which the viewer remounts for another person). A command that did not run, or may
+have, is a line pinned above what scrolls, naming the device; the tile itself only carries its mark. A
+device is "running" until the hub says of it something that is neither what it said before the command
+nor what the command's own answer said, or until 15 s have passed. A lock, a motorised door, a gate, a
+garage and an alarm are asked first; the question closes with its page, its device or the app. Its
+button says the action alone, and a yes given within the settle time of the web's confirm
+(`REQUEST_SETTLE_MS`, `@dominevo/ui-library/headless`) is not one. A yes over a state that is old or
+changed, or over a tile that now stands for another device, sends nothing and says so, as does a Retry
+for a device that is not on the page. After the hub was away, or the app was not looked at, the tiles
+are read again and are old until that read lands (`page/use-return.ts`): nothing is sent from them.
+A code is neither asked nor kept: such an alarm opens on the web page. The words, input shape
 and refusal keys both clients use are `model/tile-command.ts`, `asks-first.ts` and `alarm-modes.ts`.
 A slider is the kit's gesture, sent once at the release. The fixtures and their screen
 (`tiles/__fixtures__/`) are not in the bundle.

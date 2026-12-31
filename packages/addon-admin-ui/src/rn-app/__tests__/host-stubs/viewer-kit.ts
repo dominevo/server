@@ -38,6 +38,10 @@ interface FakeHost {
   warnings: string[]
   /** `capability.method` to what a command is answered, or throws. */
   commands: Map<string, FakeAnswer>
+  /** Every command the app tried to send, a hub that was not there included. */
+  attempts: string[]
+  /** What the app logged as information, with the data it gave. */
+  logs: { readonly message: string; readonly data: unknown }[]
   /** Every command that left, with its signal and deadline. */
   sent: SentCommand[]
   /** Who is told when devices change: the app registers, a spec fires. */
@@ -55,6 +59,8 @@ const fresh = (): FakeHost => ({
   warnings: [],
   commands: new Map(),
   sent: [],
+  attempts: [],
+  logs: [],
   deviceListeners: new Set(),
 })
 
@@ -98,6 +104,7 @@ const client = {
     options?: { readonly signal?: AbortSignal; readonly deadlineMs?: number },
   ): Promise<unknown> => {
     const path = `${capability}.${method}`
+    host.attempts.push(path)
     if (host.status !== 'connected') throw commandError('not-sent')
     host.sent.push({ path, input, options })
     const answer = host.commands.get(path)
@@ -174,13 +181,13 @@ export const useKitTheme = () => ({
 
 export const logger = {
   debug: () => {},
-  info: () => {},
+  info: (_scope: string, message: string, data?: unknown) => void host.logs.push({ message, data }),
   warn: (scope: string, message: string) => void host.warnings.push(`${scope}: ${message}`),
   error: () => {},
 }
 
 export const KitScreenScroll = ({ children }: { children?: ReactNode }): ReactElement =>
-  createElement('div', null, children)
+  createElement('div', { 'data-testid': 'scroll' }, children)
 
 export const Section = ({
   title,

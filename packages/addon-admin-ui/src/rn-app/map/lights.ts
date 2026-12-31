@@ -23,14 +23,17 @@ function litOf(tile: DeviceTile): LampData['lit'] {
   return level !== undefined && level !== null && level < DIM_UNDER ? 'dim' : 'on'
 }
 
-const lampOf = (context: MapContext, { deviceId, tile }: RoomDevice): LampData => ({
-  id: String(deviceId),
-  fixed: statusOf(tile) !== 'ok' || mainAsk(tile) === null,
-  name: tile.name,
-  icon: tile.state === 'offline' ? 'wifi-off' : tile.icon,
-  lit: litOf(tile),
-  line: lineOf(context, tile),
-})
+function lampOf(context: MapContext, { deviceId, tile }: RoomDevice): LampData {
+  const running = context.running?.includes(deviceId) === true
+  return {
+    id: String(deviceId),
+    fixed: running || statusOf(tile) !== 'ok' || mainAsk(tile) === null,
+    name: tile.name,
+    icon: tile.state === 'offline' ? 'wifi-off' : tile.icon,
+    lit: litOf(tile),
+    line: running ? context.text('dashboardsApp.command.running') : lineOf(context, tile),
+  }
+}
 
 /** The room is not there to draw: it says why. */
 function without(context: MapContext, words: string): Drawn {

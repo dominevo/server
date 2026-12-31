@@ -91,5 +91,6 @@
   "dashboardsApp.command.running": "Running",
   "dashboardsApp.command.notRun": "Not run",
   "dashboardsApp.command.checkFailed": "Could not be checked",
-  "dashboardsApp.command.old": "Not sent: the state shown is old"
+  "dashboardsApp.command.old": "Not sent: the state shown is old",
+  "dashboardsApp.command.elsewhere": "Not sent: open its page to try again"
 }

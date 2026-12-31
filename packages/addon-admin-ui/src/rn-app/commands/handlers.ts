@@ -48,6 +48,7 @@ export function handlersFor(drawn: Drawn, { deviceId, tileOf, ask, step }: Reach
   const onPress = sent(mainAsk(tile))
   switch (drawn.kind) {
     case 'base':
+    case 'blinds':
       return { onPress }
     case 'lock':
       // Its drawing sends every press to the question.

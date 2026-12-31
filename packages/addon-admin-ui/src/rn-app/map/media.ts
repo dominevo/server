@@ -2,13 +2,14 @@
 import type { DeviceTile, NowPlayingView } from '@dominevo/types'
 import { pressesOf } from '../../dashboards/model/large-form'
 import { playingWords } from '../../dashboards/model/playing-words'
+import type { MediaButtonData } from '../tiles/MediaTile'
 import { drawingSize, type MapContext } from './context'
 import type { Drawn } from './drawn'
 import { iconOf, lineOf, nameOf, tileState, toneOfTile } from './state'
 
 const TRANSPORT = ['skip-back', 'pause', 'play', 'skip-forward']
 
-export function transportOf(tile: DeviceTile) {
+export function transportOf(tile: DeviceTile): readonly MediaButtonData[] {
   return pressesOf(tile)
     .flatMap((part) => (part.type === 'action' ? [part] : []))
     .filter((part) => TRANSPORT.includes(part.icon))

@@ -18618,13 +18618,6 @@
       "summary": "A command whose outcome lands on the card: a refusal puts its reason on the reason line, the next success clears it. The card shows the slice the hub serves, which holds the commanded value until the device confirms i…"
     },
     {
-      "name": "REQUEST_SETTLE_MS",
-      "kind": "constant",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/device-card/parts/confirm-request.tsx",
-      "summary": "A press must start this long after a prompt appeared to confirm it: a double press never does."
-    },
-    {
       "name": "resetHubMountForTests",
       "kind": "function",
       "area": "lib",

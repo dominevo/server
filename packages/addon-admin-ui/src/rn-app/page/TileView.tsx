@@ -32,7 +32,7 @@ export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
     case 'climate':
       return <ClimateTile data={drawn.data} onStep={onStep} />
     case 'blinds':
-      return <BlindsTile data={drawn.data} />
+      return <BlindsTile data={drawn.data} onPress={onPress} />
     case 'lights':
       return <LightsTile data={drawn.data} onToggle={onToggle} />
     case 'alarm':

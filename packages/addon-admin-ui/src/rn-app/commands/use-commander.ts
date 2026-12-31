@@ -1,40 +1,22 @@
 /**
- * The commands of one page. One at a time for a device; a lock, a door, a gate and an alarm are asked
- * first; what is shown afterwards is what the hub says, and a command is never sent again on its own.
+ * The commands of the dashboards, kept above their pages: a command goes on, and what came of it is
+ * kept, whatever page is looked at. One at a time for a device; a lock, a door, a gate and an alarm
+ * are asked first; what is shown afterwards is what the hub says, and a command is never sent again
+ * on its own.
  */
 import type { DeviceTile } from '@dominevo/types'
-import { useCapClient, useKitFrameActive } from '@dominevo/viewer-kit'
+import { REQUEST_SETTLE_MS } from '@dominevo/ui-library/headless'
+import { logger, useCapClient, useKitFrameActive } from '@dominevo/viewer-kit'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDashboardHost } from '../../dashboards/data/host'
-import type { PageTiles } from '../../dashboards/data/page-tiles'
 import { askingFirst } from '../../dashboards/model/asks-first'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { createHubReads } from '../hub-reads'
+import { type Outcome, type Question, type ShownPage, signatureOf } from './outcome'
 import { send } from './send'
 
 /** A device that has not moved by then is shown as the hub has it. */
 export const RUNNING_BOUND_MS = 15_000
-
-export interface Outcome {
-  readonly status: 'running' | 'failed' | 'unsure'
-  readonly name: string
-  /** A key under `dashboardsApp.command` or a whole one; `null` while it runs. */
-  readonly reason: string | null
-  readonly ask: TileAsk
-  /** What the tile said when the hub answered; `null` while the answer is awaited. */
-  readonly baseline: string | null
-}
-
-export interface Question {
-  readonly deviceId: number
-  readonly pageId: string
-  readonly ask: TileAsk
-  readonly confirm: NonNullable<TileAsk['confirm']>
-  readonly name: string
-  readonly state: string
-  /** What the tile said when it was asked. */
-  readonly signature: string
-}
 
 export interface Commander {
   readonly outcomes: ReadonlyMap<number, Outcome>
@@ -47,22 +29,23 @@ export interface Commander {
   /** Reads the device; it sends nothing. */
   readonly check: (deviceId: number) => void
   readonly forget: (deviceId: number) => void
+  /** The page on screen and its tiles, each time they or what is waited for change. */
+  readonly show: (page: ShownPage) => void
+  readonly leave: (pageId: string) => void
 }
 
-const signatureOf = ({ state, stateText, primary, secondary, thermal }: DeviceTile): string =>
-  JSON.stringify([state, stateText.text, primary?.id, secondary, thermal])
+const notSent = (deviceId: number, reason: string): void =>
+  logger.info('dashboards', 'command not sent', { tags: { deviceId }, reason })
 
-export function useCommander(tiles: PageTiles, pageId: string): Commander {
+export function useCommander(): Commander {
   const client = useCapClient()
   const { language } = useDashboardHost()
   const active = useKitFrameActive()
   const [outcomes, setOutcomes] = useState<ReadonlyMap<number, Outcome>>(new Map())
   const [question, setQuestion] = useState<Question | null>(null)
-  const live = useRef(tiles)
-  live.current = tiles
+  const shown = useRef<ShownPage | null>(null)
   const known = useRef(outcomes)
   const asked = useRef(question)
-  asked.current = question
   const flying = useRef(new Set<number>())
   const stop = useRef(new AbortController())
   const bounds = useRef(new Map<number, ReturnType<typeof setTimeout>>())
@@ -86,29 +69,44 @@ export function useCommander(tiles: PageTiles, pageId: string): Commander {
     }
   }, [])
 
+  const refuse = useCallback(
+    (deviceId: number, who: Pick<Outcome, 'name' | 'icon' | 'ask'>, reason: string) => {
+      notSent(deviceId, reason)
+      const { name, icon, ask } = who
+      mark(deviceId, { status: 'failed', name, icon, ask, reason, before: '', answered: null })
+    },
+    [mark],
+  )
+
   const run = useCallback(
     async (deviceId: number, tile: DeviceTile, ask: TileAsk): Promise<void> => {
+      const { name, icon } = tile
+      const before = signatureOf(tile)
       const running: Outcome = {
         status: 'running',
-        name: tile.name,
-        reason: null,
+        name,
+        icon,
         ask,
-        baseline: null,
+        reason: null,
+        before,
+        answered: null,
       }
       flying.current.add(deviceId)
       mark(deviceId, running)
       const sent = await send({ client, locale: language, signal: stop.current.signal }, tile, ask)
       flying.current.delete(deviceId)
       if (stop.current.signal.aborted) return
-      const { replace, settle, reload } = live.current
+      // The answer goes into the page on screen; into values from before, never.
+      const page = shown.current?.tiles
       if (sent.kind === 'ran') {
-        if (sent.tile) replace(deviceId, sent.tile)
+        if (sent.tile && page && !page.stale) page.replace(deviceId, sent.tile)
+        else if (sent.tile) page?.reload()
         if (!sent.pending && sent.tile) return mark(deviceId, null)
-        settle()
-        mark(deviceId, { ...running, baseline: signatureOf(sent.tile ?? tile) })
+        page?.settle()
+        mark(deviceId, { ...running, answered: sent.tile ? signatureOf(sent.tile) : before })
         const bound = setTimeout(() => {
           mark(deviceId, null)
-          live.current.reload()
+          shown.current?.tiles.reload()
         }, RUNNING_BOUND_MS)
         bounds.current.set(deviceId, bound)
         return
@@ -118,85 +116,84 @@ export function useCommander(tiles: PageTiles, pageId: string): Commander {
       }
       const reason = sent.kind === 'refused' ? sent.reason : 'notConnected'
       mark(deviceId, { ...running, status: 'failed', reason })
-      if (sent.kind === 'refused') reload()
+      if (sent.kind === 'refused') page?.reload()
     },
     [client, language, mark],
   )
 
+  const open = useCallback((next: Question | null) => {
+    asked.current = next
+    setQuestion(next)
+  }, [])
+
   const ask = useCallback(
     (deviceId: number, given: TileAsk) => {
-      const { tileOf, connected, stale } = live.current
-      const read = tileOf(deviceId)
-      const before = known.current.get(deviceId)?.status
-      if (read.status !== 'ok' || flying.current.has(deviceId)) return
-      if (before === 'running' || before === 'unsure' || asked.current) return
+      const before = known.current.get(deviceId)
+      // On its way, or nobody knows its end: the tile and the pinned line say so already.
+      if (flying.current.has(deviceId) || before?.status === 'unsure') return
+      if (before?.status === 'running' || asked.current) return
+      const page = shown.current
+      const read = page?.tiles.tileOf(deviceId)
+      if (!page || read?.status !== 'ok') {
+        const who = { name: before?.name ?? given.label, icon: before?.icon ?? '', ask: given }
+        return refuse(deviceId, who, 'elsewhere')
+      }
       const { tile } = read
       const no = (reason: string): void =>
-        mark(deviceId, {
-          status: 'failed',
-          name: tile.name,
-          reason,
-          ask: given,
-          baseline: null,
-        })
-      if (!connected) return no('notConnected')
-      if (stale) return no('old')
+        refuse(deviceId, { name: tile.name, icon: tile.icon, ask: given }, reason)
+      if (!page.tiles.connected) return no('notConnected')
+      if (page.tiles.stale) return no('old')
       // A code is typed on the pad of the web page: the app neither takes nor keeps one.
       if (given.needsInput === true) return no('dashboardsApp.tile.onWeb')
       const guarded = askingFirst(tile, given)
       const confirm = guarded.confirm ?? (tile.guarded ? 'action' : null)
       if (!confirm) return void run(deviceId, tile, guarded)
       mark(deviceId, null)
-      const next = {
+      open({
         deviceId,
-        pageId,
+        pageId: page.pageId,
         ask: guarded,
         confirm,
         name: tile.name,
         state: tile.stateText.text,
         signature: signatureOf(tile),
-      }
-      asked.current = next
-      setQuestion(next)
+        openedAt: performance.now(),
+      })
     },
-    [mark, run, pageId],
+    [mark, refuse, run, open],
   )
 
-  const dismiss = useCallback(() => {
-    asked.current = null
-    setQuestion(null)
-  }, [])
+  const dismiss = useCallback(() => open(null), [open])
 
   const confirm = useCallback(() => {
-    const open = asked.current
+    const given = asked.current
+    // A double tap on the tile must not land on the yes.
+    if (!given || performance.now() < given.openedAt + REQUEST_SETTLE_MS) return
     dismiss()
-    if (!open || flying.current.has(open.deviceId)) return
-    const { tileOf, connected, stale } = live.current
-    const read = tileOf(open.deviceId)
-    if (read.status !== 'ok') return
-    const { tile } = read
+    const { deviceId } = given
+    if (flying.current.has(deviceId)) return notSent(deviceId, 'running')
+    const tiles = shown.current?.tiles
+    const read = tiles?.tileOf(deviceId)
+    const tile = read?.status === 'ok' ? read.tile : null
     const no = (reason: string): void =>
-      mark(open.deviceId, {
-        status: 'failed',
-        name: tile.name,
+      refuse(
+        deviceId,
+        { name: tile?.name ?? given.name, icon: tile?.icon ?? '', ask: given.ask },
         reason,
-        ask: open.ask,
-        baseline: null,
-      })
-    if (!connected) return no('notConnected')
-    if (stale) return no('old')
-    if (signatureOf(tile) !== open.signature) return no('refused.stale')
-    void run(open.deviceId, tile, open.ask)
-  }, [dismiss, mark, run])
+      )
+    if (!tiles || !tile) return no('elsewhere')
+    if (!tiles.connected) return no('notConnected')
+    if (tiles.stale) return no('old')
+    if (signatureOf(tile) !== given.signature) return no('refused.stale')
+    void run(deviceId, tile, given.ask)
+  }, [dismiss, refuse, run])
 
   const retry = useCallback(
     (deviceId: number) => {
       const before = known.current.get(deviceId)
-      if (before?.status !== 'failed') return
-      mark(deviceId, null)
-      ask(deviceId, before.ask)
+      if (before?.status === 'failed') ask(deviceId, before.ask)
     },
-    [mark, ask],
+    [ask],
   )
 
   const check = useCallback(
@@ -206,7 +203,8 @@ export function useCommander(tiles: PageTiles, pageId: string): Commander {
         (answer) => {
           if (stop.current.signal.aborted) return
           const tile = answer.unchanged ? null : answer.tiles[0]
-          if (tile) live.current.replace(deviceId, tile)
+          const page = shown.current?.tiles
+          if (tile && page && !page.stale) page.replace(deviceId, tile)
           mark(deviceId, null)
         },
         () => {
@@ -220,22 +218,37 @@ export function useCommander(tiles: PageTiles, pageId: string): Commander {
 
   const forget = useCallback((deviceId: number) => mark(deviceId, null), [mark])
 
-  // Running until the hub says something else of the device.
-  useEffect(() => {
-    for (const [deviceId, { baseline }] of outcomes) {
-      const read = tiles.tileOf(deviceId)
-      if (baseline !== null && read.status === 'ok' && signatureOf(read.tile) !== baseline) {
-        mark(deviceId, null)
+  const show = useCallback(
+    (page: ShownPage) => {
+      shown.current = page
+      const { tileOf, stale } = page.tiles
+      // Running until the hub says something that is neither what it said before nor its answer.
+      for (const [deviceId, { before, answered }] of known.current) {
+        const read = tileOf(deviceId)
+        if (answered === null || stale || read.status !== 'ok') continue
+        const now = signatureOf(read.tile)
+        if (now !== before && now !== answered) mark(deviceId, null)
       }
-    }
-  }, [outcomes, tiles, mark])
+      // A question stays only where it was asked, about a device that is there.
+      const given = asked.current
+      if (!given) return
+      if (given.pageId !== page.pageId || tileOf(given.deviceId).status !== 'ok') dismiss()
+    },
+    [mark, dismiss],
+  )
 
-  // A question stays only where it was asked: on screen, on its page, about a device that is there.
+  const leave = useCallback(
+    (pageId: string) => {
+      if (shown.current?.pageId === pageId) shown.current = null
+      if (asked.current?.pageId === pageId) dismiss()
+    },
+    [dismiss],
+  )
+
+  // Nobody is looking: the question closes, and nothing is sent.
   useEffect(() => {
-    if (!question) return
-    const gone = tiles.tileOf(question.deviceId).status !== 'ok'
-    if (!active || question.pageId !== pageId || gone) dismiss()
-  }, [question, active, pageId, tiles, dismiss])
+    if (!active) dismiss()
+  }, [active, question, dismiss])
 
-  return { outcomes, question, ask, confirm, dismiss, retry, check, forget }
+  return { outcomes, question, ask, confirm, dismiss, retry, check, forget, show, leave }
 }

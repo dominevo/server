@@ -17,31 +17,21 @@ import { View } from 'react-native'
 import type { DashboardSummary } from '../dashboards/data/port'
 import { dashboardListQuery, dashboardQuery, readAgain } from '../dashboards/data/use-dashboards'
 import { chosenPageOf, keptPages, rememberedPages } from './chosen-page'
+import { CommandNotes, CommandQuestion } from './commands/CommandSurface'
+import { type Commander, useCommander } from './commands/use-commander'
 import { DashboardsSheet } from './DashboardsSheet'
 import { createDashboardReads } from './hub-reads'
 import { useKitHubConnection, useKitPlace } from './kit-parts'
 import { NativeDashboardHost, PERSON } from './native-host'
 import { PageNames } from './PageNames'
 import { DashboardPageView } from './page/DashboardPageView'
+import { useReturn } from './page/use-return'
 import { StaleNote } from './StaleNote'
 import { Loading, StateView } from './StateViews'
 import { readStateOf } from './screen-state'
 import { useWords } from './words'
 
 type Reads = ReturnType<typeof createDashboardReads>
-
-/** What changed while the hub was away, or the app was not looked at, told nobody: read it again. */
-function useReadAgainOnReturn(): void {
-  const live = useKitHubConnection().status === 'connected'
-  const seen = useKitFrameActive()
-  const queries = useQueryClient()
-  const current = live && seen
-  const was = useRef(current)
-  useEffect(() => {
-    if (current && !was.current) readAgain(queries, PERSON)
-    was.current = current
-  }, [current, queries])
-}
 
 /** The read of the open dashboard: the screen needs it too, to say that what it shows is old. */
 function useOpenDashboard(id: string | undefined, reads: Reads) {
@@ -60,6 +50,8 @@ interface OpenDashboardProps {
   readonly page: string | undefined
   readonly onPage: (pageId: string) => void
   readonly onOpenDashboards: () => void
+  readonly since: number | null
+  readonly commander: Commander
 }
 
 function OpenDashboard({
@@ -69,6 +61,8 @@ function OpenDashboard({
   page,
   onPage,
   onOpenDashboards,
+  since,
+  commander,
 }: OpenDashboardProps): ReactElement {
   const { spacing } = useKitTheme()
   const text = useWords()
@@ -98,6 +92,7 @@ function OpenDashboard({
         onOpenDashboards={onOpenDashboards}
         opensLabel={text('dashboardsApp.openDashboards')}
       />
+      <CommandNotes commander={commander} />
       <KitScreenScroll contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         {state !== 'ready' || !answer ? (
           <StateView state={state} onRetry={() => void read.refetch()} />
@@ -107,6 +102,8 @@ function OpenDashboard({
             page={shown}
             judge={reads.judgeConditions}
             old={link === 'offline' || read.isError}
+            since={since}
+            commander={commander}
           />
         ) : (
           <EmptyState title={text('dashboardsApp.gone')} />
@@ -131,7 +128,9 @@ function Dashboards(): ReactElement {
   const place = useKitPlace('dashboard')
   const pagePlace = useKitPlace('page')
   const [choosing, setChoosing] = useState(false)
-  useReadAgainOnReturn()
+  const since = useReturn()
+  // Above the pages: what was sent is waited for, and told, whatever is looked at.
+  const commander = useCommander()
   const listed = list.data
   const chosen = listed?.find(({ id }) => id === place.value) ?? listed?.[0]
   const open = useOpenDashboard(place.ready ? chosen?.id : undefined, reads)
@@ -161,7 +160,10 @@ function Dashboards(): ReactElement {
               pagePlace.set(keptPages({ ...pages, [chosen.id]: pageId }, dashboards))
             }
             onOpenDashboards={() => setChoosing(true)}
+            since={since}
+            commander={commander}
           />
+          <CommandQuestion commander={commander} />
           <DashboardsSheet
             visible={choosing}
             dashboards={dashboards}

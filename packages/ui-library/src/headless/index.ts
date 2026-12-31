@@ -1,8 +1,33 @@
 /**
- * `@dominevo/ui-library/headless` — table logic with no DOM, no CSS, no
+ * `@dominevo/ui-library/headless` — table logic and the settle time of a question, with no DOM, no CSS, no
  * icons. Safe to bundle into a React Native plugin; guarded by
  * `__tests__/headless-dom-free.test.ts`.
  */
+
+export { REQUEST_SETTLE_MS } from '../composites/confirm-settle'
+export type { DataTablePage } from '../composites/data-table-pagination'
+export { paginateRows } from '../composites/data-table-pagination'
+export { fuzzyMatch } from '../composites/fuzzy-match'
+export { nextTableSort, sortRowsByColumn } from '../composites/table-sort'
+export * from '../selector/core'
+export type {
+  PathCrumb,
+  PathEntry,
+  PathListing,
+  PathListStorage,
+  PathSource,
+} from './path-browser-model'
+export {
+  appendPath,
+  decodePathList,
+  encodePathList,
+  joinPath,
+  parentPath,
+  pathBreadcrumb,
+  removePathAt,
+  visiblePathRows,
+} from './path-browser-model'
+export * from './settings-form'
 export type {
   TableBooleanFilter,
   TableColumn,
@@ -29,31 +54,8 @@ export {
   toggleTableFilterValue,
   toggleTableSort,
 } from './table-model'
-export { useDataTable } from './use-data-table'
 export type {
   DataTableController,
   UseDataTableOptions,
 } from './use-data-table'
-export { fuzzyMatch } from '../composites/fuzzy-match'
-export { paginateRows } from '../composites/data-table-pagination'
-export type { DataTablePage } from '../composites/data-table-pagination'
-export { nextTableSort, sortRowsByColumn } from '../composites/table-sort'
-export * from '../selector/core'
-export type {
-  PathCrumb,
-  PathEntry,
-  PathListing,
-  PathListStorage,
-  PathSource,
-} from './path-browser-model'
-export {
-  appendPath,
-  decodePathList,
-  encodePathList,
-  joinPath,
-  parentPath,
-  pathBreadcrumb,
-  removePathAt,
-  visiblePathRows,
-} from './path-browser-model'
-export * from './settings-form'
+export { useDataTable } from './use-data-table'

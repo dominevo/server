@@ -24,6 +24,8 @@ export interface MapContext {
   readonly stale: boolean
   /** What became of the last command of the widget's device, while there is something to say. */
   readonly command?: 'running' | 'failed' | 'unsure'
+  /** Which devices of the widget have a command on its way. */
+  readonly running?: readonly number[]
   /** The temperature being asked for, while the stepper is still being pressed. */
   readonly aimed?: number
 }

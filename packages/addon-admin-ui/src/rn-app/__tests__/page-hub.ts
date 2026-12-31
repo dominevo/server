@@ -6,6 +6,8 @@ import { host } from './host-stubs/viewer-kit'
 
 export interface PageHub {
   widgets: readonly DashboardWidget[]
+  /** A second page, "Upstairs", and a second dashboard, "Garage", with the same widgets. */
+  more: readonly DashboardWidget[]
   readonly tiles: Map<number, DeviceTile>
   containers: readonly TileContainer[]
   /** The devices of the one room there is. */
@@ -21,15 +23,20 @@ export interface Cells {
 
 /** A row holds two of these, or one. */
 const SMALL: Cells = { w: 2, h: 1 }
-const pageOf = (widgets: readonly DashboardWidget[], { w, h }: Cells): DashboardPage => ({
-  id: 'pageone1',
-  title: 'Home',
-  sections: [{ id: 'sectionone', title: '', widgets: [...widgets] }],
+const pageOf = (
+  widgets: readonly DashboardWidget[],
+  { w, h }: Cells,
+  id = 'pageone1',
+  title = 'Home',
+): DashboardPage => ({
+  id,
+  title,
+  sections: [{ id: `section${id}`, title: '', widgets: [...widgets] }],
   layouts: {
     phone: {
       sections: [
         pos(
-          'sectionone',
+          `section${id}`,
           0,
           0,
           4,
@@ -45,6 +52,10 @@ const pageOf = (widgets: readonly DashboardWidget[], { w, h }: Cells): Dashboard
 export const deviceWidget = (deviceId: number): DashboardWidget =>
   widget(`widget${String(deviceId).padStart(3, '0')}`, 'device-tile', [deviceId])
 
+/** The same device on a second page: a widget of its own. */
+export const againWidget = (deviceId: number): DashboardWidget =>
+  widget(`second${String(deviceId).padStart(3, '0')}`, 'device-tile', [deviceId])
+
 const META = { ownerUserId: 'u', access: 'owner', revision: 1, updatedAt: 1 }
 
 export function servePage(
@@ -55,22 +66,37 @@ export function servePage(
   const hub: PageHub = {
     tiles: new Map(tiles.map((one) => [one.authority, one])),
     widgets: widgets ?? tiles.map((one) => deviceWidget(one.authority)),
+    more: [],
     containers: [],
     room: [],
     asked: [],
   }
+  const pages = (): readonly DashboardPage[] => [
+    pageOf(hub.widgets, cells),
+    ...(hub.more.length === 0 ? [] : [pageOf(hub.more, cells, 'pagetwo2', 'Upstairs')]),
+  ]
+  const summary = (id: string, title: string) => ({
+    ...META,
+    id,
+    title,
+    pages: pages().map((page) => ({ id: page.id, title: page.title })),
+  })
   host.answers.set('dashboards.list', () => [
-    { ...META, id: 'home', title: 'Home', pages: [{ id: 'pageone1', title: 'Home' }] },
+    summary('home', 'Home'),
+    ...(hub.more.length === 0 ? [] : [summary('garage', 'Garage')]),
   ])
-  host.answers.set('dashboards.get', () => ({
-    status: 'ok',
-    dashboard: {
-      ...META,
-      id: 'home',
-      updatedBy: 'u',
-      content: { version: 1, title: 'Home', pages: [pageOf(hub.widgets, cells)] },
-    },
-  }))
+  host.answers.set('dashboards.get', (input) => {
+    const id = String(Reflect.get(Object(input), 'id'))
+    return {
+      status: 'ok',
+      dashboard: {
+        ...META,
+        id,
+        updatedBy: 'u',
+        content: { version: 1, title: id === 'home' ? 'Home' : 'Garage', pages: pages() },
+      },
+    }
+  })
   host.answers.set('deviceTiles.getTiles', (input) => {
     const ids: readonly number[] = Reflect.get(Object(input), 'deviceIds')
     hub.asked.push(...ids)

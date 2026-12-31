@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
 } from 'react'
+import { REQUEST_SETTLE_MS } from '../../confirm-settle'
 
 /** One request from the host to open a card's own confirmation. `id` is unique per request. */
 export interface DeviceConfirmRequest {
@@ -72,8 +73,7 @@ export function useConfirmRequest(
   }, [ctx, request, word, enabled, open])
 }
 
-/** A press must start this long after a prompt appeared to confirm it: a double press never does. */
-export const REQUEST_SETTLE_MS = 400
+export { REQUEST_SETTLE_MS }
 
 /** The slice of a key event the guard reads. */
 export interface GuardKeyEvent {

@@ -1,10 +1,13 @@
-/** What a command says on the page: what did not run or may not have, and the question before one. */
-import { SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
+/** What a command says: what did not run or may not have, pinned, and the question before one. */
+import { Icon, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
-import { Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import { CONFIRM_KEY } from '../../dashboards/model/tile-command'
 import { Button } from '../kit-parts'
+import { IconCircle } from '../tiles/IconCircle'
+import { TOUCH } from '../tiles/parts'
 import { useWords } from '../words'
+import type { Outcome } from './outcome'
 import type { Commander } from './use-commander'
 
 interface SurfaceProps {
@@ -14,57 +17,92 @@ interface SurfaceProps {
 const wholeKey = (reason: string): string =>
   reason.startsWith('dashboardsApp.') ? reason : `dashboardsApp.command.${reason}`
 
-/** One line for each device whose command did not run, or may have. */
-export function CommandNotes({ commander }: SurfaceProps): ReactElement | null {
+/** As high as two lines of them and part of a third: more scroll. */
+const NOTES_HEIGHT = 190
+const ICON = 40
+const CLOSE = 18
+
+interface NoteProps extends SurfaceProps {
+  readonly deviceId: number
+  readonly outcome: Outcome
+}
+
+function CommandNote({ commander, deviceId, outcome }: NoteProps): ReactElement {
   const { colors, spacing, typography, radius } = useKitTheme()
   const text = useWords()
+  const { name, icon, status, reason, ask } = outcome
+  const unsure = status === 'unsure'
+  const onWeb = reason === 'dashboardsApp.tile.onWeb'
+  return (
+    <View
+      testID="command-note"
+      accessibilityLiveRegion="polite"
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.lg,
+        padding: spacing.lg,
+        borderRadius: radius.tile,
+        backgroundColor: colors.surface,
+      }}
+    >
+      <IconCircle
+        icon={icon === '' ? 'circle-alert' : icon}
+        tone={unsure ? 'warning' : 'danger'}
+        side={ICON}
+      />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text
+          style={{
+            color: colors.foreground,
+            fontSize: typography.size.md,
+            fontWeight: typography.weight.bold,
+          }}
+        >
+          {ask.label === name ? name : `${name}: ${ask.label}`}
+        </Text>
+        <Text style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}>
+          {reason === null ? '' : text(wholeKey(reason))}
+        </Text>
+      </View>
+      {onWeb ? null : (
+        <Button
+          label={text(`dashboardsApp.command.${unsure ? 'check' : 'retry'}`)}
+          kind="secondary"
+          onPress={() => (unsure ? commander.check : commander.retry)(deviceId)}
+        />
+      )}
+      {/* One that may have run is let go by checking it: closing it would let it be sent again. */}
+      {unsure ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={text('dashboardsApp.command.close')}
+          onPress={() => commander.forget(deviceId)}
+          style={{ width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="x" size={CLOSE} color={colors.foregroundMuted} />
+        </Pressable>
+      )}
+    </View>
+  )
+}
+
+/** One line for each device whose command did not run, or may have, outside what scrolls. */
+export function CommandNotes({ commander }: SurfaceProps): ReactElement | null {
+  const { spacing } = useKitTheme()
   const said = [...commander.outcomes].filter(([, { status }]) => status !== 'running')
   if (said.length === 0) return null
   return (
-    <View style={{ gap: spacing.sm, paddingBottom: spacing.md }}>
-      {said.map(([deviceId, { name, status, reason, ask }]) => {
-        const onWeb = reason === 'dashboardsApp.tile.onWeb'
-        const [label, press] =
-          status === 'unsure'
-            ? (['check', commander.check] as const)
-            : onWeb
-              ? (['close', commander.forget] as const)
-              : (['retry', commander.retry] as const)
-        return (
-          <View
-            key={deviceId}
-            accessibilityLiveRegion="polite"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing.md,
-              padding: spacing.lg,
-              borderRadius: radius.lg,
-              backgroundColor: colors.surface,
-            }}
-          >
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text
-                style={{
-                  color: colors.foreground,
-                  fontSize: typography.size.md,
-                  fontWeight: typography.weight.bold,
-                }}
-              >
-                {ask.label === name ? name : `${name}: ${ask.label}`}
-              </Text>
-              <Text style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}>
-                {reason === null ? '' : text(wholeKey(reason))}
-              </Text>
-            </View>
-            <Button
-              label={text(`dashboardsApp.command.${label}`)}
-              kind="secondary"
-              onPress={() => press(deviceId)}
-            />
-          </View>
-        )
-      })}
+    <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
+      {/* scroll-inset-ok: a short list above the screen's own scroller, bounded in height */}
+      <ScrollView
+        style={{ maxHeight: NOTES_HEIGHT, flexGrow: 0 }}
+        contentContainerStyle={{ gap: spacing.sm }}
+      >
+        {said.map(([deviceId, outcome]) => (
+          <CommandNote key={deviceId} commander={commander} deviceId={deviceId} outcome={outcome} />
+        ))}
+      </ScrollView>
     </View>
   )
 }
@@ -107,12 +145,7 @@ export function CommandQuestion({ commander }: SurfaceProps): ReactElement | nul
         {text('dashboardsApp.command.confirm.now', { state: question.state })}
       </Text>
       <View style={{ gap: spacing.md }}>
-        <Button
-          label={`${question.ask.label}: ${question.name}`}
-          kind="danger"
-          size="lg"
-          onPress={confirm}
-        />
+        <Button label={question.ask.label} kind="danger" size="lg" onPress={confirm} />
         <Button
           label={text('dashboardsApp.command.cancel')}
           kind="secondary"

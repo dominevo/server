@@ -2,44 +2,16 @@
  * The commands of a page: what is sent, what is asked first, what is said when it did not run or may
  * not have, and everything that must send nothing.
  */
-import type { DeviceTile } from '@dominevo/types'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { alarmWithCode, garage } from '../../dashboards/__fixtures__/controls'
 import { lampOff, lampOn, lockLocked, scene, tile } from '../../dashboards/__fixtures__/tiles'
-import App from '../index'
+import { answers, button, dialog, ok, open, press, reads, said, sent, yes } from './command-screen'
 import { change, commandError, fireDeviceChange, host, resetHost } from './host-stubs/viewer-kit'
 import { deviceWidget, servePage } from './page-hub'
 
 beforeEach(() => resetHost())
 afterEach(cleanup)
-
-function open() {
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queries}>
-      <App />
-    </QueryClientProvider>,
-  )
-}
-
-const button = (name: string): Promise<HTMLElement> =>
-  screen.findByRole('button', { name: new RegExp(`^${name}($|, )`) }, { timeout: 3_000 })
-const press = async (name: string): Promise<void> => {
-  fireEvent.click(await button(name))
-}
-const dialog = (): HTMLElement | null => screen.queryByRole('dialog')
-const said = (words: string): Promise<HTMLElement> => screen.findByText(words)
-const reads = (): number => host.calls.filter((one) => one === 'deviceTiles.getTiles').length
-const ok = (answer: Partial<{ tile: DeviceTile | null; pending: boolean }> = {}) => ({
-  status: 'ok',
-  tile: null,
-  pending: false,
-  ...answer,
-})
-const answers = (answer: () => unknown): void => void host.commands.set('deviceTiles.run', answer)
-const sent = () => host.sent.map((one) => Reflect.get(Object(one.input), 'action'))
 
 describe('a command from a tile', () => {
   it('is sent once, with a deadline, and shows what the hub answers', async () => {
@@ -182,7 +154,7 @@ describe('a lock, a garage, an alarm', () => {
     expect(sent()).toEqual([])
     expect(dialog()?.textContent).toContain('Unlock Front door?')
     expect(dialog()?.textContent).toContain('State now: Locked.')
-    fireEvent.click(screen.getByText('Unlock: Front door'))
+    await yes('Unlock')
 
     await waitFor(() => expect(sent()).toEqual(['unlock']))
     expect(dialog()).toBeNull()
@@ -236,10 +208,10 @@ describe('a lock, a garage, an alarm', () => {
     await press('Front door')
 
     act(() => change({ status: 'offline' }))
-    fireEvent.click(screen.getByText('Unlock: Front door'))
+    await yes('Unlock')
 
     await said('Not sent: the hub is not connected')
-    expect(sent()).toEqual([])
+    expect(host.attempts).toEqual([])
   })
 
   it('sends nothing at a yes given over a state that changed meanwhile', async () => {
@@ -253,7 +225,7 @@ describe('a lock, a garage, an alarm', () => {
     act(() => fireDeviceChange(1))
     await waitFor(() => expect(reads()).toBeGreaterThan(before))
     await act(async () => new Promise((done) => setTimeout(done, 20)))
-    fireEvent.click(screen.getByText('Unlock: Front door'))
+    await yes('Unlock')
 
     await said('The state has changed, try again')
     expect(dialog()).toBeNull()
@@ -275,7 +247,7 @@ describe('a tile from before', () => {
     act(() => fireDeviceChange(1))
     await waitFor(() => expect(reads()).toBeGreaterThan(before))
     await act(async () => new Promise((done) => setTimeout(done, 20)))
-    fireEvent.click(screen.getByText('Unlock: Front door'))
+    await yes('Unlock')
 
     await said('Not sent: the state shown is old')
     expect(sent()).toEqual([])

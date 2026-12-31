@@ -11,8 +11,8 @@ import type { GridSize } from '../../dashboards/model/layout'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { textSetting } from '../../dashboards/model/widget-name'
 import { handlersFor } from '../commands/handlers'
+import type { Outcome } from '../commands/outcome'
 import { useAim } from '../commands/use-aim'
-import type { Outcome } from '../commands/use-commander'
 import { drawnDeviceOf, mapWidget } from '../map/widget'
 import { useWords } from '../words'
 import { TileView } from './TileView'
@@ -34,6 +34,8 @@ export interface PageCellProps {
   readonly stale: boolean
   /** What became of the last command of the widget's device. */
   readonly command: Outcome['status'] | undefined
+  /** The devices of this widget with a command on its way, joined by commas. */
+  readonly running: string
   readonly onCommand: (deviceId: number, ask: TileAsk) => void
 }
 
@@ -53,7 +55,7 @@ function playerTile(size: GridSize, read: TileRead | undefined) {
 }
 
 function Cell(props: PageCellProps): ReactElement {
-  const { widget, w, h, devices, room, stale, command, onCommand } = props
+  const { widget, w, h, devices, room, stale, command, running, onCommand } = props
   const text = useWords()
   const { language } = useDashboardHost()
   const size = { w, h }
@@ -81,6 +83,7 @@ function Cell(props: PageCellProps): ReactElement {
       language,
       stale: stale && read?.status !== 'pending',
       command,
+      running: running === '' ? undefined : running.split(',').map(Number),
       aimed,
     },
     { tileOf, room, trend, playing },
@@ -101,6 +104,7 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
   a.h === b.h &&
   a.stale === b.stale &&
   a.command === b.command &&
+  a.running === b.running &&
   a.onCommand === b.onCommand &&
   sameRoom(a.room, b.room) &&
   a.devices.length === b.devices.length &&

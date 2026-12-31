@@ -5,7 +5,7 @@ import type { GridSize } from '../../dashboards/model/layout'
 import { BlindPicture } from './BlindPicture'
 import { useTileLook } from './look'
 import { TitleRow } from './parts'
-import { isBlind, knownOf, labelOf } from './rules'
+import { commandOf, isBlind, knownOf, labelOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileState } from './types'
 
@@ -28,6 +28,8 @@ export interface BlindsTileData extends TileState {
 interface BlindsTileProps {
   readonly data: BlindsTileData
   readonly onOpen?: (id: string) => void
+  /** The main command of the cover: a press on a picture, where one is offered. */
+  readonly onPress?: () => void
 }
 
 /** Under a picture: which blind it is; where there is one, the title says that, so where it stands. */
@@ -36,7 +38,8 @@ function under(data: BlindsTileData, blind: BlindData): string {
   return isBlind(data) ? '' : blind.line
 }
 
-export function BlindsTile({ data, onOpen }: BlindsTileProps): ReactElement {
+export function BlindsTile({ data, onOpen, onPress }: BlindsTileProps): ReactElement {
+  const command = commandOf(data, undefined, { kind: 'press' }, onPress)
   const { colors, spacing, typography } = useTileLook()
   return (
     <TileBox size={data.size}>
@@ -55,7 +58,7 @@ export function BlindsTile({ data, onOpen }: BlindsTileProps): ReactElement {
               key={blind.id}
               accessibilityRole="button"
               accessibilityLabel={labelOf(blind.name, blind.line, data.statusWord)}
-              onPress={onOpen && (() => onOpen(blind.id))}
+              onPress={command ?? (onOpen && (() => onOpen(blind.id)))}
               style={{ flex: 1, minWidth: 0, gap: spacing.sm }}
             >
               <BlindPicture open={knownOf(data, blind.open)} height={PICTURE_HEIGHT} />
