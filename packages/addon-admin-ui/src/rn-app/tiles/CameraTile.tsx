@@ -23,11 +23,11 @@ export interface CameraTileData extends TileState {
   readonly stateWords: Partial<Readonly<Record<KitCameraPictureState, string>>>
 }
 
-interface CameraTileProps extends Pick<TileActions, 'onLongPress'> {
+interface CameraTileProps extends Pick<TileActions, 'onPress' | 'onLongPress'> {
   readonly data: CameraTileData
 }
 
-export function CameraTile({ data, onLongPress }: CameraTileProps): ReactElement {
+export function CameraTile({ data, onPress, onLongPress }: CameraTileProps): ReactElement {
   const { colors, radius, spacing, typography } = useTileLook()
   const [playing, setPlaying] = useState(false)
   const [state, setState] = useState<KitCameraPictureState>('still')
@@ -36,7 +36,8 @@ export function CameraTile({ data, onLongPress }: CameraTileProps): ReactElement
   const label = labelOf(data.name, word, data.statusWord)
   // A tap may wake a camera: not from who may only look.
   const tappable = !blind && data.live !== 'never' && data.readOnly !== true
-  const play = tappable ? () => setPlaying(true) : undefined
+  // Where a tap plays nothing, it does what the page gives it.
+  const press = tappable ? () => setPlaying(true) : onPress
   return (
     <TileBox size={data.size}>
       {blind ? null : (
@@ -63,8 +64,8 @@ export function CameraTile({ data, onLongPress }: CameraTileProps): ReactElement
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled: !play && !onLongPress }}
-        onPress={play}
+        accessibilityState={{ disabled: !press && !onLongPress }}
+        onPress={press}
         onLongPress={onLongPress}
         style={{ flex: 1, padding: spacing.lg, alignItems: 'flex-start' }}
       >

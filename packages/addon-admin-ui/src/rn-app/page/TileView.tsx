@@ -46,6 +46,13 @@ export function TileView({ drawn, handlers }: TileViewProps): ReactElement {
       return <RemoteTile data={drawn.data} {...hold} />
     case 'camera':
       // Another camera in the same place starts as a still.
-      return <CameraTile key={drawn.data.deviceId} data={drawn.data} onLongPress={onLongPress} />
+      return (
+        <CameraTile
+          key={drawn.data.deviceId}
+          data={drawn.data}
+          onPress={onPress}
+          onLongPress={onLongPress}
+        />
+      )
   }
 }

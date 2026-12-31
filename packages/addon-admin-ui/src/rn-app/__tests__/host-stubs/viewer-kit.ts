@@ -53,6 +53,10 @@ interface FakeHost {
   heights: Map<string, number>
   /** The width a box with this test id says it has. */
   widths: Map<string, number>
+  /** The devices whose page the app asked for, and what the viewer says of the asking. */
+  opened: number[]
+  openAnswer: 'opened' | 'pending' | 'unavailable'
+  notices: string[]
 }
 
 const fresh = (): FakeHost => ({
@@ -72,6 +76,9 @@ const fresh = (): FakeHost => ({
   keys: [],
   heights: new Map(),
   widths: new Map(),
+  opened: [],
+  openAnswer: 'opened',
+  notices: [],
 })
 
 export let host: FakeHost = fresh()
@@ -351,3 +358,16 @@ export function KitRemotePad({ deviceId }: { deviceId: number }): ReactElement {
     ),
   )
 }
+
+/** The pages of devices the app asked the viewer to open, and what the viewer answers. */
+export const useKitOpenDevice =
+  () =>
+  (deviceId: number): string => {
+    host.opened.push(deviceId)
+    return host.openAnswer
+  }
+
+export const useNotice =
+  () =>
+  ({ title }: { title: string }): void =>
+    void host.notices.push(title)

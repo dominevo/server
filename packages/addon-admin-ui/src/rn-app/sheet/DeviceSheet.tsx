@@ -17,6 +17,7 @@ import type { Commander } from '../commands/use-commander'
 import { SheetHistory } from '../history/SheetHistory'
 import { Button, KitCameraPicture } from '../kit-parts'
 import { DeviceRemote } from '../remote/DeviceRemote'
+import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
 import { ChildList } from './ChildList'
 import { PowerButton, SheetBody } from './SheetBody'
@@ -55,6 +56,7 @@ function SheetContent(props: ContentProps): ReactElement {
   const { colors, spacing, typography, radius } = useKitTheme()
   const text = useWords()
   const { language } = useDashboardHost()
+  const openCamera = useOpenCamera()
   const read = useDetail(deviceId, tile, connected)
   // Kept here: a question takes the body away, and it comes back as it was.
   const [history, setHistory] = useState(false)
@@ -134,6 +136,14 @@ function SheetContent(props: ContentProps): ReactElement {
                   accessibilityLabel={tile.name}
                 />
               </View>
+            ) : null}
+            {tile.kind === 'camera' ? (
+              <Button
+                label={text('dashboardsApp.camera.open')}
+                kind="primary"
+                size="lg"
+                onPress={() => openCamera(drawnDevice(tile, deviceId))}
+              />
             ) : null}
             {remote ? (
               <DeviceRemote deviceId={drawnDevice(tile, deviceId)} off={old || gone} />

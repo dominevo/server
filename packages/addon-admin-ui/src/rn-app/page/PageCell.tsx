@@ -14,6 +14,7 @@ import { handlersFor } from '../commands/handlers'
 import type { Outcome } from '../commands/outcome'
 import { useAim } from '../commands/use-aim'
 import { drawnDeviceOf, mapWidget } from '../map/widget'
+import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
 import { TileView } from './TileView'
 import { useDayTrend } from './use-day-trend'
@@ -72,6 +73,7 @@ function Cell(props: PageCellProps): ReactElement {
     deviceId,
     seriesKey: textSetting(widget, 'series'),
   })
+  const openCamera = useOpenCamera()
   const playing = usePlaying(playerTile(size, read))
   const { aimed, step } = useAim(read?.status === 'ok' ? read.tile : undefined, (ask) => {
     if (deviceId !== undefined) onCommand(deviceId, ask)
@@ -95,6 +97,7 @@ function Cell(props: PageCellProps): ReactElement {
     ask: onCommand,
     step,
     open: onOpen,
+    openCamera,
     openLabel: text('dashboardsApp.sheet.open'),
   })
   return <TileView drawn={drawn} handlers={handlers} />

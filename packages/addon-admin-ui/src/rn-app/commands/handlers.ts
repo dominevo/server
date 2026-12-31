@@ -4,6 +4,7 @@
  */
 import type { DeviceTile } from '@dominevo/types'
 import type { TileRead } from '../../dashboards/data/page-tiles'
+import { drawnDevice } from '../../dashboards/model/containers'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import type { Drawn } from '../map/drawn'
 import type { TileAsk as Press } from '../tiles/types'
@@ -31,6 +32,8 @@ export interface Reach {
   readonly ask: (deviceId: number, ask: TileAsk) => void
   readonly step: ((by: -1 | 1) => void) | undefined
   readonly open: (deviceId: number) => void
+  /** The viewer's own page of a camera. */
+  readonly openCamera: (deviceId: number) => void
   readonly openLabel: string
 }
 
@@ -47,6 +50,11 @@ export function handlersFor(drawn: Drawn, reach: Reach): TileHandlers {
   // Whoever may only look opens the sheet too: it reads.
   if (deviceId === undefined || tileOf(deviceId).status !== 'ok') return commands
   const onLongPress = (): void => open(deviceId)
+  const read = tileOf(deviceId)
+  if (read.status === 'ok' && read.tile.kind === 'camera') {
+    const onPress = (): void => reach.openCamera(drawnDevice(read.tile, deviceId))
+    return { ...commands, onPress, onLongPress, openLabel }
+  }
   // A tile whose press does nothing else opens at a press.
   const idle = !commands.onPress && !commands.onAsk
   const pressOpens = idle && (drawn.kind === 'base' || drawn.kind === 'value')
