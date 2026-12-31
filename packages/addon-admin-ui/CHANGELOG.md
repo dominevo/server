@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.226] - 2026-12-31
+
 ### Changed
 
 - Dashboards on the phone: a room is drawn as a card with how warm and damp it is, how many lights are on, one button for all its lights and one for its blinds; a lock's history in the sheet is titled Latest openings again

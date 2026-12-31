@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.198] - 2026-12-31
+
 ### Changed
 
 - A contact sensor reads Open or Closed, with a door icon that follows it, instead of On or Off with a gauge (dashboard, device list, widgets and Watch).

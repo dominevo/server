@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.268] - 2026-12-31
+
 ### Changed
 
 - Fixed: a doorbell (or other added feature) fed by a linked switch no longer stays deaf for a couple of minutes after a hub restart, and a device link waits quietly for its source device to come up.
