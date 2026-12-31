@@ -394,6 +394,13 @@ const HUMIDITY_LOOK = readingLook('droplets', 'info')
 const AIR_QUALITY_LOOK = readingLook('wind', 'success')
 const LIGHT_SENSOR_LOOK = readingLook('sun', 'warning')
 
+/** A contact is a door: the glyph follows it, open or closed, and the tones are a reading's. */
+const CONTACT_LOOK: HeroLook = ((): HeroLook => {
+  const open = readingLook('door-open', 'info')
+  const closed = readingLook('door-closed', 'info')
+  return { ...open, off: closed.off, idle: closed.idle, standby: closed.standby }
+})()
+
 /** Carbon monoxide: calm is a shield, detected is the alarm. */
 const CO_LOOK = lookOf({
   icon: 'shield-check',
@@ -538,7 +545,7 @@ export const HERO_LOOK_BY_ROLE = {
   [DeviceRole.LockVehicle]: 'inherit',
   [DeviceRole.MediaPlayerTv]: 'inherit',
   [DeviceRole.MotionSensor]: MOTION_LOOK,
-  [DeviceRole.ContactSensor]: 'inherit',
+  [DeviceRole.ContactSensor]: CONTACT_LOOK,
   [DeviceRole.LeakSensor]: LEAK_LOOK,
   [DeviceRole.SmokeSensor]: SMOKE_LOOK,
   [DeviceRole.COSensor]: CO_LOOK,

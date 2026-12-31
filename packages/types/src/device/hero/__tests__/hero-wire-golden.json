@@ -33782,7 +33782,7 @@
           "activity": "idle"
         },
         "look": {
-          "icon": "thermometer-sun",
+          "icon": "door-closed",
           "tone": "muted",
           "background": "plain",
           "animation": "none"
@@ -34156,7 +34156,7 @@
         "state": "idle",
         "stateAssumed": false,
         "look": {
-          "icon": "thermometer-sun",
+          "icon": "door-closed",
           "tone": "muted",
           "background": "plain",
           "animation": "none"

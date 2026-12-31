@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MediaPlayerStatus } from '../../../capabilities/media-player.cap.js'
-import { DeviceFeature, DeviceType } from '../../device-type.js'
+import { DeviceFeature, DeviceRole, DeviceType } from '../../device-type.js'
 import type { HeroModelInput } from '../build-hero-model.js'
 import { buildWire as buildHeroModel, kindOf, PLUG_HEATER } from './hero-test-kit.js'
 import type { HeroControl, HeroModel } from '../hero-model.js'
@@ -531,6 +531,20 @@ describe('layout selects rows, never slots', () => {
     })
     expect(open.rows[0]?.status?.en).toBe('Open')
     expect(build(DeviceType.Sensor, ['contact']).rows[0]?.status?.en).toBe('—')
+  })
+
+  it('a contact sensor says Open / Closed with a door that follows, never On / Off', () => {
+    const contact = (entryOpen: boolean): HeroModel =>
+      build(
+        DeviceType.Sensor,
+        ['contact'],
+        { contact: { entryOpen, lastChangedAt: 1 } },
+        { role: DeviceRole.ContactSensor },
+      )
+    expect([contact(true).title.en, contact(true).look.icon]).toEqual(['Open', 'door-open'])
+    expect([contact(false).title.en, contact(false).look.icon]).toEqual(['Closed', 'door-closed'])
+    const unread = build(DeviceType.Sensor, ['contact'], {}, { role: DeviceRole.ContactSensor })
+    expect(unread.title.en).toBe('—')
   })
 
   it('a bound cap shows in provenance', () => {

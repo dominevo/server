@@ -374,20 +374,27 @@ const networkLinkContribution = contribution('network-link', NetworkLinkStatusSc
 // ── contact / motion-trigger ───────────────────────────────────────────────
 
 const contactContribution = contribution('contact', ContactStatusSchema, (slice) => {
+  // The sensor's own words: never the On / Off of a switch (planning#1696).
+  const words =
+    slice === undefined
+      ? null
+      : slice.entryOpen
+        ? heroPhrase('core.contact.row.status.entryOpen', 'Open')
+        : heroPhrase('core.contact.row.status.else', 'Closed')
   const row: Draft<HeroRow> = {
     id: 'contact',
     icon: slice?.entryOpen === true ? 'door-open' : 'door-closed',
-    status:
-      slice === undefined
-        ? NOT_REPORTED_PHRASE
-        : slice.entryOpen
-          ? heroPhrase('core.contact.row.status.entryOpen', 'Open')
-          : heroPhrase('core.contact.row.status.else', 'Closed'),
+    status: words ?? NOT_REPORTED_PHRASE,
     controls: [],
   }
   return measured(
     {
-      reading: reading('contact', slice === undefined ? 'unknown' : slice.entryOpen ? 'on' : 'off'),
+      reading: reading(
+        'contact',
+        slice === undefined ? 'unknown' : slice.entryOpen ? 'on' : 'off',
+        false,
+        words ?? undefined,
+      ),
       rows: [row],
       ...(slice === undefined ? {} : { scene: { mode: slice.entryOpen ? 'open' : 'closed' } }),
     },
