@@ -7,6 +7,7 @@ import type {
   CapCaller,
   ReadValueItem,
   DeviceTile,
+  HelperSpec,
   IScopedLogger,
   LinkedDevice,
   TileRequest,
@@ -14,6 +15,8 @@ import type {
 } from '@dominevo/types'
 import type { HeroTileChoiceOptions, TileChoice, TileChoicePatch } from '@dominevo/types'
 import {
+  deviceTilesCapability,
+  DeviceType,
   TileRunResultSchema,
   WidgetDesignSchema,
   englishLookup,
@@ -71,8 +74,12 @@ const CAM_LIGHT = 5891
 const MIXED_SWITCH = 66
 const NO_AREA = 67
 const NO_AREA_CHILD = 68
+const GROUP = 70
+const GONE = 71
 const CALLER: CapCaller = { userId: 'u-alice', isAdmin: false }
 const PHONE: CapCaller = { ...CALLER, deviceBinding: 7 }
+
+const grant = (deviceId: number) => ({ kind: 'device' as const, deviceId })
 
 // A person's grants decide alone (D1130): a covered device is seen and run.
 const SCOPE: UserScope = {
@@ -99,6 +106,7 @@ const SCOPE: UserScope = {
     NVR_CHILD,
     CAM_HOST,
     CAM_LIGHT,
+    GROUP,
   ].map((deviceId) => ({
     kind: 'device' as const,
     deviceId,
@@ -189,6 +197,14 @@ interface Opts {
   readonly hosts?: boolean
   /** A primary-child pick still stored on the host, from when it was a container. */
   readonly hostPick?: string
+  /** GROUP is a composed device publishing `group-status`; its block lists `members`. */
+  readonly group?: {
+    readonly members: readonly number[]
+    /** The block read fails, or answers no block. */
+    readonly read?: 'throws' | 'missing'
+    /** A composition that reports like a group and is not one. */
+    readonly helper?: 'statistic'
+  }
   /** The widget watch the provider reports each read to. */
   readonly watch?: WidgetWatchTap
   /** Which add-on each device comes from, and the add-on names (`null` = they cannot be read). */
@@ -270,6 +286,7 @@ function world(opts: Opts = {}) {
     /** The read of a device or of the role defaults that never answers. */
     hangs: null as 'getDevice' | 'getRoleDisplayDefaults' | null,
     detailThrows: new Set<number>(),
+    groupMembers: opts.group?.members ?? [],
     roleDefaults: {} as Record<string, { unit?: string; precision?: number }>,
   }
   let clock = 1000
@@ -847,6 +864,9 @@ function world(opts: Opts = {}) {
     withTags: () => logger,
   }
   const clusterCalls: string[] = []
+  const blockReads: string[] = []
+  const listReads: string[] = []
+  const memberRef = (id: number) => ({ addonId: 'prov', stableId: `m-${String(id)}` })
   const todayCalls: string[] = []
   const provider = createDeviceTilesProvider({
     health: NO_HEALTH_PORTS,
@@ -859,8 +879,60 @@ function world(opts: Opts = {}) {
     deviceStates: () => ({ getAllSnapshots: async () => ({}) }),
     deviceList: () => ({
       ...deviceList,
-      listAll: async (input) =>
-        (await deviceList.listAll(input)).map((d) => ({ ...d, addonId: opts.addons?.of[d.id] })),
+      listAll: async (input) => {
+        listReads.push('all')
+        const rows = (await deviceList.listAll(input)).map((d) => ({
+          ...d,
+          addonId: opts.addons?.of[d.id],
+        }))
+        if (opts.group === undefined) return rows
+        return [
+          ...rows.map((d) => ({ ...d, ...memberRef(d.id) })),
+          {
+            id: GROUP,
+            name: 'All lights',
+            isCamera: false,
+            disabled: false,
+            addonId: 'composer',
+            stableId: 'composed-b1',
+          },
+        ]
+      },
+    }),
+    coreBlocks: () => ({
+      get: async ({ blockId }) => {
+        blockReads.push(blockId)
+        if (opts.group?.read === 'throws') throw new Error('the store is busy')
+        if (opts.group?.read === 'missing') return { block: null }
+        const members = state.groupMembers.map((id) => ({
+          source: memberRef(id),
+          cap: 'switch',
+          fieldPath: 'on',
+        }))
+        const [first] = members
+        if (first === undefined) throw new Error('a group has a member')
+        const helper: HelperSpec =
+          opts.group?.helper === 'statistic'
+            ? {
+                kind: 'statistic',
+                stat: 'mean',
+                window: { kind: 'calendar', period: 'today' },
+                source: first,
+              }
+            : { kind: 'group', templateId: 'light', aggregate: 'any', members }
+        return {
+          block: {
+            source: {
+              kind: 'composition',
+              composition: {
+                target: { kind: 'new', type: DeviceType.Light },
+                features: [],
+                helper,
+              },
+            },
+          },
+        }
+      },
     }),
     addonNames: () => {
       if (opts.addons?.names === null) throw new Error('the registry is not ready')
@@ -884,26 +956,29 @@ function world(opts: Opts = {}) {
         return { status: 'ok', value: 7, unit: 'fps', precision: 1 }
       },
     },
-    deviceProvider: (cap) => ({
-      setOscillationAxis: async (input: unknown) => {
-        ran.push({ cap, method: 'setOscillationAxis', input })
-        return opts.axisAnswer
-      },
-      lock: async (input: unknown) => {
-        ran.push({ cap, method: 'lock', input })
-        if (opts.commandIgnored !== true) state.locked = true
-      },
-      unlock: async (input: unknown) => {
-        ran.push({ cap, method: 'unlock', input })
-        if (opts.commandIgnored !== true) state.locked = false
-      },
-      toggle: async (input: unknown) => {
-        if (opts.commandThrows instanceof Error) throw opts.commandThrows
-        if (opts.commandThrows === true) throw new Error('offline')
-        ran.push({ cap, method: 'toggle', input })
-        if (opts.commandIgnored !== true) state.on = true
-      },
-    }),
+    deviceProvider: (cap, deviceId) =>
+      cap === 'group-status' && (opts.group === undefined || deviceId !== GROUP)
+        ? null
+        : {
+            setOscillationAxis: async (input: unknown) => {
+              ran.push({ cap, method: 'setOscillationAxis', input })
+              return opts.axisAnswer
+            },
+            lock: async (input: unknown) => {
+              ran.push({ cap, method: 'lock', input })
+              if (opts.commandIgnored !== true) state.locked = true
+            },
+            unlock: async (input: unknown) => {
+              ran.push({ cap, method: 'unlock', input })
+              if (opts.commandIgnored !== true) state.locked = false
+            },
+            toggle: async (input: unknown) => {
+              if (opts.commandThrows instanceof Error) throw opts.commandThrows
+              if (opts.commandThrows === true) throw new Error('offline')
+              ran.push({ cap, method: 'toggle', input })
+              if (opts.commandIgnored !== true) state.on = true
+            },
+          },
     subject: async () =>
       opts.subject === null
         ? null
@@ -932,6 +1007,8 @@ function world(opts: Opts = {}) {
     state,
     clusterCalls,
     todayCalls,
+    blockReads,
+    listReads,
   }
 }
 
@@ -1256,6 +1333,160 @@ describe('getDetail', () => {
     expect(r.detail?.tile.primary).toBeNull()
     expect(r.detail?.tile.primaryGated).toBe(true)
     expect(heroActuate).toContain(false)
+  })
+})
+
+describe('getDetail of a group', () => {
+  const ADMIN = { isAdmin: true, scopes: [] }
+  const SESSION: CapCaller = { ...CALLER, features: [] }
+  const ADMIN_SESSION: CapCaller = { ...CALLER, isAdmin: true, interactive: true }
+  const detailOf = async (
+    w: ReturnType<typeof world>,
+    deviceId = GROUP,
+    caller: CapCaller = SESSION,
+  ) => {
+    const r = await w.provider.getDetail({ deviceId, caller })
+    if (r.unchanged || r.detail === null) throw new Error('expected a detail')
+    return { detail: r.detail, revision: r.revision, answer: r }
+  }
+
+  it('answers an administrator every member, in the order of the group', async () => {
+    const w = world({ subject: ADMIN, group: { members: [SWITCH, 98, LOCK] } })
+    const { detail, answer } = await detailOf(w, GROUP, ADMIN_SESSION)
+    expect(detail.memberIds).toEqual([SWITCH, 98, LOCK])
+    const sent = deviceTilesCapability.methods.getDetail.output.parse(answer)
+    expect(sent.unchanged ? null : sent.detail?.memberIds).toEqual([SWITCH, 98, LOCK])
+  })
+
+  it('answers a person the members they may see, and nothing about the others', async () => {
+    const w = world({ group: { members: [98, SWITCH, OWNED_BY_OTHER, LOCK] } })
+    expect((await detailOf(w)).detail.memberIds).toEqual([SWITCH, LOCK])
+  })
+
+  it('has no field when the person sees no member', async () => {
+    const w = world({ group: { members: [98, OWNED_BY_OTHER] } })
+    expect((await detailOf(w)).detail).not.toHaveProperty('memberIds')
+  })
+
+  it('leaves out disabled and operator-hidden members, for an administrator too', async () => {
+    const w = world({ subject: ADMIN, group: { members: [SWITCH, 99, HIDDEN, LOCK] } })
+    expect((await detailOf(w, GROUP, ADMIN_SESSION)).detail.memberIds).toEqual([SWITCH, LOCK])
+  })
+
+  it('leaves out a member whose device is not listed', async () => {
+    const w = world({ subject: ADMIN, group: { members: [GONE, SWITCH] } })
+    expect((await detailOf(w, GROUP, ADMIN_SESSION)).detail.memberIds).toEqual([SWITCH])
+  })
+
+  it('reads nothing more for a device that is not a group', async () => {
+    const w = world({ group: { members: [SWITCH] } })
+    expect((await detailOf(w, LOCK)).detail).not.toHaveProperty('memberIds')
+    expect(w.blockReads).toEqual([])
+    expect(w.listReads).toEqual([])
+  })
+
+  it('has no field for a composition that reports like a group and is not one', async () => {
+    const w = world({ group: { members: [SWITCH], helper: 'statistic' } })
+    expect((await detailOf(w)).detail).not.toHaveProperty('memberIds')
+    expect(w.logs).toEqual([])
+  })
+
+  it.each([
+    'throws',
+    'missing',
+  ] as const)('has no field and logs once when the block read %s', async (read) => {
+    const w = world({ subject: ADMIN, group: { members: [SWITCH], read } })
+    expect((await detailOf(w)).detail).not.toHaveProperty('memberIds')
+    expect(w.logs.map((l) => l.tags)).toEqual([{ deviceId: GROUP }])
+  })
+
+  it('does not ask for the members of a group the caller may not see', async () => {
+    const w = world({ subject: { isAdmin: false, scopes: [] }, group: { members: [SWITCH] } })
+    const r = await w.provider.getDetail({ deviceId: GROUP, caller: SESSION })
+    expect(r.unchanged ? null : r.detail).toBeNull()
+    expect(w.blockReads).toEqual([])
+  })
+
+  it('a change of members, or of what the caller may see, is not answered as unchanged', async () => {
+    const w = world({ group: { members: [SWITCH] } })
+    const again = (ifChangedSince: string) =>
+      w.provider.getDetail({ deviceId: GROUP, ifChangedSince, caller: SESSION })
+    const first = (await detailOf(w)).revision
+    expect(await again(first)).toEqual({ unchanged: true })
+    w.state.groupMembers = [SWITCH, LOCK]
+    const second = await again(first)
+    if (second.unchanged) throw new Error('expected the new members')
+    expect(second.detail?.memberIds).toEqual([SWITCH, LOCK])
+    w.state.scopes = [{ type: 'grants', items: [GROUP, LOCK].map(grant) }]
+    const third = await again(second.revision)
+    if (third.unchanged) throw new Error('expected the narrowed members')
+    expect(third.detail?.memberIds).toEqual([LOCK])
+  })
+
+  describe('who is told, through the router', () => {
+    beforeEach(async () => {
+      await installPolicy()
+    })
+    afterEach(removePolicy)
+
+    const scopes: UserScope[] = [{ type: 'grants', items: [{ kind: 'all-devices' }] }]
+    const signedIn = (isAdmin: boolean): AuthenticatedAgent =>
+      makeUser(isAdmin ? 'admin' : 'user', {
+        id: CALLER.userId,
+        interactive: true,
+        ...(isAdmin ? {} : { scopes }),
+      })
+    const token = (over: {
+      readonly isAdmin?: boolean
+      readonly deviceBinding?: number
+    }): AuthenticatedAgent =>
+      agentFromPrincipal({
+        subjectId: CALLER.userId,
+        username: 'token:t',
+        scopes: over.isAdmin === true ? ['*'] : scopes,
+        isAdmin: false,
+        credentialId: 'c',
+        auditTag: 'token',
+        interactive: false,
+        userDelegated: false,
+        ...over,
+      })
+    const ask = async (user: AuthenticatedAgent, subjectIsAdmin: boolean) => {
+      const w = world({
+        subject: { isAdmin: subjectIsAdmin, scopes: subjectIsAdmin ? [] : [SCOPE] },
+        group: { members: [SWITCH, OWNED_BY_OTHER] },
+      })
+      const router = buildMountedCapRouterForTest('device-tiles', () => w.provider)
+      const answer = await invokeProcedure(
+        router,
+        'getDetail',
+        { ...makeCtx('anonymous'), user },
+        { deviceId: GROUP },
+      )
+      if (!answer.ok) throw new Error(`refused: ${answer.code}`)
+      const parsed = deviceTilesCapability.methods.getDetail.output.parse(answer.value)
+      if (parsed.unchanged || parsed.detail === null) throw new Error('expected a detail')
+      return { memberIds: parsed.detail.memberIds, blockReads: w.blockReads }
+    }
+
+    it.each([
+      ['an administrator who signed in', signedIn(true), true],
+      ['a person who signed in', signedIn(false), false],
+      ["an administrator's phone", token({ deviceBinding: 7 }), true],
+      ["a person's phone", token({ deviceBinding: 7 }), false],
+    ] as const)('names the members to %s', async (_who, user, subjectIsAdmin) => {
+      expect((await ask(user, subjectIsAdmin)).memberIds).toContain(SWITCH)
+    })
+
+    it.each([
+      ["an administrator's narrowed token", token({}), true],
+      ["an administrator's full token", token({ isAdmin: true }), true],
+      ["a person's narrowed token", token({}), false],
+    ] as const)('has no field for %s, and reads no block', async (_who, user, subjectIsAdmin) => {
+      const answer = await ask(user, subjectIsAdmin)
+      expect(answer.memberIds).toBeUndefined()
+      expect(answer.blockReads).toEqual([])
+    })
   })
 })
 

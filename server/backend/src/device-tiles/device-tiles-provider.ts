@@ -80,6 +80,7 @@ import {
 import type { ClusterMetricsReader } from './cluster-metrics.js'
 import { choiceMark, chosenOf, ownChoice, ownChoicesOf, type ChoiceMark } from './own-choice.js'
 import { readValues as readWidgetValues } from './read-values.js'
+import { type CoreBlocksPort, readGroupMemberIds } from './group-members.js'
 import type { TodayExtremesReader } from './today-extremes.js'
 import { type DeviceStatesPort, fleetReader } from './fleet-snapshot.js'
 import { type HealthPorts, healthReads } from './health/health-reads.js'
@@ -151,6 +152,18 @@ function containersOf(visible: readonly SectionDevice[]): readonly FoldedContain
     })
 }
 
+/** A device that is drawn in a list: enabled, and not hidden by the operator. */
+const isListed = (device: SectionDevice): boolean =>
+  !device.disabled && device.display?.hidden !== true
+
+/**
+ * Whether what the caller may see is the person's own reach: a sign-in (an administrator's is
+ * `interactive`, anybody else's carries `features`) or a phone's credential (`deviceBinding`).
+ * Any other credential has a list of its own, which a provider is not told.
+ */
+const reachesAsThePerson = (caller: CapCaller): boolean =>
+  caller.interactive === true || caller.features !== undefined || caller.deviceBinding !== undefined
+
 /** The child a container's row stands in with; the row keeps the container's name and icon. */
 interface StandIn {
   readonly childId: number
@@ -181,6 +194,8 @@ export interface DeviceTilesDeps extends LinkedSetDeps {
   readonly deviceList: () => DeviceListPort | null
   /** What the automatic lists and computed values are judged on. */
   readonly deviceStates: () => DeviceStatesPort | null
+  /** Where the members of a group are read from (planning#1696). */
+  readonly coreBlocks: () => CoreBlocksPort | null
   /** The clock their shared read is spaced with; the real one unless a spec gives another. */
   readonly clock?: SharedReadClock
   /** The readers behind the `node-metric` and `pipeline` value kinds (administrators only). */
@@ -599,9 +614,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       if (list === null) throw new Error('device-manager is not available')
       // One batched read for the whole request: the slim list carries every type.
       const everything = await list.listAll({ projection: 'slim' })
-      const seen = everything.filter(
-        (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
-      )
+      const seen = everything.filter((d) => isListed(d) && mayView(subject, userId, d.id))
       noteIgnoredStandIns(seen)
       for (const c of containersOf(seen)) {
         if (!ids.includes(c.tile.id) || c.tile.primaryChildId === null) continue
@@ -815,6 +828,37 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     })
   }
 
+  /**
+   * The detail with the members of a group (planning#1696): for a signed-in person or their phone,
+   * those they may see that are listed. No member to name, a device that is not a group, any
+   * other credential and members that could not be read all leave the field out, so its absence
+   * says nothing about devices the caller may not see.
+   */
+  const withMembers = async (
+    detail: DeviceDetail,
+    deviceId: number,
+    subject: LinkedSubject,
+    caller: CapCaller,
+  ): Promise<DeviceDetail> => {
+    const { userId } = caller
+    if (!reachesAsThePerson(caller)) return detail
+    if (deps.deviceProvider('group-status', deviceId) === null) return detail
+    try {
+      const memberIds = await readGroupMemberIds(
+        deps,
+        deviceId,
+        (member) => isListed(member) && mayView(subject, userId, member.id),
+      )
+      return memberIds === null || memberIds.length === 0 ? detail : { ...detail, memberIds }
+    } catch (err) {
+      log('warn', deviceId, 'the members of the group could not be read — not listed', {
+        userId,
+        error: errorText(err),
+      })
+      return detail
+    }
+  }
+
   const getDetail: IDeviceTilesProvider['getDetail'] = async (input) => {
     const { userId } = input.caller
     let subject: LinkedSubject
@@ -854,7 +898,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         } else if (verdict?.kind === 'drawn') {
           detail = { ...detail, tile: verdict.tile }
         }
-        if (detail !== null) detail = withOscillationAccess(detail, deviceId, subject)
+        if (detail !== null) {
+          const drawn = withOscillationAccess(detail, deviceId, subject)
+          detail = await withMembers(drawn, deviceId, subject, input.caller)
+        }
       }
     }
     const revision = createHash('sha1')
@@ -892,13 +939,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     if (list === null) return []
     const all = await list.listAll({ projection: 'slim' })
     return all
-      .filter(
-        (d) =>
-          d.groupParentId === deviceId &&
-          !d.disabled &&
-          d.display?.hidden !== true &&
-          mayView(subject, userId, d.id),
-      )
+      .filter((d) => d.groupParentId === deviceId && isListed(d) && mayView(subject, userId, d.id))
       .map((d) => d.id)
   }
 
@@ -1287,9 +1328,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       })
       throw new Error(UNAVAILABLE)
     }
-    const visible = everything.filter(
-      (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
-    )
+    const visible = everything.filter((d) => isListed(d) && mayView(subject, userId, d.id))
     noteIgnoredStandIns(visible)
     const containers = containersOf(visible)
     const folded = new Set(containers.flatMap((c) => c.tile.childIds))

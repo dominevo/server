@@ -70,6 +70,7 @@ async function setup(opts: { readonly bound?: boolean } = {}) {
       nodeMetric: async () => ({ status: 'failed', reason: 'no-value' }),
       pipelineMetric: async () => ({ status: 'failed', reason: 'no-value' }),
     },
+    coreBlocks: () => null,
     deviceList: () => null,
     deviceStates: () => null,
     deviceProvider: () => null,

@@ -54,6 +54,7 @@ import {
 import {
   type IActionsProvider,
   type IHeroLayoutProvider,
+  type ICoreBlocksProvider,
   type IPersonalDeviceAppProvider,
   type IDeviceHistoryProvider,
   type IDeviceManagerProvider,
@@ -1005,6 +1006,7 @@ async function bootstrap() {
       }),
       deviceList: () =>
         capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager') ?? null,
+      coreBlocks: () => capabilityRegistry.getSingleton<ICoreBlocksProvider>('core-blocks') ?? null,
       deviceStates: () =>
         capabilityRegistry.getSingleton<InferProvider<typeof deviceStateCapability>>(
           'device-state',

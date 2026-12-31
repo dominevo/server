@@ -132,6 +132,12 @@ export interface DeviceDetail {
   readonly rows: readonly DetailRow[]
   /** A fan's oscillation axes (planning#1407); absent when it has none or the caller may not run them. */
   readonly oscillation?: readonly DetailOscillationAxis[]
+  /**
+   * The devices of a group (planning#1696), in the group's order, ids only: for a signed-in person
+   * or their phone, those they may see that are enabled and not hidden. Present only when there is
+   * at least one to name.
+   */
+  readonly memberIds?: readonly number[] | undefined
 }
 
 const text = TileTextSchema
@@ -226,4 +232,5 @@ export const DeviceDetailSchema: z.ZodType<DeviceDetail> = z.object({
     }),
   ),
   oscillation: z.array(oscillationAxisSchema).min(1).optional(),
+  memberIds: z.array(z.number().int().nonnegative()).min(1).optional(),
 })

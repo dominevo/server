@@ -185,6 +185,7 @@ export function world(options: WorldOptions = {}): World {
     addonNames: () => new Map(),
     todayExtremes: { read: async () => null },
     clusterMetrics: { nodeMetric: not, pipelineMetric: not },
+    coreBlocks: () => null,
     deviceList: () => ({
       listAll: async () => {
         if (options.houseFails === true) throw new Error('the list failed')

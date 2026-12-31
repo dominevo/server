@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A track answer declares how many points its trajectory holds, so a light track list can show it; a live track and, in a light list, an older one omit it.
+- The detail of a light, blind or other device group now lists the ids of its members that the person asking may see, so a phone dashboard can show them.
 
 ## [0.1.195] - 2026-12-31
 
