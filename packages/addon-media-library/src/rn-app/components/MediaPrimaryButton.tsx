@@ -15,6 +15,8 @@ export interface MediaPrimaryButtonProps {
   readonly label: string
   readonly onPress: () => void
   readonly disabled?: boolean
+  /** `danger` for an action that removes something. */
+  readonly tone?: 'accent' | 'danger'
   /** Take the row's free width. */
   readonly grow?: boolean
   readonly testID?: string
@@ -25,10 +27,13 @@ export function MediaPrimaryButton({
   label,
   onPress,
   disabled = false,
+  tone = 'accent',
   grow = false,
   testID,
 }: MediaPrimaryButtonProps): React.JSX.Element {
   const { colors } = useKitTheme()
+  const fill = tone === 'danger' ? colors.dangerFill : colors.primary
+  const ink = tone === 'danger' ? colors.dangerOn : colors.primaryForeground
   return (
     <Pressable
       accessibilityRole="button"
@@ -40,15 +45,15 @@ export function MediaPrimaryButton({
         styles.button,
         grow ? styles.grow : null,
         disabled ? styles.disabled : null,
-        { backgroundColor: colors.primary },
+        { backgroundColor: fill },
       ]}
       onPress={() => {
         haptics.tap()
         onPress()
       }}
     >
-      <Icon name={icon} size={18} color={colors.primaryForeground} />
-      <Text style={[styles.text, { color: colors.primaryForeground }]} numberOfLines={1}>
+      <Icon name={icon} size={18} color={ink} />
+      <Text style={[styles.text, { color: ink }]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>

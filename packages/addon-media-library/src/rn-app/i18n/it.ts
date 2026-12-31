@@ -1,4 +1,5 @@
 import type { MediaCatalog } from './translate.js'
+import { IT_FILES } from './it-files.js'
 
 /**
  * The media app's own Italian catalog (the `media.*` keys moved from the viewer's locales).
@@ -7,6 +8,7 @@ import type { MediaCatalog } from './translate.js'
 export const IT: MediaCatalog = {
   locale: 'it',
   strings: {
+    ...IT_FILES,
     'media.nav.media': 'Media',
     'media.nav.home': 'Home',
     'media.nav.series': 'Serie',

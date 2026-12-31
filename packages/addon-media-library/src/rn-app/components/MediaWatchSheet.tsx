@@ -20,6 +20,8 @@ export interface MediaMenuEntry {
   readonly id: string
   readonly icon: string
   readonly label: string
+  /** A value at the row's end (a count). */
+  readonly trailing?: React.ReactNode
   readonly onPress: () => void
 }
 
@@ -131,6 +133,7 @@ export function MediaWatchSheet({ target, onClose }: MediaWatchSheetProps): Reac
                 testID={`media-menu-${section.id}-${entry.id}`}
                 leading={<Icon name={entry.icon} size={MENU_ICON} color={colors.foregroundMuted} />}
                 label={entry.label}
+                {...(entry.trailing === undefined ? {} : { trailing: entry.trailing })}
                 onPress={() => {
                   entry.onPress()
                   onClose()

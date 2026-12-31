@@ -118,6 +118,14 @@ export const MEDIA_METHODS = [
   'lookupMovies',
   'follow',
   'unfollow',
+  'getTitleFiles',
+  'previewFileBin',
+  'binFiles',
+  'listBin',
+  'restoreBinEntry',
+  'emptyBin',
+  'setBinKeepDays',
+  'listFileHistory',
 ] as const
 /** The plugin's own cache namespace: the host's QueryClient is shared with the viewer's own screens. */
 export const MEDIA_KEY = ['plugin', 'media'] as const

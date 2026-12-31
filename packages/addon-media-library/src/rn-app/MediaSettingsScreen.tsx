@@ -36,6 +36,7 @@ import {
   KitScreenScroll,
 } from '@dominevo/viewer-kit'
 import { HAS_ADMIN_KIT, MediaAdminForm, MediaPeopleSettings } from './MediaAdminSection.js'
+import { MediaBinSettingsRow } from './components/MediaBinSettingsRow.js'
 import { MediaMyAgeLimit } from './components/MediaMyAgeLimit.js'
 import { MediaNotifications } from './components/MediaNotifications.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
@@ -133,7 +134,14 @@ interface TabBodyProps {
 
 function TabBody({ id }: TabBodyProps): React.JSX.Element {
   if (id === 'notify') return <MediaNotifications />
-  if (id === 'library') return <MediaAdminForm sectionIds={LIBRARY_SECTIONS} />
+  if (id === 'library') {
+    return (
+      <View style={styles.body}>
+        <MediaAdminForm sectionIds={LIBRARY_SECTIONS} />
+        <MediaBinSettingsRow />
+      </View>
+    )
+  }
   if (id === 'services') return <MediaAdminForm sectionIds={SERVICES_SECTIONS} />
   if (id === 'people') return <MediaPeopleSettings />
   return <YourSettings />

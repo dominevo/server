@@ -96,6 +96,11 @@ export interface SettingsParams {
   readonly section?: 'subtitles'
 }
 
+export interface SeasonFilesParams {
+  readonly id: string
+  /** `null`: the files that name no season. */
+  readonly season: number | null
+}
 export type MediaRoute =
   | { readonly name: 'Browse'; readonly params: BrowseParams }
   | { readonly name: 'Series'; readonly params: SeriesParams }
@@ -107,6 +112,10 @@ export type MediaRoute =
   | { readonly name: 'Person'; readonly params: PersonParams }
   | { readonly name: 'Followed'; readonly params: FollowedParams }
   | { readonly name: 'Collection'; readonly params: CollectionParams }
+  | { readonly name: 'Files'; readonly params: ItemParams }
+  | { readonly name: 'SeasonFiles'; readonly params: SeasonFilesParams }
+  | { readonly name: 'FileHistory'; readonly params: ItemParams }
+  | { readonly name: 'Bin'; readonly params: NoParams }
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: SettingsParams }
 
@@ -120,6 +129,21 @@ export function activeMediaSection(path: string): MediaSection {
   if (path === '/catalogue' || path.startsWith('/catalogue/')) return 'catalogue'
   return 'home'
 }
+
+/** A title's files and folder (administrators). */
+export function filesPath(itemId: string): string {
+  return `/files/${encodeURIComponent(itemId)}`
+}
+
+export function seasonFilesPath(itemId: string, seasonNumber: number | null): string {
+  return `${filesPath(itemId)}/season/${seasonNumber ?? 'none'}`
+}
+
+export function fileHistoryPath(itemId: string): string {
+  return `${filesPath(itemId)}/history`
+}
+
+export const MEDIA_BIN = '/bin'
 
 export function seriesPath(
   seriesId: string,
@@ -180,6 +204,21 @@ function parseList(id: string | undefined, query: string): MediaRoute | null {
   if (known !== 'comedies') return { name: 'List', params: { id: known } }
   const genre = decodeId(/(?:^|&)genre=([^&]*)(?:&|$)/.exec(query)?.[1])
   return genre === null ? null : { name: 'List', params: { id: known, genre } }
+}
+
+function parseFiles(
+  raw: string | undefined,
+  history: string | undefined,
+  season: string | undefined,
+): MediaRoute | null {
+  const id = decodeId(raw)
+  if (id === null) return null
+  if (history !== undefined) return { name: 'FileHistory', params: { id } }
+  if (season === undefined) return { name: 'Files', params: { id } }
+  return {
+    name: 'SeasonFiles',
+    params: { id, season: season === 'none' ? null : Number(season) },
+  }
 }
 
 function parseStartAt(query: string): number | null {
@@ -250,6 +289,9 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (clean === '/movies') return { name: 'Browse', params: { section: 'movies' } }
   if (clean === '/videos') return { name: 'Browse', params: { section: 'videos' } }
   if (clean === '/catalogue') return { name: 'Browse', params: { section: 'catalogue' } }
+  if (clean === MEDIA_BIN) return { name: 'Bin', params: {} }
+  const files = /^\/files\/([^/]+)(?:\/(history)|\/season\/(\d{1,4}|none))?$/.exec(clean)
+  if (files !== null) return parseFiles(files[1], files[2], files[3])
   if (clean === '/search') return { name: 'Search', params: {} }
   if (clean === '/settings') {
     const subtitles = /(?:^|&)section=subtitles(?:&|$)/.test(query)

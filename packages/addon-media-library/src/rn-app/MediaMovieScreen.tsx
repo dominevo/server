@@ -47,6 +47,7 @@ import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaWatchlistButton } from './components/MediaWatchlistButton.js'
 import { canWatchlist, detailFacts, ratingAndRuntime } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
+import { useFilesMenu } from './use-files-menu.js'
 import { useItem, useItemDetails, useMediaUrls, useSetWatchlisted } from './use-media.js'
 import { Icon, haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { useLatest } from './use-latest.js'
@@ -115,10 +116,12 @@ export function MediaMovieScreen({ movieId }: MediaMovieScreenProps): React.JSX.
     haptics.tap()
     nav.open(playPath(movieId))
   }
+  const filesMenu = useFilesMenu(detail?.kind === 'movie' ? movieId : null)
   const openMenu = (): void =>
     watchMenu.open({
       title: detail?.title ?? '',
       actions: watchActions(watched ? 1 : 0, 1),
+      extra: filesMenu,
       run: async (next) => singleOutcome(await watchMenu.markItem(movieId, next)),
       watchlist:
         detail === undefined || detail === null || !canWatchlist(detail.kind)

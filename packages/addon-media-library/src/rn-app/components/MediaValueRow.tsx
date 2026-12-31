@@ -11,8 +11,17 @@ export interface MediaValueRowProps {
   readonly label: string
   /** `null`: nothing to say under the name. */
   readonly line: string | null
-  readonly value: string
-  readonly onPress: () => void
+  readonly value?: string
+  /** Drawn at the end in the value's place (and in the chevron's). */
+  readonly right?: React.ReactNode
+  /** Absent: the row says something and opens nothing. */
+  readonly onPress?: () => void
+  /** A row that removes something: in the danger colour, with no chevron. */
+  readonly danger?: boolean
+  /** The name stays whole, on as many lines as it takes (a path). */
+  readonly wrap?: boolean
+  /** A catalog icon before the name. */
+  readonly icon?: string
   readonly last?: boolean
   readonly testID?: string
 }
@@ -21,7 +30,11 @@ export function MediaValueRow({
   label,
   line,
   value,
+  right,
   onPress,
+  danger = false,
+  wrap = false,
+  icon,
   last = false,
   testID,
 }: MediaValueRowProps): React.JSX.Element {
@@ -33,9 +46,13 @@ export function MediaValueRow({
         {...id}
         label={label}
         {...(line === null ? {} : { description: line })}
-        value={value}
+        {...(value === undefined ? {} : { value })}
+        {...(right === undefined ? {} : { right })}
+        {...(onPress === undefined ? {} : { onPress })}
+        {...(danger ? { danger: true, action: true } : {})}
+        {...(wrap ? { wrap: true } : {})}
+        {...(icon === undefined ? {} : { icon })}
         last={last}
-        onPress={onPress}
       />
     )
   const muted = { color: colors.foregroundMuted }
@@ -44,13 +61,19 @@ export function MediaValueRow({
       <MenuRow
         {...id}
         label={label}
-        trailing={<Text style={[styles.value, muted]}>{value}</Text>}
-        onPress={onPress}
+        {...(icon === undefined ? {} : { icon })}
+        {...(danger ? { destructive: true } : {})}
+        trailing={
+          right ?? (value === undefined ? null : <Text style={[styles.value, muted]}>{value}</Text>)
+        }
+        onPress={onPress ?? NOTHING}
       />
       {line === null ? null : <Text style={[styles.line, muted]}>{line}</Text>}
     </View>
   )
 }
+
+const NOTHING = (): void => undefined
 
 const styles = StyleSheet.create({
   value: { fontSize: TYPOGRAPHY.size.md },

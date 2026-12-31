@@ -14,6 +14,10 @@ import { MediaBrowseRoot } from './MediaBrowseRoot.js'
 import { MediaCastBar } from './MediaCastBar.js'
 import { MediaCastRemoteScreen } from './MediaCastRemoteScreen.js'
 import { MediaCollectionScreen } from './MediaCollectionScreen.js'
+import { MediaBinScreen } from './MediaBinScreen.js'
+import { MediaFileHistoryScreen } from './MediaFileHistoryScreen.js'
+import { MediaFilesScreen } from './MediaFilesScreen.js'
+import { MediaSeasonFilesScreen } from './MediaSeasonFilesScreen.js'
 import { MediaFollowedScreen } from './MediaFollowedScreen.js'
 import { MediaListScreen } from './MediaListScreen.js'
 import { MediaMovieScreen } from './MediaMovieScreen.js'
@@ -40,6 +44,7 @@ import {
   type SettingsParams,
   type PersonParams,
   type PlayParams,
+  type SeasonFilesParams,
   type SeriesParams,
 } from './media-routes.js'
 
@@ -115,6 +120,24 @@ function ListRoute({ route }: RouteProps<MediaListParams>): React.JSX.Element {
   return withCastBar(<MediaListScreen list={id} {...(genre !== undefined ? { genre } : {})} />)
 }
 
+function FilesRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
+  return withCastBar(<MediaFilesScreen itemId={route.params.id} />)
+}
+
+function SeasonFilesRoute({ route }: RouteProps<SeasonFilesParams>): React.JSX.Element {
+  return withCastBar(
+    <MediaSeasonFilesScreen itemId={route.params.id} season={route.params.season} />,
+  )
+}
+
+function FileHistoryRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
+  return withCastBar(<MediaFileHistoryScreen itemId={route.params.id} />)
+}
+
+function BinRoute(_props: RouteProps<NoParams>): React.JSX.Element {
+  return withCastBar(<MediaBinScreen />)
+}
+
 function SettingsRoute({ route }: RouteProps<SettingsParams>): React.JSX.Element {
   return withCastBar(<MediaSettingsScreen {...route.params} />)
 }
@@ -163,6 +186,10 @@ export function MediaPluginApp({ initialPath: opened }: PluginRootProps): React.
             options={{ ...DRAG_PAGE, animation: 'fade' }}
           />
           <Stack.Screen name="Cast" component={CastRoute} options={DRAG_PAGE} />
+          <Stack.Screen name="Files" component={FilesRoute} />
+          <Stack.Screen name="SeasonFiles" component={SeasonFilesRoute} />
+          <Stack.Screen name="FileHistory" component={FileHistoryRoute} />
+          <Stack.Screen name="Bin" component={BinRoute} />
           <Stack.Screen name="Search" component={SearchRoute} />
           <Stack.Screen name="Person" component={PersonRoute} />
           <Stack.Screen name="Followed" component={FollowedRoute} />

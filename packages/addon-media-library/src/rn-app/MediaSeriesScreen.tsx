@@ -69,6 +69,7 @@ import { MediaSeriesActions } from './components/MediaSeriesActions.js'
 import { useMediaDevice } from './use-media-device.js'
 import { detailFacts, ratingAndRuntime } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
+import { useFilesMenu } from './use-files-menu.js'
 import type { MediaMenuEntry, MediaMenuSection } from './components/MediaWatchSheet.js'
 import type { MediaItemSummary } from './media-model.js'
 import {
@@ -273,12 +274,13 @@ export function MediaSeriesScreen({
             entries: seasonActions.map(markEntry),
           },
         ]
+  const filesMenu = useFilesMenu(seriesId)
   const openSeriesMenu = (): void =>
     watchMenu.open({
       title: detail?.title ?? '',
       actions: watchActions(seriesWatched, seriesTotal),
       actionsTitle: t('media.watch.wholeSeries'),
-      extra: seasonSection(),
+      extra: [...seasonSection(), ...filesMenu],
       run: async (watched) => {
         holdSeason()
         return singleOutcome(

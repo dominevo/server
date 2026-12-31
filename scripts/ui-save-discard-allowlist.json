@@ -35,6 +35,11 @@
     "reason": "documented instant"
   },
   {
+    "file": "packages/addon-media-library/src/rn-app/MediaBinScreen.tsx",
+    "anchor": "Held/onChange/inline#1",
+    "reason": "documented instant"
+  },
+  {
     "file": "packages/addon-osd-manager/src/components/OsdCameraSection.tsx",
     "anchor": "OsdCameraSection/onChange/inline#1",
     "reason": "live control"
