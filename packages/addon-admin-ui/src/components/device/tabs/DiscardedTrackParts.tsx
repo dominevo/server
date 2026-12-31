@@ -1,5 +1,5 @@
 import type { DiscardInfo, DiscardLabel } from '@dominevo/types'
-import { Badge, Button } from '@dominevo/ui-library'
+import { Badge, Button, cn, formatLocaleFixed } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 
 /**
@@ -43,10 +43,31 @@ export function DiscardBadge({ discard }: { readonly discard: DiscardInfo }) {
   )
 }
 
-/** What the gate measured, or that it measured nothing (absent is not zero). */
-export function DiscardScoreLine({ discard }: { readonly discard: DiscardInfo }) {
+/**
+ * What the gate measured, or that it measured nothing (absent is not zero). `compact` is the
+ * labelling card's short "0.38 of 0.40".
+ */
+export function DiscardScoreLine({
+  discard,
+  compact = false,
+}: {
+  readonly discard: DiscardInfo
+  readonly compact?: boolean
+}) {
   const { t } = useTranslation()
   const { bestScore, appliedMinConfidence } = discard
+  if (compact && bestScore !== undefined) {
+    return (
+      <p className="text-caption text-foreground-subtle">
+        {appliedMinConfidence !== undefined
+          ? t('pipeline.discarded.scoreShort', {
+              score: formatLocaleFixed(bestScore, 2),
+              bar: formatLocaleFixed(appliedMinConfidence, 2),
+            })
+          : t('pipeline.discarded.scoreNoBar', { score: formatLocaleFixed(bestScore, 2) })}
+      </p>
+    )
+  }
   return (
     <p className="text-caption text-foreground-subtle">
       {bestScore !== undefined && appliedMinConfidence !== undefined
@@ -66,6 +87,8 @@ export interface DiscardLabelActionsProps {
   readonly busy: boolean
   /** `null` clears the label. */
   readonly onLabel: (label: DiscardLabel | null) => void
+  /** The labelling card: two equal buttons, the chosen one tinted, no question above. */
+  readonly compact?: boolean
 }
 
 // save-discard: a label is a one-shot verdict on one record, not a settings edit
@@ -74,9 +97,48 @@ export function DiscardLabelActions({
   canLabel,
   busy,
   onLabel,
+  compact = false,
 }: DiscardLabelActionsProps) {
   const { t } = useTranslation()
   if (!canLabel) return null
+  if (compact) {
+    const chosen = (label: DiscardLabel, tint: string) =>
+      cn('flex-1 whitespace-nowrap px-1.5', discard.label === label && tint)
+    return (
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={discard.label === 'was-real'}
+            className={chosen('was-real', 'border-success bg-success/15 text-success')}
+            disabled={busy}
+            onClick={() => onLabel('was-real')}
+          >
+            {t('device.tracksTab.discarded.wasReal', 'It was real')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={discard.label === 'correct-discard'}
+            className={chosen('correct-discard', 'border-danger bg-danger/15 text-danger')}
+            disabled={busy}
+            onClick={() => onLabel('correct-discard')}
+          >
+            {t('device.tracksTab.discarded.correctDiscard', 'Correct discard')}
+          </Button>
+        </div>
+        {/* The row is always there, so a label never moves the cards below. */}
+        <div className="flex min-h-6 justify-end">
+          {discard.label !== undefined && (
+            <Button size="xs" variant="ghost" disabled={busy} onClick={() => onLabel(null)}>
+              {t('device.tracksTab.discarded.clearLabel', 'Clear label')}
+            </Button>
+          )}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="space-y-1.5">
       <p className="text-caption font-semibold uppercase tracking-wider text-foreground-subtle">

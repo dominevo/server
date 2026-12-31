@@ -1,7 +1,7 @@
 /**
  * Pipeline page — master-detail view of the distributed detection pipeline.
  *
- * Two top-level modes, toggled via the `?view=` search param:
+ * Top-level modes, toggled via the `?view=` search param:
  *
  *   Nodes (default, `?view=nodes` or no param) — node-centric master-detail:
  *     Left rail: list of nodes (hub + online agents) plus a synthetic "Cluster"
@@ -13,38 +13,47 @@
  *     decoder) and loud problem surfacing. No charts — see
  *     `components/pipeline/cameras/CamerasOverview.tsx`.
  *
+ *   Unconfirmed (`?view=discarded`) — what the confirmation gate discarded, per camera,
+ *     its labelling queue and proposed bar:
+ *     `components/discard-report/DiscardReportView.tsx`.
+ *
  * Chrome is library `PageShell` (AdminPage's wrapper) so the gutter matches
  * every other Cluster page — never a bare outer `p-4` / top-bar pad stack.
  */
-import { useState, useEffect, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, GitBranch, RefreshCw } from 'lucide-react'
+
 import { Button, PageShell } from '@dominevo/ui-library'
-import { NodeList } from '../components/pipeline/NodeList'
-import { NodeDetail } from '../components/pipeline/NodeDetail'
+import { ChevronDown, GitBranch, RefreshCw } from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
+import { DiscardReportView } from '../components/discard-report/DiscardReportView'
 import { ClusterDetail } from '../components/pipeline/ClusterDetail'
 import { CamerasOverview } from '../components/pipeline/cameras/CamerasOverview'
-import { useTranslation } from 'react-i18next'
+import { NodeDetail } from '../components/pipeline/NodeDetail'
+import { NodeList } from '../components/pipeline/NodeList'
+import { useAuth } from '../contexts/auth-context'
 
 /** Synthetic "all cluster settings" entry shown at the top of the node list. */
 export const CLUSTER_NODE_ID = '__cluster__'
 
 /** Top-level view mode for the Pipeline page. */
-type PipelineViewMode = 'nodes' | 'cameras'
+type PipelineViewMode = 'nodes' | 'cameras' | 'discarded'
 
 /** Parse the `?view=` param; default to `'nodes'`. */
 function parseViewMode(raw: string | null): PipelineViewMode {
-  return raw === 'cameras' ? 'cameras' : 'nodes'
+  return raw === 'cameras' || raw === 'discarded' ? raw : 'nodes'
 }
 
 function ViewModeToggle({
   viewMode,
   onNodes,
   onCameras,
+  onDiscarded,
 }: {
   readonly viewMode: PipelineViewMode
   readonly onNodes: () => void
   readonly onCameras: () => void
+  readonly onDiscarded: () => void
 }): ReactNode {
   const { t } = useTranslation()
   return (
@@ -81,6 +90,20 @@ function ViewModeToggle({
       >
         {t('pipeline.cameras', 'Cameras')}
       </button>
+      <button // ui-check-ok: segmented view toggle; Button chrome fights the selected pill
+        type="button"
+        role="tab"
+        aria-selected={viewMode === 'discarded'}
+        onClick={onDiscarded}
+        className={[
+          'rounded-md px-3 py-1 text-caption font-medium transition-colors',
+          viewMode === 'discarded'
+            ? 'bg-background text-foreground shadow-sm'
+            : 'text-foreground-subtle hover:text-foreground',
+        ].join(' ')}
+      >
+        {t('pipeline.discarded.tab', 'Unconfirmed')}
+      </button>
     </div>
   )
 }
@@ -88,6 +111,7 @@ function ViewModeToggle({
 export function PipelinePage() {
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
+  const { user } = useAuth()
   const viewMode = parseViewMode(params.get('view'))
   const selected = params.get('node') ?? CLUSTER_NODE_ID
 
@@ -133,6 +157,10 @@ export function PipelinePage() {
     setParams({ view: 'cameras' }, { replace: true })
   }
 
+  const handleSwitchToDiscarded = (): void => {
+    setParams({ view: 'discarded' }, { replace: true })
+  }
+
   return (
     <PageShell
       icon={GitBranch}
@@ -158,6 +186,7 @@ export function PipelinePage() {
           viewMode={viewMode}
           onNodes={handleSwitchToNodes}
           onCameras={handleSwitchToCameras}
+          onDiscarded={handleSwitchToDiscarded}
         />
       }
       className="flex h-full min-h-0 flex-col overflow-hidden"
@@ -217,7 +246,11 @@ export function PipelinePage() {
           </>
         ) : (
           <section className="min-h-0 flex-1 overflow-hidden">
-            <CamerasOverview refreshToken={refreshToken} />
+            {viewMode === 'cameras' ? (
+              <CamerasOverview refreshToken={refreshToken} />
+            ) : (
+              <DiscardReportView canLabel={user?.isAdmin === true} refreshToken={refreshToken} />
+            )}
           </section>
         )}
       </div>

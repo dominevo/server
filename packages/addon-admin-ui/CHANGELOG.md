@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+- The Detection page has an Unconfirmed view: what the confirmation filter discarded per camera, a labelling queue with pictures, and a proposed confirmation bar that changes only when you press Apply
 
 ## [0.1.227] - 2026-12-31
 

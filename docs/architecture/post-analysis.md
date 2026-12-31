@@ -2543,7 +2543,9 @@ historical feed, the vector index or a track cascade.
   label first and answers `retrainPicture`. A label never promotes a discard to a
   track. The admin Tracks tab lists discards behind a "Show unconfirmed" switch
   (the ones that notified are always listed) and offers the two labels to an
-  administrator.
+  administrator. The Detection page's `?view=discarded` shows the report per
+  camera, the labelling queue (`&label=<camera>|all`) and one camera's proposal
+  (`&camera=<id>`), whose Apply button is the only write of the bar.
 - **A retraction nothing records says so.** When the verdict has no active
   record or no suppression decision to hand over, `discarded track not offered`
   is logged with the cause.
