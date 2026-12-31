@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2078 of 2094 methods.
+ * Coverage: 2080 of 2096 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -663,7 +663,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "doNotDisturb.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "doNotDisturb.setEnabled": "Turn Do Not Disturb on or off for the device.",
   "doorbell.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "doorbellCall.getMine": "How this doorbell reaches the CALLER's own phones. Only a signed-in person; only their own personal devices; nothing about anyone else's. A doorbell they cannot see reads as one that does not exist (supported: false, no phones).",
   "doorbellCall.getOptions": "Who this doorbell reaches, and who it may reach.",
+  "doorbellCall.setMine": "Choose how this doorbell reaches ONE of the caller's own phones; off removes its entry. When an entry names the person, the first change splits it into one entry per phone they have now, each keeping the mode it had: a phone they add later is then NOT included. Other people's entries and their order are not touched. A list that would pass DOORBELL_CALL_MAX_ENTRIES is not saved: the answer is list-full.",
   "doorbellCall.setSettings": "Replace the list of who this doorbell reaches.",
   "egressRoutes.acquire": "Ask for the local proxy of a route. Call it pinned to YOUR node: the route must run there (wrong-node otherwise: there is no relay). The caller addon is stamped by the transport.",
   "egressRoutes.getRuntime": "The runtime of one route on THIS node; null when the route is not run here.",

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**274 capabilities · 2094 methods.**
+**274 capabilities · 2096 methods.**
 
 ## Method index
 
@@ -673,6 +673,8 @@
 | `doorbell.getStatus` | query | protected | doorbell (auto) |
 | `doorbellCall.getOptions` | query | admin | doorbell-call |
 | `doorbellCall.setSettings` | mutation | admin | doorbell-call |
+| `doorbellCall.getMine` | query | protected | doorbell-call |
+| `doorbellCall.setMine` | mutation | protected | doorbell-call |
 | `egressRoutes.listRoutes` | query | admin | egress-routes |
 | `egressRoutes.upsertRoute` | mutation | admin | egress-routes |
 | `egressRoutes.deleteRoute` | mutation | admin | egress-routes |
@@ -3704,7 +3706,7 @@
 
 ### `doorbell-call` → `doorbellCall.*`
 
-- **Source:** `packages/types/src/capabilities/doorbell-call.cap.ts:73`
+- **Source:** `packages/types/src/capabilities/doorbell-call.cap.ts:113`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped`
 - **Archetypes:** deviceConfig(derived-form) · wrapper(defaultActive)
 - **Provider interface:** `IDoorbellCallProvider`
@@ -3713,6 +3715,8 @@
 |---|---|---|---|---|---|
 | getOptions | `doorbellCall.getOptions` | query | admin | `{ deviceId: number }` | `DoorbellCallOptionsSchema` |
 | setSettings | `doorbellCall.setSettings` | mutation | admin | `{ deviceId: number; settings: DoorbellCallSettingsPatchSchema }` | `void` |
+| getMine | `doorbellCall.getMine` | query | protected | `{ deviceId: number }` | `DoorbellCallMineSchema` |
+| setMine | `doorbellCall.setMine` | mutation | protected | `{ deviceId: number; phoneId: number; mode: DoorbellCallMineModeSchema }` | `DoorbellCallSetMineResultSchema` |
 
 ### `egress-routes` → `egressRoutes.*`
 

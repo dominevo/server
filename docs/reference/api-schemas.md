@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1926 shared schemas.**
+**1931 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3870,15 +3870,43 @@ Enum: `"idle" \| "running" \| "paused" \| "finished" \| "error" \| "unavailable"
 - `recipient`: `string`
 - `mode`: `DoorbellCallModeSchema`
 
+### `DoorbellCallMineModeSchema`
+
+Enum: `"off" \| "call" \| "notification" \| "both"`
+
+### `DoorbellCallMineRefusalSchema`
+
+- `status`: `"refused"`
+- `reason`: `"not-yours" \| "no-doorbell" \| "cannot-be-called" \| "list-full"`
+
+### `DoorbellCallMineSchema`
+
+- `supported`: `boolean`
+- `phones`: `DoorbellCallMyPhoneSchema[]`
+
 ### `DoorbellCallModeSchema`
 
 Enum: `"call" \| "notification" \| "both"`
+
+### `DoorbellCallMyPhoneSchema`
+
+- `deviceId`: `number`
+- `label`: `string`
+- `canBeCalled?`: `boolean`
+- `callsOnly?`: `boolean`
+- `mode`: `DoorbellCallMineModeSchema`
+- `setByUser`: `"own" \| "person"`
 
 ### `DoorbellCallOptionsSchema`
 
 - `supported`: `boolean`
 - `candidates`: `DoorbellCallCandidateSchema[]`
 - `entries`: `DoorbellCallEntrySchema[]`
+
+### `DoorbellCallSetMineResultSchema`
+
+- `DoorbellCallMineRefusalSchema`
+- `DoorbellCallMineSchema`
 
 ### `DoorbellCallSettingsPatchSchema`
 

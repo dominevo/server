@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2094 method paths across 274 capabilities.
+ * Coverage: 2096 method paths across 274 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -688,7 +688,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'doNotDisturb.getStatus': { capName: "do-not-disturb", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'doNotDisturb.setEnabled': { capName: "do-not-disturb", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'doorbell.getStatus': { capName: "doorbell", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
+  'doorbellCall.getMine': { capName: "doorbell-call", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'doorbellCall.getOptions': { capName: "doorbell-call", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'doorbellCall.setMine': { capName: "doorbell-call", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
   'doorbellCall.setSettings': { capName: "doorbell-call", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'egressRoutes.acquire': { capName: "egress-routes", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'egressRoutes.deleteRoute': { capName: "egress-routes", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
