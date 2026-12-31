@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Phone dashboards: room cards and the top sentence write numbers in the viewer's language, the lights count is readable in the light theme, and a lock's history counts openings
 - On the phone, a blind, a light and a fan set to the control style show their buttons and their bar on the tile.
 - Phone dashboards: a level just under full no longer looks cut, long names take two lines, and an event button no longer reads Listening
+- Phone dashboards: a thermostat, a lock, a device with buttons, a player and an alarm have their commands on the tile in the control style
 
 ## [0.1.225] - 2026-12-31
 

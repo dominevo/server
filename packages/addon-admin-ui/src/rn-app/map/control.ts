@@ -1,5 +1,5 @@
-/** A blind, a light and a fan in the control style: what the hub offers on them, on the tile itself. */
-import type { DeviceTile } from '@dominevo/types'
+/** A device in the control style: what the hub offers on it, on the tile itself. */
+import type { DeviceTile, NowPlayingView } from '@dominevo/types'
 import {
   coverPresses,
   isPress,
@@ -9,11 +9,14 @@ import {
   stepperOf,
 } from '../../dashboards/model/large-form'
 import { drawnStyleOf } from '../../dashboards/model/style-sizes'
+import { drawnSubjectOf } from '../../dashboards/model/style-subject'
 import { withUnit } from '../../dashboards/model/tenths'
 import { unitsOf } from '../../dashboards/model/tile-controls'
 import { levelAsk, mainAsk, onlyLooked, pressAsks } from '../commands/offered'
 import type { ControlBar } from '../tiles/ControlTile'
 import { drawingSize, type MapContext } from './context'
+import { climateControl } from './control-climate'
+import { playerControl } from './control-player'
 import type { Drawn } from './drawn'
 import { openShare } from './level'
 import { iconOf, lineOf, nameOf, statusOf, tileState, toneOfTile } from './state'
@@ -68,11 +71,49 @@ function barOf(
 const kindOf = ({ kind }: DeviceTile): Kind | null =>
   kind === 'cover' || kind === 'light' || kind === 'fan' ? kind : null
 
+/** A lock and a device of buttons only: each of what the hub offers, with its word where it fits. */
+function pressControl(context: MapContext, tile: DeviceTile): Drawn | null {
+  const subject = tile.kind === 'lock' ? 'lock' : drawnSubjectOf(tile)
+  if (subject !== 'lock' && subject !== 'buttons') return null
+  const { w, h } = context.size
+  const one = w === 1
+  // Only a lock has one thing one cell can do.
+  if (one && (subject !== 'lock' || mainAsk(tile) === null)) return null
+  const size = drawingSize(context.size, one ? 1 : 3)
+  const most = w < 4 ? IN_ROW : IN_ROW + 1
+  const presses = pressAsks(tile, pressesOf(tile).slice(0, most))
+  const [first] = presses
+  if (!first) return null
+  const word = presses.length === 1 || w >= 4
+  return {
+    kind: 'control',
+    data: {
+      ...tileState(context, tile),
+      size,
+      name: nameOf(context, tile),
+      line: lineOf(context, tile),
+      value: lineOf(context, tile),
+      icon: iconOf(context, tile),
+      tone: toneOfTile(context, tile),
+      buttons: word ? presses.map((press) => ({ ...press, word: 'beside' as const })) : presses,
+      bar: null,
+      ...(one && { cell: { icon: iconOf(context, tile), word: first.label } }),
+    },
+  }
+}
+
 /** `null` = drawn as without the style: another device, one nobody may command, or nobody knows. */
-export function controlTile(context: MapContext, tile: DeviceTile): Drawn | null {
-  const kind = kindOf(tile)
-  if (kind === null || drawnStyleOf(context.widget) !== 'control') return null
+export function controlTile(
+  context: MapContext,
+  tile: DeviceTile,
+  playing: NowPlayingView | null,
+): Drawn | null {
+  if (drawnStyleOf(context.widget) !== 'control') return null
   if (statusOf(tile) !== 'ok' || onlyLooked(tile)) return null
+  if (tile.thermal) return climateControl(context, tile, tile.thermal)
+  if (tile.kind === 'media') return playerControl(context, tile, playing)
+  const kind = kindOf(tile)
+  if (kind === null) return pressControl(context, tile)
   const { w } = context.size
   // A blind has no single thing one cell could do.
   if (w === 1 && (kind === 'cover' || mainAsk(tile) === null)) return null

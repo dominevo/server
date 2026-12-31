@@ -35,7 +35,7 @@ export function deviceTile(context: MapContext, tile: DeviceTile, beside: Beside
   if (tile.kind === 'alarm') return alarmTile(context, tile)
   if (tile.kind === 'camera') return cameraTile(context, tile)
   // Before the lock: a garage door in this style shows its buttons, and each of them asks.
-  const controls = controlTile(context, tile)
+  const controls = controlTile(context, tile, playing)
   if (controls) return controls
   if (tile.kind === 'lock' || tile.guarded) return locked(context, tile)
   if (tile.kind === 'sensor-measurement') return sensorTile(context, tile, trend)

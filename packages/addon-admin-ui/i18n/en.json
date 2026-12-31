@@ -50,6 +50,7 @@
   "dashboardsApp.tile.old": "Old value",
   "dashboardsApp.tile.onWeb": "Opens on the web page",
   "dashboardsApp.tile.widget": "Widget",
+  "dashboardsApp.tile.now": "now {{value}}",
   "dashboardsApp.tile.towards": "Towards {{value}}",
   "dashboardsApp.tile.lightsOf": "Lights of {{room}}",
   "dashboardsApp.tile.lights": "Lights",

@@ -5,7 +5,9 @@
 import type { DeviceTile } from '@dominevo/types'
 import type { TileRead } from '../../dashboards/data/page-tiles'
 import { drawnDevice } from '../../dashboards/model/containers'
+import { choiceOf } from '../../dashboards/model/large-form'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
+import { STEP_DOWN, STEP_UP } from '../map/control-climate'
 import type { Drawn } from '../map/drawn'
 import type { RoomTileData } from '../tiles/RoomTile'
 import type { TileAsk as Press } from '../tiles/types'
@@ -127,6 +129,18 @@ function commandsFor(drawn: Drawn, { deviceId, tileOf, ask, step, open }: Reach)
     }
     case 'climate':
       return { onStep: step }
+    case 'control-climate': {
+      const choice = choiceOf(tile)
+      return {
+        onButton: (id) => {
+          if (id === STEP_DOWN || id === STEP_UP) return step?.(id === STEP_UP ? 1 : -1)
+          const chosen = choice?.options.find((one) => one.value === id)
+          if (choice && chosen) {
+            ask(deviceId, { command: choice.command, label: chosen.label.text, value: id })
+          }
+        },
+      }
+    }
     case 'media':
       return { onButton: (id) => sent(buttonAsk(tile, id))?.() }
     case 'alarm':

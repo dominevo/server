@@ -39,11 +39,30 @@ export interface ControlBar {
   readonly fixed: boolean
 }
 
+/** One button as it is drawn. */
+export interface Face {
+  readonly id: string
+  /** `''`: the word alone says it. */
+  readonly icon: string
+  readonly label: string
+  /** It takes the colour of what is on. */
+  readonly main: boolean
+  readonly on: boolean
+  /** Its label is written on it, beside the picture or under it. */
+  readonly word?: 'beside' | 'under'
+  /** What is already so: drawn whole, and a press asks nothing. */
+  readonly held?: boolean
+}
+
 export interface ControlTileData extends TileData {
   /** The state in the fewest words. */
   readonly value: string
-  readonly buttons: readonly Press[]
+  readonly buttons: readonly (Press & Pick<Face, 'word'>)[]
   readonly bar: ControlBar | null
+  /** What one cell draws; absent: the power. */
+  readonly cell?: { readonly icon: string; readonly word: string }
+  /** A player: the bar is its volume, after its buttons, behind this picture where there is one. */
+  readonly volume?: { readonly icon?: string }
 }
 
 interface ControlTileProps extends TileActions {
@@ -59,21 +78,33 @@ const solidOf = (colors: Parameters<typeof toneLook>[0], tone: TileTone) => {
   return { fill, ink: strength === 1 ? ink : colors.backgroundElevated }
 }
 
-type PartProps = Omit<ControlTileProps, 'onAsk' | 'onRetry'>
+export interface PartProps extends Omit<ControlTileProps, 'data' | 'onAsk' | 'onRetry'> {
+  readonly data: ControlTileData
+}
 
-function Button({ press, ...props }: PartProps & { readonly press: Press }): ReactElement {
+type ButtonProps = Pick<PartProps, 'onButton' | 'onLongPress' | 'openLabel'> & {
+  readonly data: TileData
+  readonly press: Face
+}
+
+export function TileButton({ press, ...props }: ButtonProps): ReactElement {
   const { data, onButton, onLongPress, openLabel } = props
-  const { colors, radius } = useTileLook()
-  const run = commandOf(data, undefined, { kind: 'press' }, onButton && (() => onButton(press.id)))
-  const filled = press.main && data.tone !== 'neutral'
-  const look = filled
-    ? solidOf(colors, data.tone)
-    : { fill: colors.surfaceHover, ink: colors.foreground }
+  const { colors, radius, spacing, typography } = useTileLook()
+  const run = press.held
+    ? undefined
+    : commandOf(data, undefined, { kind: 'press' }, onButton && (() => onButton(press.id)))
+  const look =
+    press.main && data.tone !== 'neutral'
+      ? solidOf(colors, data.tone)
+      : {
+          fill: press.held ? colors.neutralFill : colors.surfaceHover,
+          ink: colors.foreground,
+        }
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={press.label}
-      accessibilityState={{ disabled: !run, selected: press.on }}
+      accessibilityState={{ disabled: !run && !press.held, selected: press.on }}
       onPress={run}
       onLongPress={onLongPress}
       {...openerActions(onLongPress, openLabel)}
@@ -85,7 +116,10 @@ function Button({ press, ...props }: PartProps & { readonly press: Press }): Rea
         overflow: 'hidden',
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: run ? 1 : 0.5,
+        flexDirection: press.word === 'beside' ? 'row' : 'column',
+        gap: press.word === 'under' ? spacing.xs : GAP,
+        paddingHorizontal: press.word === undefined ? 0 : spacing.xs,
+        opacity: run || press.held ? 1 : 0.5,
       }}
     >
       <View
@@ -98,9 +132,24 @@ function Button({ press, ...props }: PartProps & { readonly press: Press }): Rea
           backgroundColor: look.fill,
         }}
       />
-      <View>
-        <Icon name={press.icon} size={GLYPH} color={look.ink} />
-      </View>
+      {press.icon === '' ? null : (
+        <View>
+          <Icon name={press.icon} size={GLYPH} color={look.ink} />
+        </View>
+      )}
+      {press.word === undefined && press.icon !== '' ? null : (
+        <Text
+          numberOfLines={1}
+          style={{
+            flexShrink: 1,
+            color: look.ink,
+            fontSize: typography.size.sm,
+            fontWeight: typography.weight.bold,
+          }}
+        >
+          {press.label}
+        </Text>
+      )}
     </Pressable>
   )
 }
@@ -218,13 +267,13 @@ function Cell(props: PartProps): ReactElement {
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: GAP }}
       >
         <View>
-          <Icon name="power" size={POWER_GLYPH} color={ink} />
+          <Icon name={data.cell?.icon ?? 'power'} size={POWER_GLYPH} color={ink} />
         </View>
         <Text
           numberOfLines={1}
           style={{ color: ink, fontSize: typography.size.sm, fontWeight: typography.weight.bold }}
         >
-          {data.value}
+          {data.cell?.word ?? data.value}
         </Text>
       </Pressable>
       <View style={{ position: 'absolute', top: PADDING, right: PADDING, pointerEvents: 'none' }}>
@@ -234,23 +283,90 @@ function Cell(props: PartProps): ReactElement {
   )
 }
 
-function Strip(props: PartProps): ReactElement {
+/** The name and the state over the controls of one row: a press beside them opens what is behind. */
+export function NameRow(props: PartProps): ReactElement {
   const { data } = props
   const { colors, typography } = useTileLook()
-  const [power] = data.buttons
-  const { bar } = data
-  // A light and a fan: power and its bar; a blind: its buttons, and the bar beside them where it fits.
-  const beside = bar !== null && data.buttons.length === 1
   return (
-    <View style={{ flex: 1, padding: PADDING, gap: GAP }}>
-      <Pressable
-        {...whole(props)}
-        style={{ height: LABEL, flexDirection: 'row', alignItems: 'center', gap: GAP }}
+    <Pressable
+      {...whole(props)}
+      style={{ height: LABEL, flexDirection: 'row', alignItems: 'center', gap: GAP }}
+    >
+      <Text
+        numberOfLines={1}
+        style={{
+          flex: 1,
+          color: colors.foreground,
+          fontSize: typography.size.md,
+          fontWeight: typography.weight.bold,
+        }}
       >
+        {data.name}
+      </Text>
+      <Text
+        numberOfLines={1}
+        style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}
+      >
+        {data.value}
+      </Text>
+      <StatusMark state={data} />
+    </Pressable>
+  )
+}
+
+export const STRIP = { flex: 1, padding: PADDING, gap: GAP } as const
+
+/** What says that the bar after it is the volume. */
+function VolumeMark({ icon }: { readonly icon: string }): ReactElement {
+  const { colors } = useTileLook()
+  return (
+    <View style={{ justifyContent: 'center' }}>
+      <Icon name={icon} size={GLYPH} color={colors.foregroundMuted} />
+    </View>
+  )
+}
+
+const buttonsOf = (props: PartProps): readonly ReactElement[] =>
+  props.data.buttons.map((press) => <TileButton key={press.id} {...props} press={press} />)
+
+function Strip(props: PartProps): ReactElement {
+  const { data } = props
+  const [power] = data.buttons
+  const { bar, volume } = data
+  // A light and a fan: power and its bar; a blind: its buttons, and the bar beside them where it fits.
+  const beside = !volume && bar !== null && data.buttons.length === 1
+  return (
+    <View style={STRIP}>
+      <NameRow {...props} />
+      <View style={{ flex: 1, flexDirection: 'row', gap: BUTTON_GAP }}>
+        {beside && power ? (
+          <View style={{ width: COLUMN }}>
+            <TileButton {...props} press={power} />
+          </View>
+        ) : (
+          <View style={{ flex: 1, flexDirection: 'row', gap: BUTTON_GAP }}>{buttonsOf(props)}</View>
+        )}
+        {volume?.icon === undefined || bar === null ? null : <VolumeMark icon={volume.icon} />}
+        {bar === null ? null : <Bar {...props} bar={bar} />}
+      </View>
+    </View>
+  )
+}
+
+/** The icon of the device, its name and its state: a press on them opens what is behind. */
+export function Head(props: PartProps): ReactElement {
+  const { data } = props
+  const { colors, typography } = useTileLook()
+  return (
+    <Pressable
+      {...whole(props)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: PADDING }}
+    >
+      <IconCircle icon={data.icon} tone={toneOf(data, data.tone)} side={HEAD_ICON} />
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           numberOfLines={1}
           style={{
-            flex: 1,
             color: colors.foreground,
             fontSize: typography.size.md,
             fontWeight: typography.weight.bold,
@@ -262,62 +378,43 @@ function Strip(props: PartProps): ReactElement {
           numberOfLines={1}
           style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}
         >
-          {data.value}
+          {data.line}
         </Text>
-        <StatusMark state={data} />
-      </Pressable>
-      <View style={{ flex: 1, flexDirection: 'row', gap: BUTTON_GAP }}>
-        {beside && power ? (
-          <View style={{ width: COLUMN }}>
-            <Button {...props} press={power} />
-          </View>
-        ) : (
-          <View style={{ flex: 1, flexDirection: 'row', gap: BUTTON_GAP }}>
-            {data.buttons.map((press) => (
-              <Button key={press.id} {...props} press={press} />
-            ))}
-          </View>
-        )}
-        {bar === null ? null : <Bar {...props} bar={bar} />}
       </View>
+      <StatusMark state={data} />
+    </Pressable>
+  )
+}
+
+/** The buttons of a player over its volume. */
+function PlayerBlock(props: PartProps): ReactElement {
+  const { data } = props
+  const { spacing } = useTileLook()
+  const { bar, volume } = data
+  return (
+    <View style={{ flex: 1, padding: spacing.lg, gap: spacing.lg }}>
+      <Head {...props} />
+      <View style={{ flex: 1, flexDirection: 'row', gap: BUTTON_GAP }}>{buttonsOf(props)}</View>
+      {bar === null ? null : (
+        <View style={{ flex: 1, flexDirection: 'row', gap: BUTTON_GAP }}>
+          {volume?.icon === undefined ? null : <VolumeMark icon={volume.icon} />}
+          <Bar {...props} bar={bar} />
+        </View>
+      )}
     </View>
   )
 }
 
 function Block(props: PartProps): ReactElement {
   const { data } = props
-  const { colors, spacing, typography } = useTileLook()
+  const { spacing } = useTileLook()
   const { bar, buttons } = data
   // A blind four cells wide: its bar lies over its buttons. Else the buttons stand beside the bar.
   const stacked = bar?.from === 'left' && buttons.length > 1
   const column = bar !== null && !stacked
   return (
     <View style={{ flex: 1, padding: spacing.lg, gap: spacing.lg }}>
-      <Pressable
-        {...whole(props)}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: PADDING }}
-      >
-        <IconCircle icon={data.icon} tone={toneOf(data, data.tone)} side={HEAD_ICON} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text
-            numberOfLines={1}
-            style={{
-              color: colors.foreground,
-              fontSize: typography.size.md,
-              fontWeight: typography.weight.bold,
-            }}
-          >
-            {data.name}
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}
-          >
-            {data.line}
-          </Text>
-        </View>
-        <StatusMark state={data} />
-      </Pressable>
+      <Head {...props} />
       <View style={{ flex: 1, flexDirection: column ? 'row' : 'column', gap: BUTTON_GAP }}>
         {bar === null ? null : <Bar {...props} bar={bar} />}
         <View
@@ -326,9 +423,7 @@ function Block(props: PartProps): ReactElement {
             ...(column ? { width: COLUMN } : { flex: 1, flexDirection: 'row' }),
           }}
         >
-          {buttons.map((press) => (
-            <Button key={press.id} {...props} press={press} />
-          ))}
+          {buttonsOf(props)}
         </View>
       </View>
     </View>
@@ -338,7 +433,7 @@ function Block(props: PartProps): ReactElement {
 export function ControlTile(props: ControlTileProps): ReactElement {
   const { data } = props
   if (data.size.w === 1) return <Cell {...props} />
-  const Form = data.size.h === 1 ? Strip : Block
+  const Form = data.size.h === 1 ? Strip : data.volume ? PlayerBlock : Block
   return (
     <TileBox size={data.size}>
       <View style={{ flex: 1, opacity: data.stale === true ? 0.55 : 1 }}>
