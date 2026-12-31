@@ -106,7 +106,8 @@ export function agendaDrawn(context: MapContext, reads: AgendaReads): AgendaDraw
   const again = retry === undefined ? {} : { retry }
   if (size.w < 2 || size.h < 2) {
     const [next] = rows
-    const line = next ? `${next.when} ${next.title}` : (note ?? '')
+    // A note says that a part was not read: the next of the rest would pass for the next of all.
+    const line = note ?? (next ? `${next.when} ${next.title}` : '')
     return {
       kind: 'line',
       drawn: quietTile(aged, { name, line, icon: 'calendar-days' }),

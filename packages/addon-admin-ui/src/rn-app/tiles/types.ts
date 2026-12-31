@@ -26,6 +26,8 @@ export interface TileState {
   readonly stale?: boolean
   /** Nothing is done at a press: the question is asked first. */
   readonly asks?: boolean
+  /** An alarm that sounds: its name and its state are said in the danger tone. */
+  readonly alarmed?: boolean
   /** Words for what the drawing alone says: on its way, not answered, an old value. Read aloud. */
   readonly statusWord?: string
 }

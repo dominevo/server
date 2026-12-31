@@ -27,7 +27,8 @@ import { stateOf } from './state'
 
 export interface WeatherReads {
   readonly forecast: WidgetRead<Forecast>
-  readonly units: UnitPreferences
+  /** `null` while the person's unit is not known. */
+  readonly units: UnitPreferences | null
   /** The phone's: its language and its region. */
   readonly locale: string
   readonly now: number
@@ -93,6 +94,15 @@ interface Told {
   readonly noHours: string
 }
 
+/** Degrees as the person reads them; before that is known, the hub's, with their own letter. */
+const degreesIn =
+  (units: UnitPreferences | null) =>
+  (celsius: number | null): string => {
+    if (units) return degreesOf(celsius, preferenceForQuantity(units, 'temperature'))
+    const hubs = degreesOf(celsius, 'metric')
+    return celsius === null ? hubs : `${hubs}C`
+  }
+
 /** The words of a forecast at this moment, on the clock of its place. */
 function toldOf(context: MapContext, { data }: Ready, reads: WeatherReads): Told {
   const { text, widget, size } = context
@@ -101,7 +111,7 @@ function toldOf(context: MapContext, { data }: Ready, reads: WeatherReads): Told
   const formatOf = formatsIn(locale, data.place.timeZone ?? undefined)
   const hourFormat = formatOf({ hour: 'numeric' })
   const timeFormat = formatOf({ hour: 'numeric', minute: '2-digit' })
-  const scale = preferenceForQuantity(units, 'temperature')
+  const degrees = degreesIn(units)
   const skyOf = (point: SkyPoint): string | null => {
     const word = cardWordOf(point)
     return word === null ? null : text(`dashboardsApp.weather.sky.${word}`)
@@ -119,12 +129,12 @@ function toldOf(context: MapContext, { data }: Ready, reads: WeatherReads): Told
   return {
     sky: current && skyOf(current),
     rain,
-    temperature: degreesOf(current?.temperature ?? null, scale),
+    temperature: degrees(current?.temperature ?? null),
     old: isOld ? text('dashboardsApp.weather.old', { count: ageHours }) : null,
     icon: widget.look?.icon ?? skyIconOf(word),
     hours: ahead.slice(0, hoursShown(size)).map((one) => {
       const hour = hourFormat.format(one.startMs)
-      const temperature = degreesOf(one.temperature, scale)
+      const temperature = degrees(one.temperature)
       const sky = skyOf(one) ?? text('dashboardsApp.tile.unknown')
       return { key: one.startMs, hour, temperature, label: `${hour}, ${sky}, ${temperature}` }
     }),

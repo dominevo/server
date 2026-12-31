@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
 import { useTileLook } from './look'
+import { TOUCH } from './parts'
 import { labelOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileState } from './types'
@@ -119,7 +120,12 @@ export function AgendaTile({ data, onPress, onRetry }: AgendaTileProps): ReactEl
             list
           )}
           {onRetry && data.note !== undefined ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={data.note} onPress={onRetry}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={data.note}
+              onPress={onRetry}
+              style={{ minHeight: TOUCH, justifyContent: 'center' }}
+            >
               {note}
             </Pressable>
           ) : (

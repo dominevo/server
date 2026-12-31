@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On the phone, a blind, a light and a fan set to the control style show their buttons and their bar on the tile.
 - Phone dashboards: a level just under full no longer looks cut, long names take two lines, and an event button no longer reads Listening
 - Phone dashboards: a thermostat, a lock, a device with buttons, a player and an alarm have their commands on the tile in the control style
+- Phone dashboards: a one-row alarm always says its name and state, and old values, missing devices, partial agendas and an unknown temperature unit are no longer shown as certain
 
 ## [0.1.225] - 2026-12-31
 

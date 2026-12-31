@@ -22,12 +22,17 @@ export function alarmTile(context: MapContext, tile: DeviceTile): Drawn {
     !onlyLooked(tile) &&
     modes !== undefined &&
     fits(w, h, modes.options.length)
-  if (!modes || (!control && (w < 4 || h < 2))) return locked(context, tile)
+  const alarmed = tile.state === 'triggered' && { alarmed: true }
+  if (!modes || (!control && (w < 4 || h < 2))) {
+    const plain = locked(context, tile)
+    return plain.kind === 'lock' ? { kind: 'lock', data: { ...plain.data, ...alarmed } } : plain
+  }
   const { asks: _asks, ...state } = tileState(context, tile)
   return {
     kind: 'alarm',
     data: {
       ...state,
+      ...alarmed,
       size: drawingSize(context.size, control ? 3 : 2),
       ...(control && { control: { icon: iconOf(context, tile), tone: toneOfTile(context, tile) } }),
       title: nameOf(context, tile),
@@ -45,11 +50,14 @@ export function alarmTile(context: MapContext, tile: DeviceTile): Drawn {
 
 const isMode = (id: string): id is Mode => Object.hasOwn(ALARM_ICONS, id)
 
-/** Whether a button for each mode has room: four in a row or two by two, six in two or three rows. */
+/**
+ * Whether a button for each mode has room: four in two by two, six in two or three rows. Never in one
+ * row: the buttons would leave none for the name and the state of the panel, and a tile offers only
+ * the modes the panel is not in, so none of them says where it stands.
+ */
 function fits(w: number, h: number, modes: number): boolean {
-  if (w < 2) return false
+  if (w < 2 || h < 2) return false
   const few = modes <= MODES_IN_ROW
-  if (h === 1) return w >= WIDE && few
   return w >= WIDE || few || h > 2
 }
 

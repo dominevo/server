@@ -283,14 +283,28 @@ function Cell(props: PartProps): ReactElement {
   )
 }
 
-/** The name and the state over the controls of one row: a press beside them opens what is behind. */
+/**
+ * The name and the state over the controls of one row: a press beside them opens what is behind. What
+ * is pressed reaches the edges of the tile and the controls under it, without moving either.
+ */
 export function NameRow(props: PartProps): ReactElement {
   const { data } = props
   const { colors, typography } = useTileLook()
   return (
     <Pressable
       {...whole(props)}
-      style={{ height: LABEL, flexDirection: 'row', alignItems: 'center', gap: GAP }}
+      style={{
+        height: PADDING + LABEL + GAP,
+        marginTop: -PADDING,
+        marginBottom: -GAP,
+        marginHorizontal: -PADDING,
+        paddingTop: PADDING,
+        paddingBottom: GAP,
+        paddingHorizontal: PADDING,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: GAP,
+      }}
     >
       <Text
         numberOfLines={1}

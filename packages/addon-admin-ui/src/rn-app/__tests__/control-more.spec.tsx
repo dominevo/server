@@ -185,7 +185,6 @@ describe('a player in the control style', () => {
 
 describe('an alarm in the control style', () => {
   it.each([
-    { w: 4, h: 1 },
     { w: 2, h: 2 },
     { w: 4, h: 2 },
   ])('asks before it arms, at %o', async (cells) => {

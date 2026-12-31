@@ -155,6 +155,7 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
           tapTitle={widget.tap?.kind === 'page' ? pageTitles.get(widget.tap.pageId) : undefined}
           onPage={goTo}
           onShades={listShades}
+          onReload={tiles.reload}
         />
       )
     },

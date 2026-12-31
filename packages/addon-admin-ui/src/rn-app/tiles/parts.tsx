@@ -23,14 +23,30 @@ interface TitleRowProps {
 export function TitleRow({ title, note, noteColor, state }: TitleRowProps): ReactElement {
   const { colors, spacing, typography } = useTileLook()
   const words = { fontSize: typography.size.md, fontWeight: typography.weight.medium }
+  const marked = state?.alarmed ? 'alarmed-words' : undefined
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
-      <Text numberOfLines={1} style={{ ...words, color: colors.foregroundMuted, flexShrink: 1 }}>
+      <Text
+        testID={marked}
+        numberOfLines={1}
+        style={{
+          ...words,
+          color: state?.alarmed ? colors.danger : colors.foregroundMuted,
+          flexShrink: 1,
+        }}
+      >
         {title}
       </Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
         {note === undefined ? null : (
-          <Text numberOfLines={1} style={{ ...words, color: noteColor ?? colors.foregroundMuted }}>
+          <Text
+            testID={marked}
+            numberOfLines={1}
+            style={{
+              ...words,
+              color: state?.alarmed ? colors.danger : (noteColor ?? colors.foregroundMuted),
+            }}
+          >
             {note}
           </Text>
         )}

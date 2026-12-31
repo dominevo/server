@@ -51,8 +51,10 @@ export function BaseTile({
   const warn = warnLook({ colors, mode })
   const ink = solid ? warn.ink : colors.foreground
   const quiet = solid ? warn.quiet : colors.foregroundMuted
+  const marked = data.alarmed ? 'alarmed-words' : undefined
   const name = (
     <Text
+      testID={marked}
       numberOfLines={
         stacked
           ? nameLines(data.name, fontScale)
@@ -64,7 +66,7 @@ export function BaseTile({
       }
       maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
       style={{
-        color: ink,
+        color: data.alarmed ? colors.danger : ink,
         fontSize: stacked ? typography.size.sm : typography.size.lg,
         fontWeight: typography.weight.bold,
         ...(stacked && { lineHeight: NAME_LINE, textAlign: 'center' }),
@@ -77,10 +79,11 @@ export function BaseTile({
   const line =
     data.line === '' ? null : (
       <Text
+        testID={marked}
         numberOfLines={1}
         maxFontSizeMultiplier={stacked ? CELL_TEXT_SCALE : undefined}
         style={{
-          color: quiet,
+          color: data.alarmed ? colors.danger : quiet,
           fontSize: stacked ? typography.size.xs : typography.size.sm,
           ...(stacked && { textAlign: 'center' }),
         }}

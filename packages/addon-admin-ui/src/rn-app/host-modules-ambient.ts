@@ -26,6 +26,7 @@ declare module 'react-native' {
     readonly paddingLeft?: number
     readonly paddingRight?: number
     readonly marginTop?: number
+    readonly marginHorizontal?: number
     readonly marginBottom?: number
     readonly maxWidth?: number | `${number}%`
     readonly minWidth?: number

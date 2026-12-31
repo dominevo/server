@@ -45,10 +45,12 @@ export function PageSentence({ scope, tileOf, width }: PageSentenceProps): React
   const found = roomDevicesOf(scope.deviceIds, tileOf)
   if (found.status === 'pending') return null
   const failed = found.status === 'failed'
+  // A device that is gone never answered either.
+  const gone = scope.deviceIds.some((id) => tileOf(id).status === 'gone')
   const size = typography.size.xl
   const pieces = pageSentence({
     devices: failed ? [] : found.devices.map(({ tile }) => localTile(tile, language)),
-    unread: scope.unread || failed || found.unread > 0,
+    unread: scope.unread || failed || gone || found.unread > 0,
     readings: scope.readings,
     say: (id, vars) => text(`dashboardsApp.sentence.${id}`, vars),
     write: (value) => tenths(value, language),

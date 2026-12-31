@@ -5,7 +5,7 @@ import type { GridSize } from '../../dashboards/model/layout'
 import { AlarmModeButton } from './AlarmModeButton'
 import { IconCircle } from './IconCircle'
 import { useTileLook } from './look'
-import { CornerMark, openerActions, StatusMark, TitleRow } from './parts'
+import { openerActions, StatusMark, TitleRow } from './parts'
 import { isBlind, labelOf, mayCommand, toneOf } from './rules'
 import { TileBox } from './TileBox'
 import type { TileActions, TileState, TileTone } from './types'
@@ -90,9 +90,7 @@ export function AlarmTile({ data, onAsk, onLongPress, openLabel }: AlarmTileProp
         }}
       >
         {data.control ? (
-          data.size.h === 1 ? null : (
-            <ControlHead data={data} onLongPress={onLongPress} openLabel={openLabel} />
-          )
+          <ControlHead data={data} onLongPress={onLongPress} openLabel={openLabel} />
         ) : (
           <TitleRow
             state={data}
@@ -103,7 +101,6 @@ export function AlarmTile({ data, onAsk, onLongPress, openLabel }: AlarmTileProp
         )}
         {rows}
       </View>
-      {data.control && data.size.h === 1 ? <CornerMark state={data} /> : null}
     </TileBox>
   )
 }
@@ -115,6 +112,7 @@ function ControlHead({
   openLabel,
 }: Omit<AlarmTileProps, 'onAsk'>): ReactElement {
   const { colors, spacing, typography } = useTileLook()
+  const marked = data.alarmed ? 'alarmed-words' : undefined
   return (
     <Pressable
       accessibilityRole="button"
@@ -131,9 +129,10 @@ function ControlHead({
       />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
+          testID={marked}
           numberOfLines={1}
           style={{
-            color: colors.foreground,
+            color: data.alarmed ? colors.danger : colors.foreground,
             fontSize: typography.size.md,
             fontWeight: typography.weight.bold,
           }}
@@ -141,8 +140,12 @@ function ControlHead({
           {data.title}
         </Text>
         <Text
+          testID={marked}
           numberOfLines={1}
-          style={{ color: colors.foregroundMuted, fontSize: typography.size.sm }}
+          style={{
+            color: data.alarmed ? colors.danger : colors.foregroundMuted,
+            fontSize: typography.size.sm,
+          }}
         >
           {data.line}
         </Text>

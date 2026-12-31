@@ -48,6 +48,8 @@ export interface PageCellProps {
   readonly tapTitle?: string | undefined
   readonly onPage: (pageId: string) => void
   readonly onShades: (name: string, deviceIds: readonly number[]) => void
+  /** Reads the tiles of the page again. */
+  readonly onReload: () => void
 }
 
 /** A line is drawn only where the tile is tall enough for it, and only for a reading. */
@@ -142,6 +144,7 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
   a.tapTitle === b.tapTitle &&
   a.onPage === b.onPage &&
   a.onShades === b.onShades &&
+  a.onReload === b.onReload &&
   sameRoom(a.room, b.room) &&
   a.devices.length === b.devices.length &&
   a.devices.every((one, i) => {

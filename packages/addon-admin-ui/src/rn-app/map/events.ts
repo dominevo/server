@@ -12,7 +12,11 @@ import { stateOf } from './state'
 export interface EventsReads {
   readonly cameras: SightedCameras
   readonly seen: WidgetRead<readonly Sighting[]>
+  /** The phone's: its language and its region. */
+  readonly locale: string
   readonly now: number
+  /** Reads the page again, the cameras with it. */
+  readonly reload: () => void
 }
 
 export type EventsDrawn =
@@ -41,10 +45,10 @@ function itemsOf(context: MapContext, reads: EventsReads): readonly SightingItem
   const { cameras, seen, now } = reads
   if (cameras.status !== 'ok' || seen.status !== 'ok') return []
   const several = cameras.names.size > 1
-  const locale = context.language === 'it' ? 'it' : 'en'
+  const kinds = context.language === 'it' ? 'it' : 'en'
   return seen.data.map((one) => {
-    const kind = one.subLabel ?? eventKindLabel(one.label ?? one.className, locale)
-    const caption = `${momentOf(one.lastSeen, now, context.language)} ${kind}`
+    const kind = one.subLabel ?? eventKindLabel(one.label ?? one.className, kinds)
+    const caption = `${momentOf(one.lastSeen, now, reads.locale)} ${kind}`
     const camera = cameras.names.get(one.deviceId) ?? ''
     return {
       // While somebody is still there the picture may not be kept yet: asked again at the end.
@@ -58,6 +62,12 @@ function itemsOf(context: MapContext, reads: EventsReads): readonly SightingItem
   })
 }
 
+/** What a press reads again, where something could not be read. */
+function retryOf({ cameras, seen, reload }: EventsReads): (() => void) | undefined {
+  if (cameras.status === 'failed') return reload
+  return seen.status === 'failed' ? seen.retry : undefined
+}
+
 /** How many pictures a card of these cells shows. */
 const fitting = (w: number, h: number): number => (w >= 4 ? 3 : 2) * (h - 1)
 
@@ -67,7 +77,7 @@ export function eventsDrawn(context: MapContext, reads: EventsReads): EventsDraw
   const why = noteOf(reads)
   const note = why === null ? undefined : text(NOTE[why])
   const items = itemsOf(context, reads)
-  const retry = why === 'failed' && reads.seen.status === 'failed' ? reads.seen.retry : undefined
+  const retry = why === 'failed' ? retryOf(reads) : undefined
   const old = context.stale || (reads.seen.status === 'ok' && reads.seen.stale === true)
   const aged = { ...context, stale: old && reads.seen.status !== 'pending' }
   const again = retry === undefined ? {} : { retry }

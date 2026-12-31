@@ -122,7 +122,8 @@ export function RoomTile({ data, onPress, openLabel, onButton }: RoomTileProps):
               icon="lightbulb"
               label={labelOf(lamps.label, data.statusWord)}
               lit={lamps.lit}
-              onPress={press('lamps')}
+              // A value read a while ago commands nothing.
+              onPress={data.stale === true ? undefined : press('lamps')}
             />
           ) : null}
           {shades ? (

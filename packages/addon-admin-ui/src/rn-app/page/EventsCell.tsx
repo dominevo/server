@@ -4,6 +4,7 @@ import { useDashboardHost } from '../../dashboards/data/host'
 import type { TileRead } from '../../dashboards/data/page-tiles'
 import { useSightings } from '../../dashboards/data/use-sightings'
 import { camerasOf } from '../../dashboards/model/sightings'
+import { useDateLocale } from '../kit-parts'
 import { eventsDrawn } from '../map/events'
 import { EventsTile } from '../tiles/EventsTile'
 import { useOpenCamera } from '../use-open-camera'
@@ -14,10 +15,11 @@ import { TileView } from './TileView'
 import { useSeenMinute } from './use-seen-minute'
 
 export function EventsCell(props: PageCellProps): ReactElement {
-  const { widget, w, h, devices, stale } = props
+  const { widget, w, h, devices, stale, onReload } = props
   const text = useWords()
   const { language } = useDashboardHost()
   const openCamera = useOpenCamera()
+  const locale = useDateLocale()
   const now = useSeenMinute()
   const tileOf = useCallback(
     (id: number): TileRead =>
@@ -28,7 +30,7 @@ export function EventsCell(props: PageCellProps): ReactElement {
   const seen = useSightings(cameras.status === 'ok' ? [...cameras.names.keys()] : [])
   const drawn = eventsDrawn(
     { widget, size: { w, h }, text, language, stale },
-    { cameras, seen, now },
+    { cameras, seen, locale, now, reload: onReload },
   )
   const press = drawn.retry ?? pageTapOf(props)
   if (drawn.kind === 'card') {
