@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.132] - 2026-12-31
+
 ### Changed
 
 - A tracked frame says when its picture was decoded and which node analysed it, so a live view can place it on the picture it belongs to.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.70] - 2026-12-31
+
 ### Changed
 
 - Media app: a film or episode the phone cannot open because of its file format or sound now plays anyway, converted by the home server while you watch (needs the media converter addon).
