@@ -10,15 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A read hook for the live protocol the hub suggests.
+- Live player: a recording opened by dragging the timeline no longer fails with a playback error when the live picture had another resolution.
+- Live player: a single playback error no longer makes the player give up on a video format that had been playing on the device.
+- Live player: sound that lost a stretch on the way goes on in step with the picture instead of stopping, and the view's sound report now says how often and how long the sound stood.
 
 ## [0.1.149] - 2026-12-31
 
 ### Changed
 
 - Discarded tracks: the threshold report and the labelling queue are served by the hub, replacing the label census.
-- Live player: a recording opened by dragging the timeline no longer fails with a playback error when the live picture had another resolution.
-- Live player: a single playback error no longer makes the player give up on a video format that had been playing on the device.
-- Live player: sound that lost a stretch on the way goes on in step with the picture instead of stopping, and the view's sound report now says how often and how long the sound stood.
 
 ## [0.1.148] - 2026-12-31
 
