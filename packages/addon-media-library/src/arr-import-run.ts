@@ -27,6 +27,7 @@ import { parseRows, queryAll, type LibraryDb } from './db.js'
 import { FOLDER } from './folder-items.js'
 import type { LibraryStore } from './library-store.js'
 import { onlineSubtitleFolderName } from './online-subtitles.js'
+import { keepStoredMatch } from './chosen-items.js'
 import { ITEMS, ItemRowSchema, type ItemRow } from './rows.js'
 import { folderOf as trickplayFolderOf } from './trickplay.js'
 
@@ -184,7 +185,11 @@ async function movePair(
   const empty = await settleEmptyEpisodes(deps, pair, states, dry)
   const outcome = { counts, emptyKept: empty.kept, emptyDeleted: empty.deleted }
   if (dry) return { ...outcome, trickplay: 'none', subtitles: 'none' }
-  await deps.db.upsertMany(ITEMS, ['id'], [{ ...mergedItemRow(arr, target) }])
+  const merged = mergedItemRow(arr, target)
+  // With the choice goes what was read for it: the target may still show the title it was taken for.
+  const chose = (states.get(arr.id)?.chosen.length ?? 0) > 0
+  const moves = chose && (states.get(target.id)?.chosen.length ?? 0) === 0
+  await deps.db.upsertMany(ITEMS, ['id'], [moves ? keepStoredMatch(merged, arr) : { ...merged }])
   const trickplay = await moveDir(
     deps,
     deps.trickplayDir,

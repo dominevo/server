@@ -1067,6 +1067,47 @@ export const MediaConversionSourceSchema = z.discriminatedUnion('state', [
 ])
 export type MediaConversionSource = z.infer<typeof MediaConversionSourceSchema>
 
+/** Where the title an item is matched to came from. */
+export const MediaMatchSourceSchema = z.enum([
+  'chosen',
+  'folder',
+  'library-manager',
+  'sidecar',
+  'title',
+  'none',
+])
+export type MediaMatchSource = z.infer<typeof MediaMatchSourceSchema>
+
+/** What a film or a series of the library is matched to now. */
+export const MediaMatchSchema = z.object({
+  tmdbId: z.number().int().positive().nullable(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  source: MediaMatchSourceSchema,
+})
+export type MediaMatch = z.infer<typeof MediaMatchSchema>
+
+/** One title of the film database an item can be matched to. */
+export const MediaMatchCandidateSchema = z.object({
+  tmdbId: z.number().int().positive(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  overview: z.string().nullable(),
+  posterUrl: z.string().nullable(),
+  /** The one the item is matched to now. */
+  current: z.boolean(),
+})
+export type MediaMatchCandidate = z.infer<typeof MediaMatchCandidateSchema>
+
+export const MediaMatchChangeSchema = z.object({
+  /** `pending`: the choice is stored, the details come with the next read. */
+  status: z.enum(['applied', 'pending']),
+  match: MediaMatchSchema,
+  /** The household follows the title the item was matched to before; no follow is changed by itself. */
+  followedAsOther: z.boolean(),
+})
+export type MediaMatchChange = z.infer<typeof MediaMatchChangeSchema>
+
 export const mediaLibraryCapability = {
   name: 'media-library',
   scope: 'system',
@@ -1429,6 +1470,40 @@ export const mediaLibraryCapability = {
         }),
       MediaPersonAgeLimitSchema,
       // The caller is who the audit log names.
+      { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /**
+     * What a film or a series is matched to now. An episode follows its series. Refused with
+     * `unknown-item` (also one hidden from the caller) or `not-a-film-or-series`.
+     */
+    getMatch: method(z.object({ itemId: z.string().min(1) }), MediaMatchSchema, {
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
+    /**
+     * Read-only: the titles a film or a series could be matched to, at most 20. Without `term` the name
+     * read from the file is searched. A search that failed is refused, never an empty list:
+     * `tmdb-not-configured`, `tmdb-unavailable`, besides the refusals of `getMatch`.
+     */
+    listMatchCandidates: method(
+      z.object({
+        itemId: z.string().min(1),
+        term: z.string().trim().min(1).optional(),
+        year: z.number().int().min(1870).max(2200).optional(),
+      }),
+      z.array(MediaMatchCandidateSchema).readonly(),
+      { auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /**
+     * Choose the title a film or a series is matched to; `null` goes back to the automatic match. The
+     * choice wins over every other source and survives a rescan. The item keeps its id. Its title, year,
+     * plot, pictures, rating and collection are read again at once; until then its age is not known.
+     * Refused like `getMatch`, and with `tmdb-not-configured` or `tmdb-not-found`.
+     */
+    setMatch: method(
+      z.object({ itemId: z.string().min(1), tmdbId: z.number().int().positive().nullable() }),
+      MediaMatchChangeSchema,
       { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
     ),
     /** Start a scan of every source now; answers at once, the scan runs in the background. */

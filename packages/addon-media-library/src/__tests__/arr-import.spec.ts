@@ -10,6 +10,7 @@ import { LibraryBrowser } from '../library-browser.js'
 import { LibraryStore } from '../library-store.js'
 import { onlineSubtitleFolderName } from '../online-subtitles.js'
 import {
+  CHOSEN_MATCHES,
   BLOCKS,
   ITEMS,
   MARKERS,
@@ -177,6 +178,14 @@ const progress = (userId: string, itemId: string, updatedAt: number, positionMs:
   durationMs: 10_000,
   updatedAt,
   watched: false,
+})
+
+const chosen = (itemId: string, tmdbId: number) => ({
+  itemId,
+  kind: 'movie',
+  tmdbId,
+  chosenBy: 'admin',
+  chosenAt: 1,
 })
 
 describe('Sonarr/Radarr import', () => {
@@ -390,6 +399,22 @@ describe('Sonarr/Radarr import', () => {
     // e1 re-keyed; e2's target had its own (kept); the unmatched movie's marker is untouched.
     expect(markers).toEqual(['arr-movies:m:2|8', 'folder:e:1|5', 'folder:e:2|77'])
     expect(report.stores.markers).toEqual({ moved: 1, merged: 0, collisions: 1 })
+  })
+
+  it('moves a chosen title to the adopted item, with what was read for it', async () => {
+    await real.db.upsertMany(CHOSEN_MATCHES, ['itemId'], [chosen('arr-movies:m:1', 500)])
+    await real.db.upsertMany(
+      ITEMS,
+      ['id'],
+      ROWS.filter((row) => row.id === 'arr-movies:m:1').map((row) =>
+        asDb({ ...row, title: 'Quiet Orchard', tmdbId: 500 }),
+      ),
+    )
+    await runArrImport(deps(), 'run')
+
+    expect((await real.db.query(CHOSEN_MATCHES)).map((r) => r['itemId'])).toEqual(['folder:m:a'])
+    const [movie] = await real.db.query(ITEMS, { where: { id: 'folder:m:a' } })
+    expect(movie).toMatchObject({ title: 'Quiet Orchard', tmdbId: 500 })
   })
 
   it('stamps the target with the older addedAt and the later recentAt', async () => {

@@ -30,6 +30,8 @@ export function newItem(
     seasonPosters: null,
     filePath: null,
     publishedAt: null,
+    matchSource: null,
+    matchRev: null,
     addedHint: null,
     titlePlaceholder: false,
     ...base,

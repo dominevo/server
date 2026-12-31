@@ -5,6 +5,7 @@ import { PERSON_NAMES_DECLARATION } from './person-names.js'
 import { ItemDetailsSchema } from './item-details.js'
 import { TranslationMapSchema } from './metadata.js'
 import {
+  MediaMatchSourceSchema,
   LibraryStreamSchema,
   MediaAgeStepSchema,
   MediaChapterSchema,
@@ -30,6 +31,8 @@ export const FOLLOWED_COLLECTIONS = 'media-library:collections'
 export const COLLECTION_PARTS = 'media-library:collection-parts'
 export const STOPPED_MOVIES = 'media-library:stopped-movies'
 export const MOVIE_FACTS = 'media-library:movie-facts'
+/** The title a person chose for a film or a series, by item id. */
+export const CHOSEN_MATCHES = 'media-library:chosen-matches'
 
 /** Item row: one series, movie, episode, album or video of the catalogue. */
 export const ItemRowSchema = z.object({
@@ -71,8 +74,21 @@ export const ItemRowSchema = z.object({
   recentAt: z.number().int().nullish(),
   /** The last scan that saw it. */
   seenAt: z.number().int(),
+  /** Series and movies: where the matched title came from; absent on a row written before it was kept. */
+  matchSource: MediaMatchSourceSchema.nullish(),
+  /** Set when a person changes the match: the picture paths carry it, so no cached picture is served again. */
+  matchRev: z.number().int().nullish(),
 })
 export type ItemRow = z.infer<typeof ItemRowSchema>
+
+export const ChosenMatchRowSchema = z.object({
+  itemId: z.string(),
+  kind: z.enum(['series', 'movie']),
+  tmdbId: z.number().int().positive(),
+  chosenBy: z.string(),
+  chosenAt: z.number().int(),
+})
+export type ChosenMatchRow = z.infer<typeof ChosenMatchRowSchema>
 
 /** An admin hid one series or movie from one user: the item and everything under it disappears for them. */
 export const BlockRowSchema = z.object({
@@ -398,6 +414,8 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('recentAt'),
       int('publishedAt'),
       int('seenAt', true),
+      text('matchSource'),
+      int('matchRev'),
     ],
     indexes: [
       // Recently added: topLevel = 1 ORDER BY recentAt DESC LIMIT n. (A new name: an index of an old
@@ -431,6 +449,17 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
     ],
   },
   MATCHES_DECLARATION,
+  {
+    collection: CHOSEN_MATCHES,
+    primaryKey: ['itemId'],
+    columns: [
+      text('itemId', true),
+      text('kind', true),
+      int('tmdbId', true),
+      text('chosenBy', true),
+      int('chosenAt', true),
+    ],
+  },
   PERSON_NAMES_DECLARATION,
   {
     collection: PINS,

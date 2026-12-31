@@ -7,7 +7,11 @@ import {
   fetchArrSeries,
 } from './arr-client.js'
 import type { AuditWriter } from './audit-ledger.js'
+import { chosenIdOf, withoutMatch } from './chosen-items.js'
+import { chosenIds, loadChosen } from './chosen-store.js'
 import { type DbData, type LibraryDb, queryAll } from './db.js'
+import { MatchGate } from './match-gate.js'
+import { writeItems } from './match-write.js'
 import { type HeldParts, heldBefore, heldPartsOf } from './held-parts.js'
 import type { FolderWalker } from './folder-walker.js'
 import { DEFAULT_STEPS, enrichItems } from './enrich.js'
@@ -90,6 +94,8 @@ export interface ScanDeps {
   readonly createFanart?: (apiKey: string) => ImageProvider
   /** Keyless; called only when the AniList switch put its step in the order. */
   readonly createAnilist?: () => MetadataProvider
+  /** Shared with whoever changes an item's match, so a scan never writes over a later choice. */
+  readonly matchGate?: MatchGate
 }
 
 /** What one scan changed, beside the status the operator reads. */
@@ -156,7 +162,7 @@ interface SourceHarvest {
 
 export type ScanOutcome = MediaScanStatus
 
-function seriesItems(series: readonly ArrSeries[], source: ArrSourceSettings): NewItem[] {
+export function seriesItems(series: readonly ArrSeries[], source: ArrSourceSettings): NewItem[] {
   const out: NewItem[] = []
   for (const show of series) {
     const seriesKey = itemId(ARR_SERIES, 's', show.id)
@@ -251,7 +257,7 @@ function isUnder(roots: readonly string[], path: string): boolean {
   })
 }
 
-function movieItems(movies: readonly ArrMovie[], source: ArrSourceSettings): NewItem[] {
+export function movieItems(movies: readonly ArrMovie[], source: ArrSourceSettings): NewItem[] {
   return movies.map((movie) =>
     row({
       id: itemId(ARR_MOVIES, 'm', movie.id),
@@ -290,6 +296,13 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   const inserted: string[] = []
   /** Items whose file is new to the library (no row, or a row without one), by id, until the file is seen readable. */
   const newlyFiled = new Map<string, NewItem>()
+
+  // Both taken before anything is read: a choice made from here on is newer than what this scan knows.
+  const gate = deps.matchGate ?? new MatchGate()
+  const mark = gate.ticket()
+  const chosen = chosenIds(
+    await loadChosen(db, (message) => logger.warn(`dropped an unreadable choice: ${message}`)),
+  )
 
   const existingItems = new Map<string, ItemRow>()
   for (const raw of await queryAll(db, ITEMS, 'id')) {
@@ -474,6 +487,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   }
   const language = (await deps.language?.()) ?? 'en'
   const unnamed: string[] = []
+  /** Chosen items TMDB did not answer for: what is stored for them stays. */
+  const missed = new Set<string>()
   for (const [index, entry] of harvests.entries()) {
     try {
       const online = onlineProviders(deps, sources, language)
@@ -488,17 +503,29 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         audit: deps.audit,
         checkpoint: () => saveMatches(MATCH_FLUSH_EVERY),
         onUnnamed: ({ id }) => unnamed.push(id),
+        chosen,
+        onMissed: (item) => {
+          if (chosenIdOf(chosen, item) !== undefined) missed.add(item.id)
+        },
       })
       harvests[index] = { ...entry, items }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       errors.push(`${entry.sourceId} metadata: ${message}`)
+      harvests[index] = { ...entry, items: withoutMatch(entry.items, chosen) }
       unread.add('metadata')
       logger.error('metadata step failed: the items keep what their source said', {
         meta: { sourceId: entry.sourceId, error: message },
       })
     }
     await saveMatches(1)
+  }
+
+  if (missed.size > 0) {
+    unread.add('metadata')
+    logger.warn('chosen titles not read: the next scan asks again', {
+      meta: { items: missed.size },
+    })
   }
 
   if (unnamed.length > 0) {
@@ -565,6 +592,8 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
         addedAt: previous?.addedAt ?? addedAtOf(item, addedHint, existingItems, startedAt),
         recentAt: null,
         seenAt: startedAt,
+        matchSource: fields.matchSource ?? null,
+        matchRev: previous?.matchRev ?? null,
       })
     }
   }
@@ -620,7 +649,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   if (appeared.length > 0) await deps.onFilesExpected?.(appeared)
 
   stampRecentAt(writes, existingItems)
-  if (writes.length > 0) await db.upsertMany(ITEMS, ['id'], writes)
+  await writeItems(db, gate, mark, missed, writes)
   deps.onInserted?.(inserted)
 
   // Files: ONE probe per changed file, keyed by path + size + mtime.

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1912 shared schemas.**
+**1916 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6820,6 +6820,32 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 
 - `intro`: `{ startSec: number; endSec: number } \| null`
 - `credits`: `{ startSec: number } \| null`
+
+### `MediaMatchCandidateSchema`
+
+- `tmdbId`: `number`
+- `title`: `string`
+- `year`: `number \| null`
+- `overview`: `string \| null`
+- `posterUrl`: `string \| null`
+- `current`: `boolean`
+
+### `MediaMatchChangeSchema`
+
+- `status`: `"applied" \| "pending"`
+- `match`: `MediaMatchSchema`
+- `followedAsOther`: `boolean`
+
+### `MediaMatchSchema`
+
+- `tmdbId`: `number \| null`
+- `title`: `string`
+- `year`: `number \| null`
+- `source`: `MediaMatchSourceSchema`
+
+### `MediaMatchSourceSchema`
+
+Enum: `"chosen" \| "folder" \| "library-manager" \| "sidecar" \| "title" \| "none"`
 
 ### `MediaMovieCollectionSchema`
 

@@ -115,6 +115,9 @@ import { createHouseholdTmdb } from './household-tmdb.js'
 import { StreamingSearch } from './streaming.js'
 import type { ScanController } from './scan-controller.js'
 import { createWatchedScans } from './watched-scans.js'
+import { MatchGate } from './match-gate.js'
+import { createMatchProvider, MatchService } from './match-service.js'
+import type { ScanDeps } from './scanner.js'
 import { CollectionService } from './collection-service.js'
 import { FollowService } from './follow-service.js'
 import type { MetadataProvider } from './metadata.js'
@@ -294,48 +297,52 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       },
     })
     this.readyNotifier = ready
-    const { scans, health } = createWatchedScans({
-      scan: {
-        db,
-        logger,
-        audit,
-        onFilesExpected: (files) => notifications.expect(files),
-        onFilesAppeared: (files) => {
-          void ready.note(files)
-          void notifications.note(files)
-        },
-        arrFetch: httpArrFetch,
-        walk: walkFolder,
-        stat: async (path) => {
-          try {
-            const info = await stat(path)
-            return info.isFile() ? { size: info.size, mtimeMs: Math.floor(info.mtimeMs) } : null
-          } catch {
-            return null
-          }
-        },
-        probe: createFfmpegProber(ffmpeg),
-        providers: [createTvmazeProvider({ fetch: httpRemoteFetch })],
-        language: async () => {
-          await serverLanguage.refresh()
-          return serverLanguage.current()
-        },
-        createTmdb: (token, language) =>
-          createTmdbProvider({
-            people: personNames,
-            logger,
-            fetch: httpRemoteFetch,
-            client: tmdbFor(token),
-            token,
-            language: tmdbLanguageOf(language),
-          }),
-        createTvdb: (apiKey) => createTvdbProvider({ fetch: httpRemoteFetch, apiKey }),
-        createOmdb: (apiKey) => createOmdbProvider({ fetch: httpRemoteFetch, apiKey }),
-        createFanart: (apiKey) => createFanartProvider({ fetch: httpRemoteFetch, apiKey }),
-        createAnilist: () => createAnilistProvider({ fetch: httpRemoteFetch }),
-        now: () => Date.now(),
+    const matchGate = new MatchGate()
+    const sourcesNow = async () => resolveSources(await this.readSettings())
+    const scanDeps: ScanDeps = {
+      matchGate,
+      db,
+      logger,
+      audit,
+      onFilesExpected: (files) => notifications.expect(files),
+      onFilesAppeared: (files) => {
+        void ready.note(files)
+        void notifications.note(files)
       },
-      sources: async () => resolveSources(await this.readSettings()),
+      arrFetch: httpArrFetch,
+      walk: walkFolder,
+      stat: async (path) => {
+        try {
+          const info = await stat(path)
+          return info.isFile() ? { size: info.size, mtimeMs: Math.floor(info.mtimeMs) } : null
+        } catch {
+          return null
+        }
+      },
+      probe: createFfmpegProber(ffmpeg),
+      providers: [createTvmazeProvider({ fetch: httpRemoteFetch })],
+      language: async () => {
+        await serverLanguage.refresh()
+        return serverLanguage.current()
+      },
+      createTmdb: (token, language) =>
+        createTmdbProvider({
+          people: personNames,
+          logger,
+          fetch: httpRemoteFetch,
+          client: tmdbFor(token),
+          token,
+          language: tmdbLanguageOf(language),
+        }),
+      createTvdb: (apiKey) => createTvdbProvider({ fetch: httpRemoteFetch, apiKey }),
+      createOmdb: (apiKey) => createOmdbProvider({ fetch: httpRemoteFetch, apiKey }),
+      createFanart: (apiKey) => createFanartProvider({ fetch: httpRemoteFetch, apiKey }),
+      createAnilist: () => createAnilistProvider({ fetch: httpRemoteFetch }),
+      now: () => Date.now(),
+    }
+    const { scans, health } = createWatchedScans({
+      scan: scanDeps,
+      sources: sourcesNow,
       folders: {
         look: lookAtFolder,
         filled: this.state<FilledFolders>(
@@ -392,6 +399,13 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       })
     }
 
+    const tmdbClient = async (): Promise<TmdbClient | null> => {
+      const token = resolveSources(await this.readSettings()).tmdbToken ?? ''
+      if (token === '') return null
+      await serverLanguage.refresh()
+      return tmdbFor(token).withLanguage(tmdbLanguageOf(serverLanguage.current()))
+    }
+
     // The household's followed series: a TMDB catalog of aired episodes, refreshed daily on the backlog lane.
     const follows = new FollowService({
       db,
@@ -409,18 +423,23 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         ].filter((root) => root !== '')
       },
       movieRoots: async () => movieRootsOf(resolveSources(await this.readSettings())),
-      tmdbClient: async () => {
-        const token = resolveSources(await this.readSettings()).tmdbToken ?? ''
-        if (token === '') return null
-        await serverLanguage.refresh()
-        return tmdbFor(token).withLanguage(tmdbLanguageOf(serverLanguage.current()))
-      },
+      tmdbClient,
       libraryRoots: roots,
       rescan: () => scans.start('manual'),
       gate,
     })
     this.followService = follows
     follows.start()
+    const matches = new MatchService({
+      scan: scanDeps,
+      gate: matchGate,
+      sources: sourcesNow,
+      store,
+      follows,
+      tmdb: householdTmdb,
+      tmdbClient,
+      audit,
+    })
 
     const collections = new CollectionService({
       follows,
@@ -737,6 +756,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
                 async () => ctx.api.userManagement.listUsers.query(),
                 audit,
               ),
+              ...createMatchProvider(matches),
               ...mediaStreams,
             },
             () => gate.notePlayback(),

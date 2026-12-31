@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An administrator can now correct a film or a series that was matched to the wrong title: the chosen title survives a rescan and every change is audited.
+
 ## [0.1.66] - 2026-12-31
 
 ### Changed

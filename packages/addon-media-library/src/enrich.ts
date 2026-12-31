@@ -1,5 +1,7 @@
 import type { IScopedLogger } from '@dominevo/types'
+import type { MediaMatchSource } from '@dominevo/types'
 import type { AuditWriter } from './audit-ledger.js'
+import { chosenIdOf, withoutMatch } from './chosen-items.js'
 import { foldTitle, sortKey } from './naming.js'
 import type { MatchCache, MatchEntry } from './match-cache.js'
 import { type PinnedIds } from './pins.js'
@@ -24,6 +26,7 @@ import {
   seriesDirOf,
 } from './sidecars.js'
 import { DEFAULT_METADATA_ORDER, type MetadataStep } from './settings.js'
+import { TMDB_ID } from './tmdb.js'
 
 /** The default order when settings name none (D1125): files next to the media, the arr app, then online. */
 export const DEFAULT_STEPS: readonly MetadataStep[] = DEFAULT_METADATA_ORDER
@@ -48,6 +51,10 @@ export interface EnrichDeps {
   readonly onUnnamed?: (item: NewItem) => void
   /** The language of the base text a translating provider answers; part of its cache keys. */
   readonly language?: string
+  /** The titles people chose, TMDB id by series or movie id. Each wins over every other source. */
+  readonly chosen?: ReadonlyMap<string, number>
+  /** Told of an item TMDB did not answer for. Must not throw. */
+  readonly onMissed?: (item: NewItem) => void
 }
 
 type Fields = LocalFields
@@ -169,6 +176,8 @@ class Enricher {
   private readonly matches = new Map<string, Promise<ProviderMatch | null>>()
   /** The items a provider was to be asked about and gave no answer for, not even an old one. */
   private readonly unanswered = new Set<string>()
+  /** The items TMDB itself gave no answer for. */
+  private readonly missed = new Set<string>()
 
   constructor(
     private readonly steps: readonly MetadataStep[],
@@ -178,6 +187,11 @@ class Enricher {
   /** Too many failures this scan: it is asked nothing more, and what it said before still stands. */
   private paused(id: string): boolean {
     return (this.failures.get(id) ?? 0) >= PROVIDER_FAILURE_LIMIT
+  }
+
+  private noteUnanswered(provider: MetadataProvider, itemId: string): void {
+    this.unanswered.add(itemId)
+    if (provider.id === TMDB_ID) this.missed.add(itemId)
   }
 
   private provider(id: string): MetadataProvider | null {
@@ -356,7 +370,7 @@ class Enricher {
     const pending = this.matches.get(key)
     if (pending !== undefined) return pending
     if (this.paused(provider.id)) {
-      if (known === null) this.unanswered.add(item.id)
+      if (known === null) this.noteUnanswered(provider, item.id)
       return known
     }
     const run = (async (): Promise<ProviderMatch | null> => {
@@ -368,7 +382,7 @@ class Enricher {
       } catch (error) {
         this.failed(provider.id, item.id, error)
         this.noteIdentifyFailed(item, provider.id, mode, error)
-        if (known === null) this.unanswered.add(item.id)
+        if (known === null) this.noteUnanswered(provider, item.id)
         return known
       }
     })()
@@ -418,6 +432,13 @@ class Enricher {
     held: LookupIds,
   ): Promise<ProviderMatch | null> {
     const kind = item.kind === 'movie' ? 'movie' : 'series'
+    const chosen = chosenIdOf(this.deps.chosen, item)
+    if (chosen !== undefined) {
+      // Asked by id or not at all: a title search would answer whatever the file name suggests.
+      const ids = usable(provider, { ...held, tmdbId: chosen })
+      if (provider.lookup === undefined || !hasId(ids)) return null
+      return this.lookup(provider, provider.lookup.bind(provider), item, kind, ids)
+    }
     const ask = this.lookupAsk(provider, item, held)
     if (provider.lookup !== undefined && ask !== null) {
       const found = await this.lookup(provider, provider.lookup.bind(provider), item, kind, ask.ids)
@@ -449,13 +470,17 @@ class Enricher {
       known !== null &&
       known.episodes.some((entry) => entry.details === undefined)
     if (known !== null && !predatesDetails) return known.episodes
-    if (this.paused(provider.id)) return known?.episodes ?? []
+    if (this.paused(provider.id)) {
+      if (known === null) this.noteUnanswered(provider, item.id)
+      return known?.episodes ?? []
+    }
     try {
       const episodes = await provider.episodes(match)
       this.deps.cache.putEpisodes(key, { episodes: [...episodes] })
       return episodes
     } catch (error) {
       this.failed(provider.id, item.id, error)
+      if (known === null) this.noteUnanswered(provider, item.id)
       // A list cached before details were kept is still the better answer than none.
       return known?.episodes ?? []
     }
@@ -513,6 +538,7 @@ class Enricher {
    */
   private async askAgainByIds(item: NewItem, acc: Fields): Promise<Fields> {
     if (item.kind === 'episode' || acc.tmdbId !== null || this.deps.pins?.has(item.id) === true) {
+      // A chosen item holds its TMDB id from the start, so it never gets here.
       return NO_LOCAL
     }
     const gained: LookupIds = {
@@ -587,20 +613,30 @@ class Enricher {
     resolved: ReadonlyMap<string, NewItem>,
     firstEpisodeFile: ReadonlyMap<string, string>,
   ): Promise<NewItem> {
-    let acc: Fields = NO_LOCAL
+    const chosen = chosenIdOf(this.deps.chosen, item)
+    let acc: Fields =
+      chosen === undefined || item.kind === 'episode' ? NO_LOCAL : { ...NO_LOCAL, tmdbId: chosen }
+    let source: MediaMatchSource | null = chosen === undefined ? null : 'chosen'
+    /** Adds a layer, and remembers the first one that gave an id: that is where the match comes from. */
+    const add = (layer: Fields, from: MediaMatchSource): void => {
+      acc = fill(acc, layer)
+      if (source === null && hasId(acc)) source = from
+    }
     let pinned = false
     let held: LookupIds = { tvdbId: null, imdbId: null, tmdbId: null }
     const applyPin = (): void => {
-      if (pinned) return
+      if (pinned || chosen !== undefined) return
       pinned = true
       held = { tvdbId: acc.tvdbId, imdbId: acc.imdbId, tmdbId: acc.tmdbId }
-      acc = fill(acc, pinLayer(this.deps.pins, item))
+      add(pinLayer(this.deps.pins, item), 'folder')
     }
-    for (const step of this.steps) {
-      if (step === 'local') acc = fill(acc, await this.localLayer(item, firstEpisodeFile))
-      else if (step === 'arr') acc = fill(acc, arrLayer(item))
+    for (const step of chosen === undefined ? this.steps : chosenSteps(this.steps)) {
+      if (step === 'local') add(await this.localLayer(item, firstEpisodeFile), 'sidecar')
+      else if (step === 'arr') add(arrLayer(item), 'library-manager')
       else {
         applyPin()
+        // A chosen item's ids all descend from the chosen one, so each provider is handed the latest.
+        if (chosen !== undefined) held = { tvdbId: acc.tvdbId, imdbId: acc.imdbId, tmdbId: chosen }
         const images = this.imageProvider(step)
         const provider = this.provider(step)
         if (
@@ -609,23 +645,27 @@ class Enricher {
           images.kinds.includes(item.kind === 'movie' ? 'movie' : 'series') &&
           (acc.poster === null || acc.fanart === null)
         ) {
-          acc = fill(acc, await this.imageLayer(images, item, acc))
+          add(await this.imageLayer(images, item, acc), 'title')
         } else if (
           provider !== null &&
           this.canAsk(provider, item) &&
           this.needsOnline(provider, item, acc)
         ) {
-          acc = fill(acc, await this.onlineLayer(provider, item, acc, resolved, held))
+          add(await this.onlineLayer(provider, item, acc, resolved, held), 'title')
         }
       }
     }
     applyPin()
-    acc = fill(acc, await this.askAgainByIds(item, acc))
+    add(await this.askAgainByIds(item, acc), 'title')
+    // No TMDB to ask (its token or its step was taken away): what was read for the choice stays.
+    if (chosen !== undefined && this.provider(TMDB_ID) === null) this.missed.add(item.id)
     acc = fill(acc, fileLayer(item))
     const title = acc.title ?? item.title
     if (item.kind !== 'episode' && acc.tmdbId === null && this.unanswered.has(item.id)) {
       this.deps.onUnnamed?.(item)
     }
+    if (this.missed.has(item.id) || (item.parentId !== null && this.missed.has(item.parentId)))
+      this.deps.onMissed?.(item)
     return {
       ...item,
       title,
@@ -643,8 +683,19 @@ class Enricher {
       seasonPosters: item.kind === 'series' ? acc.seasonPosters : null,
       seasonNumber: item.seasonNumber ?? acc.season,
       episodeNumber: item.episodeNumber ?? acc.episode,
+      matchSource:
+        item.kind === 'series' || item.kind === 'movie'
+          ? acc.tmdbId === null
+            ? 'none'
+            : (source ?? 'title')
+          : null,
     }
   }
+}
+
+/** The order for a chosen item: TMDB, which owns the id, then the other online providers; no source of its own. */
+function chosenSteps(steps: readonly MetadataStep[]): readonly MetadataStep[] {
+  return ['tmdb', ...steps.filter((step) => step !== 'local' && step !== 'arr' && step !== 'tmdb')]
 }
 
 /**
@@ -657,8 +708,9 @@ export async function enrichItems(
   steps: readonly MetadataStep[],
   deps: EnrichDeps,
 ): Promise<NewItem[]> {
+  const own = withoutMatch(items, deps.chosen)
   const firstEpisodeFile = new Map<string, string>()
-  for (const item of items) {
+  for (const item of own) {
     if (item.kind === 'episode' && item.parentId !== null && item.filePath !== null) {
       if (!firstEpisodeFile.has(item.parentId)) firstEpisodeFile.set(item.parentId, item.filePath)
     }
@@ -666,19 +718,19 @@ export async function enrichItems(
   const enricher = new Enricher(steps, deps)
   const resolved = new Map<string, NewItem>()
   // An album and a video are described by their own folder and files: no sidecar step, no arr, no online lookup.
-  const unlooked = items.filter((item) => item.kind === 'album' || item.kind === 'video')
+  const unlooked = own.filter((item) => item.kind === 'album' || item.kind === 'video')
   if (unlooked.length > 0) {
     deps.logger.info('albums and videos skip online metadata lookups', {
       meta: { items: unlooked.length },
     })
   }
   const ordered = [
-    ...items.filter((item) => item.kind === 'series' || item.kind === 'movie'),
-    ...items.filter((item) => item.kind === 'episode'),
+    ...own.filter((item) => item.kind === 'series' || item.kind === 'movie'),
+    ...own.filter((item) => item.kind === 'episode'),
   ]
   for (const item of ordered) {
     resolved.set(item.id, await enricher.resolve(item, resolved, firstEpisodeFile))
     await deps.checkpoint?.()
   }
-  return items.map((item) => resolved.get(item.id) ?? item)
+  return own.map((item) => resolved.get(item.id) ?? item)
 }

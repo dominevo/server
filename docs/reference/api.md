@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**273 capabilities · 2087 methods.**
+**273 capabilities · 2090 methods.**
 
 ## Method index
 
@@ -973,6 +973,9 @@
 | `mediaLibrary.getAgeLimit` | query | protected | media-library |
 | `mediaLibrary.listAgeLimits` | query | admin | media-library |
 | `mediaLibrary.setAgeLimit` | mutation | admin | media-library |
+| `mediaLibrary.getMatch` | query | admin | media-library |
+| `mediaLibrary.listMatchCandidates` | query | admin | media-library |
+| `mediaLibrary.setMatch` | mutation | admin | media-library |
 | `mediaLibrary.rescan` | mutation | admin | media-library |
 | `mediaLibrary.follow` | mutation | admin | media-library |
 | `mediaLibrary.lookupSeries` | query | admin | media-library |
@@ -4510,7 +4513,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1070`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1111`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4553,6 +4556,9 @@
 | getAgeLimit | `mediaLibrary.getAgeLimit` | query | protected | `{}` | `{ maxAge: 0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null; showUnrated: boolean }` |
 | listAgeLimits | `mediaLibrary.listAgeLimits` | query | admin | `{}` | `MediaAgeLimitsSchema` |
 | setAgeLimit | `mediaLibrary.setAgeLimit` | mutation | admin | `{ userId: string; maxAge?: 0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null; showUnrated?: boolean }` | `MediaPersonAgeLimitSchema` |
+| getMatch | `mediaLibrary.getMatch` | query | admin | `{ itemId: string }` | `MediaMatchSchema` |
+| listMatchCandidates | `mediaLibrary.listMatchCandidates` | query | admin | `{ itemId: string; term?: string; year?: number }` | `MediaMatchCandidateSchema[]` |
+| setMatch | `mediaLibrary.setMatch` | mutation | admin | `{ itemId: string; tmdbId: number \| null }` | `MediaMatchChangeSchema` |
 | rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
 | follow | `mediaLibrary.follow` | mutation | admin | `{ kind?: "series" \| "movie"; seriesId?: string; tmdbId?: number; tvdbId?: number; fromSeason?: number }` | `FollowedSchema` |
 | lookupSeries | `mediaLibrary.lookupSeries` | query | admin | `{ tvdbId: number }` | `{ tmdbId: number; title: string; year: number \| null; followed: boolean }` |

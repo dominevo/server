@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2087 method paths across 273 capabilities.
+ * Coverage: 2090 method paths across 273 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -968,6 +968,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.getCollection': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.getItem': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.getItemDetails': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaLibrary.getMatch': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.getMovieCollection': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.getPlaybackLinks': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.getPlaybackPrefs': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
@@ -981,6 +982,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.listContinue': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.listEpisodes': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.listFollowed': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaLibrary.listMatchCandidates': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.listMovies': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.listRecentlyAdded': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.listSeasons': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
@@ -1003,6 +1005,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.searchSeries': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.searchSubtitles': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.setAgeLimit': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaLibrary.setMatch': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.setPlaybackPrefs': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.setProgress': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.setSeriesLanguage': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,

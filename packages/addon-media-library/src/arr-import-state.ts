@@ -8,6 +8,9 @@ import {
   BlockRowSchema,
   MARKERS,
   MarkerRowSchema,
+  CHOSEN_MATCHES,
+  ChosenMatchRowSchema,
+  type ChosenMatchRow,
   PINS,
   PinRowSchema,
   PROGRESS,
@@ -28,6 +31,7 @@ export interface ItemState {
   readonly blocks: readonly BlockRow[]
   readonly pins: readonly PinRow[]
   readonly markers: readonly MarkerRow[]
+  readonly chosen: readonly ChosenMatchRow[]
 }
 
 export const NO_STATE: ItemState = {
@@ -36,6 +40,7 @@ export const NO_STATE: ItemState = {
   blocks: [],
   pins: [],
   markers: [],
+  chosen: [],
 }
 
 function group<T extends { readonly itemId: string }>(rows: readonly T[]): Map<string, T[]> {
@@ -84,6 +89,13 @@ export async function loadStates(
   const markers = group(
     parseRows(MarkerRowSchema, await queryAll(db, MARKERS, 'itemId', { whereIn }), onInvalid),
   )
+  const chosen = group(
+    parseRows(
+      ChosenMatchRowSchema,
+      await queryAll(db, CHOSEN_MATCHES, 'itemId', { whereIn }),
+      onInvalid,
+    ),
+  )
   return new Map(
     ids.map((id) => [
       id,
@@ -93,6 +105,7 @@ export async function loadStates(
         blocks: blocks.get(id) ?? [],
         pins: pins.get(id) ?? [],
         markers: markers.get(id) ?? [],
+        chosen: chosen.get(id) ?? [],
       },
     ]),
   )
@@ -202,8 +215,13 @@ export async function copyState(
     }
   }
 
+  // The choice follows the title; it is not counted with the rest.
+  const chosenWrites =
+    target.chosen.length > 0 ? [] : arr.chosen.map((row) => ({ ...row, itemId: targetId }))
+
   if (!dry) {
     const { db } = deps
+    if (chosenWrites.length > 0) await db.upsertMany(CHOSEN_MATCHES, ['itemId'], chosenWrites)
     if (watchWrites.length > 0) await db.upsertMany(WATCHLIST, ['userId', 'itemId'], watchWrites)
     if (blockWrites.length > 0) await deps.store.addBlocks(blockWrites)
     if (pinWrites.length > 0) await db.upsertMany(PINS, ['itemId', 'source'], pinWrites)
@@ -220,6 +238,7 @@ export async function deleteState(db: LibraryDb, arrId: string): Promise<void> {
   await db.deleteWhere(BLOCKS, { where })
   await db.deleteWhere(PINS, { where })
   await db.deleteWhere(MARKERS, { where })
+  await db.deleteWhere(CHOSEN_MATCHES, { where })
 }
 
 /** True when anything is keyed by the item: such a row carries history that must not be orphaned. */
@@ -229,6 +248,7 @@ export function hasState(state: ItemState): boolean {
     state.watchlist.length > 0 ||
     state.blocks.length > 0 ||
     state.pins.length > 0 ||
-    state.markers.length > 0
+    state.markers.length > 0 ||
+    state.chosen.length > 0
   )
 }

@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2072 of 2087 methods.
+ * Coverage: 2075 of 2090 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -934,6 +934,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.getCollection": "One collection. A followed one is answered as it was last read, another is read from TMDB. Refused with tmdb-not-configured, tmdb-unavailable or collection-not-found, the last also when the person who asks may see none of its movies.",
   "mediaLibrary.getItem": "One item with its streams and direct-play path; null when the id is unknown.",
   "mediaLibrary.getItemDetails": "Genres, runtime, rating, crew and cast of one item; null when the id is unknown.",
+  "mediaLibrary.getMatch": "What a film or a series is matched to now. An episode follows its series. Refused with unknown-item (also one hidden from the caller) or not-a-film-or-series.",
   "mediaLibrary.getMovieCollection": "The collection a movie of the library belongs to, by TMDB. Reads TMDB when it is not known yet, or was read long ago; what cannot be read is said so, never as \"none\".",
   "mediaLibrary.getPlaybackLinks": "Signed, expiring links to the bytes of one item, for a <video> that cannot send a credential (a web page on another origin than the hub). video and every subtitles value are hub-relative URLs that carry their own proof and name exactly this item: they need no Authorization, and expiresAt (epoch ms) is when they stop working. null when the id is unknown, blocked for the caller, or has no file.",
   "mediaLibrary.getPlaybackPrefs": "The caller's playback preferences. Never null: a person who chose nothing has every field null.",
@@ -947,6 +948,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.listContinue": "What the caller started and did not finish, the latest first.",
   "mediaLibrary.listEpisodes": "The episodes of one season in order, each with the caller's progress.",
   "mediaLibrary.listFollowed": "The followed series and movies, by title; a series with how many aired episodes are missing and the next air date, a movie with its home release, its day in cinemas and whether a file exists. What the person asking may not see is left out, here, in wanted, in calendar and in the two searches: hidden from them, or above their age limit in any copy the library holds. A title the library does not hold has no known age, so a person with a limit is told of it only with showUnrated. An addon's own call reads them all.",
+  "mediaLibrary.listMatchCandidates": "Read-only: the titles a film or a series could be matched to, at most 20. Without term the name read from the file is searched. A search that failed is refused, never an empty list: tmdb-not-configured, tmdb-unavailable, besides the refusals of getMatch.",
   "mediaLibrary.listMovies": "Movies, sorted by title.",
   "mediaLibrary.listRecentlyAdded": "The series and movies added most recently.",
   "mediaLibrary.listSeasons": "The seasons of a series, with how many episodes the caller has watched.",
@@ -969,6 +971,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.searchSeries": "Read-only: TMDB series matching a title, at most 20, each with whether it is followed already. A hit is followed with follow({ kind: 'series', tmdbId }), on disk or not. Refused with tmdb-not-configured while no TMDB token is set, tmdb-unavailable when TMDB answers unreadably.",
   "mediaLibrary.searchSubtitles": "Subtitles an online provider offers for the item, in the language asked (an ISO 639-1 code). Refused with a code-prefixed message: not-configured, rate-limited, not-found, rejected, upstream.",
   "mediaLibrary.setAgeLimit": "Set the highest age a person may see (null lifts it), whether titles whose age is not known are shown under it, or both, and answer how they stand after it. A field left out keeps what is stored, so lifting a limit does not forget the switch. The limit holds everywhere the library is read: lists, search, counts, shelves, one title, and the media files, links already made included. Refused with unknown-user, and with age-limit-unreadable when only the switch is given and the stored limit cannot be read.",
+  "mediaLibrary.setMatch": "Choose the title a film or a series is matched to; null goes back to the automatic match. The choice wins over every other source and survives a rescan. The item keeps its id. Its title, year, plot, pictures, rating and collection are read again at once; until then its age is not known. Refused like getMatch, and with tmdb-not-configured or tmdb-not-found.",
   "mediaLibrary.setPlaybackPrefs": "Write the named fields of the caller's playback preferences and answer all of them. With onlyUnset, a field the hub already holds is kept: that is how a device hands over what was kept on it, once, without replacing a choice made elsewhere.",
   "mediaLibrary.setProgress": "Record the caller's position. The write with the later updatedAt wins, so an offline replay can arrive late and out of order; an older write is ignored and the stored row is answered.",
   "mediaLibrary.setSeriesLanguage": "Remember the languages the caller chose inside one series; a field left out is not touched.",

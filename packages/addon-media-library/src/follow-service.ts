@@ -124,7 +124,7 @@ export type SeesTitle = (...held: HeldTitle) => boolean
 /** The most movies a title search answers. */
 export const MOVIE_LOOKUP_LIMIT = 20
 
-const MovieSearchAnswerSchema = z.object({
+export const MovieSearchAnswerSchema = z.object({
   results: z.array(
     z.object({
       id: z.number().int().positive(),
@@ -136,7 +136,7 @@ const MovieSearchAnswerSchema = z.object({
   ),
 })
 
-const SeriesSearchAnswerSchema = z.object({
+export const SeriesSearchAnswerSchema = z.object({
   results: z.array(
     z.object({
       id: z.number().int().positive(),
@@ -1300,8 +1300,14 @@ export class FollowService {
     }))
   }
 
+  /** Whether the household follows the movie, or the series, TMDB knows by `tmdbId`. */
+  async followsTitle(kind: 'movie' | 'series', tmdbId: number): Promise<boolean> {
+    const rows = kind === 'movie' ? await this.movieRows() : await this.seriesRows()
+    return rows.some((row) => row.tmdbId === tmdbId)
+  }
+
   /** The search hits the person who asks may see. */
-  private async seenHits<T extends { readonly id: number }>(
+  async seenHits<T extends { readonly id: number }>(
     kind: 'movie' | 'series',
     hits: readonly T[],
     sees: SeesTitle | undefined,

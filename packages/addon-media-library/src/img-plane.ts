@@ -278,7 +278,9 @@ export function createImageLoader(deps: Omit<ImagePlaneDeps, 'source'>): ImageLo
   }
 
   return async (itemId, which, sources) => {
-    const bytes = await shared(inFlight, `${itemId}:${which}`, () => load(itemId, which, sources))
+    // By the sources too: a request after a change of match never joins the load of the old picture.
+    const flight = `${itemId}:${which}:${JSON.stringify(sources)}`
+    const bytes = await shared(inFlight, flight, () => load(itemId, which, sources))
     const contentType = bytes === null ? null : typeOf(bytes)
     return bytes === null || contentType === null ? null : { bytes, contentType }
   }

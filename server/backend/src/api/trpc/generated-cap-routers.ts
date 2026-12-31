@@ -11089,6 +11089,33 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setAgeLimit(methodInput as any)
       }),
+    getMatch: adminProcedure
+      .input(mediaLibraryCapability.methods.getMatch.input.loose())
+      .output(mediaLibraryCapability.methods.getMatch.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getMatch(methodInput as any)
+      }),
+    listMatchCandidates: adminProcedure
+      .input(mediaLibraryCapability.methods.listMatchCandidates.input.loose())
+      .output(mediaLibraryCapability.methods.listMatchCandidates.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listMatchCandidates(methodInput as any)
+      }),
+    setMatch: adminProcedure
+      .input(mediaLibraryCapability.methods.setMatch.input.loose())
+      .output(mediaLibraryCapability.methods.setMatch.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setMatch(methodInput as any)
+      }),
     rescan: adminProcedure
       .input(mediaLibraryCapability.methods.rescan.input.loose())
       .output(mediaLibraryCapability.methods.rescan.output)

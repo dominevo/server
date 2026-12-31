@@ -106,8 +106,13 @@ function api(source: ArrSourceSettings, path: string): string {
 export async function fetchArrSeries(
   source: ArrSourceSettings,
   get: ArrFetch,
+  /** Read the episodes of these series only; every series when absent. */
+  wanted: (seriesId: number) => boolean = () => true,
 ): Promise<ArrSeries[]> {
-  const list = z.array(SeriesSchema).parse(await get(api(source, 'series'), source.apiKey))
+  const list = z
+    .array(SeriesSchema)
+    .parse(await get(api(source, 'series'), source.apiKey))
+    .filter((raw) => wanted(raw.id))
   const out: ArrSeries[] = []
   for (const raw of list) {
     const episodes = z

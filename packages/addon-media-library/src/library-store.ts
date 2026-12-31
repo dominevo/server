@@ -122,8 +122,10 @@ export function trickplayBaseOf(itemId: string): string {
   return `${HUB_PLANE_BASE}/${TRICKPLAY_PLANE_PREFIX}/${itemId}`
 }
 
-export function imagePathOf(itemId: string, which: ImageKind): string {
-  return `${HUB_PLANE_BASE}/${IMG_PLANE_PREFIX}/${itemId}/${which}`
+/** `rev` marks an item whose match was changed: a new address, so no cached picture is served for it. */
+export function imagePathOf(itemId: string, which: ImageKind, rev?: number | null): string {
+  const path = `${HUB_PLANE_BASE}/${IMG_PLANE_PREFIX}/${itemId}/${which}`
+  return rev === null || rev === undefined ? path : `${path}?v=${rev}`
 }
 
 /**
@@ -131,12 +133,12 @@ export function imagePathOf(itemId: string, which: ImageKind): string {
  * with a file (a poster is then taken from the file); else the image-plane path.
  */
 export function posterPathOf(
-  row: Pick<ItemRow, 'id' | 'kind' | 'posterSource'>,
+  row: Pick<ItemRow, 'id' | 'kind' | 'posterSource' | 'matchRev'>,
   hasFile: boolean,
 ): string | null {
   return row.posterSource === null && !(isPlayableKind(row) && hasFile)
     ? null
-    : imagePathOf(row.id, 'poster')
+    : imagePathOf(row.id, 'poster', row.matchRev)
 }
 
 export function isWatched(positionMs: number, durationMs: number): boolean {
@@ -824,7 +826,7 @@ export class LibraryStore {
         posterUrl:
           posters[String(seasonNumber)] === undefined
             ? null
-            : imagePathOf(seriesId, seasonImageKey(seasonNumber)),
+            : imagePathOf(seriesId, seasonImageKey(seasonNumber), series?.matchRev),
       }))
   }
 
@@ -852,6 +854,11 @@ export class LibraryStore {
     })
   }
 
+  /** The row of an item the caller may see; `undefined` when unknown or hidden from them. */
+  async itemRow(userId: string, itemId: string): Promise<ItemRow | undefined> {
+    return this.visibleItem(userId, itemId)
+  }
+
   /** The row of a movie the caller may see; `undefined` for anything else. */
   async movieRow(userId: string, itemId: string): Promise<ItemRow | undefined> {
     const row = await this.visibleItem(userId, itemId)
@@ -875,7 +882,7 @@ export class LibraryStore {
       ...summary,
       overview: resolveItemText(row, language, this.serverLanguage()).overview,
       ids: { tvdb: row.tvdbId, tmdb: row.tmdbId, imdb: row.imdbId },
-      fanartPath: row.fanartSource === null ? null : imagePathOf(row.id, 'fanart'),
+      fanartPath: row.fanartSource === null ? null : imagePathOf(row.id, 'fanart', row.matchRev),
       playPath: file === undefined ? null : playPathOf(row.id),
       file: file === undefined ? null : toFileInfo(file),
       chapters: file?.chapters ?? [],
