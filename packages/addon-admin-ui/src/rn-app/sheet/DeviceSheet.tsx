@@ -16,6 +16,7 @@ import { AlarmSheet } from '../alarm/AlarmSheet'
 import { CommandNotes, QuestionBody, useQuestionTitle } from '../commands/CommandSurface'
 import { onlyLooked } from '../commands/offered'
 import type { Commander } from '../commands/use-commander'
+import { DeviceRemote } from '../remote/DeviceRemote'
 import { Button, KitCameraPicture } from '../kit-parts'
 import { TOUCH } from '../tiles/parts'
 import { useWords } from '../words'
@@ -192,6 +193,7 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
   const alarm = tile.kind === 'alarm'
   const title = useQuestionTitle(commander)
   const back = asking ? commander.dismiss : onClose
+  const remote = tile.remote === true && !onlyLooked(tile)
   return (
     <SheetModal
       visible
@@ -262,6 +264,9 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
                   accessibilityLabel={tile.name}
                 />
               </View>
+            ) : null}
+            {remote ? (
+              <DeviceRemote deviceId={drawnDevice(tile, deviceId)} off={old || gone} />
             ) : null}
             {alarm ? (
               <AlarmSheet

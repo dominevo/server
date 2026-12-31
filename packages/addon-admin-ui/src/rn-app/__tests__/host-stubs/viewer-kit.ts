@@ -7,6 +7,7 @@ import {
   type ReactElement,
   type ReactNode,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react'
@@ -46,6 +47,10 @@ interface FakeHost {
   sent: SentCommand[]
   /** Who is told when devices change: the app registers, a spec fires. */
   deviceListeners: Set<(ids: readonly number[]) => void>
+  /** Every key the remote pads sent, as `<device>:<key>`. */
+  keys: string[]
+  /** The height a box with this test id says it has. */
+  heights: Map<string, number>
 }
 
 const fresh = (): FakeHost => ({
@@ -62,6 +67,8 @@ const fresh = (): FakeHost => ({
   attempts: [],
   logs: [],
   deviceListeners: new Set(),
+  keys: [],
+  heights: new Map(),
 })
 
 export let host: FakeHost = fresh()
@@ -275,5 +282,35 @@ export function Button(props: {
     'button',
     { onClick: props.onPress, disabled: props.disabled === true },
     props.label,
+  )
+}
+
+/** How often the stub of the pad repeats a held key, ms. */
+export const STUB_REPEAT_MS = 5
+
+/**
+ * Stands for the kit's pad with the one thing the app relies on: a held key repeats until the finger
+ * lifts or the pad is taken away. What the kit does beyond that is specified in the viewer.
+ */
+export function KitRemotePad({ deviceId }: { deviceId: number }): ReactElement {
+  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
+  const lift = (): void => clearInterval(timer.current)
+  useEffect(() => lift, [])
+  return createElement(
+    'div',
+    { 'data-testid': `remote-pad-${String(deviceId)}` },
+    createElement(
+      'button',
+      {
+        onPointerDown: () => {
+          timer.current = setInterval(
+            () => void host.keys.push(`${String(deviceId)}:up`),
+            STUB_REPEAT_MS,
+          )
+        },
+        onPointerUp: lift,
+      },
+      'Up',
+    ),
   )
 }

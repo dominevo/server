@@ -18,4 +18,5 @@ export const useKitHubConnection = part(kit.useKitHubConnection, 'useKitHubConne
 export const useKitDeviceChanges = part(kit.useKitDeviceChanges, 'useKitDeviceChanges')
 export const useKitValueDrag = part(kit.useKitValueDrag, 'useKitValueDrag')
 export const Button = part(kit.Button, 'Button')
+export const KitRemotePad = part(kit.KitRemotePad, 'KitRemotePad')
 export const KitCameraPicture = part(kit.KitCameraPicture, 'KitCameraPicture')
