@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Cameras app's download is about a quarter smaller
+
 ## [0.1.128] - 2026-12-30
 
 ### Added

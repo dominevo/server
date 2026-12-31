@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A test notification with camera media attaches it only when the phone's owner may see that camera; four hub and administrator methods are declared as administrator-only.
+
 ## [0.1.264] - 2026-12-30
 
 ### Added
@@ -19,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The signed-in app can ask for the camera of a ringing doorbell call, also on a home reached over http.
 - A doorbell call answered in the app can be hung up from the same phone: declining it ends the call and its live view.
-- A test notification with camera media attaches it only when the phone's owner may see that camera; four hub and administrator methods are declared as administrator-only.
 
 ### Fixed
 
