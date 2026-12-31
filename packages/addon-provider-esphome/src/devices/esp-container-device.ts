@@ -158,6 +158,7 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
       ownedEntityIds: () => actuator.ownedEntityIds(),
       applyState: (state) => actuator.applyState(state),
       markOnline: () => this.markOnline(true),
+      control,
     })
     const send: EspEntityFeed['send'] = (command) => {
       if (this.absorbedGone()) {

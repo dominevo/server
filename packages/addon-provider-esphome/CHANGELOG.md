@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A command sent just as a board's connection drops is sent once more when the board is back within 15 seconds: switches, lights, numbers, selects and shutters, never buttons, garage doors, gates or doors
+- A command sent just as a board's connection drops is sent once more when the board is back within 15 seconds: switches, lights, numbers, selects and shutters, never buttons, and nothing that opens a way in (garages, gates, doors, by class, role or name)
 
 ## [0.1.14] - 2026-12-30
 

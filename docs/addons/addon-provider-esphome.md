@@ -57,6 +57,10 @@ While the entity behind a folded board is gone, going back to a container waits 
 be created for it. The core keeps the last forms it was told when a board lists none, so a board that
 lost its only control still shows that form, and picking it is refused.
 
+## A command lost with the connection
+
+A command is a write with no answer. The last one naming an end state (cover position or stop, switch, light, number, select) is kept until the board reports that entity, and sent once more if the link closes first and the board is back within 15 s of the send (`esphome-unheard-commands.ts`). Never repeated: a button press, a service or infrared send, and anything that opens a way in by the rule of the board's form (class, operator role, any name or room of the device or its board). A device row that cannot be read means no resend. Each give-up is a warning with its `reason`.
+
 ## Importing board encryption keys
 
 An integration holds a list of boards; each row carries the board's API

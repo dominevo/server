@@ -66,14 +66,19 @@ export function classRoleOf(
   return child.kind === 'cover' ? GUARDED_CLASS_ROLE[child.deviceClass ?? ''] : undefined
 }
 
+/** What the way-in rule looks at, of a control or of anything else a command is sent to. */
+export type WayInSubject = Pick<EspControl, 'name' | 'role' | 'wayIn'> & {
+  readonly child: Pick<EspControl['child'], 'kind' | 'deviceClass'>
+}
+
 /** A light opens nothing, whatever its board is called. */
-const mayOpen = ({ child }: EspControl): boolean => child.kind !== 'light'
+const mayOpen = ({ child }: WayInSubject): boolean => child.kind !== 'light'
 
 /**
  * A garage, a gate or a door, by its class, by the role the operator gave it or by any name it has: a
  * gate is as often a plain relay called "Gate". A light opens nothing.
  */
-function opensAWayIn(control: EspControl): boolean {
+export function opensAWayIn(control: WayInSubject): boolean {
   if (!mayOpen(control)) return false
   const { child, role, name, wayIn } = control
   return (

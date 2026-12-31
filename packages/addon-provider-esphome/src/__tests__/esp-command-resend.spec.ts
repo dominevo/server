@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DeviceType } from '@dominevo/types'
+import { DeviceRole, DeviceType } from '@dominevo/types'
 import { EspActuatorDevice } from '../devices/esp-actuator-device.js'
 import { childConfigFor } from '../esphome-child-spec.js'
 import { planBoard } from '../esphome-entity-spec.js'
@@ -21,6 +21,9 @@ const BOARD = [
   entity({ id: 'button-restart', type: 'button' }),
   entity({ id: 'number-delay', type: 'number' }),
   entity({ id: 'select-mode', type: 'select', options: ['a', 'b'] }),
+  entity({ id: 'switch-gate', type: 'switch', name: 'Gate' }),
+  entity({ id: 'switch-socket', type: 'switch', name: 'Socket' }),
+  entity({ id: 'cover-plain', type: 'cover', supportsStop: true }),
 ]
 
 /** What the board said before the command: a closed, still shutter and an off relay. */
@@ -45,18 +48,35 @@ const isProvider = (value: unknown): value is Provider =>
 
 let logs: LogLine[] = []
 
-/** The provider of one capability of a device built for one entity. */
-function drive(entityId: string, cap: string): Provider {
+interface Row {
+  readonly name: string
+  readonly location: string | null
+  readonly role: string | null
+}
+
+const PLAIN: Row = { name: 'Part', location: null, role: null }
+
+/** The provider of one capability of a device built for one entity, and the row the core holds. */
+function drive(entityId: string, cap: string, row: Row | null = PLAIN): Provider {
   const plan = planBoard(BOARD).find((p) => p.entity?.id === entityId)
   if (plan === undefined) throw new Error(`no plan for ${entityId}`)
   const { ctx, providers } = makeCtx(
     { ...childConfigFor(plan, BROKER) },
-    { type: DeviceType.Switch, logs },
+    {
+      type: DeviceType.Switch,
+      logs,
+      api: { deviceManager: { loadMeta: { query: async () => row } } },
+    },
   )
   new EspActuatorDevice(ctx)
   const provider = providers.get(cap)
   if (!isProvider(provider)) throw new Error(`no ${cap} provider`)
   return provider
+}
+
+/** Let the read of the device's row, started by a command, come back. */
+async function flush(): Promise<void> {
+  for (let i = 0; i < 10; i++) await Promise.resolve()
 }
 
 function connect(states: readonly EspState[] = BEFORE): FakeLink {
@@ -65,8 +85,9 @@ function connect(states: readonly EspState[] = BEFORE): FakeLink {
   return link
 }
 
-/** The connection dies, as the registry reports it. */
-function lose(): void {
+/** The connection dies, as the registry reports it, after the hub has had its turn. */
+async function lose(): Promise<void> {
+  await flush()
   espLinkHub.detach(BROKER)
 }
 
@@ -95,7 +116,7 @@ describe('a command the board was not heard after', () => {
     const first = connect()
     await drive('cover-shutter', 'cover').close()
     after(50)
-    lose()
+    await lose()
     after(1_000)
     const second = connect([])
 
@@ -123,7 +144,7 @@ describe('a command the board was not heard after', () => {
   ] as const)('sends again the end state of %s (%s)', async (id, cap, run) => {
     const first = connect()
     await run(drive(id, cap))
-    lose()
+    await lose()
     expect(connect([]).commands).toEqual(first.commands)
   })
 
@@ -131,7 +152,7 @@ describe('a command the board was not heard after', () => {
     const first = connect()
     await drive('switch-relay', 'switch').setState({ on: true })
     first.push({ type: 'switch', id: 'switch-relay', state: true })
-    lose()
+    await lose()
     expect(connect([]).commands).toEqual([])
   })
 
@@ -140,7 +161,7 @@ describe('a command the board was not heard after', () => {
     await drive('cover-shutter', 'cover').close()
     after(3_000)
     first.push({ type: 'cover', id: 'cover-shutter', position: 1 })
-    lose()
+    await lose()
     expect(connect([]).commands).toEqual([])
   })
 
@@ -148,21 +169,21 @@ describe('a command the board was not heard after', () => {
     const first = connect()
     await drive('switch-relay', 'switch').setState({ on: true })
     first.push({ type: 'cover', id: 'cover-shutter', position: 1 })
-    lose()
+    await lose()
     expect(connect([]).commands).toHaveLength(1)
   })
 
   it('is not sent again when the board already reports the target', async () => {
     connect()
     await drive('switch-relay', 'switch').setState({ on: true })
-    lose()
+    await lose()
     expect(connect([{ type: 'switch', id: 'switch-relay', state: true }]).commands).toEqual([])
   })
 
   it('is sent again at the limit of the window', async () => {
     connect()
     await drive('switch-relay', 'switch').setState({ on: true })
-    lose()
+    await lose()
     after(15_000)
     expect(connect([]).commands).toHaveLength(1)
   })
@@ -170,7 +191,7 @@ describe('a command the board was not heard after', () => {
   it('is given up when the board is back too late', async () => {
     connect()
     await drive('switch-relay', 'switch').setState({ on: true })
-    lose()
+    await lose()
     after(15_001)
     expect(connect([]).commands).toEqual([])
     const line = logs.find((l) => l.message === GIVEN_UP)
@@ -185,7 +206,7 @@ describe('a command the board was not heard after', () => {
     connect()
     await drive('switch-relay', 'switch').setState({ on: true })
     after(14_000)
-    lose()
+    await lose()
     after(2_000)
     expect(connect([]).commands).toEqual([])
   })
@@ -195,7 +216,7 @@ describe('a command the board was not heard after', () => {
     const cover = drive('cover-shutter', 'cover')
     await cover.open()
     await cover.stop()
-    lose()
+    await lose()
     expect(connect([]).commands).toEqual([{ type: 'cover', id: 'cover-shutter', stop: true }])
   })
 
@@ -203,7 +224,7 @@ describe('a command the board was not heard after', () => {
     connect()
     const cover = drive('cover-shutter', 'cover')
     await cover.open()
-    lose()
+    await lose()
     await expect(cover.stop()).rejects.toThrow(/not connected/)
     expect(connect([]).commands).toEqual([])
     expect(messages('warn')).toContain(GIVEN_UP)
@@ -212,7 +233,7 @@ describe('a command the board was not heard after', () => {
   it('is never a button press', async () => {
     connect()
     await drive('button-restart', 'button').press()
-    lose()
+    await lose()
     expect(connect([]).commands).toEqual([])
   })
 
@@ -221,14 +242,80 @@ describe('a command the board was not heard after', () => {
     const cover = drive(id, 'cover')
     await cover.open()
     await cover.stop()
-    lose()
+    await lose()
+    expect(connect([]).commands).toEqual([])
+  })
+
+  it.each([
+    ['a relay named as a gate', 'switch-gate', 'switch', PLAIN],
+    ['a relay the operator named as a gate', 'switch-relay', 'switch', { ...PLAIN, name: 'Gate' }],
+    [
+      'a relay in a room named as a way in',
+      'switch-relay',
+      'switch',
+      { ...PLAIN, location: 'Garage' },
+    ],
+    [
+      'a cover without a class the operator marked',
+      'cover-plain',
+      'cover',
+      { ...PLAIN, role: DeviceRole.CoverGate },
+    ],
+    [
+      'a cover without a class named as a way in',
+      'cover-plain',
+      'cover',
+      { ...PLAIN, name: 'Gate' },
+    ],
+  ] as const)('is never a move of %s', async (_what, id, cap, row) => {
+    connect()
+    const provider = drive(id, cap, row)
+    if (cap === 'switch') await provider.setState({ on: true })
+    else await provider.open()
+    await lose()
+    expect(connect([]).commands).toEqual([])
+  })
+
+  it.each([
+    ['an ordinary socket', 'switch-socket', 'switch', { ...PLAIN, name: 'Socket' }],
+    ['an ordinary shutter', 'cover-plain', 'cover', { ...PLAIN, name: 'Shutter' }],
+  ] as const)('is still a move of %s', async (_what, id, cap, row) => {
+    connect()
+    const provider = drive(id, cap, row)
+    if (cap === 'switch') await provider.setState({ on: true })
+    else await provider.open()
+    await lose()
+    expect(connect([]).commands).toHaveLength(1)
+  })
+
+  it('is not sent again when the row of the device cannot be read', async () => {
+    connect()
+    await drive('switch-relay', 'switch', null).setState({ on: true })
+    await lose()
+    expect(connect([]).commands).toEqual([])
+    expect(logs.find((l) => l.message === GIVEN_UP)?.extras).toMatchObject({
+      meta: { reason: 'way-in-not-known' },
+    })
+  })
+
+  it('warns when the dead link is noticed after the window', async () => {
+    connect()
+    await drive('switch-relay', 'switch').setState({ on: true })
+    after(15_001)
+    await lose()
+    const line = logs.find((l) => l.message === GIVEN_UP)
+    expect(line?.level).toBe('warn')
+    expect(line?.extras).toMatchObject({
+      tags: { deviceId: 7 },
+      meta: { reason: 'link-loss-noticed-too-late' },
+    })
     expect(connect([]).commands).toEqual([])
   })
 
   it('is given up when the board no longer lists the entity', async () => {
     connect()
     await drive('switch-relay', 'switch').setState({ on: true })
-    lose()
+    await lose()
     const changed = new FakeLink(BOARD.filter((e) => e.id !== 'switch-relay'))
     espLinkHub.attach(BROKER, changed)
     expect(changed.commands).toEqual([])
@@ -237,11 +324,11 @@ describe('a command the board was not heard after', () => {
   it('is logged as lost when the resend is lost too, and never sent a third time', async () => {
     connect()
     await drive('switch-relay', 'switch').setState({ on: true })
-    lose()
+    await lose()
     const second = connect([])
     // The first state of a new session says what the board had, not that it heard the resend.
     second.push({ type: 'switch', id: 'switch-relay' })
-    lose()
+    await lose()
     const third = connect([])
 
     expect(third.commands).toEqual([])
@@ -252,19 +339,15 @@ describe('a command the board was not heard after', () => {
   it('is not logged as lost once the board reports the target of the resend', async () => {
     connect()
     await drive('switch-relay', 'switch').setState({ on: true })
-    lose()
+    await lose()
     connect([]).push({ type: 'switch', id: 'switch-relay', state: true })
-    lose()
+    await lose()
     expect(messages('warn')).not.toContain(GIVEN_UP)
   })
 })
 
 describe('the registry and a lost command', () => {
   const connection = { host: '192.0.2.10', port: 6053, noisePsk: '', password: '' }
-
-  async function flush(): Promise<void> {
-    for (let i = 0; i < 10; i++) await Promise.resolve()
-  }
 
   async function board(...links: FakeLink[]) {
     const queue: (() => void)[] = []
@@ -292,6 +375,7 @@ describe('the registry and a lost command', () => {
     const second = new FakeLink(BOARD)
     const { registry, reconnect } = await board(first, second)
     await drive('cover-shutter', 'cover').close()
+    await flush()
     first.drop(null)
     await reconnect()
 

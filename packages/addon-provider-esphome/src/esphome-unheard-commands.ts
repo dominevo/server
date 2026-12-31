@@ -1,5 +1,5 @@
-import { errMsg, type IScopedLogger } from '@dominevo/types'
-import { classRoleOf } from './esphome-board-controls.js'
+import { type DeviceRole, errMsg, type IScopedLogger } from '@dominevo/types'
+import { opensAWayIn } from './esphome-board-controls.js'
 import { decodeLightOn, decodeSwitch } from './esphome-decode.js'
 import type { EspCommand, EspEntity, EspLink, EspState } from './esphome-link.js'
 
@@ -10,6 +10,9 @@ import type { EspCommand, EspEntity, EspLink, EspState } from './esphome-link.js
  * acknowledgement, and the state of the commanded entity is the one inbound message that says
  * something about it (a ping or another entity's reading may have left the board before the command
  * reached it). A command still unheard when the link closes is sent once more on the next one.
+ *
+ * Nothing that opens a way in is ever sent again: the person near it must see it move at their press
+ * and at no other time. When that cannot be told, the command is not repeated either.
  */
 
 /** How long after its first send a command may still be sent again. */
@@ -18,9 +21,19 @@ export const RESEND_WINDOW_MS = 15_000
 /** How far a reported fraction may sit from the commanded one and still be it (float32 on the wire). */
 const FRACTION_TOLERANCE = 0.01
 
+/** What the hub knows of the device a command came from, beyond what the board lists. */
+export interface EspWayInFacts {
+  /** What the operator calls the device and its board, and the rooms they are in. */
+  readonly names: readonly string[]
+  readonly roles: readonly DeviceRole[]
+  /** A way in by what was stored of the control, when no name says it any more. */
+  readonly marked: boolean
+}
+
 export interface EspCommandOrigin {
   readonly deviceId: number
   readonly logger: IScopedLogger
+  readonly wayInFacts: () => Promise<EspWayInFacts>
 }
 
 interface Unheard {
@@ -29,31 +42,48 @@ interface Unheard {
   readonly sentAt: number
   /** `sent`: on a live link. `lost`: that link closed. `resent`: sent again, never a third time. */
   readonly phase: 'sent' | 'lost' | 'resent'
+  /** `unknown` until the facts of the device are read; only `no` is repeated. */
+  readonly wayIn: 'unknown' | 'yes' | 'no'
   /** `resent` only: the new session has not said yet what the entity was before the resend. */
   readonly awaitingFirstState: boolean
 }
 
 /**
- * Only a command that names an end state may be repeated. A button press is an event, and a cover
- * that opens a way in moves only when the person presses; an entity the board does not list has no
- * known class, so it is not repeated either.
+ * Only a command that names an end state may be repeated. A button press is an event, and an entity
+ * the board does not list has no known class or name, so it is not repeated either.
  */
-function mayBeRepeated(command: EspCommand, entity: EspEntity | undefined): boolean {
+function namesAnEndState(command: EspCommand, entity: EspEntity | undefined): boolean {
   if (entity === undefined) return false
-  switch (command.type) {
-    case 'button':
-      return false
-    case 'cover':
-      return (
-        classRoleOf({ kind: 'cover', deviceClass: entity.deviceClass }) === undefined &&
-        (command.stop === true || command.position !== undefined)
-      )
-    case 'switch':
-    case 'light':
-    case 'number':
-    case 'select':
-      return true
-  }
+  if (command.type === 'button') return false
+  return command.type !== 'cover' || command.stop === true || command.position !== undefined
+}
+
+const KIND_OF = {
+  switch: 'switch',
+  light: 'light',
+  cover: 'cover',
+  button: 'button',
+  number: 'number-control',
+  select: 'select-control',
+} as const
+
+const NO_FACTS: EspWayInFacts = { names: [], roles: [], marked: false }
+
+/** The one way-in rule, over every name and role that stands for the commanded entity. */
+function commandOpensAWayIn(
+  command: EspCommand,
+  entity: EspEntity,
+  link: EspLink,
+  facts: EspWayInFacts,
+): boolean {
+  const board = link.info()
+  const child = { kind: KIND_OF[command.type], deviceClass: entity.deviceClass }
+  const names = [entity.name, board.name, board.friendlyName, ...facts.names]
+  return (
+    names.some((name) =>
+      opensAWayIn({ child, name, ...(facts.marked ? { wayIn: true as const } : {}) }),
+    ) || facts.roles.some((role) => opensAWayIn({ child, name: '', role }))
+  )
 }
 
 const near = (reported: number | undefined, wanted: number): boolean =>
@@ -101,14 +131,43 @@ export class EspUnheardCommands {
   sending(brokerId: string, command: EspCommand, link: EspLink, origin: EspCommandOrigin): void {
     this.drop(brokerId, command.id)
     const entity = link.entities().find((candidate) => candidate.id === command.id)
-    if (!mayBeRepeated(command, entity)) return
+    if (entity === undefined || !namesAnEndState(command, entity)) return
+    const opens = commandOpensAWayIn(command, entity, link, NO_FACTS)
     this.board(brokerId).set(command.id, {
       command,
       origin,
       sentAt: this.now(),
       phase: 'sent',
+      wayIn: opens ? 'yes' : 'unknown',
       awaitingFirstState: false,
     })
+    if (!opens) void this.judge(brokerId, command, entity, link, origin)
+  }
+
+  /**
+   * Read, while the command is fresh, what the operator says the device is. The write does not wait
+   * for it: a command whose answer is not in when the board is back is not repeated.
+   */
+  private async judge(
+    brokerId: string,
+    command: EspCommand,
+    entity: EspEntity,
+    link: EspLink,
+    origin: EspCommandOrigin,
+  ): Promise<void> {
+    try {
+      const facts = await origin.wayInFacts()
+      const kept = this.#boards.get(brokerId)?.get(command.id)
+      // Heard, replaced or forgotten while the read was on its way.
+      if (kept === undefined || kept.command !== command) return
+      const wayIn = commandOpensAWayIn(command, entity, link, facts) ? 'yes' : 'no'
+      this.board(brokerId).set(command.id, { ...kept, wayIn })
+    } catch (err: unknown) {
+      origin.logger.debug('esphome: what the device opens was not read; no resend for it', {
+        tags: { deviceId: origin.deviceId },
+        meta: { brokerId, entityId: command.id, error: errMsg(err) },
+      })
+    }
   }
 
   /** A newer command for the entity could not be written: the older one is no longer wanted. */
@@ -139,9 +198,10 @@ export class EspUnheardCommands {
     for (const kept of [...(this.#boards.get(brokerId)?.values() ?? [])]) {
       if (kept.phase === 'resent') this.giveUp(brokerId, kept, 'lost-again')
       else if (kept.phase === 'sent') {
-        // Older than the window it can never go again, and it may well have arrived: not a warning.
-        if (this.now() - kept.sentAt > RESEND_WINDOW_MS) this.drop(brokerId, kept.command.id)
-        else this.board(brokerId).set(kept.command.id, { ...kept, phase: 'lost' })
+        // Older than the window it can never go again, whatever became of it.
+        if (this.now() - kept.sentAt > RESEND_WINDOW_MS) {
+          this.giveUp(brokerId, kept, 'link-loss-noticed-too-late')
+        } else this.board(brokerId).set(kept.command.id, { ...kept, phase: 'lost' })
       }
     }
   }
@@ -168,7 +228,11 @@ export class EspUnheardCommands {
     }
     const entity = link.entities().find((candidate) => candidate.id === command.id)
     if (entity === undefined) return this.giveUp(brokerId, kept, 'entity-no-longer-listed')
-    if (!mayBeRepeated(command, entity)) return this.giveUp(brokerId, kept, 'must-not-repeat')
+    if (kept.wayIn === 'unknown') return this.giveUp(brokerId, kept, 'way-in-not-known')
+    // Asked again of the new list: the firmware may have given the entity a class or another name.
+    if (kept.wayIn === 'yes' || commandOpensAWayIn(command, entity, link, NO_FACTS)) {
+      return this.giveUp(brokerId, kept, 'opens-a-way-in')
+    }
     const known = link.snapshot().find((state) => state.id === command.id)
     if (known !== undefined && isTargetState(command, known)) {
       return this.drop(brokerId, command.id)
