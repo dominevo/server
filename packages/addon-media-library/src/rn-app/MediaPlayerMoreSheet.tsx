@@ -33,11 +33,13 @@ export function MediaPlayerMoreSheet({
         <MenuRow
           key={action.id}
           label={action.label}
-          {...(action.icon === undefined ? {} : { icon: action.icon })}
+          icon={action.icon ?? VALUE_ICON}
           testID={`media-more-${action.id}`}
           trailing={
             action.value === undefined || action.value === '' ? (
-              <Icon name="chevron-right" size={18} color={colors.foregroundMuted} />
+              OPENS.has(action.id) ? (
+                <Icon name="chevron-right" size={18} color={colors.foregroundMuted} />
+              ) : null
             ) : (
               <Text style={[styles.value, { color: colors.foregroundMuted }]}>{action.value}</Text>
             )
@@ -48,6 +50,11 @@ export function MediaPlayerMoreSheet({
     </PickerSheet>
   )
 }
+
+/** In a row of buttons the speed is drawn as its value; in a list it needs a glyph like its neighbours. */
+const VALUE_ICON = 'gauge'
+/** The rows that open another sheet; the others act where they stand. */
+const OPENS: ReadonlySet<string> = new Set(['details', 'chapters'])
 
 const styles = StyleSheet.create({
   value: { fontSize: TYPOGRAPHY.size.md },

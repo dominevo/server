@@ -36,6 +36,8 @@ interface EpisodeRowProps {
   readonly playing?: boolean
   /** Off where the row is one of a short list: the name and the meta line only. */
   readonly plot?: boolean
+  /** Where the season is already named above the list: "3. Title" on up to two lines, not the code. */
+  readonly numbered?: boolean
   readonly onPlay: (episode: MediaItemSummary) => void
   /** Absent: the row has no menu. */
   readonly onMenu?: ((episode: MediaItemSummary) => void) | undefined
@@ -50,6 +52,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   menuLabel,
   playing = false,
   plot = true,
+  numbered = false,
   onPlay,
   onMenu,
 }: EpisodeRowProps): React.JSX.Element {
@@ -100,11 +103,13 @@ export const EpisodeRow = React.memo(function EpisodeRow({
           <View style={styles.rowText}>
             <Text
               style={[styles.rowTitle, { color: playing ? colors.primary : colors.foreground }]}
-              numberOfLines={1}
+              numberOfLines={numbered ? 2 : 1}
             >
               {episode.episodeNumber === null
                 ? episode.title
-                : `${episodeCode(episode)} · ${episode.title}`}
+                : numbered
+                  ? `${String(episode.episodeNumber)}. ${episode.title}`
+                  : `${episodeCode(episode)} · ${episode.title}`}
             </Text>
             <Text style={[styles.rowMeta, { color: colors.foregroundMuted }]} numberOfLines={1}>
               {parts.join(' · ')}

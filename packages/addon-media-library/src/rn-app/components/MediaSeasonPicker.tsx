@@ -3,8 +3,8 @@
  * computer, each with how much of it was watched. A season the library holds nothing of has no
  * count. One season is no choice, and draws nothing.
  */
-import React from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import React, { useRef } from 'react'
+import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewHandle } from 'react-native'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
 import { announcedShort, type SeasonChoice } from '../media-absent.js'
 import { seasonCardPoster, seasonLabelKey } from '../media-series.js'
@@ -22,6 +22,8 @@ export interface MediaSeasonPickerProps {
   readonly seasons: readonly SeasonChoice[]
   readonly selected: number | null
   readonly computer: boolean
+  /** The pills on one line that moves sideways and opens on the chosen one: where height is short (a sheet). */
+  readonly strip?: boolean
   readonly seriesPoster: string | null
   readonly onChoose: (seasonNumber: number) => void
 }
@@ -30,9 +32,12 @@ export function MediaSeasonPicker({
   seasons,
   selected,
   computer,
+  strip = false,
   seriesPoster,
   onChoose,
 }: MediaSeasonPickerProps): React.JSX.Element | null {
+  const line = useRef<ScrollViewHandle | null>(null)
+  const landed = useRef(false)
   const t = useMediaT()
   const { colors } = useKitTheme()
   const urls = useMediaUrls()
@@ -67,6 +72,11 @@ export function MediaSeasonPicker({
         <Pressable
           key={season.seasonNumber}
           {...press}
+          onLayout={(event) => {
+            if (!strip || !on || landed.current) return
+            landed.current = true
+            line.current?.scrollTo({ x: event.nativeEvent.layout.x, animated: false })
+          }}
           style={[
             styles.pill,
             announced === null ? null : styles.dashed,
@@ -119,7 +129,19 @@ export function MediaSeasonPicker({
       </Pressable>
     )
   })
-  if (computer) return <View style={styles.pills}>{choices}</View>
+  if (computer && !strip) return <View style={styles.pills}>{choices}</View>
+  if (computer)
+    return (
+      // scroll-inset-ok: a horizontal strip, not a screen scroller
+      <ScrollView
+        ref={line}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.line}
+      >
+        {choices}
+      </ScrollView>
+    )
   return (
     // scroll-inset-ok: a horizontal strip, not a screen scroller
     <ScrollView
@@ -134,6 +156,7 @@ export function MediaSeasonPicker({
 
 const styles = StyleSheet.create({
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  line: { gap: SPACING.md },
   pill: {
     height: 36,
     justifyContent: 'center',

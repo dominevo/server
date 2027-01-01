@@ -107,6 +107,7 @@ function Rows({ rows, playingId, place, thumb, date, land, onPick }: RowsProps):
             size={QUEUE_ROW}
             playing={row.id === playingId}
             plot={false}
+            numbered
             onPlay={onPick}
           />
         ))}
@@ -142,6 +143,7 @@ function Episodes({
             seasons={choices}
             selected={season}
             computer
+            strip
             seriesPoster={null}
             onChoose={setSeason}
           />
