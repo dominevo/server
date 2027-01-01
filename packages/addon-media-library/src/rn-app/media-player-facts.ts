@@ -4,6 +4,7 @@
  * does not have is left out, never guessed.
  */
 import type { MediaItemDetails, MediaItemSummary } from './media-model.js'
+import type { SurfaceBand } from './media-player-gestures.js'
 import { formatDuration } from './media-progress.js'
 import { SPACING } from './media-tokens.js'
 
@@ -79,8 +80,14 @@ export function playerFacts({
   ].filter((part) => part !== null)
 }
 
+/** The size of a window, or of a picture. */
+export interface PlayerSize {
+  readonly width: number
+  readonly height: number
+}
+
 /** An upright window: taller than wide. */
-export function isUpright(window: { readonly width: number; readonly height: number }): boolean {
+export function isUpright(window: PlayerSize): boolean {
   return window.height > window.width
 }
 
@@ -93,14 +100,11 @@ export interface PictureBandInput {
   readonly height: number
   /** Where the top row ends. */
   readonly top: number
-  readonly video: { readonly width: number; readonly height: number } | null
+  readonly video: PlayerSize | null
 }
 
 /** Where the picture sits, under the top row of an upright window. */
-export function pictureBand({ width, height, top, video }: PictureBandInput): {
-  readonly top: number
-  readonly bottom: number
-} {
+export function pictureBand({ width, height, top, video }: PictureBandInput): SurfaceBand {
   const ratio = video === null || video.height <= 0 ? DEFAULT_RATIO : video.width / video.height
   const tall = Math.round(Math.min(width / ratio, height * PICTURE_SHARE))
   return { top, bottom: top + tall }
@@ -155,11 +159,17 @@ export function nextValue(
     : shortEpisodeCode(next)
 }
 
-/** Where an episode stands in its season, counted from one; `null` while the season is not read, or it is not there. */
+/** Where an episode stands in its season, counted from one. */
+export interface QueuePlace {
+  readonly at: number
+  readonly total: number
+}
+
+/** `null` while the season is not read, or the episode is not in it. */
 export function queuePlace(
   episodes: readonly Pick<MediaItemSummary, 'id'>[] | undefined,
   itemId: string,
-): { readonly at: number; readonly total: number } | null {
+): QueuePlace | null {
   if (episodes === undefined) return null
   const index = episodes.findIndex((episode) => episode.id === itemId)
   return index < 0 ? null : { at: index + 1, total: episodes.length }

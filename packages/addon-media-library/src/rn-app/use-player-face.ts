@@ -23,6 +23,7 @@ import {
   playerHeading,
   queuePlace,
   type PlayerHeading,
+  type PlayerSize,
 } from './media-player-facts.js'
 import type { SurfaceBand } from './media-player-gestures.js'
 import { resolutionLabel } from './media-playability.js'
@@ -91,10 +92,12 @@ function usePlayerDock(input: PlayerDockInput): PlayerDock {
   const detailsKind =
     item === null || item.kind === 'episode' ? 'episode' : item.kind === 'movie' ? 'movie' : 'video'
   return {
-    hasQueue: (episode !== null && episode.seriesId !== null) || films !== null,
+    // An episode's queue is the list of its season: without the season there is no list to open.
+    hasQueue:
+      (episode !== null && episode.seriesId !== null && seasonNumber !== null) || films !== null,
     collection: films,
     details: t(`media.player.details.${detailsKind}`),
-    lookValue: `${t(`media.subtitles.preset.${input.look.preset}`)}, ${String(input.look.size)} %`,
+    lookValue: `${t(`media.subtitles.preset.${input.look.preset}`)}, ${t('media.subtitles.percent', { value: input.look.size })}`,
     values: {
       tracks: [nameOf(input.audioTracks, audio), subtitle]
         .filter((one) => one !== null)
@@ -157,7 +160,7 @@ export interface PlayerFaceInput extends PlayerDockInput {
   readonly touchPip: boolean
   readonly castOffered: boolean
   readonly keysOpen: boolean
-  readonly window: { readonly width: number; readonly height: number }
+  readonly window: PlayerSize
   /** The safe area at the foot, and where the top row ends. */
   readonly insetBottom: number
   readonly topRowEnd: number
@@ -168,11 +171,6 @@ export interface PlayerFaceInput extends PlayerDockInput {
 interface PictureStream {
   readonly width?: number | null | undefined
   readonly height?: number | null | undefined
-}
-
-interface PictureSize {
-  readonly width: number
-  readonly height: number
 }
 
 export interface PlayerFace {
@@ -187,7 +185,7 @@ export interface PlayerFace {
   /** How much of the foot the bar and its buttons take. */
   readonly foot: number
   /** The picture's own size, `null` while not known. */
-  readonly video: PictureSize | null
+  readonly video: PlayerSize | null
 }
 
 export function usePlayerFace(input: PlayerFaceInput): PlayerFace {

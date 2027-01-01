@@ -65,6 +65,18 @@ export interface PlayingPlace {
   readonly durationMs: number
 }
 
+/** The row of what plays follows the picture in steps of this much: a bar that short shows no less. */
+export const QUEUE_PLACE_STEP_MS = 10_000
+
+/** The place the queue draws: the start of the step the picture is in. */
+export function queuePlaceStep(place: PlayingPlace): PlayingPlace {
+  return {
+    positionMs:
+      Math.floor(Math.max(0, place.positionMs) / QUEUE_PLACE_STEP_MS) * QUEUE_PLACE_STEP_MS,
+    durationMs: Math.round(Math.max(0, place.durationMs)),
+  }
+}
+
 /** The row of what plays says where the player is now, not where the hub last heard it was. */
 export function withPlayingPlace(row: MediaSummaryRow, place: PlayingPlace): MediaSummaryRow {
   if (place.durationMs <= 0) return row

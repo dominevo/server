@@ -3,7 +3,7 @@
  * series and the episodes of the chosen one, for a film the films of its collection the library
  * holds. It opens on what plays; a touch plays another.
  */
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useCallback, useMemo, useRef, useState } from 'react'
 import {
   ScrollView,
   StyleSheet,
@@ -19,6 +19,7 @@ import {
   filmRow,
   queueFilms,
   queueOffset,
+  queuePlaceStep,
   QUEUE_ROW,
   withPlayingPlace,
   type PlayingPlace,
@@ -29,6 +30,7 @@ import { CatalogueNotice } from './components/MediaCatalogueParts.js'
 import { EpisodeRow, EpisodeRowsSkeleton } from './components/MediaEpisodeRow.js'
 import { MediaSeasonPicker } from './components/MediaSeasonPicker.js'
 import { SheetCloseButton } from './components/SheetCloseButton.js'
+import { useLatest } from './use-latest.js'
 import { useEpisodes, useMediaUrls, useSeasons } from './use-media.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -51,6 +53,9 @@ export function MediaQueueSheet(props: MediaQueueSheetProps): React.JSX.Element 
   const t = useMediaT()
   const { height } = useWindowDimensions()
   const { item, collection, onClose } = props
+  // The picture reports its place twice a second; the list is drawn again when the row changes.
+  const { positionMs, durationMs } = queuePlaceStep(props.place)
+  const place = useMemo(() => ({ positionMs, durationMs }), [positionMs, durationMs])
   return (
     <PickerSheet
       title={t('media.player.queue')}
@@ -61,9 +66,14 @@ export function MediaQueueSheet(props: MediaQueueSheetProps): React.JSX.Element 
     >
       <View style={{ maxHeight: Math.max(0, height * LONG_SHEET_SHARE - SHEET_CHROME) }}>
         {collection !== null ? (
-          <Films {...props} collection={collection} />
+          <Films {...props} place={place} collection={collection} />
         ) : item.seriesId !== null && item.seasonNumber !== null ? (
-          <Episodes {...props} seriesId={item.seriesId} playingSeason={item.seasonNumber} />
+          <Episodes
+            {...props}
+            place={place}
+            seriesId={item.seriesId}
+            playingSeason={item.seasonNumber}
+          />
         ) : null}
       </View>
     </PickerSheet>
@@ -81,7 +91,16 @@ interface RowsProps {
   readonly onPick: (row: MediaItemSummary) => void
 }
 
-function Rows({ rows, playingId, place, thumb, date, land, onPick }: RowsProps): React.JSX.Element {
+/** Drawn again only when what it lists changes: the callbacks it is given keep their identity. */
+const Rows = React.memo(function Rows({
+  rows,
+  playingId,
+  place,
+  thumb,
+  date,
+  land,
+  onPick,
+}: RowsProps): React.JSX.Element {
   const urls = useMediaUrls()
   const scroller = useRef<ScrollViewHandle | null>(null)
   const landed = useRef(false)
@@ -114,7 +133,7 @@ function Rows({ rows, playingId, place, thumb, date, land, onPick }: RowsProps):
       </View>
     </ScrollView>
   )
-}
+})
 
 interface EpisodesProps extends MediaQueueSheetProps {
   readonly seriesId: string
@@ -135,6 +154,10 @@ function Episodes({
   const [season, setSeason] = useState(playingSeason)
   const episodes = useEpisodes(seriesId, season)
   const choices = useMemo(() => seasonChoices(seasons.data ?? [], null), [seasons.data])
+  const thumb = useCallback((row: MediaItemSummary) => episodeThumbPath(row, series), [series])
+  const pick = useLatest((row: MediaItemSummary): void =>
+    row.id === item.id ? onClose() : onPlay(row.id),
+  )
   return (
     <>
       {choices.length < 2 ? null : (
@@ -155,9 +178,9 @@ function Episodes({
           rows={episodes.data}
           playingId={item.id}
           place={place}
-          thumb={(row) => episodeThumbPath(row, series)}
+          thumb={thumb}
           land={season === playingSeason}
-          onPick={(row) => (row.id === item.id ? onClose() : onPlay(row.id))}
+          onPick={pick}
         />
       ) : episodes.isError ? (
         <CatalogueNotice
@@ -179,18 +202,25 @@ interface FilmsProps extends MediaQueueSheetProps {
 
 function Films({ item, collection, place, onPlay, onClose }: FilmsProps): React.JSX.Element {
   const rows = useMemo(() => queueFilms(collection).map(filmRow), [collection])
+  const pick = useLatest((row: MediaItemSummary): void =>
+    row.id === item.id ? onClose() : onPlay(row.id),
+  )
   return (
     <Rows
       rows={rows}
       playingId={item.id}
       place={place}
-      thumb={(row) => row.posterPath}
-      date={(row) => (row.year === null ? null : String(row.year))}
+      thumb={filmPoster}
+      date={filmYear}
       land
-      onPick={(row) => (row.id === item.id ? onClose() : onPlay(row.id))}
+      onPick={pick}
     />
   )
 }
+
+const filmPoster = (row: MediaItemSummary): string | null => row.posterPath ?? null
+const filmYear = (row: MediaItemSummary): string | null =>
+  row.year === null || row.year === undefined ? null : String(row.year)
 
 const styles = StyleSheet.create({
   list: { paddingBottom: SPACING.lg },
