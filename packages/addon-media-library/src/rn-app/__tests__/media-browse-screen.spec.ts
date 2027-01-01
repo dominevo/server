@@ -467,6 +467,21 @@ describe('where the list stands', () => {
     await waitFor(() => expect(listScrolls).toEqual([toTop, toTop, toTop]))
   })
 
+  it('the letters stay on the page while the list of a letter is on its way, under the finger', async () => {
+    const hub = hubWith((input) =>
+      input.cursor === 'cc'
+        ? new Promise(() => undefined)
+        : pageOf([title('a', 'Amber Road')], { letters }),
+    )
+    const view = mountScreen(movies, hub.answers)
+    await view.findByText('Amber Road')
+    const rail = view.getByTestId('media-letter-rail')
+    fireEvent.click(view.getByLabelText('Jump to C'))
+    await waitFor(() => expect(hub.asked.at(-1)).toMatchObject({ cursor: 'cc' }))
+    expect(view.getByTestId('media-letter-rail')).toBe(rail)
+    expect(view.getByText('Amber Road')).toBeTruthy()
+  })
+
   it('a next page, a read again and a return to the screen leave it where it was', async () => {
     const hub = paged()
     const view = mountScreen(movies, hub.answers)

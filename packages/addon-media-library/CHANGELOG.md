@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Online subtitles need no API key any more: search works out of the box and downloads work without an account, 5 a day; your own free account raises them to 20.
 - The online subtitle search has a language picker, starting with your own language, and shows the credit to OpenSubtitles.com.
 - A refused subtitle account is said as such and no longer blocks downloads; it is not tried again until the username or password change.
+- Media app: sliding a finger on the letter index now shows each letter large and moves the list to it
 
 ## [0.1.70] - 2026-12-31
 

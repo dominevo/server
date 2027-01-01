@@ -26,10 +26,14 @@ export interface NavCall {
 
 /** The callbacks of one gesture recogniser, as the screen gave them. */
 export interface PanConfig {
+  readonly onStartShouldSetPanResponderCapture?: () => boolean
   readonly onPanResponderGrant?: (e: {
-    nativeEvent: { locationX: number; locationY: number }
+    nativeEvent: { locationX: number; locationY: number; pageY?: number }
   }) => void
-  readonly onPanResponderMove?: (e: unknown, g: { dx: number; dy: number }) => void
+  readonly onPanResponderMove?: (
+    e: { nativeEvent?: { pageY?: number } },
+    g: { dx: number; dy: number },
+  ) => void
   readonly onPanResponderRelease?: (e: unknown, g: { dx: number; dy: number }) => void
   readonly onPanResponderTerminate?: () => void
   readonly onPanResponderTerminationRequest?: () => boolean

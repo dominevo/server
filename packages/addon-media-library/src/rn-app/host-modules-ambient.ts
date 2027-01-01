@@ -86,6 +86,7 @@ declare module 'react-native' {
     readonly nativeEvent: {
       readonly locationX: number
       readonly locationY: number
+      readonly pageY: number
     }
   }
   export interface PanResponderGestureState {
@@ -249,7 +250,20 @@ declare module 'react-native' {
     }) => void
   }
 
-  export const View: ComponentType<ViewProps>
+  /** The imperative handle of a View ref. */
+  export interface ViewHandle {
+    readonly measure: (
+      done: (
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        pageX: number,
+        pageY: number,
+      ) => void,
+    ) => void
+  }
+  export const View: ForwardRefExoticComponent<ViewProps & RefAttributes<ViewHandle>>
   export const Text: ComponentType<TextProps>
   export const Pressable: ComponentType<PressableProps>
   export const ScrollView: ForwardRefExoticComponent<
@@ -285,6 +299,7 @@ declare module 'react-native' {
   }
   export interface PanResponderConfig {
     readonly onStartShouldSetPanResponder?: () => boolean
+    readonly onStartShouldSetPanResponderCapture?: () => boolean
     readonly onPanResponderTerminationRequest?: () => boolean
     readonly onPanResponderGrant?: (e: GestureResponderEvent, g: PanResponderGestureState) => void
     readonly onPanResponderMove?: (e: GestureResponderEvent, g: PanResponderGestureState) => void

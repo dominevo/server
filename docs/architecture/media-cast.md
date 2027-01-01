@@ -484,7 +484,9 @@ The app never holds the library: it sends the section, the filters, the sort and
   is cut to `ORDER_KEY_UNITS` where it is built, and titles equal up to there are ordered by
   id, in the list and in the cursor alike: every cursor the hub sends is one it accepts,
   however long the title. With the title sort the answer also names the letters present and a
-  cursor for each: the letter rail on a phone restarts the list at that letter. Titles that
+  cursor for each: the letter rail on a phone restarts the list at that letter. A finger
+  sliding on the rail shows the letter under it large and asks for it only when it leaves or
+  rests 250 ms, so a fast slide reads one list, not one per letter passed. Titles that
   sort before the alphabet (digits, signs) are the entry `#`, first; those after it (other
   scripts) are the entry `…`, last. A list started at a letter shows a chip that takes it back
   to the start, and any new order, filter or letter puts the list at its top; a next page, a

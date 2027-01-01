@@ -19,6 +19,7 @@ interface BoxProps {
   readonly onTouchStart?: () => void
   readonly onTouchMove?: () => void
   readonly hidden?: boolean
+  readonly pointerEvents?: string
 }
 
 function box(tag: string) {
@@ -30,6 +31,7 @@ function box(tag: string) {
         'aria-label': p.accessibilityLabel,
         role: p.accessibilityRole,
         'data-lines': p.numberOfLines,
+        'data-pointer-events': p.pointerEvents,
         onTouchStart: p.onTouchStart,
         onTouchMove: p.onTouchMove,
         ...(p.hidden === true ? { style: { display: 'none' } } : {}),
@@ -51,6 +53,8 @@ interface LaidOutProps extends BoxProps {
 export const viewLayout = { height: 0 }
 /** Where a view or a row stands, by its test id, for a spec that needs it placed. */
 export const placedAt = new Map<string, { readonly x: number; readonly width: number }>()
+/** Where a measured view stands on the page, by its test id: what its `measure` answers. */
+export const measuredAt = new Map<string, { readonly pageY: number; readonly height: number }>()
 /** Every place a sideways row was asked to scroll to, in order. */
 export const rowScrolls: { readonly x: number; readonly animated: boolean }[] = []
 
@@ -68,9 +72,29 @@ function isHidden(style: unknown): boolean {
   if (Array.isArray(style)) return style.some(isHidden)
   return typeof style === 'object' && style !== null && Reflect.get(style, 'display') === 'none'
 }
-export function View(p: LaidOutProps): ReturnType<typeof createElement> {
+type Measured = (
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  pageX: number,
+  pageY: number,
+) => void
+export function View(
+  p: LaidOutProps & { readonly ref?: Ref<{ measure: (done: Measured) => void }> },
+): ReturnType<typeof createElement> {
   const { onLayout } = p
   usePlaced(p)
+  useImperativeHandle(
+    p.ref,
+    () => ({
+      measure: (done) => {
+        const at = p.testID === undefined ? undefined : measuredAt.get(p.testID)
+        if (at !== undefined) done(0, 0, 0, at.height, 0, at.pageY)
+      },
+    }),
+    [p.testID],
+  )
   useEffect(() => {
     if (viewLayout.height === 0) return
     onLayout?.({
