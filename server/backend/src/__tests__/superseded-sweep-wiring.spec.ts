@@ -174,13 +174,29 @@ describe('the sweep at a healthy boot, and after it', () => {
     expect(s.proofs).toEqual([null, BUNDLE])
   })
 
-  it('does not listen before the boot sweep is over: nothing is removed ahead of it', async () => {
+  it('a report made while the boot sweep runs is answered after it, not beside it and not lost', async () => {
     const s = site()
-    const boot = runCleanupAtHealthyBoot(opts, s.source, s.sweeps)
+    let finish = (): void => undefined
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const boot = runCleanupAtHealthyBoot(opts, s.source, {
+      ...s.sweeps,
+      all: async (o) => {
+        const result = await s.sweeps.all(o)
+        await gate
+        return result
+      },
+    })
     s.source.say()
-    await boot
     await settle()
     expect(s.ran).toEqual(['all'])
+
+    finish()
+    await boot
+    await settle()
+    expect(s.ran).toEqual(['all', 'superseded'])
+    expect(s.proofs).toEqual([null, BUNDLE])
   })
 
   it('a report with no superseded package on disk costs one look and no sweep', async () => {

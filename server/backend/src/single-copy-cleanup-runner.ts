@@ -110,20 +110,17 @@ export async function runCleanupAtHealthyBoot(
     ...opts,
     servedBy: (addonId) => source.servingPackageOf(addonId),
   }
-  const result = await sweeps.all(withProof)
-  let running = false
+  // Listening starts BEFORE the first sweep: a process that reports while that
+  // sweep is deleting may be the last one to report until the next boot.
+  let running = true
   let again = false
-  const onServed = async (): Promise<void> => {
-    if (running) {
-      again = true
-      return
-    }
+  const drain = async (): Promise<void> => {
     running = true
     try {
-      do {
+      while (again) {
         again = false
         if (sweeps.anySuperseded(opts.addonRoot)) await sweeps.superseded(withProof)
-      } while (again)
+      }
     } catch (err) {
       opts.log(
         `superseded-package sweep failed: ${err instanceof Error ? err.message : String(err)} — nothing was removed`,
@@ -132,8 +129,15 @@ export async function runCleanupAtHealthyBoot(
       running = false
     }
   }
-  source.onAddonsServed(() => void onServed())
-  return result
+  source.onAddonsServed(() => {
+    again = true
+    if (!running) void drain()
+  })
+  try {
+    return await sweeps.all(withProof)
+  } finally {
+    void drain()
+  }
 }
 
 function supersededCandidates(opts: CleanupRunnerOptions): readonly CleanupCandidate[] {
