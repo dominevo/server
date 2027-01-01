@@ -5,7 +5,7 @@
  * after a long pause. A file that plays is never asked about.
  */
 import { createElement } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MediaPlayerScreen } from '../MediaPlayerScreen.js'
 import { forgetStartPicks, useStartTracksStore } from '../media-start-tracks.js'
@@ -13,7 +13,14 @@ import { fakeHost, type HubAnswer } from './host-stubs/fake-host.js'
 import { appStateListeners, Platform } from './host-stubs/react-native.js'
 import { mountScreen } from './mount.js'
 
+// The app cannot read the text of a subtitle here, at once: these specs are about the player's own
+// tracks, and no request leaves for the network.
+beforeEach(() => {
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('no text here')))
+})
+
 afterEach(() => {
+  vi.unstubAllGlobals()
   cleanup()
   forgetStartPicks()
   Platform.OS = 'ios'
