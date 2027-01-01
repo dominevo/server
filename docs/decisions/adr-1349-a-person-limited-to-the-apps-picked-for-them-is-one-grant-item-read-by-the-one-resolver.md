@@ -35,14 +35,17 @@ app. Devices are not touched by the item: they follow the `device` and `all-devi
   it is granted.
 - The item travels in the grants row, so every reader of a person's access gets it with the items it already reads: a
   session, a token minted by the person, an addon asking whether somebody may still use its app.
-- Methods labelled `baseline`, `device` and `public` are not features and stay as they are: a person with no device
-  item reaches no device. Baseline methods are outside this item: it neither adds nor removes one.
+- What the limit enforces is apps and functions by name: a method that asks a feature is refused unless the person's
+  own items grant that feature and its app. Devices follow the `device` and `all-devices` items, so a person with no
+  device item reaches no device.
 - The addon whose planes ask the Media right ships with the server closure.
 - A person who holds the item keeps it through a save: `setUserAccess` refuses an access that leaves it out unless
-  the input carries `limitRemoved`, and the admin role model sends that only when the operator picks Administrator.
-- A stored grants row with an item the reader cannot read gives the person nothing until their access is saved
-  again, and a write that does not replace the access leaves the stored row as it is. The retired `app` item, which
-  only ever granted, is the one kind that is dropped alone.
+  the input carries `limitRemoved`, judged on the row as it is stored, whatever the admin flag says. The admin role
+  model sends `limitRemoved` only when the operator picks Administrator, and a demotion saves the limit the row holds.
+- A stored grants row with an item the reader cannot read is read as this item alone: the person holds no app, no
+  function and no device until their access is saved again with a list the server reads. Every other write (disable,
+  password, name, profile, language, admin flag, break-glass) patches its own fields and leaves the stored row as it
+  is. The retired `app` item, which only ever granted, is the one kind that is dropped alone.
 
 ## Enforcement
 
@@ -50,4 +53,5 @@ app. Devices are not touched by the item: they follow the `device` and `all-devi
 `server/backend/src/api/trpc/__tests__/person-grants.spec.ts` (the hub refuses, with the feature named), and
 `packages/addon-admin-ui/src/components/users/__tests__/user-role-model.spec.ts` (a Save keeps the item),
 `packages/system/src/auth/__tests__/user-limit-kept.spec.ts` (a save without the item is refused) and
-`packages/system/src/auth/__tests__/user-stale-grants.spec.ts` (an unreadable item).
+`packages/system/src/auth/__tests__/user-stale-grants.spec.ts` (an unreadable item: the resolved features and each
+write).
