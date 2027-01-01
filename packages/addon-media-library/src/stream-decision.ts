@@ -4,15 +4,23 @@
  *   1. `original`: the file as it is.
  *   2. `copy`: the same picture, bit for bit, in a segmented stream; the sound copied, or converted
  *      when it is what the player cannot take.
- *   3. a new picture: not made here. It is refused by name, with what it would be needed for.
+ *   3. `encode`: a smaller picture, only when the person asked for one and the film is larger
+ *      (D1347). A size the film is not larger than is the film itself: ways 1 and 2.
+ *   4. any other new picture: not made here. It is refused by name, with what it would be needed for.
  *
  * Pure. What each kind of player accepts is the one table of `media-playability`.
  */
-import type {
-  LibraryStream,
-  MediaStreamCause,
-  MediaStreamPlayer,
-  MediaStreamQuality,
+import {
+  type LibraryStream,
+  type MediaDeliveredQuality,
+  type MediaQualityOffer,
+  type MediaRenditionId,
+  type MediaStreamCause,
+  type MediaStreamPlayer,
+  type MediaStreamQuality,
+  MEDIA_RENDITIONS,
+  mediaRenditionKbps,
+  offeredMediaRenditions,
 } from '@dominevo/types'
 import { type FilePart, formatSupport, type Support } from './rn-app/media-playability.js'
 
@@ -37,9 +45,19 @@ export interface CopyPlan {
   readonly audio: { readonly stream: number; readonly convert: boolean } | null
 }
 
+/** A smaller picture made from the film's own; the sound beside it is always stereo AAC. */
+export interface EncodePlan {
+  readonly rung: 'encode'
+  readonly cause: 'quality'
+  readonly rendition: MediaRenditionId
+  readonly video: { readonly stream: number }
+  readonly audio: { readonly stream: number } | null
+}
+
 export type StreamDecision =
   | { readonly rung: 'original' }
   | CopyPlan
+  | EncodePlan
   | {
       readonly rung: 'refused'
       readonly reason: 'picture-conversion-needed' | 'not-probed' | 'unknown-audio-track'
@@ -68,20 +86,79 @@ const needsPicture = (cause: MediaStreamCause): StreamDecision => ({
   cause,
 })
 
+/** The film's own picture: not a cover kept in the file. */
+export const pictureOf = (streams: readonly LibraryStream[]): LibraryStream | undefined =>
+  streams.find((s) => s.kind === 'video' && !COVER_CODECS.includes(s.codec))
+
+/**
+ * The smaller pictures the hub can make of this film, best first. None of a film that was not
+ * probed, and none of Dolby Vision: its colours cannot be mapped safely.
+ */
+export function renditionsOf(file: StreamRequest['file']): MediaRenditionId[] {
+  const video = file.probed ? pictureOf(file.streams) : undefined
+  if (video === undefined || video.hdr === 'dolby-vision') return []
+  return offeredMediaRenditions(video)
+}
+
+/**
+ * What a title can be watched as on this player, best first, with what each takes of the line.
+ * `bytesPerSec`: the file's own rate, `null` when its length is not known.
+ */
+export function qualityOffers(
+  request: Omit<StreamRequest, 'quality'>,
+  bytesPerSec: number | null,
+): MediaQualityOffer[] {
+  const asItIs = decideStream({ ...request, quality: 'original' })
+  const offered = renditionsOf(request.file)
+  return [
+    ...(asItIs.rung === 'refused'
+      ? []
+      : [
+          {
+            quality: 'original' as const,
+            kbps: bytesPerSec === null ? null : Math.max(1, Math.ceil((bytesPerSec * 8) / 1000)),
+          },
+        ]),
+    ...MEDIA_RENDITIONS.filter(({ id }) => offered.includes(id)).map((rendition) => ({
+      quality: rendition.id,
+      kbps: mediaRenditionKbps(rendition),
+    })),
+  ]
+}
+
+/** What a decision delivers, when it delivers. */
+export const deliveredQuality = (decision: StreamDecision): MediaDeliveredQuality | null =>
+  decision.rung === 'refused' ? null : decision.rung === 'encode' ? decision.rendition : 'original'
+
 export function decideStream(request: StreamRequest): StreamDecision {
   const { file, player, quality, audioStream, failed } = request
-  if (quality !== 'automatic' && quality !== 'original') return needsPicture('quality')
-  if (!file.probed)
+  const reduced = quality === 'automatic' || quality === 'original' ? null : quality
+  if (!file.probed) {
+    // Whether it is larger than what was asked for is not known: it is not played large instead.
+    if (reduced !== null) return { rung: 'refused', reason: 'not-probed', cause: 'quality' }
     return failed === undefined
       ? { rung: 'original' }
       : { rung: 'refused', reason: 'not-probed', cause: 'player-failed' }
+  }
 
-  const video = file.streams.find((s) => s.kind === 'video' && !COVER_CODECS.includes(s.codec))
+  const video = pictureOf(file.streams)
   const sounds = file.streams.filter((s) => s.kind === 'audio')
   const first = sounds.find((s) => s.isDefault) ?? sounds[0]
   const chosen = audioStream === undefined ? first : sounds.find((s) => s.index === audioStream)
   if (audioStream !== undefined && chosen === undefined)
     return { rung: 'refused', reason: 'unknown-audio-track', cause: null }
+
+  if (reduced !== null && video !== undefined && failed !== 'stream') {
+    if (video.hdr === 'dolby-vision') return needsPicture('dynamic-range')
+    if (renditionsOf(file).includes(reduced))
+      return {
+        rung: 'encode',
+        cause: 'quality',
+        rendition: reduced,
+        video: { stream: video.index },
+        audio: chosen === undefined ? null : { stream: chosen.index },
+      }
+  }
 
   const cause =
     failed === undefined ? obstacle(request, video, sounds, chosen, first) : 'player-failed'

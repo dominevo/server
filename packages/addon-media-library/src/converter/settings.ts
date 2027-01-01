@@ -13,11 +13,20 @@ const OWN_FOLDER_ELSEWHERE = 'dominevo-conversion'
 export const DEFAULT_CONVERSIONS = 2
 export const MOST_CONVERSIONS = 8
 const ConversionsSchema = z.number().int().min(1).max(MOST_CONVERSIONS)
+/**
+ * Smaller pictures made at once (D1347). Measured in software on eight threads: three of the
+ * heaviest kind (4K HDR to 720p) still run faster than the film plays, four do not. Two leaves
+ * the third for the cameras and for an offline copy.
+ */
+export const DEFAULT_ENCODES = 2
+const EncodesSchema = z.number().int().min(0).max(MOST_CONVERSIONS)
 
 export const ConversionSettingsSchema = z.object({
   enabled: z.boolean().default(true),
   /** A stored value that is no such number must not keep the addon from starting. */
   maxConversions: ConversionsSchema.catch(DEFAULT_CONVERSIONS).default(DEFAULT_CONVERSIONS),
+  /** Of `maxConversions`, those that may make a smaller picture; `0`: this hub makes none. */
+  maxEncodes: EncodesSchema.catch(DEFAULT_ENCODES).default(DEFAULT_ENCODES),
   /** `''`: the addon's own data folder. */
   tempFolder: z.string().default(''),
 })
@@ -73,6 +82,14 @@ export function assertMaxConversions(value: unknown): void {
     )
 }
 
+/** Refuse a number of smaller pictures the addon would not follow. */
+export function assertMaxEncodes(value: unknown): void {
+  if (value !== undefined && !EncodesSchema.safeParse(value).success)
+    throw new Error(
+      `Smaller pictures at the same time must be a whole number from 0 to ${String(MOST_CONVERSIONS)}.`,
+    )
+}
+
 const KEY = 'media-transcode:mediaTranscodeAddon.clusterSettings.s_conversion'
 
 export const CONVERSION_CLUSTER_SCHEMA: ConfigUISchema = {
@@ -106,6 +123,19 @@ export const CONVERSION_CLUSTER_SCHEMA: ConfigUISchema = {
           max: MOST_CONVERSIONS,
           step: 1,
           default: DEFAULT_CONVERSIONS,
+        },
+        {
+          type: 'number',
+          key: 'maxEncodes',
+          label: 'Smaller pictures at the same time',
+          labelKey: `${KEY}.maxEncodes.label`,
+          description:
+            'How many films may be watched at 720p, 480p or 360p at once: each is made by the processor of this hub while it plays. Of the conversions above, not in addition. 0: this hub makes none, and a film is watched as it is. One that is made slower than it plays is stopped and says so.',
+          descriptionKey: `${KEY}.maxEncodes.description`,
+          min: 0,
+          max: MOST_CONVERSIONS,
+          step: 1,
+          default: DEFAULT_ENCODES,
         },
         {
           type: 'node-path',

@@ -12,7 +12,10 @@ import {
   type MediaConversionSource,
   type MediaStreamEndReason,
   type MediaStreamState,
+  type MediaTranscodePlan,
   type MediaTranscodeRefusal,
+  mediaRenditionKbps,
+  mediaRenditionOf,
 } from '@dominevo/types'
 import { type AccessVerdict, createAccess, verdictOf } from './access.js'
 import { AHEAD_SEC, BEHIND_SEC, Conversion, type FilmReader } from './conversion.js'
@@ -36,6 +39,13 @@ export const MAX_AGE_MS = 12 * 60 * 60_000
 const TICK_MS = 5_000
 /** The kernel kills this addon and its children two seconds after it asked it to end. */
 export const SHUTDOWN_MS = 1_500
+/**
+ * A smaller picture that is made slower than the film plays is stopped and says so (`too-slow`),
+ * once the child has worked this long: the player would only stall, again and again.
+ */
+export const SLOW_AFTER_MS = 30_000
+/** Film the child may be behind its own work: the segment it has not finished yet. */
+const SLOW_SLACK_SEC = 10
 /** How many ended streams are remembered, to tell their app why. */
 const ENDED_KEPT = 64
 
@@ -49,6 +59,8 @@ export interface SessionsDeps {
   readonly enabled: () => boolean
   /** Streams that may convert at once. A lower number ends none that is open. */
   readonly maxConversions: () => number
+  /** Of those, the streams that may make a smaller picture at once. */
+  readonly maxEncodes: () => number
   /** Whether detection on this node is slow, and conversions give way to it. */
   readonly detectionBusy: () => boolean
   /** Where a stream's folder goes: read once per stream. */
@@ -68,6 +80,17 @@ type StartInput = Parameters<IMediaTranscodeProvider['start']>[0]
 type StartResult = Awaited<ReturnType<IMediaTranscodeProvider['start']>>
 /** What a stream without a slot waits for. */
 type Wait = NonNullable<MediaStreamState['waitingFor']>
+
+/** Bytes a second of film takes in the stream: the rendition's ceiling, or the file's own rate. */
+const bytesPerSecOf = (plan: MediaTranscodePlan): number =>
+  plan.rendition === undefined
+    ? plan.size / plan.durationSec
+    : (mediaRenditionKbps(mediaRenditionOf(plan.rendition)) * 1000) / 8
+
+/** The same film made the same way: everything but where the player starts. */
+const sameWork = (a: StartInput, b: StartInput): boolean =>
+  a.itemId === b.itemId &&
+  JSON.stringify({ ...a.plan, startSec: 0 }) === JSON.stringify({ ...b.plan, startSec: 0 })
 
 export class StreamSession {
   readonly streamId = randomUUID()
@@ -92,7 +115,7 @@ export class StreamSession {
     now: number,
   ) {
     this.tags = { itemId: input.itemId, sessionId: this.streamId }
-    const { segmentStartsSec, durationSec, size, subtitles = [] } = input.plan
+    const { segmentStartsSec, durationSec, subtitles = [], rendition } = input.plan
     const picture = buildFilmPlaylist(segmentStartsSec, durationSec)
     this.videoPlaylist = subtitles.length === 0 ? null : picture
     this.playlist =
@@ -100,8 +123,9 @@ export class StreamSession {
         ? picture
         : buildMasterPlaylist(
             subtitles,
-            Math.max(1, Math.ceil((size * 8) / durationSec)),
-            input.plan,
+            Math.max(1, Math.ceil(bytesPerSecOf(input.plan) * 8)),
+            // A smaller picture is SDR whatever the film is; its exact size is the encoder's.
+            rendition === undefined ? input.plan : { videoRange: 'SDR' },
           )
     this.startedAt = now
     this.heardAt = now
@@ -159,7 +183,7 @@ export class StreamSessions {
 
     const folder = deps.folder()
     const usedBytes = this.usedBytes()
-    const expectedBytes = Math.round((plan.size / plan.durationSec) * (AHEAD_SEC + BEHIND_SEC))
+    const expectedBytes = Math.round(bytesPerSecOf(plan) * (AHEAD_SEC + BEHIND_SEC))
     const space = await deps.space(folder)
     const disk = diskRefusalOf({ usedBytes, expectedBytes, space })
     if (disk !== null) return refuse(disk, { usedBytes, expectedBytes, ...space })
@@ -168,12 +192,31 @@ export class StreamSessions {
     const before = [...this.live.values()].find(
       ({ session }) => session.input.userId === userId && session.input.clientId === input.clientId,
     )
+    // The same film, made the same way, asked again by the same device: the same stream, with
+    // what it already made. Asleep and unable to wake, it is refused as a new one would be.
+    if (before !== undefined && sameWork(before.session.input, input)) {
+      const woke = this.wake(before)
+      if (woke === 'awake') {
+        deps.logger.info('conversion reused', {
+          tags: before.session.tags,
+          meta: { startSec: Math.round(plan.startSec) },
+        })
+        return this.started(before.session)
+      }
+      if (woke !== 'ended') return refuse(woke, {}, this.slotsOf(woke, userId))
+    }
     // A device that changes its running film for another adds no conversion: it is never made to
     // wait, not even over a limit that was lowered meanwhile.
     if (before?.session.state !== 'running') {
       if (deps.detectionBusy()) return refuse('detection-busy')
       const slots = this.fullFor(userId)
       if (slots !== null) return refuse('converter-busy', slots, slots)
+    }
+    // Nor does one that changes a smaller picture for another add an encoder.
+    const encodes = before?.session.state === 'running' && this.encodes(before)
+    if (plan.rendition !== undefined && !encodes) {
+      const slots = this.encodersFull()
+      if (slots !== null) return refuse('encoder-busy', slots, slots)
     }
     if (this.down) return refuse('conversion-off')
     if (before !== undefined) this.end(before, 'replaced')
@@ -185,7 +228,7 @@ export class StreamSessions {
       tags: session.tags,
       meta: {
         cause: plan.cause,
-        picture: 'copy',
+        picture: plan.rendition ?? 'copy',
         sound: plan.audioStream === null ? 'none' : plan.convertSound ? 'convert' : 'copy',
         startSec: Math.round(plan.startSec),
         subtitles: plan.subtitles?.length ?? 0,
@@ -193,10 +236,14 @@ export class StreamSessions {
       },
     })
     conversion.begin()
+    return this.started(session)
+  }
+
+  private started(session: StreamSession): StartResult {
     return {
       ok: true,
       streamId: session.streamId,
-      url: `${deps.addressOf(session.token)}/${PLAYLIST_FILE}`,
+      url: `${this.deps.addressOf(session.token)}/${PLAYLIST_FILE}`,
       renewEveryMs: RENEW_EVERY_MS,
     }
   }
@@ -240,12 +287,14 @@ export class StreamSessions {
   }
 
   /** Someone is using this stream. Anything but `awake`: it converts nothing, and why. */
-  wake({ session }: LiveSession): 'awake' | 'ended' | Wait {
+  wake(entry: LiveSession): 'awake' | 'ended' | Wait {
+    const { session } = entry
     if (session.state === 'ended') return 'ended'
     session.heardAt = this.deps.now()
     if (session.state === 'running') return 'awake'
     if (this.deps.detectionBusy()) return 'detection-busy'
     if (this.fullFor(session.input.userId) !== null) return 'converter-busy'
+    if (this.encodes(entry) && this.encodersFull() !== null) return 'encoder-busy'
     session.state = 'running'
     session.sleptAt = null
     session.runningSince = session.heardAt
@@ -296,6 +345,7 @@ export class StreamSessions {
     for (const entry of [...this.live.values()]) {
       const { session, conversion } = entry
       if (now - session.startedAt >= MAX_AGE_MS) void this.end(entry, 'max-age')
+      else if (this.tooSlow(entry)) void this.end(entry, 'too-slow')
       else if (session.sleptAt !== null) {
         if (now - session.sleptAt >= SLEEP_MS) void this.end(entry, 'lease-expired')
       } else if (now - session.heardAt >= SLOT_SILENCE_MS) {
@@ -366,6 +416,30 @@ export class StreamSessions {
     return [...this.live.values()].filter(({ session }) => session.state === 'running')
   }
 
+  private encodes({ session }: LiveSession): boolean {
+    return session.input.plan.rendition !== undefined
+  }
+
+  /** The limit one more smaller picture would pass; `null`: there is room. */
+  private encodersFull(): MediaConversionSlots | null {
+    const used = this.holders().filter((entry) => this.encodes(entry)).length
+    const limit = Math.min(this.deps.maxEncodes(), this.deps.maxConversions())
+    return used >= limit ? { of: 'everybody', used, limit } : null
+  }
+
+  /** The numbers behind a wait, for the app. */
+  private slotsOf(wait: Wait, userId: string): MediaConversionSlots | null {
+    if (wait === 'converter-busy') return this.fullFor(userId)
+    return wait === 'encoder-busy' ? this.encodersFull() : null
+  }
+
+  /** A smaller picture made slower than the film plays, for long enough to be sure. */
+  private tooSlow(entry: LiveSession): boolean {
+    if (!this.encodes(entry) || entry.session.state !== 'running') return false
+    const { filmSec, workedMs } = entry.conversion.produced
+    return workedMs >= SLOW_AFTER_MS && (filmSec + SLOW_SLACK_SEC) * 1000 < workedMs
+  }
+
   /** The limit one more stream of this person would pass; `null`: there is room. */
   private fullFor(userId: string): MediaConversionSlots | null {
     const holders = this.holders()
@@ -425,7 +499,7 @@ export class StreamSessions {
       }
       const { filmSec, speed } = conversion.produced
       const line = { tags: session.tags, meta: { reason, filmSec, speed, ...detail } }
-      if (['converter-failed', 'format-changed', 'detection-busy'].includes(reason))
+      if (['converter-failed', 'format-changed', 'detection-busy', 'too-slow'].includes(reason))
         this.deps.logger.warn('conversion ended', line)
       else this.deps.logger.info('conversion ended', line)
     }

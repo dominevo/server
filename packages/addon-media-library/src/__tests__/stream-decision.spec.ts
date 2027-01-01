@@ -2,7 +2,12 @@ import type { LibraryStream, MediaStreamPlayer } from '@dominevo/types'
 import { MEDIA_STREAM_PLAYERS } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { FORMAT_NAMES } from '../rn-app/media-playability.js'
-import { decideStream, type StreamRequest } from '../stream-decision.js'
+import {
+  decideStream,
+  qualityOffers,
+  renditionsOf,
+  type StreamRequest,
+} from '../stream-decision.js'
 
 const stream = (
   index: number,
@@ -46,6 +51,7 @@ const ask = (
   const decision = decideStream({ player, file, quality: 'automatic', ...more })
   if (decision.rung === 'original') return 'original'
   if (decision.rung === 'refused') return `refused ${decision.reason} (${String(decision.cause)})`
+  if (decision.rung === 'encode') return `encode ${decision.rendition}`
   const sound = decision.audio === null ? 'none' : decision.audio.convert ? 'converted' : 'copied'
   return `copy (${decision.cause}), sound ${sound}`
 }
@@ -130,8 +136,13 @@ describe('what a copy must not do', () => {
     expect(ask('web', file, { failed: 'stream' })).toBe(NEEDS_PICTURE('player-failed'))
   })
 
-  it.each(['720p', '480p', '360p'] as const)('%s needs a new picture, and says so', (quality) => {
-    expect(ask('ios', film('mkv', 'h264', 'aac'), { quality })).toBe(NEEDS_PICTURE('quality'))
+  it.each([
+    '720p',
+    '480p',
+    '360p',
+  ] as const)('%s of a film that was not probed is refused', (quality) => {
+    const file = { ...film('mkv', 'h264', 'aac'), probed: false }
+    expect(ask('ios', file, { quality })).toBe('refused not-probed (quality)')
   })
 
   it('original quality is the untouched picture, in another container if it must be', () => {
@@ -210,5 +221,89 @@ describe('the sound track', () => {
   })
   it.each([0, 4, 9])('track %i is not a sound track', (audioStream) => {
     expect(ask('ios', file, { audioStream })).toBe('refused unknown-audio-track (null)')
+  })
+})
+
+describe('a smaller picture', () => {
+  const fullHd = { width: 1920, height: 1080 }
+  const sized = (more: Partial<LibraryStream>, container = 'mp4') =>
+    film(container, 'h264', 'aac', more)
+
+  it.each(['720p', '480p', '360p'] as const)('%s of a larger film is made', (quality) => {
+    expect(decideStream({ player: 'ios', file: sized(fullHd), quality })).toEqual({
+      rung: 'encode',
+      cause: 'quality',
+      rendition: quality,
+      video: { stream: 0 },
+      audio: { stream: 1 },
+    })
+  })
+
+  it('is never larger than the film: a 480p film asked at 720p is the film itself', () => {
+    const small = { width: 854, height: 480 }
+    expect(ask('ios', sized(small), { quality: '720p' })).toBe('original')
+    expect(ask('ios', sized(small), { quality: '480p' })).toBe('original')
+    expect(ask('ios', sized(small, 'mkv'), { quality: '720p' })).toMatch(/^copy \(container\)/)
+    expect(ask('ios', sized(small), { quality: '360p' })).toBe('encode 360p')
+  })
+
+  it('is made of a picture the player could not take as it is', () => {
+    const file = film('mkv', 'vp9', 'opus', fullHd)
+    expect(ask('ios', file)).toBe(NEEDS_PICTURE('video-codec'))
+    expect(ask('ios', file, { quality: '480p' })).toBe('encode 480p')
+  })
+
+  it('carries the sound the person chose, and refuses one that is not there', () => {
+    const file: StreamRequest['file'] = {
+      ...{ container: 'mkv', probed: true },
+      streams: [
+        stream(0, 'video', 'hevc', fullHd),
+        stream(1, 'audio', 'dts', { isDefault: true }),
+        stream(2, 'audio', 'aac'),
+      ],
+    }
+    const asked = (audioStream: number | undefined) =>
+      decideStream({ player: 'web', file, quality: '480p', audioStream })
+    expect(asked(undefined)).toMatchObject({ rung: 'encode', audio: { stream: 1 } })
+    expect(asked(2)).toMatchObject({ rung: 'encode', audio: { stream: 2 } })
+    expect(asked(7)).toMatchObject({ rung: 'refused', reason: 'unknown-audio-track' })
+  })
+
+  it('is not made of Dolby Vision, and says why', () => {
+    const file = film('mkv', 'hevc', 'aac', { ...fullHd, bitDepth: 10, hdr: 'dolby-vision' })
+    expect(ask('android', file, { quality: '720p' })).toBe(NEEDS_PICTURE('dynamic-range'))
+    expect(renditionsOf(file)).toEqual([])
+  })
+
+  it('is not tried again once the player gave up on a stream', () => {
+    expect(ask('ios', sized(fullHd), { quality: '480p', failed: 'stream' })).toBe(
+      NEEDS_PICTURE('player-failed'),
+    )
+  })
+
+  it('what a title offers: the film with its own rate, then only the smaller sizes', () => {
+    // 4 500 000 bytes a second is 36 megabits.
+    expect(qualityOffers({ player: 'ios', file: sized(fullHd) }, 4_500_000)).toEqual([
+      { quality: 'original', kbps: 36_000 },
+      { quality: '720p', kbps: 4000 },
+      { quality: '480p', kbps: 2000 },
+      { quality: '360p', kbps: 1000 },
+    ])
+    expect(
+      qualityOffers({ player: 'ios', file: sized({ width: 1280, height: 720 }) }, null),
+    ).toEqual([
+      { quality: 'original', kbps: null },
+      { quality: '480p', kbps: 2000 },
+      { quality: '360p', kbps: 1000 },
+    ])
+  })
+
+  it('a film the player cannot be given as it is still offers its smaller sizes', () => {
+    const file = film('mkv', 'vp9', 'opus', fullHd)
+    expect(qualityOffers({ player: 'ios', file }, 1000).map((offer) => offer.quality)).toEqual([
+      '720p',
+      '480p',
+      '360p',
+    ])
   })
 })

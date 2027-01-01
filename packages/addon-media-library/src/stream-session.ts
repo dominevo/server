@@ -3,20 +3,22 @@
  * other half (the conversion, the segments, the address) is the converter's, reached by RPC only.
  */
 import { stat } from 'node:fs/promises'
-import type {
-  AddonApi,
-  IMediaLibraryProvider,
-  IScopedLogger,
-  LibraryStream,
-  MediaConversionSlots,
-  MediaStreamCause,
-  MediaStreamRefusal,
-  MediaTranscodePlan,
+import {
+  type AddonApi,
+  type IMediaLibraryProvider,
+  type IScopedLogger,
+  type LibraryStream,
+  type MediaConversionSlots,
+  type MediaStreamCause,
+  type MediaStreamQuality,
+  type MediaStreamRefusal,
+  type MediaTranscodePlan,
+  pickAutomaticQuality,
 } from '@dominevo/types'
 import { groupSegments, type KeyframeIndex, type KeyframeIndexResult } from './keyframe-index.js'
 import type { PlayableFile } from './library-store.js'
 import { streamsOf } from './rows.js'
-import { decideStream } from './stream-decision.js'
+import { decideStream, deliveredQuality, qualityOffers } from './stream-decision.js'
 import { type SubtitleFile, streamSubtitles } from './stream-subtitles.js'
 
 /** A segment is at least this long: short enough to seek, long enough not to flood the hub. */
@@ -164,17 +166,37 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
       }
 
       const { row } = catalogued
-      const decision = decideStream({
+      const film = {
         file: { container: row.container, probed: row.probeOk, streams: streamsOf(row) },
         player,
-        quality: input.quality ?? 'automatic',
         audioStream,
         failed,
-      })
-      if (decision.rung === 'original') return { delivery: 'original' }
+      }
+      const qualities = qualityOffers(
+        film,
+        row.durationMs === null || row.durationMs <= 0
+          ? null
+          : version.size / (row.durationMs / 1000),
+      )
+      const asked = input.quality ?? 'automatic'
+      // Automatic with a measured line: the one rule the app follows while it plays (D1347).
+      const quality: MediaStreamQuality =
+        asked === 'automatic' && input.bandwidthKbps !== undefined && failed === undefined
+          ? pickAutomaticQuality({
+              offers: qualities,
+              measuredKbps: input.bandwidthKbps,
+              current: null,
+              sinceChangeMs: null,
+            })
+          : asked
+      const decision = decideStream({ ...film, quality })
+      if (decision.rung === 'original') return { delivery: 'original', qualities }
       if (decision.rung === 'refused') return refused(decision.reason, decision.cause)
 
       const { cause, video, audio } = decision
+      // Beside a smaller picture the sound is always made again.
+      const soundConverted =
+        decision.rung === 'encode' ? decision.audio !== null : (decision.audio?.convert ?? false)
       const index = await indexOf(path, version)
       if (!index.ok)
         return refused(
@@ -197,9 +219,10 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
           clientId,
           plan: {
             videoStream: video.stream,
-            videoCodec: video.codec,
+            videoCodec: decision.rung === 'encode' ? 'h264' : decision.video.codec,
+            ...(decision.rung === 'encode' ? { rendition: decision.rendition } : {}),
             audioStream: audio?.stream ?? null,
-            convertSound: audio?.convert ?? false,
+            convertSound: soundConverted,
             segmentStartsSec: [...groupSegments(index.index.timesSec, durationSec, SEGMENT_SEC)],
             durationSec,
             startSec: Math.min((input.positionMs ?? 0) / 1000, durationSec),
@@ -218,7 +241,7 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
       if (!started.ok) return refused(started.reason, cause, {}, started.slots)
       logger.info('film opened as a stream', {
         tags: { ...tags, sessionId: started.streamId },
-        meta: { cause, player, soundConverted: audio?.convert ?? false },
+        meta: { cause, player, soundConverted, quality: deliveredQuality(decision) },
       })
       return {
         delivery: 'stream',
@@ -226,7 +249,9 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
         url: started.url,
         renewEveryMs: started.renewEveryMs,
         cause,
-        soundConverted: audio?.convert ?? false,
+        quality: decision.rung === 'encode' ? decision.rendition : 'original',
+        qualities,
+        soundConverted,
         audioStream: audio?.stream ?? null,
         ...(subtitles.length === 0
           ? {}

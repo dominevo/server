@@ -93,6 +93,7 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
       readSubtitles: (job, signal) => extractSubtitles({ ffmpegPath: FFMPEG }, job, signal),
       enabled: () => enabled,
       maxConversions: () => SLOTS,
+      maxEncodes: () => SLOTS,
       detectionBusy: () => detectionBusy,
       folder: () => dir,
       space: async () => space,
@@ -146,10 +147,12 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
     rmSync(join(dir, '..'), { recursive: true, force: true })
   })
 
-  const start = (who: { userId?: string; clientId?: string; film?: Film } = {}) =>
+  const start = (
+    who: { userId?: string; clientId?: string; film?: Film; copySound?: boolean } = {},
+  ) =>
     sessions.start({
       ...{ itemId: 'm', userId: who.userId ?? 'ann', clientId: who.clientId ?? 'phone' },
-      plan: planOf(who.film ?? film),
+      plan: planOf(who.film ?? film, who.copySound === true ? { convertSound: false } : {}),
     })
   const opened = async (who: Parameters<typeof start>[0] = {}) => {
     const result = await start(who)
@@ -356,7 +359,9 @@ describe('a stream, through the real proxy of the hub and the real ffmpeg', REAL
   it('a device has one stream: the new one replaces the old, and only on that device', async () => {
     const first = await opened()
     const other = await opened({ clientId: 'tablet' })
-    const second = await opened()
+    // The same film the same way is the same stream; made another way it is a new one.
+    expect((await opened()).url).toBe(first.url)
+    const second = await opened({ copySound: true })
     expect((await fetchIt(first.url)).status).toBe(404)
     expect((await fetchIt(other.url)).status).toBe(200)
     expect((await fetchIt(second.url)).status).toBe(200)

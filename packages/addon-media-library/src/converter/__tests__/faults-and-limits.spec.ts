@@ -59,6 +59,7 @@ describe('a disk that refuses, a child that does not die, a person with many dev
       readSubtitles: async () => undefined,
       enabled: () => true,
       maxConversions: () => SLOTS,
+      maxEncodes: () => SLOTS,
       detectionBusy: () => false,
       folder: () => dir,
       space: async () => ({ freeBytes: 500 * GB, totalBytes: 1000 * GB }),

@@ -1,10 +1,23 @@
 /**
- * One ffmpeg child that copies a stretch of a film to its standard output, as an async iteration of
- * whole boxes. The reader sets the pace: while it does not ask for the next piece nothing is read,
+ * One ffmpeg child that copies a stretch of a film to its standard output, or makes a smaller
+ * picture of it (a rendition, D1347), as an async iteration of whole boxes. The reader sets the
+ * pace: while it does not ask for the next piece nothing is read,
  * the pipe fills and the child waits. Leaving the iteration, or aborting it, kills the child, and
  * the iteration ends only once it is gone.
  */
-import { buildFfmpegArgs, Fmp4BoxSplitter, type MediaTranscodePlan } from '@dominevo/types'
+import {
+  buildFfmpegArgs,
+  type FfmpegVideoPlan,
+  Fmp4BoxSplitter,
+  keyframesAt,
+  type MediaRendition,
+  type MediaTranscodePlan,
+  mediaRenditionOf,
+  RENDITION_THREADS,
+  renditionAudioPlan,
+  renditionFilter,
+  renditionVideoPlan,
+} from '@dominevo/types'
 import {
   defaultFfmpegSpawn,
   type FfmpegSpawnFn,
@@ -34,10 +47,17 @@ export interface FilmJob {
   readonly plan: Pick<
     MediaTranscodePlan,
     'videoStream' | 'videoCodec' | 'audioStream' | 'convertSound'
-  >
-  /** Seek here; the child begins at a keyframe at or before it. `null`: from the first picture. */
+  > &
+    Partial<Pick<MediaTranscodePlan, 'rendition' | 'videoRange' | 'segmentStartsSec'>>
+  /**
+   * Seek here; `null`: from the first picture. A copy begins at a keyframe at or before it; a
+   * rendition begins at the first picture at or after it.
+   */
   readonly seekSec: number | null
 }
+
+/** A command line takes so much: further starts than these are not named (over twenty hours). */
+export const KEYFRAMES_NAMED = 10_000
 
 export interface RunnerDeps {
   readonly ffmpegPath: string
@@ -57,15 +77,36 @@ export class ConverterFailed extends Error {
   }
 }
 
-/** The picture is always copied: no plan of this addon can name a video encoder. */
+/**
+ * The words of a smaller picture: its filter, and a keyframe where each later segment starts, so
+ * that a child started anywhere cuts the film at the same pictures as every other.
+ */
+function renditionWords(job: FilmJob, rendition: MediaRendition): string[] {
+  const { videoRange, segmentStartsSec = [] } = job.plan
+  const from = job.seekSec ?? 0
+  // The first picture is a keyframe by itself; a time already passed would cost one more each.
+  const later = segmentStartsSec.filter((start) => start > from + 0.002).slice(0, KEYFRAMES_NAMED)
+  return [
+    ...['-vf', renditionFilter(rendition, videoRange === 'PQ' || videoRange === 'HLG')],
+    ...(later.length === 0 ? [] : ['-force_key_frames', keyframesAt(later)]),
+  ]
+}
+
+/** The picture is copied, unless the plan names a rendition: then it is made, by the one encoder. */
 export function filmArgs(job: FilmJob): string[] {
   const { videoStream, videoCodec, audioStream, convertSound } = job.plan
+  const rendition = job.plan.rendition === undefined ? null : mediaRenditionOf(job.plan.rendition)
+  const video: FfmpegVideoPlan =
+    rendition === null
+      ? { kind: 'copy', ...(videoCodec === 'hevc' ? { codecTag: 'hvc1' as const } : {}) }
+      : renditionVideoPlan(rendition, 'watched')
   return buildFfmpegArgs({
     logLevel: 'error',
     decodeHwAccel: null,
     input: {
       url: job.path,
       ...(job.seekSec === null ? {} : { startSec: job.seekSec }),
+      ...(rendition === null ? {} : { exactStart: true }),
       // A file can name others, and addresses, for ffmpeg to open: only files, whatever it says.
       extraArgs: ['-protocol_whitelist', 'file'],
     },
@@ -73,22 +114,27 @@ export function filmArgs(job: FilmJob): string[] {
       video: `0:${String(videoStream)}`,
       audio: audioStream === null ? null : `0:${String(audioStream)}`,
     },
-    video: { kind: 'copy', ...(videoCodec === 'hevc' ? { codecTag: 'hvc1' as const } : {}) },
+    video,
     audio:
       audioStream === null
         ? { kind: 'none' }
-        : convertSound
-          ? {
-              kind: 'encode',
-              codec: 'aac',
-              bitrateKbps: 192,
-              channels: 2,
-              sampleRateHz: 48_000,
-              dropBeforeZero: true,
-            }
-          : { kind: 'copy', dropBeforeZero: true },
-    threadCount: 2,
-    outputArgs: ['-map_metadata', '-1', '-map_chapters', '-1'],
+        : rendition !== null
+          ? renditionAudioPlan(rendition)
+          : convertSound
+            ? {
+                kind: 'encode',
+                codec: 'aac',
+                bitrateKbps: 192,
+                channels: 2,
+                sampleRateHz: 48_000,
+                dropBeforeZero: true,
+              }
+            : { kind: 'copy', dropBeforeZero: true },
+    threadCount: rendition === null ? 2 : RENDITION_THREADS.watched,
+    outputArgs: [
+      ...(rendition === null ? [] : renditionWords(job, rendition)),
+      ...['-map_metadata', '-1', '-map_chapters', '-1'],
+    ],
     sink: {
       kind: 'stdout',
       container: 'mp4',

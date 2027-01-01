@@ -30,6 +30,7 @@ import { readFilm } from './runner.js'
 import { StreamSessions } from './sessions.js'
 import {
   assertMaxConversions,
+  assertMaxEncodes,
   assertTempFolder,
   CONVERSION_CLUSTER_SCHEMA,
   type ConversionSettings,
@@ -96,6 +97,7 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   ): Promise<void> {
     assertTempFolder(patch['tempFolder'])
     assertMaxConversions(patch['maxConversions'])
+    assertMaxEncodes(patch['maxEncodes'])
     await super.updateScopedSettings(scope, cap, patch, nodeId)
   }
 
@@ -252,6 +254,7 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
       readSubtitles: (job, signal) => extractSubtitles({ ffmpegPath }, job, signal),
       enabled: () => this.settings.enabled,
       maxConversions: () => this.settings.maxConversions,
+      maxEncodes: () => this.settings.maxEncodes,
       detectionBusy: () => guard.holding,
       folder: () => this.folder(),
       space: async (dir) => {

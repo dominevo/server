@@ -9,6 +9,8 @@
   "mediaTranscodeAddon.clusterSettings.s_conversion.enabled.description": "Repackages the film while it plays and converts its sound when needed. The picture and the file are not changed. Off: such a film can no longer be opened there; one already open goes on to its end.",
   "mediaTranscodeAddon.clusterSettings.s_conversion.maxConversions.label": "Conversions at the same time",
   "mediaTranscodeAddon.clusterSettings.s_conversion.maxConversions.description": "For the whole hub; from three up, one person never takes the last one. When they slow the detection of the cameras down, new ones wait and the newest is stopped. A lower number ends no film that is open.",
+  "mediaTranscodeAddon.clusterSettings.s_conversion.maxEncodes.label": "Smaller pictures at the same time",
+  "mediaTranscodeAddon.clusterSettings.s_conversion.maxEncodes.description": "How many films may be watched at 720p, 480p or 360p at once: each is made by the processor of this hub while it plays. Of the conversions above, not in addition. 0: this hub makes none, and a film is watched as it is. One that is made slower than it plays is stopped and says so.",
   "mediaTranscodeAddon.clusterSettings.s_conversion.tempFolder.label": "Folder for temporary files",
   "mediaTranscodeAddon.clusterSettings.s_conversion.tempFolder.description": "Up to 5 GB, deleted when the film ends. Empty: the data folder of this hub. For films being opened from now on.",
   "apps.media": "Media",

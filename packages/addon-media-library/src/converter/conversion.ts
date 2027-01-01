@@ -30,6 +30,11 @@ export const HOLD_MS = 20_000
 const SAME_TIME_SEC = 0.005
 /** Some files are entered one keyframe early when the seek names the keyframe itself. */
 const SEEK_PAST_SEC = 0.2
+/**
+ * A rendition is decoded, so its child begins at the first picture at or after the seek: named a
+ * millisecond early, that is the segment's own first picture whatever the rounding.
+ */
+const SEEK_BEFORE_SEC = 0.001
 
 export type FilmReader = (job: FilmJob, signal: AbortSignal) => AsyncGenerator<FilmPiece>
 
@@ -50,6 +55,13 @@ export interface ConversionDeps {
   readonly now: () => number
   readonly settleMs?: number
   readonly holdMs?: number
+}
+
+export interface ConversionProduced {
+  readonly filmSec: number
+  /** Seconds of film a second of work, one decimal; `null` before any work. */
+  readonly speed: number | null
+  readonly workedMs: number
 }
 
 /** `late`: not in time, ask again. `stopped`: the conversion was stopped while waiting. */
@@ -99,6 +111,8 @@ export class Conversion {
   private readonly openedAt: number
   private firstSegmentLogged = false
   private readonly speed = { filmSec: 0, wallMs: 0 }
+  /** Since when the child has worked without its work being counted; `null`: no child. */
+  private workMark: number | null = null
 
   constructor(private readonly deps: ConversionDeps) {
     this.playhead = this.segmentAt(deps.plan.startSec)
@@ -110,11 +124,15 @@ export class Conversion {
     this.moveTo(this.playhead)
   }
 
-  get produced(): { readonly filmSec: number; readonly speed: number | null } {
-    const { filmSec, wallMs } = this.speed
+  /** `workedMs`: how long a child worked for `filmSec`, its waits for the player left out. */
+  get produced(): ConversionProduced {
+    const { filmSec } = this.speed
+    const wallMs =
+      this.speed.wallMs + (this.workMark === null ? 0 : this.deps.now() - this.workMark)
     return {
       filmSec: Math.round(filmSec),
       speed: wallMs > 0 ? Math.round((filmSec * 10_000) / wallMs) / 10 : null,
+      workedMs: Math.max(0, wallMs),
     }
   }
 
@@ -268,26 +286,29 @@ export class Conversion {
   // ── reading the child ──────────────────────────────────────────────────
 
   private async follow(run: Run, from: number): Promise<void> {
-    const startedAt = this.deps.now()
-    let waitedMs = 0
+    this.workMark = this.deps.now()
     const room = async (index: number): Promise<void> => {
-      const since = this.deps.now()
+      this.countWork()
       while (
         !run.abort.signal.aborted &&
         index > this.playhead + 1 &&
         this.start(index) - this.start(this.playhead) > AHEAD_SEC
       )
         await this.changed(null, run.abort.signal)
-      waitedMs += this.deps.now() - since
+      // The wait for the player is not the child's work.
+      if (this.workMark !== null) this.workMark = this.deps.now()
     }
     try {
-      try {
-        await this.copy(run, from, this.start(from) + SEEK_PAST_SEC, room)
-      } catch (error) {
-        // Two keyframes closer than the step past the first: enter at the keyframe itself.
-        if (!(error instanceof LandedLate)) throw error
-        await this.copy(run, from, this.start(from), room)
-      }
+      if (this.deps.plan.rendition !== undefined)
+        await this.copy(run, from, this.start(from) - SEEK_BEFORE_SEC, room)
+      else
+        try {
+          await this.copy(run, from, this.start(from) + SEEK_PAST_SEC, room)
+        } catch (error) {
+          // Two keyframes closer than the step past the first: enter at the keyframe itself.
+          if (!(error instanceof LandedLate)) throw error
+          await this.copy(run, from, this.start(from), room)
+        }
     } catch (error) {
       if (!run.abort.signal.aborted) this.fault(error)
     } finally {
@@ -297,7 +318,8 @@ export class Conversion {
           meta: { error: errMsg(error) },
         })
       })
-      this.speed.wallMs += Math.max(0, this.deps.now() - startedAt - waitedMs)
+      this.countWork()
+      this.workMark = null
       // A child that reached the end of the film is not "coming" any more.
       if (this.run === run && !run.abort.signal.aborted) {
         this.run = null
@@ -348,6 +370,14 @@ export class Conversion {
     if (writing === null) throw new LandedLate()
     if (writing < last) throw new Fault('converter-failed', 'the film ended before its own length')
     await this.finishSegment(writing)
+  }
+
+  /** Add the work since the mark to the total. */
+  private countWork(): void {
+    if (this.workMark === null) return
+    const now = this.deps.now()
+    this.speed.wallMs += Math.max(0, now - this.workMark)
+    this.workMark = now
   }
 
   private accept(header: Uint8Array): void {

@@ -4,7 +4,12 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { emptyChosenFolder } from '../clean-up.js'
 import { DISK_LIMIT_BYTES, diskRefusalOf, readDiskSpace } from '../disk-budget.js'
-import { ConversionSettingsSchema, ownFolderIn, sessionsFolderOf } from '../settings.js'
+import {
+  assertMaxEncodes,
+  ConversionSettingsSchema,
+  ownFolderIn,
+  sessionsFolderOf,
+} from '../settings.js'
 import { recordingLogger } from './fixtures.js'
 
 const GB = 1024 ** 3
@@ -28,7 +33,7 @@ describe('the disk', () => {
 
   it('writes and empties a folder of its own, never the one that was chosen', () => {
     const settings = ConversionSettingsSchema.parse({})
-    expect(settings).toEqual({ enabled: true, maxConversions: 2, tempFolder: '' })
+    expect(settings).toEqual({ enabled: true, maxConversions: 2, maxEncodes: 2, tempFolder: '' })
     expect(sessionsFolderOf(settings, '/data/x', 'hub-a')).toBe(join('/data/x', 'sessions'))
     const shared = { ...settings, tempFolder: ' /mnt/fast ' }
     expect(sessionsFolderOf(shared, '/data/x', 'hub-a')).toBe(
@@ -47,8 +52,17 @@ describe('the disk', () => {
   it('a stored number of conversions that is none does not keep the rest from being read', () => {
     for (const maxConversions of [0, 2.5, 99, '3', null])
       expect(ConversionSettingsSchema.parse({ maxConversions, tempFolder: '/a' })).toEqual({
-        ...{ enabled: true, maxConversions: 2, tempFolder: '/a' },
+        ...{ enabled: true, maxConversions: 2, maxEncodes: 2, tempFolder: '/a' },
       })
+  })
+
+  it('smaller pictures at once: none is a choice, a stored number that is none is the default', () => {
+    expect(ConversionSettingsSchema.parse({ maxEncodes: 0 }).maxEncodes).toBe(0)
+    for (const maxEncodes of [-1, 1.5, 99, '2', null])
+      expect(ConversionSettingsSchema.parse({ maxEncodes }).maxEncodes).toBe(2)
+    expect(() => assertMaxEncodes(0)).not.toThrow()
+    expect(() => assertMaxEncodes(undefined)).not.toThrow()
+    expect(() => assertMaxEncodes(9)).toThrow('from 0 to 8')
   })
 
   it.each([

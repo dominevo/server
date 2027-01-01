@@ -48,7 +48,7 @@ interface World {
   index: KeyframeIndexResult
   mayUse: boolean
   subtitleFiles: SubtitleFile[] | 'unreadable'
-  transcoder: 'up' | 'down' | 'busy'
+  transcoder: 'up' | 'down' | 'busy' | 'encoders'
   indexReads: number
   starts: { itemId: string; userId: string; clientId: string; plan: MediaTranscodePlan }[]
 }
@@ -89,6 +89,8 @@ describe('media streams', () => {
           if (world.transcoder === 'down') throw new Error('no provider')
           if (world.transcoder === 'busy')
             return { ok: false, reason: 'converter-busy', slots: SLOTS }
+          if (world.transcoder === 'encoders')
+            return { ok: false, reason: 'encoder-busy', slots: SLOTS }
           return {
             ok: true,
             streamId: 's1',
@@ -112,15 +114,100 @@ describe('media streams', () => {
 
   it('a film the player takes as it is starts nothing and reads nothing', async () => {
     world.file = fileOf('mp4', 'h264', 'aac')
-    expect(await open()).toEqual({ delivery: 'original' })
+    expect(await open()).toMatchObject({ delivery: 'original' })
     expect(world.starts).toEqual([])
     expect(world.indexReads).toBe(0)
+  })
+
+  describe('a smaller picture (D1347)', () => {
+    /** Full HD, 20 seconds, 1000 bytes: 400 bits a second, which rounds up to one kilobit. */
+    const large = (container = 'mp4', audio = 'aac'): PlayableFile => {
+      const file = fileOf(container, 'h264', audio)
+      const [video, sound] = file.row.streams
+      if (video === undefined || sound === undefined) throw new Error('no streams')
+      return {
+        ...file,
+        row: { ...file.row, streams: [{ ...video, width: 1920, height: 1080 }, sound] },
+      }
+    }
+    const OFFERS = [
+      { quality: 'original', kbps: 1 },
+      { quality: '720p', kbps: 4000 },
+      { quality: '480p', kbps: 2000 },
+      { quality: '360p', kbps: 1000 },
+    ]
+
+    it('every answer says what the title can be watched as, with what each takes', async () => {
+      world.file = large()
+      expect(await open()).toEqual({ delivery: 'original', qualities: OFFERS })
+      world.file = fileOf('mkv', 'h264', 'dts')
+      // A size that is not known offers no smaller one.
+      expect(await open()).toMatchObject({
+        ...{ delivery: 'stream', quality: 'original' },
+        qualities: [{ quality: 'original', kbps: 1 }],
+      })
+    })
+
+    it('asked for, it is planned as a rendition, with the sound made again', async () => {
+      world.file = large()
+      expect(await open({ quality: '480p', positionMs: 8000 })).toMatchObject({
+        ...{ delivery: 'stream', cause: 'quality', quality: '480p', soundConverted: true },
+        ...{ audioStream: 1, qualities: OFFERS },
+      })
+      expect(world.starts[0]?.plan).toMatchObject({
+        ...{ rendition: '480p', videoStream: 0, audioStream: 1, convertSound: true },
+        ...{ cause: 'quality', startSec: 8, segmentStartsSec: [0, 7, 14] },
+        resolution: { width: 1920, height: 1080 },
+      })
+    })
+
+    it('a film that is not larger is the film itself, and starts nothing', async () => {
+      world.file = fileOf('mp4', 'h264', 'aac')
+      expect(await open({ quality: '720p' })).toEqual({
+        delivery: 'original',
+        qualities: [{ quality: 'original', kbps: 1 }],
+      })
+      expect(world.starts).toEqual([])
+    })
+
+    it('automatic is the film itself until a line is measured that does not carry it', async () => {
+      const heavy = large()
+      world.file = { ...heavy, row: { ...heavy.row, durationMs: 1 } }
+      world.stat = { size: 1000, mtimeMs: 7 }
+      // 1000 bytes in a millisecond: 8000 kilobits a second.
+      expect(await open()).toMatchObject({ delivery: 'original' })
+      expect(await open({ bandwidthKbps: 50_000 })).toMatchObject({ delivery: 'original' })
+      expect(world.starts).toEqual([])
+      expect(await open({ bandwidthKbps: 7000 })).toMatchObject({
+        ...{ delivery: 'stream', quality: '720p' },
+      })
+      expect(await open({ bandwidthKbps: 1600 })).toMatchObject({ quality: '360p' })
+      expect(world.starts.map((start) => start.plan.rendition)).toEqual(['720p', '360p'])
+    })
+
+    it('a measured line changes nothing for a quality the person chose', async () => {
+      world.file = large()
+      expect(await open({ quality: 'original', bandwidthKbps: 1 })).toMatchObject({
+        delivery: 'original',
+      })
+      expect(await open({ quality: '720p', bandwidthKbps: 1 })).toMatchObject({ quality: '720p' })
+    })
+
+    it('no encoder free is refused by name, with the numbers', async () => {
+      world.file = large()
+      world.transcoder = 'encoders'
+      expect(await open({ quality: '360p' })).toEqual({
+        ...{ delivery: 'refused', reason: 'encoder-busy', cause: 'quality' },
+        slots: SLOTS,
+      })
+    })
   })
 
   it('hands the converter the plan, for the person of the session, and never a path', async () => {
     expect(await open({ positionMs: 8_500 })).toEqual({
       ...{ delivery: 'stream', streamId: 's1', url: `/addon/x/stream/${TOKEN}/index.m3u8` },
       ...{ renewEveryMs: 9, cause: 'container', soundConverted: true, audioStream: 1 },
+      ...{ quality: 'original', qualities: [{ quality: 'original', kbps: 1 }] },
     })
     expect(world.starts).toEqual([
       {
