@@ -37,7 +37,11 @@ export function useChips(
   )
   const people = usePeopleRead(PERSON, households)
   const charged = useMemo(
-    () => chips.filter((chip) => chip.show === 'battery').flatMap((chip) => chip.devices),
+    () =>
+      chips
+        // The people of a house are many, and their chip says who is home, never a charge.
+        .filter((chip) => chip.source === 'device' && chip.show === 'battery')
+        .flatMap((chip) => chip.devices),
     [chips],
   )
   const batteries = useBatteryValues(charged)

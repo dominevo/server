@@ -907,6 +907,7 @@ export {
   DashboardWidgetSchema,
   type DashboardWidgetSource,
   DashboardWidgetSourceSchema,
+  devicesNamedBy,
   devicesOfDashboard,
   devicesOnlyRead,
   type GridItem,
@@ -940,7 +941,11 @@ export {
   dashboardChipsOf,
   type DashboardDrawnChip,
 } from './schemas/dashboard-chips.js'
-export { secondDeviceOf, secondFieldOf } from './schemas/dashboard-second.js'
+export {
+  DASHBOARD_SECOND_BYTES,
+  secondDeviceOf,
+  secondFieldOf,
+} from './schemas/dashboard-second.js'
 export {
   jsonOverBytes,
   type JsonWeight,

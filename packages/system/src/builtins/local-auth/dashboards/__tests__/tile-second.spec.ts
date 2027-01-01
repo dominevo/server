@@ -86,3 +86,35 @@ describe('what the second device of a shared tile opens', () => {
     expect(widgetsOf(copy.dashboard.content)[0]).not.toHaveProperty('second')
   })
 })
+
+describe('a second device left on a widget that is no longer a device tile', () => {
+  const METER_ONLY = doc('Mine', [
+    { id: 'widget01', widgetId: 'camera', devices: [PLUG], second: { device: METER } },
+  ])
+
+  it('opens nothing, and still leaves with its device', async () => {
+    const w = await world({ rights: { alice: { sees: [PLUG, METER], command: [PLUG] } } })
+    const id = await make(w, ALICE, METER_ONLY)
+    await w.share(id, 'bob', 'view')
+    expect(w.service.index.offersOf('bob', METER)).toEqual([])
+    const hook = dashboardRemovalHook(w.service, async () => [])
+    await hook.onDeviceRemoved?.({ deviceId: METER, deletedAt: 1, providerAddonId: 'x' })
+    const got = await w.service.get({ caller: ALICE, id })
+    if (got.status !== 'ok') throw new Error(got.status)
+    expect(widgetsOf(got.dashboard.content)[0]).not.toHaveProperty('second')
+  })
+
+  it('is not carried into the copy of who cannot see it', async () => {
+    const w = await world({
+      rights: {
+        alice: { sees: [PLUG, METER], command: [PLUG] },
+        bob: { sees: [PLUG], command: [PLUG] },
+      },
+    })
+    const id = await make(w, ALICE, METER_ONLY)
+    await w.share(id, 'bob', 'view')
+    const copy = await w.service.duplicate({ caller: BOB, id, title: 'Copy' })
+    if (copy.status !== 'saved') throw new Error(copy.status)
+    expect(widgetsOf(copy.dashboard.content)[0]).not.toHaveProperty('second')
+  })
+})

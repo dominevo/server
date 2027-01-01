@@ -509,6 +509,7 @@ export {
   DashboardWidgetSchema,
   type DashboardWidgetSource,
   DashboardWidgetSourceSchema,
+  devicesNamedBy,
   devicesOfDashboard,
   type GridItem,
   GridItemSchema,
@@ -539,7 +540,11 @@ export {
   dashboardChipsOf,
   type DashboardDrawnChip,
 } from './schemas/dashboard-chips.js'
-export { secondDeviceOf, secondFieldOf } from './schemas/dashboard-second.js'
+export {
+  DASHBOARD_SECOND_BYTES,
+  secondDeviceOf,
+  secondFieldOf,
+} from './schemas/dashboard-second.js'
 export {
   AUTO_LIST_BOUNDS,
   type AutoListSort,

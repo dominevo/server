@@ -21,28 +21,43 @@ const UNKNOWN: Sent = { kind: 'unknown' }
 const OPTIONS = { deadlineMs: COMMAND_DEADLINE_MS }
 
 interface Hold {
+  readonly role: string
   over: boolean
   holdId?: string
   renewal?: ReturnType<typeof setInterval>
 }
 
+interface Waiting {
+  readonly role: string
+  readonly timer: ReturnType<typeof setTimeout>
+}
+
 export interface KeyHandlers {
   readonly down: (role: string) => void
-  readonly up: () => void
+  /** The finger left `role`: what another key holds meanwhile goes on. */
+  readonly up: (role: string) => void
   readonly tap: (role: string) => void
+}
+
+export interface KeyLimits {
+  /** Nothing leaves: the values are old, the device is away or something lies over the page. */
+  readonly inert: boolean
+  /** A key whose last press has no known end: it is not pressed again. */
+  readonly withheld?: string | undefined
 }
 
 export function useRemoteKeys(
   deviceId: number,
-  inert: boolean,
+  { inert, withheld }: KeyLimits,
   onResult: (role: string, sent: Sent) => void,
 ): KeyHandlers {
   const client = useCapClient()
   const report = useRef(onResult)
   report.current = onResult
-  const delay = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const waiting = useRef<Waiting | null>(null)
   const hold = useRef<Hold | null>(null)
-  const held = useRef(false)
+  /** The keys whose lift ends a hold, and is not one more press. */
+  const held = useRef(new Set<string>())
 
   const release = useCallback(
     (holdId: string) => {
@@ -55,7 +70,8 @@ export function useRemoteKeys(
   )
 
   const stop = useCallback(() => {
-    clearTimeout(delay.current)
+    clearTimeout(waiting.current?.timer)
+    waiting.current = null
     const current = hold.current
     hold.current = null
     if (!current) return
@@ -84,8 +100,8 @@ export function useRemoteKeys(
 
   const begin = useCallback(
     async (role: string) => {
-      held.current = true
-      const current: Hold = { over: false }
+      held.current.add(role)
+      const current: Hold = { role, over: false }
       hold.current = current
       try {
         const answer = await client.mutate('remote', 'holdStart', { deviceId, role }, OPTIONS)
@@ -110,22 +126,38 @@ export function useRemoteKeys(
 
   const down = useCallback(
     (role: string) => {
+      // One key is held at a time: the hub ends the one before.
       stop()
-      held.current = false
+      held.current.delete(role)
       if (inert || !repeats(role)) return
-      delay.current = setTimeout(() => void begin(role), HOLD_DELAY_MS)
+      waiting.current = { role, timer: setTimeout(() => void begin(role), HOLD_DELAY_MS) }
     },
     [inert, stop, begin],
+  )
+
+  const up = useCallback(
+    (role: string) => {
+      if (waiting.current?.role === role || hold.current?.role === role) stop()
+    },
+    [stop],
   )
 
   const tap = useCallback(
     (role: string) => {
       // The release of a hold is not one more press.
-      if (held.current) {
-        held.current = false
+      if (held.current.delete(role)) return
+      const why = inert
+        ? 'the tile may not send now'
+        : role === withheld
+          ? 'its last press has no known end'
+          : null
+      if (why !== null) {
+        logger.info('dashboards', `a remote key was not sent: ${why}`, {
+          tags: { deviceId },
+          role,
+        })
         return
       }
-      if (inert) return
       void client.mutate('remote', 'sendCommand', { deviceId, role, repeat: 1 }, OPTIONS).then(
         (answer) => {
           const parsed = remoteCapability.methods.sendCommand.output.safeParse(answer)
@@ -135,7 +167,7 @@ export function useRemoteKeys(
         (error: unknown) => report.current(role, failedSend(error)),
       )
     },
-    [inert, client, deviceId],
+    [inert, withheld, client, deviceId],
   )
 
   useEffect(() => {
@@ -143,5 +175,5 @@ export function useRemoteKeys(
   }, [inert, stop])
   useEffect(() => stop, [stop])
 
-  return { down, up: stop, tap }
+  return { down, up, tap }
 }

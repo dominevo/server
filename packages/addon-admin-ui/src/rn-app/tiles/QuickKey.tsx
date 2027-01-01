@@ -9,7 +9,7 @@ export interface KeyPresses {
   /** Nothing leaves: the values are old, the device is away or something lies over the page. */
   readonly inert: boolean
   readonly down: (role: string) => void
-  readonly up: () => void
+  readonly up: (role: string) => void
   readonly tap: (role: string) => void
 }
 
@@ -38,7 +38,7 @@ export function QuickKey(props: QuickKeyProps): ReactElement {
       accessibilityState={{ disabled: keys.inert }}
       disabled={keys.inert}
       onPressIn={() => keys.down(role)}
-      onPressOut={keys.up}
+      onPressOut={() => keys.up(role)}
       onPress={() => keys.tap(role)}
       style={{
         ...(grow === true && { flex: 1, alignSelf: 'stretch' }),

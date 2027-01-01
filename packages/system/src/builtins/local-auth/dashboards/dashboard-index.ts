@@ -11,8 +11,8 @@ import {
   type DashboardAccess,
   type DashboardDeviceUse,
   type DashboardSummary,
+  devicesNamedBy,
   devicesOfDashboard,
-  devicesOnlyRead,
   type ShareLevel,
 } from '@dominevo/types'
 import type { DashboardBody } from './record-kinds.js'
@@ -26,7 +26,7 @@ export interface DashboardIndexEntry {
   readonly grants: ReadonlyMap<string, ShareLevel>
   /** What it opens. */
   readonly uses: ReadonlyMap<number, DashboardDeviceUse>
-  /** Every device it names, also one that is only read, by a condition or a computed value. */
+  /** Every device it names, also one that is only read or that nothing draws any more. */
   readonly named: ReadonlySet<number>
 }
 
@@ -61,8 +61,7 @@ export function indexEntryOf(
   grants: ReadonlyMap<string, ShareLevel>,
 ): DashboardIndexEntry {
   const uses = devicesOfDashboard(row.content)
-  const named = new Set([...uses.keys(), ...devicesOnlyRead(row.content)])
-  return { heading: headingOf(row), grants, uses, named }
+  return { heading: headingOf(row), grants, uses, named: devicesNamedBy(row.content) }
 }
 
 function accessIn(entry: DashboardIndexEntry, userId: string): DashboardAccess | null {

@@ -19,6 +19,7 @@ import {
   type DashboardRefused,
   DASHBOARDS_PER_OWNER,
   type DashboardSummary,
+  devicesNamedBy,
   devicesOfDashboard,
   devicesOnlyRead,
   errMsg,
@@ -232,8 +233,7 @@ export class DashboardsService implements IDashboardsProvider {
       if (!titled.ok) return this.refuse(caller, id, titled.refused)
       if (await this.ownsTooMany(person)) return this.refuse(caller, id, TOO_MANY)
       const { content } = titled
-      const named = new Set([...devicesOfDashboard(content).keys(), ...devicesOnlyRead(content)])
-      const { hidden } = this.judge(person, [...named])
+      const { hidden } = this.judge(person, [...devicesNamedBy(content)])
       const copy = dropDevices(content, hidden)
       return { status: 'saved', dashboard: await this.insert(person.userId, copy) }
     })

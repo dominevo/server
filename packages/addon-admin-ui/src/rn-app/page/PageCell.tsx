@@ -96,19 +96,15 @@ function useTileKeys(drawn: Drawn, deviceId: number | undefined, { onKey }: Page
   const data = drawn.kind === 'quick' ? drawn.data : null
   const off = !data || data.stale === true || data.status === 'offline'
   const inert = off || covered || !connected || !looking
-  const keys = useRemoteKeys(data?.deviceId ?? 0, inert, (role, sent) => {
+  // A power nobody knows the end of is not pressed again, as on any tile.
+  const unsure = data?.status === 'unsure' || data?.status === 'running'
+  const withheld = unsure ? data?.keys.power : undefined
+  const keys = useRemoteKeys(data?.deviceId ?? 0, { inert, withheld }, (role, sent) => {
     if (!data || deviceId === undefined) return
     const { name, icon, words } = data
     onKey(deviceId, { name, icon, label: words[role] ?? role, role }, sent)
   })
-  // A power nobody knows the end of is not pressed again, as on any tile.
-  const unsure = data?.status === 'unsure' || data?.status === 'running'
-  const power = unsure ? data?.keys.power : undefined
-  return {
-    ...keys,
-    inert,
-    tap: (role: string) => (role === power ? undefined : keys.tap(role)),
-  }
+  return { ...keys, inert }
 }
 
 function Cell(props: PageCellProps): ReactElement {

@@ -4,8 +4,10 @@ import { secondDeviceOf, secondFieldOf } from '../schemas/dashboard-second.js'
 import {
   DASHBOARD_BOUNDS,
   DashboardContentSchema,
+  devicesNamedBy,
   devicesOfDashboard,
 } from '../schemas/dashboard.js'
+import { DASHBOARD_SECOND_BYTES } from '../schemas/dashboard-second.js'
 
 const widget = (id: string, over: object = {}): object => ({
   id,
@@ -109,5 +111,27 @@ describe('widget.second', () => {
     expect(issues.map((issue) => issue.message).filter((one) => one.includes('devices'))).toEqual(
       [],
     )
+  })
+
+  it('is named on a widget of another kind, where it opens nothing: removal and copies walk it', () => {
+    const content = DashboardContentSchema.parse(
+      doc(widget('widget01', { widgetId: 'camera', second: { device: 9 } })),
+    )
+    expect(devicesOfDashboard(content).has(9)).toBe(false)
+    expect([...devicesNamedBy(content)].sort()).toEqual([7, 9])
+  })
+
+  it('has a size of its own: what a newer version adds is kept, a field that is a store is not', () => {
+    const roomy = { device: 9, later: 'x'.repeat(DASHBOARD_SECOND_BYTES / 2) }
+    expect(
+      DashboardContentSchema.safeParse(doc(widget('widget01', { second: roomy }))).success,
+    ).toBe(true)
+    const heavy = { device: 9, later: 'x'.repeat(DASHBOARD_SECOND_BYTES) }
+    const issues =
+      DashboardContentSchema.safeParse(doc(widget('widget01', { second: heavy }))).error?.issues ??
+      []
+    expect(issues.map((issue) => issue.message)).toEqual([
+      `widget "widget01" has a second value over ${DASHBOARD_SECOND_BYTES} bytes`,
+    ])
   })
 })

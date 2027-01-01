@@ -43,6 +43,8 @@ const DISC_NARROW = 132
 /** Under this width of the screen the pad draws closer together. */
 const NARROW = 360
 const MARK = 20
+/** A rocker is no taller than this, however tall its tile: its ends stay one thumb apart. */
+const ROCKER_MAX = 148
 
 const POWER = 'power'
 
@@ -99,9 +101,11 @@ function RockerKey({ data, rocker, of, keys, width }: RockerProps): ReactElement
   if (up === undefined && down === undefined) return null
   return (
     <View
+      testID={`rocker-${of}`}
       style={{
         ...(width === undefined ? { flex: 1 } : { width }),
-        alignSelf: 'stretch',
+        height: '100%',
+        maxHeight: ROCKER_MAX,
         alignItems: 'center',
         justifyContent: 'space-between',
         borderRadius: radius.lg,
@@ -166,9 +170,11 @@ function Rockers(props: PartProps): ReactElement {
     <>
       <Head {...props} />
       <View
+        testID="rockers"
         style={{
           flex: 1,
           flexDirection: 'row',
+          alignItems: 'center',
           gap: spacing.md,
           paddingHorizontal: spacing.lg,
           paddingBottom: spacing.lg,

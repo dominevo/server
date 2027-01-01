@@ -6,6 +6,17 @@
  */
 import { z } from 'zod'
 import { isCell } from './dashboard-common.js'
+import { jsonOverBytes } from './json-carried.js'
+
+/** The field as JSON: room for what a newer version adds to it, never a place to keep things. */
+export const DASHBOARD_SECOND_BYTES = 256
+
+/** What is wrong with the size of the field, whatever it holds. */
+export function secondProblems(widget: { readonly second?: unknown }): readonly string[] {
+  return widget.second !== undefined && jsonOverBytes(widget.second, DASHBOARD_SECOND_BYTES)
+    ? [`has a second value over ${DASHBOARD_SECOND_BYTES} bytes`]
+    : []
+}
 
 const SecondSchema = z.object({ device: z.number() }).loose()
 

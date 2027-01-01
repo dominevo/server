@@ -18,7 +18,7 @@ import { type DashboardBreakpoint, DashboardBreakpointSchema } from './dashboard
 import { DashboardIdSchema, deviceListProblems, isCell } from './dashboard-common.js'
 import { placementProblems } from './dashboard-placement.js'
 import { countRaw, heaviestRawPageId } from './dashboard-raw.js'
-import { secondDeviceOf } from './dashboard-second.js'
+import { secondDeviceOf, secondFieldOf, secondProblems } from './dashboard-second.js'
 import {
   conditionDevices,
   conditionReadings,
@@ -214,6 +214,7 @@ export const DashboardWidgetSchema: KeepsUnknown<typeof DashboardWidgetShape> =
     }
     if (!survivesJson(widget.config)) refuse('has a config that JSON does not carry unchanged')
     for (const problem of widgetOptionProblems(widget)) refuse(problem)
+    for (const problem of secondProblems(widget)) refuse(problem)
   })
 export type DashboardWidget = z.infer<typeof DashboardWidgetSchema>
 
@@ -553,6 +554,19 @@ export function computedDevicesOf(content: DashboardContent): ReadonlySet<number
 /** The devices the dashboard reads without opening them to anybody. */
 export function devicesOnlyRead(content: DashboardContent): ReadonlySet<number> {
   return new Set([...conditionDevicesOf(content), ...computedDevicesOf(content)])
+}
+
+/**
+ * Every device the document names: what it opens, what it only reads, and a second device left on a
+ * widget that does not draw one. That one opens nothing and is read by nobody; it is still a device
+ * written here, so it leaves with its device and stays out of the copy of who cannot see it.
+ */
+export function devicesNamedBy(content: DashboardContent): ReadonlySet<number> {
+  return new Set([
+    ...devicesOfDashboard(content).keys(),
+    ...devicesOnlyRead(content),
+    ...widgetsOf(content.pages).flatMap((widget) => secondFieldOf(widget) ?? []),
+  ])
 }
 
 export interface DashboardReading extends NamedReading {
