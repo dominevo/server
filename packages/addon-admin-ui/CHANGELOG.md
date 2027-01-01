@@ -7,17 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.236] - 2027-01-01
-
-### Changed
-
-- Rebuilt against updated dependencies.
-
-## [0.1.235] - 2027-01-01
-
-### Changed
-
-- Rebuilt against updated dependencies.
 ### Changed
 
 - On the phone, a one-cell tile shows its state and a number on one line, from its own reading or from a second device (planning#1696).
@@ -30,13 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard editor: quick chips are added, arranged and set on top of a page; a page chooses a background; a device tile takes a second value; a media player with a remote is offered the Remote style.
 - Dashboards: a new quick chip runs a light or a scene and opens a lock, an alarm, a garage, a gate or a door unless you choose; a chip sends one command at a time; a held remote key ends when the window or the tab goes; a player that is off or not answering keeps only its power key
 
+## [0.1.236] - 2027-01-01
+
+### Changed
+
+- Rebuilt against updated dependencies.
+
 ## [0.1.235] - 2027-01-01
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
 
 ## [0.1.234] - 2027-01-01
 

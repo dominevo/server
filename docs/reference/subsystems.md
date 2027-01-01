@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**32 subsystems · 13357 source files · 2832 file(s) in no subsystem.**
+**32 subsystems · 13404 source files · 2837 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -23,7 +23,7 @@ commits. A generated page may not.
 
 | Subsystem | Files | Documents | Freshest | State |
 | --- | --- | --- | --- | --- |
-| Kernel, addon lifecycle and boot | 145 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `architecture/overview.md` _(covers)_, +106 more, 14 ADRs | 2026-12-07 | ✅ |
+| Kernel, addon lifecycle and boot | 146 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `architecture/overview.md` _(covers)_, +107 more, 14 ADRs | 2026-12-07 | ✅ |
 | Transport and cross-node routing | 132 | `architecture/transport.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/overview.md` _(covers)_, +77 more, 12 ADRs | 2026-10-22 | ✅ |
 | Capability system and codegen | 456 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/capabilities.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +368 more, 53 ADRs | 2026-12-31 | ✅ |
 | Device model and the provider contract | 286 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/device-model.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +108 more, 10 ADRs | 2026-12-29 | ✅ |
@@ -41,9 +41,9 @@ commits. A generated page may not.
 | Storage, retention and backup | 150 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0328-the-live-sqlite-file-is-the-bind-the-container-has-open.md`, +67 more, 11 ADRs | 2026-11-02 | ⚠️ |
 | Secrets and the keychain | 30 | `architecture/secrets-keychain.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0787-a-secret-field-stores-a-keychain-marker-and-the-value-lives-in-the-keychain.md`, +28 more, 5 ADRs | 2026-12-29 | ✅ |
 | Auth, scopes and method tiers | 175 | `architecture/authentication.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +64 more, 3 ADRs | 2026-12-26 | ⚠️ |
-| The hub API surface | 243 | `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/authentication.md`, +155 more, 18 ADRs | 2026-12-30 | ⚠️ |
-| Shared types, schemas and enums | 145 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md`, `architecture/notifications.md` _(covers)_, +55 more, 5 ADRs | 2026-12-30 | ⚠️ |
-| Update, release, OTA and agent delivery | 80 | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, +43 more, 10 ADRs | 2026-12-30 | ✅ |
+| The hub API surface | 244 | `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/authentication.md`, +156 more, 18 ADRs | 2026-12-30 | ⚠️ |
+| Shared types, schemas and enums | 150 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0972-a-number-tied-to-a-quantity-is-entered-in-a-unit-the-person-picks.md`, `architecture/notifications.md` _(covers)_, +55 more, 5 ADRs | 2026-12-30 | ⚠️ |
+| Update, release, OTA and agent delivery | 81 | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `decisions/adr-0857-an-agents-identity-is-its-mesh-certificate-there-is-no-cluster-secret-and-a-pairing-is-confirmed-on-both-screens.md`, +44 more, 10 ADRs | 2026-12-30 | ✅ |
 | Ecosystem exports — HomeKit, Home Assistant, Alexa, Google Home, Matter, MQTT | 431 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `design/ecosystem-export-plan.md` _(covers)_, +67 more, 20 ADRs | 2026-11-26 | ⚠️ |
 | Remote access and networking | 81 | `architecture/network.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +26 more | 2026-11-26 | ⚠️ |
 | Automations, blocks and declared devices | 313 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0659-a-composed-device-is-a-composition-block-run-by-the-shared-composer-and-every-field-owns-its-availability.md`, `decisions/adr-0954-actions-are-declared-list-entries-not-devices-one-actions-surface-over-action-source-providers.md`, +83 more, 3 ADRs | 2026-12-31 | ⚠️ |
@@ -51,10 +51,10 @@ commits. A generated page may not.
 | Alerts, liveness and system health | 66 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-0850-numeric-history-has-one-mechanism-device-history.md`, +49 more | 2026-10-13 | ⚠️ |
 | Logging and log shipping | 40 | `architecture/logging.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +11 more, 1 ADR | 2026-11-26 | ⚠️ |
 | LLM runtimes and AI actions | 241 | `addons/addon-ai.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-28-tts-stt-capabilities.md` _(covers)_, +18 more, 1 ADR | 2026-12-29 | ⚠️ |
-| Admin UI and the shared component library | 2814 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +210 more, 15 ADRs | 2026-12-30 | ✅ |
+| Admin UI and the shared component library | 2847 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +210 more, 15 ADRs | 2026-12-30 | ✅ |
 | Device-facing surfaces — snapshots, OSD, terminal, camera grids, autotrack | 115 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1057-a-hosted-camera-row-is-the-composers-engines-serve-caps-on-it.md`, +26 more, 7 ADRs | 2026-11-26 | ⚠️ |
 | Cloud training | 158 | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0790-a-machine-proposed-retrain-box-is-a-draft-until-the-operator-confirms-it.md`, +17 more, 2 ADRs | 2026-10-14 | ✅ |
-| Benchmarks, model studio and developer tooling | 1282 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +222 more, 15 ADRs | 2026-12-30 | ⚠️ |
+| Benchmarks, model studio and developer tooling | 1283 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +222 more, 15 ADRs | 2026-12-30 | ⚠️ |
 
 ## What each subsystem is, and what is uncovered inside it
 
@@ -64,7 +64,7 @@ Owns processes: loads addon manifests, forks runners, supervises crashes and dec
 
 - **Owner doc**: `docs/architecture/addon-lifecycle.md`
 - **Code**: `packages/system/src/kernel/*.ts`, `packages/system/src/kernel/lifecycle/**`, `packages/system/src/kernel/deps/**`, `packages/system/src/kernel/utils/**`, `packages/system/src/addon/**`, `packages/system/src/addon-routes/**`, `packages/system/src/lifecycle/**`, `packages/system/src/process/**`, `packages/system/src/feature/**`, `packages/system/src/*.ts`, `packages/types/src/addon/**`, `packages/types/src/lifecycle/**`, `packages/types/src/readiness/**`, `server/backend/src/boot/**`, `packages/node-root/**`
-- **Files**: 145 (143 claimed by some document)
+- **Files**: 146 (144 claimed by some document)
 - **Uncovered**: `server/backend/src/boot` (2)
 
 ### ✅ Transport and cross-node routing
@@ -226,7 +226,7 @@ The Fastify + tRPC server itself: routers, HTTP routes, the event bus wiring and
 
 - **Owner doc**: — none
 - **Code**: `server/backend/src/api/**`, `server/backend/src/core/app-links/**`, `server/backend/src/core/addon/**`, `server/backend/src/core/addon-bridge/**`, `server/backend/src/core/addon-pages/**`, `server/backend/src/core/addon-widgets/**`, `server/backend/src/core/config/**`, `server/backend/src/core/events/**`, `server/backend/src/core/feature/**`, `server/backend/src/core/lifecycle/**`, `server/backend/src/core/repl/**`, `server/backend/src/core/*.ts`, `server/backend/src/*.ts`, `server/backend/src/server-root/**`, `packages/system/src/http/**`, `packages/system/src/events/**`, `packages/system/src/repl/**`, `packages/system/src/download/**`
-- **Files**: 243 (149 claimed by some document)
+- **Files**: 244 (150 claimed by some document)
 - **Uncovered**: `server/backend/src/core/addon` (22), `server/backend/src/api/core` (18), `server/backend/src/api/trpc` (13), `server/backend/src` (12), `server/backend/src/api` (8), `server/backend/src/api/data-plane` (3), +13 more directories
 
 ### ⚠️ Shared types, schemas and enums
@@ -235,7 +235,7 @@ The vocabulary every package agrees on — the Zod schemas, enums, catalogues an
 
 - **Owner doc**: — none
 - **Code**: `packages/types/src/schemas/**`, `packages/types/src/helpers/**`, `packages/types/src/enums/**`, `packages/types/src/catalogs/**`, `packages/types/src/types/**`, `packages/types/src/units/**`, `packages/types/src/util/**`, `packages/types/src/utils/**`, `packages/types/src/deps/**`, `packages/types/src/*.ts`
-- **Files**: 145 (145 claimed by some document)
+- **Files**: 150 (150 claimed by some document)
 - **Uncovered**: —
 
 ### ✅ Update, release, OTA and agent delivery
@@ -244,7 +244,7 @@ Gets new code onto a running cluster — package publication, agent bundles and 
 
 - **Owner doc**: `docs/architecture/update-and-release.md`
 - **Code**: `server/backend/src/agent/**`, `server/backend/src/core/agent/**`, `server/backend/src/core/server-update/**`, `server/backend/src/core/updates/**`, `packages/system/src/kernel/addon-installer.ts`, `packages/system/src/kernel/addon-loader.ts`, `packages/system/src/kernel/addon-manifest.ts`, `packages/system/src/kernel/addon-residue.ts`
-- **Files**: 80 (80 claimed by some document)
+- **Files**: 81 (81 claimed by some document)
 - **Uncovered**: —
 
 ### ⚠️ Ecosystem exports — HomeKit, Home Assistant, Alexa, Google Home, Matter, MQTT
@@ -316,7 +316,7 @@ The operator's web console, and the design-system package every Dominevo surface
 
 - **Owner doc**: `docs/architecture/ui.md`
 - **Code**: `packages/addon-admin-ui/**`, `packages/addon-agent-ui/**`, `packages/ui-library/**`
-- **Files**: 2814 (2814 claimed by some document)
+- **Files**: 2847 (2847 claimed by some document)
 - **Uncovered**: —
 
 ### ⚠️ Device-facing surfaces — snapshots, OSD, terminal, camera grids, autotrack
@@ -343,12 +343,12 @@ Everything that measures or builds Dominevo rather than running it — the bench
 
 - **Owner doc**: `docs/reference/guards.md`
 - **Code**: `packages/addon-benchmark/**`, `packages/addon-model-studio/**`, `packages/cli/**`, `packages/sdk/**`, `packages/desktop/**`, `packages/nx-plugin/**`, `scripts/**`, `e2e/**`, `packages/addon-pipeline/scripts/**`
-- **Files**: 1282 (619 claimed by some document)
-- **Uncovered**: `scripts/ui/shots/fixtures` (272), `scripts` (230), `scripts/lib` (37), `scripts/ui/shots/harness` (28), `packages/cli/src/commands` (13), `scripts/ui/shots/harness/stubs` (11), +22 more directories
+- **Files**: 1283 (619 claimed by some document)
+- **Uncovered**: `scripts/ui/shots/fixtures` (272), `scripts` (231), `scripts/lib` (37), `scripts/ui/shots/harness` (28), `packages/cli/src/commands` (13), `scripts/ui/shots/harness/stubs` (11), +22 more directories
 
 ## Claimed by no subsystem
 
 The taxonomy has a hole here. This list is the `--max-orphans` ratchet in
 `.github/workflows/ci.yml`; it only ever goes down.
 
-`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (192), `packages/addon-media-library/src` (120), `packages/addon-post-analysis/src/rn-app` (120), `packages/addon-net-tools/src/rn-app` (105), `packages/addon-core-apps/src/apps/calendar` (91), +155 more directories
+`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (192), `packages/addon-media-library/src` (121), `packages/addon-post-analysis/src/rn-app` (120), `packages/addon-net-tools/src/rn-app` (105), `packages/addon-core-apps/src/apps/calendar` (91), +155 more directories

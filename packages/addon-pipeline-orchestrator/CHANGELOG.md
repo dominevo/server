@@ -11,14 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The log says so when a saved list was too long to be loaded whole.
 
+### Fixed
+
+- A remembered list that stops loading at its row cap says so
+
 ## [0.1.286] - 2027-01-01
 
 ### Changed
 
 - The web viewer ships 0.1.263.
-### Fixed
-
-- A remembered list that stops loading at its row cap says so
 
 ## [0.1.285] - 2027-01-01
 

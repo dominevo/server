@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Hooks for the two media library methods that list and set the cover of a season
+
 ## [0.1.155] - 2027-01-01
 
 ### Changed

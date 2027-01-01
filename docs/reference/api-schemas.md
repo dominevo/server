@@ -6711,7 +6711,7 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
 - `episodes`: `MediaAbsentEpisodeSchema[]`
 - `seasons`: `({ seasonNumber: number; missing: number; upcoming: number })[]`
-- `announced`: `MediaAnnouncedSeasonSchema[]`
+- `announced?`: `MediaAnnouncedSeasonSchema[] = []`
 
 ### `MediaAgeLimitsSchema`
 

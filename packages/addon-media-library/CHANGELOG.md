@@ -7,13 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- On the newest app, the Media settings keep their tabs and the Save / Discard bar in place, and an administrator can look at a source's stored key.
+- An administrator can pick the cover of a season (series menu, Change cover); the choice is for the whole home
+- Announced seasons: a followed series shows a season that has no date yet, with its own card, and two notifications say once when it is announced and when it gets a date
+
 ## [0.1.75] - 2027-01-01
 
 ### Changed
 
 - Media settings: the Library and Services tabs are now rows that open a page each, with the sources of the details ordered by dragging and the import of followed series and movies run separately.
 - Media settings: true state for online subtitles, errors with retry, a question before unsaved sources are lost, and saves that no longer overwrite newer changes
-- On the newest app, the Media settings keep their tabs and the Save / Discard bar in place, and an administrator can look at a source's stored key.
 
 ## [0.1.74] - 2027-01-01
 
@@ -24,10 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media: an administrator can move a series or a film to another library folder, or point it at a folder that already has the files, with a preview first, progress while it runs, and a notification on their phone when it ends
 - Series page: no more empty space between the buttons and the video details on a phone
 - Audio and subtitle tracks are named in the app's language on the phone too, a downloaded subtitle says where it comes from, and files with several tracks in one language get their track names first
-- Media settings: the Library and Services tabs are now rows that open a page each, with the sources of the details ordered by dragging and the import of followed series and movies run separately.
-- Media settings: true state for online subtitles, errors with retry, a question before unsaved sources are lost, and saves that no longer overwrite newer changes
-- An administrator can pick the cover of a season (series menu, Change cover); the choice is for the whole home
-- Announced seasons: a followed series shows a season that has no date yet, with its own card, and two notifications say once when it is announced and when it gets a date
 
 ## [0.1.73] - 2027-01-01
 

@@ -4,7 +4,7 @@
 
 # Decisions
 
-1300 architecture decision records. One file per decision, never
+1301 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1312,6 +1312,7 @@ that rots.
 | D1339 | [A recipe without a "Run code" step is run by one shared automation host](adr-1339-a-recipe-without-a-code-step-is-run-by-one-shared-automation-host.md) | ✅ accepted | 2026-12-31 |
 | D1340 | [The live protocol is always offered, and the hub says which one to take when none is chosen](adr-1340-the-live-protocol-is-always-offered-and-the-hub-says-which-one-to-take-when-none-is-chosen.md) | ✅ accepted | 2026-12-31 |
 | D1341 | [A value shown with a live picture stands at the moment its own picture was decoded](adr-1341-a-value-shown-with-a-live-picture-stands-at-the-moment-its-own-picture-was-decoded.md) | ✅ accepted | 2026-12-31 |
+| D1342 | [Media and its converter are one package and one runner, and a package whose addons moved into a bundle of its scope is superseded](adr-1342-media-and-its-converter-are-one-package-and-one-runner-and-a-package-whose-addons-moved-into-a-bundle-is-superseded.md) | ✅ accepted | 2027-01-01 |
 | D1343 | [An app of another author is signed with the author's own key, and the hub remembers which key](adr-1343-an-app-of-another-author-is-signed-with-the-authors-own-key-and-the-hub-remembers-which-key.md) | ✅ accepted | 2027-01-01 |
 | D1344 | [A silence through a notifier group is the presser's own](adr-1344-a-silence-through-a-notifier-group-is-the-pressers-own.md) | ✅ accepted | 2027-01-01 |
 | D1345 | [The hub tests its live protocol from inside](adr-1345-the-hub-tests-its-live-protocol-from-inside.md) | ✅ accepted | 2027-01-01 |
