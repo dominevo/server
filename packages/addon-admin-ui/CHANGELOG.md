@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.237] - 2027-01-01
+
 ### Changed
 
 - On the phone, a one-cell tile shows its state and a number on one line, from its own reading or from a second device (planning#1696).

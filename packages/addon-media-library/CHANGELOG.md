@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.76] - 2027-01-01
+
 ### Changed
 
 - On the newest app, the Media settings keep their tabs and the Save / Discard bar in place, and an administrator can look at a source's stored key.

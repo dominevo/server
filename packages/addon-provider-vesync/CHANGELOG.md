@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2027-01-01
+
 ### Fixed
 
 - A sensor that has not been read yet has no value instead of 0, so a restart no longer leaves a false 0 in its history.

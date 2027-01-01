@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.135] - 2027-01-01
+
 ### Changed
 
 - The list of hub methods includes the two that list and set the cover of a season

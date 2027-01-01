@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.279] - 2027-01-01
+
 ### Changed
 
 - An addon package whose addons moved into another package of the same author is no longer loaded beside it, and is removed once the new one runs

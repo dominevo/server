@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.134] - 2027-01-01
+
 ### Fixed
 
 - Analytics: a delete by track reads every row of the track in pages of the size the records engine serves; a list that stops loading at its row cap says so

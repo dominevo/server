@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.59] - 2027-01-01
+
 ### Fixed
 
 - Recorder: the hour ledger is read at start in larger pages, a few round trips to the store instead of one per thousand hours

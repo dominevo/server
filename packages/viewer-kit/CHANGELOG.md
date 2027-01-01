@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.27] - 2027-01-01
+
 ### Changed
 
 - Settings screens with fixed tabs and a fixed Save / Discard bar (SettingsFrame, useSettingsDraft), and the eye on a stored key (host API 39).

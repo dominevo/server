@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.35] - 2027-01-01
+
 ### Changed
 
 - build-rn-plugin takes --zod-english-only, which leaves zod's other languages out of a viewer app (about 280 KB).
