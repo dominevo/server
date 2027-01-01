@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The player's connection code can be loaded without a screen, so the hub's protocol test runs the same rules as a page
+- Live view: when the hub changes quality right after opening, the picture no longer replays the last seconds; the last picture stays until the new stream is at the present.
 
 ## [0.1.157] - 2027-01-01
 

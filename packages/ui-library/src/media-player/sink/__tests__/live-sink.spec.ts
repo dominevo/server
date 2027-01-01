@@ -113,6 +113,7 @@ describe('the picture of a stream', () => {
     feed.config(other)
     feed.picture(picture(40))
     feed.picture(picture(90_000, { keyframe: true }))
+    feed.picture(picture(90_200))
     await flush()
     expect(buffer().types).toEqual([
       'video/mp4; codecs="avc1.64000b"',
@@ -121,6 +122,7 @@ describe('the picture of a stream', () => {
     expect(buffer().entries).toEqual([
       { start: 0, end: 50 },
       { start: 50, end: 250 },
+      { start: 250, end: 450 },
     ])
   })
 
@@ -389,5 +391,102 @@ describe('a second stream', () => {
     await flush()
     expect(buffer().types).toHaveLength(1)
     expect(buffer().entries).toHaveLength(4)
+  })
+})
+
+describe('a source that starts again', () => {
+  /** The burst of the new run: the pictures of the last seconds again, then the one of now. */
+  const again = (feed: PictureFeed, count: number, from: number): void => {
+    feed.picture(picture(from, { keyframe: true, burst: true }))
+    for (let index = 1; index < count; index += 1) {
+      feed.picture(picture(from + index * 40, { burst: true }))
+    }
+  }
+
+  it('shows nothing of its burst: the last picture stays, then the newest one', async () => {
+    const { sink, screen, buffer, burst } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    burst(feed, 34)
+    await flush()
+    screen.draw(0)
+    screen.draw()
+    const shownAt = screen.video.currentTime
+    const end = buffer().buffered.end(0)
+    const before = feed.part
+    feed.restarts()
+    feed.config(other)
+    again(feed, 72, 500_000)
+    await vi.advanceTimersByTimeAsync(600)
+    // What was seen a moment ago is not played again.
+    expect(buffer().buffered.end(0)).toBe(end)
+    expect(screen.video.currentTime).toBe(shownAt)
+    expect(sink.moment).toBeNull()
+    feed.picture(picture(500_000 + 72 * 40))
+    await flush()
+    expect(buffer().types).toHaveLength(2)
+    expect(buffer().appends.at(-1)?.pictures).toBe(73)
+    const edge = buffer().buffered.end(0)
+    expect(screen.video.currentTime).toBeCloseTo(edge - 0.25)
+    screen.draw()
+    expect(sink.moment?.part).toBe(feed.part)
+    expect(sink.moment?.part).not.toBe(before)
+    // From here on each picture goes straight to the screen again.
+    feed.picture(picture(500_000 + 73 * 40))
+    await flush()
+    expect(buffer().buffered.end(0)).toBeCloseTo(edge + 0.04)
+  })
+
+  it('before its first picture was drawn: that one is shown, and then the newest', async () => {
+    const { sink, screen, events, buffer, burst } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    burst(feed, 34)
+    await flush()
+    const end = buffer().buffered.end(0)
+    feed.restarts()
+    again(feed, 72, 500_000)
+    await flush()
+    expect(buffer().buffered.end(0)).toBe(end)
+    screen.draw()
+    expect(events.shown).toHaveBeenCalledExactlyOnceWith(feed.id)
+    feed.picture(picture(500_000 + 72 * 40))
+    await flush()
+    expect(screen.video.currentTime).toBeCloseTo(buffer().buffered.end(0) - 0.25)
+  })
+
+  it('is no stall while its pictures arrive, and is one when they do not', async () => {
+    const { sink, screen, events, burst } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    burst(feed, 34)
+    await flush()
+    screen.draw(0)
+    await vi.advanceTimersByTimeAsync(900)
+    feed.restarts()
+    feed.picture(picture(500_000, { keyframe: true, burst: true }))
+    for (let index = 1; index <= 10; index += 1) {
+      await vi.advanceTimersByTimeAsync(250)
+      feed.picture(picture(500_000 + index * 40, { burst: true }))
+    }
+    expect(events.stalled).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(events.stalled).toHaveBeenCalled()
+  })
+
+  it('and never catches up is a stall in the end, whatever arrives', async () => {
+    const { sink, screen, events, burst } = await opened()
+    const feed = sink.feed()
+    feed.config(h264)
+    burst(feed, 34)
+    await flush()
+    screen.draw(0)
+    feed.restarts()
+    feed.picture(picture(500_000, { keyframe: true, burst: true }))
+    for (let index = 1; index <= 24; index += 1) {
+      await vi.advanceTimersByTimeAsync(250)
+      feed.picture(picture(500_000 + index * 40, { burst: true }))
+    }
+    expect(events.stalled).toHaveBeenCalled()
   })
 })

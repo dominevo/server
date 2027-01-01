@@ -30,6 +30,11 @@ const SLEPT_MS = 3_000
 const DECODE_ERROR = 3
 /** A stream that takes over is not collected without end. */
 const COLLECTED_MAX = 1_500
+/**
+ * A source that starts again sends the last seconds once more. For so long the picture that stands
+ * meanwhile is no stall, as long as those pictures arrive.
+ */
+const RESTART_EXCUSED_MS = 3_000
 
 export interface LivePicture {
   /** On the timeline of its stream. */
@@ -88,8 +93,13 @@ interface FeedState {
   wasShown: boolean
   /** Its pictures are of a recording. */
   recorded: Joins | null
-  /** Back from a recording: its last picture stays until the live ones have caught up. */
+  /**
+   * Its source started again, or it is back from a recording: what is on the screen stays until the
+   * new pictures have caught up. Shown as they arrive they would be the last seconds once more.
+   */
   isReturning: boolean
+  /** When its source started again under the picture that is shown. */
+  restartedAt: number | null
 }
 
 export class LiveSink {
@@ -161,6 +171,7 @@ export class LiveSink {
       wasShown: false,
       recorded: null,
       isReturning: false,
+      restartedAt: null,
     }
     this.feeds = [...this.feeds, state]
     return {
@@ -180,7 +191,9 @@ export class LiveSink {
         state.recorded = null
         if (state !== this.active) return
         this.isSettled = false
-        state.isReturning = this.recording !== null
+        state.isReturning = true
+        state.restartedAt = this.now()
+        this.excuseStall()
       },
       records: (joins) => {
         state.part = { feed: state.id }
@@ -189,6 +202,7 @@ export class LiveSink {
         state.collected = []
         state.recorded = joins
         state.isReturning = false
+        state.restartedAt = null
       },
       close: () => {
         this.feeds = this.feeds.filter((feed) => feed !== state)
@@ -288,6 +302,7 @@ export class LiveSink {
     if (feed.id < this.active.id) return
     // The payload belongs to the message it came in.
     feed.collected.push({ ...picture, config: feed.codec, payload: picture.payload.slice() })
+    if (this.isExcused(feed)) this.excuseStall()
     if (feed.isCaughtUp) this.takeOver(feed)
     else if (feed.collected.length > COLLECTED_MAX) {
       feed.collected = []
@@ -295,10 +310,16 @@ export class LiveSink {
     }
   }
 
+  /** The pictures of a source that started again are on their way: the one that stands may. */
+  private isExcused({ restartedAt }: FeedState): boolean {
+    return restartedAt !== null && this.now() - restartedAt < RESTART_EXCUSED_MS
+  }
+
   private takeOver(feed: FeedState): void {
     this.active = feed
     this.isSettled = false
     feed.isReturning = false
+    feed.restartedAt = null
     if (feed.recorded === null) this.recording = null
     this.takeoverAt = feed.recorded === null ? this.timeline.nextMs / 1000 : null
     const pictures = feed.collected
