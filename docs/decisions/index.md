@@ -4,7 +4,7 @@
 
 # Decisions
 
-1298 architecture decision records. One file per decision, never
+1299 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1313,6 +1313,7 @@ that rots.
 | D1340 | [The live protocol is always offered, and the hub says which one to take when none is chosen](adr-1340-the-live-protocol-is-always-offered-and-the-hub-says-which-one-to-take-when-none-is-chosen.md) | ✅ accepted | 2026-12-31 |
 | D1341 | [A value shown with a live picture stands at the moment its own picture was decoded](adr-1341-a-value-shown-with-a-live-picture-stands-at-the-moment-its-own-picture-was-decoded.md) | ✅ accepted | 2026-12-31 |
 | D1343 | [An app of another author is signed with the author's own key, and the hub remembers which key](adr-1343-an-app-of-another-author-is-signed-with-the-authors-own-key-and-the-hub-remembers-which-key.md) | ✅ accepted | 2027-01-01 |
+| D1344 | [A silence through a notifier group is the presser's own](adr-1344-a-silence-through-a-notifier-group-is-the-pressers-own.md) | ✅ accepted | 2027-01-01 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
