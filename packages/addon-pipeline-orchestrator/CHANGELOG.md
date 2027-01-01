@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.285] - 2027-01-01
+
 ### Changed
 
 - A runner that stays unreachable is reported once by the load census, again when its state changes or it answers, not every few seconds
