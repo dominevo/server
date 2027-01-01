@@ -256,3 +256,32 @@ describe('a limited person with no device at all', () => {
     expect(invalidReasonOf(d)).toBe('no-allowed-device')
   })
 })
+
+describe('an administrator whose row holds the limit', () => {
+  const items = [
+    { kind: 'only-granted-features' as const },
+    { kind: 'device' as const, deviceId: 7 },
+    { kind: 'feature' as const, featureId: 'app:media', effect: 'grant' as const },
+  ]
+  const stored = { isAdmin: true, scopes: [{ type: 'grants' as const, items }] }
+
+  it('reads as limited, and demoting them saves the access with the limit in it', () => {
+    const d = draftFromUser(stored)
+    expect(d.role).toBe('admin')
+    expect(d.limited).toBe(true)
+    const request = saveRequestOf(withRole(d, 'viewer'))
+    expect(request?.isAdmin).toBe(false)
+    expect(request?.limitRemoved).toBeUndefined()
+    expect(request?.access).toEqual({
+      kind: 'grants',
+      items: [items[1], items[0], items[2]],
+    })
+  })
+
+  it('a Save that leaves them an administrator does not say the limit is removed', () => {
+    expect(saveRequestOf(draftFromUser(stored))).toEqual({
+      isAdmin: true,
+      access: { kind: 'admin' },
+    })
+  })
+})

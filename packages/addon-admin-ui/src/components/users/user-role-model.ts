@@ -49,6 +49,8 @@ export interface RoleDraft {
   readonly unconfigured: boolean
   /** The stored person holds only the apps and functions granted to them by name. */
   readonly limited: boolean
+  /** The stored admin flag: what `role` was before the operator touched it. */
+  readonly storedAdmin: boolean
 }
 
 /** What a Save writes: the admin flag, then the access. */
@@ -70,12 +72,16 @@ export interface RoleSubject {
 
 /** Read a stored user back into a draft. */
 export function draftFromUser(user: RoleSubject): RoleDraft {
-  const access = accessOfUser({ isAdmin: user.isAdmin, scopes: user.scopes ?? [] })
-  const items: readonly GrantItem[] = access.kind === 'grants' ? access.items : []
+  // The row is read whatever the admin flag says: an administrator ignores it,
+  // and it takes effect again the moment the flag is cleared. One that holds
+  // the limit is therefore the draft a demotion starts from.
+  const access = accessOfUser({ isAdmin: false, scopes: user.scopes ?? [] })
+  const stored: readonly GrantItem[] = access.kind === 'grants' ? access.items : []
+  const limited = grantsOnlyGrantedFeatures(stored)
+  const items = user.isAdmin && !limited ? [] : stored
   const pickedIds = uniqueIds(items.flatMap((i) => (i.kind === 'device' ? [i.deviceId] : [])))
   const featureItems = items.filter((i) => i.kind !== 'device' && i.kind !== 'all-devices')
   const all = items.some((i) => i.kind === 'all-devices')
-  const limited = grantsOnlyGrantedFeatures(items)
   return {
     role: user.isAdmin ? 'admin' : 'viewer',
     // A limited person with no device item has no device: it is not read as "all devices".
@@ -84,6 +90,7 @@ export function draftFromUser(user: RoleSubject): RoleDraft {
     featureItems,
     unconfigured: !user.isAdmin && items.length === 0,
     limited,
+    storedAdmin: user.isAdmin,
   }
 }
 
@@ -131,7 +138,8 @@ export function saveRequestOf(draft: RoleDraft): RoleSaveRequest | null {
     return {
       isAdmin: true,
       access: { kind: 'admin' },
-      ...(draft.limited ? { limitRemoved: true as const } : {}),
+      // Only the operator's pick says so, never the Save of someone who already is one.
+      ...(draft.limited && !draft.storedAdmin ? { limitRemoved: true as const } : {}),
     }
   }
   const devices: GrantItem[] =
