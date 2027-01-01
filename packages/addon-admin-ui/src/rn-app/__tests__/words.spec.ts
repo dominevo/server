@@ -22,6 +22,7 @@ describe.each([
 
   it('names a device, a home and a person as the web page does', () => {
     expect(app['dashboardsApp.device']).toBe(web.dashboards.tile.device)
+    expect(app['dashboardsApp.card.away']).toBe(web.dashboards.card.away)
     expect(app['dashboardsApp.homeWord']).toBe(web.dashboards.people.homeWord)
     expect(app['dashboardsApp.owner']).toBe(web.dashboards.people.owner)
     expect(app['dashboardsApp.nameless']).toBe(web.dashboards.people.nameless)

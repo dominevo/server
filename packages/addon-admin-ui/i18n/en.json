@@ -37,6 +37,7 @@
   "dashboardsApp.widget.room-lights": "Lights of a room",
   "dashboardsApp.widget.people": "People at home",
   "dashboardsApp.device": "Device",
+  "dashboardsApp.card.away": "Not reachable: what you see is what it last said",
   "dashboardsApp.homeWord": "Home",
   "dashboardsApp.owner": "The owner",
   "dashboardsApp.nameless": "A person without a name",

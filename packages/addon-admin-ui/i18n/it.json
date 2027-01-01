@@ -37,6 +37,7 @@
   "dashboardsApp.widget.room-lights": "Luci di una stanza",
   "dashboardsApp.widget.people": "Persone in casa",
   "dashboardsApp.device": "Dispositivo",
+  "dashboardsApp.card.away": "Non raggiungibile: vedi l'ultimo stato noto",
   "dashboardsApp.homeWord": "Casa",
   "dashboardsApp.owner": "Il proprietario",
   "dashboardsApp.nameless": "Una persona senza nome",

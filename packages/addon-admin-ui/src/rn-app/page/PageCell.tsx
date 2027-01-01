@@ -30,6 +30,7 @@ import { AutoListCell } from './AutoListCell'
 import { BatteryCell } from './BatteryCell'
 import { ClockCell } from './ClockCell'
 import { ComputedValueCell } from './ComputedValueCell'
+import { DeviceCardCell } from './DeviceCardCell'
 import { EnergyCell } from './EnergyCell'
 import { EventsCell } from './EventsCell'
 import { NoteCell } from './NoteCell'
@@ -221,6 +222,7 @@ const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
   'camera-events': EventsCell,
   clock: ClockCell,
   'computed-value': ComputedValueCell,
+  'device-card': DeviceCardCell,
   energy: EnergyCell,
   note: NoteCell,
   people: PeopleCell,

@@ -19,7 +19,8 @@ export interface ListRow {
   readonly value: string
   readonly tone: 'plain' | 'warning' | 'danger'
   /** Its own command. */
-  readonly action?: { readonly icon: string; readonly label: string }
+  /** `of`: what it acts on, where the row's name does not say it. */
+  readonly action?: { readonly icon: string; readonly label: string; readonly of?: string }
 }
 
 export interface ListNote {
@@ -42,6 +43,8 @@ export interface ListTileData extends TileState {
 
 interface ListTileProps {
   readonly data: ListTileData
+  /** Above the rows, and scrolled with them. */
+  readonly picture?: ReactElement
   readonly onRow?: ((key: string) => void) | undefined
   readonly onAction?: ((key: string) => void) | undefined
   /** A press on the message, where there is something to read again or to open. */
@@ -113,7 +116,7 @@ function Row({ row, onRow, onAction }: RowProps): ReactElement {
       {action === undefined || !onAction ? null : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${action.label}: ${row.name}`}
+          accessibilityLabel={`${action.label}: ${action.of ?? row.name}`}
           onPress={() => onAction(row.key)}
           style={{
             width: TOUCH,
@@ -129,7 +132,8 @@ function Row({ row, onRow, onAction }: RowProps): ReactElement {
   )
 }
 
-export function ListTile({ data, onRow, onAction, onMessage }: ListTileProps): ReactElement {
+export function ListTile(props: ListTileProps): ReactElement {
+  const { data, picture, onRow, onAction, onMessage } = props
   const { spacing } = useTileLook()
   const { message } = data
   return (
@@ -156,6 +160,7 @@ export function ListTile({ data, onRow, onAction, onMessage }: ListTileProps): R
           ))}
         {/* scroll-inset-ok: a list bounded by its tile */}
         <ScrollView nestedScrollEnabled contentContainerStyle={{ paddingBottom: spacing.sm }}>
+          {picture}
           {data.rows.map((row) => (
             <Row key={row.key} row={row} onRow={onRow} onAction={onAction} />
           ))}
