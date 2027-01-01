@@ -137,6 +137,7 @@
   "dashboardsApp.alarm.sending": "Sending…",
   "dashboardsApp.sheet.history": "Chart and details",
   "dashboardsApp.sheet.children": "Also in it",
+  "dashboardsApp.sheet.members": "In this group",
   "dashboardsApp.sheet.back": "Back to {{name}}",
   "dashboardsApp.camera.open": "Open the camera",
   "dashboardsApp.camera.pending": "Not yet: try again in a moment",

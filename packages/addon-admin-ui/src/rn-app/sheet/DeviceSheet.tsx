@@ -1,11 +1,11 @@
 /**
  * The sheet of one device: its name and state, its main button, and below what the hub offers on it
- * and, for a container, its other children. A child is shown in the same sheet, with a way back.
+ * and, for a container, its other children, for a group its devices. One of them is shown in the same sheet, with a way back.
  * Every command goes through the commander, which asks its question over this sheet.
  */
 import type { DeviceTile } from '@dominevo/types'
 import { SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
-import { type ReactElement, useState } from 'react'
+import { type ReactElement, useEffect, useState } from 'react'
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native'
 import { useDashboardHost } from '../../dashboards/data/host'
 import { drawnDevice } from '../../dashboards/model/containers'
@@ -31,6 +31,7 @@ const HEIGHT = 0.85
 const WIDTH = 560
 const GRAB = { width: 40, height: 4 } as const
 const NONE: readonly ChildTile[] = []
+const NONE_NAMED: readonly number[] = []
 
 export interface DeviceSheetProps {
   readonly deviceId: number
@@ -41,10 +42,13 @@ export interface DeviceSheetProps {
   readonly commander: Commander
   readonly onClose: () => void
   readonly inside: SheetChildren
+  /** The devices the detail of the sheet's own device names as its group's; none for any other. */
+  readonly onMembers: (ids: readonly number[]) => void
 }
 
 interface ContentProps extends Omit<DeviceSheetProps, 'inside'> {
   readonly listed: readonly ChildTile[]
+  readonly listedAs: SheetChildren['kind']
   /** The container this is a child of, where the sheet shows one. */
   readonly parent: { readonly name: string; readonly back: () => void } | null
   readonly onEnter: (deviceId: number) => void
@@ -53,11 +57,17 @@ interface ContentProps extends Omit<DeviceSheetProps, 'inside'> {
 /** What the sheet says of one device: the one it was opened on, or a child of it. */
 function SheetContent(props: ContentProps): ReactElement {
   const { deviceId, tile, connected, stale, commander, onClose, listed, parent, onEnter } = props
+  const { listedAs, onMembers } = props
   const { colors, spacing, typography, radius } = useKitTheme()
   const text = useWords()
   const { language } = useDashboardHost()
   const openCamera = useOpenCamera()
   const read = useDetail(deviceId, tile, connected)
+  // A group inside a group is one device: only the sheet's own device names its devices.
+  const { detail } = read
+  useEffect(() => {
+    if (parent === null && detail) onMembers(detail.memberIds ?? NONE_NAMED)
+  }, [parent, detail, onMembers])
   // Kept here: a question takes the body away, and it comes back as it was.
   const [history, setHistory] = useState(CLOSED_HISTORY)
   const waiting = commander.outcomes.get(deviceId)?.status
@@ -178,6 +188,7 @@ function SheetContent(props: ContentProps): ReactElement {
             )}
             <ChildList
               listed={listed}
+              kind={listedAs}
               commander={commander}
               blocked={old}
               language={language}
@@ -239,6 +250,7 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
         {...props}
         {...(shown && { deviceId: shown.deviceId, tile: shown.tile })}
         listed={shown ? NONE : inside.listed}
+        listedAs={inside.kind}
         parent={shown ? { name: props.tile.name, back } : null}
         onEnter={inside.enter}
       />

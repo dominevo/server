@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web dashboards draw a media player in the remote style: the keys of its remote that fit the tile, held keys included.
 - Dashboard editor: quick chips are added, arranged and set on top of a page; a page chooses a background; a device tile takes a second value; a media player with a remote is offered the Remote style.
 - Dashboards: a new quick chip runs a light or a scene and opens a lock, an alarm, a garage, a gate or a door unless you choose; a chip sends one command at a time; a held remote key ends when the window or the tab goes; a player that is off or not answering keeps only its power key
+- Dashboards app: the sheet of a group lists the devices in it, each with its own switch and a way into its own sheet
 
 ## [0.1.236] - 2027-01-01
 

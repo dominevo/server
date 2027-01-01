@@ -1,5 +1,5 @@
 /**
- * The other children of a container: each with its name and state, and its own switch or level. A
+ * The other children of a container, or the devices of a group: each with its name and state, and its own switch or level. A
  * press on the name opens it. Every command goes through the commander, which asks for a lock, a way
  * in and an alarm by their names.
  */
@@ -21,6 +21,8 @@ import type { ChildTile } from './use-sheet-children'
 
 interface ChildListProps {
   readonly listed: readonly ChildTile[]
+  /** What they are to the device of the sheet. */
+  readonly kind: 'children' | 'members'
   readonly commander: Commander
   /** No command may leave: the hub is away or the values are from before. */
   readonly blocked: boolean
@@ -28,7 +30,7 @@ interface ChildListProps {
   readonly onEnter: (deviceId: number) => void
 }
 
-interface ChildRowProps extends Omit<ChildListProps, 'listed'>, ChildTile {}
+interface ChildRowProps extends Omit<ChildListProps, 'listed' | 'kind'>, ChildTile {}
 
 const isPowerAsk = ({ command }: TileAsk): boolean =>
   command.via === 'run' && (command.action === 'turnOn' || command.action === 'turnOff')
@@ -136,7 +138,7 @@ function ChildRow(props: ChildRowProps): ReactElement {
   )
 }
 
-export function ChildList({ listed, ...rest }: ChildListProps): ReactElement | null {
+export function ChildList({ listed, kind, ...rest }: ChildListProps): ReactElement | null {
   const { colors, spacing, typography } = useKitTheme()
   const text = useWords()
   if (listed.length === 0) return null
@@ -150,7 +152,7 @@ export function ChildList({ listed, ...rest }: ChildListProps): ReactElement | n
           fontWeight: typography.weight.bold,
         }}
       >
-        {text('dashboardsApp.sheet.children')}
+        {text(`dashboardsApp.sheet.${kind}`)}
       </Text>
       {listed.map((one) => (
         <ChildRow key={one.deviceId} {...one} {...rest} />

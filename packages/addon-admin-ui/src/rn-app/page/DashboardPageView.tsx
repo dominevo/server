@@ -29,7 +29,13 @@ import { drawnDeviceOf, toldDevicesOf } from '../map/widget'
 import { PERSON } from '../native-host'
 import { StaleNote } from '../StaleNote'
 import { DeviceSheet } from '../sheet/DeviceSheet'
-import { useChildIds, useSheetChildren } from '../sheet/use-sheet-children'
+import {
+  membersOf,
+  type SheetMembers,
+  sameMembers,
+  useChildIds,
+  useSheetChildren,
+} from '../sheet/use-sheet-children'
 import { useSignedInId } from '../use-signed-in'
 import { useWords } from '../words'
 import { ChipStrip } from './ChipStrip'
@@ -90,7 +96,14 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   const own = useMemo(() => devicesOf(page), [page])
   const onPage = useMemo(() => [...own, ...rooms.deviceIds], [own, rooms.deviceIds])
   const childIds = useChildIds(onPage)
-  const others = useMemo(() => [...rooms.deviceIds, ...childIds], [rooms.deviceIds, childIds])
+  // The devices of the group whose sheet is open: read with the page, so that they are commanded as
+  // any of its devices, and no longer once the sheet is another one.
+  const [named, setNamed] = useState<SheetMembers | null>(null)
+  const members = membersOf(sheet, named)
+  const others = useMemo(
+    () => [...rooms.deviceIds, ...childIds, ...members],
+    [rooms.deviceIds, childIds, members],
+  )
   const tiles = useWidgetTiles(PERSON, own, others)
   const { layout, columns } = useShownLayout(page, window.width, judge)
   const byId = useMemo(() => new Map(widgets.map((one) => [one.id, one] as const)), [widgets])
@@ -110,7 +123,15 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
     onSheet(null)
     dismiss()
   }, [onSheet, dismiss])
-  const inside = useSheetChildren(sheet, tiles, dismiss)
+  const inside = useSheetChildren(sheet, tiles, dismiss, members)
+  const nameMembers = useCallback(
+    (ids: readonly number[]) => {
+      if (sheet === null) return
+      const next = { of: sheet, ids }
+      setNamed((before) => (sameMembers(before, next) ? before : next))
+    },
+    [sheet],
+  )
   const looking = useKitFrameActive()
   const opened = sheet === null ? undefined : tiles.tileOf(sheet)
   // The device went, or nobody is looking.
@@ -212,6 +233,7 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
           commander={commander}
           onClose={closeSheet}
           inside={inside}
+          onMembers={nameMembers}
         />
       ) : null}
     </View>

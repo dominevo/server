@@ -1,6 +1,7 @@
 /**
  * Which of the page's devices have children, and which child the open sheet shows. The children are
- * read with the page from the start, so opening a sheet asks for nothing new.
+ * read with the page from the start, so opening a sheet asks for nothing new. The devices of a group
+ * are named by its detail, so they are read with the page while its sheet is open.
  */
 import type { DeviceTile } from '@dominevo/types'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -23,7 +24,29 @@ export function useChildIds(deviceIds: readonly number[]): readonly number[] {
   )
 }
 
+const NO_IDS: readonly number[] = []
+
+/** The devices of the group whose sheet is open, as its detail named them. */
+export interface SheetMembers {
+  readonly of: number
+  readonly ids: readonly number[]
+}
+
+/** The devices the open sheet's group has, the group itself aside; none for any other sheet. */
+export function membersOf(sheet: number | null, members: SheetMembers | null): readonly number[] {
+  if (sheet === null || members?.of !== sheet) return NO_IDS
+  return members.ids
+}
+
+/** The same devices in the same order are the same list: nothing is read again for them. */
+export function sameMembers(a: SheetMembers | null, b: SheetMembers | null): boolean {
+  if (a === null || b === null) return a === b
+  return a.of === b.of && a.ids.length === b.ids.length && a.ids.every((id, i) => id === b.ids[i])
+}
+
 export interface SheetChildren {
+  /** What the listed ones are to the open device: the children of a container, or a group's devices. */
+  readonly kind: 'children' | 'members'
   /** Those of the open device that are there for this person, as the hub has them. */
   readonly listed: readonly ChildTile[]
   /** The one the sheet shows in place of the device; `null` = the device itself. */
@@ -37,15 +60,17 @@ export function useSheetChildren(
   sheet: number | null,
   tiles: PageTiles,
   left: () => void,
+  members: readonly number[] = NO_IDS,
 ): SheetChildren {
   const containers = useContainers(PERSON)
-  const listed =
-    sheet === null
-      ? []
-      : childrenOf(containers, sheet).flatMap((deviceId): ChildTile[] => {
-          const read = tiles.tileOf(deviceId)
-          return read.status === 'ok' ? [{ deviceId, tile: read.tile }] : []
-        })
+  const children = sheet === null ? NO_IDS : childrenOf(containers, sheet)
+  const kind = children.length > 0 ? 'children' : 'members'
+  const ids = kind === 'children' ? children : [...new Set(members)].filter((id) => id !== sheet)
+  // One the hub has no tile of is left out, and nothing is said of it.
+  const listed = ids.flatMap((deviceId): ChildTile[] => {
+    const read = tiles.tileOf(deviceId)
+    return read.status === 'ok' ? [{ deviceId, tile: read.tile }] : []
+  })
   const [picked, setPicked] = useState<{ readonly of: number; readonly id: number } | null>(null)
   const shown =
     picked && picked.of === sheet
@@ -68,5 +93,5 @@ export function useSheetChildren(
     setPicked(null)
     left()
   }, [left])
-  return { listed, shown, enter, back }
+  return { kind, listed, shown, enter, back }
 }

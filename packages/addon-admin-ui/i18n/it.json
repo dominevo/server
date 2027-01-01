@@ -137,6 +137,7 @@
   "dashboardsApp.alarm.sending": "Invio in corso…",
   "dashboardsApp.sheet.history": "Grafico e dettagli",
   "dashboardsApp.sheet.children": "Anche al suo interno",
+  "dashboardsApp.sheet.members": "In questo gruppo",
   "dashboardsApp.sheet.back": "Torna a {{name}}",
   "dashboardsApp.camera.open": "Apri la camera",
   "dashboardsApp.camera.pending": "Non ancora: riprova tra un momento",
