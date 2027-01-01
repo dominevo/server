@@ -55,6 +55,7 @@ export {
   type MediaKind,
   PAGE_TO_HUB_KINDS,
 } from './limits.js'
+export { SOUND_CONNECTION_QUERY } from './sound-connection.js'
 export {
   LIVE_PROTOCOL_DEFAULT_QUERY,
   LIVE_PROTOCOL_DEFAULT_WORDS,

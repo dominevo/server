@@ -22,6 +22,7 @@ import {
   MEDIA_SOCKET_ROUTE,
   MEDIA_SUBPROTOCOL,
   mediaConnectionStampOf,
+  SOUND_CONNECTION_QUERY,
 } from '@dominevo/types'
 import { WebSocketServer } from 'ws'
 import { sessionViewerCounts, type ViewerCounts } from '../live-viewers.js'
@@ -92,6 +93,11 @@ const asksTheWord = (req: IncomingMessage): boolean =>
   new URL(req.url ?? '/', 'http://plane.invalid').searchParams.get(LIVE_PROTOCOL_DEFAULT_QUERY) ===
   '1'
 
+const SOUND_ALONE = { soundAlone: true } as const
+
+const asksForSound = (req: IncomingMessage): boolean =>
+  new URL(req.url ?? '/', 'http://plane.invalid').searchParams.get(SOUND_CONNECTION_QUERY) === '1'
+
 const offersProtocol = (req: IncomingMessage): boolean =>
   (req.headers['sec-websocket-protocol'] ?? '')
     .split(',')
@@ -102,7 +108,8 @@ function callerOf(req: IncomingMessage): MediaConnectionCaller | null {
   const stamp = mediaConnectionStampOf(req)
   const credentialKey = callerCredentialKeyOf(req)
   if (caller.kind !== 'person' || stamp === null) return null
-  return { ...stamp, userId: caller.userId, credentialKey, username: caller.username }
+  const { userId, username } = caller
+  return { ...stamp, userId, credentialKey, username, ...(asksForSound(req) ? SOUND_ALONE : {}) }
 }
 
 function refuse(logger: IScopedLogger, socket: Duplex, [status, reason]: Refusal): void {

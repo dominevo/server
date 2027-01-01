@@ -37,6 +37,11 @@ export class PictureClock {
     if (least - this.zeroMs > FOLLOWS_OVER_MS) this.zeroMs = least
   }
 
+  /** What the clock of this node says when a picture of time 0 is seen: it moves in steps. */
+  get zero(): number {
+    return this.zeroMs
+  }
+
   /** @param atMs a moment on the clock of this node. */
   timeOf(atMs: number): number {
     return atMs - this.zeroMs

@@ -50,6 +50,7 @@ const EXPORTS: readonly string[] = [
   'PAGE_TO_HUB_KINDS',
   'PageMessageSchema',
   'ReceivingMeter',
+  'SOUND_CONNECTION_QUERY',
   'decodeAudioConfig',
   'decodeHubMessage',
   'decodeMediaMessage',

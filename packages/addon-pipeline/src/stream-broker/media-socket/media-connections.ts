@@ -35,6 +35,11 @@ export interface MediaConnectionCaller {
   readonly reach: MediaReach
   /** Their app, or the live view of a notification. */
   readonly place: ConnectionPlace
+  /**
+   * The page made it for sound alone, beside one with its pictures. It is counted apart, so that it
+   * never takes the place of a connection with pictures, and it opens no pictures.
+   */
+  readonly soundAlone?: boolean
 }
 
 export interface MediaConnectionsDeps {
@@ -55,6 +60,8 @@ export interface MediaConnectionsDeps {
 }
 
 export type NoPlace = 'person' | 'hub'
+
+const isForSound = ({ caller }: Connection): boolean => caller.soundAlone === true
 
 const STOPPED = ['hub-stopping', 'the hub stops'] as const
 
@@ -117,8 +124,16 @@ export class MediaConnections {
 
   private missing(caller: MediaConnectionCaller): NoPlace | null {
     const { connectionsPerHub, connectionsPerPerson } = this.deps.settings()
-    if (this.open.size >= connectionsPerHub) return 'hub'
-    const taken = this.ownOf(caller).map((own) => own.caller.place)
+    const own = this.ownOf(caller)
+    const sounds = own.filter(isForSound).length
+    const soundsOfAll = [...this.open.values()].filter(isForSound).length
+    if (caller.soundAlone === true) {
+      if (soundsOfAll >= connectionsPerHub) return 'hub'
+      // One beside each of their connections with pictures, and no more than those may be.
+      return sounds < Math.min(own.length - sounds, connectionsPerPerson) ? null : 'person'
+    }
+    if (this.open.size - soundsOfAll >= connectionsPerHub) return 'hub'
+    const taken = own.filter((one) => !isForSound(one)).map((one) => one.caller.place)
     return hasPlace(taken, caller.place, connectionsPerPerson) ? null : 'person'
   }
 
@@ -161,14 +176,16 @@ export class MediaConnections {
       },
     })
     const talk = talkFor?.(caller)
+    const forSound = caller.soundAlone === true
     const session = new MediaSession({
       carrier,
       limits: { streams: settings().streamsPerConnection },
       liveProtocolDefault: this.deps.liveProtocolDefault(),
       gate: createReachGate(caller.reach, this.places, caller),
       live: openerFor(caller),
-      ...(recordedFor === undefined ? {} : { recorded: recordedFor(caller) }),
-      ...(clipsFor === undefined ? {} : { clips: clipsFor(caller) }),
+      ...(recordedFor === undefined || forSound ? {} : { recorded: recordedFor(caller) }),
+      ...(clipsFor === undefined || forSound ? {} : { clips: clipsFor(caller) }),
+      ...(forSound ? { soundAlone: true } : {}),
       ...(talk === undefined ? {} : { talk }),
       ...(values === undefined ? {} : { values }),
       logger,

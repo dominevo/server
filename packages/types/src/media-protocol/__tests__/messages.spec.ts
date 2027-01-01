@@ -80,6 +80,7 @@ const HUB: readonly HubMessage[] = [
   { t: 'welcome', limits: { streams: 4 }, features: ['auto'] },
   { t: 'pong', id: 7 },
   { t: 'bye', reason: 'access-changed' },
+  { t: 'clock', stream: 1, run: 2, atMs: 1_700_000_000_000, timeMs: 4_200 },
   {
     t: 'opened',
     stream: 1,
@@ -379,7 +380,7 @@ describe('text messages', () => {
 
   it('a page from before the recordings, talk and clips leaves their words out and keeps the rest', () => {
     const golden =
-      '{"t":"welcome","limits":{"streams":4},"features":["auto","sound","recorded","talk","clips","sound-only"]}'
+      '{"t":"welcome","limits":{"streams":4},"features":["auto","sound","recorded","talk","clips","sound-only","sound-clock"]}'
     const features = [...MEDIA_FEATURES]
     expect(encodeMediaText({ t: 'welcome', limits: { streams: 4 }, features })).toBe(golden)
     expect(featuresKnownBy(['auto']).parse(JSON.parse(golden).features)).toEqual(['auto'])

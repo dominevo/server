@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Media library: new methods to give a title another folder, by using one that has the files or by moving them, with preview and progress
+- Live protocol: a hub says where it places sound on a live picture stream (`clock`, feature `sound-clock`), and a connection made for sound alone is named in its address (`?sound=1`)
 
 ## [0.1.206] - 2027-01-01
 

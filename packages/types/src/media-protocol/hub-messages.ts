@@ -39,6 +39,11 @@ export const MEDIA_FEATURES = [
   'clips',
   /** `open` with `pictures: false`: sound and talk of a live camera, and no picture (D1335). */
   'sound-only',
+  /**
+   * `clock` on a live stream with pictures: where this hub places sound on it. A page that plays the
+   * sound of the camera from another stream needs nothing else to keep it with its picture.
+   */
+  'sound-clock',
 ] as const
 export type MediaFeature = (typeof MEDIA_FEATURES)[number]
 
@@ -186,6 +191,18 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     rate: MediaRateSchema,
     ptsBase: MediaCounter32Schema,
     cmd: MediaCommandIdSchema,
+  }),
+  /**
+   * Where the hub places sound on a live run from now on: what it hears at `atMs` on its clock has
+   * time `timeMs` on this stream. Said with the run, and again whenever that place moves. A stream
+   * without pictures says the same moment in its own `run`: `atMs` there is its time `ptsBase`.
+   */
+  z.object({
+    t: z.literal('clock'),
+    ...onStream,
+    run: MediaCounter16Schema,
+    atMs: MediaPositionSchema,
+    timeMs: MediaCounter32Schema,
   }),
   /** The picture served changed after `opened`. */
   z.object({ t: z.literal('profile'), ...onStream, ...servedPicture }),

@@ -30,6 +30,27 @@ function rigWith(
 }
 
 describe.each(BOTH)('sound over a %s', (carrier) => {
+  it('says with the run where it places sound: the time of every frame follows from it', async () => {
+    const { rig } = rigWith(carrier)
+    await rig.open(1, CAMERA, new SyntheticCamera(rig.clock, LOW, 46), true)
+    await rig.run(2_000)
+    const [run] = rig.said('run')
+    const [clock] = rig.said('clock')
+    expect(clock).toMatchObject({ stream: 1, run: run?.run })
+    const frames = framesOf(rig)
+    expect(frames.length).toBeGreaterThan(10)
+    for (const { header, payload } of frames) {
+      // Where a page would place what the hub heard at that moment, by the clock alone.
+      const placed = (at: number): number => (clock?.timeMs ?? 0) + at - (clock?.atMs ?? 0)
+      const wallOf = (heardAt: number): number => rig.clock.wallNow() - rig.clock.now() + heardAt
+      const heardAt = Math.round((header.timeMs - placed(wallOf(0))) / SOUND_FRAME_MS)
+      expect(payload[0]).toBe(heardAt & 0xff)
+      expect(
+        Math.abs(placed(wallOf(heardAt * SOUND_FRAME_MS)) - header.timeMs),
+      ).toBeLessThanOrEqual(2)
+    }
+  })
+
   it('begins at the first picture of the burst, right after it, on the time of the pictures', async () => {
     const { rig } = rigWith(carrier, { heldMs: 6_000 })
     await rig.open(1, CAMERA, new SyntheticCamera(rig.clock, LOW, 46), true)

@@ -26,11 +26,12 @@ describe.each(BOTH)('a live stream over a %s', (carrier) => {
     await rig.run(500)
 
     expect(rig.page.refusals).toEqual([])
-    expect(rig.page.texts.map((text) => text.t).slice(0, 5)).toEqual([
+    expect(rig.page.texts.map((text) => text.t).slice(0, 6)).toEqual([
       'welcome',
       'opened',
       'run',
       'state',
+      'clock',
       'attach',
     ])
     const units = rig.page.units(1).map(({ header }) => header)

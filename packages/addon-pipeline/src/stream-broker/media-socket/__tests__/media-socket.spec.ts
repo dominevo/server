@@ -42,7 +42,7 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
         {
           t: 'welcome',
           limits: { streams: 16 },
-          features: ['auto', 'sound', 'sound-only'],
+          features: ['auto', 'sound', 'sound-only', 'sound-clock'],
           liveProtocolDefault: 'hub',
         },
       ])
@@ -224,7 +224,7 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
         {
           t: 'welcome',
           limits: { streams: 1 },
-          features: ['auto', 'sound', 'sound-only'],
+          features: ['auto', 'sound', 'sound-only', 'sound-clock'],
           liveProtocolDefault: 'hub',
         },
       ])

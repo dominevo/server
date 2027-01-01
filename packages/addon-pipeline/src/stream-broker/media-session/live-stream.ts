@@ -146,6 +146,8 @@ export class LiveStream implements MediaStream {
   /** It stands still because the link is behind. Else because of the page, or of a picture. */
   private isLinkBehind = false
   private readonly pictures = new PictureClock()
+  /** The place of sound the page was told last. */
+  private clockTold: number | null = null
   private readonly sound: StreamSound | null
   private readonly soundLine: SoundLine
   private readonly values: StreamValues | null
@@ -371,6 +373,8 @@ export class LiveStream implements MediaStream {
     say({ t: 'state', stream, state: 'live' })
     // The carrier may break at any message, and then this stream is closed by now.
     if (this.closed) return
+    this.saysClock()
+    if (this.closed) return
     this.sound?.begin(this.run, ptsBase)
     if (this.closed) return
 
@@ -397,9 +401,22 @@ export class LiveStream implements MediaStream {
     lane.pictures(items.slice(0, 1))
   }
 
+  /**
+   * Where sound is placed on this run from now on. A page that plays the sound of the camera from a
+   * stream without pictures places it by this, and so keeps it with the picture as the hub would.
+   */
+  private saysClock(): void {
+    const { stream, clock, say } = this.context
+    this.clockTold = this.pictures.zero
+    const timeMs = Math.round(this.pictures.timeOf(clock.now()))
+    if (timeMs < 0) return
+    say({ t: 'clock', stream, run: this.run, atMs: Math.round(clock.wallNow()), timeMs })
+  }
+
   private takeLive(unit: GopAttachUnit): void {
     const placed = this.line.timeline.place(unit.mediaMs)
     this.pictures.came(placed.timeMs, this.context.clock.now())
+    if (this.pictures.zero !== this.clockTold) this.saysClock()
     this.values?.came(placed.timeMs)
     const picture = this.read(unit)
     if (picture === null) {

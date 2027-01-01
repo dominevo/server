@@ -66,6 +66,8 @@ export interface DialOptions {
   readonly headers?: Readonly<Record<string, string | undefined>>
   readonly protocols?: readonly string[]
   readonly hello?: boolean
+  /** Of a socket: what the address carries behind its `?`. */
+  readonly query?: string
   /** Of a data channel: how the client makes it, and what it sends in place of its offer. */
   readonly channel?: ChannelOptions
   readonly offer?: string
@@ -320,7 +322,8 @@ export class SocketRig {
   private socket(options: DialOptions, connectionId: string): WebSocket {
     const protocols = [...(options.protocols ?? [MEDIA_SUBPROTOCOL])]
     const headers = this.stamp(options, connectionId)
-    return new WebSocket(`ws://127.0.0.1:${this.port}/`, protocols, { headers })
+    const query = options.query === undefined ? '' : `?${options.query}`
+    return new WebSocket(`ws://127.0.0.1:${this.port}/${query}`, protocols, { headers })
   }
 
   async dial(options: DialOptions = {}): Promise<MediaClient> {

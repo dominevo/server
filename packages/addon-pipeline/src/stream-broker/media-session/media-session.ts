@@ -71,6 +71,8 @@ export interface MediaSessionDeps {
   /** Asked for every `open`, before anything is done with the camera. */
   readonly gate: StreamGate
   readonly live: LiveOpener
+  /** The page made this connection for sound alone: a stream with pictures is refused on it. */
+  readonly soundAlone?: boolean
   /** The recordings, for this connection. Absent: there are none to be had here. */
   readonly recorded?: RecordedViewer
   /** The clips that providers keep, for this connection. Absent: none can be reached from here. */
@@ -300,6 +302,10 @@ export class MediaSession {
     this.usedIds.add(stream)
     if (this.streams.size + this.abandoned >= this.deps.limits.streams) {
       return this.refuse(request, { reason: 'busy', fallback: false }, 'too many streams')
+    }
+    if (this.deps.soundAlone === true && request.pictures !== false) {
+      const refusal = { reason: 'command-unsupported', fallback: false } as const
+      return this.refuse(request, refusal, 'pictures on a connection for sound alone')
     }
     const entry = this.deps.gate.enter(request)
     if (!entry.ok) return this.refuse(request, entry.refusal, entry.detail)
