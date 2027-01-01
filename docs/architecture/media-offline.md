@@ -46,15 +46,20 @@ is the truth.
 
 ## Choices
 
-Only `original` is offered: the file as it is when the phone plays it, else an MP4 whose picture is copied and whose
+`original` is the file as it is when the phone plays it, else an MP4 whose picture is copied and whose
 sound is copied, or converted to AAC, as the live conversion decides. Its size is exact for the file as it is, and an
-estimate for one that has to be made. A file nobody probed, or one that only a new picture would serve, offers nothing
+estimate for one that has to be made. `good` and `light` are the `720p` and the `480p` of `media-renditions.ts`
+([D1347](../decisions/adr-1347-a-smaller-picture-is-one-description-made-in-software-and-automatic-is-chosen-by-the-app.md)):
+a smaller picture the converter makes, H.264 with every chosen sound as stereo AAC, HDR mapped to SDR. Each is offered
+only for a film larger than it, always has to be prepared, and its size is the most its rate allows for the film's
+length (`null` when the length is not known). A film whose original cannot be given may still offer them. A file nobody probed, or one that only a new picture would serve, offers nothing
 and says why. Text subtitles become one WebVTT each. A subtitle inside the film says `mustPrepare`: choosing it makes
 the converter read the film, whatever the film itself needs.
 
 ## The queue
 
-One job at a time on a node, in the order asked. It waits, and the running child is stopped where it is, while a film
+One job at a time on a node, in the order asked, a smaller picture like a copied one: it is made with two encoder
+threads at the lowest priority, and needs on the disk what its rendition takes, not what the film does. It waits, and the running child is stopped where it is, while a film
 holds a conversion slot or the detection guard holds new films back. When detection is slow and only the offline child
 loads the node, the guard holds that child and no film is refused for it. A job is made while one of its holders may
 have the title. Switching conversion off refuses new files to make. The queue is on disk in the converter's data folder

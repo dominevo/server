@@ -13,6 +13,8 @@ covers:
   - packages/addon-media-library/src/rn-app/use-player-source.ts
   - packages/addon-media-library/src/keyframe-index.ts
   - packages/types/src/capabilities/media-transcode.cap.ts
+  - packages/types/src/capabilities/media-renditions.ts
+  - packages/types/src/ffmpeg/rendition.ts
 applies-to:
   - packages/addon-media-library/src/converter/**
   - packages/addon-media-library/src/stream-session.ts
@@ -26,7 +28,8 @@ last-verified: 2027-01-01
 A film or an episode taken offline is another thing: [media-offline.md](./media-offline.md).
 
 Why it is like this: [D1261](../decisions/adr-1261-a-film-a-player-cannot-take-is-copied-into-a-whole-film-playlist-behind-a-token-in-its-path.md);
-the limit and the guard: [D1282](../decisions/adr-1282-film-conversions-are-limited-per-node-and-give-way-to-the-cameras-detection.md).
+the limit and the guard: [D1282](../decisions/adr-1282-film-conversions-are-limited-per-node-and-give-way-to-the-cameras-detection.md);
+smaller pictures and Automatic: [D1347](../decisions/adr-1347-a-smaller-picture-is-one-description-made-in-software-and-automatic-is-chosen-by-the-app.md).
 
 ## One package, one runner
 
@@ -54,6 +57,8 @@ The converter was a package of its own until 0.1.5. A hub that still holds
 | --- | --- |
 | The app names its player and asks `mediaLibrary.openStream` | the app |
 | Original, stream, or refused, and why | `stream-decision.ts` (library) |
+| What a smaller picture is: box, bit rate, sound | `media-renditions.ts` (`@dominevo/types`) |
+| Its filter and encoder settings | `ffmpeg/rendition.ts` (`@dominevo/types`) |
 | Segment starts from the file's own tables | `keyframe-index.ts` (library) |
 | The plan goes to `mediaTranscode.start` | `stream-session.ts` (library) |
 | Slot, disk, token, lease, one end reason | `sessions.ts` (converter) |
@@ -181,7 +186,40 @@ refused` the numbers behind a refusal. The token is in no line, by a spec.
 | Refused or stopped for the cameras | `new conversions wait: detection is slower than normal` (`timesNormal`, `lost` against `normallyLost`), then `conversions may start again` |
 | Detection slow, and nothing waits | `the load of the detection cannot be read` says why there is no guard |
 | Every seek is slow | many `conversion restarted`; `conversion first segment` for the disk |
+| A reduced quality stops after half a minute | `conversion ended` with `too-slow`: `speed` is the film made per second of work; lower `maxEncodes` |
+| A reduced quality is refused with few people watching | `conversion refused` with `encoder-busy`: `used` of `limit` smaller pictures |
 | `503` on every segment | `stream not served`: the library does not answer |
+
+## A smaller picture
+
+`openStream` takes `quality`: `automatic`, `original`, `720p`, `480p`, `360p`. The three sizes are the renditions of
+`media-renditions.ts`: a box the picture is fitted in and never enlarged to (1280x720, 854x480, 640x360), 4, 2 and
+1 megabit a second for picture and sound, H.264 High in eight bits, stereo AAC. An offline copy reads the same table.
+
+- A size is offered only for a film larger than its box. Asked for another, the hub answers the film itself
+  (`original`, or the copied stream), and the answer's `quality` says what it carries. Every answer but a refusal
+  lists `qualities`: what this title can be watched as, best first, with the kilobits a second each takes.
+- HDR10 and HLG are mapped to SDR. Dolby Vision offers no smaller picture (`picture-conversion-needed`, cause
+  `dynamic-range`). A film nobody probed is refused (`not-probed`, cause `quality`): its size is not known.
+- The sound beside a smaller picture is always made again; the track and the subtitles are chosen as for the original.
+- The playlist is the one of a copied stream: the film's own keyframe times. The child puts a keyframe at each later
+  segment start and begins at the exact picture (`exactStart`), so a seek starts a child whose segments and header are
+  those of any other. Nothing but about three minutes of film is on the disk, as for a copy, counted at the
+  rendition's rate.
+- `maxEncodes` (settings, default 2, 0 for none) of the conversion slots may make a smaller picture at once. One more
+  is refused as `encoder-busy` with the numbers; a sleeping one that cannot wake says the same in `waitingFor`.
+- A hub that makes the picture slower than the film plays ends the stream as `too-slow`, once its child has worked
+  thirty seconds (`SLOW_AFTER_MS`); the time a child waits for its player is not counted.
+- The same film, made the same way, asked again by the same device is the same stream (`conversion reused` in the
+  log): same address, and what it made is still there.
+
+**Automatic** is the film itself unless the app names a line (`bandwidthKbps`) that does not carry it; the hub then
+starts with what `pickAutomaticQuality` picks from `qualities`. While it plays, the app calls the same function with
+what it measures, the quality in use and the time since the last change, and opens the stream again at the position
+when the answer differs. Down at once below 1.15 times the rate in use; up only with 1.5 times, and not within a
+minute of a change. Why not several variants in one playlist: D1347.
+
+Measured speeds and how the limits follow: D1347.
 
 ## Limits
 
@@ -200,5 +238,5 @@ at the next start.
 
 ## Not built yet
 
-Converting the picture, lower quality, picture subtitles, a delay of a stream's subtitles, TVs, files
+A picture made at the film's own size (for a player that does not decode it), hardware encoders, picture subtitles, a delay of a stream's subtitles, TVs, files
 without keyframe tables.
