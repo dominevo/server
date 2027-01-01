@@ -14,6 +14,7 @@ import { SoundRun } from './sound-run'
 import {
   FrameFixer,
   meansOf,
+  RESTART_FROM_MS,
   RestartLimit,
   SoundDelay,
   type SoundMeans,
@@ -139,7 +140,18 @@ export class SoundSink {
     const frame = this.frames.take(part, timeMs, payload)
     if (before !== undefined && frame !== null && isHoleBetween(before, frame)) this.stalls.holed()
     // Another one waits until its picture is on the screen.
-    if (frame !== null && frame.series === this.run.series) this.add(frame)
+    if (frame !== null && frame.series === this.run.series && !this.isPast(frame)) this.add(frame)
+  }
+
+  /**
+   * Live sound whose moment is over, as after a line that stood: played where the element is, it
+   * would be heard late and at once. It is left out, and the sound starts again at its picture.
+   */
+  private isPast(frame: SoundFrame): boolean {
+    const moment = this.pictureNow()
+    if (moment === null || moment.part !== frame.part || moment.isRecorded === true) return false
+    const wantedMs = moment.timeMs - this.delay.behindMs
+    return frame.timeMs + frameMsOf(frame) < wantedMs - RESTART_FROM_MS
   }
 
   /**

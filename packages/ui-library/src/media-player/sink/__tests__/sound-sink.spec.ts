@@ -440,6 +440,40 @@ describe.each<Api>(['managed', 'plain'])('a hole in the sound that comes (%s sou
   })
 })
 
+describe.each<Api>(['managed', 'plain'])('sound that arrives after a hole (%s source)', (api) => {
+  const FRAME_MS = 64
+  const LATE_FRAMES = 12
+
+  /** The line stands for three seconds while the moment goes on, then gives what was on its way. */
+  async function afterHole(lateFrames: number) {
+    const made = room({ api })
+    await made.runs(2_000)
+    const first = Math.floor(((made.picture?.timeMs ?? 0) + made.aheadMs) / FRAME_MS)
+    made.sends = false
+    await made.runs(3_000)
+    for (let index = first; index < first + lateFrames; index += 1) {
+      made.sink.frame(part, index * FRAME_MS, marked(index))
+    }
+    made.sends = true
+    const heard = new Set<number>()
+    await made.runs(3_000, () => heard.add(made.speaker.hears()?.mark ?? -1))
+    const late = Array.from({ length: LATE_FRAMES }, (_, at) => first + at)
+    return { made, lateHeard: late.filter((mark) => heard.has(mark)) }
+  }
+
+  it('is not played late: what is over at its moment is left out', async () => {
+    const { made, lateHeard } = await afterHole(LATE_FRAMES)
+    // The first of them follows what was heard before the hole, and was due there.
+    expect(lateHeard.slice(1)).toEqual([])
+    expect(Math.abs(made.offMs())).toBeLessThan(110)
+  })
+
+  it('goes on at the picture when nothing of the hole arrives at all', async () => {
+    const { made } = await afterHole(0)
+    expect(Math.abs(made.offMs())).toBeLessThan(110)
+  })
+})
+
 describe('how the sound stood', () => {
   /** A layout of channels with no silent frame here: the hole stays. */
   const unfillable: AudioConfig = { ...aac(16_000), specificConfig: Uint8Array.of(0x14, 0x00) }

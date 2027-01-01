@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The media player has a session for the sound of a camera and the talk through it without its picture, for a page beside a picture drawn elsewhere.
+- Live sound after a connection that stood still: what is too old is left out and the sound goes on from now, instead of a burst of old sound
 
 ## [0.1.152] - 2027-01-01
 
