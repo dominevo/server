@@ -3754,6 +3754,14 @@ export { DEVICE_TYPE_INFO, type DeviceTypeInfo } from './types/device-type.js'
 export * from './units/index.js'
 export { BOOT_RECOVERY_BACKOFF_MS } from './util/boot-recovery-backoff.js'
 export { bestLocationMatch, locationSimilarity } from './util/location-match.js'
+export type {
+  KeyRangeDirection,
+  KeyRangePageAsk,
+  KeyRangeWalkEnd,
+  KeyRangeWalkInput,
+  KeyRangeWalkResult,
+} from './util/key-range-walk.js'
+export { keyRangeBounds, walkKeyRange } from './util/key-range-walk.js'
 export { bareAddonId, isSameAddonId } from './utils/addon-id.js'
 export {
   defaultIntegrationName,

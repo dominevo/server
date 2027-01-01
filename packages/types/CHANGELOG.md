@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 
+### Fixed
+
+- A shared walk reads a whole ordered set from the store page by page over a key range
+
 ## [0.1.206] - 2027-01-01
 
 ### Changed

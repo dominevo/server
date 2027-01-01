@@ -43,7 +43,12 @@
  * walk — D148: never cancel from the ledger alone.
  */
 
-import type { IScopedLogger, SettingsStoreClient } from '@dominevo/types'
+import {
+  type IScopedLogger,
+  keyRangeBounds,
+  type SettingsStoreClient,
+  walkKeyRange,
+} from '@dominevo/types'
 import {
   declareDurableLegacyCollection,
   durableLegacyKind,
@@ -545,16 +550,22 @@ const CENSUS_FIELDS = [
  * The store serves a bounded number of rows per query whatever `limit` it is
  * sent, and answers a larger ask with a short array and no error. A load that
  * asked for the table in one query therefore mirrored the newest rows only and
- * took them for the archive. So the load pages, and the page is far below any
- * ceiling a store applies. It is also what one query costs the store's shared
- * thread: a page is an index range scan of this many ten-scalar rows, and the
- * thread is free again between two of them.
+ * took them for the archive. So the load pages (`walkKeyRange`), and the page
+ * is below any ceiling a store applies.
+ *
+ * What a page costs is the round trip, not the statement: a page is a range
+ * scan of the hour index that reads the rows it returns and no others
+ * (`segment-hour-load-plan-over-real-sqlite.spec.ts`), while each query is a
+ * call to another process that waits its turn on the store's shared thread,
+ * at a start behind every other reader's first questions. So the page is as
+ * large as a statement of ten-scalar rows may be on that thread, and the load
+ * is a handful of round trips instead of one per thousand rows.
  *
  * It must exceed the rows ONE hour can hold — one per (camera, profile,
  * location) — because the cursor is the hour: an hour that does not fit in a
  * page cannot be finished, and a load that met one says so and is not complete.
  */
-export const LEDGER_LOAD_PAGE = 1_000
+export const LEDGER_LOAD_PAGE = 5_000
 
 /**
  * Cap on the boot load, in rows across all its pages.
@@ -948,99 +959,67 @@ export class SegmentHourLedger implements FootageArchive {
     const startedMs = this.now()
     this.loadAttempts += 1
     this.lastLoadAttemptMs = startedMs
-    // Keys READ from the store by this load. The hour at the cursor is read
-    // twice by design, and the cap counts rows, not round trips.
-    const seen = new Set<string>()
-    let cursor: number | null = null
-    let pages = 0
     let queryMs = 0
     let skipped = 0
-    let hitRowCap = false
-    let cutHours = 0
-    let rangeIgnored = false
-    for (;;) {
-      const limit = Math.min(this.loadPage, this.rowCap - seen.size)
-      if (limit <= 0) {
-        hitRowCap = true
-        break
-      }
-      const askedMs = this.now()
-      let records: SettingsQueryRecords
-      try {
-        records = await this.store.query.query({
+    // The walk reads newest first: when the cap cuts, the hours the writers
+    // are appending to are the ones held, and which rows went missing is a
+    // stated rule rather than whatever order the store happened to use.
+    const walk = await walkKeyRange<SettingsQueryRecords[number]>({
+      direction: 'desc',
+      pageSize: this.loadPage,
+      maxRows: this.rowCap,
+      readPage: async ({ bound, limit }) => {
+        const askedMs = this.now()
+        const records = await this.store.query.query({
           collection: RECORDING_SEGMENT_HOURS_COLLECTION,
           filter: {
-            ...(cursor === null
+            ...(bound === null
               ? {}
-              : { whereBetween: { hourStartMs: [Number.MIN_SAFE_INTEGER, cursor] } }),
-            // NEWEST first, explicitly: when the cap cuts, the hours the
-            // writers are appending to are the ones held, and which rows went
-            // missing is a stated rule rather than whatever order the store
-            // happened to use.
+              : { whereBetween: { hourStartMs: keyRangeBounds('desc', bound) } }),
             orderBy: { field: 'hourStartMs', direction: 'desc' },
             limit,
           },
         })
-      } catch (err) {
-        // `loaded` is left as it was: a first load that died on any page has
-        // NOT answered, whatever its earlier pages staged.
-        this.logger.warn(
-          'recorder: segment-hour ledger load failed — keeping the hours already held',
-          {
-            meta: {
-              collection: RECORDING_SEGMENT_HOURS_COLLECTION,
-              held: this.ledger.size,
-              attempt: this.loadAttempts,
-              pagesRead: pages,
-              error: String(err),
-            },
-          },
-        )
-        return this.ledger.snapshot()
-      }
-      queryMs += this.now() - askedMs
-      pages += 1
-      if (records.length === 0) break
-
-      let newest = Number.NEGATIVE_INFINITY
-      let oldest = Number.POSITIVE_INFINITY
-      for (const record of records) {
-        const hour = hourOfRecord(record)
-        if (hour > newest) newest = hour
-        if (hour < oldest) oldest = hour
-        if (seen.has(record.id)) continue
-        seen.add(record.id)
+        queryMs += this.now() - askedMs
+        return records
+      },
+      keyOf: hourOfRecord,
+      idOf: (record) => record.id,
+      onRecord: (record) => {
         const row = recordToRow(record.id, record.data)
         if (row === null) {
           skipped += 1
-          continue
+          return
         }
-        if (forgotten.has(row.key)) continue
+        if (forgotten.has(row.key)) return
         // A row this process already holds was written by it, after (or
         // while) the store row was read: the held one is at least as fresh.
         if (!this.ledger.has(row.key)) this.ledger.stage(row)
-      }
-
-      if (cursor !== null && newest > cursor) {
-        // The store answered with hours ABOVE the range it was asked for: it
-        // does not bound by hour, so every further page would be this one
-        // again. What it served is the table only if it served less than it
-        // was asked for.
-        rangeIgnored = records.length >= limit
-        break
-      }
-      if (oldest < newest) {
-        // The page's oldest hour may end at the page's edge: read it again,
-        // whole. Everything newer than it is finished.
-        cursor = oldest
-      } else {
-        // One hour filled the page, so nothing says the page held all of it.
-        // The cursor cannot stay on it without asking the same rows for ever.
-        if (records.length >= limit) cutHours += 1
-        cursor = oldest - 1
-      }
-      await this.yieldBetween()
+      },
+      between: this.yieldBetween,
+    })
+    if (walk.end === 'failed') {
+      // `loaded` is left as it was: a first load that died on any page has
+      // NOT answered, whatever its earlier pages staged.
+      this.logger.warn(
+        'recorder: segment-hour ledger load failed — keeping the hours already held',
+        {
+          meta: {
+            collection: RECORDING_SEGMENT_HOURS_COLLECTION,
+            held: this.ledger.size,
+            attempt: this.loadAttempts,
+            pagesRead: walk.pages,
+            error: String(walk.error),
+          },
+        },
+      )
+      return this.ledger.snapshot()
     }
+    const pages = walk.pages
+    const hitRowCap = walk.end === 'row-cap'
+    const rangeIgnored = walk.end === 'range-ignored'
+    const cutHours = walk.cutKeys
+    const loadedRows = walk.rows
     // Only now: a reader between two pages saw a FRACTION of the rows (D674).
     this.loaded = true
     this.loadHitRowCap = hitRowCap
@@ -1053,13 +1032,13 @@ export class SegmentHourLedger implements FootageArchive {
     if (hitRowCap) {
       this.logger.warn(
         'recorder: segment-hour ledger load hit its row cap — hours past the cap are UNKNOWN to this process and will be walked from disk',
-        { meta: { limit: this.rowCap, loaded: seen.size } },
+        { meta: { limit: this.rowCap, loaded: loadedRows } },
       )
     }
     if (rangeIgnored) {
       this.logger.warn(
         'recorder: the store did not bound a load page by hour — the load stopped at the rows it was served, so the ledger is NOT complete',
-        { meta: { loaded: seen.size, pageRows: this.loadPage } },
+        { meta: { loaded: loadedRows, pageRows: this.loadPage } },
       )
     }
     if (cutHours > 0) {
