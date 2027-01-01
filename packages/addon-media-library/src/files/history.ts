@@ -50,8 +50,13 @@ export class FileHistory {
     if (ids.length > 0) await this.db.deleteWhere(FILE_HISTORY, { whereIn: { id: ids } })
   }
 
-  async list(limit: number, users: readonly DominevoUserRef[]): Promise<MediaFileHistory> {
+  async list(
+    limit: number,
+    users: readonly DominevoUserRef[],
+    itemId?: string,
+  ): Promise<MediaFileHistory> {
     const rows = await this.db.query(FILE_HISTORY, {
+      ...(itemId === undefined ? {} : { where: { itemId } }),
       orderBy: { field: 'at', direction: 'desc' },
       limit,
     })

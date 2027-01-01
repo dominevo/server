@@ -11,7 +11,6 @@ import {
   SelectRow,
   useConfirm,
   useKitTheme,
-  useNotice,
 } from '@dominevo/viewer-kit'
 import { MediaErrorState } from './MediaErrorState.js'
 import { MediaFilesPage } from './components/MediaFilesPage.js'
@@ -19,15 +18,14 @@ import { MediaSkeleton, skeletonKeys } from './components/MediaSkeleton.js'
 import { MediaValueRow } from './components/MediaValueRow.js'
 import {
   daysLeftText,
-  errorKey,
   readErrorKey,
   formatBytes,
   keepChoices,
-  stayedLines,
   type BinEntry,
 } from './media-files.js'
 import { SPACING, TYPOGRAPHY } from './media-tokens.js'
-import { useBinList, useEmptyBin, useRestoreEntry, useSetKeepDays } from './use-media-files.js'
+import { useEmptyBin, useRestoreEntry, useSetKeepDays } from './use-bin-actions.js'
+import { useBinList } from './use-media-files.js'
 import { useMediaLanguage } from './use-media.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -68,7 +66,6 @@ function Held({ keepDays, totalBytes, entries }: HeldProps): React.JSX.Element {
   const locale = useMediaLanguage()
   const { colors } = useKitTheme()
   const confirm = useConfirm()
-  const notify = useNotice()
   const restore = useRestoreEntry()
   const empty = useEmptyBin()
   const setKeep = useSetKeepDays()
@@ -80,32 +77,9 @@ function Held({ keepDays, totalBytes, entries }: HeldProps): React.JSX.Element {
       })),
     [keepDays, t],
   )
-  const failed = (error: unknown): void =>
-    notify({
-      title: t('media.files.error.title'),
-      message: t(errorKey(error)),
-      dismissLabel: t('media.common.ok'),
-    })
-
   const restoreOne = (entry: BinEntry): void => {
     haptics.tap()
-    restore.mutate(entry.id, {
-      onError: failed,
-      onSuccess: (done) => {
-        const lines = stayedLines(done.results, t)
-        notify({
-          title:
-            lines.length === 0
-              ? t('media.files.result.restored', { count: done.restored })
-              : t('media.files.result.restoredPartial', {
-                  count: done.restored,
-                  total: done.results.length,
-                }),
-          ...(lines.length === 0 ? {} : { message: lines.join('\n') }),
-          dismissLabel: t('media.common.ok'),
-        })
-      },
-    })
+    restore.mutate(entry.id)
   }
 
   const emptyAll = async (): Promise<void> => {
@@ -119,21 +93,7 @@ function Held({ keepDays, totalBytes, entries }: HeldProps): React.JSX.Element {
       confirmLabel: t('media.files.bin.emptyConfirm'),
       destructive: true,
     })
-    if (!ok) return
-    empty.mutate(undefined, {
-      onError: failed,
-      onSuccess: (done) =>
-        notify({
-          title: t('media.files.bin.emptied', {
-            count: done.removed,
-            size: formatBytes(done.removedBytes, locale),
-          }),
-          ...(done.failed > 0
-            ? { message: t('media.files.bin.failed', { count: done.failed }) }
-            : {}),
-          dismissLabel: t('media.common.ok'),
-        }),
-    })
+    if (ok) empty.mutate(entries)
   }
 
   const muted = { color: colors.foregroundMuted }
@@ -146,7 +106,7 @@ function Held({ keepDays, totalBytes, entries }: HeldProps): React.JSX.Element {
           value={keepDays}
           // save-discard: one value, applied when picked, as the approved drawing has it
           onChange={(days) => {
-            if (days !== keepDays) setKeep.mutate(days, { onError: failed })
+            if (days !== keepDays) setKeep.mutate(days)
           }}
           last
         />

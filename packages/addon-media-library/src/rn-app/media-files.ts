@@ -129,9 +129,39 @@ export function stayedLines(results: readonly MediaFileOutcome[], t: Translate):
   )
 }
 
+/** `S2 E1-E6`: three or more episodes in a row are said as a range. */
 export function episodeList(episodes: MediaBinPreview['refetchedEpisodes'], max = 6): string {
-  const codes = episodes.map((e) => `S${e.seasonNumber} E${e.episodeNumber}`)
+  const sorted = [...episodes].sort(
+    (a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber,
+  )
+  const runs: { readonly season: number; readonly from: number; readonly to: number }[] = []
+  for (const { seasonNumber, episodeNumber } of sorted) {
+    const last = runs.at(-1)
+    if (last !== undefined && last.season === seasonNumber && episodeNumber <= last.to + 1) {
+      runs[runs.length - 1] = { ...last, to: episodeNumber }
+    } else runs.push({ season: seasonNumber, from: episodeNumber, to: episodeNumber })
+  }
+  const codes = runs.flatMap(({ season, from, to }) => {
+    if (to - from >= 2) return [`S${season} E${from}-E${to}`]
+    const one = `S${season} E${from}`
+    return from === to ? [one] : [one, `S${season} E${to}`]
+  })
   return codes.length <= max ? codes.join(', ') : `${codes.slice(0, max).join(', ')}…`
+}
+
+/** What of a preview will move: busy files stay where they are and count for nothing. */
+export function movable(preview: MediaBinPreview): {
+  readonly count: number
+  readonly bytes: number
+} {
+  const free = preview.files.filter((file) => file.state === 'free')
+  return {
+    count: free.length,
+    bytes: free.reduce(
+      (sum, file) => file.extras.reduce((held, extra) => held + extra.bytes, sum + file.bytes),
+      0,
+    ),
+  }
 }
 
 export interface FollowView {

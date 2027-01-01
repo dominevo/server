@@ -6,7 +6,7 @@
 import React, { useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import type { MediaBinMove, MediaBinPreview } from '@dominevo/types'
+import type { MediaBinMove, MediaBinPreview, MediaTitleFile } from '@dominevo/types'
 import {
   Section,
   SheetHeader,
@@ -24,6 +24,7 @@ import {
   followView,
   formatBytes,
   lesserCopies,
+  movable,
   refusalKey,
   stayedLines,
   type EpisodeTitles,
@@ -42,6 +43,8 @@ export interface MediaBinSheetProps {
   /** `null`: every file of the title. */
   readonly fileIds: readonly string[] | null
   readonly titles: EpisodeTitles
+  /** Every file of the title: a "copy" is told apart among these, not among the chosen. */
+  readonly all: readonly MediaTitleFile[]
   readonly onClose: () => void
   /** Something moved: what was chosen is not chosen any more. */
   readonly onMoved: () => void
@@ -51,6 +54,7 @@ export function MediaBinSheet({
   itemId,
   fileIds,
   titles,
+  all,
   onClose,
   onMoved,
 }: MediaBinSheetProps): React.JSX.Element {
@@ -67,7 +71,8 @@ export function MediaBinSheet({
   const confirm = (shown: MediaBinPreview): void => {
     const stopFetching = shown.stopFetching === 'possible' && stop
     move.mutate(
-      { itemId, fileIds, stopFetching },
+      // only what was shown: a file that appeared since stays
+      { itemId, fileIds: shown.files.map((file) => file.id), stopFetching },
       {
         onSuccess: (done) => {
           if (done.moved > 0) onMoved()
@@ -86,6 +91,10 @@ export function MediaBinSheet({
     )
   }
 
+  const will = data === undefined ? null : movable(data)
+  // while the move is unanswered the sheet stays, so its result is read
+  const close = move.isPending ? (): void => undefined : onClose
+
   const heading =
     partial !== null
       ? t('media.files.result.partial', {
@@ -94,19 +103,21 @@ export function MediaBinSheet({
         })
       : data === undefined
         ? t('media.files.confirm.titleWaiting')
-        : t('media.files.confirm.title', { count: data.files.length })
+        : will?.count === 0
+          ? t('media.files.confirm.titleNone')
+          : t('media.files.confirm.title', { count: will?.count ?? 0 })
 
   return (
     <SheetModal
       visible
-      onClose={onClose}
+      onClose={close}
       testID="media-bin-sheet"
       sheetStyle={[
         styles.sheet,
         { backgroundColor: colors.backgroundElevated, paddingBottom: insets.bottom + SPACING.lg },
       ]}
     >
-      <SheetHeader title={heading} onClose={onClose} />
+      <SheetHeader title={heading} onClose={close} />
       {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
       <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
         {partial !== null ? (
@@ -123,7 +134,7 @@ export function MediaBinSheet({
             <MediaSkeleton style={styles.skeleton} />
           </View>
         ) : (
-          <Preview preview={data} titles={titles} stop={stop} onStop={setStop} />
+          <Preview preview={data} titles={titles} all={all} stop={stop} onStop={setStop} />
         )}
         {move.isError ? (
           <Text style={[styles.note, { color: colors.danger }]} testID="media-bin-failed">
@@ -142,13 +153,23 @@ export function MediaBinSheet({
               icon="trash-2"
               label={t('media.files.confirm.move')}
               tone="danger"
-              disabled={data === undefined || move.isPending}
+              disabled={
+                data === undefined ||
+                preview.isError ||
+                preview.isFetching ||
+                move.isPending ||
+                will?.count === 0
+              }
               testID="media-bin-confirm"
               onPress={() => {
                 if (data !== undefined) confirm(data)
               }}
             />
-            <MediaOutlineButton label={t('media.files.cancel')} onPress={onClose} />
+            <MediaOutlineButton
+              label={t('media.files.cancel')}
+              testID="media-bin-cancel"
+              onPress={close}
+            />
           </View>
         )}
       </ScrollView>
@@ -159,16 +180,18 @@ export function MediaBinSheet({
 interface PreviewProps {
   readonly preview: MediaBinPreview
   readonly titles: EpisodeTitles
+  readonly all: readonly MediaTitleFile[]
   readonly stop: boolean
   readonly onStop: (next: boolean) => void
 }
 
-function Preview({ preview, titles, stop, onStop }: PreviewProps): React.JSX.Element {
+function Preview({ preview, titles, all, stop, onStop }: PreviewProps): React.JSX.Element {
   const t = useMediaT()
   const locale = useMediaLanguage()
   const { colors } = useKitTheme()
   const follow = followView(preview, stop, t)
-  const copies = lesserCopies(preview.files)
+  const copies = lesserCopies(all)
+  const will = movable(preview)
   const muted = { color: colors.foregroundMuted }
   const nameOf = (file: MediaBinPreview['files'][number]): string => {
     if (file.seasonNumber === null) return fileLabel(file, titles)
@@ -201,12 +224,19 @@ function Preview({ preview, titles, stop, onStop }: PreviewProps): React.JSX.Ele
           />
         ))}
       </Section>
-      <Text style={[styles.note, muted]}>
-        {[
-          t('media.files.confirm.total', { size: formatBytes(preview.totalBytes, locale) }),
-          t('media.files.confirm.keep', { count: preview.keepDays }),
-        ].join('. ')}
-      </Text>
+      {will.count === 0 ? null : (
+        <Text style={[styles.note, muted]}>
+          {[
+            t('media.files.confirm.total', { size: formatBytes(will.bytes, locale) }),
+            t('media.files.confirm.keep', { count: preview.keepDays }),
+          ].join('. ')}
+        </Text>
+      )}
+      {will.count === 0 ? (
+        <Text testID="media-bin-none" style={[styles.note, { color: colors.warning }]}>
+          {t('media.files.confirm.none')}
+        </Text>
+      ) : null}
       {preview.sharedManager ? (
         <Text
           testID="media-bin-shared"

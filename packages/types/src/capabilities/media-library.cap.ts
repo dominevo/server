@@ -1805,9 +1805,12 @@ export const mediaLibraryCapability = {
       z.object({ keepDays: z.number().int() }),
       { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
     ),
-    /** Who moved, restored or deleted what, newest first. */
+    /** Who moved, restored or deleted what, newest first; of one title with `itemId`, before the limit. */
     listFileHistory: method(
-      z.object({ limit: z.number().int().min(1).max(100).optional() }),
+      z.object({
+        limit: z.number().int().min(1).max(100).optional(),
+        itemId: z.string().min(1).optional(),
+      }),
       MediaFileHistorySchema,
       { auth: 'admin', role: 'admin', caller: 'required' },
     ),

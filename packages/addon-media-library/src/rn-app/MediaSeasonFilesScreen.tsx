@@ -62,7 +62,7 @@ export function MediaSeasonFilesScreen({
           <MediaSkeleton key={key} testID="media-files-pending" style={PENDING} />
         ))
       ) : held === undefined ? (
-        <EmptyState icon="folder" title={t('media.files.noFiles')} />
+        <EmptyState icon="folder" title={t('media.files.noSeasonFiles')} />
       ) : (
         <Section title={`${name} · ${formatBytes(held.bytes, locale)}`}>{choice.rows}</Section>
       )}

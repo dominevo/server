@@ -323,9 +323,9 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
       return { keepDays: days }
     },
 
-    listFileHistory: async ({ limit, caller }) => {
+    listFileHistory: async ({ limit, itemId, caller }) => {
       personAdmin(caller)
-      return ctx.history.list(limit ?? DEFAULT_HISTORY, await deps.users())
+      return ctx.history.list(limit ?? DEFAULT_HISTORY, await deps.users(), itemId)
     },
   }
 

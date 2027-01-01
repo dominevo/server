@@ -136,12 +136,21 @@ export const IT_FILES: Readonly<Record<string, string>> = {
   'media.files.historyPage.restore_other': '{{count}} file ripristinati',
   'media.files.historyPage.empty_one': '{{count}} file eliminato per sempre',
   'media.files.historyPage.empty_other': '{{count}} file eliminati per sempre',
-  'media.files.historyPage.expire_one': '{{count}} file eliminato a fine giorni',
-  'media.files.historyPage.expire_other': '{{count}} file eliminati a fine giorni',
+  'media.files.historyPage.expire_one': '{{count}} file eliminato alla scadenza',
+  'media.files.historyPage.expire_other': '{{count}} file eliminati alla scadenza',
   'media.files.historyPage.today': 'Oggi',
   'media.files.historyPage.yesterday': 'Ieri',
   'media.files.historyPage.system': 'Automatico',
   'media.files.historyPage.unknownUser': 'Un utente rimosso',
   'media.files.historyPage.isEmpty': 'Su questi file non è ancora stato fatto niente',
   'media.files.historyPage.loadFailed': 'Non è stato possibile leggere la cronologia',
+  'media.files.historyPage.older':
+    'Sono mostrate le ultime {{count}} operazioni: le più vecchie non sono elencate.',
+  'media.files.noSeasonFiles': 'Nessun file per questa stagione',
+  'media.files.confirm.none': 'Nessuno di questi file può essere spostato ora.',
+  'media.files.confirm.titleNone': 'Nessun file da spostare',
+  'media.files.bin.gone_one': '{{count}} file non era più nel cestino',
+  'media.files.bin.gone_other': '{{count}} file non erano più nel cestino',
+  'media.files.bin.unanswered':
+    'Per {{count}} file il server non ha risposto: non si sa se sono stati eliminati.',
 }

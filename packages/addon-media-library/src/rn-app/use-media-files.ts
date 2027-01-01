@@ -7,21 +7,17 @@ import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useCapClient, useKitIsAdmin } from '@dominevo/viewer-kit'
 import type {
-  MediaBinEmpty,
   MediaBinList,
   MediaBinMove,
   MediaBinPreview,
-  MediaBinRestore,
   MediaFileHistory,
   MediaTitleFiles,
 } from '@dominevo/types'
 import { HAS_ADMIN_KIT } from './MediaAdminSection.js'
 import {
-  parseBinEmpty,
   parseBinList,
   parseBinMove,
   parseBinPreview,
-  parseBinRestore,
   parseFileHistory,
   parseTitleFiles,
 } from './media-files-parse.js'
@@ -79,15 +75,17 @@ export function useBinList(): UseQueryResult<MediaBinList> {
   })
 }
 
-export function useFileHistory(): UseQueryResult<MediaFileHistory> {
+export function useFileHistory(itemId: string): UseQueryResult<MediaFileHistory> {
   const client = useCapClient()
   const admin = useFilesAdmin()
   return useQuery({
-    queryKey: [...FILES_KEY, 'history'],
+    queryKey: [...FILES_KEY, 'history', itemId],
     enabled: admin,
     retry: false,
     queryFn: async () =>
-      parseFileHistory(await askLibrary(client, 'listFileHistory', { limit: HISTORY_LIMIT })),
+      parseFileHistory(
+        await askLibrary(client, 'listFileHistory', { itemId, limit: HISTORY_LIMIT }),
+      ),
   })
 }
 
@@ -95,7 +93,7 @@ export function useFileHistory(): UseQueryResult<MediaFileHistory> {
  * Everything the app holds of the library is asked again: the pages keep what they show while the
  * answers come, so nothing reloads and nobody loses their place.
  */
-function useRefresh(): () => void {
+export function useRefresh(): () => void {
   const queryClient = useQueryClient()
   return useCallback(() => {
     const again = (): void => void queryClient.invalidateQueries({ queryKey: MEDIA_KEY })
@@ -123,37 +121,6 @@ export function useBinFiles() {
         }),
       ),
     // Also after a failure: a move that was not answered may have happened.
-    onSettled: refresh,
-  })
-}
-
-export function useRestoreEntry() {
-  const client = useCapClient()
-  const refresh = useRefresh()
-  return useMutation({
-    mutationFn: async (entryId: string): Promise<MediaBinRestore> =>
-      parseBinRestore(await client.mutate(MEDIA_CAP, 'restoreBinEntry', { entryId })),
-    onSettled: refresh,
-  })
-}
-
-export function useEmptyBin() {
-  const client = useCapClient()
-  const refresh = useRefresh()
-  return useMutation({
-    mutationFn: async (): Promise<MediaBinEmpty> =>
-      parseBinEmpty(await client.mutate(MEDIA_CAP, 'emptyBin', {})),
-    onSettled: refresh,
-  })
-}
-
-export function useSetKeepDays() {
-  const client = useCapClient()
-  const refresh = useRefresh()
-  return useMutation({
-    mutationFn: async (days: number): Promise<void> => {
-      await client.mutate(MEDIA_CAP, 'setBinKeepDays', { days })
-    },
     onSettled: refresh,
   })
 }

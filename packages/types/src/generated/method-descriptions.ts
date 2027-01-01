@@ -954,7 +954,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.listCollections": "The collections the household follows, by name.",
   "mediaLibrary.listContinue": "What the caller started and did not finish, the latest first.",
   "mediaLibrary.listEpisodes": "The episodes of one season in order, each with the caller's progress.",
-  "mediaLibrary.listFileHistory": "Who moved, restored or deleted what, newest first.",
+  "mediaLibrary.listFileHistory": "Who moved, restored or deleted what, newest first; of one title with itemId, before the limit.",
   "mediaLibrary.listFollowed": "The followed series and movies, by title; a series with how many aired episodes are missing and the next air date, a movie with its home release, its day in cinemas and whether a file exists. What the person asking may not see is left out, here, in wanted, in calendar and in the two searches: hidden from them, or above their age limit in any copy the library holds. A title the library does not hold has no known age, so a person with a limit is told of it only with showUnrated. An addon's own call reads them all.",
   "mediaLibrary.listMatchCandidates": "Read-only: the titles a film or a series could be matched to, at most 20. Without term the name read from the file is searched. A search that failed is refused, never an empty list: tmdb-not-configured, tmdb-unavailable, besides the refusals of getMatch.",
   "mediaLibrary.listMovies": "Movies, sorted by title.",

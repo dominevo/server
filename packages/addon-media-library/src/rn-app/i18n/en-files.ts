@@ -138,12 +138,21 @@ export const EN_FILES: Readonly<Record<string, string>> = {
   'media.files.historyPage.restore_other': '{{count}} files restored',
   'media.files.historyPage.empty_one': '{{count}} file deleted for good',
   'media.files.historyPage.empty_other': '{{count}} files deleted for good',
-  'media.files.historyPage.expire_one': '{{count}} file deleted when its days ended',
-  'media.files.historyPage.expire_other': '{{count}} files deleted when their days ended',
+  'media.files.historyPage.expire_one': '{{count}} file deleted when its days ran out',
+  'media.files.historyPage.expire_other': '{{count}} files deleted when their days ran out',
   'media.files.historyPage.today': 'Today',
   'media.files.historyPage.yesterday': 'Yesterday',
   'media.files.historyPage.system': 'Automatic',
   'media.files.historyPage.unknownUser': 'A removed user',
   'media.files.historyPage.isEmpty': 'Nothing has been done to these files yet',
   'media.files.historyPage.loadFailed': 'Could not read the history',
+  'media.files.historyPage.older':
+    'The last {{count}} operations are shown: older ones are not listed.',
+  'media.files.noSeasonFiles': 'No files for this season',
+  'media.files.confirm.none': 'None of these files can be moved now.',
+  'media.files.confirm.titleNone': 'No files to move',
+  'media.files.bin.gone_one': '{{count}} file was no longer in the bin',
+  'media.files.bin.gone_other': '{{count}} files were no longer in the bin',
+  'media.files.bin.unanswered':
+    'The server did not answer for {{count}} files: it is not known whether they were deleted.',
 }

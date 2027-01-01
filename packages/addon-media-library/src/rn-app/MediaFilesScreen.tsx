@@ -165,8 +165,8 @@ function Loaded({ itemId, data, rows, onBinAll }: LoadedProps): React.JSX.Elemen
 function HistoryRow({ itemId }: { readonly itemId: string }): React.JSX.Element {
   const t = useMediaT()
   const nav = useMediaNav()
-  const history = useFileHistory()
-  const count = history.data?.filter((row) => row.itemId === itemId).length
+  const history = useFileHistory(itemId)
+  const count = history.data?.length
   const full = history.data?.length === HISTORY_LIMIT
   const value =
     count === undefined

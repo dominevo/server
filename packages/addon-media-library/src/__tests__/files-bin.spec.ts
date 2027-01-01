@@ -231,6 +231,32 @@ describe('the files of a title and its bin', () => {
     ])
   })
 
+  it('tells the history of one title, filtered before the limit, with the title of a deletion', async () => {
+    await binEpisodes([E1])
+    const series = await rig.item('series')
+    const movie = await rig.item('movie')
+    const files = rig.service()
+    const film = await files.provider.binFiles({
+      itemId: movie.id,
+      stopFetching: false,
+      caller: ADMIN,
+    })
+    rig.clock.offset += 1_000
+    await files.provider.emptyBin({ entryId: film.entryId ?? '', caller: ADMIN })
+
+    const ofSeries = await files.provider.listFileHistory({
+      itemId: series.id,
+      limit: 1,
+      caller: ADMIN,
+    })
+    expect(ofSeries).toMatchObject([{ operation: 'bin', itemId: series.id }])
+    const ofFilm = await files.provider.listFileHistory({ itemId: movie.id, caller: ADMIN })
+    expect(ofFilm).toMatchObject([
+      { operation: 'empty', itemId: movie.id, title: movie.title },
+      { operation: 'bin', itemId: movie.id },
+    ])
+  })
+
   it('empties one entry or all, from inside the bin only', async () => {
     await binEpisodes([E1])
     const movie = await rig.item('movie')

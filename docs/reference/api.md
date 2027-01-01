@@ -4613,7 +4613,7 @@
 | restoreBinEntry | `mediaLibrary.restoreBinEntry` | mutation | admin | `{ entryId: string }` | `MediaBinRestoreSchema` |
 | emptyBin | `mediaLibrary.emptyBin` | mutation | admin | `{ entryId?: string }` | `MediaBinEmptySchema` |
 | setBinKeepDays | `mediaLibrary.setBinKeepDays` | mutation | admin | `{ days: number }` | `{ keepDays: number }` |
-| listFileHistory | `mediaLibrary.listFileHistory` | query | admin | `{ limit?: number }` | `({ id: string; at: number; userName: string \| null; operation: "bin" \| "restore" \| "empty" \| "expire"; itemId: string \| null; title: string \| null; files: number; bytes: number })[]` |
+| listFileHistory | `mediaLibrary.listFileHistory` | query | admin | `{ limit?: number; itemId?: string }` | `({ id: string; at: number; userName: string \| null; operation: "bin" \| "restore" \| "empty" \| "expire"; itemId: string \| null; title: string \| null; files: number; bytes: number })[]` |
 | rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
 

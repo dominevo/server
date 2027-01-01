@@ -403,8 +403,21 @@ export const ToggleRow = (p: {
 export const SelectRow = (p: {
   readonly label: string
   readonly onPress?: () => void
+  readonly options?: readonly { readonly value: number; readonly label: string }[]
+  readonly onChange?: (value: number) => void
 }): ReturnType<typeof createElement> =>
-  createElement('button', { type: 'button', onClick: p.onPress }, p.label)
+  createElement(
+    'div',
+    null,
+    createElement('button', { type: 'button', onClick: p.onPress }, p.label),
+    (p.options ?? []).map((option) =>
+      createElement(
+        'button',
+        { key: option.value, type: 'button', onClick: () => p.onChange?.(option.value) },
+        option.label,
+      ),
+    ),
+  )
 
 /** The hub's verdict on the signed-in user (`auth.me`), driven by a spec through `fakeHost.isAdmin`. */
 export const useKitIsAdmin = (): boolean => fakeHost.isAdmin

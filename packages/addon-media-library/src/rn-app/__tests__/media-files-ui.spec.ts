@@ -113,6 +113,7 @@ describe('the confirmation', () => {
       itemId: 's1',
       fileIds: null,
       titles: new Map(),
+      all: [],
       onClose: () => undefined,
       onMoved: () => undefined,
     })

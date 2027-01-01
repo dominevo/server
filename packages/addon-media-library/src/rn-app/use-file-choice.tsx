@@ -104,6 +104,7 @@ export function useFileChoice({ itemId, files, titles, all }: FileChoiceInput): 
             itemId={itemId}
             fileIds={target.fileIds}
             titles={titles}
+            all={all}
             onClose={() => setTarget(null)}
             onMoved={() => setChosen(null)}
           />
