@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The change of a device's form now passes on the confirmation of its preview; a hub that asks for it refuses an older version of this addon and says to update it
+- A sensor that has not been read yet has no value instead of 0, so a restart no longer leaves a false 0 in its history.
 
 ## [0.1.7] - 2026-12-29
 
