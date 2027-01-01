@@ -15,7 +15,7 @@ import {
   type ConfigUISchemaWithValues,
   type ConfigUISchema,
   type ConfigFieldWithValue,
-  type ScopedSettingsScope,
+  type HomeSettingsScope,
   dehydrateSchema,
 } from '@dominevo/types'
 import { createCapCallExecutor } from '../headless/settings-form/execute.js'
@@ -44,7 +44,7 @@ interface AddonScopedSettingsFormTrpc {
       query: (input: {
         addonId: string
         cap: string
-        scope: ScopedSettingsScope
+        scope: HomeSettingsScope
         nodeId?: string
       }) => Promise<ConfigUISchemaWithValues | null>
     }
@@ -52,7 +52,7 @@ interface AddonScopedSettingsFormTrpc {
       mutate: (input: {
         addonId: string
         cap: string
-        scope: ScopedSettingsScope
+        scope: HomeSettingsScope
         nodeId?: string
         patch: Record<string, unknown>
       }) => Promise<unknown>
@@ -65,7 +65,7 @@ interface AddonScopedSettingsFormProps {
   readonly addonId: string
   /** The capability whose settings of `scope` this form edits. */
   readonly cap: string
-  readonly scope: ScopedSettingsScope
+  readonly scope: HomeSettingsScope
   /** The `node` scope's node; absent for `cluster` / `device`. */
   readonly nodeId?: string
   readonly title?: string

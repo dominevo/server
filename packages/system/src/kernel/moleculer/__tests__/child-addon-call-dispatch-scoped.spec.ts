@@ -40,6 +40,35 @@ describe('scoped settings over the addon-call plane', () => {
     expect(get).toHaveBeenCalledWith('node', 'c', 'n1')
   })
 
+  it('serves the person schema and refuses a value call of the person scope before the addon', async () => {
+    const update = vi.fn(async () => undefined)
+    const read = vi.fn(async () => ({ k: 1 }))
+    const get = vi.fn(async () => ({ sections: [] }))
+    const dispatch = dispatchFor({
+      updateScopedSettings: update,
+      readScopedValues: read,
+      getScopedSettings: get,
+    })
+    const args = { scope: 'person', cap: 'c' }
+    expect(
+      await dispatch({ addonId: 'a', target: 'settings', method: 'getScopedSettings', args }),
+    ).toEqual({ sections: [] })
+    expect(get).toHaveBeenCalledWith('person', 'c', undefined)
+    await expect(
+      dispatch({
+        addonId: 'a',
+        target: 'settings',
+        method: 'updateScopedSettings',
+        args: { ...args, patch: { k: 2 } },
+      }),
+    ).rejects.toThrow(/person scope holds no value in the addon/)
+    await expect(
+      dispatch({ addonId: 'a', target: 'settings', method: 'readScopedValues', args }),
+    ).rejects.toThrow(/person scope holds no value in the addon/)
+    expect(update).not.toHaveBeenCalled()
+    expect(read).not.toHaveBeenCalled()
+  })
+
   it('refuses a call without scope and cap', async () => {
     const dispatch = dispatchFor({ readScopedValues: async () => ({}) })
     await expect(

@@ -9,8 +9,9 @@
  * panels went empty after the UDS migration; that path is gone.
  */
 import { z } from 'zod'
-import { SCOPED_SETTINGS_SCOPES } from '@dominevo/types'
+import { isHomeSettingsScope, SCOPED_SETTINGS_SCOPES } from '@dominevo/types'
 import type {
+  HomeSettingsScope,
   IDominevoAddon,
   ConfigUISchema,
   ConfigUISchemaWithValues,
@@ -18,8 +19,9 @@ import type {
   ScopedSettingsScope,
 } from '@dominevo/types'
 import type { IAddonSettingsProvider } from '@dominevo/types'
-import type { AddonSettingsMethod } from '@dominevo/server/system'
+import type { AddonSettingsMethod, UserPreferencesInternal } from '@dominevo/server/system'
 import type { AddonCallGateway } from './addon-call-gateway.js'
+import { createAppSettingsDoor, type AppOwners } from './app-settings.js'
 import { buildSettingsIndex, isSettingsForm } from './settings-index.js'
 
 // ── Dependency interfaces ────────────────────────────────────────────
@@ -36,11 +38,17 @@ interface AddonIdInput {
   readonly cap?: string
 }
 
-interface ScopedGetInput {
+/** One scope of one capability, as the hub asks the addon for its form: every scope has one. */
+interface ScopedFormTarget {
   readonly addonId: string
   readonly cap: string
   readonly scope: ScopedSettingsScope
   readonly nodeId?: string
+}
+
+/** A home value call: the `person` scope is not one of them. */
+interface ScopedGetInput extends ScopedFormTarget {
+  readonly scope: HomeSettingsScope
 }
 
 interface ScopedPatchInput extends ScopedGetInput {
@@ -113,6 +121,7 @@ interface ReshapedSchema {
     columns?: 1 | 2 | 3 | 4
     tab?: string
     order?: number
+    app?: string
     fields: unknown[]
   }>
 }
@@ -131,6 +140,7 @@ function reshapeForOutput(schema: ConfigUISchema | ConfigUISchemaWithValues): Re
       columns: s.columns,
       tab: s.tab,
       order: s.order,
+      ...(s.app !== undefined ? { app: s.app } : {}),
       fields: [...s.fields],
     })),
   }
@@ -158,6 +168,10 @@ interface AddonSettingsProviderDeps {
   readonly listAddonIds: () => readonly string[]
   /** The system-config bootstrap form; throws when it cannot be read. */
   readonly readBootstrapForm: () => Promise<ConfigUISchemaWithValues>
+  /** The addons that declare an app (`app-source`), and the sources that could not say. */
+  readonly appOwners: (appId: string) => Promise<AppOwners>
+  /** The store of the people's own values (`local-auth`), or `null` while it is not registered. */
+  readonly preferences: () => UserPreferencesInternal | null
   /** Where a failed settings-index source is reported. */
   readonly logger: IScopedLogger
 }
@@ -197,7 +211,7 @@ function createAddonSettingsProvider(deps: AddonSettingsProviderDeps): IAddonSet
 
   // The hydrated schema as served, texts and keys intact (`getScopedSettings` reshapes it for
   // the wire; the settings index needs the `*Key` references too).
-  async function readScoped(input: ScopedGetInput): Promise<ConfigUISchemaWithValues | null> {
+  async function readScoped(input: ScopedFormTarget): Promise<ConfigUISchemaWithValues | null> {
     if (gateway.isInProcess(input.addonId, input.nodeId)) {
       const addon = getAddon(input.addonId)
       if (!addon || typeof addon.getScopedSettings !== 'function') return null
@@ -226,6 +240,14 @@ function createAddonSettingsProvider(deps: AddonSettingsProviderDeps): IAddonSet
 
   // ── Provider implementation ──────────────────────────────────────
 
+  const appSettings = createAppSettingsDoor({
+    appOwners: deps.appOwners,
+    listScoped: (addonId) => provider.listScopedSettings({ addonId }),
+    getScoped: (addonId, cap, scope) => readScoped({ addonId, cap, scope }),
+    preferences: deps.preferences,
+    logger,
+  })
+
   const provider: IAddonSettingsProvider = {
     async getScopedSettings(input: ScopedGetInput) {
       const raw = await readScoped(input)
@@ -237,12 +259,19 @@ function createAddonSettingsProvider(deps: AddonSettingsProviderDeps): IAddonSet
         {
           readBootstrapForm,
           listAddonIds,
-          listScoped: (addonId) => provider.listScopedSettings({ addonId }),
+          // A person's own settings are drawn in the addon's app, never on an admin page.
+          listScoped: async (addonId) =>
+            (await provider.listScopedSettings({ addonId }))?.filter((entry) =>
+              isHomeSettingsScope(entry.scope),
+            ) ?? null,
           getScoped: (addonId, cap, scope) => readScoped({ addonId, cap, scope }),
         },
         logger,
       )
     },
+
+    getAppSettings: (input) => appSettings.getAppSettings(input),
+    updatePersonSettings: (input) => appSettings.updatePersonSettings(input),
 
     async listScopedSettings(input: AddonNodeInput) {
       try {

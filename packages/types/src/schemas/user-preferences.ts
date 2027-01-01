@@ -27,6 +27,26 @@ export const PREFERENCES_MAX_NAMESPACES = 32
 /** The opaque client id a writer stamps (`updatedByDevice`). */
 export const PREFERENCES_MAX_DEVICE_ID_LENGTH = 64
 
+/**
+ * The reserved namespace family (D1350): `addon.<addonId>` holds what one person chose in the
+ * settings an addon declares for a person. The hub writes it, after checking every value against
+ * the addon's schema; `preferences.put` and `preferences.delete` refuse it, and it does not count
+ * against {@link PREFERENCES_MAX_NAMESPACES}. The owner still reads it through `get` and
+ * `changedSince`, which is how a second device learns of a save.
+ */
+export const ADDON_PREFERENCES_PREFIX = 'addon.'
+
+/** True for a namespace of the reserved `addon.` family. */
+export function isAddonPreferencesNamespace(namespace: string): boolean {
+  return namespace.startsWith(ADDON_PREFERENCES_PREFIX)
+}
+
+/** The namespace of one addon's person settings, or `null` when the addon id cannot name one. */
+export function addonPreferencesNamespace(addonId: string): string | null {
+  const namespace = `${ADDON_PREFERENCES_PREFIX}${addonId}`
+  return PREFERENCES_NAMESPACE_PATTERN.test(namespace) ? namespace : null
+}
+
 export const PreferenceNamespaceSchema = z.string().regex(PREFERENCES_NAMESPACE_PATTERN)
 export type PreferenceNamespace = z.infer<typeof PreferenceNamespaceSchema>
 

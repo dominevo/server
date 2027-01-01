@@ -53,13 +53,17 @@ export type {
 // command observation runs inside the runner closure.
 export { isCommand } from './device/cap-vocabulary/command-catalog.js'
 export {
+  HOME_SETTINGS_SCOPES,
+  isHomeSettingsScope,
   nodeIdOfScopedKey,
+  requireHomeSettingsScope,
   resolveDeviceSettings,
   resolvedValues,
   SCOPED_SETTINGS_SCOPES,
 } from './addon/scoped-settings.js'
 export type {
   DeviceSettingsLayers,
+  HomeSettingsScope,
   ResolvedSetting,
   ResolvedSettings,
   ScopedSettings,

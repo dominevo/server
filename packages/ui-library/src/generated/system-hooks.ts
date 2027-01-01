@@ -185,6 +185,12 @@ export const useAddonSettingsReadScopedValues: typeof trpc.addonSettings.readSco
 /** Generated alias around `trpc.addonSettings.listSettingsIndex.useQuery`. */
 export const useAddonSettingsListSettingsIndex: typeof trpc.addonSettings.listSettingsIndex.useQuery = /*#__PURE__*/ alias(() => trpc.addonSettings.listSettingsIndex.useQuery)
 
+/** Generated alias around `trpc.addonSettings.getAppSettings.useQuery`. */
+export const useAddonSettingsGetAppSettings: typeof trpc.addonSettings.getAppSettings.useQuery = /*#__PURE__*/ alias(() => trpc.addonSettings.getAppSettings.useQuery)
+
+/** Generated alias around `trpc.addonSettings.updatePersonSettings.useMutation`. */
+export const useAddonSettingsUpdatePersonSettings: typeof trpc.addonSettings.updatePersonSettings.useMutation = /*#__PURE__*/ alias(() => trpc.addonSettings.updatePersonSettings.useMutation)
+
 /** Generated alias around `trpc.addonSettings.getDeclaredSettingsKeys.useQuery`. */
 export const useAddonSettingsGetDeclaredSettingsKeys: typeof trpc.addonSettings.getDeclaredSettingsKeys.useQuery = /*#__PURE__*/ alias(() => trpc.addonSettings.getDeclaredSettingsKeys.useQuery)
 

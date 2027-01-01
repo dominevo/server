@@ -1,6 +1,7 @@
 import type { AddonCallInput, AddonSettingsMethod } from '../transport/child-cap-protocol.js'
 import type { CustomActionRegistry } from '../custom-action-registry.js'
 import { acceptNodeStreamDialInChild } from '../node-streams/node-stream-dial-router.js'
+import { requireHomeSettingsScope } from '@dominevo/types'
 import type { IDominevoAddon, AddonDataPlaneEndpoint, ScopedSettingsScope } from '@dominevo/types'
 
 /**
@@ -139,13 +140,19 @@ async function dispatchSettings(
           `child-addon-call: addon "${addonId}" does not implement updateScopedSettings`,
         )
       }
-      await addon.updateScopedSettings(scope, cap, args.patch ?? {}, args.nodeId)
+      await addon.updateScopedSettings(
+        requireHomeSettingsScope(scope),
+        cap,
+        args.patch ?? {},
+        args.nodeId,
+      )
       return { success: true as const }
     }
     case 'readScopedValues': {
       const { scope, cap } = requireScopedTarget(addonId, method, args)
       return typeof addon.readScopedValues === 'function'
-        ? ((await addon.readScopedValues(scope, cap, args.nodeId)) ?? null)
+        ? ((await addon.readScopedValues(requireHomeSettingsScope(scope), cap, args.nodeId)) ??
+            null)
         : null
     }
     case 'getDeviceSettings':

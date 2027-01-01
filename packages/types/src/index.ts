@@ -40,13 +40,17 @@ export {
 export type { MigrationSet } from './addon/base-addon.js'
 export { normalizeNodeId } from './addon/per-node-store.js'
 export {
+  HOME_SETTINGS_SCOPES,
+  isHomeSettingsScope,
   nodeIdOfScopedKey,
+  requireHomeSettingsScope,
   resolveDeviceSettings,
   resolvedValues,
   SCOPED_SETTINGS_SCOPES,
 } from './addon/scoped-settings.js'
 export type {
   DeviceSettingsLayers,
+  HomeSettingsScope,
   ResolvedSetting,
   ResolvedSettings,
   ScopedSettings,
@@ -796,7 +800,26 @@ export {
   PREFERENCES_MAX_NAMESPACES,
   PREFERENCES_MAX_VALUE_BYTES,
   PREFERENCES_NAMESPACE_PATTERN,
+  ADDON_PREFERENCES_PREFIX,
+  addonPreferencesNamespace,
+  isAddonPreferencesNamespace,
 } from './schemas/user-preferences.js'
+export {
+  appSectionsOf,
+  PERSON_FIELD_TYPES,
+  personFieldsOf,
+  personPatchFindings,
+  personValueRefusalOf,
+  sectionsWithPersonValues,
+  servedFormOf,
+  standingPersonValues,
+} from './addon/person-settings.js'
+export type {
+  PersonValueFinding,
+  PersonValueRefusal,
+  ServedForm,
+  ServedSection,
+} from './addon/person-settings.js'
 export {
   WIDGETS_PREFERENCE_NAMESPACE,
   WIDGET_VALUE_BATCH_MAX,

@@ -64,7 +64,9 @@ import {
   scopePatch,
 } from './per-node-store.js'
 import {
+  requireHomeSettingsScope,
   SCOPED_SETTINGS_SCOPES,
+  type HomeSettingsScope,
   type ScopedSettings,
   type ScopedSettingsDeclaration,
   type ScopedSettingsScope,
@@ -1036,6 +1038,18 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
   }
 
   /**
+   * D1350: the form shape of the settings one capability lets each PERSON choose for themselves,
+   * or `null`. SHAPE and defaults only: the values are stored with the users
+   * (`user-preferences`, `<userId>:addon.<addonId>`) and read and written by the hub for the
+   * signed-in person; this addon holds none of them. The keys are disjoint from every other
+   * scope's, and a person schema declares no `password` field (guard
+   * `check-scoped-settings-declared`).
+   */
+  protected async personSettingsSchema(_cap: string): Promise<ConfigUISchema | null> {
+    return null
+  }
+
+  /**
    * The host's read of the scoped declarations: the schema one capability declares for `scope`,
    * or `null`. The hook is protected, the host asks this method.
    */
@@ -1050,6 +1064,8 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
         return this.nodeSettingsSchema(cap)
       case 'device-defaults':
         return this.deviceDefaultsSchema(cap)
+      case 'person':
+        return this.personSettingsSchema(cap)
     }
   }
 
@@ -1158,7 +1174,7 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
   }
 
   private scopedHandle<T>(
-    scope: ScopedSettingsScope,
+    scope: HomeSettingsScope,
     cap: string,
     schema: ZodType<T>,
     nodeId?: string,
@@ -1182,11 +1198,12 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
 
   /** The one write path of the scoped API: declared keys only, then the global patch. */
   private async writeScoped(
-    scope: ScopedSettingsScope,
+    requested: ScopedSettingsScope,
     cap: string,
     patch: Record<string, unknown>,
     nodeId?: string,
   ): Promise<void> {
+    const scope = requireHomeSettingsScope(requested)
     assertDeclaredKeys(
       Object.keys(patch),
       this.scopedKeys(await this.requireScopedSchema(scope, cap)),
@@ -1201,7 +1218,7 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
    * removed by an `undefined` patch (which a secret transform would read as "keep").
    */
   private async unsetScoped(
-    scope: ScopedSettingsScope,
+    scope: HomeSettingsScope,
     cap: string,
     keys: readonly string[],
     nodeId?: string,
@@ -1242,6 +1259,8 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
   ): Promise<ConfigUISchemaWithValues | null> {
     const schema = await this.declaredScopedSchema(scope, cap)
     if (schema === null) return null
+    // A person's values are not in this addon's rows: the form carries the shape and the defaults.
+    if (scope === 'person') return hydrateSchema(schema, {})
     const stored = this.narrowToScope(await this.readRawProjectedStore(nodeId, cap), schema)
     const overlay = await this.scopedSettingsOverlay(scope, cap, nodeId)
     const values = overlay ? await this.overlayKeepingMarkers(stored, overlay) : stored
@@ -1288,7 +1307,7 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
     cap: string,
     nodeId?: string,
   ): Promise<Record<string, unknown> | null> {
-    const schema = await this.declaredScopedSchema(scope, cap)
+    const schema = await this.declaredScopedSchema(requireHomeSettingsScope(scope), cap)
     if (schema === null) return null
     const stored = this.narrowToScope(await this.readRawProjectedStore(nodeId, cap), schema)
     const form = hydrateSchema(schema, stored, { inlineSecretsAsViews: true })
@@ -1495,7 +1514,7 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
     this.emitLifecycle(EventCategory.AddonUpdated, { level: 'global' })
     this.maybeAutoRestart(
       Object.keys(barePatch),
-      this.loadedScopedSchemas().map((entry) => entry.schema),
+      this.homeScopedSchemas().map((entry) => entry.schema),
     )
     return true
   }
@@ -1537,6 +1556,14 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
   private loadedScopedSchemas(cap?: string): readonly LoadedScopedSchema[] {
     if (cap !== undefined) return this._scopedByCap.get(cap) ?? []
     return [...this._scopedByCap.values()].flat()
+  }
+
+  /**
+   * The loaded schemas whose values live in THIS addon's rows: every scope but `person`. What the
+   * stored-key audit, the secret tree and the restart check read.
+   */
+  private homeScopedSchemas(): readonly LoadedScopedSchema[] {
+    return this.loadedScopedSchemas().filter((entry) => entry.scope !== 'person')
   }
 
   /**
@@ -1832,7 +1859,7 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
 
   private declaredKeySet(): Set<string> {
     const keys = new Set<string>(Object.keys(this.defaults))
-    for (const { schema: scoped } of this.loadedScopedSchemas()) {
+    for (const { schema: scoped } of this.homeScopedSchemas()) {
       for (const section of scoped.sections) {
         for (const key of collectFieldKeys(section.fields)) keys.add(key)
       }
@@ -1945,7 +1972,7 @@ export abstract class BaseAddon<TConfig extends object = Record<string, unknown>
   private addonSecretTree(): SecretTree {
     if (this._addonSecretTree === null) {
       const tree = new Map<string, SecretNode>()
-      for (const { schema } of this.loadedScopedSchemas()) {
+      for (const { schema } of this.homeScopedSchemas()) {
         for (const [key, node] of secretTreeFromSchema(schema)) tree.set(key, node)
       }
       this._addonSecretTree = mergeSecretStatePaths(tree, this.secretStatePaths)

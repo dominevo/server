@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { SCOPED_SETTINGS_SCOPES } from '../addon/scoped-settings.js'
+import { HOME_SETTINGS_SCOPES, SCOPED_SETTINGS_SCOPES } from '../addon/scoped-settings.js'
+import { PreferenceDeviceIdSchema } from '../schemas/user-preferences.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
@@ -32,6 +33,8 @@ const ConfigSectionWithValuesSchema = z.object({
   // `tab` id; the default `'settings'` keeps the section under Config.
   location: z.enum(['settings', 'top-tab', 'hero']).optional(),
   order: z.number().optional(),
+  /** The app of the same addon whose settings also draw the section (D1350). */
+  app: z.string().optional(),
   fields: z.array(z.any()),
 })
 
@@ -43,8 +46,14 @@ const SettingsSchemaWithValuesSchema = z.object({
 /** Patch object — keys are field names, values are the new field values. */
 const SettingsPatchSchema = z.record(z.string(), z.unknown())
 
-/** The scope of a scoped-settings call (D986): where the capability declared the values. */
+/** Every scope a capability declares a schema for (D986, D1350). */
 const ScopedSettingsScopeSchema = z.enum(SCOPED_SETTINGS_SCOPES)
+
+/**
+ * The scope of a home value call: where the capability declared the values. `person` is not one
+ * of them and is refused by name: a person's values have their own two methods.
+ */
+const HomeSettingsScopeSchema = z.enum(HOME_SETTINGS_SCOPES)
 
 /** One scoped schema an addon serves: its capability, scope and section ids. */
 const ScopedSettingsDeclarationSchema = z.object({
@@ -85,6 +94,104 @@ const SettingsIndexSchema = z.object({
   entries: z.array(SettingsIndexEntrySchema),
   errors: z.array(SettingsIndexErrorSchema),
 })
+
+// ── App settings (D1350) ─────────────────────────────────────────────
+
+/** Why a part of an app's settings is not served; the stored values are untouched. */
+const AppSettingsUnavailableReasonSchema = z.enum([
+  /** The addon did not answer for its schema. */
+  'addon-not-answering',
+  /** The store of the people's own values is not there. */
+  'preferences-unavailable',
+  /** The credential is not a person who signed in: it has no settings of its own. */
+  'not-a-person',
+])
+
+/** The caller's own values of one capability, over the schema defaults. */
+const AppSettingsPersonPartSchema = z.object({
+  addonId: z.string(),
+  cap: z.string(),
+  scope: z.literal('person'),
+  state: z.literal('ready'),
+  /** The revision of the caller's row for this addon; `0` while they chose nothing. */
+  revision: z.number().int().nonnegative(),
+  /** The keys the caller chose a value for; every other field shows its default. */
+  chosen: z.array(z.string()),
+  form: SettingsSchemaWithValuesSchema,
+})
+
+/** The home's values of one capability. Served to an administrator only. */
+const AppSettingsHomePartSchema = z.object({
+  addonId: z.string(),
+  cap: z.string(),
+  scope: z.literal('cluster'),
+  state: z.literal('ready'),
+  form: SettingsSchemaWithValuesSchema,
+})
+
+/** A part that exists and could not be read. Never an empty form (D315, D393). */
+const AppSettingsUnavailablePartSchema = z.object({
+  addonId: z.string(),
+  cap: z.string(),
+  scope: z.enum(['person', 'cluster']),
+  state: z.literal('unavailable'),
+  reason: AppSettingsUnavailableReasonSchema,
+})
+
+const AppSettingsPartSchema = z.union([
+  AppSettingsPersonPartSchema,
+  AppSettingsHomePartSchema,
+  AppSettingsUnavailablePartSchema,
+])
+
+/**
+ * Everything the caller may see of one app's settings. `parts`: the person parts first, then the
+ * home ones; inside each, addons, capabilities and sections in the order they are declared.
+ * `unanswered`: an addon that declares the app and did not say what it serves.
+ */
+const AppSettingsSchema = z.object({
+  parts: z.array(AppSettingsPartSchema),
+  unanswered: z.array(
+    z.object({ addonId: z.string(), reason: AppSettingsUnavailableReasonSchema }),
+  ),
+})
+
+/** Why one key of a person's write is refused. */
+const PersonValueFindingSchema = z.object({
+  key: z.string(),
+  reason: z.enum(['unknown-key', 'unsupported-field', 'invalid-value']),
+})
+
+/**
+ * The answer to a person's write. `saved` and `conflict` carry the whole person form of the
+ * capability as the hub holds it NOW, every key with its current value. `refused`: nothing was
+ * stored; `findings` names the keys when the schema refused them.
+ */
+const PersonSettingsWriteSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('saved'),
+    revision: z.number().int().nonnegative(),
+    chosen: z.array(z.string()),
+    form: SettingsSchemaWithValuesSchema,
+  }),
+  z.object({
+    status: z.literal('conflict'),
+    revision: z.number().int().nonnegative(),
+    chosen: z.array(z.string()),
+    form: SettingsSchemaWithValuesSchema,
+  }),
+  z.object({
+    status: z.literal('refused'),
+    reason: z.enum([
+      'not-a-person',
+      'not-declared',
+      'invalid',
+      'addon-not-answering',
+      'preferences-unavailable',
+    ]),
+    findings: z.array(PersonValueFindingSchema),
+  }),
+])
 
 /** Standard success response for update operations. */
 const SettingsUpdateResultSchema = z.object({
@@ -131,16 +238,18 @@ export const addonSettingsCapability = {
     //
     // `getScopedSettings` — the hydrated form, the addon's overlay applied; `null` when the
     // capability declares nothing for the scope. `readScopedValues` — the effective values for
-    // another addon or tool, a secret as its `set` view, never its value.
+    // another addon or tool, a secret as its `set` view, never its value. The scope is a HOME
+    // scope, and a session reads one as an administrator only.
     /** The settings form, with current values, of one capability scope of an addon. */
     getScopedSettings: method(
       z.object({
         addonId: z.string(),
         cap: z.string(),
-        scope: ScopedSettingsScopeSchema,
+        scope: HomeSettingsScopeSchema,
         nodeId: z.string().optional(),
       }),
       SettingsSchemaWithValuesSchema.nullable(),
+      { auth: 'admin' },
     ),
     // `listScopedSettings` — what the addon actually serves, one entry per loaded (cap, scope)
     // with that schema's section ids. `[]`: it declares nothing. `null`: the addon is not found
@@ -149,13 +258,14 @@ export const addonSettingsCapability = {
     listScopedSettings: method(
       z.object({ addonId: z.string(), nodeId: z.string().optional() }),
       z.array(ScopedSettingsDeclarationSchema).nullable(),
+      { auth: 'admin' },
     ),
     /** Apply a settings patch to one capability scope of an addon. */
     updateScopedSettings: method(
       z.object({
         addonId: z.string(),
         cap: z.string(),
-        scope: ScopedSettingsScopeSchema,
+        scope: HomeSettingsScopeSchema,
         nodeId: z.string().optional(),
         patch: SettingsPatchSchema,
       }),
@@ -167,17 +277,48 @@ export const addonSettingsCapability = {
       z.object({
         addonId: z.string(),
         cap: z.string(),
-        scope: ScopedSettingsScopeSchema,
+        scope: HomeSettingsScopeSchema,
         nodeId: z.string().optional(),
       }),
       z.record(z.string(), z.unknown()).nullable(),
+      { auth: 'admin' },
     ),
 
     // `listSettingsIndex` — every section and field of the system-config form and of every
     // loaded (addon, cap, scope) schema, flat, for the admin search. What answered is returned
     // with a per-source error list for what did not. Device settings are not in it.
     /** The searchable index of system and addon settings. */
-    listSettingsIndex: method(z.object({}), SettingsIndexSchema),
+    listSettingsIndex: method(z.object({}), SettingsIndexSchema, { auth: 'admin' }),
+
+    // ── App settings (D1350) ──────────────────────────────────────────
+    //
+    // The settings an addon's own app draws: the sections that name the app in `app`. The person
+    // is the signed-in caller, stated by the hub; no input names one, and nothing here serves
+    // another person's values. A home part is in the answer of an administrator only, and is
+    // saved with `updateScopedSettings`.
+    /** The settings of one app the caller may see: their own, and the home's for an administrator. */
+    getAppSettings: method(z.object({ appId: z.string().min(1) }), AppSettingsSchema, {
+      caller: 'required',
+      role: 'baseline',
+    }),
+    // `patch`: keys of the capability's person schema, each checked against its field. `reset`:
+    // keys that go back to the default, or `'all'`. `baseRevision`: the revision the edit was
+    // based on; another one answers `conflict` and stores nothing. Absent: last write wins.
+    // `onlyUnset`: a key the caller already chose is kept.
+    /** Save the caller's own values of one capability of an addon. */
+    updatePersonSettings: method(
+      z.object({
+        addonId: z.string(),
+        cap: z.string(),
+        patch: SettingsPatchSchema,
+        reset: z.union([z.literal('all'), z.array(z.string())]).optional(),
+        baseRevision: z.number().int().nonnegative().optional(),
+        onlyUnset: z.boolean().optional(),
+        deviceId: PreferenceDeviceIdSchema.optional(),
+      }),
+      PersonSettingsWriteSchema,
+      { kind: 'mutation', caller: 'required', role: 'baseline' },
+    ),
 
     // ── Stale-data audit ──────────────────────────────────────────────
     // The addon answers in ITS OWN process which stored global-settings keys it
@@ -239,8 +380,15 @@ export type IAddonSettingsProvider = InferProvider<typeof addonSettingsCapabilit
 export type SettingsIndexEntry = z.infer<typeof SettingsIndexEntrySchema>
 export type SettingsIndexError = z.infer<typeof SettingsIndexErrorSchema>
 export type SettingsIndex = z.infer<typeof SettingsIndexSchema>
+export type AppSettings = z.infer<typeof AppSettingsSchema>
+export type AppSettingsPart = z.infer<typeof AppSettingsPartSchema>
+export type AppSettingsUnavailableReason = z.infer<typeof AppSettingsUnavailableReasonSchema>
+export type PersonSettingsWrite = z.infer<typeof PersonSettingsWriteSchema>
 
 export {
+  AppSettingsSchema,
+  AppSettingsPartSchema,
+  PersonSettingsWriteSchema,
   SettingsIndexEntrySchema,
   SettingsIndexErrorSchema,
   SettingsIndexSchema,

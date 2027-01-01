@@ -12,10 +12,13 @@
  * Writes of one user are serialized, so a read-modify-write never interleaves.
  */
 import {
+  addonPreferencesNamespace,
+  isAddonPreferencesNamespace,
   jsonOverBytes,
   PREFERENCES_MAX_NAMESPACES,
   PREFERENCES_MAX_VALUE_BYTES,
   type PreferenceRow,
+  type PreferenceValue,
   type PreferencesChangedSinceOutput,
   type PreferencesPutInput,
   type PreferencesPutOutput,
@@ -28,6 +31,7 @@ import { type UserPreferenceBody, userPreferenceRecordId } from './preferences-r
 export type PreferencesLimitReason =
   | 'value-too-large'
   | 'too-many-namespaces'
+  | 'reserved-namespace'
   | PreferenceViolationReason
 
 /** A write the limits refuse; nothing was stored. */
@@ -51,10 +55,50 @@ export function preferencesLimitReasonOf(error: unknown): PreferencesLimitReason
   const reason: unknown = Reflect.get(error, 'reason')
   return reason === 'value-too-large' ||
     reason === 'too-many-namespaces' ||
+    reason === 'reserved-namespace' ||
     reason === 'invalid-widget-design' ||
     reason === 'widget-design-bounds'
     ? reason
     : null
+}
+
+/** What one person holds for one addon (D1350). `revision` is `0` while there is no row. */
+export interface AddonPreferenceValues {
+  readonly revision: number
+  readonly values: PreferenceValue
+}
+
+/** One write of a person's values for an addon. */
+export interface AddonPreferenceWrite {
+  /** The revision the edit was based on; another one answers `conflict`. Absent: last write wins. */
+  readonly baseRevision?: number
+  readonly deviceId?: string
+  /** The next values from the stored ones. Pure: it runs inside the person's write queue. */
+  readonly apply: (current: PreferenceValue) => PreferenceValue
+}
+
+/** `conflict`: nothing was written, and the values are the ones held now. */
+export interface AddonPreferenceWriteResult extends AddonPreferenceValues {
+  readonly status: 'saved' | 'conflict'
+}
+
+function reservedRefusal(namespace: string): PreferencesLimitError {
+  return new PreferencesLimitError(
+    'reserved-namespace',
+    `preferences: ${namespace} is written by the hub from an addon's settings schema, not by a client`,
+  )
+}
+
+function addonNamespaceOf(addonId: string): string {
+  const namespace = addonPreferencesNamespace(addonId)
+  if (namespace === null) {
+    throw new Error(`preferences: addon id "${addonId}" cannot name a preferences namespace`)
+  }
+  return namespace
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 export interface UserPreferencesStoreOptions {
@@ -110,6 +154,7 @@ export class UserPreferencesStore {
   }
 
   async put(userId: string, input: PreferencesPutInput): Promise<PreferencesPutOutput> {
+    if (isAddonPreferencesNamespace(input.namespace)) throw reservedRefusal(input.namespace)
     // Weighed before it is written.
     if (jsonOverBytes(input.value, PREFERENCES_MAX_VALUE_BYTES)) {
       throw new PreferencesLimitError(
@@ -134,7 +179,7 @@ export class UserPreferencesStore {
       if (input.baseRevision !== undefined && input.baseRevision !== currentRevision) {
         return { status: 'conflict', current: existing === null ? null : toRow(existing.data) }
       }
-      if (existing === null && mirror.size >= PREFERENCES_MAX_NAMESPACES) {
+      if (existing === null && this.clientNamespaces(mirror) >= PREFERENCES_MAX_NAMESPACES) {
         throw new PreferencesLimitError(
           'too-many-namespaces',
           `preferences: a user holds at most ${PREFERENCES_MAX_NAMESPACES} namespaces`,
@@ -157,11 +202,61 @@ export class UserPreferencesStore {
 
   /** `false` when the namespace did not exist. */
   async delete(userId: string, namespace: string): Promise<boolean> {
+    if (isAddonPreferencesNamespace(namespace)) throw reservedRefusal(namespace)
     return this.serialized(userId, async () => {
       const mirror = await this.mirrorOf(userId)
       const deleted = await this.kind.delete(userPreferenceRecordId(userId, namespace))
       mirror.delete(namespace)
       return deleted
+    })
+  }
+
+  /** What `userId` holds for `addonId` (D1350): only what they chose. */
+  async readAddonValues(userId: string, addonId: string): Promise<AddonPreferenceValues> {
+    const row = await this.kind.get(userPreferenceRecordId(userId, addonNamespaceOf(addonId)))
+    if (row === null || row.data.userId !== userId) return { revision: 0, values: {} }
+    return { revision: row.data.revision, values: row.data.value }
+  }
+
+  /**
+   * The hub's write of a person's values for an addon, the only writer of the reserved family.
+   * The row is kept when the values become empty, so its revision never starts again under a
+   * device that still holds an older one. A write that changes nothing stores nothing.
+   */
+  async writeAddonValues(
+    userId: string,
+    addonId: string,
+    write: AddonPreferenceWrite,
+  ): Promise<AddonPreferenceWriteResult> {
+    const namespace = addonNamespaceOf(addonId)
+    return this.serialized(userId, async () => {
+      const mirror = await this.mirrorOf(userId)
+      const id = userPreferenceRecordId(userId, namespace)
+      const existing = await this.kind.get(id)
+      const revision = existing?.data.revision ?? 0
+      const current = existing?.data.value ?? {}
+      if (write.baseRevision !== undefined && write.baseRevision !== revision) {
+        return { status: 'conflict', revision, values: current }
+      }
+      const next = write.apply(current)
+      if (sameJson(next, current)) return { status: 'saved', revision, values: current }
+      if (jsonOverBytes(next, PREFERENCES_MAX_VALUE_BYTES)) {
+        throw new PreferencesLimitError(
+          'value-too-large',
+          `preferences: ${namespace} is over the limit of ${PREFERENCES_MAX_VALUE_BYTES} bytes`,
+        )
+      }
+      const body: UserPreferenceBody = {
+        userId,
+        namespace,
+        value: next,
+        revision: revision + 1,
+        updatedAt: this.now(),
+        updatedByDevice: write.deviceId ?? null,
+      }
+      await this.kind.put({ id, data: body }, { ifRev: existing?.rev ?? 0 })
+      mirror.set(namespace, body.revision)
+      return { status: 'saved', revision: body.revision, values: next }
     })
   }
 
@@ -213,6 +308,15 @@ export class UserPreferencesStore {
     let removed = 0
     for (const userId of orphans) removed += await this.wipeUser(userId)
     return removed
+  }
+
+  /** The namespaces a client wrote: the reserved family is bounded by the installed addons, not by the limit. */
+  private clientNamespaces(mirror: ReadonlyMap<string, number>): number {
+    let count = 0
+    for (const namespace of mirror.keys()) {
+      if (!isAddonPreferencesNamespace(namespace)) count += 1
+    }
+    return count
   }
 
   private async mirrorOf(userId: string): Promise<Map<string, number>> {

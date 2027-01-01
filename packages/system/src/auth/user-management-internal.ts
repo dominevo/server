@@ -118,7 +118,7 @@ export interface UserManagementInternal {
 /** The account-preferences store, as the hub router uses it. */
 export type UserPreferencesInternal = Pick<
   UserPreferencesStore,
-  'get' | 'put' | 'delete' | 'changedSince'
+  'get' | 'put' | 'delete' | 'changedSince' | 'readAddonValues' | 'writeAddonValues'
 >
 
 export interface OauthSessionsInternal {

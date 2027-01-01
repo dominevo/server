@@ -10,15 +10,15 @@ import {
   collectHydratedFieldEntries,
   type ConfigTabDeclaration,
   type ConfigUISchemaWithValues,
+  type HomeSettingsScope,
   type ScopedSettingsDeclaration,
-  type ScopedSettingsScope,
 } from '@dominevo/types'
 import type { SettingsFieldScope } from './settings-field-scope'
 
-/** The (capability, scope) that stores a field. */
+/** The (capability, scope) that stores a field: a home scope, the only kind an admin page draws. */
 export interface ScopedTarget {
   readonly cap: string
-  readonly scope: ScopedSettingsScope
+  readonly scope: HomeSettingsScope
 }
 
 /** A declaration with only the sections this surface shows (each section id at most once). */
@@ -36,7 +36,7 @@ export interface SelectDeclarationsInput {
   readonly omitSectionIds?: readonly string[]
 }
 
-function scopeMatches(scope: ScopedSettingsScope, fieldScope: SettingsFieldScope | undefined) {
+function scopeMatches(scope: HomeSettingsScope, fieldScope: SettingsFieldScope | undefined) {
   if (fieldScope === undefined) return true
   // `cluster` is every scope the node page does not own: the device-defaults forms are edited
   // nowhere else, so they stay reachable from the cluster surfaces.
@@ -54,7 +54,10 @@ export function selectDeclarations(input: SelectDeclarationsInput): readonly Sel
   const seen = new Set<string>()
   const out: SelectedDeclaration[] = []
   for (const decl of input.declarations) {
-    if (!scopeMatches(decl.scope, input.fieldScope)) continue
+    // A person's own settings are drawn in the addon's app, for that person, never here (D1350).
+    const scope = decl.scope
+    if (scope === 'person') continue
+    if (!scopeMatches(scope, input.fieldScope)) continue
     if (input.capability !== undefined && decl.cap !== input.capability) continue
     const owned = decl.sectionIds.filter((id) => {
       if (seen.has(id)) return false
@@ -62,7 +65,7 @@ export function selectDeclarations(input: SelectDeclarationsInput): readonly Sel
       if (allow !== null && !allow.has(id)) return false
       return omit === null || !omit.has(id)
     })
-    if (owned.length > 0) out.push({ cap: decl.cap, scope: decl.scope, sectionIds: owned })
+    if (owned.length > 0) out.push({ cap: decl.cap, scope, sectionIds: owned })
   }
   return out
 }

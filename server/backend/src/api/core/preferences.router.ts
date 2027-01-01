@@ -14,6 +14,11 @@
  * minted with it), so a share link, a legacy token, an account link and the
  * hub's own mesh principal are refused.
  *
+ * The `addon.` namespace family is reserved (D1350): the hub writes it from an
+ * addon's person settings, each value checked against the schema, so `put` and
+ * `delete` refuse it; `get` and `changedSince` serve it to its owner like any
+ * other row.
+ *
  * Sync is by polling `changedSince`: there is no per-user push channel to a
  * user's sessions, and the event bus is fleet-wide telemetry (D8).
  *
@@ -107,6 +112,14 @@ function limitRefusal(error: unknown): never {
       'Too many preference namespaces for this account',
     )
   }
+  if (reason === 'reserved-namespace') {
+    throw trpcUserError(
+      'FORBIDDEN',
+      'preferences.reserved-namespace',
+      undefined,
+      'This namespace is written from the settings of an addon',
+    )
+  }
   if (reason === 'widget-design-bounds') {
     throw trpcUserError(
       'BAD_REQUEST',
@@ -151,7 +164,11 @@ export function createPreferencesRouter(deps: PreferencesRouterDeps) {
       .output(PreferencesDeleteOutputSchema)
       .mutation(async ({ ctx, input }) => {
         const owner = preferencesOwnerOf(ctx.user)
-        return { deleted: await storeOf(deps).delete(owner, input.namespace) }
+        try {
+          return { deleted: await storeOf(deps).delete(owner, input.namespace) }
+        } catch (error: unknown) {
+          return limitRefusal(error)
+        }
       }),
     changedSince: protectedProcedure
       .input(PreferencesChangedSinceInputSchema)

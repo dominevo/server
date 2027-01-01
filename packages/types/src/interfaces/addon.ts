@@ -1,6 +1,10 @@
 import type { z } from 'zod'
 import type { PackageRequires } from '../addon/package-requires.js'
-import type { ScopedSettingsDeclaration, ScopedSettingsScope } from '../addon/scoped-settings.js'
+import type {
+  HomeSettingsScope,
+  ScopedSettingsDeclaration,
+  ScopedSettingsScope,
+} from '../addon/scoped-settings.js'
 import type { AppAssetDigest } from '../capabilities/apps.cap.js'
 import type { CapabilityDefinition, InferProvider } from '../capabilities/capability-definition.js'
 import type { CustomActionCaller, CustomActionsSpec } from '../capabilities/custom-actions.js'
@@ -1185,14 +1189,15 @@ export interface IDominevoAddon {
 
   /**
    * D986: the schema one capability this addon provides declares for a settings scope
-   * (`cluster`, `node`, `device-defaults`), or `null`. See `BaseAddon.getScopedSettingsSchema`.
+   * (`cluster`, `node`, `device-defaults`, `person`), or `null`. See `BaseAddon.getScopedSettingsSchema`.
    */
   getScopedSettingsSchema?(scope: ScopedSettingsScope, cap: string): Promise<ConfigUISchema | null>
 
   /**
    * D986 scoped value API: the hydrated form of ONE scope of one capability's settings, any
    * `scopedSettingsOverlay` applied; `null` when the capability declares nothing for the scope.
-   * `nodeId` matters for the `node` scope only (absent: the local node).
+   * `nodeId` matters for the `node` scope only (absent: the local node). The `person` scope
+   * answers the shape with its defaults: a person's values are the hub's to add (D1350).
    */
   getScopedSettings?(
     scope: ScopedSettingsScope,
@@ -1203,14 +1208,14 @@ export interface IDominevoAddon {
   listScopedSettings?(): Promise<readonly ScopedSettingsDeclaration[]>
   /** The OPERATOR's write of declared keys of one scope (D787 secret semantics). */
   updateScopedSettings?(
-    scope: ScopedSettingsScope,
+    scope: HomeSettingsScope,
     cap: string,
     patch: Record<string, unknown>,
     nodeId?: string,
   ): Promise<void>
   /** The effective values of one scope, secrets redacted to their `set` view; `null` when undeclared. */
   readScopedValues?(
-    scope: ScopedSettingsScope,
+    scope: HomeSettingsScope,
     cap: string,
     nodeId?: string,
   ): Promise<Record<string, unknown> | null>

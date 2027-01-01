@@ -9,13 +9,21 @@
  * | `device-defaults`| `deviceDefaultsSchema(cap)`      | `<addonId>.<field>` (the fleet default)  |
  * | `node`           | `nodeSettingsSchema(cap)`        | `<addonId>.<field>@<nodeId>` + `nodeId`  |
  * | device override  | the cap's device form (D14)      | `addon-device-settings`                  |
+ * | `person`         | `personSettingsSchema(cap)`      | `user-preferences`, `<userId>:addon.<addonId>` (D1350) |
+ *
+ * The first three are the HOME scopes: one value for the home, written by an administrator. A
+ * `person` value belongs to one signed-in person and is stored with the users, never in the
+ * addon's own rows; the addon declares its shape and the hub alone reads and writes it.
  *
  * Pure functions, no I/O, no imports: a LEAF module, reachable from the light
  * `@dominevo/types/addon` entry so a forked runner pulls no schema graph for it.
  */
 
 /** The scopes a capability provider declares a schema for. */
-export type ScopedSettingsScope = 'cluster' | 'device-defaults' | 'node'
+export type ScopedSettingsScope = 'cluster' | 'device-defaults' | 'node' | 'person'
+
+/** The scopes whose values are the home's: stored in the addon's own rows. */
+export type HomeSettingsScope = Exclude<ScopedSettingsScope, 'person'>
 
 /**
  * One scoped schema an addon actually serves: the capability that declares it, the scope, and the
@@ -27,12 +35,31 @@ export interface ScopedSettingsDeclaration {
   readonly sectionIds: readonly string[]
 }
 
-/** Every scope, in the order the guard and the docs list them. */
-export const SCOPED_SETTINGS_SCOPES: readonly ScopedSettingsScope[] = [
+/** The home scopes, in the order the guard and the docs list them. */
+export const HOME_SETTINGS_SCOPES: readonly HomeSettingsScope[] = [
   'cluster',
   'device-defaults',
   'node',
 ]
+
+/** Every scope, in the order the guard and the docs list them. */
+export const SCOPED_SETTINGS_SCOPES: readonly ScopedSettingsScope[] = [
+  ...HOME_SETTINGS_SCOPES,
+  'person',
+]
+
+/** True for a scope whose values live in the addon's own rows. */
+export function isHomeSettingsScope(scope: ScopedSettingsScope): scope is HomeSettingsScope {
+  return scope !== 'person'
+}
+
+/** The one refusal of a value call on the `person` scope: its values are not the addon's to hold. */
+export function requireHomeSettingsScope(scope: ScopedSettingsScope): HomeSettingsScope {
+  if (isHomeSettingsScope(scope)) return scope
+  throw new Error(
+    'scoped settings: the person scope holds no value in the addon; it is read and written through the hub',
+  )
+}
 
 /**
  * The node id a node-scoped KEY carries: the part after the `@`. `null` for a key with no `@`

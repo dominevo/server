@@ -47,6 +47,13 @@ export { addonRoutesCapability } from './addon-routes.cap.js'
 // ── Addon Settings ──────────────────────────────────────────────────
 export {
   addonSettingsCapability,
+  type AppSettings,
+  type AppSettingsPart,
+  AppSettingsPartSchema,
+  AppSettingsSchema,
+  type AppSettingsUnavailableReason,
+  type PersonSettingsWrite,
+  PersonSettingsWriteSchema,
   ConfigSectionWithValuesSchema,
   ConfigTabDeclarationSchema,
   type IAddonSettingsProvider,

@@ -33,6 +33,8 @@ function build(addon: Partial<IDominevoAddon>, forked = vi.fn()) {
     gateway,
     listAddonIds: () => [],
     readBootstrapForm: async () => ({ sections: [] }),
+    appOwners: async () => ({ owners: [], failed: [] }),
+    preferences: () => null,
     logger: silentLogger,
   })
 }

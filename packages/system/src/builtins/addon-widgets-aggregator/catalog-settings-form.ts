@@ -131,6 +131,7 @@ const SECTION_KEYS = {
   location: true,
   order: true,
   immediate: true,
+  app: true,
   fields: true,
 } as const satisfies Record<keyof ConfigSection, true>
 const OPTION_KEYS = { value: true, label: true, labelKey: true, description: true } as const

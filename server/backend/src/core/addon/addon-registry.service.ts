@@ -53,8 +53,10 @@ import {
   scopeKey,
   validateProviderRegistrations,
   waitUntilReady,
+  appSourcesOf,
   asBrokerLike,
   createMigrationApiOverContext,
+  getUserManagementInternal,
   noteNodeStreamDelivered,
   restoreFromPersistedRows,
 } from '@dominevo/server/system'
@@ -121,6 +123,7 @@ import { AddonCallGateway } from './addon-call-gateway.js'
 import { loadPackageCatalogs } from './addon-catalog-load.js'
 import { manifestTextKeys, overlayDeclaration } from './addon-row-manifest'
 import { createAddonSettingsProvider } from './addon-settings-provider.js'
+import { appOwnersAmong } from './app-settings.js'
 import { isSettingsForm } from './settings-index.js'
 import { DeviceMetaMirror } from './device-meta-mirror.js'
 import {
@@ -937,6 +940,10 @@ export class AddonRegistryService {
       },
       gateway: this.addonCallGateway,
       listAddonIds: () => [...this.addonEntries.keys()],
+      appOwners: (appId) => appOwnersAmong(appSourcesOf(this.capabilityRegistry), appId),
+      preferences: () =>
+        getUserManagementInternal(this.capabilityRegistry.getSingleton('user-management'))
+          ?.preferences ?? null,
       logger: this.logger,
       readBootstrapForm: async () => {
         const entry = this.customActionRegistry.resolve('system-config', 'getBootstrapForm')

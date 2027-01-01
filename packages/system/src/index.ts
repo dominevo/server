@@ -155,7 +155,12 @@ export type {
 } from './auth/user-management-internal.js'
 export type { UserLanguageAccess } from './auth/user-language-access.js'
 export { createUserLanguageAccess } from './auth/user-language-access.js'
+export { notAPerson, type NotAPerson } from './builtins/shared/signed-in-person.js'
+export { appSourcesOf, type AppSourceEntry } from './builtins/apps-aggregator/aggregate-apps.js'
 export {
+  type AddonPreferenceValues,
+  type AddonPreferenceWrite,
+  type AddonPreferenceWriteResult,
   type PreferencesLimitReason,
   preferencesLimitReasonOf,
 } from './builtins/local-auth/user-preferences-store.js'

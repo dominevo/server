@@ -647,7 +647,7 @@ export function createCapRouter_addonSettings(
   _createRemoteProxy?: (capName: string, nodeId: string) => AddonSettingsProvider | null,
 ) {
   return trpcRouter({
-    getScopedSettings: protectedProcedure
+    getScopedSettings: adminProcedure
       .input(addonSettingsCapability.methods.getScopedSettings.input.loose())
       .output(addonSettingsCapability.methods.getScopedSettings.output)
       .query(async ({ input, ctx }) => {
@@ -655,7 +655,7 @@ export function createCapRouter_addonSettings(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getScopedSettings(input as any)
       }),
-    listScopedSettings: protectedProcedure
+    listScopedSettings: adminProcedure
       .input(addonSettingsCapability.methods.listScopedSettings.input.loose())
       .output(addonSettingsCapability.methods.listScopedSettings.output)
       .query(async ({ input, ctx }) => {
@@ -671,7 +671,7 @@ export function createCapRouter_addonSettings(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.updateScopedSettings(input as any)
       }),
-    readScopedValues: protectedProcedure
+    readScopedValues: adminProcedure
       .input(addonSettingsCapability.methods.readScopedValues.input.loose())
       .output(addonSettingsCapability.methods.readScopedValues.output)
       .query(async ({ input, ctx }) => {
@@ -679,13 +679,29 @@ export function createCapRouter_addonSettings(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.readScopedValues(input as any)
       }),
-    listSettingsIndex: protectedProcedure
+    listSettingsIndex: adminProcedure
       .input(addonSettingsCapability.methods.listSettingsIndex.input.loose())
       .output(addonSettingsCapability.methods.listSettingsIndex.output)
       .query(async ({ input, ctx }) => {
         const p = requireCapProvider('addon-settings', () => getProvider(ctx))
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listSettingsIndex(input as any)
+      }),
+    getAppSettings: protectedProcedure
+      .input(addonSettingsCapability.methods.getAppSettings.input.loose())
+      .output(addonSettingsCapability.methods.getAppSettings.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('addon-settings', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getAppSettings(input as any)
+      }),
+    updatePersonSettings: protectedProcedure
+      .input(addonSettingsCapability.methods.updatePersonSettings.input.loose())
+      .output(addonSettingsCapability.methods.updatePersonSettings.output)
+      .mutation(async ({ input, ctx }) => {
+        const p = requireCapProvider('addon-settings', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.updatePersonSettings(input as any)
       }),
     getDeclaredSettingsKeys: adminProcedure
       .input(addonSettingsCapability.methods.getDeclaredSettingsKeys.input.loose())

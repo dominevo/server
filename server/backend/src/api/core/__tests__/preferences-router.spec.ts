@@ -192,6 +192,29 @@ describe('preferences router — owner isolation', () => {
   })
 })
 
+describe('preferences router — the addon namespace family (D1350)', () => {
+  it('a client neither writes nor deletes it, and its owner still reads it', async () => {
+    const { as, store } = await world()
+    await store.writeAddonValues('u-alice', 'media-library', {
+      apply: () => ({ autoplay: false }),
+    })
+    const alice = await as('jwt-alice')
+    const around = { namespace: 'addon.media-library', value: { autoplay: 'anything' } }
+    expect(await codeOf(alice.put(around))).toBe('FORBIDDEN')
+    expect(await codeOf(alice.put({ namespace: 'addon.other', value: {} }))).toBe('FORBIDDEN')
+    expect(await codeOf(alice.delete({ namespace: 'addon.media-library' }))).toBe('FORBIDDEN')
+
+    const rows = (await alice.get({})).rows
+    expect(rows.map((row) => [row.namespace, row.value, row.revision])).toEqual([
+      ['addon.media-library', { autoplay: false }, 1],
+    ])
+    // A second device learns of the save from the poll it already makes.
+    const poll = await alice.changedSince({ revisionByNamespace: {} })
+    expect(poll.rows.map((row) => row.namespace)).toEqual(['addon.media-library'])
+    expect(await (await as('jwt-bob')).get({})).toEqual({ rows: [] })
+  })
+})
+
 describe('preferences router — who gets in', () => {
   it('sessions (admin or not) and a token minted with preferences-self get in', async () => {
     const { as } = await world()

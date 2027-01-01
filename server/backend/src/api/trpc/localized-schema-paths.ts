@@ -16,6 +16,9 @@ export type LanguageOrder = 'profile-first' | 'asked-first'
 
 export const LOCALIZED_SCHEMA_PATHS: ReadonlyMap<string, LanguageOrder> = new Map([
   ['addonSettings.getScopedSettings', 'profile-first'],
+  // The settings an addon's own app draws, and the form a person's save answers with.
+  ['addonSettings.getAppSettings', 'asked-first'],
+  ['addonSettings.updatePersonSettings', 'asked-first'],
   ['integrationInstances.instanceFormSchema', 'profile-first'],
   ['addonSettings.getDeviceSettings', 'profile-first'],
   // The settings search index: label / description / section title keys (planning#810).

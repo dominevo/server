@@ -175,6 +175,11 @@ export interface ConfigSection {
   /** Sort order within the tab. Lower = top. */
   readonly order?: number
   /**
+   * The id of an app THIS addon declares (`app-source`): the section is also drawn in that app's
+   * settings (D1350). Absent: the section is drawn in the admin only.
+   */
+  readonly app?: string
+  /**
    * When true, every field in this section saves immediately on change
    * (no Save button needed). Per-field `immediate: false` overrides this.
    */

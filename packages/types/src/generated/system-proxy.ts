@@ -127,7 +127,7 @@ export interface SystemProxy {
   readonly actionSource: Pick<InferProvider<typeof actionSourceCapability>, 'listActions' | 'runAction' | 'stopAction'>
   readonly addonPages: Pick<InferProvider<typeof addonPagesCapability>, 'listPages'>
   readonly addons: Pick<InferProvider<typeof addonsCapability>, 'list' | 'getLogs' | 'listPackages' | 'installPackage' | 'uninstallPackage' | 'listInstallations' | 'reloadPackages' | 'searchAvailable' | 'listUpdates' | 'updatePackage' | 'rollbackPackage' | 'forceRefresh' | 'restartServer' | 'getLastRestart' | 'listFrameworkPackages' | 'listCapabilityProviders' | 'setCapabilityProviderEnabled' | 'getVersions' | 'getPackageDocs' | 'restartAddon' | 'retryLoad' | 'getAutoUpdateSettings' | 'setAutoUpdateSettings' | 'getAddonAutoUpdate' | 'setAddonAutoUpdate' | 'applyAutoUpdateToAll' | 'custom' | 'startJob' | 'getJob' | 'listJobs' | 'cancelJob' | 'onAddonLogs'>
-  readonly addonSettings: Pick<InferProvider<typeof addonSettingsCapability>, 'getScopedSettings' | 'listScopedSettings' | 'updateScopedSettings' | 'readScopedValues' | 'listSettingsIndex' | 'getDeclaredSettingsKeys' | 'unsetStoredSettingsKeys'>
+  readonly addonSettings: Pick<InferProvider<typeof addonSettingsCapability>, 'getScopedSettings' | 'listScopedSettings' | 'updateScopedSettings' | 'readScopedValues' | 'listSettingsIndex' | 'getAppSettings' | 'updatePersonSettings' | 'getDeclaredSettingsKeys' | 'unsetStoredSettingsKeys'>
   readonly addonWidgets: Pick<InferProvider<typeof addonWidgetsCapability>, 'listWidgets' | 'getDashboardCatalog'>
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
   readonly aiAssist: Pick<InferProvider<typeof aiAssistCapability>, 'getAvailability' | 'generate' | 'translate' | 'cancel' | 'getChatLooks' | 'getHomeConsent' | 'answerHomeConsent' | 'getChoices' | 'setChoice' | 'setOwnFirst' | 'getOwnAccounts' | 'testOwnKey' | 'addOwnAccount' | 'changeOwnKey' | 'updateOwnAccount' | 'retryOwnAccount' | 'removeOwnAccount' | 'getOwnAccountsOverview' | 'setOwnAccountsAllowed' | 'removeUser' | 'getPolicy' | 'setPolicy' | 'getPeopleUsage'>
@@ -310,6 +310,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     updateScopedSettings: (input?: unknown) => dispatch('addonSettings', 'updateScopedSettings', 'mutation', input),
     readScopedValues: (input?: unknown) => dispatch('addonSettings', 'readScopedValues', 'query', input),
     listSettingsIndex: (input?: unknown) => dispatch('addonSettings', 'listSettingsIndex', 'query', input),
+    getAppSettings: (input?: unknown) => dispatch('addonSettings', 'getAppSettings', 'query', input),
+    updatePersonSettings: (input?: unknown) => dispatch('addonSettings', 'updatePersonSettings', 'mutation', input),
     getDeclaredSettingsKeys: (input?: unknown) => dispatch('addonSettings', 'getDeclaredSettingsKeys', 'query', input),
     unsetStoredSettingsKeys: (input?: unknown) => dispatch('addonSettings', 'unsetStoredSettingsKeys', 'mutation', input),
   }
