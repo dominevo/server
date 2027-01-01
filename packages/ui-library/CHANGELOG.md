@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The player's connection code can be loaded without a screen, so the hub's protocol test runs the same rules as a page
 - Live view: when the hub changes quality right after opening, the picture no longer replays the last seconds; the last picture stays until the new stream is at the present.
 - Live view: on a line that delivers picture and sound in late bunches the player now stays further behind (up to 0.8 s in all) after the second bunch, so the sound no longer cuts out and the picture no longer stops; it returns to the usual delay after 30 s of a good line. The sound report is repeated once a minute while sound is on and something happened, with the silences heard and the delay held.
+- Live view with Dominevo on iPhone: the sound no longer goes on and off several times a second
 
 ## [0.1.157] - 2027-01-01
 

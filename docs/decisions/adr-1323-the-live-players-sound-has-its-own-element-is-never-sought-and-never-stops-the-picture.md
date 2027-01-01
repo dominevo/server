@@ -23,6 +23,11 @@ means did not work when measured:
   starts slowly. The owner was told that it was heard.
 - Sound the hub has to convert arrives 150 to 200 ms after its pictures. Chrome waits for about
   200 ms of sound each time it runs out, so with the usual 250 ms of pictures it never settled.
+- WebKit never waits. With less than about 200 ms of sound ahead of its playhead it plays short
+  silences, 5 to 9 a second, while `currentTime` goes on: the page counts no stall. Measured on
+  2027-01-01 on iOS 26.5 in the simulator, by recording what the system's renderer played: a buffer
+  that fell to 137 ms was silent for 25 % of the time, one that fell to 163 ms for 10 %, and one that
+  stayed above 215 ms never.
 
 ## Decision
 
@@ -39,6 +44,8 @@ when it is muted.
 ## Consequences
 
 - After a hole in the sound, or a change of its source, up to half a second can be silent or off.
+- On the managed source 250 ms of sound are kept ahead. Until the picture has waited for that, short
+  silences can be heard for about the first two seconds.
 - An unmuted view with late sound is up to 150 ms less live than a muted one.
 - The view keeps the config of each stream, so a new sink does not depend on the hub to repeat it.
 - Every reason for silence is told once: the hub's own, `no-track`, `codec`, `no usable config`,

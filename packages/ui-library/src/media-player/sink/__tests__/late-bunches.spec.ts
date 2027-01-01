@@ -31,7 +31,8 @@ describe('a line that brings everything 640 ms late every four seconds', () => {
     const scene = await playing()
     const first = await bunches(scene, 640, 2 * EVERY_MS)
     // Not known yet: the picture stands and the sound is gone, as before.
-    expect(first.silences).toBe(2)
+    expect(first.silences).toBeLessThanOrEqual(3)
+    expect(first.silentMs).toBeLessThanOrEqual(700)
     expect(first.stoodMs).toBeGreaterThan(300)
     const then = await bunches(scene, 640, 30_000)
     expect(then).toEqual({
@@ -51,7 +52,8 @@ describe('a line that brings everything 640 ms late every four seconds', () => {
     // The sink's own count of it, for the report: what was quiet was the first two.
     const { quiets, quietMs, stalls } = scene.sound.tally
     expect({ quiets, stalls }).toEqual({ quiets: 1, stalls: 0 })
-    expect(quietMs).toBeGreaterThanOrEqual(300)
+    expect(quietMs).toBeGreaterThanOrEqual(150)
+    expect(scene.soundFailures).toEqual([])
   })
 
   it('is given back when the line was good for as long as it is remembered, in one go', async () => {
@@ -98,5 +100,7 @@ describe('what a line is not waited for', () => {
     const scene = await playing()
     await bunches(scene, 1_200, 20_000)
     expect(scene.live.lineDelay.heldMs).toBe(550)
+    // Its sound cannot be had so near: that is said, and the owner tries again later.
+    expect(scene.soundFailures).toEqual(['cannot keep up'])
   })
 })

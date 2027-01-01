@@ -62,6 +62,8 @@ export interface LineScene {
   readonly runs: (ms: number) => Promise<void>
   /** From now on nothing arrives for so long, and then all of it at once. */
   readonly holdsBack: (ms: number) => void
+  /** Why the sound gave up. */
+  readonly soundFailures: readonly string[]
   /** What was noticed since it was asked last. */
   readonly noticed: () => Noticed
   /** The playhead behind the newest picture that is here. */
@@ -84,6 +86,7 @@ export async function lineScene(): Promise<LineScene> {
       throw new Error(`the picture failed: ${detail}`)
     },
   })
+  const soundFailures: string[] = []
   const late = vi.fn((ms: number) => live.waitsForSound(ms))
   const sound = new SoundSink(
     speaker.audio,
@@ -94,7 +97,7 @@ export async function lineScene(): Promise<LineScene> {
       blocked: () => undefined,
       late,
       failed: (detail) => {
-        throw new Error(`the sound failed: ${detail}`)
+        soundFailures.push(detail)
       },
     },
   )
@@ -162,6 +165,7 @@ export async function lineScene(): Promise<LineScene> {
     live,
     sound,
     late,
+    soundFailures,
     runs: async (ms) => {
       for (let passed = 0; passed < ms; passed += STEP_MS) {
         clock += STEP_MS

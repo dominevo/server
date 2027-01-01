@@ -159,7 +159,7 @@ describe('keeping the sound at the picture', () => {
     const delay = new SoundDelay('frames')
     delay.note(0, 300)
     expect(delay.behindMs).toBe(0)
-    delay.note(100, 20)
+    delay.note(100, 190)
     expect(delay.behindMs).toBe(60)
     delay.note(200, -500)
     expect(delay.behindMs).toBe(BEHIND_MAX_MS)
@@ -170,7 +170,8 @@ describe('keeping the sound at the picture', () => {
   })
 
   it.each([
-    ['frames', 80],
+    // WebKit plays short silences below about 200 ms, and says nothing.
+    ['frames', 250],
     ['speed', 140],
   ] as const)('wishes for a later picture where %s need %i ms at hand', (means, neededMs) => {
     const delay = new SoundDelay(means)

@@ -129,10 +129,12 @@ export class FrameFixer {
 }
 
 /**
- * Sound that is used the moment it arrives stutters. Measured on Chrome, which has the plain source:
- * an element that runs out of sound waits for about 200 ms of it.
+ * Sound that has to be here beyond what is heard. Measured on Chrome, which has the plain source: an
+ * element that runs out of sound waits for about 200 ms of it. WebKit, with the managed one, never
+ * waits: with less than about 200 ms it plays short silences, several a second, while its playhead
+ * goes on. Nothing in the page can see them.
  */
-const NEEDED_MS: Readonly<Record<SoundMeans, number>> = { frames: 80, speed: 140 }
+const NEEDED_MS: Readonly<Record<SoundMeans, number>> = { frames: 250, speed: 140 }
 /** What the sound may stay behind the picture for that, with room for an error on top. */
 export const BEHIND_MAX_MS = 100
 const WATCHED_MS = 3_000
