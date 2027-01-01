@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.242] - 2027-01-01
+
 ### Added
 
 - The dashboards app: Back while a dashboard is arranged no longer leaves the app with the changes lost; it closes what is open, else asks as Discard does.

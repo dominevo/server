@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.28] - 2027-01-01
+
 ### Added
 
 - Host API 40: the types of KitEditGrid, the grid of tiles a person arranges by a held drag and a corner.

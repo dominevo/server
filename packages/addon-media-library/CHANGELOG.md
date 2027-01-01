@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.80] - 2027-01-01
+
 ### Added
 
 - YouTube in the Media app, hub side: search, channels and videos through your own Google API key, with the day's searches and reads counted; followed channels with new videos and who is live; optionally each person's own subscriptions

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.214] - 2027-01-01
+
 ### Added
 
 - New capabilities media-youtube (YouTube in the Media app) and media-link-save (an addon that saves a video's address into a library folder)

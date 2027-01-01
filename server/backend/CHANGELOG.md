@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.283] - 2027-01-01
+
 ### Added
 
 - A person limited to the apps granted by name keeps that limit through a save: an access that leaves it out is refused unless the limit is removed on purpose, and a stored access this server cannot read gives the person nothing until it is saved again
