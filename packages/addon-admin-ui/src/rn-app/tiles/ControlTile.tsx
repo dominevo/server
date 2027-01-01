@@ -57,10 +57,15 @@ export interface Face {
 export interface ControlTileData extends TileData {
   /** The state in the fewest words. */
   readonly value: string
-  readonly buttons: readonly (Press & Pick<Face, 'word'>)[]
+  /** Each with what it asks of the tile's device; one that stands for several devices has none. */
+  readonly buttons: readonly (Omit<Press, 'ask'> &
+    Partial<Pick<Press, 'ask'>> &
+    Pick<Face, 'word'>)[]
   readonly bar: ControlBar | null
   /** What one cell draws; absent: the power. */
   readonly cell?: { readonly icon: string; readonly word: string }
+  /** The buttons stand beside the bar also where it lies. */
+  readonly beside?: boolean
   /** A player: the bar is its volume, after its buttons, behind this picture where there is one. */
   readonly volume?: { readonly icon?: string }
 }
@@ -357,7 +362,7 @@ function Strip(props: PartProps): ReactElement {
           <View style={{ width: COLUMN }}>
             <TileButton {...props} press={power} />
           </View>
-        ) : (
+        ) : data.buttons.length === 0 ? null : (
           <View style={{ flex: 1, flexDirection: 'row', gap: BUTTON_GAP }}>{buttonsOf(props)}</View>
         )}
         {volume?.icon === undefined || bar === null ? null : <VolumeMark icon={volume.icon} />}
@@ -424,7 +429,7 @@ function Block(props: PartProps): ReactElement {
   const { spacing } = useTileLook()
   const { bar, buttons } = data
   // A blind four cells wide: its bar lies over its buttons. Else the buttons stand beside the bar.
-  const stacked = bar?.from === 'left' && buttons.length > 1
+  const stacked = bar?.from === 'left' && buttons.length > 1 && data.beside !== true
   const column = bar !== null && !stacked
   return (
     <View style={{ flex: 1, padding: spacing.lg, gap: spacing.lg }}>

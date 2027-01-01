@@ -183,12 +183,26 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
           tapTitle={widget.tap?.kind === 'page' ? pageTitles.get(widget.tap.pageId) : undefined}
           onPage={goTo}
           onShades={listShades}
+          onList={listDevices}
           onReload={tiles.reload}
           onKey={keyed}
         />
       )
     },
-    [byId, rooms, tiles, stale, outcomes, ask, keyed, openSheet, pageTitles, goTo, listShades],
+    [
+      byId,
+      rooms,
+      tiles,
+      stale,
+      outcomes,
+      ask,
+      keyed,
+      openSheet,
+      pageTitles,
+      goTo,
+      listShades,
+      listDevices,
+    ],
   )
 
   const quiet = { color: colors.foregroundMuted, fontSize: typography.size.md }

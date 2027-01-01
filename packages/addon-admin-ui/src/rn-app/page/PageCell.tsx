@@ -58,6 +58,8 @@ export interface PageCellProps {
   readonly tapTitle?: string | undefined
   readonly onPage: (pageId: string) => void
   readonly onShades: (name: string, deviceIds: readonly number[]) => void
+  /** Several devices of the widget under a title of their own: one is chosen. */
+  readonly onList: (title: string, deviceIds: readonly number[]) => void
   /** Reads the tiles of the page again. */
   readonly onReload: () => void
   /** What became of a key of the remote of the widget's player. */
@@ -111,7 +113,7 @@ function useTileKeys(drawn: Drawn, deviceId: number | undefined, { onKey }: Page
 
 function Cell(props: PageCellProps): ReactElement {
   const { widget, w, h, devices, room, stale, command, running, onCommand, onOpen } = props
-  const { tapTitle, onPage, onShades } = props
+  const { tapTitle, onPage, onShades, onList } = props
   const text = useWords()
   const { language } = useDashboardHost()
   const size = { w, h }
@@ -156,6 +158,8 @@ function Cell(props: PageCellProps): ReactElement {
             open: () => onPage(tap),
           },
     listShades: onShades,
+    listDevices: onList,
+    listLabel: text('dashboardsApp.lights.oneByOne'),
     deviceId,
     tileOf,
     ask: onCommand,
@@ -188,6 +192,7 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
   a.tapTitle === b.tapTitle &&
   a.onPage === b.onPage &&
   a.onShades === b.onShades &&
+  a.onList === b.onList &&
   a.onReload === b.onReload &&
   a.onKey === b.onKey &&
   sameRoom(a.room, b.room) &&

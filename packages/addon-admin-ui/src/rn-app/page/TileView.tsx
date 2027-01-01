@@ -46,6 +46,7 @@ export function TileView({ drawn, handlers, keys }: TileViewProps): ReactElement
     case 'blinds':
       return <BlindsTile data={drawn.data} {...hold} onPress={onPress} />
     case 'control':
+    case 'lights-control':
       return (
         <ControlTile
           data={drawn.data}

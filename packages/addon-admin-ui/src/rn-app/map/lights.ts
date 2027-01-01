@@ -5,11 +5,13 @@ import type { RoomRead } from '../../dashboards/data/rooms'
 import { lampsOf, lampsSummary } from '../../dashboards/model/lamps'
 import { secondaryOf } from '../../dashboards/model/large-form'
 import { type RoomDevice, roomDevicesOf } from '../../dashboards/model/room-tiles'
+import { drawnStyleOf } from '../../dashboards/model/style-sizes'
 import { textSetting } from '../../dashboards/model/widget-name'
 import { mainAsk } from '../commands/offered'
 import type { LampData } from '../tiles/LightsTile'
 import { drawingSize, type MapContext } from './context'
 import type { Drawn } from './drawn'
+import { lightsControl } from './lights-control'
 import { quietTile } from './plain'
 import { lineOf, stateOf, statusOf } from './state'
 
@@ -58,6 +60,11 @@ export function lightsTile(
   if (found.status !== 'ok') return without(context, NOT_READ[found.status])
   const lamps = lampsOf(found.devices)
   if (lamps.length === 0) return without(context, NOT_READ.nothing)
+  const styled =
+    drawnStyleOf(context.widget) === 'control'
+      ? lightsControl(context, read.room.name, lamps)
+      : null
+  if (styled) return styled
   const { on, silent, total } = lampsSummary(lamps)
   const { text, size } = context
   const summary =
