@@ -207,11 +207,13 @@ export const parseFileHistory: Read<MediaFileHistory> = list((value) => {
     id: text(row.id),
     at: whole(row.at),
     userName: maybe(text)(row.userName),
-    operation: oneOf<'bin' | 'restore' | 'empty' | 'expire'>({
+    operation: oneOf<MediaFileHistory[number]['operation']>({
       bin: true,
       restore: true,
       empty: true,
       expire: true,
+      move: true,
+      'use-folder': true,
     })(row.operation),
     itemId: maybe(text)(row.itemId),
     title: maybe(text)(row.title),

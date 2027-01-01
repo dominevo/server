@@ -2726,6 +2726,15 @@ export const useMediaLibraryEmptyBin: typeof trpc.mediaLibrary.emptyBin.useMutat
 /** Generated alias around `trpc.mediaLibrary.setBinKeepDays.useMutation`. */
 export const useMediaLibrarySetBinKeepDays: typeof trpc.mediaLibrary.setBinKeepDays.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.setBinKeepDays.useMutation)
 
+/** Generated alias around `trpc.mediaLibrary.listMoveTargets.useQuery`. */
+export const useMediaLibraryListMoveTargets: typeof trpc.mediaLibrary.listMoveTargets.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listMoveTargets.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.previewUseFolder.useQuery`. */
+export const useMediaLibraryPreviewUseFolder: typeof trpc.mediaLibrary.previewUseFolder.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.previewUseFolder.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.useFolder.useMutation`. */
+export const useMediaLibraryUseFolder: typeof trpc.mediaLibrary.useFolder.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.useFolder.useMutation)
+
 /** Generated alias around `trpc.mediaLibrary.listFileHistory.useQuery`. */
 export const useMediaLibraryListFileHistory: typeof trpc.mediaLibrary.listFileHistory.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listFileHistory.useQuery)
 

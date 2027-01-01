@@ -1,0 +1,113 @@
+/** The methods that give a title another folder; the same administrators as the bin. */
+import type { CapCaller, IMediaLibraryProvider } from '@dominevo/types'
+import { account } from './account.js'
+import { applyAdopt, planAdopt } from './adopt.js'
+import type { BinContext } from './context.js'
+import { Tally } from './tally.js'
+import {
+  diskOf,
+  foldersIn,
+  libraryFoldersOf,
+  resolveTarget,
+  suggestedName,
+  titleFolderOf,
+} from './targets.js'
+import { freeBytesOf, type Title } from './title.js'
+
+export type FolderMethods = Pick<
+  IMediaLibraryProvider,
+  'listMoveTargets' | 'previewUseFolder' | 'useFolder'
+>
+
+export interface FolderProviderDeps {
+  readonly titleOf: (caller: CapCaller | undefined, itemId: string) => Promise<Title>
+  readonly admin: (caller: CapCaller | undefined) => CapCaller
+  /** The library folders a film, or a series, may be kept in. */
+  readonly libraryRoots: (kind: Title['kind']) => Promise<readonly string[]>
+}
+
+/** Where the title's files are, by the catalogue: also the ones that are no longer on disk. */
+export const titleFoldersOf = (title: Title): readonly string[] => [
+  ...new Set(
+    title.rows.flatMap((row) =>
+      row.filePath === null ? [] : [titleFolderOf(title.kind, row.filePath)],
+    ),
+  ),
+]
+
+export function createFolderMethods(ctx: BinContext, deps: FolderProviderDeps): FolderMethods {
+  const planned = async (title: Title, folderId: string, folderName: string) => {
+    const resolved = await resolveTarget(await deps.libraryRoots(title.kind), folderId, folderName)
+    if (!resolved.ok) return { target: null, plan: null, refusal: resolved.refusal }
+    const plan = await planAdopt(ctx, title, resolved.target)
+    return { target: resolved.target, plan, refusal: plan.refusal }
+  }
+
+  return {
+    listMoveTargets: async ({ itemId, caller }) => {
+      const title = await deps.titleOf(caller, itemId)
+      const from = titleFoldersOf(title)
+      const roots = await deps.libraryRoots(title.kind)
+      const disks = new Set(await Promise.all(from.map(diskOf)))
+      const folders = await Promise.all(
+        libraryFoldersOf(roots).map(async (folder) => {
+          const disk = await diskOf(folder.path)
+          return {
+            id: folder.id,
+            path: folder.path,
+            freeBytes: await freeBytesOf(folder.path),
+            sameDisk: disk !== null && disks.size === 1 && disks.has(disk),
+            current: from.some((path) => path.startsWith(`${folder.path}/`)),
+            existing: [...(await foldersIn(folder.path))],
+          }
+        }),
+      )
+      return {
+        itemId,
+        kind: title.kind,
+        from: [...from],
+        suggestedName: suggestedName(from, roots, title.item.title, title.item.year),
+        folders,
+      }
+    },
+
+    previewUseFolder: async ({ itemId, folderId, folderName, caller }) => {
+      const title = await deps.titleOf(caller, itemId)
+      const { target, plan, refusal } = await planned(title, folderId, folderName)
+      return {
+        from: [...titleFoldersOf(title)],
+        to: target?.path ?? null,
+        found: plan?.found.length ?? 0,
+        total: plan?.total ?? 0,
+        missing: [...(plan?.missing ?? [])],
+        refusal,
+      }
+    },
+
+    useFolder: ({ itemId, folderId, folderName, caller }) =>
+      ctx.locked(async () => {
+        const { userId } = deps.admin(caller)
+        const title = await deps.titleOf(caller, itemId)
+        const { target, plan, refusal } = await planned(title, folderId, folderName)
+        const found = plan?.found.length ?? 0
+        const total = plan?.total ?? 0
+        if (target === null || plan === null || refusal !== null) {
+          return { changed: 0, found, total, refusal }
+        }
+        const done = new Tally()
+        const result = await applyAdopt(ctx, title, target, plan)
+        done.files = result.changed
+        done.bytes = result.bytes
+        await account(ctx, {
+          operation: 'use-folder',
+          userId,
+          itemId,
+          title: title.item.title,
+          done,
+          refused: total - found,
+          meta: {},
+        })
+        return { changed: result.changed, found, total, refusal: null }
+      }),
+  }
+}

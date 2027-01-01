@@ -19,6 +19,7 @@ import { FOLDER, folderItemsPinned } from './folder-items.js'
 import { applyFolderPins, loadFolderPins } from './folder-pins.js'
 import { type VideoRootFiles, videoItems } from './video-items.js'
 import { MatchCache } from './match-cache.js'
+import { loadOrigins } from './files/origins.js'
 import { loadPins, type PinnedIds } from './pins.js'
 import type { ImageProvider, MetadataProvider } from './metadata.js'
 import { itemId, mapPath } from './naming.js'
@@ -401,6 +402,11 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     const folderPins = await loadFolderPins(db, (message) =>
       logger.warn(`dropped a folder pin: ${message}`),
     )
+    const origins = await loadOrigins(
+      db,
+      async (path) => (await deps.stat(path)) !== null,
+      (message) => logger.warn(`dropped an unreadable moved file: ${message}`),
+    )
     const failed: UnreadFolder[] = []
     let walking = ''
     const end = await harvest(FOLDER, async () => {
@@ -419,7 +425,9 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
             })
           }
         }
-        const unclaimed = walked.files.map((file) => file.path).filter((path) => !claimed.has(path))
+        const unclaimed = walked.files
+          .map((file) => file.path)
+          .filter((path) => !claimed.has(path) && !origins.replaced.has(path))
         // A videos folder nested in a media folder belongs to videos only: never both items for one file.
         const paths = videos ? unclaimed : unclaimed.filter((path) => !isUnder(videoList, path))
         if (paths.length < unclaimed.length) {
@@ -439,6 +447,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
                 tags: { folder: name },
                 meta: { root, candidates, reason: 'ambiguous-name' },
               }),
+            origins,
           )
           found.push(...pinned.items)
           for (const [id, ids] of pinned.pins) folderItemPins.set(id, ids)

@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2091 of 2107 methods.
+ * Coverage: 2094 of 2110 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -960,6 +960,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.listFileHistory": "Who moved, restored or deleted what, newest first; of one title with itemId, before the limit.",
   "mediaLibrary.listFollowed": "The followed series and movies, by title; a series with how many aired episodes are missing and the next air date, a movie with its home release, its day in cinemas and whether a file exists. What the person asking may not see is left out, here, in wanted, in calendar and in the two searches: hidden from them, or above their age limit in any copy the library holds. A title the library does not hold has no known age, so a person with a limit is told of it only with showUnrated. An addon's own call reads them all.",
   "mediaLibrary.listMatchCandidates": "Read-only: the titles a film or a series could be matched to, at most 20. Without term the name read from the file is searched. A search that failed is refused, never an empty list: tmdb-not-configured, tmdb-unavailable, besides the refusals of getMatch.",
+  "mediaLibrary.listMoveTargets": "Where a film or a series can be kept: the library folders of its kind with free space and the folders they hold. Like every method of the files, for an administrator who signed in.",
   "mediaLibrary.listMovies": "Movies, sorted by title.",
   "mediaLibrary.listRecentlyAdded": "The series and movies added most recently.",
   "mediaLibrary.listSeasons": "The seasons of a series, with how many episodes the caller has watched.",
@@ -972,6 +973,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.movieDestination": "Where a new file of one FOLLOWED movie belongs: the folder of the library item already holding its file, else <first movie library root>/<Title (Year)> (no year when unknown). Refused with not-followed (the TMDB id is not a followed movie) or no-movie-root (no movie folder is configured to build a new path in).",
   "mediaLibrary.openStream": "How this device should play a film. The hub picks the first way that works: the file as it is, else the same picture in a segmented stream with the sound converted only if it must be. When the player then gives up, ask again with failed naming what was tried. A stream replaces the one this device had. null when the id is unknown, hidden from the caller, or has no file.",
   "mediaLibrary.previewFileBin": "Read-only: what moving these files (all of the title's without fileIds) to the bin would do.",
+  "mediaLibrary.previewUseFolder": "Read-only: which of the title's files a folder already has.",
   "mediaLibrary.refreshCollection": "Read a followed collection from TMDB now. When TMDB does not answer, unanswered says so.",
   "mediaLibrary.renewStream": "Keep a stream of the caller converting; call it every renewEveryMs while the player is open.",
   "mediaLibrary.rescan": "Start a scan of every source now; answers at once, the scan runs in the background.",
@@ -993,6 +995,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.subtitleQuota": "The online subtitle allowance left, from the last download answer; unknown fields are null.",
   "mediaLibrary.unfollow": "Stop following a series and drop its catalog. Idempotent: removed is false when it was not followed.",
   "mediaLibrary.unfollowCollection": "Stop following a collection and the movies it had followed; one somebody followed by itself stays. Idempotent: removed is false when it was not followed. To stop one movie of it use unfollow: it is not followed again by the collection.",
+  "mediaLibrary.useFolder": "Look for the title's files in a folder that already has them. Nothing is moved or deleted; the title keeps its ids, marks and match.",
   "mediaLibrary.wanted": "What a downloader should fetch: episodes aired (air date today or earlier, server date) of a followed series, from fromSeason on (never season 0), with no episode file in the library for that series, season and episode (a multi-episode file covers its range). Oldest air date first. Matching is by TMDB season and episode numbers: a library numbered differently (absolute numbering, split seasons) shows as wanted. A followed movie is listed as kind: 'movie' once its home release is today or earlier and the library holds no file for its TMDB id; limit applies to the merged list, oldest date first.",
   "mediaPlayer.channelDown": "Switch to the previous channel, or move down by the given number of steps.",
   "mediaPlayer.channelUp": "Switch to the next channel, or move up by the given number of steps.",

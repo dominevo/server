@@ -14,6 +14,10 @@ import {
   MediaBinPreviewSchema,
   MediaBinRestoreSchema,
   MediaFileHistorySchema,
+  MediaMoveTargetsSchema,
+  MediaTargetSchema,
+  MediaUseFolderPreviewSchema,
+  MediaUseFolderSchema,
   MediaTitleFilesSchema,
 } from './media-library-files.js'
 
@@ -1841,6 +1845,31 @@ export const mediaLibraryCapability = {
       z.object({ keepDays: z.number().int() }),
       { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
     ),
+    /**
+     * Where a film or a series can be kept: the library folders of its kind with free space and the
+     * folders they hold. Like every method of the files, for an administrator who signed in.
+     */
+    listMoveTargets: method(z.object({ itemId: z.string().min(1) }), MediaMoveTargetsSchema, {
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
+    /** Read-only: which of the title's files a folder already has. */
+    previewUseFolder: method(MediaTargetSchema, MediaUseFolderPreviewSchema, {
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
+    /**
+     * Look for the title's files in a folder that already has them. Nothing is moved or deleted; the
+     * title keeps its ids, marks and match.
+     */
+    useFolder: method(MediaTargetSchema, MediaUseFolderSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
     /** Who moved, restored or deleted what, newest first; of one title with `itemId`, before the limit. */
     listFileHistory: method(
       z.object({

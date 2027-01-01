@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1948 shared schemas.**
+**1953 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6964,6 +6964,10 @@ Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "mi
 
 Enum: `"free" \| "playing" \| "converting" \| "incoming"`
 
+### `MediaFolderRefusalSchema`
+
+Enum: `"unknown-folder" \| "bad-name" \| "outside-library" \| "not-a-folder" \| "unreadable" \| "managed-elsewhere" \| "scanning" \| "playing" \| "converting" \| "incoming" \| "nothing-found"`
+
 ### `MediaIntroSkipModeSchema`
 
 Enum: `"off" \| "button" \| "auto"`
@@ -7068,6 +7072,14 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 ### `MediaMatchSourceSchema`
 
 Enum: `"chosen" \| "folder" \| "library-manager" \| "sidecar" \| "title" \| "none"`
+
+### `MediaMoveTargetsSchema`
+
+- `itemId`: `string`
+- `kind`: `"series" \| "movie"`
+- `from`: `string[]`
+- `suggestedName`: `string`
+- `folders`: `({ id: string; path: string; freeBytes: number \| null; sameDisk: boolean; current: boolean; existing: string[] })[]`
 
 ### `MediaMovieCollectionSchema`
 
@@ -7284,6 +7296,12 @@ Enum: `"possible" \| "not-needed" \| "unavailable"`
 - `outline`: `"none" \| "soft" \| "normal" \| "strong"`
 - `background`: `number`
 
+### `MediaTargetSchema`
+
+- `itemId`: `string`
+- `folderId`: `string`
+- `folderName`: `string`
+
 ### `MediaTitleCountsSchema`
 
 - `movies`: `number`
@@ -7336,6 +7354,22 @@ Enum: `"possible" \| "not-needed" \| "unavailable"`
 
 - `status`: `"ready" \| "pending" \| "failed" \| "skipped" \| "disabled"`
 - `path`: `string \| null`
+
+### `MediaUseFolderPreviewSchema`
+
+- `from`: `string[]`
+- `to`: `string \| null`
+- `found`: `number`
+- `total`: `number`
+- `missing`: `({ seasonNumber: number \| null; episodeNumber: number \| null; name: string })[]`
+- `refusal`: `MediaFolderRefusalSchema \| null`
+
+### `MediaUseFolderSchema`
+
+- `changed`: `number`
+- `found`: `number`
+- `total`: `number`
+- `refusal`: `MediaFolderRefusalSchema \| null`
 
 ### `MediaWatchStateSchema`
 

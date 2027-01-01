@@ -8,6 +8,7 @@ import {
   stripReleaseTags,
 } from './naming.js'
 import { EMPTY_FOLDER_PINS, type FolderPinIndex, pinEntryForPath } from './folder-pins.js'
+import { NO_ORIGINS, type Origins, type OriginRow } from './files/origins.js'
 import { type NewItem, newItem } from './new-item.js'
 import type { PinnedIds } from './pins.js'
 import { type LocalReader, seasonOfFolder } from './sidecars.js'
@@ -125,6 +126,21 @@ function movieNamed(
   return { title: entry.namedTitle, year: entry.year }
 }
 
+/** What a file that was moved is: the numbers and kind it had, whatever its new folder suggests. */
+function asMoved(found: Classified, moved: OriginRow): Classified {
+  if (moved.kind === 'movie') return { ...found, kind: 'movie', seriesDir: null }
+  const parent = dirname(found.path)
+  const dir =
+    found.seriesDir ?? (seasonOfFolder(basename(parent)) === null ? parent : dirname(parent))
+  return {
+    ...found,
+    kind: 'episode',
+    seriesDir: dir,
+    season: moved.season,
+    episode: moved.episode,
+  }
+}
+
 /**
  * Group the video files of one folder root into series (by their show folder), seasons and
  * movies (one per file). Ids keep the scheme of the first folder source: a movie is
@@ -154,26 +170,34 @@ export async function folderItemsPinned(
   reader: LocalReader,
   folderPins: FolderPinIndex,
   onAmbiguous?: (name: string, candidates: number) => void,
+  origins: Origins = NO_ORIGINS,
 ): Promise<PinnedFolderItems> {
+  // A moved file's id stays the file's: a newcomer at its old path gets another one.
+  const idOf = (letter: 'm' | 'e', path: string): string => {
+    const own = itemId(FOLDER, letter, hashKey(path))
+    return origins.taken.has(own) ? itemId(FOLDER, letter, hashKey(`${path}\n2`)) : own
+  }
   const pins = new Map<string, PinnedIds>()
   const manual = new Set<string>()
   const classified = await Promise.all(paths.map((path) => classify(root, path, reader)))
   const out: NewItem[] = []
   const groups = new Map<string, Classified[]>()
-  for (const entry of classified) {
+  for (const found of classified) {
+    const moved = origins.at(found.path)
+    const entry = moved === undefined ? found : asMoved(found, moved)
     if (entry.kind === 'movie') {
-      const named = movieNamed(root, entry)
+      const named = moved === undefined ? movieNamed(root, entry) : moved
       const title = named.title === '' ? basename(entry.path).replace(/\.[^.]+$/, '') : named.title
+      const movieId = moved?.itemId ?? idOf('m', entry.path)
       // A movie pin is keyed on the FILE: a folder may hold a whole collection, so it never settles a folder.
       const moviePin = pinEntryForPath(folderPins, entry.path, 'movie', onAmbiguous)
       if (moviePin !== null) {
-        const movieId = itemId(FOLDER, 'm', hashKey(entry.path))
         pins.set(movieId, moviePin.ids)
         if (moviePin.manual === true) manual.add(movieId)
       }
       out.push(
         newItem({
-          id: itemId(FOLDER, 'm', hashKey(entry.path)),
+          id: movieId,
           kind: 'movie',
           title,
           sourceId: FOLDER,
@@ -194,11 +218,15 @@ export async function folderItemsPinned(
     const folderName = seriesDir === null || seriesDir === root ? null : basename(seriesDir)
     const folderGuess = folderName === null ? null : seriesNameOfFolder(folderName)
     const folderTitle = folderGuess !== null && folderGuess.title !== '' ? folderGuess.title : null
-    const title =
+    const kept =
+      members.map((entry) => origins.at(entry.path)).find((row) => row?.seriesId != null) ??
+      (seriesDir === null || seriesDir === root ? undefined : origins.seriesOf(seriesDir))
+    const guessed =
       (folderGuess?.cleaned === true ? folderTitle : null) ??
       commonTitle(members.map((entry) => entry.namedTitle)) ??
       folderTitle ??
       (basename(root) === '' ? 'Unknown' : basename(root))
+    const title = kept?.title ?? guessed
     // The id keeps the title the catalogue always derived it from (a rescan must not re-key the series);
     // the cleaned title is for display and the provider search only.
     const legacyFolder = folderName === null ? null : guessFromFilename(folderName, '', false)
@@ -211,7 +239,7 @@ export async function folderItemsPinned(
       commonTitle(members.map((entry) => entry.legacyTitle)) ??
       legacyFolderTitle ??
       (basename(root) === '' ? 'Unknown' : basename(root))
-    const seriesId = itemId(FOLDER, 's', hashKey(foldTitle(idTitle)))
+    const seriesId = kept?.seriesId ?? itemId(FOLDER, 's', hashKey(foldTitle(idTitle)))
     const seriesPin =
       seriesDir === null || seriesDir === root
         ? null
@@ -227,13 +255,13 @@ export async function folderItemsPinned(
         title,
         sourceId: FOLDER,
         topLevel: true,
-        year: folderGuess?.year ?? null,
+        year: kept === undefined ? (folderGuess?.year ?? null) : kept.year,
       }),
     )
     for (const entry of members.toSorted((a, b) => a.path.localeCompare(b.path))) {
       out.push(
         newItem({
-          id: itemId(FOLDER, 'e', hashKey(entry.path)),
+          id: origins.at(entry.path)?.itemId ?? idOf('e', entry.path),
           kind: 'episode',
           title: `${title} S${entry.season ?? 0}E${entry.episode ?? 0}`,
           titlePlaceholder: true,

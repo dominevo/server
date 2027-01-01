@@ -37,6 +37,8 @@ export interface FilesRig {
   readonly store: LibraryStore
   readonly root: string
   readonly outside: string
+  /** A second library folder; in `settings.roots` only when a spec puts it there. */
+  readonly second: string
   readonly logger: RecordingLogger
   readonly audit: RecordingAudit
   readonly activity: FileActivity
@@ -73,6 +75,8 @@ export async function filesRig(): Promise<FilesRig> {
   const outside = join(base, 'outside')
   mkdirSync(root, { recursive: true })
   mkdirSync(outside, { recursive: true })
+  const second = join(base, 'second')
+  mkdirSync(second, { recursive: true })
   const activity = new FileActivity(() => Date.now())
   const unfollowed: string[] = []
   const rescans = { count: 0 }
@@ -108,7 +112,9 @@ export async function filesRig(): Promise<FilesRig> {
         now: () => Date.now(),
         onFilesAppeared: (files) => appeared.push(...files),
       },
-      resolveSources(MediaLibrarySettingsSchema.parse({ folderRoots: root })),
+      resolveSources(
+        MediaLibrarySettingsSchema.parse({ folderRoots: (settings.roots ?? [root]).join('\n') }),
+      ),
     )
     return appeared
   }
@@ -143,6 +149,7 @@ export async function filesRig(): Promise<FilesRig> {
         },
       },
       users: async () => [{ id: 'admin', username: 'ada' }],
+      libraryRoots: async () => settings.roots ?? [root],
     })
 
   const item: FilesRig['item'] = async (kind, episode) => {
@@ -217,6 +224,7 @@ export async function filesRig(): Promise<FilesRig> {
     store,
     root,
     outside,
+    second,
     logger,
     audit,
     activity,

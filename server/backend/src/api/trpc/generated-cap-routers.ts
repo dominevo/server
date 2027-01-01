@@ -11428,6 +11428,33 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setBinKeepDays(methodInput as any)
       }),
+    listMoveTargets: adminProcedure
+      .input(mediaLibraryCapability.methods.listMoveTargets.input.loose())
+      .output(mediaLibraryCapability.methods.listMoveTargets.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listMoveTargets(methodInput as any)
+      }),
+    previewUseFolder: adminProcedure
+      .input(mediaLibraryCapability.methods.previewUseFolder.input.loose())
+      .output(mediaLibraryCapability.methods.previewUseFolder.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.previewUseFolder(methodInput as any)
+      }),
+    useFolder: adminProcedure
+      .input(mediaLibraryCapability.methods.useFolder.input.loose())
+      .output(mediaLibraryCapability.methods.useFolder.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.useFolder(methodInput as any)
+      }),
     listFileHistory: adminProcedure
       .input(mediaLibraryCapability.methods.listFileHistory.input.loose())
       .output(mediaLibraryCapability.methods.listFileHistory.output)

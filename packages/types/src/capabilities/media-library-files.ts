@@ -167,7 +167,7 @@ export const MediaFileHistorySchema = z
       id: NonEmptyString,
       at: z.number().int(),
       userName: z.string().nullable(),
-      operation: z.enum(['bin', 'restore', 'empty', 'expire']),
+      operation: z.enum(['bin', 'restore', 'empty', 'expire', 'move', 'use-folder']),
       itemId: z.string().nullable(),
       title: z.string().nullable(),
       files: NonNegativeInt,
@@ -182,3 +182,84 @@ export type MediaFileOperation = MediaFileHistory[number]['operation']
 export const MEDIA_BIN_KEEP_DAYS_DEFAULT = 30
 export const MEDIA_BIN_KEEP_DAYS_MAX = 365
 export const MediaBinKeepDaysSchema = z.number().int().min(1).max(MEDIA_BIN_KEEP_DAYS_MAX)
+
+/** Why a title cannot be given another folder now; nothing was written. */
+export const MEDIA_FOLDER_REFUSALS = [
+  'unknown-folder',
+  /** Not one visible folder name. */
+  'bad-name',
+  /** The folder is a link, or leads out of its library folder. */
+  'outside-library',
+  'not-a-folder',
+  'unreadable',
+  /** The catalogue takes this title's paths from another library manager. */
+  'managed-elsewhere',
+  'scanning',
+  'playing',
+  'converting',
+  'incoming',
+  /** None of the title's files was found in the folder. */
+  'nothing-found',
+] as const
+export const MediaFolderRefusalSchema = z.enum(MEDIA_FOLDER_REFUSALS)
+export type MediaFolderRefusal = z.infer<typeof MediaFolderRefusalSchema>
+
+export const MediaMoveTargetsSchema = z.object({
+  itemId: NonEmptyString,
+  kind: z.enum(['series', 'movie']),
+  /** Display text only: where the title's files are. */
+  from: z.array(z.string()).readonly(),
+  suggestedName: z.string(),
+  /** The library folders of this kind. `id` is what the other methods take. */
+  folders: z
+    .array(
+      z.object({
+        id: NonEmptyString,
+        path: z.string(),
+        freeBytes: NonNegativeInt.nullable(),
+        /** The title's files are on this disk. */
+        sameDisk: z.boolean(),
+        /** The title's folder is in this library folder now. */
+        current: z.boolean(),
+        /** The folders it holds, to pick from. */
+        existing: z.array(z.string()).readonly(),
+      }),
+    )
+    .readonly(),
+})
+export type MediaMoveTargets = z.infer<typeof MediaMoveTargetsSchema>
+
+/** One folder of one library folder: an id from `listMoveTargets` and a single folder name. */
+export const MediaTargetSchema = z.object({
+  itemId: NonEmptyString,
+  folderId: NonEmptyString,
+  folderName: NonEmptyString,
+})
+
+export const MediaUseFolderPreviewSchema = z.object({
+  from: z.array(z.string()).readonly(),
+  to: z.string().nullable(),
+  found: NonNegativeInt,
+  total: NonNegativeInt,
+  missing: z
+    .array(
+      z.object({
+        seasonNumber: z.number().int().nullable(),
+        episodeNumber: z.number().int().nullable(),
+        name: z.string(),
+      }),
+    )
+    .readonly(),
+  /** `null`: it can be applied. */
+  refusal: MediaFolderRefusalSchema.nullable(),
+})
+export type MediaUseFolderPreview = z.infer<typeof MediaUseFolderPreviewSchema>
+
+export const MediaUseFolderSchema = z.object({
+  /** Files the library now looks for in the folder. */
+  changed: NonNegativeInt,
+  found: NonNegativeInt,
+  total: NonNegativeInt,
+  refusal: MediaFolderRefusalSchema.nullable(),
+})
+export type MediaUseFolder = z.infer<typeof MediaUseFolderSchema>

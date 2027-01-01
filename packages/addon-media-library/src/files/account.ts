@@ -7,7 +7,7 @@ import type { BinContext } from './context.js'
 import type { Tally } from './tally.js'
 
 export interface Account {
-  readonly operation: Extract<MediaFileOperation, 'bin' | 'restore'>
+  readonly operation: Extract<MediaFileOperation, 'bin' | 'restore' | 'use-folder'>
   readonly userId: string
   readonly itemId: string
   readonly title: string
@@ -17,14 +17,22 @@ export interface Account {
   readonly meta: Readonly<Record<string, unknown>>
 }
 
-const MESSAGES = { bin: 'files moved to the bin', restore: 'files restored from the bin' }
-const ACTIONS = { bin: 'files-bin', restore: 'files-restore' } as const
+const MESSAGES = {
+  bin: 'files moved to the bin',
+  restore: 'files restored from the bin',
+  'use-folder': 'another folder used for a title',
+}
+const ACTIONS = {
+  bin: 'files-bin',
+  restore: 'files-restore',
+  'use-folder': 'files-use-folder',
+} as const
 
 export async function account(ctx: BinContext, entry: Account): Promise<void> {
   const { operation, userId, itemId, title, done, refused } = entry
   const { files, bytes } = done
   // First, and it cannot fail: the catalogue must follow the disk.
-  if (operation === 'bin' && files > 0) ctx.deps.rescan()
+  if (operation !== 'restore' && files > 0) ctx.deps.rescan()
   ctx.deps.logger.info(MESSAGES[operation], {
     tags: { itemId },
     meta: { files, bytes, refused, completed: refused !== null, ...entry.meta },

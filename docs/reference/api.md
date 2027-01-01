@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**274 capabilities · 2107 methods.**
+**274 capabilities · 2110 methods.**
 
 ## Method index
 
@@ -1009,6 +1009,9 @@
 | `mediaLibrary.restoreBinEntry` | mutation | admin | media-library |
 | `mediaLibrary.emptyBin` | mutation | admin | media-library |
 | `mediaLibrary.setBinKeepDays` | mutation | admin | media-library |
+| `mediaLibrary.listMoveTargets` | query | admin | media-library |
+| `mediaLibrary.previewUseFolder` | query | admin | media-library |
+| `mediaLibrary.useFolder` | mutation | admin | media-library |
 | `mediaLibrary.listFileHistory` | query | admin | media-library |
 | `mediaLibrary.rescanPath` | mutation | admin | media-library |
 | `mediaLibrary.getScanStatus` | query | admin | media-library |
@@ -4547,7 +4550,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1184`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1188`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4619,7 +4622,10 @@
 | restoreBinEntry | `mediaLibrary.restoreBinEntry` | mutation | admin | `{ entryId: string }` | `MediaBinRestoreSchema` |
 | emptyBin | `mediaLibrary.emptyBin` | mutation | admin | `{ entryId?: string }` | `MediaBinEmptySchema` |
 | setBinKeepDays | `mediaLibrary.setBinKeepDays` | mutation | admin | `{ days: number }` | `{ keepDays: number }` |
-| listFileHistory | `mediaLibrary.listFileHistory` | query | admin | `{ limit?: number; itemId?: string }` | `({ id: string; at: number; userName: string \| null; operation: "bin" \| "restore" \| "empty" \| "expire"; itemId: string \| null; title: string \| null; files: number; bytes: number })[]` |
+| listMoveTargets | `mediaLibrary.listMoveTargets` | query | admin | `{ itemId: string }` | `MediaMoveTargetsSchema` |
+| previewUseFolder | `mediaLibrary.previewUseFolder` | query | admin | `MediaTargetSchema` | `MediaUseFolderPreviewSchema` |
+| useFolder | `mediaLibrary.useFolder` | mutation | admin | `MediaTargetSchema` | `MediaUseFolderSchema` |
+| listFileHistory | `mediaLibrary.listFileHistory` | query | admin | `{ limit?: number; itemId?: string }` | `({ id: string; at: number; userName: string \| null; operation: "bin" \| "restore" \| "empty" \| "expire" \| "move" \| "use-folder"; itemId: string \| null; title: string \| null; files: number; bytes: number })[]` |
 | rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
 

@@ -8,6 +8,7 @@ import type { ItemRow } from '../rows.js'
 import { account } from './account.js'
 import { BinContext, type BinDeps } from './context.js'
 import { isInBinOf } from './disk.js'
+import { createFolderMethods, type FolderMethods } from './folder-provider.js'
 import { type FollowsOfTitle, followOf, refetchedOf, type TitleFollows } from './follows.js'
 import { moveToBin, type Selection, selectionOf, stateDeps, stopFetchingOf } from './move.js'
 import { daysLeftOf, expireBin, lengthenEntries, purgeEntry } from './purge.js'
@@ -25,7 +26,8 @@ export type MediaFiles = Pick<
   | 'emptyBin'
   | 'setBinKeepDays'
   | 'listFileHistory'
->
+> &
+  FolderMethods
 
 export type FilesErrorCode =
   | 'forbidden'
@@ -50,6 +52,8 @@ export interface MediaFilesDeps extends BinDeps {
   readonly follows: TitleFollows
   readonly users: () => Promise<readonly DominevoUserRef[]>
   readonly setKeepDays: (days: number) => Promise<void>
+  /** The library folders a film, or a series, may be kept in. */
+  readonly libraryRoots: (kind: Title['kind']) => Promise<readonly string[]>
 }
 
 /** The administrator in person, or a refusal. */
@@ -100,6 +104,11 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
   }
 
   const provider: MediaFiles = {
+    ...createFolderMethods(ctx, {
+      titleOf: async (caller, itemId) => titleOf(personAdmin(caller).userId, itemId),
+      admin: personAdmin,
+      libraryRoots: deps.libraryRoots,
+    }),
     getTitleFiles: async ({ itemId, caller }) => {
       const title = await titleOf(personAdmin(caller).userId, itemId)
       const follow = await followOf(deps.follows, title)

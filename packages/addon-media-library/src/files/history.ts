@@ -14,7 +14,7 @@ const HistoryRowSchema = z.object({
   id: z.string(),
   at: z.number().int(),
   userId: z.string().nullable(),
-  operation: z.enum(['bin', 'restore', 'empty', 'expire']),
+  operation: z.enum(['bin', 'restore', 'empty', 'expire', 'move', 'use-folder']),
   itemId: z.string().nullable(),
   title: z.string().nullable(),
   files: z.number().int().nonnegative(),

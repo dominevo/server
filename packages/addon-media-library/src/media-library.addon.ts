@@ -415,22 +415,25 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     }
 
     // The household's followed series: a TMDB catalog of aired episodes, refreshed daily on the backlog lane.
+    const seriesRoots = async (): Promise<readonly string[]> => {
+      const settings = await this.readSettings()
+      const sources = resolveSources(settings)
+      const videos = new Set(sources.videoRoots ?? [])
+      return [
+        settings.seriesPathTo || settings.seriesPathFrom,
+        ...sources.folderRoots.filter((root) => !videos.has(root)),
+      ].filter((root) => root !== '')
+    }
+    const movieRoots = async (): Promise<readonly string[]> =>
+      movieRootsOf(resolveSources(await this.readSettings()))
     const follows = new FollowService({
       db,
       logger,
       audit,
       now: () => Date.now(),
       tmdb: householdTmdb,
-      seriesRoots: async () => {
-        const settings = await this.readSettings()
-        const sources = resolveSources(settings)
-        const videos = new Set(sources.videoRoots ?? [])
-        return [
-          settings.seriesPathTo || settings.seriesPathFrom,
-          ...sources.folderRoots.filter((root) => !videos.has(root)),
-        ].filter((root) => root !== '')
-      },
-      movieRoots: async () => movieRootsOf(resolveSources(await this.readSettings())),
+      seriesRoots,
+      movieRoots,
       tmdbClient,
       libraryRoots: roots,
       rescan: () => scans.start('manual'),
@@ -724,6 +727,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       item: (userId, itemId) => store.itemRow(userId, itemId),
       follows,
       users: async () => ctx.api.userManagement.listUsers.query(),
+      libraryRoots: (kind) => (kind === 'series' ? seriesRoots() : movieRoots()),
     })
     // Before the first scan and before any request: a stop may have interrupted a move.
     await files.recover().catch((error: unknown) => {
