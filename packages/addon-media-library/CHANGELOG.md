@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.74] - 2027-01-01
+
 ### Changed
 
 - An administrator can point a film or a series to another folder that already has its files; watched marks, lists and the chosen match stay.

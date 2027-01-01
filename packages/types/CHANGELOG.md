@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.207] - 2027-01-01
+
 ### Changed
 
 - Media library: new methods to give a title another folder, by using one that has the files or by moving them, with preview and progress

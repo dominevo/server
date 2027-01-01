@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.277] - 2027-01-01
+
 ### Changed
 
 - An administrator can give a film or a series another folder: the new media library methods are served

@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.276",
+  "version": "0.1.277",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,10 +68,12 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.234",
-        "@dominevo/addon-agent-ui": ">=0.1.149",
-        "@dominevo/addon-media-library": ">=0.1.73",
-        "@dominevo/addon-pipeline": ">=0.1.56"
+        "@dominevo/addon-admin-ui": ">=0.1.235",
+        "@dominevo/addon-agent-ui": ">=0.1.150",
+        "@dominevo/addon-media-library": ">=0.1.74",
+        "@dominevo/addon-pipeline": ">=0.1.57",
+        "@dominevo/addon-provider-hikvision": ">=0.1.14",
+        "@dominevo/addon-provider-reolink": ">=0.1.17"
       },
       "wrapper": {
         "desktop": ">=0.1.0",

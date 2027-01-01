@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.57] - 2027-01-01
+
 ### Changed
 
 - Recorder: the hour ledger is read whole at start, in pages, so old closed hours are known from the first second instead of being listed from disk and adopted again after every start; a load that could not read everything says so and is not treated as complete.
