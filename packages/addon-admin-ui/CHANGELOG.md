@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- On the phone, a one-cell tile shows its state and a number on one line, from its own reading or from a second device (planning#1696).
+- On the phone, a dashboard page shows its quick chips: one line of devices, batteries and people at home, pressed with the same questions as tiles (planning#1697).
+- The dashboards app on the phone downloads about a fifth less.
+- On the phone, a dashboard page draws its chosen background, one of six quiet tints in dark and light.
+- Phone dashboards: a media player with a remote can take the remote style, with power, volume, channel and arrow keys on the tile by its size; a tap opens the whole remote, and a one-word name shrinks a little before it is cut
 
 ## [0.1.234] - 2027-01-01
 
@@ -80,11 +87,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Phone dashboards: a level just under full no longer looks cut, long names take two lines, and an event button no longer reads Listening
 - Phone dashboards: a thermostat, a lock, a device with buttons, a player and an alarm have their commands on the tile in the control style
 - Phone dashboards: a one-row alarm always says its name and state, and old values, missing devices, partial agendas and an unknown temperature unit are no longer shown as certain
-- On the phone, a one-cell tile shows its state and a number on one line, from its own reading or from a second device (planning#1696).
-- On the phone, a dashboard page shows its quick chips: one line of devices, batteries and people at home, pressed with the same questions as tiles (planning#1697).
-- The dashboards app on the phone downloads about a fifth less.
-- On the phone, a dashboard page draws its chosen background, one of six quiet tints in dark and light.
-- Phone dashboards: a media player with a remote can take the remote style, with power, volume, channel and arrow keys on the tile by its size; a tap opens the whole remote, and a one-word name shrinks a little before it is cut
 
 ## [0.1.225] - 2026-12-31
 
