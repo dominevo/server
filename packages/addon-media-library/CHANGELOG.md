@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Media search finds a title without typing the hyphens and other signs between its words
 - The information sheet of an episode, a film or a series leaves the page in sight above it, however long the description
+- Opening the settings from the player pauses the episode, and the online subtitles button goes straight to their account
 
 ## [0.1.70] - 2026-12-31
 
