@@ -435,10 +435,11 @@ export const IT: MediaCatalog = {
     'media.announced.unknown': 'La data di uscita non è ancora nota.',
     'media.announced.year': 'Prevista nel {{year}}.',
     'media.announced.day': 'Esce il {{date}}.',
+    'media.announced.aired': 'Uscita il {{date}}.',
+    'media.announced.allSeries': 'Questo interruttore vale per tutte le serie che segui.',
     'media.announced.since': 'Annunciata a {{month}}.',
     'media.announced.tell': 'Avvisami quando c’è una data',
-    'media.announced.note':
-      'Media controlla da solo una volta al giorno. Quando esce la data, le puntate compaiono anche nel calendario.',
+    'media.announced.note': 'Media controlla da solo una volta al giorno.',
     'media.series.airs': 'Esce il {{date}}',
     'media.series.airsToday': 'Esce oggi',
     'media.series.missingLabel': '{{episode}}. Manca dalla libreria',

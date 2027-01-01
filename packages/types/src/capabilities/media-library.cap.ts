@@ -502,8 +502,8 @@ export const MediaAbsentEpisodesSchema = z.object({
       }),
     )
     .readonly(),
-  /** The announced seasons, after every one the library holds. */
-  announced: z.array(MediaAnnouncedSeasonSchema),
+  /** The announced seasons, after every one the library holds; an addon that predates them says none. */
+  announced: z.array(MediaAnnouncedSeasonSchema).default([]),
 })
 export type MediaAbsentEpisodes = z.infer<typeof MediaAbsentEpisodesSchema>
 

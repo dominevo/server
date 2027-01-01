@@ -260,6 +260,8 @@ const SeasonChangeSchema = z.object({
   date: z.string().nullable(),
   /** When it was seen, on the hub's clock. */
   at: z.number().int(),
+  /** Numbered another way than the dates of the catalogue. */
+  elsewhere: z.boolean().optional(),
 })
 export type SeasonChange = z.infer<typeof SeasonChangeSchema>
 

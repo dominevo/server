@@ -149,6 +149,8 @@ export interface ReleaseWorld {
       readonly cinema?: string | null
       /** A series: the announced seasons of the last read; `null`: they were never read. */
       readonly announced?: readonly { season: number; date: string | null }[] | null
+      /** A series the catalogue numbers another way than the library does. */
+      readonly numberedElsewhere?: boolean
     },
   ) => Promise<void>
   /** The library has these files since `at`, and lists them since `listedAt`: a movie, or the episodes of a series. */
@@ -457,7 +459,13 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
       tmdbId,
       title,
       dates,
-      { createdAt = 1, fromSeason = 1, cinema = null, announced = null } = {},
+      {
+        createdAt = 1,
+        fromSeason = 1,
+        cinema = null,
+        announced = null,
+        numberedElsewhere = false,
+      } = {},
     ) => {
       const isMovie = dates === null || typeof dates === 'string'
       const id = `${isMovie ? 'tmdb-movie' : 'tmdb'}:${String(tmdbId)}`
@@ -478,6 +486,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
         : {
             kind: 'series',
             catalogCheckedAt: world.now,
+            numberedElsewhere,
             announced:
               announced === null
                 ? null

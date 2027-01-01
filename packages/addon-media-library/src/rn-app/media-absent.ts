@@ -146,6 +146,15 @@ export function seasonChoices(
 
 export type AirLabel = { readonly today: true } | { readonly today: false; readonly date: string }
 
+/** Whether a `YYYY-MM-DD` day is before today, by the calendar of this device. */
+export function isDayOver(date: string, now: number): boolean {
+  const [, year, month, day] = (DATE.exec(date) ?? []).map(Number)
+  if (year === undefined || month === undefined || day === undefined) return false
+  const today = new Date(now)
+  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  return new Date(year, month - 1, day) < midnight
+}
+
 /** When an upcoming episode airs, in words; the year only when it is not this one. */
 export function airLabel(airDate: string, now: number, language: string): AirLabel {
   const [, year, month, day] = (DATE.exec(airDate) ?? []).map(Number)

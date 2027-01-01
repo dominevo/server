@@ -8,6 +8,7 @@ import { cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { parseAbsent, seasonChoices } from '../media-absent.js'
 import { DEFAULT_MEDIA_PREFS, useMediaPrefsStore } from '../media-prefs-store.js'
+import { fakeHost } from './host-stubs/fake-host.js'
 import { setKitAppRules } from './host-stubs/viewer-kit.js'
 import {
   fakeRules,
@@ -125,6 +126,48 @@ describe('an announced season on the series page', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('false')
     fireEvent.click(toggle)
     await waitFor(() => expect(hub.rule('season-dated')?.enabled).toBe(true))
+  })
+
+  it('says that the notice is for every followed series', async () => {
+    const view = mount([announced()])
+    fireEvent.click(await view.findByTestId('media-season-3'))
+    const card = await view.findByTestId('media-announced')
+    await waitFor(() => expect(card.textContent).toContain('all the series you follow'))
+    expect(card.textContent).not.toContain('calendar')
+  })
+
+  it('that became real while it was picked shows its episodes', async () => {
+    const view = mount([announced()])
+    fireEvent.click(await view.findByTestId('media-season-3'))
+    await view.findByTestId('media-announced')
+    fakeHost.hub['mediaLibrary.listSeasons'] = [
+      { seasonNumber: 2, episodeCount: 1, watchedCount: 0, posterUrl: null },
+      { seasonNumber: 3, episodeCount: 1, watchedCount: 0, posterUrl: null },
+    ]
+    fakeHost.hub['mediaLibrary.listEpisodes'] = [
+      {
+        id: 'e3',
+        kind: 'episode',
+        title: 'New part',
+        seriesId: 'sr1',
+        seasonNumber: 3,
+        episodeNumber: 1,
+        addedAt: 1,
+        playable: true,
+        progress: null,
+      },
+    ]
+    fakeHost.hub['mediaLibrary.listAbsentEpisodes'] = { episodes: [], seasons: [], announced: [] }
+    await view.client.invalidateQueries()
+    await view.findByTestId('media-episode-e3')
+    expect(view.queryByTestId('media-announced')).toBeNull()
+  })
+
+  it('of a day that is over says since when it is out', async () => {
+    const view = mount([announced({ date: '2026-03-14' })])
+    fireEvent.click(await view.findByTestId('media-season-3'))
+    const card = await view.findByTestId('media-announced')
+    expect(card.textContent).toContain('Out since March 14, 2026.')
   })
 
   it('that has its day says it, and offers no notice for one', async () => {

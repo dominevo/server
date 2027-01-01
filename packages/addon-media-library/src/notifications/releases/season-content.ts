@@ -26,17 +26,20 @@ export interface SeasonItem {
   readonly change: SeasonChange
 }
 
-/** The seasons of a title that its owner's own season notices tell, and that the news leave out. */
+/**
+ * What the owner's own season notices tell of a title, in the numbering of its dates: the news need
+ * not say the same again.
+ */
 export async function toldBySeasonKinds(
   { store, watch }: Pick<ReleaseContentDeps, 'store' | 'watch'>,
   ownerUserId: string,
   title: TitleRef,
-): Promise<ReadonlySet<number>> {
-  const changes = await watch.seasonChangesOf(title)
-  const told = new Set<number>()
-  for (const { season, what } of changes) {
-    const rule = await store.of({ kind: what, ownerUserId })
-    if (rule.enabled && rule.config.targetIds.length > 0) told.add(season)
+): Promise<readonly SeasonChange[]> {
+  const told: SeasonChange[] = []
+  for (const change of await watch.seasonChangesOf(title)) {
+    if (change.elsewhere === true) continue
+    const rule = await store.of({ kind: change.what, ownerUserId })
+    if (rule.enabled && rule.config.targetIds.length > 0) told.push(change)
   }
   return told
 }

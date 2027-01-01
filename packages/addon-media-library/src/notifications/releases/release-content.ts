@@ -1,5 +1,6 @@
 /** What each kind of release notification has to say to one person, read at the moment of the send. */
 import type { IScopedLogger, Locale } from '@dominevo/types'
+import { isDay } from '../../announced-seasons.js'
 import { addDays, dayOf } from '../../calendar-day.js'
 import type { CollectionService, JoinedMovies } from '../../collection-service.js'
 import type { FollowedTitle, HeldCalendar, SeesTitle } from '../../follow-service.js'
@@ -9,10 +10,10 @@ import { missingContent } from './missing-content.js'
 import { type CollectionNews, newsWords, type TitleNews, writableNews } from './news-text.js'
 import { problemsContent } from './problems-content.js'
 import type { ReleasePosterWish } from './release-posters.js'
-import { type DateChange, idleDaysOf } from './record-kinds.js'
+import { type DateChange, idleDaysOf, type SeasonChange } from './record-kinds.js'
 import { releaseSubjectId } from './release-audience.js'
 import { seasonContent, toldBySeasonKinds } from './season-content.js'
-import { CHANGES_KEPT_MS, newsBetween } from './release-dates.js'
+import { CHANGES_KEPT_MS, type DateNews, newsBetween } from './release-dates.js'
 import type { ReleaseWords } from './release-lines.js'
 import type { ProblemsNote, ReleaseRule, ReleaseRuleStore } from './release-store.js'
 import { groupReleases, releaseWords } from './release-text.js'
@@ -153,6 +154,24 @@ interface NewsRange {
 interface FollowedChanges {
   readonly followed: FollowedTitle
   readonly changes: readonly DateChange[]
+  /** What the person's season notices tell of this title. */
+  readonly told: readonly SeasonChange[]
+}
+
+/**
+ * Whether a season notice says the same as a line of the news: that a season is announced or has its
+ * date, with that date. A later move or loss of the date, or a date the notice did not have, is news.
+ */
+function isSaidByNotice(
+  { what, opens, season, to }: DateNews,
+  told: readonly SeasonChange[],
+): boolean {
+  if (!opens || (what !== 'announced' && what !== 'dated')) return false
+  // A day the notice gave that the news no longer have is news; a year or nothing says as much.
+  return told.some(
+    (change) =>
+      change.season === season && (change.date === to || (to === null && !isDay(change.date))),
+  )
 }
 
 /** What a person may be told of: the dates of the titles, and the movies that joined a collection. */
@@ -181,9 +200,10 @@ function newsMessage(
   { after, until, today }: NewsRange,
   targetIds: readonly string[],
 ): ReleaseMessageContent | null {
-  const told = titles.flatMap(({ followed, changes }): readonly TitleNews[] => {
+  const told = titles.flatMap(({ followed, changes, told }): readonly TitleNews[] => {
     const wanted = newsBetween(changes, { after, until }, today).filter(
-      ({ season }) => season === null || season >= followed.fromSeason,
+      (line) =>
+        (line.season === null || line.season >= followed.fromSeason) && !isSaidByNotice(line, told),
     )
     const news = writableNews(wanted, today, (what, error) =>
       logger.warn('release news: a line cannot be written and is left out', {
@@ -230,13 +250,10 @@ async function newsContent(
     const { title } = followed
     if (stopped.has(titleKeyOf(title.kind, title.tmdbId))) continue
     const changes = await deps.watch.changesOf(title)
-    // A season the person is told of by its own notice is not told here a second time.
-    const toldElsewhere = await toldBySeasonKinds(deps, rule.ownerUserId, title)
     titles.push({
       followed,
-      changes: changes.filter(
-        ({ season, opens }) => !(opens && season !== null && toldElsewhere.has(season)),
-      ),
+      changes,
+      told: await toldBySeasonKinds(deps, rule.ownerUserId, title),
     })
   }
   const joined = (await deps.collections.joined()).map((collection) => ({

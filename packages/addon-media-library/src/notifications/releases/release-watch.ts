@@ -62,7 +62,7 @@ export class ReleaseWatch {
   }
 
   private async look(follow: DatedFollow): Promise<void> {
-    const { title, followedAt, checkedAt, announced, parts } = follow
+    const { title, followedAt, checkedAt, announced, numberedElsewhere, parts } = follow
     if (checkedAt === null) return
     const seen = (this.seen ??= await this.stored())
     const id = titleKeyOf(title.kind, title.tmdbId)
@@ -71,7 +71,8 @@ export class ReleaseWatch {
     const { rows, now, logger } = this.deps
     const before = (await rows.get(id))?.data ?? null
     const at = now()
-    const after = afterRead(before, { ...read, announced, parts: await parts() }, at, dayOf(at))
+    const latest = { ...read, announced, numberedElsewhere, parts: await parts() }
+    const after = afterRead(before, latest, at, dayOf(at))
     if (after !== null) {
       await rows.put({ id, at, data: after })
       const count = [...after.changes, ...(after.seasonChanges ?? [])].filter(

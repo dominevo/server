@@ -20,7 +20,12 @@ import type {
 import { ABSENT_EPISODES_MAX } from '@dominevo/types'
 import { CollectionStore, stoppedWrite } from './collection-store.js'
 import { posterPathOf } from './library-store.js'
-import { type AnnouncedSeason, announcedOf, keptAnnounced } from './announced-seasons.js'
+import {
+  type AnnouncedSeason,
+  keptAnnounced,
+  type SeasonsRead,
+  standing,
+} from './announced-seasons.js'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import type { AuditWriter } from './audit-ledger.js'
 import { addDays, dayOf } from './calendar-day.js'
@@ -32,7 +37,6 @@ import type {
   ProviderEpisode,
   ProviderMatch,
   ProviderSeason,
-  SeasonListing,
 } from './metadata.js'
 import { MovieFactsStore, type MovieFactsById } from './movie-facts.js'
 import type { AppearedFile } from './scanner.js'
@@ -272,6 +276,8 @@ export interface DatedFollow {
   readonly checkedAt: number | null
   /** The announced seasons of a series; `null`: never read, or a movie. */
   readonly announced: ReadonlyArray<Pick<AnnouncedSeason, 'season' | 'date'>> | null
+  /** The announced seasons are numbered another way than {@link parts}: the two never mix. */
+  readonly numberedElsewhere?: boolean
   /** Its dates, the specials left out. */
   readonly parts: () => Promise<readonly DatedPart[]>
 }
@@ -300,6 +306,11 @@ export interface HeldCalendar {
 }
 
 /** A file whose number the catalog does not have: the library numbers this series another way. */
+/** The last season the library holds a file of; 0: none. */
+function lastHeldSeason(held: readonly LibraryEpisode[]): number {
+  return Math.max(0, ...held.flatMap(({ filePath, season }) => (filePath === null ? [] : [season])))
+}
+
 function strayIn(
   held: readonly LibraryEpisode[],
   known: ReadonlySet<string>,
@@ -502,11 +513,11 @@ export class FollowService {
         })
     // Kept on the follow, not only on its episodes: a series with none yet was checked all the same.
     const { seasons, ...outlook } = await this.outlookOf(follow, tmdb)
-    const announced = await this.announcedNow(follow, listed, seasons, refreshedAt)
+    const kept = await this.announcedNow(follow, tmdb.id, listed, seasons, refreshedAt)
     await this.deps.db.upsertMany(
       FOLLOWED,
       ['id'],
-      [{ ...follow, ...outlook, announced, catalogCheckedAt: refreshedAt }],
+      [{ ...follow, ...outlook, ...kept, catalogCheckedAt: refreshedAt }],
     )
     return true
   }
@@ -544,44 +555,47 @@ export class FollowService {
    */
   private async announcedNow(
     follow: FollowedRow,
+    catalogueId: string,
     listed: readonly ProviderEpisode[],
     seasons: readonly ProviderSeason[] | undefined,
     at: number,
-  ): Promise<AnnouncedSeason[] | null> {
+  ): Promise<Pick<FollowedRow, 'announced' | 'numberedElsewhere'>> {
     const held = follow.announced ?? null
     const { copies, episodes } = await this.libraryCopies(follow)
     const known = new Set(listed.map((entry) => episodeKey(entry.season, entry.episode)))
-    let listing: SeasonListing | null | 'none'
-    if (strayIn(episodes, known) !== undefined) {
-      listing = await this.otherListing(follow, copies, episodes)
-    } else if (seasons === undefined) {
-      listing = null
-    } else {
+    const numberedElsewhere = strayIn(episodes, known) !== undefined
+    let read: SeasonsRead | null = null
+    if (numberedElsewhere) {
+      const other = await this.otherListing(follow, copies, episodes)
+      read = other === null ? null : { ...other, numberedElsewhere }
+    } else if (seasons !== undefined) {
       const dated = listed.map(({ season, episode, airDate }) => ({
         season,
         episode,
         airDate: airDate ?? null,
       }))
-      listing = { seasons, episodes: dated }
+      read = { listing: { seasons, episodes: dated }, source: catalogueId, numberedElsewhere }
     }
-    if (listing === null) return held
-    // "No source numbers it like this" is not a first read: nothing was read of it.
-    if (listing === 'none') return held === null ? null : []
-    return keptAnnounced(announcedOf(listing, dayOf(this.deps.now())), held, at)
+    if (read === null) return { announced: held, numberedElsewhere }
+    const lastHeld = lastHeldSeason(episodes)
+    const announced = keptAnnounced(read, held, { today: dayOf(this.deps.now()), at, lastHeld })
+    return { announced, numberedElsewhere }
   }
 
-  /** The first other source that lists every file of the library; `null`: one could not be asked. */
+  /**
+   * The first other source that lists every file of the library; `null`: none does, or one could not
+   * be asked. Neither is an answer about a season.
+   */
   private async otherListing(
     follow: FollowedRow,
     copies: readonly ItemRow[],
     episodes: readonly LibraryEpisode[],
-  ): Promise<SeasonListing | null | 'none'> {
+  ): Promise<Pick<SeasonsRead, 'listing' | 'source'> | null> {
     const ids = {
       tmdbId: follow.tmdbId,
       tvdbId: copies.find((row) => row.tvdbId !== null)?.tvdbId ?? null,
       imdbId: copies.find((row) => row.imdbId !== null)?.imdbId ?? null,
     }
-    let failed = false
     for (const source of (await this.deps.otherNumberings?.()) ?? []) {
       if (source.lookup === undefined || source.numbering === undefined) continue
       try {
@@ -589,9 +603,8 @@ export class FollowService {
         if (match === null) continue
         const listing = await source.numbering(match)
         const known = listing.episodes.map((entry) => episodeKey(entry.season, entry.episode))
-        if (strayIn(episodes, new Set(known)) === undefined) return listing
+        if (strayIn(episodes, new Set(known)) === undefined) return { listing, source: source.id }
       } catch (error) {
-        failed = true
         this.deps.logger.warn('seasons not read from a second source: the held ones are kept', {
           tags: { seriesId: follow.id },
           meta: {
@@ -601,7 +614,7 @@ export class FollowService {
         })
       }
     }
-    return failed ? null : 'none'
+    return null
   }
 
   /** Every library series a followed one is, and the episodes they hold. */
@@ -1097,13 +1110,9 @@ export class FollowService {
 
   /** The announced seasons that come after every one the library holds a file of. */
   private async announcedAfter(follow: FollowedRow): Promise<MediaAnnouncedSeason[]> {
-    const kept = follow.announced ?? []
+    const kept = standing(follow.announced ?? [])
     if (kept.length === 0) return []
-    const { episodes } = await this.libraryCopies(follow)
-    const lastHeld = Math.max(
-      0,
-      ...episodes.flatMap(({ filePath, season }) => (filePath === null ? [] : [season])),
-    )
+    const lastHeld = lastHeldSeason((await this.libraryCopies(follow)).episodes)
     return kept
       .filter(({ season }) => season > lastHeld && season >= follow.fromSeason)
       .map(({ season, date, overview, seenAt }) => ({
@@ -1270,7 +1279,10 @@ export class FollowService {
       checkedAt: (isMovie(row) ? row.datesCheckedAt : row.catalogCheckedAt) ?? null,
       announced: isMovie(row)
         ? null
-        : (row.announced?.map(({ season, date }) => ({ season, date })) ?? null),
+        : row.announced
+          ? standing(row.announced).map(({ season, date }) => ({ season, date }))
+          : null,
+      numberedElsewhere: row.numberedElsewhere === true,
       parts: async () =>
         isMovie(row)
           ? [

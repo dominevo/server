@@ -431,10 +431,11 @@ export const EN: MediaCatalog = {
     'media.announced.unknown': 'The release date is not known yet.',
     'media.announced.year': 'Expected in {{year}}.',
     'media.announced.day': 'Out on {{date}}.',
+    'media.announced.aired': 'Out since {{date}}.',
+    'media.announced.allSeries': 'This switch is for all the series you follow.',
     'media.announced.since': 'Announced in {{month}}.',
     'media.announced.tell': 'Tell me when there is a date',
-    'media.announced.note':
-      'Media checks by itself once a day. When the date comes out, the episodes appear in the calendar too.',
+    'media.announced.note': 'Media checks by itself once a day.',
     'media.series.airs': 'Airs on {{date}}',
     'media.series.airsToday': 'Airs today',
     'media.series.missingLabel': '{{episode}}. Missing from the library',

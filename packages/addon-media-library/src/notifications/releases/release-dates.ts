@@ -21,6 +21,7 @@ export interface CatalogRead {
   readonly parts: readonly DatedPart[]
   /** Absent like `null`: the announced seasons were never read. */
   readonly announced?: DatedFollow['announced']
+  readonly numberedElsewhere?: boolean
 }
 
 type PartRef = Pick<DatedPart, 'season' | 'episode' | 'isCinema'>
@@ -150,7 +151,11 @@ export function afterRead(
   const isSameFollow = before !== null && before.followedAt === followedAt
   const memory = seasonsAfter(
     isSameFollow ? before : null,
-    { announced: read.announced ?? null, parts },
+    {
+      announced: read.announced ?? null,
+      parts,
+      numberedElsewhere: read.numberedElsewhere === true,
+    },
     { at, today },
   )
   return {

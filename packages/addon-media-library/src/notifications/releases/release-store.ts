@@ -126,7 +126,7 @@ const PER_TARGET: readonly ReleaseKind[] = ['news', 'missing', 'problems', 'anno
 
 /** Up to where a target that starts now counts as told; `null`: this kind does not go by time. */
 function baselineOf(kind: ReleaseKind, config: ReleaseConfig, at: number): number | null {
-  if (kind === 'news') return at
+  if (kind === 'news' || kind === 'announced' || kind === 'dated') return at
   return kind === 'missing' ? dayStartMs(addDays(dayOf(at), -missingDaysOf(config))) : null
 }
 

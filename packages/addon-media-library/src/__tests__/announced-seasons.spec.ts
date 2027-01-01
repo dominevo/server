@@ -261,3 +261,113 @@ describe('a series the source numbers another way', () => {
     expect(await announced()).toHaveLength(1)
   })
 })
+
+describe('a known announced season', () => {
+  const DAY_MS = 86_400_000
+  const numbers = async (): Promise<readonly number[]> =>
+    ((await service.absentEpisodes(SERIES, 1))?.announced ?? []).map((s) => s.seasonNumber)
+  const readOn = async (day: number): Promise<void> => {
+    clock = NOW + day * DAY_MS
+    await service.refresh(SERIES)
+  }
+
+  beforeEach(async () => {
+    seasons = [season(1), season(2)]
+    await readOn(0)
+    seasons = [season(1), season(2), season(3)]
+    await readOn(1)
+  })
+
+  it('leaves only when its source answered without it on two different days', async () => {
+    seasons = []
+    await readOn(2)
+    await readOn(2)
+    expect(await numbers()).toEqual([3])
+    await readOn(3)
+    expect(await numbers()).toEqual([])
+  })
+
+  it('that is listed again starts the count anew', async () => {
+    seasons = []
+    await readOn(2)
+    seasons = [season(3)]
+    await readOn(3)
+    seasons = []
+    await readOn(4)
+    expect(await numbers()).toEqual([3])
+  })
+
+  it('that comes back after it left keeps when it was first seen', async () => {
+    seasons = []
+    await readOn(2)
+    await readOn(3)
+    seasons = [season(3)]
+    await readOn(4)
+    expect(await announced()).toMatchObject([{ seasonNumber: 3, announcedAt: NOW + DAY_MS }])
+  })
+
+  it('stays when the source changes after one new file, and no other source has it', async () => {
+    await holds([[2, 2]])
+    second = { seasons: [], episodes: [] }
+    await readOn(2)
+    await readOn(3)
+    expect(await numbers()).toEqual([3])
+    second = {
+      seasons: [season(1), season(2)],
+      episodes: [
+        { season: 1, episode: 1, airDate: '2025-01-01' },
+        { season: 2, episode: 1, airDate: '2026-01-01' },
+        { season: 2, episode: 2, airDate: '2026-01-08' },
+      ],
+    }
+    await readOn(4)
+    await readOn(5)
+    expect(await numbers()).toEqual([3])
+  })
+
+  it('stays, with its day, while its source lists it after that day without episodes', async () => {
+    seasons = [season(3, '2026-06-18')]
+    await readOn(2)
+    await readOn(9)
+    expect(await announced()).toMatchObject([{ seasonNumber: 3, date: '2026-06-18' }])
+  })
+})
+
+describe('the dates of a series numbered another way', () => {
+  const own = [
+    { season: 1, episode: 1, airDate: '2025-01-01' },
+    { season: 2, episode: 1, airDate: '2026-01-01' },
+  ]
+  beforeEach(async () => {
+    listed = [ep(1, 1, '2025-01-01'), ep(1, 2, '2026-01-01'), ep(3, 1, '2026-09-09')]
+    seasons = [season(1), season(3)]
+    second = { seasons: [season(1), season(2), season(3)], episodes: own }
+    await service.refresh(SERIES)
+  })
+
+  it('keeps an announced season with the day of its first episode until a file of it is there', async () => {
+    second = {
+      seasons: [season(1), season(2), season(3)],
+      episodes: [
+        ...own,
+        { season: 3, episode: 2, airDate: '2027-03-21' },
+        { season: 3, episode: 1, airDate: '2027-03-14' },
+      ],
+    }
+    await service.refresh(SERIES)
+    expect(await announced()).toMatchObject([{ seasonNumber: 3, date: '2027-03-14' }])
+    clock = new Date(2027, 3, 1).getTime()
+    await service.refresh(SERIES)
+    expect(await announced()).toMatchObject([{ seasonNumber: 3, date: '2027-03-14' }])
+    await holds([[3, 1]])
+    await service.refresh(SERIES)
+    // Nothing is left to say of it: its numbering lists no missing episodes either.
+    expect(await announced()).toBeNull()
+  })
+
+  it('is said to the watch as its own numbering, without the gone ones', async () => {
+    const [follow] = await service.datedFollows()
+    expect(follow?.numberedElsewhere).toBe(true)
+    expect(follow?.announced).toEqual([{ season: 3, date: null }])
+  })
+})

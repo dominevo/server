@@ -333,6 +333,8 @@ export const FollowedRowSchema = z.object({
   id: z.string(),
   /** Series: the announced seasons; `null` while they were never read. */
   announced: z.array(AnnouncedSeasonSchema).nullish(),
+  /** Series: the library numbers it another way than the catalogue, so its seasons do too. */
+  numberedElsewhere: z.boolean().nullish(),
   tmdbId: z.number().int(),
   title: z.string(),
   year: z.number().int().nullable(),
@@ -665,6 +667,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('fromSeason', true),
       int('createdAt', true),
       { name: 'announced', type: 'JSON' },
+      { name: 'numberedElsewhere', type: 'BOOLEAN' },
       text('kind'),
       text('homeDate'),
       text('cinemaDate'),

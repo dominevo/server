@@ -13,7 +13,7 @@ import {
   type KitIconComponent,
 } from '@dominevo/viewer-kit'
 import type { MediaAnnouncedSeason as Announced } from '@dominevo/types'
-import { announcedDay, announcedMonth } from '../media-absent.js'
+import { announcedDay, announcedMonth, isDayOver } from '../media-absent.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { useMediaLanguage } from '../use-media.js'
 import { useMediaNotify } from '../use-media-notify.js'
@@ -26,20 +26,26 @@ const Bell: KitIconComponent = ({ color }) => <Icon name="bell" size={18} color=
 
 function DateNotice(): React.JSX.Element | null {
   const t = useMediaT()
+  const { colors } = useKitTheme()
   const notify = useMediaNotify()
   const row = notify.rows.find(({ kind }) => kind.kindId === DATED_KIND_ID)
   // Not read is not "off": no switch until what it says is known.
   if (row === undefined || row.status === 'unread' || ToggleRow === undefined) return null
   return (
-    <ToggleRow
-      icon={Bell}
-      label={t('media.announced.tell')}
-      value={row.status === 'on'}
-      onValueChange={(on) => notify.toggle(row, on)}
-      haptic="action"
-      disabled={row.rule?.readOnly === true}
-      last
-    />
+    <>
+      <ToggleRow
+        icon={Bell}
+        label={t('media.announced.tell')}
+        value={row.status === 'on'}
+        onValueChange={(on) => notify.toggle(row, on)}
+        haptic="action"
+        disabled={row.rule?.readOnly === true}
+        last
+      />
+      <Text style={[styles.note, { color: colors.foregroundMuted }]}>
+        {t('media.announced.allSeries')}
+      </Text>
+    </>
   )
 }
 
@@ -52,9 +58,10 @@ export function MediaAnnouncedSeason({
   const { colors } = useKitTheme()
   const language = useMediaLanguage()
   const day = announcedDay(season.date, language)
+  const isOut = season.date !== null && isDayOver(season.date, Date.now())
   const when =
     day !== null
-      ? t('media.announced.day', { date: day })
+      ? t(isOut ? 'media.announced.aired' : 'media.announced.day', { date: day })
       : season.date !== null
         ? t('media.announced.year', { year: season.date })
         : t('media.announced.unknown')

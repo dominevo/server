@@ -100,4 +100,81 @@ describe('a followed series', () => {
     await evening(1)
     expect(said().filter((line) => line.startsWith('News'))).toHaveLength(1)
   })
+
+  it('a date that moves after the announcement reaches the news', async () => {
+    await w.save('news', 'ann')
+    await noon(0, () => reads([]))
+    await noon(1, () => reads([], { ...AIRED, '2x1': '2027-03-14' }))
+    await evening(1)
+    await noon(2, () => reads([], { ...AIRED, '2x1': '2027-04-01' }))
+    await evening(2)
+    expect(said().filter((line) => line.startsWith('News'))).toHaveLength(1)
+    expect(said().at(-1)).toContain('April 1')
+  })
+
+  it('a date that leaves after the announcement reaches the news', async () => {
+    await w.save('news', 'ann')
+    await noon(0, () => reads([]))
+    await noon(1, () => reads([], { ...AIRED, '2x1': '2027-03-14' }))
+    await evening(1)
+    for (const day of [2, 3]) await noon(day, () => reads([], { ...AIRED, '2x1': null }))
+    await evening(3)
+    expect(said().filter((line) => line.startsWith('News'))).toHaveLength(1)
+  })
+
+  it('the news give a date to a person whose announcement had none', async () => {
+    await w.save('dated', 'ann', { targetIds: [] })
+    await w.save('news', 'ann')
+    await noon(0, () => reads([]))
+    await noon(1, () => reads([{ season: 2, date: null }]))
+    await evening(1)
+    await noon(2, () => reads([], { ...AIRED, '2x1': '2027-03-14' }))
+    await evening(2)
+    expect(said().filter((line) => line.startsWith('News'))).toHaveLength(1)
+  })
+
+  it('numbered another way, takes its date from its own source and never from the catalogue', async () => {
+    const elsewhere = (date: string | null) =>
+      w.answers(
+        1,
+        NAME,
+        { ...AIRED, '3x1': '2027-09-09' },
+        {
+          announced: [{ season: 3, date }],
+          numberedElsewhere: true,
+        },
+      )
+    await noon(0, () => elsewhere(null))
+    await noon(1, () => elsewhere(null))
+    await evening(1)
+    expect(said()).toEqual([])
+    await noon(2, () => elsewhere('2027-03-14'))
+    await evening(2)
+    expect(said()).toEqual(['Season 3 has a date | North Harbour · from March 14, 2027'])
+  })
+
+  it('switched off and on again, sends nothing of the time it was off', async () => {
+    await noon(0, () => reads([]))
+    await noon(1, () => reads([{ season: 2, date: null }]))
+    await evening(1)
+    await w.save('announced', 'ann', { targetIds: [] })
+    await noon(2, () =>
+      reads([
+        { season: 2, date: null },
+        { season: 3, date: null },
+      ]),
+    )
+    await w.save('announced', 'ann')
+    await evening(2)
+    expect(said()).toHaveLength(1)
+  })
+
+  it('a phone added to a live notice gets nothing old', async () => {
+    await noon(0, () => reads([]))
+    await noon(1, () => reads([{ season: 2, date: null }]))
+    await evening(1)
+    await w.save('announced', 'ann', { targetIds: ['ann-phone', 'ben-phone'] })
+    await evening(2)
+    expect(said()).toHaveLength(1)
+  })
 })

@@ -155,9 +155,20 @@ export function MediaSeriesScreen({
   )
   const shownOpening = held ?? computedOpening
   const [picked, setPicked] = useState<number | null>(null)
-  const season = picked ?? shownOpening
   // An announced season has nothing to list: it is chosen to read its card.
   const [announcedPick, setAnnouncedPick] = useState<number | null>(null)
+  // The seasons are read from the season the page opened on, so choosing another does not take one
+  // away while its own answer is on the way.
+  const lackingSeasons = useAbsentEpisodes(seriesId, shownOpening).absent
+  const choices = useMemo(
+    () => seasonChoices(seasons.data ?? [], lackingSeasons),
+    [seasons.data, lackingSeasons],
+  )
+  const pickedChoice = choices.find((choice) => choice.seasonNumber === announcedPick)
+  const announced = pickedChoice?.announced ?? null
+  // One that was picked while it was announced and is a real season now is shown as one.
+  const arrived = pickedChoice !== undefined && announced === null ? announcedPick : null
+  const season = arrived ?? picked ?? shownOpening
   const episodes = useEpisodes(seriesId, season)
   const openingEpisodes = useEpisodes(seriesId, computedOpening)
   const known = useMemo(
@@ -183,24 +194,18 @@ export function MediaSeriesScreen({
   const [headerHeight, setHeaderHeight] = useState(0)
   // A season was chosen or jumped to: once its episodes are on screen, land on its first unwatched one.
   const landOnUnwatched = useRef(false)
-  // What the library lacks, set among the episodes once those are read. The seasons are read from the season the page opened on, so choosing
-  // another does not take one away while its own answer is on the way.
+  // What the library lacks, set among the episodes once those are read.
   const lacking = useAbsentEpisodes(seriesId, season)
-  const lackingSeasons = useAbsentEpisodes(seriesId, shownOpening).absent
   const rows = useMemo(
     () =>
-      episodes.data === undefined || announcedPick !== null
+      episodes.data === undefined || announced !== null
         ? []
         : seriesRows(episodes.data, lacking.absent, season),
-    [episodes.data, lacking.absent, season, announcedPick],
+    [episodes.data, lacking.absent, season, announced],
   )
   // The library's own episodes are enough to land on: what is absent may take long to be known, and
   // the list is not scrolled again when it is.
   const landable = episodes.data !== undefined ? rows : undefined
-  const choices = useMemo(
-    () => seasonChoices(seasons.data ?? [], lackingSeasons),
-    [seasons.data, lackingSeasons],
-  )
   // A computer has the room for "Play on" and the menu beside Play; a phone keeps them in the bar.
   const { computer } = useMediaDevice()
   const { contentWidth } = useMediaFrame()
@@ -234,14 +239,13 @@ export function MediaSeriesScreen({
         : { index, viewPosition: 0.5, animated: true },
     )
   }, [landable, season, headerHeight])
-  const announced =
-    choices.find((choice) => choice.seasonNumber === announcedPick)?.announced ?? null
   const chooseSeason = (next: number): void => {
     const card = choices.find((choice) => choice.seasonNumber === next)?.announced ?? null
     setAnnouncedPick(card === null ? null : next)
     // The season under it stays: the buttons and the menu keep speaking of that one.
-    if (card !== null || next === season) return
-    landOnUnwatched.current = true
+    if (card !== null) return
+    if (next !== season) landOnUnwatched.current = true
+    else if (arrived === null) return
     setPicked(next)
   }
   const jumpTo = seasons.data === undefined ? null : jumpSeason(seasons.data, season)
@@ -536,7 +540,7 @@ export function MediaSeriesScreen({
   const seasonPicker = (
     <MediaSeasonPicker
       seasons={choices}
-      selected={announcedPick ?? season}
+      selected={announced === null ? season : announcedPick}
       computer={computer}
       seriesPoster={seriesPoster}
       onChoose={chooseSeason}
