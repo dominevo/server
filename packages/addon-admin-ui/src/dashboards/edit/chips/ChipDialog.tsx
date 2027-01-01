@@ -74,7 +74,11 @@ export function ChipDialog(props: ChipDialogProps): ReactNode {
                 data-testid="chip-preview"
                 className="flex min-h-16 items-center justify-center rounded-xl bg-background p-3"
               >
-                {isComplete(draft) && <ChipPill face={editedChipFace(chip, tileOf, words)} />}
+                {isComplete(draft) ? (
+                  <ChipPill face={editedChipFace(chip, tileOf, words)} />
+                ) : (
+                  <p className="text-center text-xs text-foreground-muted">{label('empty')}</p>
+                )}
               </div>
               <FormField label={label('source')}>
                 <ViewSwitch

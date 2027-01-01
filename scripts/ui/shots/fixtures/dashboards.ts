@@ -7,6 +7,11 @@ import {
   LARGE_TILES,
 } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-large'
 import {
+  EXTRAS_BATTERIES,
+  EXTRAS_PLAYER,
+  EXTRAS_TILES,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-extras'
+import {
   STYLE_DETAILS,
   STYLE_STATUS,
   STYLE_TILES,
@@ -494,9 +499,14 @@ const DETAILS = new Map([
 const TILES = new Map([
   ...DEMO_TILES,
   ...APPLIANCE,
-  ...[...LARGE_TILES, ...STYLE_TILES, ...READING_TILES, ...ROOM_TILES, ...PEOPLE_TILES].map(
-    (tile) => [tile.authority, tile] as const,
-  ),
+  ...[
+    ...LARGE_TILES,
+    ...STYLE_TILES,
+    ...READING_TILES,
+    ...ROOM_TILES,
+    ...PEOPLE_TILES,
+    ...EXTRAS_TILES,
+  ].map((tile) => [tile.authority, tile] as const),
   ...WHOLE.map(({ tile }) => [tile.authority, tile] as const),
 ])
 
@@ -510,6 +520,59 @@ const REMOTE_HANDLERS = Object.fromEntries(
     'mut:remote.sendMediaCommand',
   ].map((method) => [method, remote.handlers[method]]),
 )
+
+/** `?dashboards=extras`: a remote with every key a tile draws, on the player of that page. */
+const TILE_KEYS = [
+  'power',
+  'home',
+  'volume_up',
+  'volume_down',
+  'channel_up',
+  'channel_down',
+  'up',
+  'down',
+  'left',
+  'right',
+  'ok',
+]
+const ofExtras = ({ deviceId }: { readonly deviceId?: number }): boolean =>
+  dashboardsAsked() === 'extras' && deviceId === EXTRAS_PLAYER
+const answerOf = (method: string, input: { readonly deviceId?: number }): unknown => {
+  const usual = REMOTE_HANDLERS[method]
+  return typeof usual === 'function' ? usual(input) : usual
+}
+const EXTRAS_HANDLERS = {
+  'remote.getLayout': (input: { readonly deviceId?: number }) =>
+    ofExtras(input)
+      ? { columns: 4, rows: 3, buttons: TILE_KEYS.map((role) => ({ id: role, role })) }
+      : answerOf('remote.getLayout', input),
+  'mediaPlayerCommands.describe': (input: { readonly deviceId?: number }) =>
+    ofExtras(input)
+      ? {
+          power: 'toggle',
+          sources: [],
+          roles: TILE_KEYS.map((role) => ({ role, resolution: 'native', label: role })),
+        }
+      : answerOf('mediaPlayerCommands.describe', input),
+  // The charge a chip shows: the number the hub has, and none for a device without a battery.
+  'deviceTiles.readValues': ({
+    items,
+  }: {
+    readonly items: readonly { readonly deviceId: number }[]
+  }) => {
+    if (dashboardsAsked() !== 'extras') return { __error: 'no answer' }
+    return {
+      items: items.map(({ deviceId }) => {
+        const value = EXTRAS_BATTERIES.get(deviceId) ?? null
+        return {
+          value,
+          quantity: value === null ? null : 'battery',
+          display: value === null ? null : { unit: '%', precision: 0 },
+        }
+      }),
+    }
+  },
+}
 
 /** The automatic widgets were answered once (`?auto=stale`). */
 let answered = false
@@ -556,6 +619,7 @@ export default defineFixtures({
     'mut:alarmPanel.arm': { __error: 'refused', __code: 'INTERNAL_SERVER_ERROR' },
     'mut:alarmPanel.disarm': { __error: 'refused', __code: 'INTERNAL_SERVER_ERROR' },
     ...REMOTE_HANDLERS,
+    ...EXTRAS_HANDLERS,
     'deviceHistory.listSeries': listSeries,
     'deviceTiles.getDetail': ({ deviceId }: { readonly deviceId: number }) => {
       if (deviceId === 120) return { __hang: true }

@@ -11,6 +11,7 @@ import {
   DEMO_TABLET,
   DEMO_USAGE,
 } from '@admin/dashboards/__fixtures__/demo-home'
+import { DEMO_EXTRAS } from '@admin/dashboards/__fixtures__/demo-extras'
 import { DEMO_LARGE } from '@admin/dashboards/__fixtures__/demo-large'
 import { completeHome } from '@admin/dashboards/__fixtures__/demo-complete'
 import { DEMO_STYLES } from '@admin/dashboards/__fixtures__/demo-styles'
@@ -47,13 +48,14 @@ const port = createFakePort({
   people: people.map((person) => (person.admin ? person : { ...person, reach })),
 })
 
-/** `large`: every large control and the tiles of one cell. `readings`: the large readings. `rooms`: the rooms. */
+/** `extras`: quick chips, backgrounds, second values and the remote style. `large`: every large control and the tiles of one cell. `readings`: the large readings. `rooms`: the rooms. */
 const HOMES: ReadonlyMap<string | null, typeof DEMO_HOME> = new Map([
   ['admin', DEMO_ADMIN_HOME],
   ['large', DEMO_LARGE],
   ['styles', DEMO_STYLES],
   ['readings', DEMO_READINGS],
   ['rooms', DEMO_ROOMS],
+  ['extras', DEMO_EXTRAS],
 ])
 
 /** Every device whose whole card has a sample, or those of `of`. */

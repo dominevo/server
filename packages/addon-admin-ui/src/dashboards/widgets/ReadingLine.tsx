@@ -3,7 +3,7 @@
  * the two fit the line, so that no number is ever cut; where they do not, what was drawn before.
  */
 import type { DeviceTile } from '@dominevo/types'
-import type { DashboardWidget } from '@dominevo/types/client'
+import { type DashboardWidget, secondDeviceOf } from '@dominevo/types/client'
 import { cn } from '@dominevo/ui-library'
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -20,7 +20,8 @@ export function useSecondReading(
 ): TileReadingWords | null {
   const { tileOf, stale } = usePageTilesContext()
   const { i18n } = useTranslation()
-  if (size.w !== 1 || size.h !== 1) return null
+  // Only where a second device was chosen: a tile of one cell without one is drawn as it always was.
+  if (size.w !== 1 || size.h !== 1 || secondDeviceOf(widget) === undefined) return null
   const found = secondReadingOf(widget, tile, { tileOf, stale })
   return (
     found && {
