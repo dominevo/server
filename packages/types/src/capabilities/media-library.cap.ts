@@ -14,6 +14,9 @@ import {
   MediaBinPreviewSchema,
   MediaBinRestoreSchema,
   MediaFileHistorySchema,
+  MediaMovePreviewSchema,
+  MediaMoveStartSchema,
+  MediaMoveStatusSchema,
   MediaMoveTargetsSchema,
   MediaTargetSchema,
   MediaUseFolderPreviewSchema,
@@ -1870,6 +1873,34 @@ export const mediaLibraryCapability = {
       role: 'admin',
       caller: 'required',
     }),
+    /** Read-only: what moving the title to that folder would take, and what forbids it. */
+    previewMove: method(MediaTargetSchema, MediaMovePreviewSchema, {
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
+    /**
+     * Move the title's files to that folder, answering at once. A file of another disk is copied and
+     * checked first, and no original is removed until every file is. Nothing is ever overwritten.
+     */
+    startMove: method(MediaTargetSchema, MediaMoveStartSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      role: 'admin',
+      caller: 'required',
+    }),
+    /** The running move, or the last one; `null` when there was none. */
+    getMoveStatus: method(
+      z.object({ operationId: z.string().min(1).optional() }),
+      MediaMoveStatusSchema.nullable(),
+      { auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /** Stop a move that is still copying: its copies are removed, the originals were not touched. */
+    stopMove: method(
+      z.object({ operationId: z.string().min(1) }),
+      z.object({ stopping: z.boolean() }),
+      { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
+    ),
     /** Who moved, restored or deleted what, newest first; of one title with `itemId`, before the limit. */
     listFileHistory: method(
       z.object({

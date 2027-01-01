@@ -28,6 +28,8 @@ export const MEDIA_FILE_REFUSALS = [
   'other-disk',
   /** A duplicate whose other copy is no longer there. */
   'last-copy',
+  /** The title is being moved to another folder. */
+  'moving',
 ] as const
 export const MediaFileRefusalSchema = z.enum(MEDIA_FILE_REFUSALS)
 export type MediaFileRefusal = z.infer<typeof MediaFileRefusalSchema>
@@ -200,6 +202,15 @@ export const MEDIA_FOLDER_REFUSALS = [
   'incoming',
   /** None of the title's files was found in the folder. */
   'nothing-found',
+  /** One move at a time. */
+  'move-running',
+  /** Every file is already there. */
+  'nothing-to-move',
+  'no-space',
+  /** The free space could not be measured: not zero, and not enough. */
+  'space-unreadable',
+  /** Some files cannot be moved; each says why. */
+  'files-refused',
 ] as const
 export const MediaFolderRefusalSchema = z.enum(MEDIA_FOLDER_REFUSALS)
 export type MediaFolderRefusal = z.infer<typeof MediaFolderRefusalSchema>
@@ -263,3 +274,74 @@ export const MediaUseFolderSchema = z.object({
   refusal: MediaFolderRefusalSchema.nullable(),
 })
 export type MediaUseFolder = z.infer<typeof MediaUseFolderSchema>
+
+/** Why one file forbids a move: as for the bin, or it is reached by a second path inside the title. */
+export const MEDIA_MOVE_FILE_REFUSALS = [...MEDIA_FILE_REFUSALS, 'linked'] as const
+export const MediaMoveFileRefusalSchema = z.enum(MEDIA_MOVE_FILE_REFUSALS)
+export type MediaMoveFileRefusal = z.infer<typeof MediaMoveFileRefusalSchema>
+
+export const MediaMovePreviewSchema = z.object({
+  from: z.array(z.string()).readonly(),
+  to: z.string().nullable(),
+  videos: NonNegativeInt,
+  otherFiles: NonNegativeInt,
+  totalBytes: NonNegativeInt,
+  /** What is copied to another disk; 0 on the same disk. */
+  copyBytes: NonNegativeInt,
+  sameDisk: z.boolean(),
+  freeBytesAfter: NonNegativeInt.nullable(),
+  sharedManager: z.boolean(),
+  refused: z.array(z.object({ name: z.string(), refusal: MediaMoveFileRefusalSchema })).readonly(),
+  /** Names already at the new place. */
+  present: z.array(z.string()).readonly(),
+  /** `null`: it can be started. */
+  refusal: MediaFolderRefusalSchema.nullable(),
+})
+export type MediaMovePreview = z.infer<typeof MediaMovePreviewSchema>
+
+export const MediaMoveStartSchema = z.object({
+  /** `null`: refused, and nothing was written. */
+  operationId: z.string().nullable(),
+  refusal: MediaFolderRefusalSchema.nullable(),
+})
+export type MediaMoveStart = z.infer<typeof MediaMoveStartSchema>
+
+export const MEDIA_MOVE_REASONS = [
+  ...MEDIA_MOVE_FILE_REFUSALS,
+  'no-space',
+  'space-unreadable',
+  'copy-failed',
+  'check-failed',
+  'write-failed',
+  'stopped',
+  /** The process stopped while copying; the originals were not touched. */
+  'interrupted',
+  /** Done, with some files left where they were. */
+  'some-kept',
+] as const
+export const MediaMoveReasonSchema = z.enum(MEDIA_MOVE_REASONS)
+export type MediaMoveReason = z.infer<typeof MediaMoveReasonSchema>
+
+export const MediaMoveStatusSchema = z.object({
+  operationId: NonEmptyString,
+  itemId: z.string(),
+  title: z.string(),
+  state: z.enum(['running', 'done', 'stopped', 'failed', 'interrupted']),
+  /** `null` once over. */
+  step: z.enum(['copy', 'check', 'remove']).nullable(),
+  filesDone: NonNegativeInt,
+  filesTotal: NonNegativeInt,
+  filesKept: NonNegativeInt,
+  /** Of what is copied; both 0 on the same disk. */
+  bytesDone: NonNegativeInt,
+  bytesTotal: NonNegativeInt,
+  currentFile: z.string().nullable(),
+  /** `null` when it cannot be told. */
+  secondsLeft: NonNegativeInt.nullable(),
+  /** The last step is waiting for a play to end. */
+  waitingForPlayback: z.boolean(),
+  /** Only while copying: the last step is finished, not undone. */
+  canStop: z.boolean(),
+  reason: MediaMoveReasonSchema.nullable(),
+})
+export type MediaMoveStatus = z.infer<typeof MediaMoveStatusSchema>

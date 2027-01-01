@@ -1,5 +1,5 @@
 /** The methods that give a title another folder; the same administrators as the bin. */
-import type { CapCaller, IMediaLibraryProvider } from '@dominevo/types'
+import type { CapCaller, IMediaLibraryProvider, MediaFolderRefusal } from '@dominevo/types'
 import { account } from './account.js'
 import { applyAdopt, planAdopt } from './adopt.js'
 import type { BinContext } from './context.js'
@@ -24,6 +24,8 @@ export interface FolderProviderDeps {
   readonly admin: (caller: CapCaller | undefined) => CapCaller
   /** The library folders a film, or a series, may be kept in. */
   readonly libraryRoots: (kind: Title['kind']) => Promise<readonly string[]>
+  /** A move is running: no title changes folder meanwhile. */
+  readonly busy: () => boolean
 }
 
 /** Where the title's files are, by the catalogue: also the ones that are no longer on disk. */
@@ -40,7 +42,8 @@ export function createFolderMethods(ctx: BinContext, deps: FolderProviderDeps): 
     const resolved = await resolveTarget(await deps.libraryRoots(title.kind), folderId, folderName)
     if (!resolved.ok) return { target: null, plan: null, refusal: resolved.refusal }
     const plan = await planAdopt(ctx, title, resolved.target)
-    return { target: resolved.target, plan, refusal: plan.refusal }
+    const refusal: MediaFolderRefusal | null = deps.busy() ? 'move-running' : plan.refusal
+    return { target: resolved.target, plan, refusal }
   }
 
   return {

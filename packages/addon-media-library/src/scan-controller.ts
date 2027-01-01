@@ -30,6 +30,8 @@ export class ScanController {
   private timer: NodeJS.Timeout | null = null
   private startedAt = 0
   private inserted = new Set<string>()
+  private held = 0
+  private current: Promise<void> = Promise.resolve()
 
   constructor(
     private readonly deps: ScanDeps,
@@ -43,15 +45,30 @@ export class ScanController {
     return { ...this.last, running: this.running }
   }
 
-  /** Begin a scan in the background. `false` when one is already running. */
+  /**
+   * No scan starts until the answer is called; answers once the running one is over. A scan asked for
+   * meanwhile is not queued: whoever held asks for one after.
+   */
+  async hold(): Promise<() => void> {
+    this.held += 1
+    await this.current
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      this.held -= 1
+    }
+  }
+
+  /** Begin a scan in the background. `false` when one is already running, or scans are held. */
   start(reason: ScanReason): boolean {
-    if (this.running) return false
+    if (this.running || this.held > 0) return false
     this.running = true
     this.startedAt = this.deps.now()
     this.inserted = new Set()
     this.logger.info('scan started', { meta: { reason } })
     void this.deps.audit?.record({ action: 'scan-started', outcome: 'ok', detail: { reason } })
-    void this.run(reason)
+    this.current = this.run(reason)
     return true
   }
 

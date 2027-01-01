@@ -11455,6 +11455,42 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.useFolder(methodInput as any)
       }),
+    previewMove: adminProcedure
+      .input(mediaLibraryCapability.methods.previewMove.input.loose())
+      .output(mediaLibraryCapability.methods.previewMove.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.previewMove(methodInput as any)
+      }),
+    startMove: adminProcedure
+      .input(mediaLibraryCapability.methods.startMove.input.loose())
+      .output(mediaLibraryCapability.methods.startMove.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.startMove(methodInput as any)
+      }),
+    getMoveStatus: adminProcedure
+      .input(mediaLibraryCapability.methods.getMoveStatus.input.loose())
+      .output(mediaLibraryCapability.methods.getMoveStatus.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getMoveStatus(methodInput as any)
+      }),
+    stopMove: adminProcedure
+      .input(mediaLibraryCapability.methods.stopMove.input.loose())
+      .output(mediaLibraryCapability.methods.stopMove.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.stopMove(methodInput as any)
+      }),
     listFileHistory: adminProcedure
       .input(mediaLibraryCapability.methods.listFileHistory.input.loose())
       .output(mediaLibraryCapability.methods.listFileHistory.output)

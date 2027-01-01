@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 /**
  * media-library — the catalogue of the self-hosted media stack (D1120): arr apps give structure,
  * folders give the rest, ONE ffmpeg report per changed file gives the streams, and each user's
@@ -81,7 +82,7 @@ import { mediaLibraryActions } from './custom-actions.js'
 import { createItemBlockHandlers } from './item-blocks.js'
 import { arrSourcesOn } from './arr-import.js'
 import { FileActivity, withConversions } from './files/activity.js'
-import { binDisk } from './files/disk.js'
+import { binDisk, relocationDisk } from './files/disk.js'
 import { createMediaFiles } from './files/provider.js'
 import { loadSourceFolderPins, removeFolderPins, writeFolderPins } from './folder-pins.js'
 import { ArrFollowImportController } from './arr-follow-import-controller.js'
@@ -724,6 +725,9 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       rescan: () => scans.start('manual'),
       activity,
       disk: binDisk,
+      relocation: relocationDisk,
+      holdScans: () => scans.hold(),
+      wait: (ms) => sleep(ms, undefined, { ref: false }),
       item: (userId, itemId) => store.itemRow(userId, itemId),
       follows,
       users: async () => ctx.api.userManagement.listUsers.query(),

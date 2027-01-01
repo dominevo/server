@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { CapCaller, FollowEpisode, Followed } from '@dominevo/types'
 import { FileActivity } from '../files/activity.js'
-import { type BinDisk, binDisk } from '../files/disk.js'
+import { type BinDisk, binDisk, relocationDisk, type RelocationDisk } from '../files/disk.js'
 import { createMediaFiles, type MediaFileService } from '../files/provider.js'
 import { walkFolder } from '../folder-walker.js'
 import { LibraryStore } from '../library-store.js'
@@ -48,7 +48,12 @@ export interface FilesRig {
   readonly follows: { listed: Followed[]; episodes: FollowEpisode[] }
   readonly clock: { offset: number }
   /** A file service over the same disk and store, as a restarted process would build it. */
-  service(disk?: BinDisk): MediaFileService
+  service(disk?: BinDisk, relocation?: RelocationDisk): MediaFileService
+  /** Scans a move held back. */
+  readonly holds: { taken: number; released: number }
+  /** What happens while a move waits for a file to be free. */
+  onWait: () => Promise<void>
+  writeAt(file: string, content: string): void
   path(relative: string): string
   has(relative: string): boolean
   write(relative: string, content?: string): void
@@ -83,6 +88,8 @@ export async function filesRig(): Promise<FilesRig> {
   const settings: FilesRig['settings'] = { keepDays: 30, scanning: false, roots: null }
   const follows: FilesRig['follows'] = { listed: [], episodes: [] }
   const clock = { offset: 0 }
+  const holds = { taken: 0, released: 0 }
+  const waiting: { run: () => Promise<void> } = { run: async () => {} }
 
   const path = (relative: string): string => join(root, relative)
   const write = (relative: string, content = relative): void => {
@@ -119,7 +126,10 @@ export async function filesRig(): Promise<FilesRig> {
     return appeared
   }
 
-  const service = (disk: BinDisk = binDisk): MediaFileService =>
+  const service = (
+    disk: BinDisk = binDisk,
+    relocation: RelocationDisk = relocationDisk,
+  ): MediaFileService =>
     createMediaFiles({
       db: real.db,
       logger,
@@ -139,6 +149,16 @@ export async function filesRig(): Promise<FilesRig> {
       },
       activity,
       disk,
+      relocation,
+      holdScans: async () => {
+        holds.taken += 1
+        let held = true
+        return () => {
+          if (held) holds.released += 1
+          held = false
+        }
+      },
+      wait: () => waiting.run(),
       item: (userId, itemId) => store.itemRow(userId, itemId),
       follows: {
         listFollowed: async () => follows.listed,
@@ -237,6 +257,17 @@ export async function filesRig(): Promise<FilesRig> {
     path,
     has: (relative) => existsSync(path(relative)),
     write,
+    writeAt: (file, content) => {
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, content)
+    },
+    holds,
+    get onWait() {
+      return waiting.run
+    },
+    set onWait(run) {
+      waiting.run = run
+    },
     scan,
     item,
     fileIds: async (itemId) => {

@@ -3,7 +3,7 @@ import type { IScopedLogger } from '@dominevo/types'
 import type { AuditWriter } from '../audit-ledger.js'
 import type { LibraryDb } from '../db.js'
 import type { FileActivity } from './activity.js'
-import { type BinDisk, presenceOf } from './disk.js'
+import { type BinDisk, presenceOf, type RelocationDisk } from './disk.js'
 import { FileHistory } from './history.js'
 import { BinRecords } from './records.js'
 
@@ -22,12 +22,18 @@ export interface BinDeps {
   readonly rescan: () => void
   readonly activity: FileActivity
   readonly disk: BinDisk
+  readonly relocation: RelocationDisk
+  /** Keeps scans from starting, after the running one ends, until the answer is called. */
+  readonly holdScans: () => Promise<() => void>
+  readonly wait: (ms: number) => Promise<void>
 }
 
 export class BinContext {
   readonly records: BinRecords
   readonly history: FileHistory
   private chain: Promise<unknown> = Promise.resolve()
+  /** The title being moved to another folder, whose files nothing else may touch. */
+  moving: () => string | null = () => null
 
   constructor(readonly deps: BinDeps) {
     this.records = new BinRecords(deps.db, deps.logger)

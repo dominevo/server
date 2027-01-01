@@ -129,5 +129,5 @@ export async function repoint(
     })
   }
   writes.push(...originWrites(change.origins, change.leaving ? [...change.paths.keys()] : []))
-  await db.transact(writes)
+  if (writes.length > 0) await db.transact(writes)
 }

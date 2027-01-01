@@ -1,8 +1,9 @@
 /** Putting files of the bin back, and settling what a stop of the process interrupted. */
+import { dirname, join } from 'node:path'
 import type { MediaFileOutcome } from '@dominevo/types'
 import { restoreCatalogue } from './catalogue.js'
 import type { BinContext } from './context.js'
-import { presenceOf } from './disk.js'
+import { BIN_DIR, presenceOf } from './disk.js'
 import type { BinEntryRow, BinFileRow } from './records.js'
 
 export interface RestoreResult {
@@ -21,8 +22,9 @@ export async function restoreEntry(
   const results: MediaFileOutcome[] = []
   const back: BinFileRow[] = []
   for (const file of files) {
-    let refusal: MediaFileOutcome['refusal'] = 'scanning'
-    if (!ctx.deps.isScanning()) {
+    const moving = ctx.moving() === entry.itemId
+    let refusal: MediaFileOutcome['refusal'] = moving ? 'moving' : 'scanning'
+    if (!moving && !ctx.deps.isScanning()) {
       await ctx.records.put({ ...file, state: 'restoring' })
       const written = await ctx.deps.disk.putBack({
         binPath: file.binPath,
@@ -39,10 +41,23 @@ export async function restoreEntry(
     results.push({ id: file.id, name: file.name, refusal })
   }
   await finishRestore(ctx, entry, back)
+  await pruneBin(ctx, back, roots)
   return {
     restored: back.length,
     bytes: back.reduce((sum, file) => sum + file.sizeBytes, 0),
     results,
+  }
+}
+
+/** The folders of the entry that a restore left empty, up to the bin itself. */
+async function pruneBin(
+  ctx: BinContext,
+  back: readonly BinFileRow[],
+  roots: readonly string[],
+): Promise<void> {
+  const stops = [...roots, ...roots.map((root) => join(root, BIN_DIR))]
+  for (const folder of new Set(back.map((file) => dirname(file.binPath)))) {
+    await ctx.deps.relocation.prune(folder, stops)
   }
 }
 

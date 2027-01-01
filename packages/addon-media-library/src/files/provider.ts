@@ -9,6 +9,8 @@ import { account } from './account.js'
 import { BinContext, type BinDeps } from './context.js'
 import { isInBinOf } from './disk.js'
 import { createFolderMethods, type FolderMethods } from './folder-provider.js'
+import { createMoveMethods, type MoveMethods } from './move-provider.js'
+import { createMoveRunner } from './move-run.js'
 import { type FollowsOfTitle, followOf, refetchedOf, type TitleFollows } from './follows.js'
 import { moveToBin, type Selection, selectionOf, stateDeps, stopFetchingOf } from './move.js'
 import { daysLeftOf, expireBin, lengthenEntries, purgeEntry } from './purge.js'
@@ -27,7 +29,8 @@ export type MediaFiles = Pick<
   | 'setBinKeepDays'
   | 'listFileHistory'
 > &
-  FolderMethods
+  FolderMethods &
+  MoveMethods
 
 export type FilesErrorCode =
   | 'forbidden'
@@ -76,6 +79,8 @@ export interface MediaFileService {
   readonly recover: () => Promise<void>
   /** A pass: settles what was interrupted, ages the entries and deletes those whose days are over. */
   readonly expire: () => Promise<void>
+  /** Resolves when no move is running. */
+  readonly moved: () => Promise<void>
 }
 
 const DEFAULT_HISTORY = 50
@@ -103,12 +108,18 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
     }
   }
 
+  const runner = createMoveRunner(ctx)
+  ctx.moving = runner.movingItem
+  const folders = {
+    titleOf: async (caller: CapCaller | undefined, itemId: string) =>
+      titleOf(personAdmin(caller).userId, itemId),
+    admin: personAdmin,
+    libraryRoots: deps.libraryRoots,
+  }
+
   const provider: MediaFiles = {
-    ...createFolderMethods(ctx, {
-      titleOf: async (caller, itemId) => titleOf(personAdmin(caller).userId, itemId),
-      admin: personAdmin,
-      libraryRoots: deps.libraryRoots,
-    }),
+    ...createMoveMethods(ctx, runner, folders),
+    ...createFolderMethods(ctx, { ...folders, busy: () => runner.movingItem() !== null }),
     getTitleFiles: async ({ itemId, caller }) => {
       const title = await titleOf(personAdmin(caller).userId, itemId)
       const follow = await followOf(deps.follows, title)
@@ -340,12 +351,18 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
 
   return {
     provider,
-    recover: () => ctx.locked(() => recoverBin(ctx)),
-    expire: () =>
-      ctx.locked(async () => {
+    recover: async () => {
+      await ctx.locked(() => recoverBin(ctx))
+      await runner.recover()
+    },
+    expire: async () => {
+      await ctx.locked(async () => {
         await recoverBin(ctx)
         await expireBin(ctx)
-      }),
+      })
+      await runner.recover()
+    },
+    moved: runner.settled,
   }
 }
 

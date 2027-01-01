@@ -36,6 +36,7 @@ const REFUSALS: Readonly<Record<MediaFileRefusal, true>> = {
   'move-failed': true,
   'other-disk': true,
   'last-copy': true,
+  moving: true,
 }
 const STATES: Readonly<Record<MediaFileState, true>> = {
   free: true,

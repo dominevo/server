@@ -128,7 +128,7 @@ async function planOf(
   for (const video of selection.videos) {
     // The path is also checked first, so a link or a file outside the library is named as such.
     const refusal =
-      (await refusalOf(ctx, video)) ??
+      (ctx.moving() === title.item.id ? 'moving' : await refusalOf(ctx, video)) ??
       (video.indexed === null
         ? 'changed'
         : await add(video.path, video.file.name, video.indexed, video, []))

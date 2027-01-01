@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2094 of 2110 methods.
+ * Coverage: 2098 of 2114 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -943,6 +943,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.getItem": "One item with its streams and direct-play path; null when the id is unknown.",
   "mediaLibrary.getItemDetails": "Genres, runtime, rating, crew and cast of one item; null when the id is unknown.",
   "mediaLibrary.getMatch": "What a film or a series is matched to now. An episode follows its series. Refused with unknown-item (also one hidden from the caller) or not-a-film-or-series.",
+  "mediaLibrary.getMoveStatus": "The running move, or the last one; null when there was none.",
   "mediaLibrary.getMovieCollection": "The collection a movie of the library belongs to, by TMDB. Reads TMDB when it is not known yet, or was read long ago; what cannot be read is said so, never as \"none\".",
   "mediaLibrary.getPlaybackLinks": "Signed, expiring links to the bytes of one item, for a <video> that cannot send a credential (a web page on another origin than the hub). video and every subtitles value are hub-relative URLs that carry their own proof and name exactly this item: they need no Authorization, and expiresAt (epoch ms) is when they stop working. null when the id is unknown, blocked for the caller, or has no file.",
   "mediaLibrary.getPlaybackPrefs": "The caller's playback preferences. Never null: a person who chose nothing has every field null.",
@@ -973,6 +974,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.movieDestination": "Where a new file of one FOLLOWED movie belongs: the folder of the library item already holding its file, else <first movie library root>/<Title (Year)> (no year when unknown). Refused with not-followed (the TMDB id is not a followed movie) or no-movie-root (no movie folder is configured to build a new path in).",
   "mediaLibrary.openStream": "How this device should play a film. The hub picks the first way that works: the file as it is, else the same picture in a segmented stream with the sound converted only if it must be. When the player then gives up, ask again with failed naming what was tried. A stream replaces the one this device had. null when the id is unknown, hidden from the caller, or has no file.",
   "mediaLibrary.previewFileBin": "Read-only: what moving these files (all of the title's without fileIds) to the bin would do.",
+  "mediaLibrary.previewMove": "Read-only: what moving the title to that folder would take, and what forbids it.",
   "mediaLibrary.previewUseFolder": "Read-only: which of the title's files a folder already has.",
   "mediaLibrary.refreshCollection": "Read a followed collection from TMDB now. When TMDB does not answer, unanswered says so.",
   "mediaLibrary.renewStream": "Keep a stream of the caller converting; call it every renewEveryMs while the player is open.",
@@ -992,6 +994,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.setProgress": "Record the caller's position. The write with the later updatedAt wins, so an offline replay can arrive late and out of order; an older write is ignored and the stored row is answered.",
   "mediaLibrary.setSeriesLanguage": "Remember the languages the caller chose inside one series; a field left out is not touched.",
   "mediaLibrary.setWatchlisted": "Put a series or a movie on the caller's watchlist, or take it off. Idempotent: the answer is the state now. An episode is refused (watchlist-kind).",
+  "mediaLibrary.startMove": "Move the title's files to that folder, answering at once. A file of another disk is copied and checked first, and no original is removed until every file is. Nothing is ever overwritten.",
+  "mediaLibrary.stopMove": "Stop a move that is still copying: its copies are removed, the originals were not touched.",
   "mediaLibrary.subtitleQuota": "The online subtitle allowance left, from the last download answer; unknown fields are null.",
   "mediaLibrary.unfollow": "Stop following a series and drop its catalog. Idempotent: removed is false when it was not followed.",
   "mediaLibrary.unfollowCollection": "Stop following a collection and the movies it had followed; one somebody followed by itself stays. Idempotent: removed is false when it was not followed. To stop one movie of it use unfollow: it is not followed again by the collection.",

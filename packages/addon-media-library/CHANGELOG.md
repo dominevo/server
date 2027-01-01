@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Audio and subtitle tracks of the same language are now told apart by their own title, Chinese script, flags or format
 - Subtitles look the same on iPhone, Android and web: five ready looks (size, colour, height, outline, background), on a new Subtitle look page and in the player's subtitle sheet, saved per person on the hub. The old Small / Medium / Large size is replaced.
 - An administrator can point a film or a series to another folder that already has its files; watched marks, lists and the chosen match stay.
+- An administrator can move a film or a series to another library folder, also on another disk: originals are removed only after every file is copied and checked.
 
 ## [0.1.71] - 2027-01-01
 

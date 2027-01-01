@@ -80,6 +80,7 @@ export const FILE_DECLARATIONS: readonly DbCollectionDeclaration[] = [
       int('filesKept', true),
       int('bytesTotal', true),
       int('bytesDone', true),
+      { name: 'made', type: 'JSON' },
     ],
   },
   {

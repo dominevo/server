@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**274 capabilities · 2110 methods.**
+**274 capabilities · 2114 methods.**
 
 ## Method index
 
@@ -1012,6 +1012,10 @@
 | `mediaLibrary.listMoveTargets` | query | admin | media-library |
 | `mediaLibrary.previewUseFolder` | query | admin | media-library |
 | `mediaLibrary.useFolder` | mutation | admin | media-library |
+| `mediaLibrary.previewMove` | query | admin | media-library |
+| `mediaLibrary.startMove` | mutation | admin | media-library |
+| `mediaLibrary.getMoveStatus` | query | admin | media-library |
+| `mediaLibrary.stopMove` | mutation | admin | media-library |
 | `mediaLibrary.listFileHistory` | query | admin | media-library |
 | `mediaLibrary.rescanPath` | mutation | admin | media-library |
 | `mediaLibrary.getScanStatus` | query | admin | media-library |
@@ -4550,7 +4554,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1188`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1191`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4625,6 +4629,10 @@
 | listMoveTargets | `mediaLibrary.listMoveTargets` | query | admin | `{ itemId: string }` | `MediaMoveTargetsSchema` |
 | previewUseFolder | `mediaLibrary.previewUseFolder` | query | admin | `MediaTargetSchema` | `MediaUseFolderPreviewSchema` |
 | useFolder | `mediaLibrary.useFolder` | mutation | admin | `MediaTargetSchema` | `MediaUseFolderSchema` |
+| previewMove | `mediaLibrary.previewMove` | query | admin | `MediaTargetSchema` | `MediaMovePreviewSchema` |
+| startMove | `mediaLibrary.startMove` | mutation | admin | `MediaTargetSchema` | `MediaMoveStartSchema` |
+| getMoveStatus | `mediaLibrary.getMoveStatus` | query | admin | `{ operationId?: string }` | `MediaMoveStatusSchema \| null` |
+| stopMove | `mediaLibrary.stopMove` | mutation | admin | `{ operationId: string }` | `{ stopping: boolean }` |
 | listFileHistory | `mediaLibrary.listFileHistory` | query | admin | `{ limit?: number; itemId?: string }` | `({ id: string; at: number; userName: string \| null; operation: "bin" \| "restore" \| "empty" \| "expire" \| "move" \| "use-folder"; itemId: string \| null; title: string \| null; files: number; bytes: number })[]` |
 | rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |

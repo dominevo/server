@@ -87,6 +87,7 @@ export const IT_FILES: Readonly<Record<string, string>> = {
   'media.files.refusal.target-exists': 'Al suo posto c’è già un altro file.',
   'media.files.refusal.move-failed': 'Il disco non ha permesso di spostarlo.',
   'media.files.refusal.other-disk': 'È su un disco diverso da quello della sua cartella.',
+  'media.files.refusal.moving': 'Il titolo si sta spostando in un’altra cartella.',
   'media.files.refusal.last-copy': 'È l’ultima copia rimasta: l’altra non c’è più.',
 
   'media.files.error.forbidden':

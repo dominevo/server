@@ -7,7 +7,7 @@ import type { BinContext } from './context.js'
 import type { Tally } from './tally.js'
 
 export interface Account {
-  readonly operation: Extract<MediaFileOperation, 'bin' | 'restore' | 'use-folder'>
+  readonly operation: Extract<MediaFileOperation, 'bin' | 'restore' | 'use-folder' | 'move'>
   readonly userId: string
   readonly itemId: string
   readonly title: string
@@ -21,11 +21,13 @@ const MESSAGES = {
   bin: 'files moved to the bin',
   restore: 'files restored from the bin',
   'use-folder': 'another folder used for a title',
+  move: 'files moved to another folder',
 }
 const ACTIONS = {
   bin: 'files-bin',
   restore: 'files-restore',
   'use-folder': 'files-use-folder',
+  move: 'files-move',
 } as const
 
 export async function account(ctx: BinContext, entry: Account): Promise<void> {

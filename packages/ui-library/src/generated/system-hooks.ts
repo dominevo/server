@@ -2735,6 +2735,18 @@ export const useMediaLibraryPreviewUseFolder: typeof trpc.mediaLibrary.previewUs
 /** Generated alias around `trpc.mediaLibrary.useFolder.useMutation`. */
 export const useMediaLibraryUseFolder: typeof trpc.mediaLibrary.useFolder.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.useFolder.useMutation)
 
+/** Generated alias around `trpc.mediaLibrary.previewMove.useQuery`. */
+export const useMediaLibraryPreviewMove: typeof trpc.mediaLibrary.previewMove.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.previewMove.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.startMove.useMutation`. */
+export const useMediaLibraryStartMove: typeof trpc.mediaLibrary.startMove.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.startMove.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.getMoveStatus.useQuery`. */
+export const useMediaLibraryGetMoveStatus: typeof trpc.mediaLibrary.getMoveStatus.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getMoveStatus.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.stopMove.useMutation`. */
+export const useMediaLibraryStopMove: typeof trpc.mediaLibrary.stopMove.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.stopMove.useMutation)
+
 /** Generated alias around `trpc.mediaLibrary.listFileHistory.useQuery`. */
 export const useMediaLibraryListFileHistory: typeof trpc.mediaLibrary.listFileHistory.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listFileHistory.useQuery)
 

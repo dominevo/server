@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1953 shared schemas.**
+**1958 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6949,7 +6949,7 @@ Enum: `"crop" \| "thumbnail" \| "snapshot" \| "firstFrame" \| "lastFrame" \| "fu
 
 ### `MediaFileRefusalSchema`
 
-Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "missing" \| "unreadable" \| "not-a-file" \| "outside-library" \| "bin-unusable" \| "target-exists" \| "move-failed" \| "other-disk" \| "last-copy"`
+Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "missing" \| "unreadable" \| "not-a-file" \| "outside-library" \| "bin-unusable" \| "target-exists" \| "move-failed" \| "other-disk" \| "last-copy" \| "moving"`
 
 ### `MediaFileSchema`
 
@@ -6966,7 +6966,7 @@ Enum: `"free" \| "playing" \| "converting" \| "incoming"`
 
 ### `MediaFolderRefusalSchema`
 
-Enum: `"unknown-folder" \| "bad-name" \| "outside-library" \| "not-a-folder" \| "unreadable" \| "managed-elsewhere" \| "scanning" \| "playing" \| "converting" \| "incoming" \| "nothing-found"`
+Enum: `"unknown-folder" \| "bad-name" \| "outside-library" \| "not-a-folder" \| "unreadable" \| "managed-elsewhere" \| "scanning" \| "playing" \| "converting" \| "incoming" \| "nothing-found" \| "move-running" \| "nothing-to-move" \| "no-space" \| "space-unreadable" \| "files-refused"`
 
 ### `MediaIntroSkipModeSchema`
 
@@ -7072,6 +7072,52 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 ### `MediaMatchSourceSchema`
 
 Enum: `"chosen" \| "folder" \| "library-manager" \| "sidecar" \| "title" \| "none"`
+
+### `MediaMoveFileRefusalSchema`
+
+Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "missing" \| "unreadable" \| "not-a-file" \| "outside-library" \| "bin-unusable" \| "target-exists" \| "move-failed" \| "other-disk" \| "last-copy" \| "moving" \| "linked"`
+
+### `MediaMovePreviewSchema`
+
+- `from`: `string[]`
+- `to`: `string \| null`
+- `videos`: `number`
+- `otherFiles`: `number`
+- `totalBytes`: `number`
+- `copyBytes`: `number`
+- `sameDisk`: `boolean`
+- `freeBytesAfter`: `number \| null`
+- `sharedManager`: `boolean`
+- `refused`: `({ name: string; refusal: MediaMoveFileRefusalSchema })[]`
+- `present`: `string[]`
+- `refusal`: `MediaFolderRefusalSchema \| null`
+
+### `MediaMoveReasonSchema`
+
+Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "missing" \| "unreadable" \| "not-a-file" \| "outside-library" \| "bin-unusable" \| "target-exists" \| "move-failed" \| "other-disk" \| "last-copy" \| "moving" \| "linked" \| "no-space" \| "space-unreadable" \| "copy-failed" \| "check-failed" \| "write-failed" \| "stopped" \| "interrupted" \| "some-kept"`
+
+### `MediaMoveStartSchema`
+
+- `operationId`: `string \| null`
+- `refusal`: `MediaFolderRefusalSchema \| null`
+
+### `MediaMoveStatusSchema`
+
+- `operationId`: `string`
+- `itemId`: `string`
+- `title`: `string`
+- `state`: `"running" \| "done" \| "stopped" \| "failed" \| "interrupted"`
+- `step`: `"copy" \| "check" \| "remove" \| null`
+- `filesDone`: `number`
+- `filesTotal`: `number`
+- `filesKept`: `number`
+- `bytesDone`: `number`
+- `bytesTotal`: `number`
+- `currentFile`: `string \| null`
+- `secondsLeft`: `number \| null`
+- `waitingForPlayback`: `boolean`
+- `canStop`: `boolean`
+- `reason`: `MediaMoveReasonSchema \| null`
 
 ### `MediaMoveTargetsSchema`
 
