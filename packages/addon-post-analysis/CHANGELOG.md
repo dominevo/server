@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.135] - 2027-01-01
+
 ### Fixed
 
 - Where the camera keeps a clip for its rules, a notification whose event frame was no longer held (a hub that is behind, as after a restart) carries a frame of that clip with the first push when the frame is ready in time: the notification never leaves later for it, and the log says which source the still came from

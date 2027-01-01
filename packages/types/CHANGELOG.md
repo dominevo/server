@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.211] - 2027-01-01
+
 ### Changed
 
 - The report of a live protocol test says where the sound travelled: beside the pictures or on its own connection, each move, and what each place brought

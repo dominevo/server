@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.158] - 2027-01-01
+
 ### Changed
 
 - The player's connection code can be loaded without a screen, so the hub's protocol test runs the same rules as a page
