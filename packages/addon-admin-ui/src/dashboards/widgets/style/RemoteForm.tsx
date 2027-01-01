@@ -18,16 +18,22 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
+import { usePageTilesContext } from '../../data/page-tiles'
 import { drawnDevice } from '../../model/containers'
 import type { KeyHandlers } from '../../data/use-key-holds'
 import {
   type ArrowRole,
   drawsKeys,
   KEY_WORDS,
+  type KeyRests,
+  liveKeys,
+  maybeOff,
   type QuickKeySet,
   quickFormOf,
   quickKeySet,
   type Rocker,
+  rests,
+  restsOf,
 } from '../../model/quick-keys'
 import { ControlsHidden } from '../TileCard'
 import { useProblem } from '../use-tile-commands'
@@ -42,8 +48,8 @@ export interface RemoteFormProps extends ControlProps {
 
 interface Pressing {
   readonly keys: KeyHandlers
-  /** Nothing leaves: the hub is away. */
-  readonly inert: boolean
+  /** The keys that may not be pressed now. */
+  readonly rests: KeyRests
   /** What a key does and to what, for a screen reader. */
   readonly label: (role: string) => string
 }
@@ -67,7 +73,7 @@ const KEY =
 
 /** One key: 44 points to press around what is drawn. It never opens anything. */
 function Key({ role, pressing, icon: Icon, word, face, grow, className }: KeyProps): ReactNode {
-  const { keys, inert, label } = pressing
+  const { keys, label } = pressing
   const lift = (): void => keys.up(role)
   return (
     <Button
@@ -75,8 +81,12 @@ function Key({ role, pressing, icon: Icon, word, face, grow, className }: KeyPro
       variant="unstyled"
       data-remote-key={role}
       aria-label={label(role)}
-      disabled={inert}
-      onPointerDown={({ button }) => {
+      disabled={rests(pressing.rests, role)}
+      onPointerDown={({ button, pointerId, currentTarget }) => {
+        // A finger is tied to the key it touched first: let go of, it can slide off and end a hold.
+        if (currentTarget.hasPointerCapture?.(pointerId)) {
+          currentTarget.releasePointerCapture(pointerId)
+        }
         if (button === 0) keys.down(role)
       }}
       onPointerUp={lift}
@@ -272,12 +282,16 @@ export function RemoteForm(control: RemoteFormProps): ReactNode {
   const device = drawnDevice(tile, deviceId)
   const roles = useRemoteRoles(form === 'none' ? undefined : device)
   const { text: unsent, tell } = useProblem()
-  const keys = useRemoteKeys(device, !commands.connected, tell)
-  const set = quickKeySet(form, roles ?? new Set(), tile.state === 'off')
-  if (!drawsKeys(set)) return fallback
+  const { stale } = usePageTilesContext()
+  const set = quickKeySet(form, roles ?? new Set(), maybeOff(tile.state))
+  const live = commands.connected ? liveKeys({ state: tile.state, stale }, set) : 'none'
+  const resting = restsOf(live, set)
+  const keys = useRemoteKeys(device, resting, tell)
+  // A player that is away with no power to press is drawn as any device that is away.
+  if (!drawsKeys(set) || (tile.state === 'offline' && live === 'none')) return fallback
   const pressing: Pressing = {
     keys,
-    inert: !commands.connected,
+    rests: resting,
     label: (role) =>
       `${name}: ${isWorded(role) ? t(`dashboards.remoteKeys.${KEY_WORDS[role]}`) : role}`,
   }

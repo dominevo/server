@@ -4,7 +4,7 @@
  */
 import { useTrpcClient } from '@dominevo/ui-library'
 import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../../contexts/auth-context'
 import { sendNow } from '../../admin/send-now'
@@ -16,6 +16,7 @@ import {
   useKeyHolds,
 } from '../../data/use-key-holds'
 import { callProblem } from '../../detail/call-problem'
+import type { KeyRests } from '../../model/quick-keys'
 
 /** A layout changes when somebody edits it: a tile looked at again after this reads it again. */
 const KEPT_MS = 60_000
@@ -46,10 +47,30 @@ export function useRemoteRoles(deviceId: number | undefined): ReadonlySet<string
   return deviceId === undefined || read.data === undefined ? null : new Set(read.data)
 }
 
+/**
+ * A hold is the hub's from the moment it starts: nothing ends it but a stop, or its limit. A window
+ * that loses the keyboard and a tab that is hidden never send the lift of the key, so they end it.
+ */
+function useReleasedWhenAway(release: () => void): void {
+  useEffect(() => {
+    const hidden = (): void => {
+      if (document.visibilityState === 'hidden') release()
+    }
+    window.addEventListener('blur', release)
+    window.addEventListener('pagehide', release)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      window.removeEventListener('blur', release)
+      window.removeEventListener('pagehide', release)
+      document.removeEventListener('visibilitychange', hidden)
+    }
+  }, [release])
+}
+
 /** `tell` is given why a key did nothing, and `null` when one ran. */
 export function useRemoteKeys(
   deviceId: number,
-  inert: boolean,
+  rests: KeyRests,
   tell: (problem: string | null) => void,
 ): KeyHandlers {
   const client = useTrpcClient()
@@ -86,5 +107,7 @@ export function useRemoteKeys(
         return callProblem(outcome.error, t)
     }
   }
-  return useKeyHolds(transport, { inert }, (_role, outcome) => tell(told(outcome)))
+  const keys = useKeyHolds(transport, rests, (_role, outcome) => tell(told(outcome)))
+  useReleasedWhenAway(keys.release)
+  return keys
 }

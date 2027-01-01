@@ -8,6 +8,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { Pressable, Text, useWindowDimensions, View } from 'react-native'
 import {
   drawsKeys,
+  type KeyRests,
   type QuickForm,
   type QuickKeySet,
   type Rocker,
@@ -27,6 +28,8 @@ export interface QuickTileData extends BaseTileData {
   readonly deviceId: number
   readonly form: QuickForm
   readonly keys: QuickKeySet
+  /** The keys that may not send, by what is known of the player. */
+  readonly rests: KeyRests
   readonly words: QuickWords
 }
 

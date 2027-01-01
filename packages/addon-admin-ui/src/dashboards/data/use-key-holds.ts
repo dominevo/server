@@ -6,7 +6,7 @@
  */
 import { remoteCapability } from '@dominevo/types'
 import { useCallback, useEffect, useRef } from 'react'
-import { repeats } from '../model/quick-keys'
+import { type KeyRests, repeats, rests } from '../model/quick-keys'
 
 /** A press held this long is a hold. */
 const HOLD_DELAY_MS = 400
@@ -49,11 +49,12 @@ export interface KeyHandlers {
   /** The finger left `role`: what another key holds meanwhile goes on. */
   readonly up: (role: string) => void
   readonly tap: (role: string) => void
+  /** Whatever is held ends: the person is not at the key any more. */
+  readonly release: () => void
 }
 
-export interface KeyLimits {
-  /** Nothing leaves: the values are old, the device is away or something lies over the page. */
-  readonly inert: boolean
+/** `inert`: nothing leaves, the values are old, the hub is away or something lies over the page. */
+export interface KeyLimits extends KeyRests {
   /** A key whose last press has no known end: it is not pressed again. */
   readonly withheld?: string | undefined
 }
@@ -64,9 +65,11 @@ const UNKNOWN: KeyOutcome = { kind: 'unknown' }
 /** `transport` must stay the same object between renders: a new one ends what is held. */
 export function useKeyHolds(
   transport: KeyTransport,
-  { inert, withheld }: KeyLimits,
+  limits: KeyLimits,
   onResult: (role: string, outcome: KeyOutcome) => void,
 ): KeyHandlers {
+  const { inert, only, withheld } = limits
+  const resting = (role: string): boolean => rests({ inert, only }, role)
   const report = useRef(onResult)
   report.current = onResult
   const waiting = useRef<Waiting | null>(null)
@@ -144,10 +147,10 @@ export function useKeyHolds(
       // One key is held at a time: the hub ends the one before.
       stop()
       held.current.delete(role)
-      if (inert || !repeats(role)) return
+      if (resting(role) || !repeats(role)) return
       waiting.current = { role, timer: setTimeout(() => void begin(role), HOLD_DELAY_MS) }
     },
-    [inert, stop, begin],
+    [inert, only, stop, begin],
   )
 
   const up = useCallback(
@@ -161,7 +164,7 @@ export function useKeyHolds(
     (role: string) => {
       // The release of a hold is not one more press.
       if (held.current.delete(role)) return
-      const why = inert
+      const why = resting(role)
         ? 'the tile may not send now'
         : role === withheld
           ? 'its last press has no known end'
@@ -185,13 +188,14 @@ export function useKeyHolds(
         (error: unknown) => report.current(role, { kind: 'failed', error }),
       )
     },
-    [inert, withheld, transport],
+    [inert, only, withheld, transport],
   )
 
   useEffect(() => {
-    if (inert) stop()
-  }, [inert, stop])
+    // The one key left live never repeats: whatever is held is of a key that rests now.
+    if (inert || only !== undefined) stop()
+  }, [inert, only, stop])
   useEffect(() => stop, [stop])
 
-  return { down, up, tap }
+  return { down, up, tap, release: stop }
 }

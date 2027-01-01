@@ -280,8 +280,8 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
   }
   if (style === 'simple') return simple
   if (style === 'remote') {
-    // The keys are of a remote this device has, and of one that is there.
-    if (tile.remote !== true || tile.state === 'offline') return simple
+    // The keys are of a remote this device has. One that is away keeps its power, where it has one.
+    if (tile.remote !== true) return simple
     return <ControlTile {...props} subject="player" remote={simple} />
   }
   if (style === 'chart' && size.w > 1 && tile.state !== 'offline') {

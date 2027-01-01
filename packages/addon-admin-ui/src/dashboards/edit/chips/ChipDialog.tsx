@@ -22,7 +22,14 @@ import { mainAction } from '../../model/tile-controls'
 import { ChipPill } from '../../view/chips/ChipPill'
 import { OneDevicePicker } from '../OneDevicePicker'
 import { PeopleField } from '../PeopleFields'
-import { type ChipDraft, chipDraftOf, editedChipFace, isComplete, storedChip } from './edited-chip'
+import {
+  type ChipDraft,
+  chipDraftOf,
+  editedChipFace,
+  isComplete,
+  storedChip,
+  tapOf,
+} from './edited-chip'
 import { useChipWords } from './use-chip-words'
 
 export interface ChipDialogProps {
@@ -48,9 +55,9 @@ export function ChipDialog(props: ChipDialogProps): ReactNode {
     const read = tiles.tileOf(deviceId)
     return read.status === 'ok' ? read.tile : null
   }
-  const chip = storedChip(id, start, draft)
   const ofDevice = draft.source === 'device'
   const tile = draft.deviceId === undefined ? null : tileOf(draft.deviceId)
+  const chip = storedChip(id, start, draft, tile)
   // A device with nothing to press has no choice to offer: a press opens it.
   const runs = ofDevice && tile !== null && mainAction(tile) !== null
   const heading = t(start ? 'dashboards.edit.chips.settings' : 'dashboards.edit.chips.new')
@@ -138,7 +145,7 @@ export function ChipDialog(props: ChipDialogProps): ReactNode {
                       { id: 'action' as const, label: label('tapAction') },
                       { id: 'details' as const, label: label('tapDetails') },
                     ]}
-                    value={draft.tap}
+                    value={tapOf(draft, tile)}
                     onChange={(tap) => set({ tap })}
                   />
                 </FormField>

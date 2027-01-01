@@ -19,8 +19,9 @@ const GLYPH: Readonly<Record<HeroTone, string>> = {
   muted: 'text-foreground-muted',
 }
 
+// The warning fill of the light theme is a dark amber: dark words on it, as on the phone.
 const FILLED = {
-  warning: 'bg-warning-fill text-warning-on',
+  warning: 'bg-warning-fill text-warning-on [.light_&]:text-foreground',
   danger: 'bg-danger-fill text-danger-on',
 } as const
 

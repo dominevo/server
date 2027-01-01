@@ -11,8 +11,13 @@ import { jsonOverBytes } from './json-carried.js'
 /** The field as JSON: room for what a newer version adds to it, never a place to keep things. */
 export const DASHBOARD_SECOND_BYTES = 256
 
+/** Anything that may carry the field: a stored widget, or one not yet checked. */
+export interface SecondCarrier {
+  readonly second?: unknown
+}
+
 /** What is wrong with the size of the field, whatever it holds. */
-export function secondProblems(widget: { readonly second?: unknown }): readonly string[] {
+export function secondProblems(widget: SecondCarrier): readonly string[] {
   return widget.second !== undefined && jsonOverBytes(widget.second, DASHBOARD_SECOND_BYTES)
     ? [`has a second value over ${DASHBOARD_SECOND_BYTES} bytes`]
     : []
@@ -21,7 +26,7 @@ export function secondProblems(widget: { readonly second?: unknown }): readonly 
 const SecondSchema = z.object({ device: z.number() }).loose()
 
 /** The device the field names, whatever the widget is: what removal and limits walk. */
-export function secondFieldOf(widget: { readonly second?: unknown }): number | undefined {
+export function secondFieldOf(widget: SecondCarrier): number | undefined {
   const parsed = SecondSchema.safeParse(widget.second)
   return parsed.success && isCell(parsed.data.device, 0) ? parsed.data.device : undefined
 }

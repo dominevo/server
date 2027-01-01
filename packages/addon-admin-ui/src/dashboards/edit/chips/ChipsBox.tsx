@@ -6,7 +6,7 @@
 import { DASHBOARD_BOUNDS, chipOf, type DashboardChip } from '@dominevo/types/client'
 import { Button, cn, IconButton } from '@dominevo/ui-library'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { type KeyboardEvent, type ReactNode, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePageTilesContext } from '../../data/page-tiles'
 import { newId } from '../../model/new-id'
@@ -24,6 +24,13 @@ export interface ChipsBoxProps {
 }
 
 const MOST = DASHBOARD_BOUNDS.chipsPerPage
+const STEPS: Readonly<Record<string, -1 | 1>> = { ArrowLeft: -1, ArrowRight: 1 }
+
+/** The chip a key moved, and where it stands now. */
+interface Moved {
+  readonly id: string
+  readonly place: number
+}
 
 export function ChipsBox({ chips, onChange, onOpen }: ChipsBoxProps): ReactNode {
   const { t } = useTranslation()
@@ -38,10 +45,27 @@ export function ChipsBox({ chips, onChange, onOpen }: ChipsBoxProps): ReactNode 
   const chosen = faces.find(({ chip }) => chip.id === chosenId)
   const full = chips.length >= MOST
   const move = (id: string, by: -1 | 1): void => onChange(movedChip(chips, id, by))
-  const onKey = (id: string, { key }: KeyboardEvent): void => {
-    if (key === 'ArrowLeft') move(id, -1)
-    if (key === 'ArrowRight') move(id, 1)
+  const buttons = useRef(new Map<string, HTMLElement>())
+  const [moved, setMoved] = useState<Moved | null>(null)
+  const onKey = (id: string, event: KeyboardEvent): void => {
+    const by = STEPS[event.key]
+    if (by === undefined) return
+    // The key moves the chip, not the line under it.
+    event.preventDefault()
+    const next = movedChip(chips, id, by)
+    if (next === chips) return
+    onChange(next)
+    setMoved({ id, place: next.findIndex((chip) => chip.id === id) + 1 })
   }
+  // A chip that changes place is put elsewhere in the page, and a browser may take the keyboard
+  // from it: it is given back, and the chip is brought into view.
+  useEffect(() => {
+    if (!moved) return
+    const button = buttons.current.get(moved.id)
+    button?.focus()
+    button?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [moved])
+  const movedFace = moved && faces.find(({ chip }) => chip.id === moved.id)?.face
   return (
     <section
       aria-label={t('dashboards.edit.chips.title')}
@@ -49,9 +73,7 @@ export function ChipsBox({ chips, onChange, onOpen }: ChipsBoxProps): ReactNode 
       className="mb-4 rounded-2xl border border-dashed border-border-strong p-3"
     >
       <div className="flex items-center gap-2">
-        <p className="text-sm font-semibold text-foreground">
-          {t('dashboards.edit.chips.title')}
-        </p>
+        <p className="text-sm font-semibold text-foreground">{t('dashboards.edit.chips.title')}</p>
         <span className="text-xs tabular-nums text-foreground-muted">
           {t('dashboards.edit.chips.count', { count: chips.length, most: MOST })}
         </span>
@@ -77,6 +99,10 @@ export function ChipsBox({ chips, onChange, onOpen }: ChipsBoxProps): ReactNode 
               key={chip.id}
               type="button"
               variant="unstyled"
+              ref={(node: HTMLElement | null) => {
+                if (node) buttons.current.set(chip.id, node)
+                else buttons.current.delete(chip.id)
+              }}
               data-testid={`edited-chip-${chip.id}`}
               aria-label={[face.title, face.value].filter((word) => word !== '').join(', ')}
               aria-pressed={chip.id === chosenId}
@@ -92,6 +118,15 @@ export function ChipsBox({ chips, onChange, onOpen }: ChipsBoxProps): ReactNode 
           ))}
         </div>
       )}
+      <p role="status" className="sr-only">
+        {moved && movedFace
+          ? t('dashboards.edit.chips.moved', {
+              name: movedFace.title,
+              place: moved.place,
+              count: chips.length,
+            })
+          : ''}
+      </p>
       {chosen && (
         <div className="mt-2 flex items-center gap-1">
           <IconButton

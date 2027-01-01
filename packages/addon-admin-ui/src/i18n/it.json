@@ -16815,7 +16815,7 @@
       },
       "rename": {
         "dashboard": "Nome e icona della dashboard",
-        "page": "Nome e icona della pagina",
+        "page": "Nome, icona e sfondo della pagina",
         "section": "Nome e icona della sezione"
       },
       "deletePage": {
@@ -17085,7 +17085,8 @@
         "tapDetails": "Apre i dettagli",
         "preview": "Anteprima",
         "catalogue": "Chip rapido",
-        "catalogueHelp": "Un valore in cima alla pagina"
+        "catalogueHelp": "Un valore in cima alla pagina",
+        "moved": "{{name}}: posto {{place}} di {{count}}"
       },
       "background": {
         "label": "Sfondo",
@@ -17101,7 +17102,8 @@
         "label": "Secondo valore",
         "help": "Sotto il nome di una tessera di una cella: ciò che dice un altro dispositivo, come la potenza di una presa.",
         "clear": "Nessun secondo valore"
-      }
+      },
+      "nameIconBackground": "Nome, icona e sfondo"
     },
     "noAccess": "Il tuo ruolo non comprende le dashboard. Chiedi a un amministratore.",
     "hubError": "L'hub ha risposto con un errore: {{message}}",

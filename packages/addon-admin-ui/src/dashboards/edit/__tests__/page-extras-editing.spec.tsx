@@ -7,13 +7,13 @@ import type { DashboardChip } from '@dominevo/types/client'
 import type { DeviceScopeListProps } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
-import type { ReactElement, ReactNode } from 'react'
+import { type ReactElement, type ReactNode, useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { widget } from '../../__fixtures__/documents'
 import { render } from '../../__fixtures__/in-host'
 import { NO_CONTAINERS } from '../../__fixtures__/no-containers'
-import { lampOff, lockLocked } from '../../__fixtures__/tiles'
+import { lampOff, lockLocked, reading } from '../../__fixtures__/tiles'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
 import { ChipDialog } from '../chips/ChipDialog'
 import { ChipsBox } from '../chips/ChipsBox'
@@ -42,7 +42,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       onChange: (picked: { deviceId: number } | null) => void
     }) => (
       <>
-        {[1, 2].map((deviceId) => (
+        {[1, 2, 3].map((deviceId) => (
           <button key={deviceId} type="button" onClick={() => props.onChange({ deviceId })}>
             {`Pick ${deviceId}`}
           </button>
@@ -59,7 +59,11 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
 
 afterEach(cleanup)
 
-const TILES: readonly DeviceTile[] = [lampOff(1, 'Sofa'), lockLocked(2)]
+const TILES: readonly DeviceTile[] = [
+  lampOff(1, 'Sofa'),
+  lockLocked(2),
+  reading(3, 'temperature', 'Hall', '19.5°'),
+]
 const tiles: PageTiles = {
   tileOf: (deviceId) => {
     const tile = TILES.find(({ ref }) => ref.kind === 'device' && ref.deviceId === deviceId)
@@ -103,6 +107,32 @@ describe('the quick chips in the editor', () => {
     fireEvent.click(edited('chipchip002'))
     fireEvent.keyDown(edited('chipchip002'), { key: 'ArrowLeft' })
     expect(onChange).toHaveBeenCalledWith([CHIPS[1], CHIPS[0], CHIPS[2]])
+  })
+
+  it('keeps the keyboard on one moved with the arrows, and says where it is now', () => {
+    function Held(): ReactNode {
+      const [chips, set] = useState(CHIPS)
+      return <ChipsBox chips={chips} onChange={set} onOpen={vi.fn()} />
+    }
+    draw(<Held />)
+    const ids = (): string =>
+      [...document.querySelectorAll('[data-testid^="edited-chip-"]')]
+        .map((one) => one.getAttribute('data-testid')?.slice(-1))
+        .join('')
+    edited('chipchip001').focus()
+    // Not prevented, the key scrolls the line under the chip.
+    expect(fireEvent.keyDown(edited('chipchip001'), { key: 'ArrowRight' })).toBe(false)
+    expect(ids()).toBe('213')
+    expect(document.activeElement).toBe(edited('chipchip001'))
+    expect(screen.getByRole('status').textContent).toBe('Sofa: place 2 of 3')
+    fireEvent.keyDown(edited('chipchip001'), { key: 'ArrowRight' })
+    expect(ids()).toBe('231')
+    expect(document.activeElement).toBe(edited('chipchip001'))
+    expect(screen.getByRole('status').textContent).toBe('Sofa: place 3 of 3')
+    // At the end it stays, and says so again to nobody.
+    expect(fireEvent.keyDown(edited('chipchip001'), { key: 'ArrowRight' })).toBe(false)
+    expect(ids()).toBe('231')
+    expect(fireEvent.keyDown(edited('chipchip001'), { key: 'Tab' })).toBe(true)
   })
 
   it('offers no settings of one it does not know, and still deletes it', () => {
@@ -161,6 +191,37 @@ describe('the dialog of a chip', () => {
       devices: [1],
       tap: 'action',
     })
+  })
+
+  it('opens the details of a lock unless the person chooses, and offers no choice for a sensor', () => {
+    const onDone = open(null)
+    fireEvent.click(screen.getByRole('button', { name: 'Pick 2' }))
+    expect(screen.getByRole('radio', { name: 'Opens details' }).getAttribute('aria-checked')).toBe(
+      'true',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Pick 1' }))
+    expect(
+      screen.getByRole('radio', { name: 'Runs its action' }).getAttribute('aria-checked'),
+    ).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Pick 3' }))
+    expect(screen.queryByRole('radio', { name: 'Runs its action' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Pick 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(onDone).toHaveBeenLastCalledWith({ id: 'chipnew0001', source: 'device', devices: [2] })
+    fireEvent.click(screen.getByRole('radio', { name: 'Runs its action' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pick 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pick 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(onDone).toHaveBeenLastCalledWith({
+      id: 'chipnew0001',
+      source: 'device',
+      devices: [2],
+      tap: 'action',
+    })
+    // What was chosen for a device that runs is not kept for one that runs nothing.
+    fireEvent.click(screen.getByRole('button', { name: 'Pick 3' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(onDone).toHaveBeenLastCalledWith({ id: 'chipnew0001', source: 'device', devices: [3] })
   })
 
   it('stores the battery, the hidden name and the details when those are chosen', () => {

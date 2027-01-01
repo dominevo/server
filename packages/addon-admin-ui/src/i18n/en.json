@@ -16793,7 +16793,7 @@
       },
       "rename": {
         "dashboard": "Name and icon of the dashboard",
-        "page": "Name and icon of the page",
+        "page": "Name, icon and background of the page",
         "section": "Name and icon of the section"
       },
       "deletePage": {
@@ -17063,7 +17063,8 @@
         "tapDetails": "Opens details",
         "preview": "Preview",
         "catalogue": "Quick chip",
-        "catalogueHelp": "A value on top of the page"
+        "catalogueHelp": "A value on top of the page",
+        "moved": "{{name}}: place {{place}} of {{count}}"
       },
       "background": {
         "label": "Background",
@@ -17079,7 +17080,8 @@
         "label": "Second value",
         "help": "Under the name of a tile of one cell: what another device says, such as the power of a plug.",
         "clear": "No second value"
-      }
+      },
+      "nameIconBackground": "Name, icon and background"
     },
     "noAccess": "Your role does not have the dashboards. Ask an administrator.",
     "hubError": "The hub answered with an error: {{message}}",

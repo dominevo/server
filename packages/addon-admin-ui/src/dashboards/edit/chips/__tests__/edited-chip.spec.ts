@@ -1,7 +1,7 @@
 /** A chip while it is edited (planning#1697): what is stored of it, and what the editor draws of it. */
 import type { DashboardChip } from '@dominevo/types/client'
 import { describe, expect, it } from 'vitest'
-import { lampOff } from '../../../__fixtures__/tiles'
+import { lampOff, lockLocked, reading } from '../../../__fixtures__/tiles'
 import {
   type ChipDraft,
   chipDraftOf,
@@ -10,6 +10,7 @@ import {
   isComplete,
   movedChip,
   storedChip,
+  tapOf,
 } from '../edited-chip'
 
 const WORDS = {
@@ -23,18 +24,45 @@ const WORDS = {
   peopleCount: (count: number) => `${count} people`,
 }
 const NEW: ChipDraft = chipDraftOf(null)
+const LAMP = lampOff(7)
+const LOCK = lockLocked(7)
+const SENSOR = reading(7, 'temperature', 'Hall', '19.5°')
+const OF_SEVEN: DashboardChip = { id: 'chipchip001', source: 'device', devices: [7] }
 
 describe('what is stored of a chip', () => {
-  it('stores a new one of a device with the press that runs it, and no default', () => {
+  it('presses a new one for what its device is: a lamp runs, a lock and a sensor open', () => {
     expect(isComplete(NEW)).toBe(false)
     const draft = { ...NEW, deviceId: 7 }
     expect(isComplete(draft)).toBe(true)
-    expect(storedChip('chipchip001', null, draft)).toEqual({
-      id: 'chipchip001',
-      source: 'device',
-      devices: [7],
-      tap: 'action',
-    })
+    expect(tapOf(draft, LAMP)).toBe('action')
+    expect(tapOf(draft, LOCK)).toBe('details')
+    expect(tapOf(draft, SENSOR)).toBe('details')
+    // Its tile is not read yet.
+    expect(tapOf(draft, null)).toBe('details')
+    expect(storedChip('chipchip001', null, draft, LAMP)).toEqual({ ...OF_SEVEN, tap: 'action' })
+    expect(storedChip('chipchip001', null, draft, LOCK)).toEqual(OF_SEVEN)
+    expect(storedChip('chipchip001', null, draft, SENSOR)).toEqual(OF_SEVEN)
+    expect(storedChip('chipchip001', null, draft, null)).toEqual(OF_SEVEN)
+  })
+
+  it('follows the device until the person chooses, and then keeps the choice', () => {
+    const chosen: ChipDraft = { ...NEW, deviceId: 7, tap: 'action' }
+    expect(tapOf(chosen, LOCK)).toBe('action')
+    expect(storedChip('chipchip001', null, chosen, LOCK)).toEqual({ ...OF_SEVEN, tap: 'action' })
+    expect(tapOf({ ...chosen, tap: 'details' }, LAMP)).toBe('details')
+  })
+
+  it('never stores a press that runs for a device with nothing to run', () => {
+    const chosen: ChipDraft = { ...NEW, deviceId: 7, tap: 'action' }
+    expect(tapOf(chosen, SENSOR)).toBe('details')
+    expect(storedChip('chipchip001', null, chosen, SENSOR)).toEqual(OF_SEVEN)
+    expect(storedChip('chipchip001', null, chosen, null)).toEqual(OF_SEVEN)
+    // One that ran a lamp, and is now of a sensor.
+    const ran: DashboardChip = { ...OF_SEVEN, tap: 'action' }
+    const moved = { ...chipDraftOf(ran), deviceId: 8 }
+    expect(storedChip(ran.id, ran, moved, SENSOR)).toEqual({ ...OF_SEVEN, devices: [8] })
+    // The same device, which offers nothing for now: what is stored stays.
+    expect(storedChip(ran.id, ran, chipDraftOf(ran), null)).toEqual(ran)
   })
 
   it('stores what was chosen: the battery, the hidden name, the details', () => {
@@ -45,7 +73,7 @@ describe('what is stored of a chip', () => {
       nameHidden: true,
       tap: 'details',
     }
-    expect(storedChip('chipchip001', null, draft)).toEqual({
+    expect(storedChip('chipchip001', null, draft, LAMP)).toEqual({
       id: 'chipchip001',
       source: 'device',
       devices: [7],
@@ -67,11 +95,11 @@ describe('what is stored of a chip', () => {
     const first = chipDraftOf(later)
     // Read as absent.
     expect(first).toMatchObject({ show: 'state', tap: 'details', nameHidden: false })
-    expect(storedChip(later.id, later, { ...first, nameHidden: true })).toEqual({
+    expect(storedChip(later.id, later, { ...first, nameHidden: true }, LAMP)).toEqual({
       ...later,
       name: 'hidden',
     })
-    expect(storedChip(later.id, later, { ...first, show: 'battery' })).toEqual({
+    expect(storedChip(later.id, later, { ...first, show: 'battery' }, LAMP)).toEqual({
       ...later,
       show: 'battery',
     })
@@ -80,7 +108,7 @@ describe('what is stored of a chip', () => {
   it('stores the people of a chip of who is home, and nothing of a device', () => {
     const draft: ChipDraft = { ...NEW, source: 'people', people: [4, 5], show: 'battery' }
     expect(isComplete({ ...draft, people: [] })).toBe(false)
-    expect(storedChip('chipchip003', null, draft)).toEqual({
+    expect(storedChip('chipchip003', null, draft, null)).toEqual({
       id: 'chipchip003',
       source: 'people',
       devices: [4, 5],

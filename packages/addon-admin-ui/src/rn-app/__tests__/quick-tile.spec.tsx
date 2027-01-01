@@ -345,9 +345,30 @@ describe('keys that cannot send', () => {
     expect((up as HTMLButtonElement).disabled).toBe(true)
     expect(host.attempts).toEqual([])
   }
+  const allInert = async (): Promise<void> => {
+    await inert()
+    expect(((await found('Power')) as HTMLButtonElement).disabled).toBe(true)
+  }
 
-  it('are inert for a player that is offline', async () => {
-    serve(SIZES.row, { tile: tv({ state: 'offline' }) })
+  it.each([
+    'offline',
+    'unknown',
+  ])('are inert, but for its power, for a player that is %s', async (state) => {
+    serve(SIZES.row, { tile: tv({ state }) })
+    open()
+    await inert()
+    const power = await found('Power')
+    expect((power as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(power)
+    await pause()
+    expect(host.sent.map((one) => one.input)).toEqual([{ deviceId: 1, role: 'power', repeat: 1 }])
+  })
+
+  it('are all inert for such a player where the hub offers no power', async () => {
+    serve(SIZES.row, {
+      tile: tv({ state: 'unknown' }),
+      layout: ROLES.filter((role) => role !== 'power'),
+    })
     open()
     await inert()
   })
@@ -357,6 +378,6 @@ describe('keys that cannot send', () => {
     open()
     await found('Volume up')
     await later({ status: 'offline' })
-    await inert()
+    await allInert()
   })
 })

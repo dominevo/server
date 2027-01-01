@@ -58,7 +58,7 @@ export function EditorPages(props: EditorPagesProps): ReactNode {
                     id: 'rename',
                     label: onRenameDashboard
                       ? t('dashboards.edit.rename.page')
-                      : t('dashboards.edit.nameAndIcon'),
+                      : t('dashboards.edit.nameIconBackground'),
                     icon: Pencil,
                     onClick: () => onRename(page),
                   },

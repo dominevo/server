@@ -7,7 +7,14 @@ import { canHaveStyle } from '../../dashboards/model/style-sizes'
 import type { QuickWords } from '../tiles/QuickTile'
 import type { MapContext } from './context'
 import type { Drawn } from './drawn'
-import { KEY_WORDS, quickFormOf, quickKeySet } from '../../dashboards/model/quick-keys'
+import {
+  KEY_WORDS,
+  liveKeys,
+  maybeOff,
+  quickFormOf,
+  quickKeySet,
+  restsOf,
+} from '../../dashboards/model/quick-keys'
 import { iconOf, lineOf, nameOf, tileState, toneOfTile } from './state'
 
 /** A widget set to this style, of a player that has a remote this person may use. */
@@ -30,6 +37,8 @@ export function quickTile(
   roles: ReadonlySet<string> | null,
 ): Drawn {
   const form = quickFormOf(context.size)
+  const keys = quickKeySet(form, roles ?? new Set(), maybeOff(tile.state))
+  const live = liveKeys({ state: tile.state, stale: context.stale }, keys)
   return {
     kind: 'quick',
     data: {
@@ -41,7 +50,8 @@ export function quickTile(
       tone: toneOfTile(context, tile),
       deviceId: drawnDevice(tile, context.widget.devices[0] ?? tile.authority),
       form,
-      keys: quickKeySet(form, roles ?? new Set(), tile.state === 'off'),
+      keys,
+      rests: restsOf(live, keys),
       words: wordsOf(context),
     },
   }

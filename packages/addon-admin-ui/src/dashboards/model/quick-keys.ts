@@ -78,6 +78,45 @@ export const drawsKeys = ({ power, home, volume, channel, arrows }: QuickKeySet)
     (key) => key !== undefined,
   )
 
+/** A player that is off, or may be: its state is not known, or it does not answer. */
+export const maybeOff = (state: string): boolean =>
+  state === 'off' || state === 'unknown' || state === 'offline'
+
+/** Every key may send, the power alone, or none. */
+export type LiveKeys = 'all' | 'power' | 'none'
+
+export interface PlayerKnown {
+  readonly state: string
+  /** The values are old: nobody can say what a key would do now. */
+  readonly stale: boolean
+}
+
+/**
+ * Which keys may send. Nothing leaves from old values. A player nobody knows the state of, or that
+ * is away, is often one that is off: the hub does not ask what a player is doing before it sends a
+ * key, so its power still goes, and every other key rests.
+ */
+export function liveKeys({ state, stale }: PlayerKnown, { power }: QuickKeySet): LiveKeys {
+  if (stale) return 'none'
+  if (state !== 'unknown' && state !== 'offline') return 'all'
+  return power === undefined ? 'none' : 'power'
+}
+
+/** The one key that may send, where it is not every key; `inert` = none may. */
+export interface KeyRests {
+  readonly inert: boolean
+  readonly only?: string | undefined
+}
+
+export const restsOf = (live: LiveKeys, { power }: QuickKeySet): KeyRests => ({
+  inert: live === 'none',
+  ...(live === 'power' && { only: power }),
+})
+
+/** Whether a key is not to be pressed now. */
+export const rests = ({ inert, only }: KeyRests, role: string): boolean =>
+  inert || (only !== undefined && role !== only)
+
 /** The word of a key and of a rocker, under the words of the keys of each app. */
 export const KEY_WORDS = {
   volume: 'volume',

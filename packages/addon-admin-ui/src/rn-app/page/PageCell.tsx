@@ -87,24 +87,26 @@ function quickPlayer(widget: DashboardWidget, size: GridSize, read: TileRead | u
 
 /**
  * The keys of a remote-style tile: what they send, and whether they may. Nothing leaves from values
- * that are old, for a device that is away, or from under a sheet or a question.
+ * that are old or from under a sheet or a question, and only the power of a player that is away or
+ * in a state nobody knows.
  */
 function useTileKeys(drawn: Drawn, deviceId: number | undefined, { onKey }: PageCellProps) {
   const covered = useCovered()
   const connected = useHubConnected()
   const looking = useKitFrameActive()
   const data = drawn.kind === 'quick' ? drawn.data : null
-  const off = !data || data.stale === true || data.status === 'offline'
-  const inert = off || covered || !connected || !looking
+  const resting = data?.rests ?? { inert: true }
+  const inert = resting.inert || covered || !connected || !looking
+  const { only } = resting
   // A power nobody knows the end of is not pressed again, as on any tile.
   const unsure = data?.status === 'unsure' || data?.status === 'running'
   const withheld = unsure ? data?.keys.power : undefined
-  const keys = useRemoteKeys(data?.deviceId ?? 0, { inert, withheld }, (role, sent) => {
+  const keys = useRemoteKeys(data?.deviceId ?? 0, { inert, only, withheld }, (role, sent) => {
     if (!data || deviceId === undefined) return
     const { name, icon, words } = data
     onKey(deviceId, { name, icon, label: words[role] ?? role, role }, sent)
   })
-  return { ...keys, inert }
+  return { ...keys, inert, only }
 }
 
 function Cell(props: PageCellProps): ReactElement {

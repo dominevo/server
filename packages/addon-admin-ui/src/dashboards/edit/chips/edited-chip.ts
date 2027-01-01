@@ -11,6 +11,7 @@ import {
   type DashboardChipTap,
 } from '@dominevo/types/client'
 import { type ChipFace, type ChipWords, deviceChipFace } from '../../model/chip-face'
+import { mainAction } from '../../model/tile-controls'
 
 export interface ChipDraft {
   readonly source: DashboardChipSource
@@ -19,10 +20,11 @@ export interface ChipDraft {
   readonly people: readonly number[]
   readonly show: DashboardChipShow
   readonly nameHidden: boolean
-  readonly tap: DashboardChipTap
+  /** `undefined`: the person has not chosen, and it follows the device ({@link tapOf}). */
+  readonly tap: DashboardChipTap | undefined
 }
 
-/** `null`: a new one, of a device, whose press runs what the device is pressed for. */
+/** `null`: a new one, of a device. */
 export function chipDraftOf(chip: DashboardChip | null): ChipDraft {
   const drawn = chip && chipOf(chip)
   if (!drawn) {
@@ -32,7 +34,7 @@ export function chipDraftOf(chip: DashboardChip | null): ChipDraft {
       people: [],
       show: 'state',
       nameHidden: false,
-      tap: 'action',
+      tap: undefined,
     }
   }
   const { source, devices, show, nameHidden, tap } = drawn
@@ -49,16 +51,29 @@ export function chipDraftOf(chip: DashboardChip | null): ChipDraft {
 export const isComplete = ({ source, deviceId, people }: ChipDraft): boolean =>
   source === 'device' ? deviceId !== undefined : people.length > 0
 
+/**
+ * What a press does. A device with nothing to run, or whose tile is not read, is opened. Until the
+ * person chooses, a press runs a light, a scene or a robot, and opens what lets somebody in or guards
+ * the house: a lock, an alarm, a garage, a gate, a door.
+ */
+export function tapOf(draft: ChipDraft, tile: DeviceTile | null): DashboardChipTap {
+  if (draft.source !== 'device' || tile === null || mainAction(tile) === null) return 'details'
+  return draft.tap ?? (tile.guarded ? 'details' : 'action')
+}
+
 type Field = 'show' | 'name' | 'tap'
 
 /**
  * What is stored of the choices. A default is not stored, and a choice nobody changed stays as it is
- * stored: a newer version may have written a value this one reads as absent.
+ * stored: a newer version may have written a value this one reads as absent. A press that runs is
+ * stored only for a device that has something to run: it lets everybody the dashboard is shared with
+ * command that device. `tile` is the tile of the device of the draft, `null` while it is not read.
  */
 export function storedChip(
   id: string,
   start: DashboardChip | null,
   draft: ChipDraft,
+  tile: DeviceTile | null,
 ): DashboardChip {
   const first = chipDraftOf(start)
   const ofDevice = draft.source === 'device'
@@ -70,12 +85,13 @@ export function storedChip(
   const chosen: Readonly<Record<Field, string | undefined>> = {
     show: draft.show === 'state' ? undefined : draft.show,
     name: draft.nameHidden ? 'hidden' : undefined,
-    tap: draft.tap === 'action' ? 'action' : undefined,
+    tap: tapOf(draft, tile) === 'action' ? 'action' : undefined,
   }
   const same: Readonly<Record<Field, boolean>> = {
     show: draft.show === first.show,
     name: draft.nameHidden === first.nameHidden,
-    tap: draft.tap === first.tap,
+    // Of the device it was stored for: another one may have nothing to run.
+    tap: draft.tap === first.tap && draft.deviceId === first.deviceId,
   }
   const { show: _show, name: _name, tap: _tap, ...others } = start ?? { id }
   const kept = (field: Field): string | undefined => {

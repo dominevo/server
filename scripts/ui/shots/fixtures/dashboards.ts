@@ -259,7 +259,12 @@ const isStyles = (): boolean => dashboardsAsked() === 'styles' || isComplete()
 const STYLE_DEVICES = isStyles()
   ? STYLE_TILES.map(({ authority, name, kind }) => device(authority, name, kind, 'Hall'))
   : []
-const ALL_DEVICES = [...DEVICES, ...READINGS, ...STYLE_DEVICES]
+/** `?dashboards=extras`: the devices of that page can be picked, for a chip or a second value. */
+const EXTRAS_DEVICES =
+  new URLSearchParams(window.location.search).get('dashboards') === 'extras'
+    ? EXTRAS_TILES.map(({ authority, name, kind }) => device(authority, name, kind, 'Hall'))
+    : []
+const ALL_DEVICES = [...DEVICES, ...READINGS, ...STYLE_DEVICES, ...EXTRAS_DEVICES]
 
 function search({ ids, types, text = '', requires }: SearchInput) {
   const items = (requires === undefined ? ALL_DEVICES : READINGS).filter(

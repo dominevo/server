@@ -242,4 +242,63 @@ describe('a press', () => {
     await act(() => vi.advanceTimersByTimeAsync(900))
     expect(hub.holdStart).not.toHaveBeenCalled()
   })
+
+  it('ends a hold when the press is cancelled', async () => {
+    await openPage({ w: 4, h: 1 })
+    const up = await key('volume_up')
+    vi.useFakeTimers()
+    fireEvent.pointerDown(up, { button: 0 })
+    await act(() => vi.advanceTimersByTimeAsync(450))
+    fireEvent.pointerCancel(up)
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(hub.holdStop.mock.calls[0]?.[0]).toEqual({ holdId: 'hold1' })
+  })
+
+  it('lets go of a finger it was given, so that one that slides off the key ends the hold', async () => {
+    await openPage({ w: 4, h: 1 })
+    const up = await key('volume_up')
+    // A finger is tied to what it touched first, and so never leaves it.
+    const released = vi.fn()
+    Object.assign(up, { hasPointerCapture: () => true, releasePointerCapture: released })
+    vi.useFakeTimers()
+    fireEvent.pointerDown(up, { button: 0, pointerId: 7 })
+    expect(released).toHaveBeenCalledWith(7)
+    await act(() => vi.advanceTimersByTimeAsync(450))
+    fireEvent.pointerLeave(up)
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(hub.holdStop.mock.calls[0]?.[0]).toEqual({ holdId: 'hold1' })
+  })
+})
+
+describe('a player nobody can vouch for', () => {
+  const live = (): readonly string[] =>
+    [...document.querySelectorAll<HTMLButtonElement>('[data-remote-key]')]
+      .filter((one) => !one.disabled)
+      .map((one) => one.getAttribute('data-remote-key') ?? '')
+
+  it.each(['unknown', 'offline'])('keeps only its power live while it is %s', async (state) => {
+    tiles = [tv({ state })]
+    await openPage({ w: 4, h: 1 })
+    await key('power')
+    expect(keyNames()).toEqual(['volume_down', 'volume_up', 'power'])
+    expect(live()).toEqual(['power'])
+    fireEvent.click(await key('volume_up'))
+    fireEvent.click(await key('power'))
+    await waitFor(() => expect(hub.send).toHaveBeenCalledTimes(1))
+    expect(hub.send.mock.calls[0]?.[0]).toMatchObject({ role: 'power' })
+  })
+
+  it('rests every key where the hub offers no power, and is plain when it is away', async () => {
+    placed = ROLES.filter((role) => role !== 'power')
+    tiles = [tv({ state: 'unknown' })]
+    await openPage({ w: 4, h: 1 })
+    await key('volume_up')
+    expect(live()).toEqual([])
+    cleanup()
+    tiles = [tv({ state: 'offline' })]
+    await openPage({ w: 4, h: 1 })
+    await waitFor(() => expect(hub.layout).toHaveBeenCalledTimes(2))
+    await act(async () => void (await Promise.resolve()))
+    expect(keyNames()).toEqual([])
+  })
 })

@@ -2,12 +2,12 @@
 import { Icon } from '@dominevo/viewer-kit'
 import type { ReactElement } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { type KeyRests, rests } from '../../dashboards/model/quick-keys'
 import { useTileLook } from './look'
 import { TOUCH } from './parts'
 
-export interface KeyPresses {
-  /** Nothing leaves: the values are old, the device is away or something lies over the page. */
-  readonly inert: boolean
+/** `inert`: nothing leaves, the values are old or something lies over the page. */
+export interface KeyPresses extends KeyRests {
   readonly down: (role: string) => void
   readonly up: (role: string) => void
   readonly tap: (role: string) => void
@@ -35,8 +35,8 @@ export function QuickKey(props: QuickKeyProps): ReactElement {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: keys.inert }}
-      disabled={keys.inert}
+      accessibilityState={{ disabled: rests(keys, role) }}
+      disabled={rests(keys, role)}
       onPressIn={() => keys.down(role)}
       onPressOut={() => keys.up(role)}
       onPress={() => keys.tap(role)}

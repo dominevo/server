@@ -53,7 +53,7 @@ interface ChipButtonProps {
   readonly stale: boolean
   readonly disabled?: boolean
   readonly onPress: () => void
-  /** Held, or the other button of a mouse. */
+  /** Held. */
   readonly onOpen: () => void
 }
 
@@ -83,11 +83,6 @@ function ChipButton(props: ChipButtonProps): ReactNode {
       onPointerUp={lift}
       onPointerLeave={lift}
       onPointerCancel={lift}
-      onContextMenu={(event) => {
-        event.preventDefault()
-        lift()
-        onOpen()
-      }}
       onClick={() => {
         // The lift of a press that was held is not one more press.
         if (held.current) held.current = false
@@ -132,7 +127,11 @@ function DeviceChip({ chip, deviceId, tile, batteries, stale }: DeviceChipProps)
       mark={runs ? action.icon : undefined}
       busy={runs && commands.blocked && commands.connected}
       stale={stale}
-      onPress={() => (runs ? askAction(commands, tile, action) : commands.openDevice())}
+      onPress={() => {
+        if (!runs) commands.openDevice()
+        // One command at a time, as on a tile. It is not disabled: held, it still opens the details.
+        else if (!commands.blocked) askAction(commands, tile, action)
+      }}
       onOpen={commands.openDevice}
     />
   )
@@ -211,13 +210,15 @@ function PeopleChip({ chip, household, people, stale }: PeopleChipProps): ReactN
   )
 }
 
-/** Whether the line has more than is seen, and whether it stands at its end. */
-function useScrolled(): {
+interface Scrolled {
   readonly ref: (node: HTMLDivElement | null) => void
   readonly more: boolean
   readonly atEnd: boolean
   readonly go: () => void
-} {
+}
+
+/** Whether the line has more than is seen, and whether it stands at its end. */
+function useScrolled(): Scrolled {
   const [line, setLine] = useState<HTMLDivElement | null>(null)
   const [state, setState] = useState({ more: false, atEnd: false })
   const measure = useCallback(() => {
