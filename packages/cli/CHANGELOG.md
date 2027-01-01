@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- live_protocol_test says where the sound travelled and what each place brought
+
 ## [0.1.136] - 2027-01-01
 
 ### Changed
@@ -18,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The list of hub methods includes the two that list and set the cover of a season
-- live_protocol_test says where the sound travelled and what each place brought
 
 ## [0.1.134] - 2027-01-01
 

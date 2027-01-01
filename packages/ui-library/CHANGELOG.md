@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The player's connection code can be loaded without a screen, so the hub's protocol test runs the same rules as a page
+
 ## [0.1.157] - 2027-01-01
 
 ### Fixed
@@ -18,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Hooks for the two media library methods that list and set the cover of a season
-- The player's connection code can be loaded without a screen, so the hub's protocol test runs the same rules as a page
 
 ## [0.1.155] - 2027-01-01
 

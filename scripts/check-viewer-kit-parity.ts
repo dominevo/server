@@ -211,10 +211,10 @@ export function parityFindings(input: {
 }
 
 /**
- * Declared by the hub and outside what the shell reads of a build: `signature`, and an author's
+ * Declared by the hub and outside what the shell reads of a build: an author's
  * `publicKey` and `handovers` (a shell takes the author's key from the hub, `author` of the app).
  */
-const HUB_ONLY_BUILD_FIELDS: ReadonlySet<string> = new Set(['signature', 'publicKey', 'handovers'])
+const HUB_ONLY_BUILD_FIELDS: ReadonlySet<string> = new Set(['publicKey', 'handovers'])
 
 /** Field name → optional, of one build of an app as the hub declares it. */
 export function hubBuildFields(): ReadonlyMap<string, boolean> {
