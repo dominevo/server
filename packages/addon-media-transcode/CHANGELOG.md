@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2027-01-01
+
 ### Changed
 
 - Subtitle names in a converted film can carry the track's own title

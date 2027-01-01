@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.133] - 2027-01-01
+
 ### Changed
 
 - A silence pressed on a notification sent through a group now counts only for the person who pressed it: the other members keep being notified, and any member can silence for themselves. A link that cannot tell who pressed, in a group of several people, is refused and says why.

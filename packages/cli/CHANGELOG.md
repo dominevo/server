@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.131] - 2027-01-01
+
 ### Changed
 
 - Author keys of native apps: an administrator can list, accept and forget them

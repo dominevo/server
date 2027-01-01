@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.72] - 2027-01-01
+
 ### Changed
 
 - Online subtitles need no API key any more: search works out of the box and downloads work without an account, 5 a day; your own free account raises them to 20.

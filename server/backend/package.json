@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/server",
-  "version": "0.1.274",
+  "version": "0.1.275",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -68,14 +68,11 @@
     ],
     "requires": {
       "addons": {
-        "@dominevo/addon-admin-ui": ">=0.1.232",
-        "@dominevo/addon-agent-ui": ">=0.1.147",
-        "@dominevo/addon-cloudflare": ">=0.1.9",
-        "@dominevo/addon-export-hap": ">=0.1.24",
-        "@dominevo/addon-media-library": ">=0.1.71",
-        "@dominevo/addon-pipeline": ">=0.1.55",
-        "@dominevo/addon-pipeline-orchestrator": ">=0.1.285",
-        "@dominevo/addon-provider-chromecast": ">=0.1.9"
+        "@dominevo/addon-admin-ui": ">=0.1.233",
+        "@dominevo/addon-agent-ui": ">=0.1.148",
+        "@dominevo/addon-media-library": ">=0.1.72",
+        "@dominevo/addon-media-transcode": ">=0.1.5",
+        "@dominevo/addon-post-analysis": ">=0.1.133"
       },
       "wrapper": {
         "desktop": ">=0.1.0",
