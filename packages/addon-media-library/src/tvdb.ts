@@ -1,11 +1,5 @@
 import { z } from 'zod'
-import type {
-  IdentifyKind,
-  LookupIds,
-  MetadataProvider,
-  ProviderEpisode,
-  ProviderMatch,
-} from './metadata.js'
+import type { IdentifyKind, LookupIds, MetadataProvider, ProviderMatch } from './metadata.js'
 import { ProviderAuthError } from './metadata.js'
 import { foldTitle } from './naming.js'
 import { isHttp, text, yearOf } from './provider-text.js'
@@ -78,6 +72,7 @@ const EpisodesSchema = z.object({
         name: z.string().nullish(),
         overview: z.string().nullish(),
         image: z.string().nullish(),
+        aired: z.string().nullish(),
       }),
     ),
   }),
@@ -153,6 +148,24 @@ export function createTvdbProvider(deps: TvdbDeps): MetadataProvider {
     }
   }
 
+  /** Every episode of a series, as its pages list them. */
+  const episodePages = async (
+    seriesId: string,
+  ): Promise<z.infer<typeof EpisodesSchema>['data']['episodes']> => {
+    const out: z.infer<typeof EpisodesSchema>['data']['episodes'] = []
+    let page: number | null = 0
+    for (let guard = 0; page !== null && guard < MAX_EPISODE_PAGES; guard += 1) {
+      const list: z.infer<typeof EpisodesSchema> = EpisodesSchema.parse(
+        await call(`/series/${encodeURIComponent(seriesId)}/episodes/default`, {
+          page: String(page),
+        }),
+      )
+      out.push(...list.data.episodes)
+      page = list.links?.next ?? null
+    }
+    return out
+  }
+
   const extendedPath = (kind: IdentifyKind, id: number): string =>
     `/${kind === 'movie' ? 'movies' : 'series'}/${id}/extended`
 
@@ -220,27 +233,30 @@ export function createTvdbProvider(deps: TvdbDeps): MetadataProvider {
         .find((entry) => entry !== null && entry !== undefined)
       return hit === undefined || hit === null ? null : detailsOf(kind, hit.id)
     },
-    async episodes(match) {
-      const out: ProviderEpisode[] = []
-      let page: number | null = 0
-      for (let guard = 0; page !== null && guard < MAX_EPISODE_PAGES; guard += 1) {
-        const list: z.infer<typeof EpisodesSchema> = EpisodesSchema.parse(
-          await call(`/series/${encodeURIComponent(match.remoteId)}/episodes/default`, {
-            page: String(page),
-          }),
-        )
-        for (const entry of list.data.episodes) {
-          out.push({
-            season: entry.seasonNumber,
-            episode: entry.number,
-            title: text(entry.name),
-            overview: text(entry.overview),
-            still: text(entry.image),
-          })
-        }
-        page = list.links?.next ?? null
+    async numbering(match) {
+      const listed = await episodePages(match.remoteId)
+      return {
+        // TheTVDB is asked for its episodes only: a season with none listed is not seen here.
+        seasons: [...new Set(listed.map(({ seasonNumber }) => seasonNumber))].map((season) => ({
+          season,
+          date: null,
+          overview: null,
+        })),
+        episodes: listed.map((entry) => ({
+          season: entry.seasonNumber,
+          episode: entry.number,
+          airDate: text(entry.aired),
+        })),
       }
-      return out
+    },
+    async episodes(match) {
+      return (await episodePages(match.remoteId)).map((entry) => ({
+        season: entry.seasonNumber,
+        episode: entry.number,
+        title: text(entry.name),
+        overview: text(entry.overview),
+        still: text(entry.image),
+      }))
     },
   }
 }

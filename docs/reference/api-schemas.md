@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1960 shared schemas.**
+**1961 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6711,11 +6711,19 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 
 - `episodes`: `MediaAbsentEpisodeSchema[]`
 - `seasons`: `({ seasonNumber: number; missing: number; upcoming: number })[]`
+- `announced`: `MediaAnnouncedSeasonSchema[]`
 
 ### `MediaAgeLimitsSchema`
 
 - `people`: `MediaPersonAgeLimitSchema[]`
 - `unrated`: `MediaTitleCountsSchema`
+
+### `MediaAnnouncedSeasonSchema`
+
+- `seasonNumber`: `number`
+- `date`: `string \| null`
+- `overview`: `string \| null`
+- `announcedAt`: `number \| null`
 
 ### `MediaBinEmptySchema`
 

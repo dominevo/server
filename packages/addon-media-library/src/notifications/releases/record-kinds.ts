@@ -47,13 +47,16 @@ const FRIDAY = 5
 
 /**
  * `tomorrow`: what comes out the day after. `week`: what comes out in the seven days after. `news`: the
- * dates that changed since the last message. `unwatched`: what its owner left waiting. `missing`: what is
+ * dates that changed since the last message.
+ * `announced`: a followed series has a new season. `dated`: an announced one got its date. `unwatched`: what its owner left waiting. `missing`: what is
  * out for some days and has no file. `problems`: a source, a folder or a disk that needs a person.
  */
 export const RELEASE_KINDS = [
   'tomorrow',
   'week',
   'news',
+  'announced',
+  'dated',
   'unwatched',
   'missing',
   'problems',
@@ -106,6 +109,8 @@ export type ReleaseConfig = z.infer<typeof ReleaseConfigSchema>
 const DEFAULT_DAYS: Readonly<Record<ReleaseKind, readonly number[]>> = {
   tomorrow: EVERY_DAY,
   news: EVERY_DAY,
+  announced: EVERY_DAY,
+  dated: EVERY_DAY,
   missing: EVERY_DAY,
   problems: EVERY_DAY,
   week: [SUNDAY],
@@ -244,7 +249,24 @@ const DateChangeSchema = z.object({
 })
 export type DateChange = z.infer<typeof DateChangeSchema>
 
+/** A season that was seen, announced or with episodes; `date`: the day it opens, once known. */
+const WatchedSeasonSchema = z.object({ season: z.number().int(), date: z.string().nullable() })
+export type WatchedSeason = z.infer<typeof WatchedSeasonSchema>
+
+const SeasonChangeSchema = z.object({
+  season: z.number().int(),
+  what: z.enum(['announced', 'dated']),
+  /** `YYYY-MM-DD` or `YYYY`; `null`: neither is known. */
+  date: z.string().nullable(),
+  /** When it was seen, on the hub's clock. */
+  at: z.number().int(),
+})
+export type SeasonChange = z.infer<typeof SeasonChangeSchema>
+
 export const ReleaseDatesBodySchema = z.object({
+  /** Absent until the announced seasons were read once: then nothing of them is news. */
+  seasons: z.array(WatchedSeasonSchema).optional(),
+  seasonChanges: z.array(SeasonChangeSchema).optional(),
   followedAt: z.number().int(),
   checkedAt: z.number().int(),
   parts: z.array(WatchedDateSchema),

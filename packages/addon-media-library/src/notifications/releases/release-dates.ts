@@ -5,8 +5,9 @@
  * running series does that weekly.
  */
 import { addDays, dayOf } from '../../calendar-day.js'
-import type { DatedPart } from '../../follow-service.js'
+import type { DatedFollow, DatedPart } from '../../follow-service.js'
 import type { DateChange, ReleaseDatesBody, WatchedDate } from './record-kinds.js'
+import { seasonsAfter } from './season-news.js'
 
 /** An episode is still followed for this long after its day, so a late move is seen. */
 const PAST_DAYS = 7
@@ -18,6 +19,8 @@ export interface CatalogRead {
   /** When the catalogue answered last. */
   readonly checkedAt: number
   readonly parts: readonly DatedPart[]
+  /** Absent like `null`: the announced seasons were never read. */
+  readonly announced?: DatedFollow['announced']
 }
 
 type PartRef = Pick<DatedPart, 'season' | 'episode' | 'isCinema'>
@@ -144,7 +147,24 @@ export function afterRead(
     }
   }
   const all = [...(isBaseline ? [] : before.changes), ...changes]
-  return { followedAt, checkedAt, parts: kept, changes: recentOf(all, at) }
+  const isSameFollow = before !== null && before.followedAt === followedAt
+  const memory = seasonsAfter(
+    isSameFollow ? before : null,
+    { announced: read.announced ?? null, parts },
+    { at, today },
+  )
+  return {
+    followedAt,
+    checkedAt,
+    parts: kept,
+    changes: recentOf(all, at),
+    ...memory,
+    ...(memory.seasonChanges === undefined
+      ? {}
+      : {
+          seasonChanges: memory.seasonChanges.filter((change) => at - change.at < CHANGES_KEPT_MS),
+        }),
+  }
 }
 
 /** `out`: a movie that is out already, by a date that was learned after its day. */

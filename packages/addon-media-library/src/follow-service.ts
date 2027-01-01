@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import type {
+  MediaAnnouncedSeason,
   Followed,
   FollowCalendarItem,
   FollowDestination,
@@ -19,12 +20,20 @@ import type {
 import { ABSENT_EPISODES_MAX } from '@dominevo/types'
 import { CollectionStore, stoppedWrite } from './collection-store.js'
 import { posterPathOf } from './library-store.js'
+import { type AnnouncedSeason, announcedOf, keptAnnounced } from './announced-seasons.js'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import type { AuditWriter } from './audit-ledger.js'
 import { addDays, dayOf } from './calendar-day.js'
 import { parseRows, queryAll, queryAllIn, type DbData, type DbWrite, type LibraryDb } from './db.js'
 import { countsFrom, homeLearned } from './home-learned.js'
-import type { MetadataProvider, MovieDates, ProviderMatch } from './metadata.js'
+import type {
+  MetadataProvider,
+  MovieDates,
+  ProviderEpisode,
+  ProviderMatch,
+  ProviderSeason,
+  SeasonListing,
+} from './metadata.js'
 import { MovieFactsStore, type MovieFactsById } from './movie-facts.js'
 import type { AppearedFile } from './scanner.js'
 import { tmdbImage, tmdbYearOf, type TmdbClient } from './tmdb.js'
@@ -80,6 +89,8 @@ export interface FollowDeps {
   readonly now: () => number
   /** The TMDB provider, `null` while no token is configured. */
   readonly tmdb: () => Promise<MetadataProvider | null>
+  /** The sources that can number a series another way than TMDB; asked only when the library does. */
+  readonly otherNumberings?: () => Promise<readonly MetadataProvider[]>
   /** The folders a NEW series folder may be made in, the first is used. */
   readonly seriesRoots: () => Promise<readonly string[]>
   /** The folders a NEW movie folder may be made in, the first is used. */
@@ -259,6 +270,8 @@ export interface DatedFollow {
   readonly followedAt: number
   /** `null`: they were never read. */
   readonly checkedAt: number | null
+  /** The announced seasons of a series; `null`: never read, or a movie. */
+  readonly announced: ReadonlyArray<Pick<AnnouncedSeason, 'season' | 'date'>> | null
   /** Its dates, the specials left out. */
   readonly parts: () => Promise<readonly DatedPart[]>
 }
@@ -488,10 +501,12 @@ export class FollowService {
           where: { followId, season: row.season, episode: row.episode },
         })
     // Kept on the follow, not only on its episodes: a series with none yet was checked all the same.
+    const { seasons, ...outlook } = await this.outlookOf(follow, tmdb)
+    const announced = await this.announcedNow(follow, listed, seasons, refreshedAt)
     await this.deps.db.upsertMany(
       FOLLOWED,
       ['id'],
-      [{ ...follow, ...(await this.outlookOf(follow, tmdb)), catalogCheckedAt: refreshedAt }],
+      [{ ...follow, ...outlook, announced, catalogCheckedAt: refreshedAt }],
     )
     return true
   }
@@ -500,12 +515,20 @@ export class FollowService {
   private async outlookOf(
     follow: FollowedRow,
     tmdb: MetadataProvider,
-  ): Promise<Pick<FollowedRow, 'ended' | 'posterUrl'>> {
+  ): Promise<
+    Pick<FollowedRow, 'ended' | 'posterUrl'> & {
+      readonly seasons?: readonly ProviderSeason[]
+    }
+  > {
     const held = { ended: follow.ended ?? null, posterUrl: follow.posterUrl ?? null }
     if (tmdb.seriesOutlook === undefined) return held
     try {
-      const { ended, poster } = await tmdb.seriesOutlook(matchOf(follow))
-      return { ended: ended ?? held.ended, posterUrl: poster ?? held.posterUrl }
+      const { ended, poster, seasons } = await tmdb.seriesOutlook(matchOf(follow))
+      return {
+        ended: ended ?? held.ended,
+        posterUrl: poster ?? held.posterUrl,
+        ...(seasons === undefined ? {} : { seasons }),
+      }
     } catch (error) {
       this.deps.logger.warn('series status not read: the held one is kept', {
         tags: { seriesId: follow.id },
@@ -513,6 +536,86 @@ export class FollowService {
       })
       return held
     }
+  }
+
+  /**
+   * The announced seasons to keep: from TMDB while the library numbers the series as it does, else
+   * from another source that does. What could not be read keeps what is held.
+   */
+  private async announcedNow(
+    follow: FollowedRow,
+    listed: readonly ProviderEpisode[],
+    seasons: readonly ProviderSeason[] | undefined,
+    at: number,
+  ): Promise<AnnouncedSeason[] | null> {
+    const held = follow.announced ?? null
+    const { copies, episodes } = await this.libraryCopies(follow)
+    const known = new Set(listed.map((entry) => episodeKey(entry.season, entry.episode)))
+    let listing: SeasonListing | null | 'none'
+    if (strayIn(episodes, known) !== undefined) {
+      listing = await this.otherListing(follow, copies, episodes)
+    } else if (seasons === undefined) {
+      listing = null
+    } else {
+      const dated = listed.map(({ season, episode, airDate }) => ({
+        season,
+        episode,
+        airDate: airDate ?? null,
+      }))
+      listing = { seasons, episodes: dated }
+    }
+    if (listing === null) return held
+    // "No source numbers it like this" is not a first read: nothing was read of it.
+    if (listing === 'none') return held === null ? null : []
+    return keptAnnounced(announcedOf(listing, dayOf(this.deps.now())), held, at)
+  }
+
+  /** The first other source that lists every file of the library; `null`: one could not be asked. */
+  private async otherListing(
+    follow: FollowedRow,
+    copies: readonly ItemRow[],
+    episodes: readonly LibraryEpisode[],
+  ): Promise<SeasonListing | null | 'none'> {
+    const ids = {
+      tmdbId: follow.tmdbId,
+      tvdbId: copies.find((row) => row.tvdbId !== null)?.tvdbId ?? null,
+      imdbId: copies.find((row) => row.imdbId !== null)?.imdbId ?? null,
+    }
+    let failed = false
+    for (const source of (await this.deps.otherNumberings?.()) ?? []) {
+      if (source.lookup === undefined || source.numbering === undefined) continue
+      try {
+        const match = await source.lookup('series', ids)
+        if (match === null) continue
+        const listing = await source.numbering(match)
+        const known = listing.episodes.map((entry) => episodeKey(entry.season, entry.episode))
+        if (strayIn(episodes, new Set(known)) === undefined) return listing
+      } catch (error) {
+        failed = true
+        this.deps.logger.warn('seasons not read from a second source: the held ones are kept', {
+          tags: { seriesId: follow.id },
+          meta: {
+            source: source.id,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        })
+      }
+    }
+    return failed ? null : 'none'
+  }
+
+  /** Every library series a followed one is, and the episodes they hold. */
+  private async libraryCopies(
+    follow: FollowedRow,
+  ): Promise<{ readonly copies: readonly ItemRow[]; readonly episodes: LibraryEpisode[] }> {
+    const own = await this.seriesItem(follow.id)
+    const twins = (await this.itemRows({ tmdbId: follow.tmdbId })).filter(
+      (row) => row.kind === 'series' && row.id !== own?.id,
+    )
+    const copies = own === undefined ? twins : [own, ...twins]
+    const episodes: LibraryEpisode[] = []
+    for (const copy of copies) episodes.push(...(await this.libraryEpisodes(copy)))
+    return { copies, episodes }
   }
 
   /**
@@ -935,7 +1038,10 @@ export class FollowService {
     )
     if (follow === undefined) return null
     const catalog = await this.catalogRows(follow.id)
-    if (catalog.length === 0) return null
+    const announced = await this.announcedAfter(follow)
+    // Numbered another way, or nothing listed yet: what is announced is still known.
+    const onlyAnnounced = announced.length === 0 ? null : { episodes: [], seasons: [], announced }
+    if (catalog.length === 0) return onlyAnnounced
     const known = new Set(catalog.map((row) => episodeKey(row.season, row.episode)))
     const twins = (await this.itemRows({ tmdbId: follow.tmdbId })).filter(
       (row) => row.kind === 'series' && row.id !== series.id,
@@ -949,7 +1055,7 @@ export class FollowService {
           'missing episodes not listed: the library numbers this series another way',
           { tags: { itemId: copy.id, season: stray.season, episode: stray.episode } },
         )
-        return null
+        return onlyAnnounced
       }
       for (const key of this.filedEpisodes(held, catalog)) onDisk.add(key)
     }
@@ -979,6 +1085,7 @@ export class FollowService {
         tags: { itemId: series.id, season, listed: ABSENT_EPISODES_MAX, held: episodes.length },
       })
     return {
+      announced,
       episodes: episodes.slice(0, ABSENT_EPISODES_MAX),
       seasons: [...new Set(absent.map((entry) => entry.seasonNumber))].map((seasonNumber) => ({
         seasonNumber,
@@ -986,6 +1093,25 @@ export class FollowService {
         upcoming: count(seasonNumber, 'upcoming'),
       })),
     }
+  }
+
+  /** The announced seasons that come after every one the library holds a file of. */
+  private async announcedAfter(follow: FollowedRow): Promise<MediaAnnouncedSeason[]> {
+    const kept = follow.announced ?? []
+    if (kept.length === 0) return []
+    const { episodes } = await this.libraryCopies(follow)
+    const lastHeld = Math.max(
+      0,
+      ...episodes.flatMap(({ filePath, season }) => (filePath === null ? [] : [season])),
+    )
+    return kept
+      .filter(({ season }) => season > lastHeld && season >= follow.fromSeason)
+      .map(({ season, date, overview, seenAt }) => ({
+        seasonNumber: season,
+        date,
+        overview,
+        announcedAt: seenAt,
+      }))
   }
 
   /** What airs after today (or today, when asked) and up to `days` days ahead, soonest first. */
@@ -1142,6 +1268,9 @@ export class FollowService {
       title: titleRefOf(row),
       followedAt: row.createdAt,
       checkedAt: (isMovie(row) ? row.datesCheckedAt : row.catalogCheckedAt) ?? null,
+      announced: isMovie(row)
+        ? null
+        : (row.announced?.map(({ season, date }) => ({ season, date })) ?? null),
       parts: async () =>
         isMovie(row)
           ? [

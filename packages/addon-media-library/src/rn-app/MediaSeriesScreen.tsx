@@ -26,6 +26,7 @@ import { RADIUS, SCREEN_GUTTER, SPACING, TYPOGRAPHY, withAlpha } from './media-t
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AbsentEpisodeRow, EpisodeRow, EpisodeRowsSkeleton } from './components/MediaEpisodeRow.js'
 import { MediaFactsBox } from './components/MediaFactsBox.js'
+import { MediaAnnouncedSeason } from './components/MediaAnnouncedSeason.js'
 import { MediaSeasonPicker } from './components/MediaSeasonPicker.js'
 import { MediaStartTracksRow } from './components/MediaStartTracksRow.js'
 import {
@@ -155,6 +156,8 @@ export function MediaSeriesScreen({
   const shownOpening = held ?? computedOpening
   const [picked, setPicked] = useState<number | null>(null)
   const season = picked ?? shownOpening
+  // An announced season has nothing to list: it is chosen to read its card.
+  const [announcedPick, setAnnouncedPick] = useState<number | null>(null)
   const episodes = useEpisodes(seriesId, season)
   const openingEpisodes = useEpisodes(seriesId, computedOpening)
   const known = useMemo(
@@ -185,8 +188,11 @@ export function MediaSeriesScreen({
   const lacking = useAbsentEpisodes(seriesId, season)
   const lackingSeasons = useAbsentEpisodes(seriesId, shownOpening).absent
   const rows = useMemo(
-    () => (episodes.data === undefined ? [] : seriesRows(episodes.data, lacking.absent, season)),
-    [episodes.data, lacking.absent, season],
+    () =>
+      episodes.data === undefined || announcedPick !== null
+        ? []
+        : seriesRows(episodes.data, lacking.absent, season),
+    [episodes.data, lacking.absent, season, announcedPick],
   )
   // The library's own episodes are enough to land on: what is absent may take long to be known, and
   // the list is not scrolled again when it is.
@@ -228,8 +234,13 @@ export function MediaSeriesScreen({
         : { index, viewPosition: 0.5, animated: true },
     )
   }, [landable, season, headerHeight])
+  const announced =
+    choices.find((choice) => choice.seasonNumber === announcedPick)?.announced ?? null
   const chooseSeason = (next: number): void => {
-    if (next === season) return
+    const card = choices.find((choice) => choice.seasonNumber === next)?.announced ?? null
+    setAnnouncedPick(card === null ? null : next)
+    // The season under it stays: the buttons and the menu keep speaking of that one.
+    if (card !== null || next === season) return
     landOnUnwatched.current = true
     setPicked(next)
   }
@@ -525,7 +536,7 @@ export function MediaSeriesScreen({
   const seasonPicker = (
     <MediaSeasonPicker
       seasons={choices}
-      selected={season}
+      selected={announcedPick ?? season}
       computer={computer}
       seriesPoster={seriesPoster}
       onChoose={chooseSeason}
@@ -565,9 +576,10 @@ export function MediaSeriesScreen({
         <MediaFactsBox facts={facts} layout="rows" />
         {tracks}
         {seasonPicker}
+        {announced === null ? null : <MediaAnnouncedSeason season={announced} />}
       </View>
       <View style={styles.episodes}>
-        {seasonRow !== undefined ? (
+        {seasonRow !== undefined && announced === null ? (
           <Text style={[styles.seasonTitle, { color: colors.foregroundMuted }]}>
             {t('media.series.seasonWatched', {
               number: seasonRow.seasonNumber,
@@ -601,6 +613,7 @@ export function MediaSeriesScreen({
         {overview}
         {tracks}
         {seasonPicker}
+        {announced === null ? null : <MediaAnnouncedSeason season={announced} />}
       </View>
     </>
   )
@@ -617,7 +630,7 @@ export function MediaSeriesScreen({
         onRetry={() => void episodes.refetch()}
       />
     </View>
-  ) : episodes.data === undefined || !lacking.settled ? (
+  ) : announced !== null ? null : episodes.data === undefined || !lacking.settled ? (
     <EpisodeRowsSkeleton size={size} />
   ) : null
 
@@ -669,7 +682,7 @@ export function MediaSeriesScreen({
           )
         }
       />
-      {jumpTo !== null ? (
+      {jumpTo !== null && announced === null ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('media.series.next')}

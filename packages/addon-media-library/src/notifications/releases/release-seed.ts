@@ -35,6 +35,8 @@ const SEEDED_KINDS: readonly ReleaseKind[] = [
   'tomorrow',
   'week',
   'news',
+  'announced',
+  'dated',
   'unwatched',
   'missing',
   'problems',

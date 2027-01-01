@@ -11,6 +11,7 @@ import { problemsContent } from './problems-content.js'
 import type { ReleasePosterWish } from './release-posters.js'
 import { type DateChange, idleDaysOf } from './record-kinds.js'
 import { releaseSubjectId } from './release-audience.js'
+import { seasonContent, toldBySeasonKinds } from './season-content.js'
 import { CHANGES_KEPT_MS, newsBetween } from './release-dates.js'
 import type { ReleaseWords } from './release-lines.js'
 import type { ProblemsNote, ReleaseRule, ReleaseRuleStore } from './release-store.js'
@@ -59,8 +60,8 @@ export interface ReleaseContentDeps {
   readonly seesOf: (userId: string) => Promise<SeesTitle>
   /** The titles that person is never told about, by `titleKeyOf`. A throw: could not be read. */
   readonly stoppedBy: (userId: string) => Promise<readonly string[]>
-  readonly store: Pick<ReleaseRuleStore, 'moveOn' | 'noteLook' | 'noteMissingLook'>
-  readonly watch: Pick<ReleaseWatch, 'changesOf'>
+  readonly store: Pick<ReleaseRuleStore, 'of' | 'moveOn' | 'noteLook' | 'noteMissingLook'>
+  readonly watch: Pick<ReleaseWatch, 'changesOf' | 'seasonChangesOf'>
   /** The movies that joined the followed collections. A throw: could not be read. */
   readonly collections: Pick<CollectionService, 'joined'>
   readonly library: WaitingReads
@@ -228,7 +229,15 @@ async function newsContent(
   for (const followed of shown.toSorted((a, b) => a.name.localeCompare(b.name))) {
     const { title } = followed
     if (stopped.has(titleKeyOf(title.kind, title.tmdbId))) continue
-    titles.push({ followed, changes: await deps.watch.changesOf(title) })
+    const changes = await deps.watch.changesOf(title)
+    // A season the person is told of by its own notice is not told here a second time.
+    const toldElsewhere = await toldBySeasonKinds(deps, rule.ownerUserId, title)
+    titles.push({
+      followed,
+      changes: changes.filter(
+        ({ season, opens }) => !(opens && season !== null && toldElsewhere.has(season)),
+      ),
+    })
   }
   const joined = (await deps.collections.joined()).map((collection) => ({
     ...collection,
@@ -291,6 +300,7 @@ export function releaseContent(
 ): Promise<ReleaseContent> {
   const { kind } = ask.rule
   if (kind === 'news') return newsContent(deps, ask)
+  if (kind === 'announced' || kind === 'dated') return seasonContent(deps, ask, kind)
   if (kind === 'unwatched') return reminderContent(deps, ask)
   if (kind === 'missing') return missingContent(deps, ask)
   if (kind === 'problems') return problemsContent(deps, ask)

@@ -6,10 +6,10 @@
 import React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { haptics, useKitTheme } from '@dominevo/viewer-kit'
-import type { SeasonChoice } from '../media-absent.js'
+import { announcedShort, type SeasonChoice } from '../media-absent.js'
 import { seasonCardPoster, seasonLabelKey } from '../media-series.js'
 import { RADIUS, SPACING, TYPOGRAPHY, withAlpha } from '../media-tokens.js'
-import { useMediaUrls } from '../use-media.js'
+import { useMediaLanguage, useMediaUrls } from '../use-media.js'
 import { useMediaT } from '../use-media-t.js'
 import { MediaPoster } from './MediaPoster.js'
 
@@ -36,17 +36,23 @@ export function MediaSeasonPicker({
   const t = useMediaT()
   const { colors } = useKitTheme()
   const urls = useMediaUrls()
+  const language = useMediaLanguage()
   if (seasons.length < 2) return null
   const choices = seasons.map((season) => {
     const on = season.seasonNumber === selected
     const name = t(seasonLabelKey(season.seasonNumber), { number: season.seasonNumber })
+    const { announced } = season
     const count =
-      season.count === null
-        ? null
-        : t('media.series.seasonProgress', {
-            watched: season.count.watched,
-            total: season.count.total,
-          })
+      announced !== null
+        ? computer
+          ? t('media.announced.badge')
+          : (announcedShort(announced.date, Date.now(), language) ?? t('media.announced.noDate'))
+        : season.count === null
+          ? null
+          : t('media.series.seasonProgress', {
+              watched: season.count.watched,
+              total: season.count.total,
+            })
     const press = {
       accessibilityRole: 'button',
       accessibilityState: { selected: on },
@@ -63,6 +69,7 @@ export function MediaSeasonPicker({
           {...press}
           style={[
             styles.pill,
+            announced === null ? null : styles.dashed,
             on
               ? { borderColor: colors.primary, backgroundColor: withAlpha(colors.primary, TINT) }
               : { borderColor: colors.border },
@@ -79,12 +86,26 @@ export function MediaSeasonPicker({
     return (
       <Pressable key={season.seasonNumber} {...press} style={styles.card}>
         <View style={[styles.frame, { borderColor: on ? colors.primary : colors.background }]}>
-          <MediaPoster
-            uri={urls.resolve(seasonCardPoster(season, seriesPoster))}
-            headersFor={urls.headersFor}
-            width={CARD.width}
-            height={CARD.height}
-          />
+          {announced === null ? (
+            <MediaPoster
+              uri={urls.resolve(seasonCardPoster(season, seriesPoster))}
+              headersFor={urls.headersFor}
+              width={CARD.width}
+              height={CARD.height}
+            />
+          ) : (
+            <View
+              style={[
+                styles.announced,
+                styles.dashed,
+                { borderColor: colors.border, backgroundColor: colors.surface },
+              ]}
+            >
+              <Text style={[styles.badge, { color: colors.primary }]}>
+                {t('media.announced.badge')}
+              </Text>
+            </View>
+          )}
         </View>
         <Text
           style={[styles.name, { color: on ? colors.primary : colors.foreground }]}
@@ -126,4 +147,13 @@ const styles = StyleSheet.create({
   frame: { borderWidth: FRAME, borderRadius: RADIUS.xl },
   name: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.medium },
   count: { fontSize: TYPOGRAPHY.size.xs },
+  announced: {
+    ...CARD,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
+  },
+  dashed: { borderStyle: 'dashed' },
+  badge: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.bold },
 })

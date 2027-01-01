@@ -17,6 +17,8 @@ const EVERY: readonly ReleaseKind[] = [
   'tomorrow',
   'week',
   'news',
+  'announced',
+  'dated',
   'unwatched',
   'missing',
   'problems',
@@ -44,7 +46,7 @@ const failing = (what: string) => (): never => {
 }
 
 describe('an administrator who never touched them', () => {
-  it('has the six on, at their usual time, on every phone of their own with the app', async () => {
+  it('has every one on, at their usual time, on every phone of their own with the app', async () => {
     w.phones = [
       { id: 'ann-phone', owner: 'ann' },
       { id: 'ann-tablet', owner: 'ann' },

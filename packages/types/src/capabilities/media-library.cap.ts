@@ -479,6 +479,16 @@ export const MediaAbsentEpisodeSchema = z.object({
 })
 export type MediaAbsentEpisode = z.infer<typeof MediaAbsentEpisodeSchema>
 
+/** A season a source lists with no dated episode. */
+export const MediaAnnouncedSeasonSchema = z.object({
+  seasonNumber: z.number().int(),
+  /** `YYYY-MM-DD`, or `YYYY` when only the year is known; `null`: neither. */
+  date: z.string().nullable(),
+  overview: z.string().nullable(),
+  /** When Media first saw it, ms since epoch; `null`: it was there at the first read. */
+  announcedAt: z.number().int().nullable(),
+})
+export type MediaAnnouncedSeason = z.infer<typeof MediaAnnouncedSeasonSchema>
 export const MediaAbsentEpisodesSchema = z.object({
   /** Those of the season asked for, by number. */
   episodes: z.array(MediaAbsentEpisodeSchema).max(ABSENT_EPISODES_MAX).readonly(),
@@ -492,6 +502,8 @@ export const MediaAbsentEpisodesSchema = z.object({
       }),
     )
     .readonly(),
+  /** The announced seasons, after every one the library holds. */
+  announced: z.array(MediaAnnouncedSeasonSchema),
 })
 export type MediaAbsentEpisodes = z.infer<typeof MediaAbsentEpisodesSchema>
 

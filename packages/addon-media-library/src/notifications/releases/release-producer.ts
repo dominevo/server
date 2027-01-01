@@ -82,6 +82,7 @@ export interface ReleaseProducerDeps extends ReleaseContentDeps {
     ReleaseRuleStore,
     | 'list'
     | 'get'
+    | 'of'
     | 'note'
     | 'noteUntil'
     | 'noteProblems'
@@ -90,7 +91,7 @@ export interface ReleaseProducerDeps extends ReleaseContentDeps {
     | 'noteMissingLook'
   >
   readonly follows: Pick<FollowService, 'heldCalendar'>
-  readonly watch: Pick<ReleaseWatch, 'observe' | 'changesOf'>
+  readonly watch: Pick<ReleaseWatch, 'observe' | 'changesOf' | 'seasonChangesOf'>
   readonly health: Pick<LibraryHealthReader, 'read'>
   readonly reminded: Pick<RemindedTitles, 'before' | 'note'>
   /** Everybody and their access NOW. A throw: could not be read. */

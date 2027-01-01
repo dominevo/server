@@ -24,7 +24,18 @@ const ShowSchema = z.object({
     .nullish(),
 })
 const SearchSchema = z.array(z.object({ score: z.number(), show: ShowSchema }))
+const SeasonSchema = z.object({
+  number: z.number().int(),
+  premiereDate: z.string().nullish(),
+  summary: z.string().nullish(),
+})
+
+/** TVmaze answers an empty string for a date it does not know. */
+const textOrNull = (value: string | null | undefined): string | null =>
+  value === null || value === undefined || value === '' ? null : value
+
 const EpisodeSchema = z.object({
+  airdate: z.string().nullish(),
   name: z.string().nullish(),
   season: z.number().int(),
   number: z.number().int().nullish(),
@@ -147,6 +158,23 @@ export function createTvmazeProvider(deps: TvmazeDeps): MetadataProvider {
         fanart: null,
       }
       return match
+    },
+    async numbering(match) {
+      const base = `/shows/${encodeURIComponent(match.remoteId)}`
+      const seasons = z.array(SeasonSchema).parse(await call(`${base}/seasons`))
+      const episodes = z.array(EpisodeSchema).parse(await call(`${base}/episodes`))
+      return {
+        seasons: seasons.map((entry) => ({
+          season: entry.number,
+          date: textOrNull(entry.premiereDate),
+          overview: plain(entry.summary),
+        })),
+        episodes: episodes.flatMap((entry) =>
+          entry.number === null || entry.number === undefined
+            ? []
+            : [{ season: entry.season, episode: entry.number, airDate: textOrNull(entry.airdate) }],
+        ),
+      }
     },
     async episodes(match) {
       const list = z

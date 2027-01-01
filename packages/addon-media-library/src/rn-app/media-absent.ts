@@ -3,7 +3,7 @@
  * hub's answer, and set among the ones it holds. Only an answer makes an episode absent; without one
  * (not followed, not known, failed, an older hub) the list is just what the library has.
  */
-import type { MediaAbsentEpisode, MediaAbsentEpisodes } from '@dominevo/types'
+import type { MediaAbsentEpisode, MediaAbsentEpisodes, MediaAnnouncedSeason } from '@dominevo/types'
 import type { MediaSeason, MediaSummaryRow } from './media-model.js'
 
 type Wire = Readonly<Record<string, unknown>>
@@ -35,6 +35,22 @@ function parseEpisode(raw: unknown): MediaAbsentEpisode | null {
   }
 }
 
+/** A day or a year; anything else is no date. */
+const ANNOUNCED_DATE = /^\d{4}(-\d{2}-\d{2})?$/
+
+function parseAnnounced(raw: unknown): MediaAnnouncedSeason | null {
+  if (!isWire(raw)) return null
+  const seasonNumber = whole(raw.seasonNumber)
+  if (seasonNumber === null) return null
+  const { date, overview, announcedAt } = raw
+  return {
+    seasonNumber,
+    date: typeof date === 'string' && ANNOUNCED_DATE.test(date) ? date : null,
+    overview: typeof overview === 'string' && overview.length > 0 ? overview : null,
+    announcedAt: whole(announcedAt),
+  }
+}
+
 export function parseAbsent(raw: unknown): MediaAbsentEpisodes | null {
   if (!isWire(raw) || !Array.isArray(raw.episodes) || !Array.isArray(raw.seasons)) return null
   return {
@@ -48,6 +64,10 @@ export function parseAbsent(raw: unknown): MediaAbsentEpisodes | null {
         ? []
         : [{ seasonNumber, missing, upcoming }]
     }),
+    // A hub that does not say has announced none.
+    announced: Array.isArray(raw.announced)
+      ? raw.announced.map(parseAnnounced).filter((s) => s !== null)
+      : [],
   }
 }
 
@@ -91,9 +111,14 @@ export interface SeasonChoice {
   readonly posterUrl: string | null
   /** `null` for a season the library holds nothing of: there is nothing to count. */
   readonly count: { readonly watched: number; readonly total: number } | null
+  /** A season that is only announced: there is nothing of it to list. */
+  readonly announced: MediaAnnouncedSeason | null
 }
 
-/** The seasons to choose from: the library's, and the ones it holds nothing of, by number. */
+/**
+ * The seasons to choose from: the library's and the ones it holds nothing of, by number, then the
+ * announced ones.
+ */
 export function seasonChoices(
   seasons: readonly MediaSeason[],
   absent: MediaAbsentEpisodes | null,
@@ -102,14 +127,21 @@ export function seasonChoices(
     seasonNumber: s.seasonNumber,
     posterUrl: s.posterUrl ?? null,
     count: { watched: s.watchedCount, total: s.episodeCount },
+    announced: null,
   }))
   const numbers = new Set(held.map((s) => s.seasonNumber))
   const whollyAbsent = (absent?.seasons ?? [])
     .filter((s) => !numbers.has(s.seasonNumber) && s.missing + s.upcoming > 0)
-    .map((s) => ({ seasonNumber: s.seasonNumber, posterUrl: null, count: null }))
-  return whollyAbsent.length === 0
-    ? held
-    : [...held, ...whollyAbsent].sort((a, b) => a.seasonNumber - b.seasonNumber)
+    .map((s) => ({ seasonNumber: s.seasonNumber, posterUrl: null, count: null, announced: null }))
+  const listed =
+    whollyAbsent.length === 0
+      ? held
+      : [...held, ...whollyAbsent].sort((a, b) => a.seasonNumber - b.seasonNumber)
+  const shown = new Set(listed.map((s) => s.seasonNumber))
+  const announced = (absent?.announced ?? [])
+    .filter((s) => !shown.has(s.seasonNumber))
+    .map((s) => ({ seasonNumber: s.seasonNumber, posterUrl: null, count: null, announced: s }))
+  return announced.length === 0 ? listed : [...listed, ...announced]
 }
 
 export type AirLabel = { readonly today: true } | { readonly today: false; readonly date: string }
@@ -132,4 +164,29 @@ export function airLabel(airDate: string, now: number, language: string): AirLab
       ...(year === today.getFullYear() ? {} : { year: 'numeric' }),
     }),
   }
+}
+
+/** How the day or the year of an announced season is said on its entry; `null`: it has none. */
+export function announcedShort(date: string | null, now: number, language: string): string | null {
+  if (date === null || !DATE.test(date)) return date
+  const label = airLabel(date, now, language)
+  return label.today ? null : label.date
+}
+
+const [DAY_STYLE, MONTH_STYLE] = [
+  { day: 'numeric', month: 'long', year: 'numeric' },
+  { month: 'long', year: 'numeric' },
+] as const
+
+/** "March 14, 2027", or `null` when the date names no day. */
+export function announcedDay(date: string | null, language: string): string | null {
+  const [, year, month, day] = (date === null ? null : DATE.exec(date)) ?? []
+  if (year === undefined) return null
+  const at = new Date(Number(year), Number(month) - 1, Number(day))
+  return at.toLocaleDateString(language, DAY_STYLE)
+}
+
+/** "December 2025". */
+export function announcedMonth(at: number, language: string): string {
+  return new Date(at).toLocaleDateString(language, MONTH_STYLE)
 }

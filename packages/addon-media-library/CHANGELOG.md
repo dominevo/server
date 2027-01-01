@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media settings: the Library and Services tabs are now rows that open a page each, with the sources of the details ordered by dragging and the import of followed series and movies run separately.
 - Media settings: true state for online subtitles, errors with retry, a question before unsaved sources are lost, and saves that no longer overwrite newer changes
 - An administrator can pick the cover of a season (series menu, Change cover); the choice is for the whole home
+- Announced seasons: a followed series shows a season that has no date yet, with its own card, and two notifications say once when it is announced and when it gets a date
 
 ## [0.1.73] - 2027-01-01
 

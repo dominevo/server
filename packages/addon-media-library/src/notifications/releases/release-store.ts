@@ -122,7 +122,7 @@ function startsAnew(from: ReleaseRule, to: ReleaseRuleEdit): boolean {
 }
 
 /** Kinds that remember what each target was told; the store says when they last sent something. */
-const PER_TARGET: readonly ReleaseKind[] = ['news', 'missing', 'problems']
+const PER_TARGET: readonly ReleaseKind[] = ['news', 'missing', 'problems', 'announced', 'dated']
 
 /** Up to where a target that starts now counts as told; `null`: this kind does not go by time. */
 function baselineOf(kind: ReleaseKind, config: ReleaseConfig, at: number): number | null {

@@ -42,6 +42,7 @@ declare module 'react-native' {
     readonly borderTopLeftRadius?: number
     readonly borderTopRightRadius?: number
     readonly borderWidth?: number
+    readonly borderStyle?: 'solid' | 'dashed' | 'dotted'
     readonly borderBottomWidth?: number
     readonly borderTopWidth?: number
     readonly borderTopColor?: string

@@ -8076,9 +8076,26 @@ personal rule, every day at 19:00, to the phones the person chose; an administra
   that a look found over, and that comes back, is a new one. A disk is over only 2 points above the limit.
   The message names no title, so it carries no `subject`.
 
+### Media: a season announced, and its date (planning#1784)
+
+Two kinds of the same folder, `season-announced` and `season-dated`, every day at 19:00, each switched
+on its own. The series card of an announced season carries the switch of the second.
+
+- **An announced season is one the source lists with no dated episode**, numbered after every dated one
+  (`announced-seasons.ts`). It is kept on the follow (`announced`, each with when it appeared) and
+  refreshed with the daily catalogue; a read that fails keeps what is held. A series that ended shows it
+  too.
+- **A series the library numbers another way** is read from TheTVDB or TVmaze, the first that lists every
+  file of the library. When none does, nothing is said. TheTVDB is asked for its episodes only, so a
+  season it lists no episode of is not seen there.
+- **Each is said once** (`season-news.ts`). `release-dates` remembers every season seen, also when the
+  source stops listing it. The first read of the seasons of a title writes them down and says nothing.
+- **The news leave out a season** that the person is told of by one of these two (`toldBySeasonKinds`).
+- **One message per phone and window.** One season names it in the title; more are counted, one line each.
+
 ### Media: what an administrator starts with (planning#1680)
 
-The six release kinds above are given to every administrator, on, at their usual time, to their own
+The release kinds above are given to every administrator, on, at their usual time, to their own
 phones with the app ([D1300](../decisions/adr-1300-a-notification-that-is-on-by-default-is-given-once-as-a-saved-choice.md)).
 `release-seed.ts` looks at the start and every 5 minutes. "Ready to watch" is not one of them.
 

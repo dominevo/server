@@ -135,6 +135,8 @@ const DetailsSchema = z.object({
       z.object({
         season_number: z.number().int(),
         poster_path: z.string().nullish(),
+        air_date: z.string().nullish(),
+        overview: z.string().nullish(),
       }),
     )
     .nullish(),
@@ -853,6 +855,15 @@ export function createTmdbProvider(deps: TmdbDeps): MetadataProvider {
       return {
         ended: status === null ? null : ENDED_STATUSES.includes(status),
         poster: image('w500', show.poster_path),
+        ...(show.seasons === null || show.seasons === undefined
+          ? {}
+          : {
+              seasons: show.seasons.map((entry) => ({
+                season: entry.season_number,
+                date: text(entry.air_date),
+                overview: text(entry.overview),
+              })),
+            }),
       }
     },
     async episodes(match) {

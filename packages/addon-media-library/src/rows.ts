@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AnnouncedSeasonSchema } from './announced-seasons.js'
 import type { DbCollectionDeclaration } from './db.js'
 import { FILE_DECLARATIONS } from './files/declarations.js'
 import { MATCHES_DECLARATION } from './match-cache.js'
@@ -330,6 +331,8 @@ export type MarkerRow = z.infer<typeof MarkerRowSchema>
  */
 export const FollowedRowSchema = z.object({
   id: z.string(),
+  /** Series: the announced seasons; `null` while they were never read. */
+  announced: z.array(AnnouncedSeasonSchema).nullish(),
   tmdbId: z.number().int(),
   title: z.string(),
   year: z.number().int().nullable(),
@@ -661,6 +664,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       int('year'),
       int('fromSeason', true),
       int('createdAt', true),
+      { name: 'announced', type: 'JSON' },
       text('kind'),
       text('homeDate'),
       text('cinemaDate'),

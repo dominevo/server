@@ -147,6 +147,8 @@ export interface ReleaseWorld {
       readonly fromSeason?: number
       /** A movie: the day in cinemas. */
       readonly cinema?: string | null
+      /** A series: the announced seasons of the last read; `null`: they were never read. */
+      readonly announced?: readonly { season: number; date: string | null }[] | null
     },
   ) => Promise<void>
   /** The library has these files since `at`, and lists them since `listedAt`: a movie, or the episodes of a series. */
@@ -455,7 +457,7 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
       tmdbId,
       title,
       dates,
-      { createdAt = 1, fromSeason = 1, cinema = null } = {},
+      { createdAt = 1, fromSeason = 1, cinema = null, announced = null } = {},
     ) => {
       const isMovie = dates === null || typeof dates === 'string'
       const id = `${isMovie ? 'tmdb-movie' : 'tmdb'}:${String(tmdbId)}`
@@ -473,7 +475,14 @@ export async function releaseWorld(): Promise<ReleaseWorld> {
             datesCheckedAt: world.now,
             ...homeLearned(before, dates, world.now),
           }
-        : { kind: 'series', catalogCheckedAt: world.now }
+        : {
+            kind: 'series',
+            catalogCheckedAt: world.now,
+            announced:
+              announced === null
+                ? null
+                : announced.map((entry) => ({ ...entry, overview: null, seenAt: null })),
+          }
       const row = { id, tmdbId, title, year: 2026, fromSeason, createdAt, ...checked }
       await real.db.upsertMany(FOLLOWED, ['id'], [row])
     },

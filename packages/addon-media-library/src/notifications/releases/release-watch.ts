@@ -8,7 +8,7 @@ import type { IScopedLogger, RecordKindHandle } from '@dominevo/types'
 import { dayOf } from '../../calendar-day.js'
 import type { DatedFollow, FollowService, TitleRef } from '../../follow-service.js'
 import { titleKeyOf } from '../title-key.js'
-import type { DateChange, ReleaseDatesBody } from './record-kinds.js'
+import type { DateChange, ReleaseDatesBody, SeasonChange } from './record-kinds.js'
 import { afterRead } from './release-dates.js'
 
 const READ_PAGE = 200
@@ -46,14 +46,23 @@ export class ReleaseWatch {
     }
   }
 
+  /** What is new of the announced seasons of a title. Throws like {@link changesOf}. */
+  async seasonChangesOf(title: TitleRef): Promise<readonly SeasonChange[]> {
+    return (await this.rowOf(title))?.seasonChanges ?? []
+  }
+
   /** The changes kept for a title. Throws when the last look failed: "no news" is not known then. */
-  async changesOf({ kind, tmdbId }: TitleRef): Promise<readonly DateChange[]> {
+  async changesOf(title: TitleRef): Promise<readonly DateChange[]> {
+    return (await this.rowOf(title))?.changes ?? []
+  }
+
+  private async rowOf({ kind, tmdbId }: TitleRef): Promise<ReleaseDatesBody | null> {
     if (this.failure !== null) throw new Error(`the dates were not compared: ${this.failure}`)
-    return (await this.deps.rows.get(titleKeyOf(kind, tmdbId)))?.data.changes ?? []
+    return (await this.deps.rows.get(titleKeyOf(kind, tmdbId)))?.data ?? null
   }
 
   private async look(follow: DatedFollow): Promise<void> {
-    const { title, followedAt, checkedAt, parts } = follow
+    const { title, followedAt, checkedAt, announced, parts } = follow
     if (checkedAt === null) return
     const seen = (this.seen ??= await this.stored())
     const id = titleKeyOf(title.kind, title.tmdbId)
@@ -62,10 +71,12 @@ export class ReleaseWatch {
     const { rows, now, logger } = this.deps
     const before = (await rows.get(id))?.data ?? null
     const at = now()
-    const after = afterRead(before, { ...read, parts: await parts() }, at, dayOf(at))
+    const after = afterRead(before, { ...read, announced, parts: await parts() }, at, dayOf(at))
     if (after !== null) {
       await rows.put({ id, at, data: after })
-      const count = after.changes.filter((change) => change.at === at).length
+      const count = [...after.changes, ...(after.seasonChanges ?? [])].filter(
+        (change) => change.at === at,
+      ).length
       if (count > 0) logger.info('release news: the dates of a title changed', { meta: { count } })
     }
     seen.set(id, seenAs(read))

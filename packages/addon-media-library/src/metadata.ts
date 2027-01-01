@@ -73,6 +73,24 @@ export class ProviderAuthError extends Error {
  * so it is an interface here and not a capability (D1125). A call that cannot be answered throws;
  * "no such title" is `null` / `[]`.
  */
+/** A season as a source lists it, whether or not it lists any episode of it. */
+export interface ProviderSeason {
+  readonly season: number
+  /** `YYYY-MM-DD`, or `YYYY` when only the year is known; `null`: neither. */
+  readonly date: string | null
+  readonly overview: string | null
+}
+
+/** How a source numbers a series: its seasons, and which of its episodes have a date. */
+export interface SeasonListing {
+  readonly seasons: readonly ProviderSeason[]
+  readonly episodes: ReadonlyArray<{
+    readonly season: number
+    readonly episode: number
+    readonly airDate: string | null
+  }>
+}
+
 export interface MetadataProvider {
   readonly id: string
   /**
@@ -94,6 +112,8 @@ export interface MetadataProvider {
   /** Optional: the match for ids already known (a pin), so the provider is not asked to guess by title. */
   lookup?(kind: IdentifyKind, ids: LookupIds): Promise<ProviderMatch | null>
   episodes(match: ProviderMatch): Promise<readonly ProviderEpisode[]>
+  /** Series: asked when the main source numbers one another way than the library does. */
+  numbering?(match: ProviderMatch): Promise<SeasonListing>
   /**
    * Movies: when the match can be had at home, and when it is in cinemas. Absent for a provider that
    * knows no release dates.
@@ -147,6 +167,8 @@ export interface SeriesOutlook {
   /** Ended or cancelled; `null` when the provider does not say. */
   readonly ended: boolean | null
   readonly poster: string | null
+  /** Every season it lists; absent: it was not told which. */
+  readonly seasons?: readonly ProviderSeason[]
 }
 
 /** One poster a source holds, with the language of its words. */

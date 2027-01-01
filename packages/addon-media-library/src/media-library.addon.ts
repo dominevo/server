@@ -465,6 +465,15 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       audit,
       now: () => Date.now(),
       tmdb: householdTmdb,
+      otherNumberings: async () => {
+        const { tvdbApiKey = '' } = await sourcesNow()
+        return [
+          ...(tvdbApiKey === ''
+            ? []
+            : [createTvdbProvider({ fetch: httpRemoteFetch, apiKey: tvdbApiKey })]),
+          createTvmazeProvider({ fetch: httpRemoteFetch }),
+        ]
+      },
       seriesRoots,
       movieRoots,
       tmdbClient,
