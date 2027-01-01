@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards: a new quick chip runs a light or a scene and opens a lock, an alarm, a garage, a gate or a door unless you choose; a chip sends one command at a time; a held remote key ends when the window or the tab goes; a player that is off or not answering keeps only its power key
 - Dashboards app: the sheet of a group lists the devices in it, each with its own switch and a way into its own sheet
 - Dashboards app: the lights of a room in the control style are one power button and one brightness for all of them, with the list of the lights one press away
+- Dashboards app: the battery widget is drawn in the app, with a low level marked and an unread one said as unread
 
 ## [0.1.236] - 2027-01-01
 

@@ -26,6 +26,7 @@ import { useCovered } from '../tiles/covered'
 import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
 import { AgendaCell } from './AgendaCell'
+import { BatteryCell } from './BatteryCell'
 import { ClockCell } from './ClockCell'
 import { EventsCell } from './EventsCell'
 import { NoteCell } from './NoteCell'
@@ -205,6 +206,7 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
 /** The widgets that have something of their own beside the tiles. */
 const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
   agenda: AgendaCell,
+  battery: BatteryCell,
   'camera-events': EventsCell,
   clock: ClockCell,
   note: NoteCell,
