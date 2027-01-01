@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The app skill describes how a phone keeps the builds of an app today (known by their digest, at most three copies) and no longer quotes an old host API number.
+
 ## [0.1.33] - 2026-12-31
 
 ### Changed

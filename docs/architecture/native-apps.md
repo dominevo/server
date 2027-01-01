@@ -115,8 +115,8 @@ What each step guarantees:
   a bearer token; on web the browser's own credentials apply.
 - **Evaluation is `new Function`.** The bundle is plain source with no top-level `import`; every
   host module is `require('<id>')`, answered by the host's registry (below). The one dynamic
-  evaluation in the viewer is this one: a plugin runs with the app's full privileges, so only
-  first-party or signed addons may ship one, and the hub admin installs it.
+  evaluation in the viewer is this one: a plugin runs with the app's full privileges, and the
+  gate is the installation: only an addon the hub's administrator installed can ship one.
 - **The root is mounted standalone.** It sits inside the host's `NavigationIndependentTree`, with the
   shell strip above it. The strip already spends the top safe-area inset, so the app sees an inset of
   zero there and must not pad the top again. The bottom is the host's too, since host API 8: `AppSections`
@@ -362,13 +362,13 @@ does not reopen it.
 | `host-mismatch` | the entry's `hostApi`, or the one the bundle exports, is above the viewer's `HOST_API` | "update the app" screen, before any download when the entry says it | viewer log `plugin`: `<id> did not load` with `status: host-mismatch` |
 | `network` | the download failed or answered a non-2xx (hub offline, no such asset, 404 for a bundle that was never built) | "could not open", Retry | the asset URL on the hub; the viewer logs `<id> did not load` with `status: network` and the error, `HTTP <status>` for a non-2xx answer (no body is logged) |
 | `eval-error` | the source threw while evaluating, did not export an object, did not declare a numeric `hostApi`, or has no default component | "could not open", Retry | log line `downloaded bundle did not evaluate` with `error`, `bytes` and the first 80 characters (an HTML page here means the URL did not serve the bundle) |
-| a missing module | the bundle `require`s an id outside the registry: `module <id> is not provided by this app (host API 4)` | the same `eval-error` screen (the require runs during evaluation) | the `error` field above names the id |
-| a lazy module missing from the binary | the bundle `require`s `@react-native-async-storage/async-storage`, `expo-screen-orientation` or `react-native-volume-manager` and this build of the app lacks the native code: `module <id> is not available in this build of the app (host API 4)` | the same screen, for this app only; every other plugin keeps working | the viewer logs `host module <id> could not be loaded` with the native error on every `require` of it (only a successful load is cached) |
+| a missing module | the bundle `require`s an id outside the registry: `module <id> is not provided by this app (host API <n>)`, `<n>` being the viewer's own `HOST_API` | the same `eval-error` screen (the require runs during evaluation) | the `error` field above names the id |
+| a lazy module missing from the binary | the bundle `require`s one of the five lazy modules (the table under "The host `require`") and this build of the app lacks the native code: `module <id> is not available in this build of the app (host API <n>)` | the same screen, for this app only; every other plugin keeps working | the viewer logs `host module <id> could not be loaded` with the native error on every `require` of it (only a successful load is cached) |
 | a render crash | the root, or a screen below it, throws while rendering | the same screen, from the shell's error boundary; the app is filed as failed | log `<appId> crashed while rendering` |
 | a stale copy | the held source no longer evaluates (a host that dropped a module) | invisible: the copy is dropped, and another one held or a fresh download opens | log `a copy on the phone no longer evaluates; trying another` (in a browser `cached bundle no longer evaluates; fetching it again`) |
 | no address yet | the viewer has no hub address or hub id | "could not open", Retry | connection state |
 
-A bundle that evaluates on a binary is not proof it evaluates on every binary: the three lazy
+A bundle that evaluates on a binary is not proof it evaluates on every binary: the five lazy
 modules are native code that older binaries may lack. Read "Lazy modules" below before requiring one.
 
 ## The host `require`
@@ -381,7 +381,7 @@ flowchart LR
   subgraph Host["Viewer: host-registry.ts + host-modules.ts"]
     direction TB
     E["eager modules (a plain object)"]
-    L["lazy modules (a loader per id)"]
+    L["lazy modules (a loader per id): async-storage, expo-screen-orientation, react-native-volume-manager, react-native-webview, dominevo-media-device"]
     X["any other id"]
   end
   R --> E
@@ -391,7 +391,7 @@ flowchart LR
   L -->|"first require, once"| N["require() of the native package"]
   N -->|"throws"| F["'not available in this build', onLoadError logs the cause"]
   N -->|"loads"| OK["module object, cached"]
-  X --> NP["'not provided by this app (host API 4)'"]
+  X --> NP["'not provided by this app (host API n)'"]
   M1 -. "* wrapped by the host: MarkingVideo, RememberingNavigationContainer" .- E
 ```
 
@@ -589,7 +589,8 @@ runs that source. There is no second copy. Why each step exists:
   `StatTile`, `KeyValueCard`, `SegmentedTabs`, `LogView`, `JobProgress`, `SecretField`, `FormSheet`)
   need 5; a fifth section in `AppSections` needs 26 and a sixth 32 (an app that also runs on an older host hands over
   at most `KIT_MAX_APP_SECTIONS ?? 4`); `AppSections`, the toolbar's two-action
-  rule and the new `DataList` props need 4; `ScreenToolbar` needs 3; the three lazy modules, `DataList`,
+  rule and the new `DataList` props need 4; `ScreenToolbar` needs 3; the lazy modules async-storage, `expo-screen-orientation` and
+  `react-native-volume-manager` (`react-native-webview` needs 5, `dominevo-media-device` declares none), `DataList`,
   `DeviceControls`, `SettingsSchemaForm` and `useKitIsAdmin` need 2. A bundle that declares higher
   than it needs locks out viewers it would have worked on.
 - A new kit export or module id lands in four places that must agree: the viewer's

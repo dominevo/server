@@ -70,8 +70,8 @@ check: gate the cap methods.
 
 ## 3. Host API versions (native)
 
-The viewer implements a number (`HOST_API`, today 18; the truth is
-`packages/viewer-kit/index.d.ts`, the types-only package `@dominevo/viewer-kit`).
+The viewer implements a number (`HOST_API`; its current value is the `HOST_API`
+type in `packages/viewer-kit/index.d.ts`, the types-only package `@dominevo/viewer-kit`).
 A bundle declares the number it was built for twice: `entry.hostApi` (checked
 before any download) and `export const hostApi` in the bundle (checked after
 evaluation). Above the viewer's: the "update the app" screen.
@@ -106,16 +106,25 @@ evaluation). Above the viewer's: the "update the app" screen.
 
 The scaffold's icon is a plain glyph. Draw a real one with the `dominevo-icon` skill.
 
-## 5. Versioning and the cache key (native)
+## 5. Versioning and what a phone keeps (native)
 
-The viewer caches the bundle by `<hubId>|<addonId>|<asset>@<version>` and never
-invalidates: a new `version` is a new key, the old versions of the asset are
-deleted after the new one runs. So `entry.version` MUST change on every rebuild,
-even under an unchanged package version. The scaffold's `readPluginVersion` does
-it: package version + a hash of both bundles, `null` when the bundles are not
-built (the app is then not declared, or, for `--native` page addons, falls back
-to the page). `listApps` is asked on every listing, so a deploy of a rebuilt
-bundle reaches viewers without a code change.
+A build is known by its bytes. `apps.listApps` carries the digest of every file
+the entry names (`assets`), read by the hub from the file it serves, and the
+viewer takes a new digest as a new build; `version` is then only what a person
+reads. A hub that gives no digest leaves `version` as the build, so
+`entry.version` MUST still change on every rebuild, even under an unchanged
+package version. The scaffold's `readPluginVersion` does it: package version + a
+hash of both bundles, `null` when the bundles are not built (the app is then not
+declared, or, for `--native` page addons, falls back to the page).
+
+A phone opens the copy it holds first, downloads a newer build in the
+background and opens it at the next start. It keeps at most three copies per
+app (the last one that stayed up, the one that runs, the next one), filed under
+`<hubId>|<addonId>|app:<appId>`; a browser keeps one per
+`<hubId>|<addonId>|<asset>`. A build the installed app cannot run (a higher
+`hostApi`, a missing native module) is not downloaded. `listApps` is asked on
+every listing, so a deploy of a rebuilt bundle reaches viewers without a code
+change.
 
 ## 6. Build and test
 
@@ -157,7 +166,7 @@ needs its remote built and, for a standalone package, the utilities stylesheet
 | Screen | Cause | Look at |
 | --- | --- | --- |
 | "update the app" (`host-mismatch`) | `entry.hostApi` or the bundle's `hostApi` is above the viewer's | declared number vs the viewer's `HOST_API` |
-| "could not open" (`network`) | the asset download failed or answered non-2xx: bundle not built or not shipped, wrong asset path, hub offline | the URL `/api/addon-assets/<addonId>/<asset>?v=<version>`; the package `files` |
+| "could not open" (`network`) | the asset download failed or answered non-2xx: bundle not built or not shipped, wrong asset path, hub offline | the URL `/api/addon-assets/<addonId>/<asset>` (with `?sha256=<digest>` it answers 409 when the file is another build); the package `files` |
 | "could not open" (`eval-error`) | the source threw, did not export an object, a numeric `hostApi` or a default component | viewer log `downloaded bundle did not evaluate` (an HTML first line means the URL did not serve the bundle) |
 | the same, naming a module | the bundle `require`s an id outside the host registry (`not provided by this app`) or a lazy module the binary lacks (`not available in this build`) | the `error` field; the imports of the app |
 | the same, from the error boundary | a screen threw while rendering | log `<appId> crashed while rendering` |
