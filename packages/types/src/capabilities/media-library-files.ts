@@ -301,6 +301,11 @@ export const MediaMovePreviewSchema = z.object({
   refused: z.array(z.object({ name: z.string(), refusal: MediaMoveFileRefusalSchema })).readonly(),
   /** Names already at the new place. */
   present: z.array(z.string()).readonly(),
+  /**
+   * The library folder shows nothing and the catalogue has nothing there: a folder never used, or
+   * the mount point of a disk that is not there. Ask before moving into it.
+   */
+  emptyLibrary: z.boolean(),
   /** `null`: it can be started. */
   refusal: MediaFolderRefusalSchema.nullable(),
 })

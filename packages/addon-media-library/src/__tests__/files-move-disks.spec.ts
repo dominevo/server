@@ -148,7 +148,9 @@ describe('moving a title to another disk', () => {
 
     expect(status).toMatchObject({ state: 'failed', reason: 'changed' })
     expect(readFileSync(rig.path(first), 'utf8')).toBe('changed by someone')
-    expect(everyFile(rig.second)).toEqual([])
+    // The copy of the changed file stays: its original is no longer what it was made from.
+    const name = first.split('/').at(-1) ?? ''
+    expect(everyFile(rig.second).filter((left) => !left.startsWith(`.${name}.mv_`))).toEqual([])
     for (const file of SHOW_FILES) expect(rig.has(file)).toBe(true)
   })
 

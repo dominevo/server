@@ -13,7 +13,8 @@ import {
   ITEMS,
   type ItemRow,
 } from '../rows.js'
-import { type OriginRow, supersede } from './origins.js'
+import type { FileVersion, OriginRow } from './origins.js'
+import { supersede } from './replaced.js'
 
 export interface Repoint {
   /** The title's item rows as they should be followed. */
@@ -28,6 +29,8 @@ export interface Repoint {
   readonly origins: readonly OriginRow[]
   /** The old paths are left behind for good (a move), or stay on disk (another folder is used). */
   readonly leaving: boolean
+  /** The files at the old paths, where the caller knows them better than the probe rows. */
+  readonly versions?: ReadonlyMap<string, FileVersion>
   /** Other writes that belong to the same change. */
   readonly extra?: readonly DbWrite[]
 }
@@ -91,12 +94,12 @@ export async function repoint(
   if (rows.length > 0) {
     writes.push({ op: 'upsertMany', collection: ITEMS, conflict: ['id'], rows })
   }
+  const probed = parseRows(
+    FileRowSchema,
+    await queryAllIn(db, FILES, 'path', 'path', change.paths.keys()),
+    invalid,
+  )
   if (change.leaving) {
-    const probed = parseRows(
-      FileRowSchema,
-      await queryAllIn(db, FILES, 'path', 'path', change.paths.keys()),
-      invalid,
-    )
     if (probed.length > 0) {
       const at = probed.map((row) => ({ ...row, path: change.paths.get(row.path) ?? row.path }))
       writes.push({
@@ -131,7 +134,11 @@ export async function repoint(
     })
   }
   const from = new Map([...change.paths].map(([old, now]) => [now, old] as const))
-  writes.push(...(await supersede(db, change.origins, from, change.leaving, invalid)))
+  const versions = new Map<string, FileVersion>([
+    ...probed.map((row) => [row.path, row] as const),
+    ...(change.versions ?? []),
+  ])
+  writes.push(...(await supersede(db, change.origins, from, versions, change.leaving, invalid)))
   writes.push(...(change.extra ?? []))
   if (writes.length > 0) await db.transact(writes)
 }

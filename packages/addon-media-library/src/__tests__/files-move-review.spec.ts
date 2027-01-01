@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { link, readdir, unlink } from 'node:fs/promises'
@@ -62,7 +63,10 @@ async function noPathIsBothUsedAndReplaced(): Promise<void> {
   const used = new Set(await pathsOf(rig))
   const records = await rig.real.db.query(MOVED_FILES, {})
   const replaced = records.flatMap((row) => (Array.isArray(row['replaces']) ? row['replaces'] : []))
-  expect(replaced.filter((path) => typeof path === 'string' && used.has(path))).toEqual([])
+  const paths = replaced.map((entry: unknown) =>
+    typeof entry === 'object' && entry !== null && 'path' in entry ? entry.path : entry,
+  )
+  expect(paths.filter((path) => typeof path === 'string' && used.has(path))).toEqual([])
 }
 
 const copyShow = (folder: string): void => {
@@ -388,6 +392,13 @@ describe('a last step that is not advancing', () => {
 })
 
 describe('a destination whose disk is not there', () => {
+  const removeParts = (but = ''): void => {
+    for (const entry of readdirSync(rig.second, { recursive: true, withFileTypes: true })) {
+      if (!entry.name.endsWith('.part') || (but !== '' && entry.name.includes(but))) continue
+      rmSync(join(entry.parentPath, entry.name))
+    }
+  }
+
   it('is refused when it is empty and the catalogue has files in it', async () => {
     await move(service(), await requestFor(rig, 'movie', 'A film'))
     renameSync(rig.second, `${rig.second}.away`)
@@ -411,10 +422,12 @@ describe('a destination whose disk is not there', () => {
   it('stops the copy when the disk is another one before the last step', async () => {
     let copied = 0
     const disk = twoDisks({
-      deviceOf: async (path) => (path.includes(`${sep}second`) ? (copied > 0 ? 3 : 2) : 1),
+      deviceOf: async (path) => (path.includes(`${sep}second`) ? (copied > 1 ? 3 : 2) : 1),
       write: async (handle, chunk) => {
         copied += 1
         await handle.writeFile(chunk)
+        // Another disk: what was copied to the first one is not on it.
+        if (copied === 2) removeParts(`.${chunk.toString().split('/').at(-1)}.mv_`)
       },
     })
 
@@ -436,6 +449,7 @@ describe('a destination whose disk is not there', () => {
     await service(disk).provider.startMove(await requestFor(rig))
     await died.promise
 
+    removeParts()
     await restart(service(changingDisk(() => true)))
 
     originalsThere()

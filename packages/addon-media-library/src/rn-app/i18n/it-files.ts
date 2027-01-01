@@ -90,6 +90,43 @@ export const IT_FILES: Readonly<Record<string, string>> = {
   'media.files.refusal.moving': 'Il titolo si sta spostando in un’altra cartella.',
   'media.files.refusal.last-copy': 'È l’ultima copia rimasta: l’altra non c’è più.',
 
+  'media.files.refusal.linked': 'Ci si arriva anche da un secondo percorso.',
+  'media.files.refusal.no-space': 'Sull’altro disco non c’è abbastanza spazio libero.',
+  'media.files.refusal.space-unreadable':
+    'Non è stato possibile leggere lo spazio libero dell’altro disco.',
+  'media.files.refusal.copy-failed': 'Non è stato possibile copiarlo.',
+  'media.files.refusal.check-failed': 'La copia non corrisponde all’originale.',
+  'media.files.refusal.write-failed': 'Una scrittura è fallita.',
+  'media.files.refusal.stopped': 'Lo spostamento è stato fermato.',
+  'media.files.refusal.interrupted':
+    'Il server si è fermato durante la copia. Gli originali non sono stati toccati.',
+  'media.files.refusal.some-kept': 'Fatto, ma alcuni file sono rimasti dov’erano.',
+  'media.files.refusal.library-absent': 'Il disco della cartella di destinazione non c’è.',
+  'media.files.refusal.original-not-removed':
+    'La nuova copia è in uso. Non è stato possibile eliminare l’originale, che resta sul disco.',
+  'media.files.refusal.ended': 'Lo spostamento è stato chiuso. Nessun originale è stato eliminato.',
+  'media.files.folderRefusal.unknown-folder':
+    'Quella cartella di libreria non è più nelle impostazioni.',
+  'media.files.folderRefusal.bad-name': 'Quel nome di cartella non si può usare.',
+  'media.files.folderRefusal.not-a-folder': 'Non c’è una cartella con quel nome.',
+  'media.files.folderRefusal.outside-library': 'La cartella è fuori dalle cartelle di libreria.',
+  'media.files.folderRefusal.unreadable': 'Non è stato possibile leggere la cartella.',
+  'media.files.folderRefusal.managed-elsewhere':
+    'Un altro gestore di libreria decide dove stanno questi file.',
+  'media.files.folderRefusal.scanning': 'È in corso una scansione. Riprova quando finisce.',
+  'media.files.folderRefusal.playing': 'Qualcuno sta riproducendo uno di questi file.',
+  'media.files.folderRefusal.converting': 'Uno di questi file è in conversione.',
+  'media.files.folderRefusal.incoming':
+    'I file stanno ancora arrivando. Riprova tra qualche minuto.',
+  'media.files.folderRefusal.nothing-found': 'In quella cartella non c’è nessun file del titolo.',
+  'media.files.folderRefusal.move-running':
+    'È in corso lo spostamento di un altro titolo. Uno alla volta.',
+  'media.files.folderRefusal.nothing-to-move': 'Tutti i file sono già lì.',
+  'media.files.folderRefusal.no-space': 'Sul disco non c’è abbastanza spazio libero.',
+  'media.files.folderRefusal.space-unreadable':
+    'Non è stato possibile leggere lo spazio libero del disco.',
+  'media.files.folderRefusal.library-absent': 'Il disco di quella cartella di libreria non c’è.',
+  'media.files.folderRefusal.files-refused': 'Alcuni file non si possono spostare.',
   'media.files.error.forbidden':
     'Solo un amministratore entrato con il proprio account può gestire i file.',
   'media.files.error.unknown-item': 'Questo titolo non è più nella libreria.',

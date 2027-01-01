@@ -5,13 +5,7 @@
  * (marks, resume points, lists, the chosen match) notices.
  */
 import { z } from 'zod'
-import {
-  type DbCollectionDeclaration,
-  type DbWrite,
-  type LibraryDb,
-  parseRows,
-  queryAll,
-} from '../db.js'
+import { type DbCollectionDeclaration, type LibraryDb, parseRows, queryAll } from '../db.js'
 import { seriesDirOf } from '../sidecars.js'
 
 export const MOVED_FILES = 'media-library:moved-files'
@@ -35,6 +29,19 @@ export const ORIGIN_DECLARATION: DbCollectionDeclaration = {
   ],
 }
 
+/** The size and time of one file: what tells it from another put at its path later. */
+export interface FileVersion {
+  readonly sizeBytes: number
+  readonly mtimeMs: number
+}
+
+const ReplacedSchema = z.object({
+  path: z.string(),
+  sizeBytes: z.number().int(),
+  mtimeMs: z.number().int(),
+})
+export type Replaced = z.infer<typeof ReplacedSchema>
+
 export const OriginRowSchema = z.object({
   /** Where the file is now. */
   path: z.string(),
@@ -47,10 +54,10 @@ export const OriginRowSchema = z.object({
   season: z.number().int().nullable(),
   episode: z.number().int().nullable(),
   /**
-   * Every path this file stands in for: the scan leaves them out while this one is there. No path
-   * the library uses is ever in any record's list (`supersede` keeps that).
+   * Every file this one stands in for: the scan leaves it out while this one is there and it is
+   * still that file. No path the library uses is ever in any record's list (`replaced.ts` keeps that).
    */
-  replaces: z.array(z.string()).catch([]),
+  replaces: z.array(ReplacedSchema).catch([]),
 })
 export type OriginRow = z.infer<typeof OriginRowSchema>
 
@@ -61,7 +68,7 @@ export interface Origins {
   readonly seriesOf: (seriesDir: string) => OriginRow | undefined
   /** Ids held by a file that is there: another file at the id's old path must not take it. */
   readonly taken: ReadonlySet<string>
-  /** Files another one stands in for. */
+  /** Paths of the files another one stands in for, as they are now. */
   readonly replaced: ReadonlySet<string>
 }
 
@@ -72,9 +79,26 @@ export const NO_ORIGINS: Origins = {
   replaced: new Set(),
 }
 
+/** A file that cannot be looked at stays left out: there is nothing of it to show. */
+async function replacedNow(
+  present: readonly OriginRow[],
+  statOf: StatOf,
+): Promise<ReadonlySet<string>> {
+  const out = new Set<string>()
+  for (const entry of present.flatMap((row) => row.replaces)) {
+    const now = await statOf(entry.path)
+    if (now === null || (now.size === entry.sizeBytes && now.mtimeMs === entry.mtimeMs)) {
+      out.add(entry.path)
+    }
+  }
+  return out
+}
+
+type StatOf = (path: string) => Promise<{ readonly size: number; readonly mtimeMs: number } | null>
+
 export async function loadOrigins(
   db: LibraryDb,
-  isThere: (path: string) => Promise<boolean>,
+  statOf: StatOf,
   invalid: (message: string) => void,
 ): Promise<Origins> {
   const rows = parseRows(OriginRowSchema, await queryAll(db, MOVED_FILES, 'path'), invalid)
@@ -84,99 +108,11 @@ export async function loadOrigins(
     rows.flatMap((row) => (row.seriesId === null ? [] : [[seriesDirOf(row.path), row] as const])),
   )
   const present: OriginRow[] = []
-  for (const row of rows) if (await isThere(row.path)) present.push(row)
+  for (const row of rows) if ((await statOf(row.path)) !== null) present.push(row)
   return {
     at: (path) => byPath.get(path),
     seriesOf: (dir) => byDir.get(dir),
     taken: new Set(present.map((row) => row.itemId)),
-    replaced: new Set(present.flatMap((row) => row.replaces)),
+    replaced: await replacedNow(present, statOf),
   }
-}
-
-const readOrigins = async (
-  db: LibraryDb,
-  invalid: (message: string) => void,
-): Promise<ReadonlyMap<string, OriginRow>> =>
-  new Map(
-    parseRows(OriginRowSchema, await queryAll(db, MOVED_FILES, 'path'), invalid).map(
-      (row) => [row.path, row] as const,
-    ),
-  )
-
-const writeOrigins = (rows: readonly OriginRow[]): DbWrite[] =>
-  rows.length === 0 ? [] : [{ op: 'upsertMany', collection: MOVED_FILES, conflict: ['path'], rows }]
-
-/**
- * The writes that make `rows[].path` the files in use, each coming from the path `from` names. A new
- * record stands in for the path it came from and for everything that one and the record already at
- * the new place stood in for; no record goes on leaving out a path that is in use again. `leaving`
- * forgets the records of the old paths.
- */
-export async function supersede(
-  db: LibraryDb,
-  rows: readonly OriginRow[],
-  from: ReadonlyMap<string, string>,
-  leaving: boolean,
-  invalid: (message: string) => void,
-): Promise<DbWrite[]> {
-  if (rows.length === 0) return []
-  const records = await readOrigins(db, invalid)
-  const used = new Set(rows.map((row) => row.path))
-  const unused = (paths: readonly string[]): string[] => [
-    ...new Set(paths.filter((path) => !used.has(path))),
-  ]
-  const now = rows.map((row) => {
-    const source = from.get(row.path)
-    return {
-      ...row,
-      replaces: unused([
-        ...(records.get(row.path)?.replaces ?? []),
-        ...(source === undefined ? [] : [...(records.get(source)?.replaces ?? []), source]),
-      ]),
-    }
-  })
-  const left = leaving ? new Set(from.values()) : new Set<string>()
-  const others = [...records.values()].flatMap((record) => {
-    if (used.has(record.path) || left.has(record.path)) return []
-    const replaces = unused(record.replaces)
-    return replaces.length === record.replaces.length ? [] : [{ ...record, replaces }]
-  })
-  return [
-    ...(left.size === 0
-      ? []
-      : [
-          {
-            op: 'deleteWhere' as const,
-            collection: MOVED_FILES,
-            filter: { whereIn: { path: [...left] } },
-          },
-        ]),
-    ...writeOrigins([...now, ...others]),
-  ]
-}
-
-/** `path` is gone from the disk: nothing leaves it out any more, so a file that arrives there shows. */
-export async function forgetReplaced(
-  db: LibraryDb,
-  path: string,
-  invalid: (message: string) => void,
-): Promise<void> {
-  const rows = [...(await readOrigins(db, invalid)).values()].flatMap((record) =>
-    record.replaces.includes(path)
-      ? [{ ...record, replaces: record.replaces.filter((other) => other !== path) }]
-      : [],
-  )
-  if (rows.length > 0) await db.transact(writeOrigins(rows))
-}
-
-/** The file at `record.path` stays the one in use; `copy` is left on disk and out of the catalogue. */
-export async function hideCopy(
-  db: LibraryDb,
-  record: OriginRow,
-  copy: string,
-  invalid: (message: string) => void,
-): Promise<void> {
-  const known = (await readOrigins(db, invalid)).get(record.path)
-  const replaces = [...new Set([...(known?.replaces ?? []), copy])]
-  await db.transact(writeOrigins([{ ...(known ?? record), replaces }]))
 }

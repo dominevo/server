@@ -6,6 +6,7 @@ import type { FileActivity } from './activity.js'
 import { type BinDisk, presenceOf, type RelocationDisk } from './disk.js'
 import { FileHistory } from './history.js'
 import { BinRecords } from './records.js'
+import { normalRoots } from './targets.js'
 
 export interface BinDeps {
   readonly db: LibraryDb
@@ -35,7 +36,12 @@ export class BinContext {
   /** The items of the titles being moved to another folder, whose files nothing else may touch. */
   moving: () => Promise<ReadonlySet<string>> = async () => new Set()
 
-  constructor(readonly deps: BinDeps) {
+  readonly deps: BinDeps
+
+  constructor(given: BinDeps) {
+    // Every comparison of a path with a library folder is made on the same spelling of it.
+    const deps = { ...given, roots: async () => normalRoots(await given.roots()) }
+    this.deps = deps
     this.records = new BinRecords(deps.db, deps.logger)
     this.history = new FileHistory(deps.db, deps.now, this.invalid)
   }

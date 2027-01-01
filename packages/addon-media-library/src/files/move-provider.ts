@@ -1,7 +1,7 @@
 /** The methods that move a title to another folder; the same administrators as the bin. */
 import type { CapCaller, IMediaLibraryProvider, MediaFolderRefusal } from '@dominevo/types'
 import type { BinContext } from './context.js'
-import { isLibraryAbsent } from './destination.js'
+import { isEmptyLibrary, isLibraryAbsent } from './destination.js'
 import { planMove } from './move-plan.js'
 import type { MoveRunner } from './move-run.js'
 import { libraryFoldersOf, resolveTarget } from './targets.js'
@@ -27,20 +27,23 @@ export function createMoveMethods(
     const roots = await deps.libraryRoots(title.kind)
     const library = libraryFoldersOf(roots).find((folder) => folder.id === folderId)
     if (library !== undefined && (await isLibraryAbsent(ctx, library.path))) {
-      return { target: null, plan: null, refusal: 'library-absent' as const }
+      return { target: null, plan: null, refusal: 'library-absent' as const, emptyLibrary: false }
     }
     const resolved = await resolveTarget(roots, folderId, folderName)
-    if (!resolved.ok) return { target: null, plan: null, refusal: resolved.refusal }
+    if (!resolved.ok) {
+      return { target: null, plan: null, refusal: resolved.refusal, emptyLibrary: false }
+    }
     const plan = await planMove(ctx, title, resolved.target, await ctx.roots())
     const refusal: MediaFolderRefusal | null =
       (await runner.moving()).size === 0 ? plan.refusal : 'move-running'
-    return { target: resolved.target, plan, refusal }
+    const emptyLibrary = await isEmptyLibrary(ctx, resolved.target.root)
+    return { target: resolved.target, plan, refusal, emptyLibrary }
   }
 
   return {
     previewMove: async ({ itemId, folderId, folderName, caller }) => {
       const title = await deps.titleOf(caller, itemId)
-      const { target, plan, refusal } = await planned(title, folderId, folderName)
+      const { target, plan, refusal, emptyLibrary } = await planned(title, folderId, folderName)
       const free = plan?.freeBytes ?? null
       return {
         from: [...title.folders],
@@ -55,6 +58,7 @@ export function createMoveMethods(
         sharedManager: title.sharedManager,
         refused: [...(plan?.refused ?? [])],
         present: [...(plan?.present ?? [])],
+        emptyLibrary,
         refusal,
       }
     },

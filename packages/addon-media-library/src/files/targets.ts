@@ -17,10 +17,13 @@ export interface LibraryFolder {
   readonly path: string
 }
 
+/** The configured library folders as paths are compared with them: no slash at the end, each once. */
+export const normalRoots = (roots: readonly string[]): readonly string[] => [
+  ...new Set(roots.map((root) => root.replace(/\/+$/, '')).filter((root) => root !== '')),
+]
+
 export const libraryFoldersOf = (roots: readonly string[]): readonly LibraryFolder[] =>
-  [...new Set(roots.map((root) => root.replace(/\/+$/, '')).filter((root) => root !== ''))].map(
-    (path) => ({ id: `lf_${hashKey(path)}`, path }),
-  )
+  normalRoots(roots).map((path) => ({ id: `lf_${hashKey(path)}`, path }))
 
 /** One segment, visible, and nothing a disk or a person would read as a path. */
 export function isFolderName(name: string): boolean {

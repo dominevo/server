@@ -12,12 +12,14 @@ import { ITEMS, type ItemRow, ItemRowSchema } from '../rows.js'
 import { account } from './account.js'
 import type { BinContext } from './context.js'
 import { partPathOf, presenceOf, type RelocationRefusal } from './disk.js'
-import { isLibraryAbsent } from './destination.js'
+import { type Destination, destinationOf } from './destination.js'
 import { isOpen, type MoveFileRow, MoveRecords, type MoveRow } from './move-records.js'
 import { FREE_MARGIN_BYTES, type MovePlan } from './move-plan.js'
 import { stateDeps } from './move.js'
-import { forgetReplaced, hideCopy } from './origins.js'
+import { clearParts, dropPartOf, removeMade } from './parts.js'
+import type { FileVersion } from './origins.js'
 import { repoint } from './repoint.js'
+import { forgetReplaced, hideCopy } from './replaced.js'
 import { Tally } from './tally.js'
 import { type Target, titleFolderOf } from './targets.js'
 import { stateOf, type Title } from './title.js'
@@ -137,68 +139,17 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     await records.put(run.move)
   }
 
-  /**
-   * Why the destination cannot be written or trusted now, or `null`. `copied`: a copy of this move
-   * was written there, so a folder that holds nothing is not the disk it was written to.
-   */
-  const destinationAway = async (
-    move: MoveRow,
-    root: string,
-    copied: boolean,
-  ): Promise<'library-absent' | null> => {
-    if (await isLibraryAbsent(ctx, root)) return 'library-absent'
-    if (copied && (await deps.relocation.list(root)).length === 0) return 'library-absent'
-    if (move.rootDevice === null) return null
-    return (await deps.relocation.deviceOf(root)) === move.rootDevice ? null : 'library-absent'
-  }
-
-  /** The folders this move made, deepest first; one that holds anything stays. */
-  const removeMade = async (move: MoveRow): Promise<void> => {
-    for (const folder of move.made.toSorted((a, b) => b.length - a.length)) {
-      await deps.relocation.removeEmpty(folder)
-    }
-  }
-
-  /**
-   * Every copy of this move that is not in its place, and the folders made for them. `false` while
-   * one may still be there: its record is kept, and a later pass tries again.
-   */
-  const removeParts = async (move: MoveRow, files: readonly MoveFileRow[]): Promise<boolean> => {
-    const roots = await deps.roots()
-    let gone = true
-    for (const file of files) {
-      if (file.partPath === null) continue
-      const copied = file.state !== 'planned'
-      if (!roots.includes(file.root) || (await destinationAway(move, file.root, copied)) !== null) {
-        gone = false
-        continue
-      }
-      try {
-        await deps.relocation.dropPart(file.partPath, move.id, roots)
-      } catch (error) {
-        deps.logger.warn('a partial copy could not be removed', {
-          tags: { itemId: move.itemId },
-        })
-        deps.logger.debug('a partial copy could not be removed', {
-          tags: { itemId: move.itemId },
-          meta: { error: error instanceof Error ? error.message : String(error) },
-        })
-      }
-      if ((await presenceOf(file.partPath)) !== 'no') gone = false
-    }
-    await removeMade(move)
-    return gone
-  }
+  /** `copied`: a copy of this move was written there. The records are read as they are now. */
+  const destination = async (move: MoveRow, root: string, copied: boolean): Promise<Destination> =>
+    destinationOf(ctx, move, await records.files(move.id), root, copied)
 
   const abort = async (
     run: Running,
-    files: readonly MoveFileRow[],
     state: 'stopped' | 'failed' | 'interrupted',
     reason: MediaMoveReason,
   ): Promise<void> => {
-    const gone = await removeParts(run.move, files)
     await save(run, { state, reason })
-    if (gone) await records.closeFiles(run.move.id)
+    await clearParts(ctx, records, run.move)
     deps.logger.info('move to another folder not done', {
       tags: { itemId: run.move.itemId },
       meta: { state, reason, files: run.move.filesTotal, bytes: run.move.bytesTotal },
@@ -261,8 +212,9 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     roots: readonly string[],
   ): Promise<MediaMoveReason | null> => {
     for (const file of files) {
-      const away = file.partPath === null ? null : await destinationAway(move, file.root, true)
-      if (away !== null) return away
+      if (file.partPath !== null && (await destination(move, file.root, true)) === 'absent') {
+        return 'library-absent'
+      }
       const original = await checkOriginal(file, roots)
       if (original !== null) return original
       if ((await presenceOf(file.toPath)) !== 'no') return 'target-exists'
@@ -295,23 +247,37 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     return !run.stop
   }
 
-  const lookAt = async (move: MoveRow, file: MoveFileRow): Promise<void> => {
+  /** The library looks for the file at `to` instead of `from`. */
+  const lookFor = async (
+    move: MoveRow,
+    file: MoveFileRow,
+    from: string,
+    to: string,
+  ): Promise<void> => {
     const held = await itemRows(move)
     const video = file.origin !== null
-    const paths = new Map(video ? [[file.fromPath, file.toPath]] : [])
+    const versions = new Map<string, FileVersion>([[from, file]])
     await repoint(
       deps.db,
       {
         rows: held?.rows ?? [],
-        paths,
-        files: new Map(video ? [] : [[file.fromPath, file.toPath]]),
+        paths: new Map(video ? [[from, to]] : []),
+        files: new Map(video ? [] : [[from, to]]),
         folders: new Map(),
-        origins: file.origin === null ? [] : [file.origin],
+        origins: file.origin === null ? [] : [{ ...file.origin, path: to }],
+        versions,
         leaving: true,
       },
       ctx.invalid,
     )
   }
+
+  const lookAt = (move: MoveRow, file: MoveFileRow): Promise<void> =>
+    lookFor(move, file, file.fromPath, file.toPath)
+
+  /** Back to the original; the file at the new place, as this move wrote it, is left out. */
+  const lookBack = (move: MoveRow, file: MoveFileRow): Promise<void> =>
+    lookFor(move, file, file.toPath, file.fromPath)
 
   /** The file is counted as not moved, and why is said and kept. */
   const keep = async (
@@ -338,10 +304,22 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     return 'kept'
   }
 
-  /** The original stays the file in use: a second copy at the new place is left out of the scan. */
-  const hide = async (file: MoveFileRow): Promise<void> => {
+  /**
+   * The original stays the file in use: the second copy at the new place is left out of the scan.
+   * Only a file this move wrote is left out: `written` says its name was given.
+   */
+  const hide = async (file: MoveFileRow, written: boolean): Promise<void> => {
     if (file.origin === null) return
-    await hideCopy(deps.db, { ...file.origin, path: file.fromPath }, file.toPath, ctx.invalid)
+    const seen = await deps.relocation.versionOf(file.toPath)
+    const ours = seen?.sizeBytes === file.sizeBytes && seen.mtimeMs === file.mtimeMs
+    if (!written && !ours) return
+    const { sizeBytes, mtimeMs } = seen ?? file
+    await hideCopy(
+      deps.db,
+      { ...file.origin, path: file.fromPath },
+      { path: file.toPath, sizeBytes, mtimeMs },
+      ctx.invalid,
+    )
   }
 
   /** The last step for one file, from wherever a stop left it. */
@@ -350,6 +328,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     file: MoveFileRow,
     roots: readonly string[],
     wait: (ids: readonly string[]) => Promise<boolean>,
+    reread: boolean,
   ): Promise<Finished> => {
     const move = run.move
     const drop = { original: file.fromPath, placed: file.toPath, roots, expected: file }
@@ -365,10 +344,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
       const source = file.partPath ?? file.fromPath
       const named = await deps.relocation.place({ from: source, to: file.toPath, root: file.root })
       if (!named.ok) {
-        // A copy goes only while the file it was made from is there.
-        if (file.partPath !== null && (await presenceOf(file.fromPath)) === 'yes') {
-          await deps.relocation.dropPart(file.partPath, move.id, roots)
-        }
+        await dropPartOf(ctx, move, file, roots)
         return keep(run, file, named.refusal)
       }
       if (file.partPath !== null && named.value === 'linked') {
@@ -380,8 +356,9 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     const original = await presenceOf(file.fromPath)
     // The library looks at the new file only once it is seen to be there, whole.
     if ((await deps.relocation.sizeOf(file.toPath)) !== file.sizeBytes) {
-      if (original === 'no') return 'pending'
-      if ((await presenceOf(file.toPath)) !== 'no') await hide(file)
+      // While the library looks at the new place there is nothing to hide: it is waited for.
+      if (original === 'no' || (await looksAt(move, file.toPath))) return 'pending'
+      if ((await presenceOf(file.toPath)) !== 'no') await hide(file, true)
       return keep(run, file, 'check-failed')
     }
     if (original === 'yes') {
@@ -391,9 +368,19 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
         // Unless the library already looks at the new place: then both stay.
         if (!(await looksAt(move, file.toPath))) {
           await deps.relocation.dropCopy(drop)
-          if ((await presenceOf(file.toPath)) !== 'no') await hide(file)
+          if ((await presenceOf(file.toPath)) !== 'no') await hide(file, true)
         }
         return keep(run, file, changed)
+      }
+      // A disk that answers with another number: the copy is read again before the original goes.
+      if (
+        reread &&
+        file.partPath !== null &&
+        !(await deps.relocation.sameContent(file.toPath, file.fromPath))
+      ) {
+        if (await looksAt(move, file.toPath)) await lookBack(move, file)
+        else await hide(file, true)
+        return keep(run, file, 'check-failed')
       }
     }
     await lookAt(move, file)
@@ -415,7 +402,8 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     const done = files.filter((file) => file.state === 'done')
     const kept = files.length - done.length
     run.move = { ...run.move, state, reason, filesDone: done.length, filesKept: kept }
-    await records.end(run.move)
+    await records.put(run.move)
+    await clearParts(ctx, records, run.move)
     const tally = new Tally()
     for (const file of done) tally.add(file.sizeBytes)
     await account(ctx, {
@@ -431,12 +419,37 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
   }
 
   /**
-   * Ends a last step where it stands: what the library already looks at stays there, the rest stays
-   * where it was, and no file is deleted.
+   * The new place of a file cannot be seen and its original is confirmed where it was: the library
+   * goes back to it. Never for a video the library does not look at yet.
+   */
+  const returnIfUnseen = async (
+    move: MoveRow,
+    file: MoveFileRow,
+    roots: readonly string[],
+  ): Promise<boolean> => {
+    // Only a file this move may have pointed the library at: its name was given, or was being given.
+    if (file.state !== 'placing' && file.state !== 'placed') return false
+    if (file.origin !== null && !(await looksAt(move, file.toPath))) return false
+    const seen =
+      (await destination(move, file.root, file.partPath !== null)) !== 'absent' &&
+      (await deps.relocation.sizeOf(file.toPath)) === file.sizeBytes
+    if (seen || !(await deps.relocation.unchanged(file.fromPath, roots, file)).ok) return false
+    await lookBack(move, file)
+    return true
+  }
+
+  /**
+   * Ends a last step where it stands: what the library already looks at stays there when it can be
+   * seen, the rest stays where it was, and no original is deleted.
    */
   const endHere = async (run: Running): Promise<void> => {
+    const roots = await deps.roots()
     for (const file of await records.files(run.move.id)) {
       if (file.state === 'done' || file.state === 'kept') continue
+      if (await returnIfUnseen(run.move, file, roots)) {
+        await keep(run, file, 'ended')
+        continue
+      }
       const original = await presenceOf(file.fromPath)
       if (await looksAt(run.move, file.toPath)) {
         if (original !== 'no') await keep(run, file, 'original-not-removed')
@@ -447,7 +460,9 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
         await forgetReplaced(deps.db, file.fromPath, ctx.invalid)
         await records.putFile({ ...file, state: 'done' })
       } else {
-        if (file.state === 'placing' || file.state === 'placed') await hide(file)
+        if (file.state === 'placing' || file.state === 'placed') {
+          await hide(file, file.state === 'placed')
+        }
         await keep(run, file, 'ended')
       }
     }
@@ -468,17 +483,22 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
         if (run.stop) break
         if (file.state === 'done' || file.state === 'kept') continue
         // A library folder that is not there, or no longer configured, is waited for.
-        const copied = file.partPath !== null
-        if (
-          !roots.includes(file.root) ||
-          (await destinationAway(run.move, file.root, copied)) !== null
-        ) {
+        const disk = roots.includes(file.root)
+          ? await destination(run.move, file.root, file.partPath !== null)
+          : 'absent'
+        if (disk === 'absent') {
           waitingFor = 'library-absent'
           continue
         }
         run.step = 'remove'
         run.currentFile = file.name
-        const result = await finishOne(run, file, roots, (ids) => waitUntilFree(run, ids, hold))
+        const result = await finishOne(
+          run,
+          file,
+          roots,
+          (ids) => waitUntilFree(run, ids, hold),
+          disk === 'renumbered',
+        )
         if (result === 'stopped') break
         if (result === 'pending') waitingFor = 'check-failed'
       }
@@ -502,7 +522,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
         const stop = dirname(titleFolderOf(run.move.kind, file.fromPath))
         await deps.relocation.prune(dirname(file.fromPath), [...roots, stop])
       }
-      await removeMade(run.move)
+      await removeMade(ctx, run.move)
       await conclude(run, files, 'done', done.length === files.length ? null : 'some-kept')
     } finally {
       hold.release()
@@ -514,14 +534,14 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     const files = await records.files(run.move.id)
     const stopped = await copyAll(run, files, roots)
     if (stopped !== null) {
-      await abort(run, files, stopped === 'stopped' ? 'stopped' : 'failed', stopped)
+      await abort(run, stopped === 'stopped' ? 'stopped' : 'failed', stopped)
       return
     }
     run.step = 'check'
     run.currentFile = null
     const refusal = run.stop ? 'stopped' : await readyToFinish(run.move, files, roots)
     if (refusal !== null) {
-      await abort(run, files, refusal === 'stopped' ? 'stopped' : 'failed', refusal)
+      await abort(run, refusal === 'stopped' ? 'stopped' : 'failed', refusal)
       return
     }
     await save(run, { state: 'finishing' })
@@ -546,7 +566,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
       meta: { error: error instanceof Error ? error.message : String(error) },
     })
     if (run.move.state === 'copying') {
-      await abort(run, await records.files(run.move.id), 'failed', 'write-failed')
+      await abort(run, 'failed', 'write-failed')
     } else if (run.move.state === 'finishing') {
       await save(run, { reason: 'write-failed' })
     }
@@ -578,14 +598,13 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
   /** An interrupted copy is undone, a last step goes on, copies left behind are removed. */
   const resume = async (): Promise<void> => {
     for (const move of await records.moves()) {
-      const files = await records.files(move.id)
       if (move.state === 'copying') {
-        await abort(runOf(move, 'copy'), files, 'interrupted', 'interrupted')
+        await abort(runOf(move, 'copy'), 'interrupted', 'interrupted')
       } else if (move.state === 'finishing') {
         await guarded(runOf(move, 'remove'), finish)
         running = null
-      } else if (files.length > 0 && (await removeParts(move, files))) {
-        await records.closeFiles(move.id)
+      } else if ((await records.files(move.id)).length > 0) {
+        await clearParts(ctx, records, move)
       }
     }
   }

@@ -1,3 +1,4 @@
+import { MEDIA_FOLDER_REFUSALS, MEDIA_MOVE_REASONS } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { EN, IT, translatorFor } from '../i18n/index.js'
 import { createTranslate, type MediaCatalog } from '../i18n/translate.js'
@@ -16,6 +17,19 @@ describe('the media catalogs', () => {
     expect(translatorFor('it')('media.nav.series')).not.toBe(
       translatorFor('en')('media.nav.series'),
     )
+  })
+})
+
+describe('what moving a title can answer', () => {
+  it.each([
+    ['media.files.refusal', MEDIA_MOVE_REASONS],
+    ['media.files.folderRefusal', MEDIA_FOLDER_REFUSALS],
+  ])('has a sentence for every %s', (prefix, values) => {
+    for (const catalog of [EN, IT]) {
+      expect(values.filter((value) => catalog.strings[`${prefix}.${value}`] === undefined)).toEqual(
+        [],
+      )
+    }
   })
 })
 

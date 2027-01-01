@@ -31,6 +31,8 @@ export class ScanController {
   private startedAt = 0
   private inserted = new Set<string>()
   private held = 0
+  /** A scan asked for while scans were held: it runs when the last hold is lifted. */
+  private asked: ScanReason | null = null
   private current: Promise<void> = Promise.resolve()
 
   constructor(
@@ -47,7 +49,7 @@ export class ScanController {
 
   /**
    * No scan starts until the answer is called; answers once the running one is over. A scan asked for
-   * meanwhile is not queued: whoever held asks for one after.
+   * meanwhile is remembered, and starts when the last hold is lifted.
    */
   async hold(): Promise<() => void> {
     this.held += 1
@@ -57,11 +59,16 @@ export class ScanController {
       if (released) return
       released = true
       this.held -= 1
+      const asked = this.asked
+      if (this.held > 0 || asked === null) return
+      this.asked = null
+      this.start(asked)
     }
   }
 
   /** Begin a scan in the background. `false` when one is already running, or scans are held. */
   start(reason: ScanReason): boolean {
+    if (this.held > 0) this.asked ??= reason
     if (this.running || this.held > 0) return false
     this.running = true
     this.startedAt = this.deps.now()
@@ -127,13 +134,18 @@ export class ScanController {
 
   /** (Re)arm the rescan timer; `0` minutes turns it off. */
   schedule(minutes: number): void {
-    this.stop()
+    this.clearTimer()
     if (minutes <= 0) return
     this.timer = setInterval(() => this.start('timer'), minutes * 60_000)
     this.timer.unref()
   }
 
   stop(): void {
+    this.asked = null
+    this.clearTimer()
+  }
+
+  private clearTimer(): void {
     if (this.timer !== null) clearInterval(this.timer)
     this.timer = null
   }

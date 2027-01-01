@@ -406,7 +406,7 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     const isThere = async (path: string): Promise<boolean> => (await deps.stat(path)) !== null
     const invalid = (message: string): void =>
       logger.warn(`dropped an unreadable moved file: ${message}`)
-    const origins = await loadOrigins(db, isThere, invalid)
+    const origins = await loadOrigins(db, deps.stat, invalid)
     // A second copy a move has not settled yet is not a new title.
     const copies = await unfinishedCopies(db, isThere, invalid)
     const failed: UnreadFolder[] = []

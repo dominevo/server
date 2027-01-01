@@ -6,12 +6,14 @@ import { dirname, join } from 'node:path'
 import type { CapCaller, FollowEpisode, Followed } from '@dominevo/types'
 import { FileActivity } from '../files/activity.js'
 import { type BinDisk, binDisk, relocationDisk, type RelocationDisk } from '../files/disk.js'
+import type { BinDeps } from '../files/context.js'
 import { createMediaFiles, type MediaFileService } from '../files/provider.js'
 import { walkFolder } from '../folder-walker.js'
 import { LibraryStore } from '../library-store.js'
 import type { LibraryDb } from '../db.js'
 import type { ItemRow } from '../rows.js'
-import { type AppearedFile, scanLibrary } from '../scanner.js'
+import { ScanController } from '../scan-controller.js'
+import { type AppearedFile, type ScanDeps, scanLibrary } from '../scanner.js'
 import { MediaLibrarySettingsSchema, resolveSources } from '../settings.js'
 import {
   openRealDb,
@@ -49,7 +51,14 @@ export interface FilesRig {
   readonly follows: { listed: Followed[]; episodes: FollowEpisode[] }
   readonly clock: { offset: number }
   /** A file service over the same disk and store, as a restarted process would build it. */
-  service(disk?: BinDisk, relocation?: RelocationDisk, db?: LibraryDb): MediaFileService
+  service(
+    disk?: BinDisk,
+    relocation?: RelocationDisk,
+    db?: LibraryDb,
+    scans?: Pick<BinDeps, 'rescan' | 'holdScans'>,
+  ): MediaFileService
+  /** The controller the addon runs its scans with, over the same library. */
+  scanController(): ScanController
   /** Scans a move held back. */
   readonly holds: { taken: number; released: number }
   /** What happens while a move waits for a file to be free. */
@@ -100,30 +109,31 @@ export async function filesRig(): Promise<FilesRig> {
   }
   for (const file of [EPISODE_1, EPISODE_2, SUBTITLE_1, PICTURE_1, SHOW_POSTER, FILM]) write(file)
 
+  const scanDeps = (appeared: AppearedFile[]): ScanDeps => ({
+    db: real.db,
+    logger,
+    arrFetch: async () => [],
+    walk: walkFolder,
+    stat: async (file) => {
+      try {
+        const found = await stat(file)
+        return found.isFile() ? { size: found.size, mtimeMs: Math.floor(found.mtimeMs) } : null
+      } catch {
+        return null
+      }
+    },
+    probe: async () => ({ container: 'mkv', durationMs: 60_000, streams: [], chapters: [] }),
+    now: () => Date.now(),
+    onFilesAppeared: (files) => appeared.push(...files),
+  })
+  const sources = () =>
+    resolveSources(
+      MediaLibrarySettingsSchema.parse({ folderRoots: (settings.roots ?? [root]).join('\n') }),
+    )
+
   const scan = async (): Promise<readonly AppearedFile[]> => {
     const appeared: AppearedFile[] = []
-    await scanLibrary(
-      {
-        db: real.db,
-        logger,
-        arrFetch: async () => [],
-        walk: walkFolder,
-        stat: async (file) => {
-          try {
-            const found = await stat(file)
-            return found.isFile() ? { size: found.size, mtimeMs: Math.floor(found.mtimeMs) } : null
-          } catch {
-            return null
-          }
-        },
-        probe: async () => ({ container: 'mkv', durationMs: 60_000, streams: [], chapters: [] }),
-        now: () => Date.now(),
-        onFilesAppeared: (files) => appeared.push(...files),
-      },
-      resolveSources(
-        MediaLibrarySettingsSchema.parse({ folderRoots: (settings.roots ?? [root]).join('\n') }),
-      ),
-    )
+    await scanLibrary(scanDeps(appeared), sources())
     return appeared
   }
 
@@ -131,6 +141,7 @@ export async function filesRig(): Promise<FilesRig> {
     disk: BinDisk = binDisk,
     relocation: RelocationDisk = relocationDisk,
     db: LibraryDb = real.db,
+    scans?: Pick<BinDeps, 'rescan' | 'holdScans'>,
   ): MediaFileService =>
     createMediaFiles({
       db,
@@ -161,6 +172,7 @@ export async function filesRig(): Promise<FilesRig> {
         }
       },
       wait: () => waiting.run(),
+      ...scans,
       item: (userId, itemId) => store.itemRow(userId, itemId),
       follows: {
         listFollowed: async () => follows.listed,
@@ -256,6 +268,7 @@ export async function filesRig(): Promise<FilesRig> {
     follows,
     clock,
     service,
+    scanController: () => new ScanController(scanDeps([]), async () => sources(), logger),
     path,
     has: (relative) => existsSync(path(relative)),
     write,

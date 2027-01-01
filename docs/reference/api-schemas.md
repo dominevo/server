@@ -7090,6 +7090,7 @@ Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "mi
 - `sharedManager`: `boolean`
 - `refused`: `({ name: string; refusal: MediaMoveFileRefusalSchema })[]`
 - `present`: `string[]`
+- `emptyLibrary`: `boolean`
 - `refusal`: `MediaFolderRefusalSchema \| null`
 
 ### `MediaMoveReasonSchema`

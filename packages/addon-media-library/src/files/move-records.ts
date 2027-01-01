@@ -72,15 +72,22 @@ export async function unfinishedCopies(
   invalid: (message: string) => void,
 ): Promise<ReadonlySet<string>> {
   const files = parseRows(MoveFileRowSchema, await queryAll(db, MOVE_FILES, 'id'), invalid)
+  // Only a last step gives a file its new name: the records of any other move hide nothing.
+  const finishing = new Set(
+    parseRows(MoveRowSchema, await queryAll(db, MOVES, 'id'), invalid)
+      .filter((move) => move.state === 'finishing')
+      .map((move) => move.id),
+  )
   const out = new Set<string>()
   for (const file of files) {
-    if (file.origin === null || file.state === 'done' || file.state === 'kept') continue
+    if (!finishing.has(file.moveId) || file.origin === null) continue
+    if (file.state === 'done' || file.state === 'kept') continue
     const [record] = parseRows(
       OriginRowSchema,
       await db.query(MOVED_FILES, { where: { path: file.toPath }, limit: 1 }),
       invalid,
     )
-    if (record?.replaces.includes(file.fromPath) === true) continue
+    if (record?.replaces.some((entry) => entry.path === file.fromPath) === true) continue
     if (await isThere(file.fromPath)) out.add(file.toPath)
   }
   return out
@@ -134,15 +141,8 @@ export class MoveRecords {
     await this.db.upsertMany(MOVE_FILES, ['id'], [file])
   }
 
-  /** The move as it ended and its file records gone, together. */
-  async end(move: MoveRow): Promise<void> {
-    await this.db.transact([
-      { op: 'upsertMany', collection: MOVES, conflict: ['id'], rows: [move] },
-      { op: 'deleteWhere', collection: MOVE_FILES, filter: { where: { moveId: move.id } } },
-    ])
-  }
-
-  async closeFiles(moveId: string): Promise<void> {
-    await this.db.deleteWhere(MOVE_FILES, { where: { moveId } })
+  /** One file needs no record any more. */
+  async dropFile(id: string): Promise<void> {
+    await this.db.deleteWhere(MOVE_FILES, { where: { id } })
   }
 }

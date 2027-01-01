@@ -442,6 +442,10 @@ export interface RelocationDisk {
   readonly deviceOf: (path: string) => Promise<number | null>
   /** The size of the regular file at `path`; `null` when there is none that can be read. */
   readonly sizeOf: (path: string) => Promise<number | null>
+  /** Size and time of the regular file at `path`; `null` when there is none that can be read. */
+  readonly versionOf: (path: string) => Promise<KnownVersion | null>
+  /** Whether the two files read the same; `false` when either cannot be read. */
+  readonly sameContent: (a: string, b: string) => Promise<boolean>
   /** Free bytes of the disk `path` is, or would be, on. */
   readonly freeBytes: (path: string) => Promise<number | null>
   /** Makes the folder of `path` inside the library folder `root`, and answers whether it is there. */
@@ -671,6 +675,19 @@ export function createRelocationDisk(overrides: Partial<DiskIo> = {}): Relocatio
     sizeOf: async (path) => {
       const found = await statOf(path)
       return found.ok ? found.value.sizeBytes : null
+    },
+    versionOf: async (path) => {
+      const found = await statOf(path)
+      if (!found.ok) return null
+      const { sizeBytes, mtimeMs } = found.value
+      return { sizeBytes, mtimeMs }
+    },
+    sameContent: async (a, b) => {
+      try {
+        return (await digestOf(a)) === (await digestOf(b))
+      } catch {
+        return false
+      }
     },
     freeBytes: async (path) => {
       try {

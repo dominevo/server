@@ -88,9 +88,11 @@ export async function planCarry(
     ctx.invalid,
   )
   const lost = [...progress, ...listed].filter((row) => successor.get(row.itemId) === null).length
-  const positions = merged<ProgressRow>(progress, successor, (a, b) =>
-    b.updatedAt > a.updatedAt ? b : a,
-  )
+  // The position of the later mark; watched on either side stays watched.
+  const positions = merged<ProgressRow>(progress, successor, (a, b) => ({
+    ...(b.updatedAt > a.updatedAt ? b : a),
+    watched: a.watched || b.watched,
+  }))
   const entries = merged(listed, successor, (a, b) => (b.addedAt < a.addedAt ? b : a))
   const upsert = (collection: string, rows: readonly Readonly<Record<string, unknown>>[]) =>
     rows.length === 0

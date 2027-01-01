@@ -123,7 +123,9 @@ describe('a folder that already has the files', () => {
     expect(rows.find((row) => row['id'] === moved.id)?.['filePath']).toBe(
       join(rig.second, 'Moved show/Season 01/Show S01E01.mkv'),
     )
-    expect(rows.find((row) => row['filePath'] === rig.path(EPISODE_1))).toBeUndefined()
+    const newcomer = rows.find((row) => row['filePath'] === rig.path(EPISODE_1))
+    expect(newcomer).toBeDefined()
+    expect(newcomer?.['id']).not.toBe(moved.id)
   })
 
   it.each([
