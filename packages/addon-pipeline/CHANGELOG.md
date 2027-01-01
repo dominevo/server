@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Recorder and decoder log lines that repeated without change are said once: a camera planned for another location, an SDP parameter-set parse that fails on every dial, and adopted hours (one warning per camera and pass with the totals)
+- The measuring core for tests of the live protocol: one real stream followed from both ends, on a line that is made bad for that stream alone.
+- Live view on a line that loses packets: a repeated packet is no longer taken for a longer path, so less waits ahead of the sound and the pictures (sound lateness at 5 % loss down by about a third)
 
 ## [0.1.54] - 2026-12-31
 

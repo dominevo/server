@@ -46,10 +46,13 @@ const ASK_IN_DOUBT_EVERY_MS = 30_000
  *
  * **The round trip** is the shortest one seen. It grows only on the word of a message that left
  * ALONE: every other round trip may contain our own queue, and the queue would grow by its own
- * measure. When all of them stay longer than that queue explains, the meter lets the connection
- * run empty once and asks with the next message: the path grew, or the link became slower. On a
- * slow link the two pieces that may always wait explain a growth as well as the path does: there it
- * asks too, but rarely, because a growth missed for good also makes the speed read too low.
+ * measure. And only on the word of two of them in a row, the shorter of which is believed: on a
+ * line that loses packets one answer is late because its message was sent again, and a path taken
+ * for longer lets more wait under the wire, which keeps every later round trip long. When all of
+ * them stay longer than that queue explains, the meter lets the connection run empty once and asks
+ * with the next message: the path grew, or the link became slower. On a slow link the two pieces
+ * that may always wait explain a growth as well as the path does: there it asks too, but rarely,
+ * because a growth missed for good also makes the speed read too low.
  *
  * **The speed** is how fast confirmations follow each other while something waits. When messages
  * left no faster than they arrived, that is our own pace, not the link's: it can prove the link
@@ -66,6 +69,8 @@ export class LinkMeter {
   private unexplainedSince: number | null = null
   /** Nothing more is handed over until everything arrived. */
   private emptying = false
+  /** What a message that left alone took, longer than the path: not believed on its own word. */
+  private lateOnce: number | null = null
   private askedAt = -Infinity
   private sampleFrom: Mark | null = null
   /** Bytes per ms, `null` until the link was seen busy. */
@@ -134,8 +139,18 @@ export class LinkMeter {
   private pathAnswered({ at, bytes }: Handed, now: number): void {
     // Without the time its own bytes took: that is speed, not distance.
     const took = now - at - (this.speed === null ? 0 : bytes / this.speed)
-    if (took <= (this.roundTripMs ?? Infinity) + CARRIER_WAITING_MAX_MS) return
-    this.roundTripMs = took
+    if (took <= (this.roundTripMs ?? Infinity) + CARRIER_WAITING_MAX_MS) {
+      this.lateOnce = null
+      return
+    }
+    if (this.lateOnce === null) {
+      // It may have been sent twice on its way: the connection runs empty, and the next one says.
+      this.lateOnce = took
+      this.emptying = true
+      return
+    }
+    this.roundTripMs = Math.min(took, this.lateOnce)
+    this.lateOnce = null
     this.slowerSince = null
     this.unexplainedSince = null
   }

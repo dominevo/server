@@ -103,3 +103,44 @@ describe('what waits before the wire', () => {
     expect(meter.hasArrived(1_001)).toBe(false)
   })
 })
+
+describe('a message that left alone and was answered late', () => {
+  /** Messages that leave alone on a path of 80 ms, one after the other. */
+  function known(): { readonly meter: LinkMeter; lone(at: number, tookMs: number): void } {
+    const meter = new LinkMeter()
+    const lone = (at: number, tookMs: number): void => {
+      meter.handed(1_000, at)
+      meter.confirmed(meter.handedBytes, at + tookMs)
+    }
+    lone(0, 80)
+    lone(100, 80)
+    return { meter, lone }
+  }
+
+  it('is not taken for a longer path: it may have been sent twice on its way', () => {
+    const { meter, lone } = known()
+    lone(200, 240)
+    expect(meter.roundTrip).toBe(80)
+    lone(500, 80)
+    lone(600, 320)
+    expect(meter.roundTrip).toBe(80)
+  })
+
+  it('lets the connection run empty, so that the next message says which it was', () => {
+    const { meter } = known()
+    meter.handed(1_000, 200)
+    meter.handed(PIECE_BYTES, 210)
+    meter.confirmed(1_000 + 2_000, 440)
+    expect(meter.unconfirmedBytes).toBe(PIECE_BYTES)
+    expect(meter.hasRoom).toBe(false)
+    meter.confirmed(meter.handedBytes, 450)
+    expect(meter.hasRoom).toBe(true)
+  })
+
+  it('is believed with the next one that is late too, and the shorter of the two is the path', () => {
+    const { meter, lone } = known()
+    lone(200, 240)
+    lone(500, 200)
+    expect(meter.roundTrip).toBe(200)
+  })
+})
