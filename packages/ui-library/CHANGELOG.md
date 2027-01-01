@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The scoped settings form of an addon draws the home scopes only; a person's own settings are drawn by the addon's app.
+
 ## [0.1.158] - 2027-01-01
 
 ### Changed

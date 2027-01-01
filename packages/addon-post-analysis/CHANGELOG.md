@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The "General" notification settings are flagged for the settings page of the Notifications app.
+
 ## [0.1.135] - 2027-01-01
 
 ### Fixed

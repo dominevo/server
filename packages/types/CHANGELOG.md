@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Media renditions (720p, 480p, 360p) as one description for live and offline, openStream answers the qualities a title offers, pickAutomaticQuality for the automatic choice, encoder-busy and too-slow as typed reasons.
+- A capability can declare settings of a person (`personSettingsSchema`), and a settings section can name the app whose settings page shows it (`app`).
+
 ## [0.1.211] - 2027-01-01
 
 ### Changed

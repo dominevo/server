@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Two methods serve the settings page of an app: the sections an addon flagged for it, and a person's own values, checked against the declared fields before they are stored.
+
+### Changed
+
+- Reading the home settings of an addon through a session is for administrators.
+
 ## [0.1.281] - 2027-01-01
 
 ### Fixed
