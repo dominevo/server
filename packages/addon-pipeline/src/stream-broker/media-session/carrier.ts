@@ -42,4 +42,9 @@ export interface MediaCarrier {
    * it is given up, and the connection is over now. Absent: the carrier hears of the end by itself.
    */
   giveUpIfGone?(): boolean
+  /**
+   * What the carrier knows of its own line at this moment, for the last line of the connection: a
+   * connection that stood still says there whether the line lost packets or the client took nothing.
+   */
+  facts?(): Readonly<Record<string, unknown>> | null
 }

@@ -3,7 +3,7 @@
  *
  * Disarm: `confirmed` at the send -> "confirms a message when"; no bound in `send` -> "stops taking";
  * the channel ended at once in `close` -> "ends after the goodbye arrived"; `isHeard` always true ->
- * "not heard for a whole period".
+ * "not heard for a whole period"; `facts` without the channel's word -> "where its sender stands".
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DataChannelCarrier } from '../data-channel-carrier.js'
@@ -13,7 +13,7 @@ import {
   CHANNEL_GONE_MS,
   CHANNEL_SILENCE_CHECK_MS,
 } from '../limits.js'
-import type { ReliableChannel } from '../reliable-channel.js'
+import type { ChannelSender, ReliableChannel } from '../reliable-channel.js'
 
 /** Every message is one packet; the client acknowledges when the spec says so. */
 class ModelChannel implements ReliableChannel {
@@ -34,6 +34,9 @@ class ModelChannel implements ReliableChannel {
   }
   destroy(): void {
     this.destroyed += 1
+  }
+  sender(): ChannelSender {
+    return { timeoutMs: 400, timeouts: 3, windowBytes: 1200, onTheWayBytes: 9, clientRoomBytes: 0 }
   }
 }
 
@@ -57,6 +60,11 @@ beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
 
 describe('the data channel carrier', () => {
+  it('says where its sender stands, for the last line of the connection', () => {
+    const { carrier, channel } = make()
+    expect(carrier.facts()).toEqual(channel.sender())
+  })
+
   it('confirms a message when all of it was acknowledged, the last one too, in bytes', () => {
     const { carrier, events, acknowledge } = make()
     carrier.send('è')

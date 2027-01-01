@@ -12,7 +12,8 @@ import type { WeriftDataChannel, WeriftModule } from '../webrtc/werift-types.js'
 import { type ChannelOffer, describeChannelOffer } from './channel-offer.js'
 import { ClientSources } from './client-sources.js'
 import { PARTS_MAX_BYTES, PARTS_MAX_COUNT, STREAMS_MAX } from './limits.js'
-import type { ChannelEvents, ReliableChannel } from './reliable-channel.js'
+import type { ChannelEvents, ChannelSender, ReliableChannel } from './reliable-channel.js'
+import { shortenTimeouts, watchSender } from './retransmission-timeout.js'
 import {
   type PeerInternals,
   peerInternalsOf,
@@ -69,6 +70,7 @@ class ChannelPeer {
   private readonly openTimer: ReturnType<typeof setTimeout>
   private internals: PeerInternals | null = null
   private events: ChannelEvents | null = null
+  private senderNow: (() => ChannelSender) | null = null
   private over = false
 
   constructor(private readonly input: AnswerChannelInput) {
@@ -94,6 +96,8 @@ class ChannelPeer {
     this.internals = internals
     const { ice, sctp, dtls, transport } = internals
     sctp.association.receiver.advertisedRwnd = PARTS_MAX_BYTES
+    shortenTimeouts(sctp.association.rtt)
+    this.senderNow = watchSender(sctp.association)
     dtls.onStateChange.subscribe((state) => this.changed(state))
     dtls.dataReceiver = (data) => this.receive(sctp, data)
     const flushed = sctp.onSackReceived
@@ -196,6 +200,7 @@ class ChannelPeer {
         return (outbound.localTsn - 1) >>> 0
       },
       has: (packet) => !isAfter(packet, sender.lastSackedTsn),
+      sender: () => this.senderNow?.() ?? null,
       end: () => channel.close(),
       destroy: () => {
         if (this.over) return

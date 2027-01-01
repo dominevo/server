@@ -19,7 +19,8 @@
 #          be loaded on the machine already, and nothing here loads it
 #   bbrmoved  bbr, and the sound moved as in `moved`
 #   small  a small send buffer and tcp_notsent_lowat on the hub's end
-# Environment: DUR (s, 20), REPS (3), STREAMS (low:1400), WATCH (live-low | live-auto), RUN_AS (uid
+# Environment: DUR (s, 20), REPS (3), STREAMS (low:1400), WATCH (live-low | live-auto), CARRIER
+# (socket | channel: one data channel of the real WebRTC stack, as at a plain address), RUN_AS (uid
 # the two ends run as, 1000), RUN_HOME (their home, /work/home), and for a line that changes
 # AT (s into each run), THEN_LOSS, THEN_RATE, BACK (s after AT the line is as before).
 set -euo pipefail
@@ -128,7 +129,7 @@ for VARIANT in "$@"; do
   fi
   ip netns exec "$R" env WEAK_LINK_ROLE=receiver WEAK_LINK_CELL="$LABEL" WEAK_LINK_VARIANT="$VARIANT" \
     WEAK_LINK_SECONDS="$DUR" WEAK_LINK_REPS="$REPS" WEAK_LINK_SOUND="$sound" \
-    WEAK_LINK_WATCH="${WATCH:-live-low}" WEAK_LINK_MARK="$TMP/mark" \
+    WEAK_LINK_WATCH="${WATCH:-live-low}" WEAK_LINK_MARK="$TMP/mark" WEAK_LINK_CARRIER="${CARRIER:-socket}" \
     bash -c "$(declare -f as_user); OUT='$OUT' PORT=$PORT NET=$NET TMP='$TMP' RUN_AS=$RUN_AS as_user npx vitest run $SPEC" \
     </dev/null >"$TMP/receiver.log" 2>&1 &
   # In the background: a signal to this script is heard while it waits, and no input is waited for.

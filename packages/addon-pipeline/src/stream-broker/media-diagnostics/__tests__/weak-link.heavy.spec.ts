@@ -1,7 +1,8 @@
 /**
  * The two ends of the live protocol on a line that is shaped outside them, for numbers of a real
  * kernel: the hub's end (`serveMediaSocket`, a synthetic camera and its sound) and the receiving end
- * (`runLiveTest`, the page's own code over real web sockets) are two processes, each started by
+ * (`runLiveTest`, the page's own code over real web sockets, or over a data channel of the real
+ * WebRTC stack with `WEAK_LINK_CARRIER=channel`) are two processes, each started by
  * `scripts/weak-link-rig.sh` in a network namespace of its own.
  *
  * It asserts nothing about the line: it writes what was measured. Without `WEAK_LINK_ROLE` it does
@@ -32,6 +33,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { specLogger } from '../../__tests__/fixtures/gop-stream.js'
 import { FakeSounds } from '../../camera-sound/__tests__/fixtures/fake-sounds.js'
+import { ChannelCaller, realWerift } from '../../media-channel/__tests__/fixtures/channel-client.js'
+import { SctpWatch } from '../../media-channel/__tests__/fixtures/sctp-watch.js'
 import { FakeClock } from '../../media-session/__tests__/fixtures/fake-clock.js'
 import { linesOf } from '../../media-session/__tests__/fixtures/session-rig.js'
 import {
@@ -74,12 +77,34 @@ const STREAMS: ReadonlyMap<string, number> = new Map(
 
 const write = (row: object): void => appendFileSync(OUT, `${JSON.stringify(row)}\n`)
 
+let dials = 0
+
+/** Who asks, as the hub stamps it on a connection it hands on. */
+function callerHeaders(): Record<string, string> {
+  return {
+    [CALLER_USER_ID_HEADER]: 'ann',
+    [CALLER_USERNAME_HEADER]: 'ann',
+    [CALLER_CREDENTIAL_HEADER]: 'login-of-ann',
+    [CALLER_IS_ADMIN_HEADER]: '0',
+    [CONNECTION_ID_HEADER]: `c-${String(process.pid)}-${String((dials += 1))}`,
+    [CONNECTION_PLACE_HEADER]: 'app',
+    [MEDIA_REACH_HEADER]:
+      encodeMediaReach({
+        live: new Set([CAMERA]),
+        recordings: new Set([CAMERA]),
+        clips: new Set([CAMERA]),
+        talk: new Set([CAMERA]),
+      }) ?? '',
+  }
+}
+
 describe.skipIf(ROLE !== 'hub')('the hub end of a weak line', () => {
   it('serves its camera until it is told to stop', { timeout: 0 }, async () => {
     const logger = specLogger()
     const clock = new FakeClock()
     const sounds = new FakeSounds(new Set(STREAMS.keys()))
     let plane: AddonDataPlaneServeOptions | null = null
+    const sctp = new SctpWatch()
     const sources: MediaLiveSources = {
       slots: async (deviceId) =>
         [...STREAMS.keys()].flatMap((profile) =>
@@ -120,8 +145,10 @@ describe.skipIf(ROLE !== 'hub')('the hub end of a weak line', () => {
       settings: () => MEDIA_SOCKET_DEFAULTS,
       liveProtocolDefault: () => 'hub',
       eventBus: new TrackedFrameBus().bus,
+      channel: { werift: async () => sctp.of(await realWerift()), addresses: () => [HOST] },
     })
-    const server = createServer()
+    // A request that is no upgrade is the offer of a data channel.
+    const server = createServer((req, res) => void plane?.mediaReach?.offer?.(req, res))
     server.on('upgrade', (req: IncomingMessage, socket, head) => {
       void plane?.upgrade?.(req, socket, head)
     })
@@ -147,12 +174,19 @@ describe.skipIf(ROLE !== 'hub')('the hub end of a weak line', () => {
 
     const stopFile = env('STOP', '/tmp/weak-link.stop')
     let told = 0
+    let toldOver = 0
     while (!existsSync(stopFile)) {
       await new Promise((next) => setTimeout(next, 250))
       // What the hub says of each stream that ended, as it ends.
       const ended = linesOf(logger, 'media stream ended')
       for (const line of ended.slice(told)) write({ side: 'hub', cell: env('CELL'), ...line })
       told = ended.length
+      // And of each connection, with what the sender of a data channel did under it.
+      const over = linesOf(logger, 'media session ended')
+      for (const { meta } of over.slice(toldOver)) {
+        write({ side: 'hub-connection', cell: env('CELL'), meta, sctp: sctp.take() })
+      }
+      toldOver = over.length
     }
     clearInterval(ticker)
     await served?.dispose()
@@ -162,29 +196,14 @@ describe.skipIf(ROLE !== 'hub')('the hub end of a weak line', () => {
   })
 })
 
-let dials = 0
-
 /**
  * The page's end of a connection as the hub hands it on. What is said before the socket is open
  * waits for it.
  */
 function dial(purpose?: ConnectionPurpose): DialCarrier {
+  if (env('CARRIER') === 'channel') return dialChannel(purpose)
   return (events) => {
-    const headers = {
-      [CALLER_USER_ID_HEADER]: 'ann',
-      [CALLER_USERNAME_HEADER]: 'ann',
-      [CALLER_CREDENTIAL_HEADER]: 'login-of-ann',
-      [CALLER_IS_ADMIN_HEADER]: '0',
-      [CONNECTION_ID_HEADER]: `c-${String(process.pid)}-${String((dials += 1))}`,
-      [CONNECTION_PLACE_HEADER]: 'app',
-      [MEDIA_REACH_HEADER]:
-        encodeMediaReach({
-          live: new Set([CAMERA]),
-          recordings: new Set([CAMERA]),
-          clips: new Set([CAMERA]),
-          talk: new Set([CAMERA]),
-        }) ?? '',
-    }
+    const headers = callerHeaders()
     const asked = purpose === 'sound' ? `?${SOUND_CONNECTION_QUERY}=1` : ''
     const url = `ws://${HOST}:${String(PORT)}/${asked}`
     const ws = new WebSocket(url, [MEDIA_SUBPROTOCOL], { headers })
@@ -211,6 +230,78 @@ function dial(purpose?: ConnectionPurpose): DialCarrier {
     }
   }
 }
+
+/** The first line of an answer that stays open for as long as the connection does. */
+async function firstLineOf(res: Response): Promise<string> {
+  const reader = res.body?.getReader()
+  const decoder = new TextDecoder()
+  let text = ''
+  while (reader !== undefined && !text.includes('\n')) {
+    const { done, value } = await reader.read()
+    if (done) break
+    text += decoder.decode(value, { stream: true })
+  }
+  return text.split('\n')[0] ?? ''
+}
+
+function answerOf(line: string): string {
+  const read: unknown = JSON.parse(line)
+  if (typeof read === 'object' && read !== null && 'answer' in read) {
+    if (typeof read.answer === 'string') return read.answer
+  }
+  throw new Error(`no answer: ${line}`)
+}
+
+/** The same end over one data channel of the real WebRTC stack, as an app makes it at home. */
+function dialChannel(purpose?: ConnectionPurpose): DialCarrier {
+  return (events) => {
+    const caller = new ChannelCaller()
+    const { channel } = caller
+    const asked = purpose === 'sound' ? `?${SOUND_CONNECTION_QUERY}=1` : ''
+    const line = new AbortController()
+    let waiting: readonly (string | Uint8Array)[] = []
+    let over = false
+    const end = (): void => {
+      if (over) return
+      over = true
+      events.closed(null)
+      line.abort()
+      void caller.close()
+    }
+    channel.onMessage.subscribe((data) =>
+      events.message(typeof data === 'string' ? data : new Uint8Array(data)),
+    )
+    channel.stateChanged.subscribe((state) => {
+      if (state === 'closed') return end()
+      if (state !== 'open') return
+      for (const message of waiting) channel.send(toSend(message))
+      waiting = []
+    })
+    void (async () => {
+      const res = await fetch(`http://${HOST}:${String(PORT)}/${asked}`, {
+        method: 'POST',
+        headers: callerHeaders(),
+        body: await caller.offer(),
+        signal: line.signal,
+      })
+      await caller.take(answerOf(await firstLineOf(res)))
+    })().catch(end)
+    return {
+      kind: 'datachannel',
+      get waitingBytes() {
+        return channel.bufferedAmount
+      },
+      send: (data) => {
+        if (channel.readyState === 'open') channel.send(toSend(data))
+        else if (channel.readyState === 'connecting') waiting = [...waiting, data]
+      },
+      close: end,
+    }
+  }
+}
+
+const toSend = (message: string | Uint8Array): string | Buffer =>
+  typeof message === 'string' ? message : Buffer.from(message)
 
 const realClock = {
   now: () => performance.now(),

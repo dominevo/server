@@ -8,6 +8,24 @@ export interface ReliableChannel {
   end(): void
   /** Frees the connection at once, whatever is still on its way. */
   destroy(): void
+  /** Where its sender stands now. `null`: the stack does not say. */
+  sender(): ChannelSender | null
+}
+
+/**
+ * The sender of a channel at one moment. Nothing on its way moves either because the line lost it
+ * (a small window, timeouts counted) or because the client has no room (`clientRoomBytes` near 0).
+ */
+export interface ChannelSender {
+  /** How long it waits now before it sends a lost packet again. */
+  readonly timeoutMs: number
+  /** Times that wait ran out since the channel opened: each is a standstill of that length. */
+  readonly timeouts: number
+  /** What it lets itself have on the way: small after a loss. */
+  readonly windowBytes: number
+  readonly onTheWayBytes: number
+  /** What the client said it still takes. */
+  readonly clientRoomBytes: number
 }
 
 /** What comes back. One owner, named before the channel opens. */

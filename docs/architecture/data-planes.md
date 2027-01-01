@@ -636,6 +636,15 @@ goodbye), or after 15 to 30 s when nothing was on its way to it. When the same p
 for 5 s to what was sent is given up at once (`carrier-lost`, `gone, and its place is needed`).
 `scripts/bench-media-channel.mts` measures it.
 
+A lost packet that is lost again when it is sent again comes back only when the sender's timer runs
+out, and until then the connection stands: pictures and sound. The WebRTC stack would wait a second at
+least; on a channel the hub sets 400 ms, and 500 ms before a round trip was measured
+(`media-channel/retransmission-timeout.ts`), which keeps sound under the second it may wait.
+`media session ended` of a data channel says where the sender stood in `line`: `timeouts` (each a
+standstill of `timeoutMs`), `windowBytes` (small after a loss), `onTheWayBytes`, and `clientRoomBytes`
+(near 0: the client took nothing, the line lost nothing). `packages/addon-pipeline/scripts/weak-link-rig.sh`
+with `CARRIER=channel` measures the same on a shaped line.
+
 **Recordings on the live protocol** (`stream-broker/media-recorded/`, `media-session/timeline-stream.ts`).
 The timeline is the one of the WebRTC view (`recorded/timeline-session.ts`, `recorded-feeder.ts`), hosted a second
 time: seeking, dragging, stepping, speeds, holes and the memory are the same code. `media-recorded/__tests__/both-hosts.spec.ts`

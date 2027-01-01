@@ -98,3 +98,41 @@ The door is the same; where three of its parts live changed with the library.
 The library now refuses to SEND a message over the size the other side named. The bound on what a client
 sends is still the door's own: a client is not held to that size by anything but the hub.
 
+## Amended 2027-01-01: the sender does not wait a second for a lost packet
+
+A packet that is lost, and lost again when it is sent again, comes back only when the sender's timer
+runs out. Both ends deliver in order, so until then nothing behind it arrives: no picture and no sound,
+whatever the order in the hub's own queue. The library waits one second at least, and three before it
+measured a round trip: the numbers of the SCTP standard, meant for paths across the internet.
+
+Measured on a shaped line (4 ms round trip, a stream of 12 Mbit/s with sound, 30 s runs, the real stack
+at both ends): at 1 % loss 2 to 5 timeouts in a run, at 2 % 10 to 12, every one of exactly 1000 ms with
+the connection standing for 1.0 s, and for each of them sound given up as `waited-too-long` and a hole
+at the page. A web socket on the same line does not do this: the TCP of a Linux host waits 200 ms.
+
+**The floor is 400 ms and the first value 500 ms** (`CHANNEL_TIMEOUT_MIN_MS`,
+`CHANNEL_TIMEOUT_FIRST_MS`, `media-channel/retransmission-timeout.ts`), set on the association when a
+channel is answered. It is over the 200 ms a client may hold an acknowledgement back, so one that
+comes late by the rules is not taken for a loss. What the library measures on a long path is kept: the
+timeout is its own sum, only never under the floor. The library neither gives an association up after
+so many timeouts nor lengthens them, so a shorter one ends no connection: `peer-stalled` after 10 s is
+still the session's. With it the same runs gave up no sound and had no hole (0 of 4 runs at 1 % and 2 %,
+against 4 of 4 before).
+
+Rejected: sound on a channel of its own on the same connection (one association, one window and one
+timer: it stands with the pictures), a reserved share of the hub's queue for sound (sound is first in
+that queue already; what stands is under it), and a second connection for sound (the way in takes no
+such word, so it needs a change of the API and of the apps; it stays possible).
+
+A burst of heavy loss is not cured by this: with 3 s of 25 % loss under a 12 Mbit/s stream the picture
+stood 1.6 to 3.3 s and about 2.2 s of sound were given up, with either floor. What a connection that
+stood still suffered from is said on its last line (`media session ended`, `line`): the count of
+timeouts and the sender's window for a line that lost packets, the room the client named for a client
+that took nothing.
+
+The estimator is one more of the library's insides that is looked for when a channel is made: a
+version without it opens none. `media-channel/__tests__/retransmission-timeout.spec.ts` holds the
+numbers on the real estimator and on a channel the door opened;
+`packages/addon-pipeline/scripts/weak-link-rig.sh` with `CARRIER=channel` measures a shaped line and
+counts the timeouts.
+

@@ -773,6 +773,7 @@ export class MediaSession {
         waitingBytes: Math.round(waitingBytes),
         linesLeftOut: this.log.leftOut,
         openMs: Math.round(this.clock.now() - this.startedAt),
+        line: carrier.facts?.() ?? null,
       },
     })
     this.deps.onEnded?.(end, detail ?? null)

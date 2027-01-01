@@ -22,12 +22,33 @@ export interface SctpReceiver {
   readonly inboundStreams: ReadonlyMap<number, SctpInboundStream>
 }
 
+/** How long the sender waits for an answer before it sends again. Times are in seconds. */
+export interface SctpRoundTrip {
+  /** The timeout a timer that starts now is given. */
+  rto: number
+  /** The round trip and how much it varies, once one was measured. */
+  readonly srtt?: number
+  readonly rttvar?: number
+  /** Takes one measured round trip and sets `rto` from it. */
+  updateRto: (roundTrip: number) => void
+}
+
 export interface SctpAssociation {
-  /** `localTsn`: the number the next packet of data gets. */
-  readonly outbound: { readonly localTsn: number }
-  /** `lastSackedTsn`: the last number up to which the client has everything. */
-  readonly sender: { readonly lastSackedTsn: number }
+  /** `localTsn`: the number the next packet of data gets. `flightSize`: bytes not acknowledged. */
+  readonly outbound: { readonly localTsn: number; readonly flightSize?: unknown }
+  /**
+   * `lastSackedTsn`: the last number up to which the client has everything. `timer3Expired`: called
+   * by the stack when the wait for an acknowledgement ran out.
+   */
+  readonly sender: {
+    readonly lastSackedTsn: number
+    readonly peerAdvertisedRwnd?: unknown
+    timer3Expired: () => void
+  }
+  /** `cwnd`: what the sender lets itself have on the way. */
+  readonly congestion?: { readonly cwnd?: unknown }
   readonly receiver: SctpReceiver
+  readonly rtt: SctpRoundTrip
 }
 
 /** What is sent after a SACK waits for the promise, when there is one. */
@@ -63,12 +84,17 @@ const isReceiver = (value: unknown): value is SctpReceiver =>
   value.sackMisOrdered instanceof Set &&
   value.inboundStreams instanceof Map
 
+const isRoundTrip = (value: unknown): value is SctpRoundTrip =>
+  isObject(value) && typeof value.rto === 'number' && typeof value.updateRto === 'function'
+
 const isAssociation = (value: unknown): value is SctpAssociation =>
   isObject(value) &&
+  isRoundTrip(value.rtt) &&
   isObject(value.outbound) &&
   typeof value.outbound.localTsn === 'number' &&
   isObject(value.sender) &&
   typeof value.sender.lastSackedTsn === 'number' &&
+  typeof value.sender.timer3Expired === 'function' &&
   isReceiver(value.receiver)
 
 const isSctp = (value: unknown): value is SctpSocket =>

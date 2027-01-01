@@ -76,6 +76,11 @@ export class DataChannelCarrier implements MediaCarrier, ChannelEvents {
     return true
   }
 
+  facts(): Readonly<Record<string, unknown>> | null {
+    const sender = this.channel.sender()
+    return sender === null ? null : { ...sender }
+  }
+
   arrived(): void {
     let total = this.confirmed
     while (this.onTheWay[0] !== undefined && this.channel.has(this.onTheWay[0].packet)) {
