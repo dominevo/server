@@ -13,6 +13,9 @@
 #   moved  as a page does it: the sound with the pictures at first, then (MOVE_AFTER s, 3) on a
 #          connection of its own, and no longer with the pictures once it arrives there
 #   reno   congestion control reno on the hub's end
+#   bbr    congestion control bbr on the hub's end, set in its namespace only; the module has to
+#          be loaded on the machine already, and nothing here loads it
+#   bbrmoved  bbr, and the sound moved as in `moved`
 #   small  a small send buffer and tcp_notsent_lowat on the hub's end
 # Environment: DUR (s, 20), REPS (3), STREAMS (low:1400), WATCH (live-low | live-auto), RUN_AS (uid
 # the two ends run as, 1000), RUN_HOME (their home, /work/home), and for a line that changes
@@ -100,6 +103,8 @@ for VARIANT in "$@"; do
     apart) sound=apart ;;
     moved) sound=moved ;;
     reno) cc=reno ;;
+    bbr) cc=bbr ;;
+    bbrmoved) cc=bbr sound=moved ;;
     small) wmem='4096 16384 65536' lowat=16384 ;;
     *) echo "unknown variant $VARIANT" >&2; exit 2 ;;
   esac
