@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.76] - 2027-01-01
 ### Added
 
 - Media: a film or an episode can be prepared on the hub to be taken offline on a phone (original quality), with its subtitles, cover and details
+
+### Changed
+
+- Media and its converter are one addon package now: installed, updated and removed together, in one process. A hub that had Media Conversion installed keeps its settings; the old package is removed by itself after the update.
+- Media Conversion that cannot start (for example its ffmpeg cannot be fetched) no longer stops the Media library: it says why in the log and tries again at the next film
+
+## [0.1.76] - 2027-01-01
 
 ### Changed
 
@@ -34,10 +40,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media: an administrator can move a series or a film to another library folder, or point it at a folder that already has the files, with a preview first, progress while it runs, and a notification on their phone when it ends
 - Series page: no more empty space between the buttons and the video details on a phone
 - Audio and subtitle tracks are named in the app's language on the phone too, a downloaded subtitle says where it comes from, and files with several tracks in one language get their track names first
-- Media settings: the Library and Services tabs are now rows that open a page each, with the sources of the details ordered by dragging and the import of followed series and movies run separately.
-- Media settings: true state for online subtitles, errors with retry, a question before unsaved sources are lost, and saves that no longer overwrite newer changes
-- Media and its converter are one addon package now: installed, updated and removed together, in one process. A hub that had Media Conversion installed keeps its settings; the old package is removed by itself after the update.
-- Media Conversion that cannot start (for example its ffmpeg cannot be fetched) no longer stops the Media library: it says why in the log and tries again at the next film
 
 ## [0.1.73] - 2027-01-01
 

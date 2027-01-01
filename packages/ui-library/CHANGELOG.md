@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A temperature or humidity statistic helper is shown as that sensor
+
 ## [0.1.156] - 2027-01-01
 
 ### Changed

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1961 shared schemas.**
+**1965 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7144,6 +7144,29 @@ Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "mi
 - `{ kind: "unknown" }`
 - `{ kind: "unread"; collectionId: number; name: string }`
 - `{ kind: "read"; collection: MediaCollectionSchema }`
+
+### `MediaOfflineChoiceSchema`
+
+Enum: `"original" \| "good" \| "light"`
+
+### `MediaOfflineFailureSchema`
+
+Enum: `"source-changed" \| "source-gone" \| "not-allowed" \| "too-large" \| "disk-full" \| "disk-unknown" \| "converter-failed"`
+
+### `MediaOfflineOptionsSchema`
+
+- `choices`: `({ choice: MediaOfflineChoiceSchema; sizeBytes: number \| null; sizeEstimated: boolean; mustPrepare: boolean })[]`
+- `audioTracks`: `({ index: number; language: string \| null; title: string \| null; channels: number \| null; isDefault: boolean })[]`
+- `subtitles`: `({ id: string; name: string; language: string \| null; forced: boolean; mustPrepare: boolean })[]`
+- `unavailable`: `"not-probed" \| "picture-conversion-needed" \| null`
+
+### `MediaOfflinePlanSchema`
+
+- `video`: `{ stream: number; codec: "h264" \| "hevc"; audio: ({ stream: number; convert: boolean; language: string \| null })[] } \| null`
+- `subtitles`: `({ stream: number; format: "ass" \| "srt" })[]`
+- `durationSec`: `number \| null`
+- `size`: `number`
+- `mtimeMs`: `number`
 
 ### `MediaPersonAgeLimitSchema`
 

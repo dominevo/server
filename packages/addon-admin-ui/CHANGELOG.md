@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dashboards app draws the device card: the state with its main button, and the readings of the device
 - In the dashboards app a small energy tile whose read failed reads again at a press
 
+### Fixed
+
+- The page of a temperature or humidity statistic helper shows its reading
+
 ## [0.1.237] - 2027-01-01
 
 ### Changed
@@ -39,9 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Fixed
-
-- The page of a temperature or humidity statistic helper shows its reading
 
 ## [0.1.235] - 2027-01-01
 
