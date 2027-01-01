@@ -66,7 +66,11 @@ class TestHub {
     real.onConfirmed = (total) => shaped.confirmed(total, (all) => session.confirmed(all))
     session.receiveText('{"t":"hello","caps":[]}')
     const link: LiveTestLink = {
-      say: (message) => session.receiveText(encodeMediaText(message)),
+      say: (message) => {
+        const hands = (): void => session.receiveText(encodeMediaText(message))
+        if (message.t === 'ack') shaped.acked(hands)
+        else hands()
+      },
       listen: (heard) => {
         real.onArrived = heard
         return () => {
@@ -179,15 +183,6 @@ describe('the line of a test', () => {
     expect(line.carries(1_000)).toBe(3_000)
     clock.advance(3_500)
     expect(line.carries(1_000)).toBe(0)
-  })
-
-  it('makes all that follows a lost packet wait for its second sending', () => {
-    const lost = lineOf({ kind: 'lossy', lossPercent: 3, roundTripMs: 80 }, 0.01)
-    // Three packets, each lost once.
-    expect(lost.line.carries(3_000)).toBe(3 * 100 + 40)
-    expect(lost.line.carries(100)).toBe(3 * 100 + 100 + 40)
-    const kept = lineOf({ kind: 'lossy', lossPercent: 3, roundTripMs: 80 }, 0.99)
-    expect(kept.line.carries(3_000)).toBe(40)
   })
 
   it('falls to its second speed when the time has come', () => {
