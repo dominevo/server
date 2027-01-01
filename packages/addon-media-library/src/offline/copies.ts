@@ -2,12 +2,13 @@
  * The offline methods that answer about copies: what can be taken, asking for it, the list, the
  * drop, and what a phone may keep. The person is the caller's; the title is judged on every call.
  */
-import type {
-  IMediaLibraryProvider,
-  MediaOfflineCopy,
-  MediaOfflinePlan,
-  MediaOfflinePrepareResult,
-  MediaOfflineVerdict,
+import {
+  type IMediaLibraryProvider,
+  type MediaOfflineCopy,
+  type MediaOfflinePlan,
+  type MediaOfflinePrepareResult,
+  type MediaOfflineVerdict,
+  mediaRenditionBytes,
 } from '@dominevo/types'
 import { streamsOf } from '../rows.js'
 import {
@@ -16,6 +17,8 @@ import {
   offeredSubtitles,
   type OfflineFilm,
   offlineVideo,
+  OFFLINE_RENDITIONS,
+  reducedChoices,
 } from './choices.js'
 import { codeOf, holderIds, needsMaking, type OfflineContext, standingsOf } from './context.js'
 import { releaseHolder } from './lifecycle.js'
@@ -97,10 +100,22 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
         }),
       )
       const base = { audioTracks: audioTracksOf(found.film), subtitles }
+      // A smaller copy is made by the hub: its size is the most its rendition takes.
+      const reduced = reducedChoices(found.film).map((choice) => ({
+        choice,
+        sizeBytes:
+          found.durationSec === null
+            ? null
+            : mediaRenditionBytes(OFFLINE_RENDITIONS[choice], found.durationSec),
+        sizeEstimated: true,
+        mustPrepare: true,
+      }))
       if (!decided.ok) {
         const unavailable =
           decided.reason === 'unknown-track' ? 'picture-conversion-needed' : decided.reason
-        return { ...base, choices: [], unavailable }
+        return reduced.length === 0
+          ? { ...base, choices: [], unavailable }
+          : { ...base, choices: reduced, unavailable: null }
       }
       return {
         ...base,
@@ -113,6 +128,7 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
             sizeEstimated: decided.video !== null,
             mustPrepare: decided.video !== null,
           },
+          ...reduced,
         ],
       }
     },
@@ -130,8 +146,7 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
       const found = await filmOf(ctx, userId, itemId)
       const item = found === null ? undefined : await ctx.item(userId, itemId)
       if (found === null || item === undefined) return null
-      if (choice !== 'original') return refused('not-offered')
-      const decided = offlineVideo(found.film, player, audioTracks)
+      const decided = offlineVideo(found.film, player, audioTracks, choice)
       if (!decided.ok)
         return refused(decided.reason === 'unknown-track' ? 'unknown-track' : 'not-offered')
 
@@ -193,7 +208,10 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
       await ctx.repo.putHolder({ copyId: id, userId, clientId, askedAt: now, droppedAt: null })
       ctx.logger.info('offline copy asked for', {
         tags: { ...tags, copyId: id },
-        meta: { choice, video: plan.video === null ? 'as-it-is' : 'copy' },
+        meta: {
+          choice,
+          video: plan.video === null ? 'as-it-is' : (plan.video.rendition ?? 'copy'),
+        },
       })
       ctx.announce()
       return { ok: true, copyId: id }

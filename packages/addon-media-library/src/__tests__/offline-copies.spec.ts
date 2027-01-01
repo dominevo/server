@@ -1,5 +1,5 @@
 import { existsSync, utimesSync } from 'node:fs'
-import type { MediaOfflinePackage } from '@dominevo/types'
+import type { MediaOfflineChoice, MediaOfflinePackage } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { join } from 'node:path'
 import { ANN, BOB, BODY, FILM, NOW, type OfflineRig, offlineRig } from './offline-rig.js'
@@ -8,7 +8,7 @@ const ASK = {
   itemId: FILM,
   clientId: 'phone',
   player: 'ios' as const,
-  choice: 'original' as const,
+  choice: 'original' as MediaOfflineChoice,
   audioTracks: Array<number>(),
   subtitles: Array<string>(),
 }
@@ -48,6 +48,9 @@ describe('offline copies of a film the phone plays as it is', () => {
     const options = await provider().offlineOptions({ itemId: FILM, player: 'ios', caller: ANN })
     expect(options?.choices).toEqual([
       { choice: 'original', sizeBytes: 1000, sizeEstimated: false, mustPrepare: false },
+      // A minute of film at the most its rendition takes: 4 and 2 megabits a second.
+      { choice: 'good', sizeBytes: 30_000_000, sizeEstimated: true, mustPrepare: true },
+      { choice: 'light', sizeBytes: 15_000_000, sizeEstimated: true, mustPrepare: true },
     ])
     const copyId = await prepare()
     expect(await prepare()).toBe(copyId)
@@ -199,6 +202,8 @@ describe('offline copies of a film that has to be made', () => {
     const options = await provider().offlineOptions({ itemId: FILM, player: 'ios', caller: ANN })
     expect(options?.choices).toEqual([
       { choice: 'original', sizeBytes: 1000, sizeEstimated: true, mustPrepare: true },
+      { choice: 'good', sizeBytes: 30_000_000, sizeEstimated: true, mustPrepare: true },
+      { choice: 'light', sizeBytes: 15_000_000, sizeEstimated: true, mustPrepare: true },
     ])
     const copyId = await prepare()
     expect(rig.converter.asked[0]?.plan.video).toMatchObject({
@@ -222,8 +227,30 @@ describe('offline copies of a film that has to be made', () => {
     expect(rig.converter.removed).toEqual([copyId])
   })
 
-  it('offers the other choices to nobody yet', async () => {
-    const answer = await provider().prepareOfflineCopy({ ...ASK, choice: 'good', caller: ANN })
-    expect(answer).toEqual({ ok: false, reason: 'not-offered' })
+  it('a smaller copy is asked of the converter as a rendition, and is a copy of its own', async () => {
+    const original = await prepare()
+    const good = await prepare({ choice: 'good' })
+    const light = await prepare({ choice: 'light' })
+    expect(new Set([original, good, light]).size).toBe(3)
+    expect(rig.converter.asked.map((ask) => ask.plan.video?.rendition)).toEqual([
+      undefined,
+      '720p',
+      '480p',
+    ])
+    expect(rig.converter.asked[2]?.plan.video).toMatchObject({
+      ...{ stream: 0, tonemap: false },
+      audio: [{ stream: 1, convert: true }],
+    })
+    const waiting = (await list()).map((copy) => `${copy.choice} ${copy.state}`)
+    expect(waiting.toSorted()).toEqual(['good waiting', 'light waiting', 'original waiting'])
+    rig.converter.finish(light)
+    expect((await list()).find((copy) => copy.copyId === light)).toMatchObject({ state: 'ready' })
+  })
+
+  it('a smaller copy of a film the phone plays as it is has to be made too', async () => {
+    await rig.close()
+    rig = await offlineRig('mp4')
+    await prepare({ choice: 'light' })
+    expect(rig.converter.asked.map((ask) => ask.plan.video?.rendition)).toEqual(['480p'])
   })
 })

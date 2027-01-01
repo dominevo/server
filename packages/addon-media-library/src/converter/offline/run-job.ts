@@ -8,6 +8,7 @@ import {
   type IScopedLogger,
   type MediaConversionSource,
   type MediaOfflineFailure,
+  mediaRenditionBytes,
   type OfflineCopyJob,
   toWebVtt,
 } from '@dominevo/types'
@@ -85,8 +86,14 @@ export function runJob(
   const roomFor = async (): Promise<MediaOfflineFailure | null> => {
     if (plan.video === null) return null
     const limitBytes = deps.limitBytes ?? OFFLINE_LIMIT_BYTES
-    if (plan.size > limitBytes) return 'too-large'
-    const question = { usedBytes, expectedBytes: plan.size, space: await deps.space(folder) }
+    const { rendition } = plan.video
+    // A smaller picture takes at most what its rendition says; of unknown length, the film's size.
+    const expectedBytes =
+      rendition === undefined || plan.durationSec === null
+        ? plan.size
+        : Math.min(plan.size, mediaRenditionBytes(rendition, plan.durationSec))
+    if (expectedBytes > limitBytes) return 'too-large'
+    const question = { usedBytes, expectedBytes, space: await deps.space(folder) }
     return diskRefusalOf(question, limitBytes)
   }
 

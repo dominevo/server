@@ -1,6 +1,6 @@
 import type { LibraryStream } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { copyIdOf, offeredSubtitles, offlineVideo } from '../offline/choices.js'
+import { copyIdOf, offeredSubtitles, offlineVideo, reducedChoices } from '../offline/choices.js'
 
 const stream = (
   index: number,
@@ -98,5 +98,68 @@ describe('what a phone takes offline', () => {
     }
     expect(copyIdOf(ask)).toBe(copyIdOf({ ...ask, subtitles: ['a', 'b'] }))
     expect(copyIdOf(ask)).not.toBe(copyIdOf({ ...ask, mtimeMs: 3 }))
+  })
+})
+
+describe('a smaller copy (good is 720p, light is 480p)', () => {
+  const large = (more: Partial<LibraryStream> = {}) => ({
+    container: 'mkv',
+    probed: true,
+    streams: [
+      stream(0, 'video', 'hevc', { width: 3840, height: 2160, ...more }),
+      stream(1, 'audio', 'dts'),
+      stream(2, 'audio', 'aac', { language: 'ita' }),
+    ],
+  })
+
+  it('is offered only for a film larger than it', () => {
+    expect(reducedChoices(large())).toEqual(['good', 'light'])
+    expect(reducedChoices(large({ width: 1280, height: 720 }))).toEqual(['light'])
+    expect(reducedChoices(large({ width: 720, height: 480 }))).toEqual([])
+    expect(offlineVideo(large({ width: 1280, height: 720 }), 'ios', [], 'good')).toEqual({
+      ok: false,
+      reason: 'picture-conversion-needed',
+    })
+  })
+
+  it('names the rendition, and every chosen sound is made stereo AAC', () => {
+    expect(offlineVideo(large(), 'ios', [2, 1], 'light')).toEqual({
+      ok: true,
+      video: {
+        ...{ stream: 0, codec: 'h264', rendition: '480p', tonemap: false },
+        audio: [
+          { stream: 1, convert: true, language: 'eng' },
+          { stream: 2, convert: true, language: 'ita' },
+        ],
+      },
+    })
+  })
+
+  it('takes the first sound when none was chosen, and refuses one that is not there', () => {
+    expect(offlineVideo(large(), 'ios', [], 'good')).toMatchObject({
+      video: { rendition: '720p', audio: [{ stream: 1 }] },
+    })
+    expect(offlineVideo(large(), 'ios', [9], 'good')).toEqual({
+      ok: false,
+      reason: 'unknown-track',
+    })
+  })
+
+  it('an HDR film is mapped to SDR; Dolby Vision offers no smaller copy', () => {
+    expect(offlineVideo(large({ bitDepth: 10, hdr: 'hdr10' }), 'ios', [], 'good')).toMatchObject({
+      video: { tonemap: true },
+    })
+    expect(reducedChoices(large({ bitDepth: 10, hdr: 'dolby-vision' }))).toEqual([])
+  })
+
+  it('a good and a light copy of one film are two copies', () => {
+    const idOf = (choice: 'good' | 'light') => {
+      const decided = offlineVideo(large(), 'ios', [], choice)
+      if (!decided.ok) throw new Error('not offered')
+      return copyIdOf({
+        ...{ itemId: 'm', choice, video: decided.video, subtitles: [], size: 1, mtimeMs: 1 },
+      })
+    }
+    expect(idOf('good')).not.toBe(idOf('light'))
   })
 })

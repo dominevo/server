@@ -10,9 +10,10 @@ import type {
   MediaOfflinePlan,
   MediaOfflineSubtitle,
   MediaOfflineUnavailable,
+  MediaRenditionId,
   MediaStreamPlayer,
 } from '@dominevo/types'
-import { CARRIED_SOUND, decideStream } from '../stream-decision.js'
+import { CARRIED_SOUND, decideStream, pictureOf, renditionsOf } from '../stream-decision.js'
 import { streamSubtitles, type SubtitleFile } from '../stream-subtitles.js'
 
 export interface OfflineFilm {
@@ -32,11 +33,60 @@ export interface OfferedSubtitle extends MediaOfflineSubtitle {
     | { readonly kind: 'file'; readonly id: string }
 }
 
+/** The smaller copies, as renditions of the one description (D1347). */
+export const OFFLINE_RENDITIONS: Readonly<
+  Record<Exclude<MediaOfflineChoice, 'original'>, MediaRenditionId>
+> = { good: '720p', light: '480p' }
+
+/** The smaller copies this film offers: only those it is larger than. */
+export function reducedChoices(film: OfflineFilm): Exclude<MediaOfflineChoice, 'original'>[] {
+  const offered = renditionsOf(film)
+  return (['good', 'light'] as const).filter((choice) =>
+    offered.includes(OFFLINE_RENDITIONS[choice]),
+  )
+}
+
+/** A smaller picture with the chosen sounds, each stereo AAC. */
+function reducedVideo(
+  film: OfflineFilm,
+  choice: Exclude<MediaOfflineChoice, 'original'>,
+  audioTracks: readonly number[],
+): OfflineVideo {
+  if (!film.probed) return { ok: false, reason: 'not-probed' }
+  const rendition = OFFLINE_RENDITIONS[choice]
+  const picture = pictureOf(film.streams)
+  if (picture === undefined || !renditionsOf(film).includes(rendition))
+    return { ok: false, reason: 'picture-conversion-needed' }
+  const sounds = film.streams.filter((stream) => stream.kind === 'audio')
+  const wanted = [...new Set(audioTracks)].toSorted((a, b) => a - b)
+  if (wanted.some((index) => !sounds.some((sound) => sound.index === index)))
+    return { ok: false, reason: 'unknown-track' }
+  const first = sounds.find((sound) => sound.isDefault) ?? sounds[0]
+  const tracks = wanted.length === 0 ? (first === undefined ? [] : [first.index]) : wanted
+  return {
+    ok: true,
+    video: {
+      stream: picture.index,
+      // Not read for a rendition: the picture is made, as H.264.
+      codec: 'h264',
+      rendition,
+      tonemap: picture.hdr === 'hdr10' || picture.hdr === 'hlg',
+      audio: tracks.map((index) => ({
+        stream: index,
+        convert: true,
+        language: sounds.find((sound) => sound.index === index)?.language ?? null,
+      })),
+    },
+  }
+}
+
 export function offlineVideo(
   film: OfflineFilm,
   player: MediaStreamPlayer,
   audioTracks: readonly number[],
+  choice: MediaOfflineChoice = 'original',
 ): OfflineVideo {
+  if (choice !== 'original') return reducedVideo(film, choice, audioTracks)
   if (!film.probed) return { ok: false, reason: 'not-probed' }
   const ask = (audioStream: number | undefined) =>
     decideStream({ file: film, player, quality: 'original', audioStream })

@@ -219,6 +219,35 @@ describe('the queue of offline copies', () => {
     expect(children).toHaveLength(0)
   })
 
+  it('a smaller picture is told to the child, and needs the room its rendition takes', async () => {
+    // A film of 40 GB: a copy of it is refused, its 480p (25 MB for 100 seconds) is made.
+    const size = 40 * 1024 ** 3
+    source = { state: 'visible', path: '/films/x.mkv', size, mtimeMs: 5 }
+    await queue.shutdown()
+    queue = new OfflineQueue(deps({ limitBytes: 30_000_000 }))
+    await queue.start()
+    await queue.make({ ...ask(A), plan: { ...PLAN, size } })
+    await queue.tick()
+    await until(() => stateOf(A)?.state === 'failed')
+    expect(stateOf(A)?.reason).toBe('too-large')
+
+    const video = { ...PLAN.video, stream: 0, codec: 'h264' as const, audio: [] }
+    const small = { ...PLAN, size, video: { ...video, rendition: '480p' as const, tonemap: true } }
+    await queue.make({ ...ask(B), plan: small })
+    await queue.tick()
+    await until(() => children.length === 1)
+    expect(children[0]?.job.video).toMatchObject({ rendition: '480p', tonemap: true })
+    // Its 720p is 50 MB: more than this limit.
+    await queue.remove(B)
+    await queue.make({
+      ...ask(B),
+      plan: { ...small, video: { ...small.video, rendition: '720p' } },
+    })
+    await queue.tick()
+    await until(() => stateOf(B)?.state === 'failed')
+    expect(stateOf(B)?.reason).toBe('too-large')
+  })
+
   it('leaves nothing of a child that failed, and stops the one removed', async () => {
     await queue.make(ask(A))
     await queue.tick()

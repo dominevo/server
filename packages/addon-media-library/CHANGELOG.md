@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Media: a film or an episode can be prepared on the hub to be taken offline on a phone (original quality), with its subtitles, cover and details
+- Media: a film can be watched at 720p, 480p or 360p, and taken offline as a 720p or a light 480p copy; the hub makes the smaller picture in software, HDR mapped to SDR, never larger than the film. New setting: smaller pictures at the same time (default 2).
 
 ### Changed
 
