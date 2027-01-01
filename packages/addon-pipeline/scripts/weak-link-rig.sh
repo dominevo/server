@@ -10,6 +10,8 @@
 # Variants, one after the other on the same line:
 #   base   one connection, the kernel's defaults (cubic)
 #   apart  the sound on a connection of its own
+#   moved  as a page does it: the sound with the pictures at first, then (MOVE_AFTER s, 3) on a
+#          connection of its own, and no longer with the pictures once it arrives there
 #   reno   congestion control reno on the hub's end
 #   small  a small send buffer and tcp_notsent_lowat on the hub's end
 # Environment: DUR (s, 20), REPS (3), STREAMS (low:1400), WATCH (live-low | live-auto), RUN_AS (uid
@@ -96,6 +98,7 @@ for VARIANT in "$@"; do
   case $VARIANT in
     base) ;;
     apart) sound=apart ;;
+    moved) sound=moved ;;
     reno) cc=reno ;;
     small) wmem='4096 16384 65536' lowat=16384 ;;
     *) echo "unknown variant $VARIANT" >&2; exit 2 ;;
@@ -118,6 +121,7 @@ for VARIANT in "$@"; do
   fi
   ip netns exec "$R" env WEAK_LINK_ROLE=receiver WEAK_LINK_CELL="$LABEL" WEAK_LINK_VARIANT="$VARIANT" \
     WEAK_LINK_SECONDS="$DUR" WEAK_LINK_REPS="$REPS" WEAK_LINK_SOUND="$sound" \
+    WEAK_LINK_MOVE_AFTER="${MOVE_AFTER:-3}" \
     WEAK_LINK_WATCH="${WATCH:-live-low}" WEAK_LINK_MARK="$TMP/mark" \
     bash -c "$(declare -f as_user); OUT='$OUT' PORT=$PORT NET=$NET TMP='$TMP' RUN_AS=$RUN_AS as_user npx vitest run $SPEC" \
     </dev/null >"$TMP/receiver.log" 2>&1 &

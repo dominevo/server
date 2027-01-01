@@ -214,6 +214,55 @@ const realClock = {
   },
 }
 
+/**
+ * The sound of a page that moves it: with the pictures at first, then on a connection of its own,
+ * and no longer with the pictures from the first frame that arrives there.
+ */
+async function followMoved(
+  watch: LiveTestScenario['watch'],
+  durationMs: number,
+  moveAfterMs: number,
+): Promise<readonly [pictures: LiveTestReport, sound: LiveTestReport]> {
+  const first = await dial()
+  let stream: number | null = null
+  const beside: LiveTestLink = {
+    say: (message) => {
+      if (message.t === 'open') stream = message.stream
+      first.link.say(message)
+    },
+    listen: first.link.listen,
+  }
+  const pictures = runLiveTest({
+    scenario: { watch, audio: true, durationMs, line: { kind: 'as-is' } },
+    camera: CAMERA,
+    accept: ACCEPT,
+    link: beside,
+    clock: realClock,
+  }).finally(() => first.close())
+  await new Promise((next) => setTimeout(next, moveAfterMs))
+  const second = await dial()
+  // The first frame of sound is the second message in bytes: its config comes before it.
+  let heard = 0
+  const stop = second.link.listen((data) => {
+    if (typeof data === 'string' || (heard += 1) < 2) return
+    stop()
+    if (stream !== null) first.link.say({ t: 'setAudio', stream, on: false })
+  })
+  const sound = runLiveTest({
+    scenario: {
+      watch: 'sound',
+      audio: true,
+      durationMs: durationMs - moveAfterMs - 500,
+      line: { kind: 'as-is' },
+    },
+    camera: CAMERA,
+    accept: ACCEPT,
+    link: second.link,
+    clock: realClock,
+  }).finally(() => second.close())
+  return [await pictures, await sound]
+}
+
 async function follow(scenario: LiveTestScenario): Promise<LiveTestReport> {
   const { link, close } = await dial()
   const report = await runLiveTest({
@@ -253,6 +302,14 @@ describe.skipIf(ROLE !== 'receiver')('the receiving end of a weak line', () => {
     for (let rep = 0; rep < Number(env('REPS', '1')); rep += 1) {
       // The moment the line may begin to change, for who shapes it.
       writeFileSync(`${env('MARK', '/tmp/weak-link.mark')}.${String(rep)}`, '')
+      if (env('SOUND') === 'moved') {
+        const moveAfterMs = Number(env('MOVE_AFTER', '3')) * 1000
+        const [beside, moved] = await followMoved(watch, durationMs, moveAfterMs)
+        write(rowOf('pictures', rep, beside))
+        write(rowOf('sound', rep, moved))
+        await new Promise((next) => setTimeout(next, 2_000))
+        continue
+      }
       const pictures = follow({ watch, audio: !apart, durationMs, line: { kind: 'as-is' } })
       const sound = apart
         ? follow({ watch: 'sound', audio: true, durationMs, line: { kind: 'as-is' } })
