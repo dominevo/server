@@ -85,7 +85,7 @@ describe('the core apps declarations', () => {
     expect(calendar).toMatchObject({
       order: 19,
       adminOnly: false,
-      acceptsTargets: ['day', 'event'],
+      acceptsTargets: ['day', 'event', 'weather'],
       requiresFeature: 'calendars.view',
     })
   })

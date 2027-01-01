@@ -36,6 +36,6 @@ export const CORE_APPS: readonly CoreAppSpec[] = [
     label: { key: 'server:apps.calendar', fallback: 'Calendar' },
     order: 19,
     requiresFeature: CALENDARS_VIEW_FEATURE,
-    acceptsTargets: ['day', 'event'],
+    acceptsTargets: ['day', 'event', 'weather'],
   },
 ]

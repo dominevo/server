@@ -15,7 +15,7 @@ describe('calendars app-source', () => {
       reach: { kind: 'hub' },
       adminOnly: false,
       requiresFeature: 'calendars.view',
-      acceptsTargets: ['day', 'event'],
+      acceptsTargets: ['day', 'event', 'weather'],
     })
   })
 

@@ -25,8 +25,8 @@ export function buildCalendarApp(): AppDeclaration {
     reach: { kind: 'hub' },
     adminOnly: false,
     requiresFeature: CALENDARS_VIEW_FEATURE,
-    /** `day:YYYY-MM-DD` and `event:<eventId>`. */
-    acceptsTargets: ['day', 'event'],
+    /** `day:YYYY-MM-DD`, `event:<eventId>` and `weather:<placeId>`. */
+    acceptsTargets: ['day', 'event', 'weather'],
     nav: [],
     takesSharedSearch: false,
     settings: null,
