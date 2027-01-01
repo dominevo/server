@@ -17056,6 +17056,51 @@
       "unknown": {
         "gone": "Un dispositivo della condizione non c’è più, o non lo puoi vedere.",
         "unread": "L’hub non ha potuto leggere tutti gli stati della condizione."
+      },
+      "chips": {
+        "title": "Chip rapidi",
+        "count": "{{count}} di {{most}}",
+        "add": "Chip",
+        "addLabel": "Aggiungi un chip rapido",
+        "empty": "Un valore in cima alla pagina: uno stato, una batteria, chi è in casa.",
+        "unknown": "Chip sconosciuto",
+        "missing": "Dispositivo mancante",
+        "battery": "Batteria",
+        "people_one": "{{count}} persona",
+        "people_other": "{{count}} persone",
+        "moveBack": "Sposta {{name}} indietro",
+        "moveForward": "Sposta {{name}} avanti",
+        "new": "Nuovo chip",
+        "settings": "Impostazioni del chip",
+        "source": "Di cosa è",
+        "sourceDevice": "Un dispositivo",
+        "sourcePeople": "Persone in casa",
+        "peopleHelp": "Le persone di cui conta la presenza.",
+        "show": "Cosa mostra",
+        "showState": "Stato",
+        "showBattery": "Batteria",
+        "name": "Mostra il nome",
+        "tap": "Al tocco",
+        "tapAction": "Esegue la sua azione",
+        "tapDetails": "Apre i dettagli",
+        "preview": "Anteprima",
+        "catalogue": "Chip rapido",
+        "catalogueHelp": "Un valore in cima alla pagina"
+      },
+      "background": {
+        "label": "Sfondo",
+        "none": "Nessuno",
+        "mist": "Nebbia",
+        "dawn": "Alba",
+        "dusk": "Tramonto",
+        "meadow": "Prato",
+        "slate": "Ardesia",
+        "sand": "Sabbia"
+      },
+      "second": {
+        "label": "Secondo valore",
+        "help": "Sotto il nome di una tessera di una cella: ciò che dice un altro dispositivo, come la potenza di una presa.",
+        "clear": "Nessun secondo valore"
       }
     },
     "noAccess": "Il tuo ruolo non comprende le dashboard. Chiedi a un amministratore.",

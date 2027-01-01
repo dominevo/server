@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Phone dashboards: a media player with a remote can take the remote style, with power, volume, channel and arrow keys on the tile by its size; a tap opens the whole remote, and a one-word name shrinks a little before it is cut
 - Web dashboards draw a page's quick chips, its background and a tile's second value.
 - Web dashboards draw a media player in the remote style: the keys of its remote that fit the tile, held keys included.
+- Dashboard editor: quick chips are added, arranged and set on top of a page; a page chooses a background; a device tile takes a second value; a media player with a remote is offered the Remote style.
 
 ## [0.1.234] - 2027-01-01
 

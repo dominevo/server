@@ -1,6 +1,9 @@
 /** What each edit makes of a draft, and which layouts of a page only followed one. */
 import {
+  DASHBOARD_BOUNDS,
+  type DashboardBackground,
   type DashboardBreakpoint,
+  type DashboardChip,
   DashboardBreakpointSchema,
   type DashboardContent,
   type DashboardPage,
@@ -17,6 +20,7 @@ import type {
   SectionTarget,
   WidgetDestination,
   WidgetOptions,
+  WidgetSecond,
   WidgetTarget,
 } from './draft'
 import {
@@ -268,10 +272,51 @@ function refit(
   return withPage({ ...draft, arranged }, after)
 }
 
+/** An object is spread as it is: what this version does not know of it stays. */
+const fieldsOf = (value: unknown): object =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {}
+
+/** Only a tile of a device has a second value: it does not stay on what becomes another widget. */
+function withSecond(
+  widget: DashboardWidget,
+  second: WidgetSecond | null | undefined,
+): DashboardWidget {
+  const { second: stored, ...others } = widget
+  if (widget.source !== 'core' || widget.widgetId !== 'device-tile' || second === null)
+    return others
+  return second === undefined ? widget : { ...others, second: { ...fieldsOf(stored), ...second } }
+}
+
+const isPage =
+  (pageId: string) =>
+  ({ id }: DashboardPage): boolean =>
+    id === pageId
+
+function setBackground(
+  draft: DashboardDraft,
+  pageId: string,
+  background: DashboardBackground | null,
+): DashboardDraft {
+  return editPage(draft, isPage(pageId), ({ background: _old, ...page }) =>
+    background === null ? page : { ...page, background },
+  )
+}
+
+function setChips(
+  draft: DashboardDraft,
+  pageId: string,
+  chips: readonly DashboardChip[],
+): DashboardDraft {
+  if (chips.length > DASHBOARD_BOUNDS.chipsPerPage) return draft
+  return editPage(draft, isPage(pageId), ({ chips: _old, ...page }) =>
+    chips.length === 0 ? page : { ...page, chips: [...chips] },
+  )
+}
+
 type Configure = Extract<DraftEdit, { readonly type: 'configure' }>
 
 function configure(draft: DashboardDraft, edit: Configure): DashboardDraft {
-  const { widgetId, config, devices, options, becomes, sizes } = edit
+  const { widgetId, config, devices, options, becomes, sizes, second } = edit
   const set = (widget: DashboardWidget): DashboardWidget => {
     if (widget.id !== widgetId) return widget
     const configured = {
@@ -280,7 +325,8 @@ function configure(draft: DashboardDraft, edit: Configure): DashboardDraft {
       config,
       devices: [...(devices ?? widget.devices)],
     }
-    return options ? withOptions(configured, options) : configured
+    const optioned = options ? withOptions(configured, options) : configured
+    return withSecond(optioned, second)
   }
   const configured = editPage(draft, hasWidget(widgetId), (page) =>
     editWidgets(page, (widgets) => widgets.map(set)),
@@ -341,5 +387,9 @@ export function applyEdit(draft: DashboardDraft, edit: DraftEdit): DashboardDraf
       return relabel(draft, edit.target, { icon: edit.icon ?? undefined })
     case 'configure':
       return configure(draft, edit)
+    case 'set-background':
+      return setBackground(draft, edit.pageId, edit.background)
+    case 'set-chips':
+      return setChips(draft, edit.pageId, edit.chips)
   }
 }

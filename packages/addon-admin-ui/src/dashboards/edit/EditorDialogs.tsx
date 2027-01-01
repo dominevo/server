@@ -2,6 +2,7 @@
 import {
   DASHBOARD_COLUMNS,
   type DashboardBreakpoint,
+  type DashboardChip,
   type DashboardWidget,
 } from '@dominevo/types/client'
 import { useOptionalWidgetRegistry } from '@dominevo/ui-library'
@@ -16,6 +17,7 @@ import { readAddonWidget, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { AddDeviceDialog } from './AddDeviceDialog'
 import { AddonWidgetSettings } from './AddonWidgetSettings'
 import { CatalogueSheet } from './CataloguePanels'
+import { ChipDialog } from './chips/ChipDialog'
 import { NameDialog, type NamedLabel } from './NameDialog'
 import { coreOfferOf, sizeOf } from './offers'
 import { DevicePickDialog, RoomPickDialog } from './PickDialogs'
@@ -30,6 +32,13 @@ export type EditorQuestion =
   | { readonly kind: 'new-page' }
   /** `deviceId`: the one picked in its settings, not on the page yet. */
   | { readonly kind: 'settings'; readonly widgetId: string; readonly deviceId?: number }
+  /** A quick chip of the page; `start` is `null` for a new one, whose id is `chipId`. */
+  | {
+      readonly kind: 'chip'
+      readonly chipId: string
+      readonly start: DashboardChip | null
+      readonly deviceId?: number
+    }
 
 export interface EditorDialogsProps {
   readonly callerId: string
@@ -233,6 +242,26 @@ export function EditorDialogs(props: EditorDialogsProps): ReactNode {
           deviceId={question.deviceId}
         />
       )
+    case 'chip': {
+      const { chipId, start } = question
+      const chips = editor.page.chips ?? []
+      return (
+        <ChipDialog
+          callerId={props.callerId}
+          id={chipId}
+          start={start}
+          onDevice={(deviceId) => props.onAsk({ ...question, deviceId })}
+          onDone={(chip) => {
+            const stored = start
+              ? chips.map((one) => (one.id === chipId ? chip : one))
+              : [...chips, chip]
+            edit({ type: 'set-chips', pageId: editor.page.id, chips: stored })
+            onClose()
+          }}
+          onClose={onClose}
+        />
+      )
+    }
     case 'new-page':
       return (
         <NameDialog
@@ -257,9 +286,17 @@ export function EditorDialogs(props: EditorDialogsProps): ReactNode {
           start={start}
           nameNeeded={target.kind !== 'section'}
           doneLabel={t('dashboards.edit.done')}
-          onDone={({ title, icon }) => {
+          onDone={({ title, icon, background }) => {
             if (title !== start.title) edit({ type: 'rename', target, title })
             if (icon !== start.icon) edit({ type: 'set-icon', target, icon })
+            // One this version does not know stays, unless another is chosen.
+            if (
+              target.kind === 'page' &&
+              background !== undefined &&
+              background !== start.background
+            ) {
+              edit({ type: 'set-background', pageId: target.id, background })
+            }
             onClose()
           }}
           onClose={onClose}

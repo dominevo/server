@@ -2,7 +2,13 @@
  * The editor of a dashboard. Everything done here changes a draft in this page; the hub hears of it
  * once, when the person saves.
  */
-import type { DashboardBreakpoint, DashboardPage, DashboardSection } from '@dominevo/types/client'
+import {
+  type DashboardBreakpoint,
+  type DashboardPage,
+  type DashboardSection,
+  dashboardBackgroundOf,
+} from '@dominevo/types/client'
+import { newId } from '../model/new-id'
 import { Button, cn, useConfirm } from '@dominevo/ui-library'
 import { Plus } from 'lucide-react'
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
@@ -90,8 +96,11 @@ function useQuestions({ draft, edit }: Editor): PageQuestions {
       }),
     [],
   )
-  const renamePage = ({ id, title, icon }: DashboardPage): void =>
-    ask({ kind: 'rename', target: { kind: 'page', id }, start: { title, icon: icon ?? null } })
+  const renamePage = (page: DashboardPage): void => {
+    const { id, title, icon } = page
+    const start = { title, icon: icon ?? null, background: dashboardBackgroundOf(page) }
+    ask({ kind: 'rename', target: { kind: 'page', id }, start })
+  }
   const renameDashboard = (): void => {
     const { title, icon } = draft.content
     ask({ kind: 'rename', target: { kind: 'dashboard' }, start: { title, icon: icon ?? null } })
@@ -114,7 +123,7 @@ function useQuestions({ draft, edit }: Editor): PageQuestions {
 /** The device a dialog draws: it may not be on the page, and is read with the ones that are. */
 function askedDevice(question: EditorQuestion | null, step: AddStep | null): number | undefined {
   if (step?.kind === 'style') return step.widget.devices[0]
-  return question?.kind === 'settings' ? question.deviceId : undefined
+  return question?.kind === 'settings' || question?.kind === 'chip' ? question.deviceId : undefined
 }
 
 interface OpenEditorProps extends EditorPageProps {
@@ -247,6 +256,13 @@ function OpenEditor(props: OpenEditorProps): ReactNode {
                   additions={additions}
                   onRenameSection={questions.renameSection}
                   onOpenSettings={openSettings}
+                  onOpenChip={(chipId) =>
+                    ask({
+                      kind: 'chip',
+                      chipId: chipId ?? newId(),
+                      start: page.chips?.find((chip) => chip.id === chipId) ?? null,
+                    })
+                  }
                 />
               </div>
             </div>

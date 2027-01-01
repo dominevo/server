@@ -5,12 +5,12 @@ import {
   readAutoList,
   readComputedValue,
 } from '@dominevo/types'
-import { autoWidgetOf, type DashboardWidget } from '@dominevo/types/client'
+import { autoWidgetOf, type DashboardWidget, secondDeviceOf } from '@dominevo/types/client'
 import { FormField, Select } from '@dominevo/ui-library'
 import { type ReactNode, useContext, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { PageTilesContext } from '../data/page-tiles'
-import type { WidgetOptions } from '../model/draft'
+import type { WidgetOptions, WidgetSecond } from '../model/draft'
 import type { GridSize } from '../model/layout'
 import { canHaveStyle } from '../model/style-sizes'
 import { becoming } from '../model/style-subject'
@@ -27,6 +27,7 @@ import { OneDevicePicker } from './OneDevicePicker'
 import { coreOfferOf } from './offers'
 import { PeopleField } from './PeopleFields'
 import { SettingsDialog } from './SettingsDialog'
+import { SecondField } from './SecondField'
 import { type StyleChoice, StyleField } from './StyleField'
 import { StylePreview } from './StylePreview'
 import { type OptionTabsProps, useOptionTabs } from './use-option-tabs'
@@ -47,6 +48,8 @@ export interface WidgetChange extends WidgetContent {
   readonly size: GridSize
   /** The sizes of its style, when that was chosen now: it is refitted on every page size. */
   readonly sizes?: readonly GridSize[]
+  /** Its second value, when that was changed: `null` takes it off. */
+  readonly second?: WidgetSecond | null
 }
 
 /** For a widget that can have a style. */
@@ -161,6 +164,9 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
     : [cells, ...offered]
   const offer = coreOfferOf(widget.widgetId)
 
+  /** `undefined`: as it is stored. */
+  const [second, setSecond] = useState<number | null>()
+
   const pickDevice = (next: number): void => {
     if (next === deviceId) return
     setDevices([next, ...devices.slice(1)])
@@ -184,6 +190,7 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       size: cells,
       ...(drafted.widgetId !== widget.widgetId && { becomes: drafted.widgetId }),
       ...(drafted.sizes && { sizes: drafted.sizes }),
+      ...(second !== undefined && { second: second === null ? null : { device: second } }),
     })
 
   const icon = core ? iconSettingOf(core, styling ? drafted.value : 'now', cells) : null
@@ -237,6 +244,12 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
             }))}
           />
         </FormField>
+      )}
+      {widget.source === 'core' && drafted.widgetId === 'device-tile' && (
+        <SecondField
+          deviceId={second === undefined ? (secondDeviceOf(widget) ?? null) : second}
+          onChange={setSecond}
+        />
       )}
       {auto === 'auto-list' && <AutoListFields {...autoFields} />}
       {auto === 'computed-value' && <ComputedValueFields {...autoFields} />}

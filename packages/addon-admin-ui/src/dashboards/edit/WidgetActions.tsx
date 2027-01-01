@@ -8,7 +8,8 @@ export interface WidgetActionsProps {
   readonly name: string
   /** Absent for a widget this version cannot draw: it does not know its settings. */
   readonly onSettings: (() => void) | undefined
-  readonly onCopy: () => void
+  /** Absent where there is no room for one more. */
+  readonly onCopy: (() => void) | undefined
   readonly onDelete: () => void
 }
 
@@ -26,13 +27,15 @@ export function WidgetActions(props: WidgetActionsProps): ReactNode {
           onClick={onSettings}
         />
       )}
-      <IconButton
-        type="button"
-        variant="ghost"
-        icon={Copy}
-        aria-label={t('dashboards.edit.copy', { name })}
-        onClick={onCopy}
-      />
+      {onCopy && (
+        <IconButton
+          type="button"
+          variant="ghost"
+          icon={Copy}
+          aria-label={t('dashboards.edit.copy', { name })}
+          onClick={onCopy}
+        />
+      )}
       <IconButton
         type="button"
         variant="ghost"

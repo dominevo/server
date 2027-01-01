@@ -1,5 +1,11 @@
 /** The page being edited: the grid, with what an editor sees on its sections and widgets. */
-import type { DashboardBreakpoint, DashboardSection, DashboardWidget } from '@dominevo/types/client'
+import type {
+  DashboardBreakpoint,
+  DashboardChip,
+  DashboardSection,
+  DashboardWidget,
+} from '@dominevo/types/client'
+import { ChipsBox } from './chips/ChipsBox'
 import { EmptyState, KebabMenu, useConfirm, useOptionalWidgetRegistry } from '@dominevo/ui-library'
 import { LayoutGrid, Pencil, Trash2 } from 'lucide-react'
 import { createContext, type ReactNode, type Ref, useCallback, useContext, useMemo } from 'react'
@@ -97,10 +103,14 @@ export interface EditorCanvasProps {
   readonly additions: Additions
   readonly onRenameSection: (section: DashboardSection) => void
   readonly onOpenSettings: (widgetId: string) => void
+  /** The settings of a quick chip; `null`: a new one. */
+  readonly onOpenChip: (chipId: string | null) => void
 }
 
+const NO_CHIPS: readonly DashboardChip[] = []
+
 export function EditorCanvas(props: EditorCanvasProps): ReactNode {
-  const { ref, editor, breakpoint, additions, onRenameSection, onOpenSettings } = props
+  const { ref, editor, breakpoint, additions, onRenameSection, onOpenSettings, onOpenChip } = props
   const { draft, page, edit, select, selectedId } = editor
   const { callerId, isAdmin } = props
   const hiddenNow = useHiddenNow(page, { callerId, dashboardId: draft.id, isAdmin, breakpoint })
@@ -215,6 +225,11 @@ export function EditorCanvas(props: EditorCanvasProps): ReactNode {
 
   return (
     <SelectedWidget.Provider value={selectedId}>
+      <ChipsBox
+        chips={page.chips ?? NO_CHIPS}
+        onChange={(chips) => edit({ type: 'set-chips', pageId: page.id, chips })}
+        onOpen={onOpenChip}
+      />
       {emptyPhone && (
         <EmptyState
           icon={LayoutGrid}

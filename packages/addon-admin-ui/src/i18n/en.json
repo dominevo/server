@@ -17034,6 +17034,51 @@
       "unknown": {
         "gone": "A device in the condition is no longer there, or you cannot see it.",
         "unread": "The hub could not read every state in the condition."
+      },
+      "chips": {
+        "title": "Quick chips",
+        "count": "{{count}} of {{most}}",
+        "add": "Chip",
+        "addLabel": "Add a quick chip",
+        "empty": "A value on top of the page: a state, a battery, who is home.",
+        "unknown": "Unknown chip",
+        "missing": "Missing device",
+        "battery": "Battery",
+        "people_one": "{{count}} person",
+        "people_other": "{{count}} people",
+        "moveBack": "Move {{name}} back",
+        "moveForward": "Move {{name}} forward",
+        "new": "New chip",
+        "settings": "Chip settings",
+        "source": "What it is of",
+        "sourceDevice": "A device",
+        "sourcePeople": "People at home",
+        "peopleHelp": "The people whose presence it counts.",
+        "show": "What it shows",
+        "showState": "State",
+        "showBattery": "Battery",
+        "name": "Show name",
+        "tap": "When tapped",
+        "tapAction": "Runs its action",
+        "tapDetails": "Opens details",
+        "preview": "Preview",
+        "catalogue": "Quick chip",
+        "catalogueHelp": "A value on top of the page"
+      },
+      "background": {
+        "label": "Background",
+        "none": "None",
+        "mist": "Mist",
+        "dawn": "Dawn",
+        "dusk": "Dusk",
+        "meadow": "Meadow",
+        "slate": "Slate",
+        "sand": "Sand"
+      },
+      "second": {
+        "label": "Second value",
+        "help": "Under the name of a tile of one cell: what another device says, such as the power of a plug.",
+        "clear": "No second value"
       }
     },
     "noAccess": "Your role does not have the dashboards. Ask an administrator.",

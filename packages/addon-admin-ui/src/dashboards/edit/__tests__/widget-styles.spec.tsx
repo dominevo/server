@@ -246,9 +246,9 @@ describe('adding a device', () => {
     expect(onDone).toHaveBeenLastCalledWith({ ...NEW, look: { style: 'simple' } }, { w: 2, h: 1 })
   })
 
-  it('offers a player its cover, after its controls', () => {
+  it('offers a player its cover, and the keys of the remote it has, after its controls', () => {
     const { onDone } = adding({ 1: ok(playerPlaying(1)) })
-    expect(styles()).toEqual(['Simple', 'Control', 'Image'])
+    expect(styles()).toEqual(['Simple', 'Control', 'Remote', 'Image'])
     expect(screen.getByRole('radio', { name: 'Control' })).toBeChecked()
     pick('Image')
     expect(screen.getByRole('dialog').textContent).toContain('The cover of what is playing.')

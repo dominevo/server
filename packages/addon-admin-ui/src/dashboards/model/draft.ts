@@ -3,7 +3,9 @@
  * comes back as an action.
  */
 import type {
+  DashboardBackground,
   DashboardBreakpoint,
+  DashboardChip,
   DashboardContent,
   DashboardPage,
   DashboardSection,
@@ -57,6 +59,11 @@ export interface DropPlace {
 
 /** What a widget has beside its own config. */
 export type WidgetOptions = Pick<DashboardWidget, 'look' | 'tap' | 'visible'>
+
+/** The second value of a tile: what another device says. */
+export interface WidgetSecond {
+  readonly device: number
+}
 
 export type NewPage = Pick<DashboardPage, 'id' | 'title' | 'icon'>
 
@@ -114,6 +121,20 @@ export type DraftEdit =
       readonly becomes?: string
       /** The sizes its style may have, when that is chosen: it is refitted in every stored layout. */
       readonly sizes?: readonly GridSize[]
+      /** The device of its second value; `null` takes it off, absent leaves it. */
+      readonly second?: WidgetSecond | null
+    }
+  /** `null` takes it off. */
+  | {
+      readonly type: 'set-background'
+      readonly pageId: string
+      readonly background: DashboardBackground | null
+    }
+  /** All of them, in the order they are drawn: more than a page holds changes nothing. */
+  | {
+      readonly type: 'set-chips'
+      readonly pageId: string
+      readonly chips: readonly DashboardChip[]
     }
 
 export type DraftAction =

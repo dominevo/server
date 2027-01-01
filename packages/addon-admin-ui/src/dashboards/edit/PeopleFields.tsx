@@ -17,22 +17,28 @@ const MOST = DASHBOARD_BOUNDS.devicesPerWidget
 export interface PeopleFieldProps {
   readonly value: readonly number[]
   readonly onChange: (deviceIds: number[]) => void
+  /** In the place of what a widget says: that none chosen is all of them, also who comes later. */
+  readonly help?: string
+  /** The most of them; a widget holds more than a chip. */
+  readonly most?: number
 }
 
-/** None chosen is all of them, also who comes later. */
-export function PeopleField({ value, onChange }: PeopleFieldProps): ReactNode {
+export function PeopleField({ value, onChange, help, most = MOST }: PeopleFieldProps): ReactNode {
   const { t } = useTranslation()
   // The hub answers with the devices the person may see, and no other.
   const query = useDeviceManagerListAll({ projection: 'slim' })
   const fleet = fleetViewOf(query)
   return (
-    <FormField label={t('dashboards.people.people')} description={t('dashboards.people.allHelp')}>
+    <FormField
+      label={t('dashboards.people.people')}
+      description={help ?? t('dashboards.people.allHelp')}
+    >
       <DeviceScopeList
         devices={(query.data ?? []).filter(saysPresence)}
         listState={fleet.state}
         fleet={fleet}
         value={value}
-        onChange={(ids) => onChange(ids.slice(0, MOST))}
+        onChange={(ids) => onChange(ids.slice(0, most))}
       />
     </FormField>
   )
