@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import enCatalog from '../../i18n/en.json' with { type: 'json' }
+import itCatalog from '../../i18n/it.json' with { type: 'json' }
 import { hydrateSchema, type ConfigUISchemaWithValues } from '@dominevo/types'
 import { mediaLibraryActions } from '../custom-actions.js'
 import {
@@ -6,6 +8,9 @@ import {
   MediaLibrarySettingsSchema,
   presentIntervals,
 } from '../settings.js'
+
+const en: Readonly<Record<string, string>> = enCatalog
+const it_: Readonly<Record<string, string>> = itCatalog
 
 const served = (stored: Record<string, unknown>): ConfigUISchemaWithValues =>
   presentIntervals(hydrateSchema(MEDIA_LIBRARY_CLUSTER_SCHEMA, stored))
@@ -78,5 +83,44 @@ describe('the import of what an arr app follows', () => {
     const { input } = mediaLibraryActions.arrFollowImportRun
     expect(input.parse({ kind: 'series' })).toEqual({ kind: 'series' })
     expect(input.parse({})).toEqual({})
+  })
+})
+
+describe('what the administrator reads', () => {
+  const sectionOf = (id: string): Record<string, unknown> => ({
+    ...MEDIA_LIBRARY_CLUSTER_SCHEMA.sections.find((section) => section.id === id),
+  })
+
+  it('says what an equal, empty or invalid window means', () => {
+    const said = String(sectionOf('analysisWhen')['description'])
+    expect(said).toContain('same start and end means all day')
+    expect(said).toContain('01:00–07:00')
+  })
+
+  it.each([
+    ['seriesConnection', 'Sonarr'],
+    ['seriesFolders', 'Sonarr'],
+    ['seriesImport', 'Sonarr'],
+    ['moviesConnection', 'Radarr'],
+    ['moviesFolders', 'Radarr'],
+    ['moviesImport', 'Radarr'],
+    ['plexFolders', 'Plex'],
+    ['plexImport', 'Plex'],
+  ])('%s names its app in its heading', (id, app) => {
+    expect(sectionOf(id)['title']).toContain(app)
+  })
+
+  it('has every question of a button in both languages', () => {
+    const buttons = MEDIA_LIBRARY_CLUSTER_SCHEMA.sections
+      .flatMap((section) => section.fields)
+      .flatMap((field) => (field.type === 'addon-action-button' ? [field] : []))
+      .filter((field) => field.confirmMessage !== undefined)
+    expect(buttons.length).toBe(4)
+    for (const button of buttons) {
+      const key = button.confirmMessageKey?.replace('media-library:', '') ?? ''
+      expect(en[key]).toBe(button.confirmMessage)
+      expect(it_[key]).toEqual(expect.any(String))
+      expect(it_[key]).not.toBe(en[key])
+    }
   })
 })

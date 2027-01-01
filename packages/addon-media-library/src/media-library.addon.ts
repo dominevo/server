@@ -89,6 +89,11 @@ import { binDisk, relocationDisk } from './files/disk.js'
 import { createMediaFiles } from './files/provider.js'
 import { loadSourceFolderPins, removeFolderPins, writeFolderPins } from './folder-pins.js'
 import { ArrFollowImportController } from './arr-follow-import-controller.js'
+import {
+  startArrFollow,
+  type ArrFollowKind,
+  type ArrFollowStartAnswer,
+} from './arr-follow-start.js'
 import { ArrImportController } from './arr-import-controller.js'
 import { PlexClient } from './plex-client.js'
 import { PlexImportController, type PlexImportDeps } from './plex-import.js'
@@ -134,6 +139,7 @@ import { MEDIA_LIBRARY_EVENTS, ReadyNotifier } from './ready-events.js'
 import {
   MEDIA_LIBRARY_CLUSTER_SCHEMA,
   presentIntervals,
+  storedIntervals,
   MediaLibrarySettingsSchema,
   type MediaLibrarySettings,
   SETTINGS_CAP,
@@ -198,6 +204,16 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
 
   protected readSettings(): Promise<MediaLibrarySettings> {
     return this.clusterSettings(SETTINGS_CAP, MediaLibrarySettingsSchema).get()
+  }
+
+  /** An interval picked from a list arrives as text; it is stored as the number it is. */
+  override async updateScopedSettings(
+    scope: ScopedSettingsScope,
+    cap: string,
+    patch: Record<string, unknown>,
+    nodeId?: string,
+  ): Promise<void> {
+    await super.updateScopedSettings(scope, cap, storedIntervals(patch), nodeId)
   }
 
   /** The form as a list can show it: each interval as the text of its option. */
@@ -592,18 +608,14 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     // Follow what Sonarr and Radarr monitor. It only READS the apps, so the connection (URL and key) is
     // enough: the source switch may be off.
     const arrFollowImports = new ArrFollowImportController(logger, () => Date.now(), audit)
-    const startArrFollow = async (
+    const startArrFollowImport = async (
       mode: 'preview' | 'run',
-      only?: 'series' | 'movie',
-    ): Promise<{
-      started: boolean
-      message: string
-      refused: 'no-arr-connection' | 'already-running' | null
-    }> => {
+      only?: ArrFollowKind,
+    ): Promise<ArrFollowStartAnswer> => {
       const sources = resolveSources(await this.readSettings())
-      const result = arrFollowImports.start(mode, {
-        series: only === 'movie' ? null : (sources.seriesConnection ?? null),
-        movies: only === 'series' ? null : (sources.moviesConnection ?? null),
+      return startArrFollow(arrFollowImports, mode, only, {
+        series: sources.seriesConnection ?? null,
+        movies: sources.moviesConnection ?? null,
         get: httpArrFetch,
         follows,
         folderPins: {
@@ -615,20 +627,6 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         logger,
         now: () => Date.now(),
       })
-      if (result.started)
-        return {
-          started: true,
-          message: `Follow import ${mode === 'run' ? 'run' : 'preview'} started: read the report with arrFollowImportStatus`,
-          refused: null,
-        }
-      return {
-        started: false,
-        refused: result.reason,
-        message:
-          result.reason === 'no-arr-connection'
-            ? 'Set the Sonarr or Radarr URL and API key first: the import reads them'
-            : 'A follow import is already running',
-      }
     }
 
     const arrImports = new ArrImportController(logger, () => Date.now(), audit)
@@ -877,8 +875,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         arrImportPreview: async () => startArr('preview'),
         arrImportRun: async () => startArr('run'),
         arrImportStatus: async () => arrImports.status(),
-        arrFollowImportPreview: async ({ kind }) => startArrFollow('preview', kind),
-        arrFollowImportRun: async ({ kind }) => startArrFollow('run', kind),
+        arrFollowImportPreview: async ({ kind }) => startArrFollowImport('preview', kind),
+        arrFollowImportRun: async ({ kind }) => startArrFollowImport('run', kind),
         arrFollowImportStatus: async () => arrFollowImports.status(),
         ...createPinActions({ db, audit, gate: matchGate, logger }),
       },

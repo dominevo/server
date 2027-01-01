@@ -382,7 +382,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
     },
     {
       id: 'seriesConnection',
-      title: 'Connection',
+      title: 'Sonarr connection',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_seriesConnection.title',
       fields: [
         {
@@ -405,7 +405,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
     },
     {
       id: 'seriesFolders',
-      title: 'Folders',
+      title: 'Sonarr folders',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_seriesFolders.title',
       fields: [
         {
@@ -433,7 +433,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
     },
     {
       id: 'seriesImport',
-      title: 'Import',
+      title: 'Sonarr import',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_seriesImport.title',
       fields: [
         {
@@ -468,6 +468,8 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           variant: 'primary',
           paramsStatic: { kind: 'series' },
           confirmMessage: 'Follow every series Sonarr monitors?',
+          confirmMessageKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_series.__arr-follow-run-series.confirmMessage',
           successMessage: '{message}',
         },
       ],
@@ -491,7 +493,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
     },
     {
       id: 'moviesConnection',
-      title: 'Connection',
+      title: 'Radarr connection',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_moviesConnection.title',
       fields: [
         {
@@ -514,7 +516,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
     },
     {
       id: 'moviesFolders',
-      title: 'Folders',
+      title: 'Radarr folders',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_moviesFolders.title',
       fields: [
         {
@@ -542,7 +544,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
     },
     {
       id: 'moviesImport',
-      title: 'Import',
+      title: 'Radarr import',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_moviesImport.title',
       fields: [
         {
@@ -577,6 +579,8 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           variant: 'primary',
           paramsStatic: { kind: 'movie' },
           confirmMessage: 'Follow every movie Radarr monitors?',
+          confirmMessageKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_movies.__arr-follow-run-movies.confirmMessage',
           successMessage: '{message}',
         },
       ],
@@ -784,7 +788,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
       title: 'When',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_analysisWhen.title',
       description:
-        'New titles are analysed right away, at any hour. The rest waits for these hours of the hub, which may cross midnight. Leave the pause empty for none.',
+        'New titles are analysed right away, at any hour. The rest waits for these hours of the hub, which may cross midnight; the same start and end means all day, and an empty or invalid value uses 01:00–07:00. Leave the pause empty for none.',
       descriptionKey: 'media-library:mediaLibraryAddon.clusterSettings.s_analysisWhen.description',
       fields: [
         {
@@ -987,7 +991,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
     },
     {
       id: 'plexFolders',
-      title: 'Folders',
+      title: 'Plex folders',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plexFolders.title',
       fields: [
         {
@@ -1033,7 +1037,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
     },
     {
       id: 'plexImport',
-      title: 'Import',
+      title: 'Plex import',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plexImport.title',
       description: 'Reads Plex only when you press. Nothing stays linked.',
       descriptionKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plexImport.description',
@@ -1068,6 +1072,8 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           action: 'plexImportRun',
           variant: 'primary',
           confirmMessage: 'Import watch history and ids from Plex now?',
+          confirmMessageKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.confirmMessage',
           successMessage: '{message}',
         },
       ],
@@ -1108,6 +1114,8 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           variant: 'primary',
           confirmMessage:
             'Move watch state and the other per-item state from Sonarr/Radarr items onto the folder items now?',
+          confirmMessageKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.confirmMessage',
           successMessage: '{message}',
         },
       ],
@@ -1117,6 +1125,17 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
 
 /** The settings chosen from a list of intervals: stored as numbers or, once chosen, as the option's text. */
 const INTERVAL_KEYS: ReadonlySet<string> = new Set(['rescanMinutes', 'readyGroupWindowMin'])
+
+/** A write with each interval that arrived as the text of a number turned back into the number. */
+export function storedIntervals(patch: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(patch).map(([key, value]) =>
+      INTERVAL_KEYS.has(key) && typeof value === 'string' && /^\d+$/.test(value)
+        ? [key, Number(value)]
+        : [key, value],
+    ),
+  )
+}
 
 /**
  * The served form with each interval as the text a list can show: the stored number, else the

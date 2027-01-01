@@ -35,8 +35,8 @@ export const ArrFollowReportSchema = z.object({
   startedAt: z.number().int(),
   finishedAt: z.number().int(),
   sources: z.object({
-    series: z.enum(['read', 'not-configured']),
-    movies: z.enum(['read', 'not-configured']),
+    series: z.enum(['read', 'not-configured', 'not-asked']),
+    movies: z.enum(['read', 'not-configured', 'not-asked']),
   }),
   series: KindReportSchema,
   movies: KindReportSchema,
@@ -138,6 +138,8 @@ export interface ArrFollowDeps {
   /** The connections, enabled or not: a read-only import needs the URL and key, not the source switch. */
   readonly series: ArrSourceSettings | null
   readonly movies: ArrSourceSettings | null
+  /** The one app this import was asked for; absent means both. The other is `null` above. */
+  readonly only?: 'series' | 'movie'
   readonly get: ArrFetch
   readonly follows: FollowImportTarget
   readonly logger: IScopedLogger
@@ -219,12 +221,20 @@ export async function runArrFollowImport(
     finishedAt: deps.now(),
     pins,
     sources: {
-      series: deps.series === null ? 'not-configured' : 'read',
-      movies: deps.movies === null ? 'not-configured' : 'read',
+      series: sourceRead(deps.series, deps.only === 'movie'),
+      movies: sourceRead(deps.movies, deps.only === 'series'),
     },
     series,
     movies,
   }
+}
+
+function sourceRead(
+  source: ArrSourceSettings | null,
+  leftOut: boolean,
+): ArrFollowReport['sources']['series'] {
+  if (leftOut) return 'not-asked'
+  return source === null ? 'not-configured' : 'read'
 }
 
 async function importSeries(
