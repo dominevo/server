@@ -109,7 +109,7 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
   }
 
   const runner = createMoveRunner(ctx)
-  ctx.moving = runner.movingItem
+  ctx.moving = runner.moving
   const folders = {
     titleOf: async (caller: CapCaller | undefined, itemId: string) =>
       titleOf(personAdmin(caller).userId, itemId),
@@ -119,7 +119,7 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
 
   const provider: MediaFiles = {
     ...createMoveMethods(ctx, runner, folders),
-    ...createFolderMethods(ctx, { ...folders, busy: () => runner.movingItem() !== null }),
+    ...createFolderMethods(ctx, { ...folders, busy: async () => (await runner.moving()).size > 0 }),
     getTitleFiles: async ({ itemId, caller }) => {
       const title = await titleOf(personAdmin(caller).userId, itemId)
       const follow = await followOf(deps.follows, title)
@@ -353,14 +353,14 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
     provider,
     recover: async () => {
       await ctx.locked(() => recoverBin(ctx))
-      await runner.recover()
+      runner.recover()
     },
     expire: async () => {
       await ctx.locked(async () => {
         await recoverBin(ctx)
         await expireBin(ctx)
       })
-      await runner.recover()
+      runner.recover()
     },
     moved: runner.settled,
   }

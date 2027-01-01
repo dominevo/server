@@ -995,7 +995,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.setSeriesLanguage": "Remember the languages the caller chose inside one series; a field left out is not touched.",
   "mediaLibrary.setWatchlisted": "Put a series or a movie on the caller's watchlist, or take it off. Idempotent: the answer is the state now. An episode is refused (watchlist-kind).",
   "mediaLibrary.startMove": "Move the title's files to that folder, answering at once. A file of another disk is copied and checked first, and no original is removed until every file is. Nothing is ever overwritten.",
-  "mediaLibrary.stopMove": "Stop a move that is still copying: its copies are removed, the originals were not touched.",
+  "mediaLibrary.stopMove": "Stop a move. While copying, its copies are removed and the originals were not touched. In a last step that is not advancing it ends where it is and no file is deleted.",
   "mediaLibrary.subtitleQuota": "The online subtitle allowance left, from the last download answer; unknown fields are null.",
   "mediaLibrary.unfollow": "Stop following a series and drop its catalog. Idempotent: removed is false when it was not followed.",
   "mediaLibrary.unfollowCollection": "Stop following a collection and the movies it had followed; one somebody followed by itself stays. Idempotent: removed is false when it was not followed. To stop one movie of it use unfollow: it is not followed again by the collection.",

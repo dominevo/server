@@ -6966,7 +6966,7 @@ Enum: `"free" \| "playing" \| "converting" \| "incoming"`
 
 ### `MediaFolderRefusalSchema`
 
-Enum: `"unknown-folder" \| "bad-name" \| "outside-library" \| "not-a-folder" \| "unreadable" \| "managed-elsewhere" \| "scanning" \| "playing" \| "converting" \| "incoming" \| "nothing-found" \| "move-running" \| "nothing-to-move" \| "no-space" \| "space-unreadable" \| "files-refused"`
+Enum: `"unknown-folder" \| "bad-name" \| "outside-library" \| "not-a-folder" \| "unreadable" \| "managed-elsewhere" \| "scanning" \| "playing" \| "converting" \| "incoming" \| "nothing-found" \| "move-running" \| "nothing-to-move" \| "no-space" \| "space-unreadable" \| "library-absent" \| "files-refused"`
 
 ### `MediaIntroSkipModeSchema`
 
@@ -7094,7 +7094,7 @@ Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "mi
 
 ### `MediaMoveReasonSchema`
 
-Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "missing" \| "unreadable" \| "not-a-file" \| "outside-library" \| "bin-unusable" \| "target-exists" \| "move-failed" \| "other-disk" \| "last-copy" \| "moving" \| "linked" \| "no-space" \| "space-unreadable" \| "copy-failed" \| "check-failed" \| "write-failed" \| "stopped" \| "interrupted" \| "some-kept"`
+Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "missing" \| "unreadable" \| "not-a-file" \| "outside-library" \| "bin-unusable" \| "target-exists" \| "move-failed" \| "other-disk" \| "last-copy" \| "moving" \| "linked" \| "no-space" \| "space-unreadable" \| "copy-failed" \| "check-failed" \| "write-failed" \| "stopped" \| "interrupted" \| "some-kept" \| "library-absent" \| "original-not-removed" \| "ended"`
 
 ### `MediaMoveStartSchema`
 
@@ -7118,6 +7118,7 @@ Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "mi
 - `waitingForPlayback`: `boolean`
 - `canStop`: `boolean`
 - `reason`: `MediaMoveReasonSchema \| null`
+- `keptFiles`: `({ name: string; reason: MediaMoveReasonSchema })[]`
 
 ### `MediaMoveTargetsSchema`
 
@@ -7408,6 +7409,7 @@ Enum: `"possible" \| "not-needed" \| "unavailable"`
 - `found`: `number`
 - `total`: `number`
 - `missing`: `({ seasonNumber: number \| null; episodeNumber: number \| null; name: string })[]`
+- `historyLost`: `number`
 - `refusal`: `MediaFolderRefusalSchema \| null`
 
 ### `MediaUseFolderSchema`
@@ -7415,6 +7417,7 @@ Enum: `"possible" \| "not-needed" \| "unavailable"`
 - `changed`: `number`
 - `found`: `number`
 - `total`: `number`
+- `historyLost`: `number`
 - `refusal`: `MediaFolderRefusalSchema \| null`
 
 ### `MediaWatchStateSchema`

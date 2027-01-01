@@ -12,6 +12,7 @@ import { walkFolder } from '../folder-walker.js'
 import type { NewItem } from '../new-item.js'
 import type { ItemRow } from '../rows.js'
 import { createLocalReader } from '../sidecars.js'
+import { type Carry, NO_CARRY, planCarry } from './carry.js'
 import type { BinContext } from './context.js'
 import { isManagedElsewhere, originOf } from './identity.js'
 import { stateDeps } from './move.js'
@@ -31,6 +32,8 @@ export interface AdoptPlan {
   readonly missing: readonly Missing[]
   readonly total: number
   readonly refusal: MediaFolderRefusal | null
+  /** What happens to the marks on the entries the folder was catalogued as. */
+  readonly history: Carry
 }
 
 /** The episodes and films the title holds: one per file the catalogue knows. */
@@ -83,9 +86,32 @@ function counterpart(
   return (matching.find(({ path }) => sameName(path)) ?? matching[0])?.path ?? null
 }
 
-export async function planAdopt(ctx: BinContext, title: Title, target: Target): Promise<AdoptPlan> {
+/**
+ * The rows that ask for a file. The folder's files may already be catalogued under the title, as
+ * second copies: of two rows of one episode, or of the film, the later one gives way when it is the
+ * one in the folder, and its marks are carried to the other.
+ */
+function askingRows(title: Title, target: Target): readonly ItemRow[] {
   const rows = filed(title)
-  const empty = { found: [], missing: [], total: rows.length }
+  const inside = (row: ItemRow): boolean => (row.filePath ?? '').startsWith(`${target.path}${sep}`)
+  const twinOf = (row: ItemRow): ItemRow | undefined =>
+    rows.find(
+      (other) =>
+        !inside(other) &&
+        (title.kind === 'series'
+          ? other.episodeNumber !== null && episodeKey(other) === episodeKey(row)
+          : other.id === title.item.id),
+    )
+  return rows.filter((row) => {
+    if (!inside(row) || row.id === title.item.id) return true
+    const twin = twinOf(row)
+    return twin === undefined || (title.kind === 'series' && row.addedAt < twin.addedAt)
+  })
+}
+
+export async function planAdopt(ctx: BinContext, title: Title, target: Target): Promise<AdoptPlan> {
+  const rows = askingRows(title, target)
+  const empty = { found: [], missing: [], total: rows.length, history: NO_CARRY }
   if (isManagedElsewhere(rows)) return { ...empty, refusal: 'managed-elsewhere' }
   if (!target.exists) return { ...empty, refusal: 'not-a-folder' }
   const videos = await videosOf(target)
@@ -109,6 +135,11 @@ export async function planAdopt(ctx: BinContext, title: Title, target: Target): 
   }
   const refusal = ctx.deps.isScanning() ? 'scanning' : busyRefusal(await statesOf(ctx, rows))
   return {
+    history: await planCarry(
+      ctx,
+      title,
+      found.filter(({ row, to }) => row.filePath !== to),
+    ),
     found,
     missing,
     total: rows.length,
@@ -159,8 +190,9 @@ export async function applyAdopt(
       paths,
       files: pictures,
       folders,
-      origins: changed.map(({ row, to }) => originOf(row, title.item, to, row.filePath)),
+      origins: changed.map(({ row, to }) => originOf(row, title.item, to)),
       leaving: false,
+      extra: plan.history.writes,
     },
     ctx.invalid,
   )

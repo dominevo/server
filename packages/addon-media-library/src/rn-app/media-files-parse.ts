@@ -220,5 +220,6 @@ export const parseFileHistory: Read<MediaFileHistory> = list((value) => {
     title: maybe(text)(row.title),
     files: count(row.files),
     bytes: count(row.bytes),
+    kept: count(row.kept),
   }
 })

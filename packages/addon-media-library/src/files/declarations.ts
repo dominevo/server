@@ -59,6 +59,7 @@ export const FILE_DECLARATIONS: readonly DbCollectionDeclaration[] = [
       text('title'),
       int('files', true),
       int('bytes', true),
+      int('kept'),
     ],
     indexes: [{ name: 'idx_media_file_history_at', columns: ['at'] }],
   },
@@ -81,6 +82,8 @@ export const FILE_DECLARATIONS: readonly DbCollectionDeclaration[] = [
       int('bytesTotal', true),
       int('bytesDone', true),
       { name: 'made', type: 'JSON' },
+      int('rootDevice'),
+      { name: 'keptFiles', type: 'JSON' },
     ],
   },
   {

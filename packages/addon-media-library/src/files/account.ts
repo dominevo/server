@@ -14,6 +14,8 @@ export interface Account {
   readonly done: Tally
   /** `null`: the operation threw before it could say. */
   readonly refused: number | null
+  /** Files of a move that stayed, or stayed also; the history says how many. */
+  readonly kept?: number
   readonly meta: Readonly<Record<string, unknown>>
 }
 
@@ -33,8 +35,9 @@ const ACTIONS = {
 export async function account(ctx: BinContext, entry: Account): Promise<void> {
   const { operation, userId, itemId, title, done, refused } = entry
   const { files, bytes } = done
+  const { kept = 0 } = entry
   // First, and it cannot fail: the catalogue must follow the disk.
-  if (operation !== 'restore' && files > 0) ctx.deps.rescan()
+  if (operation !== 'restore' && files + kept > 0) ctx.deps.rescan()
   ctx.deps.logger.info(MESSAGES[operation], {
     tags: { itemId },
     meta: { files, bytes, refused, completed: refused !== null, ...entry.meta },
@@ -46,7 +49,7 @@ export async function account(ctx: BinContext, entry: Account): Promise<void> {
     outcome: refused === null ? 'failed' : files > 0 ? 'ok' : 'skipped',
     detail: { files, bytes, refused: refused ?? 0 },
   })
-  if (files > 0) {
-    await ctx.history.record({ operation, userId, itemId, title, files, bytes })
+  if (files + kept > 0) {
+    await ctx.history.record({ operation, userId, itemId, title, files, bytes, kept })
   }
 }

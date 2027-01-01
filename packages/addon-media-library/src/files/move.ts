@@ -125,10 +125,13 @@ async function planOf(
     return null
   }
   const planned = new Set<string>()
+  const moving = await ctx.moving()
   for (const video of selection.videos) {
     // The path is also checked first, so a link or a file outside the library is named as such.
     const refusal =
-      (ctx.moving() === title.item.id ? 'moving' : await refusalOf(ctx, video)) ??
+      ([title.item.id, ...video.itemIds].some((id) => moving.has(id))
+        ? 'moving'
+        : await refusalOf(ctx, video)) ??
       (video.indexed === null
         ? 'changed'
         : await add(video.path, video.file.name, video.indexed, video, []))

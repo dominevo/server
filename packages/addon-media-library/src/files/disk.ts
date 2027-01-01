@@ -7,6 +7,7 @@
  * could not verify, and the writes of a move to another folder (`relocation`, below): an original
  * whose file is already at its new place, and the copies that operation made itself.
  */
+import type { Dirent } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { constants, createReadStream } from 'node:fs'
 import {
@@ -364,6 +365,8 @@ export interface DiskIo {
   readonly deviceOf: (path: string) => Promise<number>
   /** Free bytes of the disk of an existing path; `null` when it cannot be measured. */
   readonly freeBytes: (path: string) => Promise<number | null>
+  /** The entries of a folder. */
+  readonly list: (folder: string) => Promise<Dirent[]>
 }
 
 const systemIo: DiskIo = {
@@ -374,6 +377,7 @@ const systemIo: DiskIo = {
     await handle.writeFile(chunk)
   },
   deviceOf: async (path) => (await stat(path)).dev,
+  list: (folder) => readdir(folder, { withFileTypes: true }),
   freeBytes: async (path) => {
     try {
       const found = await statfs(path)
@@ -433,6 +437,11 @@ export interface DropInput {
 
 export interface RelocationDisk {
   readonly sameDisk: (from: string, to: string) => Promise<boolean>
+  readonly list: DiskIo['list']
+  /** The disk of an existing folder; `null` when it cannot be told. */
+  readonly deviceOf: (path: string) => Promise<number | null>
+  /** The size of the regular file at `path`; `null` when there is none that can be read. */
+  readonly sizeOf: (path: string) => Promise<number | null>
   /** Free bytes of the disk `path` is, or would be, on. */
   readonly freeBytes: (path: string) => Promise<number | null>
   /** Makes the folder of `path` inside the library folder `root`, and answers whether it is there. */
@@ -650,6 +659,18 @@ export function createRelocationDisk(overrides: Partial<DiskIo> = {}): Relocatio
       } catch {
         return false
       }
+    },
+    list: io.list,
+    deviceOf: async (path) => {
+      try {
+        return await io.deviceOf(path)
+      } catch {
+        return null
+      }
+    },
+    sizeOf: async (path) => {
+      const found = await statOf(path)
+      return found.ok ? found.value.sizeBytes : null
     },
     freeBytes: async (path) => {
       try {

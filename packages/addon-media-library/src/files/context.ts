@@ -32,8 +32,8 @@ export class BinContext {
   readonly records: BinRecords
   readonly history: FileHistory
   private chain: Promise<unknown> = Promise.resolve()
-  /** The title being moved to another folder, whose files nothing else may touch. */
-  moving: () => string | null = () => null
+  /** The items of the titles being moved to another folder, whose files nothing else may touch. */
+  moving: () => Promise<ReadonlySet<string>> = async () => new Set()
 
   constructor(readonly deps: BinDeps) {
     this.records = new BinRecords(deps.db, deps.logger)

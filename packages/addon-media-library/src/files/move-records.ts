@@ -6,7 +6,7 @@ import { MediaMoveReasonSchema } from '@dominevo/types'
 import { z } from 'zod'
 import { type DbData, type LibraryDb, parseRows, queryAll } from '../db.js'
 import { MOVE_FILES, MOVES } from './declarations.js'
-import { OriginRowSchema } from './origins.js'
+import { MOVED_FILES, OriginRowSchema } from './origins.js'
 
 /**
  * `copying`: nothing of the originals was touched, and a stop undoes the copies. `finishing`: the new
@@ -31,6 +31,10 @@ export const MoveRowSchema = z.object({
   bytesDone: z.number().int(),
   /** The folders the move made, removed again when they hold nothing. */
   made: z.array(z.string()).catch([]),
+  /** The disk of the destination's library folder when the move started. */
+  rootDevice: z.number().int().nullable().catch(null),
+  /** Files that did not move, or stayed in both places, with why; bounded. */
+  keptFiles: z.array(z.object({ name: z.string(), reason: MediaMoveReasonSchema })).catch([]),
 })
 export type MoveRow = z.infer<typeof MoveRowSchema>
 
@@ -53,6 +57,35 @@ export const MoveFileRowSchema = z.object({
 })
 export type MoveFileRow = z.infer<typeof MoveFileRowSchema>
 
+/** A move whose files nothing else may touch. */
+export const isOpen = (move: MoveRow): boolean =>
+  move.state === 'copying' || move.state === 'finishing'
+
+/**
+ * The new places of videos a move is still giving their names: while the original is there too, a
+ * scan must not catalogue the second copy. Once the library looks at the new place, the record of
+ * that file leaves out the old one instead.
+ */
+export async function unfinishedCopies(
+  db: LibraryDb,
+  isThere: (path: string) => Promise<boolean>,
+  invalid: (message: string) => void,
+): Promise<ReadonlySet<string>> {
+  const files = parseRows(MoveFileRowSchema, await queryAll(db, MOVE_FILES, 'id'), invalid)
+  const out = new Set<string>()
+  for (const file of files) {
+    if (file.origin === null || file.state === 'done' || file.state === 'kept') continue
+    const [record] = parseRows(
+      OriginRowSchema,
+      await db.query(MOVED_FILES, { where: { path: file.toPath }, limit: 1 }),
+      invalid,
+    )
+    if (record?.replaces.includes(file.fromPath) === true) continue
+    if (await isThere(file.fromPath)) out.add(file.toPath)
+  }
+  return out
+}
+
 export class MoveRecords {
   constructor(
     private readonly db: LibraryDb,
@@ -68,9 +101,15 @@ export class MoveRecords {
     return parseRows(MoveFileRowSchema, rows, this.invalid)
   }
 
-  /** A new move and its files in one transaction; the finished ones before it are forgotten. */
+  /**
+   * A new move and its files in one transaction; the finished ones before it are forgotten, unless
+   * copies of theirs are still to be removed.
+   */
   async open(move: MoveRow, files: readonly MoveFileRow[]): Promise<void> {
-    const old = (await this.moves()).filter((row) => row.state !== 'finishing')
+    const old: MoveRow[] = []
+    for (const row of await this.moves()) {
+      if (!isOpen(row) && (await this.files(row.id)).length === 0) old.push(row)
+    }
     const rows: readonly DbData[] = files
     await this.db.transact([
       ...(old.length === 0
@@ -93,6 +132,14 @@ export class MoveRecords {
 
   async putFile(file: MoveFileRow): Promise<void> {
     await this.db.upsertMany(MOVE_FILES, ['id'], [file])
+  }
+
+  /** The move as it ended and its file records gone, together. */
+  async end(move: MoveRow): Promise<void> {
+    await this.db.transact([
+      { op: 'upsertMany', collection: MOVES, conflict: ['id'], rows: [move] },
+      { op: 'deleteWhere', collection: MOVE_FILES, filter: { where: { moveId: move.id } } },
+    ])
   }
 
   async closeFiles(moveId: string): Promise<void> {

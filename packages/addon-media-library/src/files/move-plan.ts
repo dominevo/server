@@ -1,11 +1,11 @@
 /** What a move of a title to another folder would take, and everything that forbids it. */
-import { lstat, readdir, realpath } from 'node:fs/promises'
+import { lstat, realpath } from 'node:fs/promises'
 import { basename, extname, join, relative, sep } from 'node:path'
 import type { MediaFolderRefusal, MediaMoveFileRefusal } from '@dominevo/types'
 import { VIDEO_EXTENSIONS } from '../folder-walker.js'
 import type { ItemRow } from '../rows.js'
 import type { BinContext } from './context.js'
-import { checkLibraryFile, presenceOf } from './disk.js'
+import { checkLibraryFile, type DiskIo, presenceOf } from './disk.js'
 import { isManagedElsewhere, originOf } from './identity.js'
 import { stateDeps } from './move.js'
 import type { OriginRow } from './origins.js'
@@ -71,21 +71,24 @@ function baseOf(title: Title, path: string, roots: readonly string[]): string {
  * of something else, and then only the files named after the title's videos go with them.
  */
 async function otherFilesOf(
+  list: DiskIo['list'],
   folder: string,
   videos: ReadonlySet<string>,
+  unread: Set<string>,
 ): Promise<readonly string[] | null> {
   const out: string[] = []
   let entries
   try {
-    entries = await readdir(folder, { withFileTypes: true })
+    entries = await list(folder)
   } catch {
-    return null
+    unread.add(folder)
+    return []
   }
   for (const entry of entries) {
     if (entry.name.startsWith('.')) continue
     const path = join(folder, entry.name)
     if (entry.isDirectory()) {
-      const below = await otherFilesOf(path, videos)
+      const below = await otherFilesOf(list, path, videos, unread)
       if (below === null) return null
       out.push(...below)
     } else if (VIDEO_EXTENSIONS.has(extname(entry.name).toLowerCase())) {
@@ -98,17 +101,23 @@ async function otherFilesOf(
 }
 
 /** Names below `folder` that are links to one of the videos: they would lead nowhere after a move. */
-async function linksTo(folder: string, videos: ReadonlySet<string>): Promise<readonly string[]> {
+async function linksTo(
+  list: DiskIo['list'],
+  folder: string,
+  videos: ReadonlySet<string>,
+  unread: Set<string>,
+): Promise<readonly string[]> {
   const out: string[] = []
   let entries
   try {
-    entries = await readdir(folder, { withFileTypes: true })
+    entries = await list(folder)
   } catch {
+    unread.add(folder)
     return out
   }
   for (const entry of entries) {
     const path = join(folder, entry.name)
-    if (entry.isDirectory()) out.push(...(await linksTo(path, videos)))
+    if (entry.isDirectory()) out.push(...(await linksTo(list, path, videos, unread)))
     else if (entry.isSymbolicLink()) {
       try {
         if (videos.has(await realpath(path))) out.push(path)
@@ -161,7 +170,7 @@ async function sourcesOf(
         sources.push({
           path: video.path,
           ...video.indexed,
-          origin: (to) => originOf(row, title.item, to, null),
+          origin: (to) => originOf(row, title.item, to),
         })
       }
     }
@@ -170,13 +179,16 @@ async function sourcesOf(
   const others = new Set(companionsWith(title, videos).map((entry) => entry.path))
   const folders = new Set([...videos].map((path) => titleFolderOf(title.kind, path)))
   const reals = new Set(await Promise.all([...videos].map((path) => realpath(path))))
+  const { list } = ctx.deps.relocation
+  const unread = new Set<string>()
   for (const folder of folders) {
     if (roots.some((root) => root === folder || within(folder, root))) continue
-    for (const link of await linksTo(folder, reals)) {
+    for (const link of await linksTo(list, folder, reals, unread)) {
       refused.push({ name: basename(link), refusal: 'linked' })
     }
-    for (const path of (await otherFilesOf(folder, videos)) ?? []) others.add(path)
+    for (const path of (await otherFilesOf(list, folder, videos, unread)) ?? []) others.add(path)
   }
+  for (const folder of unread) refused.push({ name: basename(folder), refusal: 'unreadable' })
   for (const path of others) {
     try {
       const found = await lstat(path)

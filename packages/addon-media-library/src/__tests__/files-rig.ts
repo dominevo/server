@@ -9,6 +9,7 @@ import { type BinDisk, binDisk, relocationDisk, type RelocationDisk } from '../f
 import { createMediaFiles, type MediaFileService } from '../files/provider.js'
 import { walkFolder } from '../folder-walker.js'
 import { LibraryStore } from '../library-store.js'
+import type { LibraryDb } from '../db.js'
 import type { ItemRow } from '../rows.js'
 import { type AppearedFile, scanLibrary } from '../scanner.js'
 import { MediaLibrarySettingsSchema, resolveSources } from '../settings.js'
@@ -48,7 +49,7 @@ export interface FilesRig {
   readonly follows: { listed: Followed[]; episodes: FollowEpisode[] }
   readonly clock: { offset: number }
   /** A file service over the same disk and store, as a restarted process would build it. */
-  service(disk?: BinDisk, relocation?: RelocationDisk): MediaFileService
+  service(disk?: BinDisk, relocation?: RelocationDisk, db?: LibraryDb): MediaFileService
   /** Scans a move held back. */
   readonly holds: { taken: number; released: number }
   /** What happens while a move waits for a file to be free. */
@@ -129,9 +130,10 @@ export async function filesRig(): Promise<FilesRig> {
   const service = (
     disk: BinDisk = binDisk,
     relocation: RelocationDisk = relocationDisk,
+    db: LibraryDb = real.db,
   ): MediaFileService =>
     createMediaFiles({
-      db: real.db,
+      db,
       logger,
       audit,
       now: () => Date.now() + clock.offset,

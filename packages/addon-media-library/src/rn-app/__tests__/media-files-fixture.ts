@@ -95,5 +95,6 @@ export const HISTORY: MediaFileHistory = [
     title: 'Sample series',
     files: 2,
     bytes: 2_500_000_000,
+    kept: 0,
   },
 ]

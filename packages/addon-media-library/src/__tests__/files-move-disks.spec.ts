@@ -16,7 +16,7 @@ import {
   type FilesRig,
   filesRig,
 } from './files-rig.js'
-import { move, NEW_FOLDER, requestFor, twoDisks } from './files-move-rig.js'
+import { deferred, move, restart, NEW_FOLDER, requestFor, twoDisks } from './files-move-rig.js'
 
 const SHOW_FILES = [EPISODE_1, EPISODE_2, SUBTITLE_1, PICTURE_1, SHOW_POSTER]
 const movedName = (file: string): string => file.replace('Show (2020)', NEW_FOLDER)
@@ -237,7 +237,7 @@ describe('moving a title to another disk', () => {
     const foreign = join(rig.second, NEW_FOLDER, '.other.mv_someone.part')
     writeFileSync(foreign, 'of someone else')
 
-    await service().recover()
+    await restart(service())
 
     expect(everyFile(rig.second)).toEqual(['.other.mv_someone.part'])
     for (const file of SHOW_FILES) expect(rig.has(file)).toBe(true)
@@ -272,7 +272,7 @@ describe('moving a title to another disk', () => {
       await service(disk).provider.startMove(await requestFor(rig))
       await died.promise
 
-      await service().recover()
+      await restart(service())
 
       allMoved()
       await rig.scan()
@@ -280,11 +280,3 @@ describe('moving a title to another disk', () => {
     })
   })
 })
-
-function deferred(): { promise: Promise<void>; resolve: () => void } {
-  let resolve = (): void => {}
-  const promise = new Promise<void>((done) => {
-    resolve = done
-  })
-  return { promise, resolve }
-}

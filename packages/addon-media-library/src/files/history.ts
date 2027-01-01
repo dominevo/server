@@ -19,6 +19,7 @@ const HistoryRowSchema = z.object({
   title: z.string().nullable(),
   files: z.number().int().nonnegative(),
   bytes: z.number().int().nonnegative(),
+  kept: z.number().int().nonnegative().catch(0),
 })
 
 export interface HistoryEvent {
@@ -29,6 +30,7 @@ export interface HistoryEvent {
   readonly title: string | null
   readonly files: number
   readonly bytes: number
+  readonly kept?: number
 }
 
 export class FileHistory {
@@ -39,7 +41,7 @@ export class FileHistory {
   ) {}
 
   async record(event: HistoryEvent): Promise<void> {
-    const row = { id: randomUUID(), at: this.now(), ...event }
+    const row = { id: randomUUID(), at: this.now(), kept: 0, ...event }
     await this.db.upsertMany(FILE_HISTORY, ['id'], [row])
     const old = await this.db.query(FILE_HISTORY, {
       orderBy: { field: 'at', direction: 'desc' },

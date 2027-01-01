@@ -30,25 +30,44 @@ numbers it had, so marks, resume points, lists, follows and the chosen match, al
 stay. A new file at the old path gets another id while the moved one is there. `repoint.ts` changes
 item rows, probe rows, folder pins and these records in one transaction.
 
+A record lists every path its file stands in for, and the scan leaves those out while the file is
+there. No path the library uses is ever in such a list: going back to an earlier folder takes it out
+of every record.
+
 **Use a folder that already has the files** (`adopt.ts`) writes nothing on disk. It matches by season
 and episode (for a film, its file); the files it stands in for are left on disk and out of the scan
-while the new ones are there. Episodes the folder does not have stay where they are.
+while the new ones are there. Episodes the folder does not have stay where they are. Resume points
+and list entries on the entries the folder was catalogued as go to the title's ids, for every person
+(`carry.ts`): the later position wins. Marks with no title to go to are counted as `historyLost`.
 
 **Move** (`move-run.ts`), one at a time:
 
 1. Copy (other disk only): each file to a hidden `.<name>.<operation>.part`, flushed, read back and
    compared by size and digest. Free space is asked before the move and before each file; a disk
-   that does not say is a refusal. A stop, a failure or a crash here removes those partial copies
-   and nothing else; the originals were not touched.
+   that does not say is a refusal. A stop, a failure or a restart here removes those partial copies
+   and nothing else; the originals were not touched. A copy that cannot be removed keeps its record,
+   and a later pass tries again.
 2. Check: every original is still the size and time that were copied, every new name is free.
-3. Last step, with scans held: each file takes its name (a link, which never overwrites), the library
-   looks there, and the original is unlinked once the new file is confirmed. A file that plays waits
-   for its end. A crash here is finished at the next start, never undone. An original that changed at
-   the last moment stays, and its copy is removed.
+3. Last step, with scans held: each file takes its name (a link, which never overwrites); the
+   library looks there only once the new file is seen with the right size; then the original is
+   unlinked. A file that plays waits for its end, and meanwhile a scan does not catalogue its second
+   copy. An original that cannot be removed stays on disk, out of the catalogue, and the file is
+   counted as kept; so is a file that could not be moved, each with its reason.
+
+The last step is never undone. A restart goes on with it in the background. It does not always
+finish: a destination whose disk is not there is waited for, and an administrator can end a step that
+is not advancing (`stopMove`). Ending deletes nothing: what the library already looks at stays there,
+the rest stays where it was, and second copies (partial ones included) are left on disk. A kill
+leaves the move where its record says, which the next pass reads.
+
+**A destination whose disk is not there** (`destination.ts`): a library folder that holds nothing
+while the catalogue has files in it is refused (`library-absent`), and so is a move whose destination
+is no longer on the disk it started on.
 
 Refused, before anything is written: a file that plays, converts or is still arriving; a scan; a name
-taken; a link or a file outside the library; a file reached by two paths; a video the catalogue holds
-that is not on disk; a title whose paths come from another library manager.
+taken; a link or a file outside the library; a file reached by two paths; a folder of the title that
+cannot be read; a video the catalogue holds that is not on disk; a title whose paths come from
+another library manager.
 
 ## Limits
 
@@ -56,3 +75,6 @@ that is not on disk; a title whose paths come from another library manager.
 - A disk without hard links gives the new name by rename, after asking that it is free.
 - A move sends no notification; the history and the operation status are the record.
 - `play during removal` is known from this process: the file plane, conversions and reported progress.
+- A conversion's state is held in memory. After a restart of the addon, a conversion that was
+  running is not known, and does not hold a file back.
+- Partial copies left by an ended last step are not removed by a later pass.

@@ -23,7 +23,7 @@ import {
   type FilesRig,
   filesRig,
 } from './files-rig.js'
-import { move, NEW_FOLDER, requestFor } from './files-move-rig.js'
+import { deferred, move, restart, NEW_FOLDER, requestFor } from './files-move-rig.js'
 
 const SHOW_FILES = [EPISODE_1, EPISODE_2, SUBTITLE_1, PICTURE_1, SHOW_POSTER]
 const movedName = (file: string): string => file.replace('Show (2020)', NEW_FOLDER)
@@ -223,7 +223,7 @@ describe('moving a title to another folder of the same disk', () => {
         .provider.startMove(await requestFor(rig))
       await died.promise
 
-      await rig.service().recover()
+      await restart(rig.service())
 
       allMoved()
       await rig.scan()
@@ -272,10 +272,10 @@ describe('moving a title to another folder of the same disk', () => {
     await died.promise
 
     renameSync(rig.second, `${rig.second}.away`)
-    await rig.service().recover()
+    await restart(rig.service())
     for (const file of SHOW_FILES) expect(rig.has(file)).toBe(true)
     renameSync(`${rig.second}.away`, rig.second)
-    await rig.service().recover()
+    await restart(rig.service())
 
     allMoved()
   })
@@ -301,11 +301,3 @@ describe('moving a title to another folder of the same disk', () => {
     expect(existsSync(at(SUBTITLE_1))).toBe(true)
   })
 })
-
-function deferred(): { promise: Promise<void>; resolve: () => void } {
-  let resolve = (): void => {}
-  const promise = new Promise<void>((done) => {
-    resolve = done
-  })
-  return { promise, resolve }
-}

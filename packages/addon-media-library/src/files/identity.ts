@@ -1,5 +1,4 @@
 /** What an item was found as, kept with a file that is no longer where that says. */
-import { basename } from 'node:path'
 import type { ItemRow } from '../rows.js'
 import type { OriginRow } from './origins.js'
 
@@ -9,12 +8,7 @@ const namedAs = (row: ItemRow): { title: string; year: number | null } => ({
 })
 
 /** The record of the file of `row` once it is at `path`; `series` is the series of an episode. */
-export function originOf(
-  row: ItemRow,
-  series: ItemRow,
-  path: string,
-  replaces: string | null,
-): OriginRow {
+export function originOf(row: ItemRow, series: ItemRow, path: string): OriginRow {
   if (row.kind !== 'episode') {
     return {
       path,
@@ -24,7 +18,7 @@ export function originOf(
       ...namedAs(row),
       season: null,
       episode: null,
-      replaces,
+      replaces: [],
     }
   }
   return {
@@ -35,12 +29,10 @@ export function originOf(
     ...namedAs(series),
     season: row.seasonNumber,
     episode: row.episodeNumber,
-    replaces,
+    replaces: [],
   }
 }
 
 /** A title the manager of another library keeps: it names the paths, so a move here would be undone. */
 export const isManagedElsewhere = (rows: readonly ItemRow[]): boolean =>
   rows.some((row) => row.filePath !== null && row.sourceId !== 'folder')
-
-export const nameOf = (path: string): string => basename(path)

@@ -1895,7 +1895,10 @@ export const mediaLibraryCapability = {
       MediaMoveStatusSchema.nullable(),
       { auth: 'admin', role: 'admin', caller: 'required' },
     ),
-    /** Stop a move that is still copying: its copies are removed, the originals were not touched. */
+    /**
+     * Stop a move. While copying, its copies are removed and the originals were not touched. In a
+     * last step that is not advancing it ends where it is and no file is deleted.
+     */
     stopMove: method(
       z.object({ operationId: z.string().min(1) }),
       z.object({ stopping: z.boolean() }),

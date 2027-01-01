@@ -3,6 +3,7 @@ import type { CapCaller, IMediaLibraryProvider, MediaFolderRefusal } from '@domi
 import { account } from './account.js'
 import { applyAdopt, planAdopt } from './adopt.js'
 import type { BinContext } from './context.js'
+import { isLibraryAbsent } from './destination.js'
 import { Tally } from './tally.js'
 import {
   diskOf,
@@ -25,7 +26,7 @@ export interface FolderProviderDeps {
   /** The library folders a film, or a series, may be kept in. */
   readonly libraryRoots: (kind: Title['kind']) => Promise<readonly string[]>
   /** A move is running: no title changes folder meanwhile. */
-  readonly busy: () => boolean
+  readonly busy: () => Promise<boolean>
 }
 
 /** Where the title's files are, by the catalogue: also the ones that are no longer on disk. */
@@ -39,10 +40,15 @@ export const titleFoldersOf = (title: Title): readonly string[] => [
 
 export function createFolderMethods(ctx: BinContext, deps: FolderProviderDeps): FolderMethods {
   const planned = async (title: Title, folderId: string, folderName: string) => {
-    const resolved = await resolveTarget(await deps.libraryRoots(title.kind), folderId, folderName)
+    const roots = await deps.libraryRoots(title.kind)
+    const library = libraryFoldersOf(roots).find((folder) => folder.id === folderId)
+    if (library !== undefined && (await isLibraryAbsent(ctx, library.path))) {
+      return { target: null, plan: null, refusal: 'library-absent' as const }
+    }
+    const resolved = await resolveTarget(roots, folderId, folderName)
     if (!resolved.ok) return { target: null, plan: null, refusal: resolved.refusal }
     const plan = await planAdopt(ctx, title, resolved.target)
-    const refusal: MediaFolderRefusal | null = deps.busy() ? 'move-running' : plan.refusal
+    const refusal: MediaFolderRefusal | null = (await deps.busy()) ? 'move-running' : plan.refusal
     return { target: resolved.target, plan, refusal }
   }
 
@@ -83,6 +89,7 @@ export function createFolderMethods(ctx: BinContext, deps: FolderProviderDeps): 
         found: plan?.found.length ?? 0,
         total: plan?.total ?? 0,
         missing: [...(plan?.missing ?? [])],
+        historyLost: plan?.history.lost ?? 0,
         refusal,
       }
     },
@@ -95,7 +102,7 @@ export function createFolderMethods(ctx: BinContext, deps: FolderProviderDeps): 
         const found = plan?.found.length ?? 0
         const total = plan?.total ?? 0
         if (target === null || plan === null || refusal !== null) {
-          return { changed: 0, found, total, refusal }
+          return { changed: 0, found, total, historyLost: plan?.history.lost ?? 0, refusal }
         }
         const done = new Tally()
         const result = await applyAdopt(ctx, title, target, plan)
@@ -110,7 +117,8 @@ export function createFolderMethods(ctx: BinContext, deps: FolderProviderDeps): 
           refused: total - found,
           meta: {},
         })
-        return { changed: result.changed, found, total, refusal: null }
+        const historyLost = plan.history.lost
+        return { changed: result.changed, found, total, historyLost, refusal: null }
       }),
   }
 }

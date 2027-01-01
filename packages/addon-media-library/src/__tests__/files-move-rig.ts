@@ -51,3 +51,17 @@ export async function move(
     ? null
     : service.provider.getMoveStatus({ operationId, caller: ADMIN })
 }
+
+/** A restarted process: the interrupted move goes on in the background, and is waited for here. */
+export async function restart(service: MediaFileService): Promise<void> {
+  await service.recover()
+  await service.moved()
+}
+
+export function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve = (): void => {}
+  const promise = new Promise<void>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}

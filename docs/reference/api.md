@@ -4633,7 +4633,7 @@
 | startMove | `mediaLibrary.startMove` | mutation | admin | `MediaTargetSchema` | `MediaMoveStartSchema` |
 | getMoveStatus | `mediaLibrary.getMoveStatus` | query | admin | `{ operationId?: string }` | `MediaMoveStatusSchema \| null` |
 | stopMove | `mediaLibrary.stopMove` | mutation | admin | `{ operationId: string }` | `{ stopping: boolean }` |
-| listFileHistory | `mediaLibrary.listFileHistory` | query | admin | `{ limit?: number; itemId?: string }` | `({ id: string; at: number; userName: string \| null; operation: "bin" \| "restore" \| "empty" \| "expire" \| "move" \| "use-folder"; itemId: string \| null; title: string \| null; files: number; bytes: number })[]` |
+| listFileHistory | `mediaLibrary.listFileHistory` | query | admin | `{ limit?: number; itemId?: string }` | `({ id: string; at: number; userName: string \| null; operation: "bin" \| "restore" \| "empty" \| "expire" \| "move" \| "use-folder"; itemId: string \| null; title: string \| null; files: number; bytes: number; kept: number })[]` |
 | rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
 

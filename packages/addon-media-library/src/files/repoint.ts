@@ -13,7 +13,7 @@ import {
   ITEMS,
   type ItemRow,
 } from '../rows.js'
-import { type OriginRow, originWrites } from './origins.js'
+import { type OriginRow, supersede } from './origins.js'
 
 export interface Repoint {
   /** The title's item rows as they should be followed. */
@@ -28,6 +28,8 @@ export interface Repoint {
   readonly origins: readonly OriginRow[]
   /** The old paths are left behind for good (a move), or stay on disk (another folder is used). */
   readonly leaving: boolean
+  /** Other writes that belong to the same change. */
+  readonly extra?: readonly DbWrite[]
 }
 
 const LOCAL = 'local:'
@@ -128,6 +130,8 @@ export async function repoint(
       rows: followed.map(({ pin, now }) => ({ ...pin, path: now })),
     })
   }
-  writes.push(...originWrites(change.origins, change.leaving ? [...change.paths.keys()] : []))
+  const from = new Map([...change.paths].map(([old, now]) => [now, old] as const))
+  writes.push(...(await supersede(db, change.origins, from, change.leaving, invalid)))
+  writes.push(...(change.extra ?? []))
   if (writes.length > 0) await db.transact(writes)
 }

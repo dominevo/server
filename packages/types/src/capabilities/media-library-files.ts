@@ -174,6 +174,8 @@ export const MediaFileHistorySchema = z
       title: z.string().nullable(),
       files: NonNegativeInt,
       bytes: NonNegativeInt,
+      /** Files of a move that stayed where they were, or also where they were. */
+      kept: NonNegativeInt,
     }),
   )
   .readonly()
@@ -209,6 +211,8 @@ export const MEDIA_FOLDER_REFUSALS = [
   'no-space',
   /** The free space could not be measured: not zero, and not enough. */
   'space-unreadable',
+  /** The library folder is empty although the catalogue has files in it: its disk is not there. */
+  'library-absent',
   /** Some files cannot be moved; each says why. */
   'files-refused',
 ] as const
@@ -261,6 +265,8 @@ export const MediaUseFolderPreviewSchema = z.object({
       }),
     )
     .readonly(),
+  /** Resume points and list entries of the folder's own catalogue entries with no title to go to. */
+  historyLost: NonNegativeInt,
   /** `null`: it can be applied. */
   refusal: MediaFolderRefusalSchema.nullable(),
 })
@@ -271,6 +277,7 @@ export const MediaUseFolderSchema = z.object({
   changed: NonNegativeInt,
   found: NonNegativeInt,
   total: NonNegativeInt,
+  historyLost: NonNegativeInt,
   refusal: MediaFolderRefusalSchema.nullable(),
 })
 export type MediaUseFolder = z.infer<typeof MediaUseFolderSchema>
@@ -318,6 +325,12 @@ export const MEDIA_MOVE_REASONS = [
   'interrupted',
   /** Done, with some files left where they were. */
   'some-kept',
+  /** The destination's disk is not there, or is not the one the move started on. */
+  'library-absent',
+  /** The new file is in use; the original could not be removed and stays, out of the catalogue. */
+  'original-not-removed',
+  /** An administrator ended a last step that was not advancing: nothing was deleted. */
+  'ended',
 ] as const
 export const MediaMoveReasonSchema = z.enum(MEDIA_MOVE_REASONS)
 export type MediaMoveReason = z.infer<typeof MediaMoveReasonSchema>
@@ -340,8 +353,13 @@ export const MediaMoveStatusSchema = z.object({
   secondsLeft: NonNegativeInt.nullable(),
   /** The last step is waiting for a play to end. */
   waitingForPlayback: z.boolean(),
-  /** Only while copying: the last step is finished, not undone. */
+  /**
+   * While copying, which `stopMove` undoes; and during a last step that is not advancing, which
+   * `stopMove` ends where it is, deleting nothing.
+   */
   canStop: z.boolean(),
   reason: MediaMoveReasonSchema.nullable(),
+  /** Files that stayed where they were, or also where they were, with why. The first fifty. */
+  keptFiles: z.array(z.object({ name: z.string(), reason: MediaMoveReasonSchema })).readonly(),
 })
 export type MediaMoveStatus = z.infer<typeof MediaMoveStatusSchema>

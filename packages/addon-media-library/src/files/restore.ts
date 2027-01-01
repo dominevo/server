@@ -21,8 +21,12 @@ export async function restoreEntry(
   const roots = await ctx.roots()
   const results: MediaFileOutcome[] = []
   const back: BinFileRow[] = []
+  const held = await ctx.moving()
+  const moving = [
+    entry.itemId,
+    ...entry.snapshot.items.flatMap((item) => [item.id, item.parentId ?? item.id]),
+  ].some((id) => held.has(id))
   for (const file of files) {
-    const moving = ctx.moving() === entry.itemId
     let refusal: MediaFileOutcome['refusal'] = moving ? 'moving' : 'scanning'
     if (!moving && !ctx.deps.isScanning()) {
       await ctx.records.put({ ...file, state: 'restoring' })
