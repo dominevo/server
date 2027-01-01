@@ -36,13 +36,18 @@ app. Devices are not touched by the item: they follow the `device` and `all-devi
 - The item travels in the grants row, so every reader of a person's access gets it with the items it already reads: a
   session, a token minted by the person, an addon asking whether somebody may still use its app.
 - Methods labelled `baseline`, `device` and `public` are not features and stay as they are: a person with no device
-  item reaches no device, and the baseline is what every signed-in person needs to use the shell at all.
-- An addon bundles the resolver it was built with. One built before this item reads such a person by the old rule
-  until it is deployed again, so the addon whose planes judge the Media right is deployed with the server closure.
-- A writer that rebuilds a person's items must keep the ones it does not edit; the admin role model does.
+  item reaches no device. Baseline methods are outside this item: it neither adds nor removes one.
+- The addon whose planes ask the Media right ships with the server closure.
+- A person who holds the item keeps it through a save: `setUserAccess` refuses an access that leaves it out unless
+  the input carries `limitRemoved`, and the admin role model sends that only when the operator picks Administrator.
+- A stored grants row with an item the reader cannot read gives the person nothing until their access is saved
+  again, and a write that does not replace the access leaves the stored row as it is. The retired `app` item, which
+  only ever granted, is the one kind that is dropped alone.
 
 ## Enforcement
 
 `packages/types/src/auth/__tests__/features.spec.ts` (the resolver), the person matrix in
 `server/backend/src/api/trpc/__tests__/person-grants.spec.ts` (the hub refuses, with the feature named), and
-`packages/addon-admin-ui/src/components/users/__tests__/user-role-model.spec.ts` (a Save keeps the item).
+`packages/addon-admin-ui/src/components/users/__tests__/user-role-model.spec.ts` (a Save keeps the item),
+`packages/system/src/auth/__tests__/user-limit-kept.spec.ts` (a save without the item is refused) and
+`packages/system/src/auth/__tests__/user-stale-grants.spec.ts` (an unreadable item).
