@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1947 shared schemas.**
+**1948 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7106,6 +7106,7 @@ Enum: `"chosen" \| "folder" \| "library-manager" \| "sidecar" \| "title" \| "non
 - `introSkip?`: `MediaIntroSkipModeSchema`
 - `audioLanguage?`: `string`
 - `subtitleLanguage?`: `string`
+- `subtitleLook?`: `MediaSubtitleLookSchema`
 
 ### `MediaPlaybackPrefsSchema`
 
@@ -7115,6 +7116,7 @@ Enum: `"chosen" \| "folder" \| "library-manager" \| "sidecar" \| "title" \| "non
 - `introSkip`: `MediaIntroSkipModeSchema \| null`
 - `audioLanguage`: `string \| null`
 - `subtitleLanguage`: `string \| null`
+- `subtitleLook`: `MediaSubtitleLookSchema \| null`
 
 ### `MediaPlayerAcceptedFormatsSchema`
 
@@ -7272,6 +7274,15 @@ Enum: `"possible" \| "not-needed" \| "unavailable"`
 - `state`: `"running" \| "sleeping" \| "ended"`
 - `endReason`: `"closed" \| "replaced" \| "lease-expired" \| "title-hidden" \| "file-changed" \| "disk-full" \| "format-changed" \| "converter-failed" \| "detection-busy" \| "max-age" \| "shutdown" \| null`
 - `waitingFor`: `"converter-busy" \| "detection-busy" \| null`
+
+### `MediaSubtitleLookSchema`
+
+- `preset`: `"classic" \| "box" \| "yellow" \| "contrast" \| "soft"`
+- `size`: `number`
+- `colour`: `"white" \| "yellow" \| "cyan" \| "green" \| "grey"`
+- `height`: `number`
+- `outline`: `"none" \| "soft" \| "normal" \| "strong"`
+- `background`: `number`
 
 ### `MediaTitleCountsSchema`
 
