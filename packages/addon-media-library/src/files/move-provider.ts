@@ -15,7 +15,6 @@ export type MoveMethods = Pick<
 export interface MoveProviderDeps {
   readonly titleOf: (caller: CapCaller | undefined, itemId: string) => Promise<Title>
   readonly admin: (caller: CapCaller | undefined) => CapCaller
-  readonly libraryRoots: (kind: Title['kind']) => Promise<readonly string[]>
 }
 
 export function createMoveMethods(
@@ -24,12 +23,12 @@ export function createMoveMethods(
   deps: MoveProviderDeps,
 ): MoveMethods {
   const planned = async (title: Title, folderId: string, folderName: string) => {
-    const roots = await deps.libraryRoots(title.kind)
-    const library = libraryFoldersOf(roots).find((folder) => folder.id === folderId)
+    const targets = await ctx.targets()
+    const library = libraryFoldersOf(targets.roots).find((folder) => folder.id === folderId)
     if (library !== undefined && (await isLibraryAbsent(ctx, library.path))) {
       return { target: null, plan: null, refusal: 'library-absent' as const, emptyLibrary: false }
     }
-    const resolved = await resolveTarget(roots, folderId, folderName)
+    const resolved = await resolveTarget(targets, folderId, folderName)
     if (!resolved.ok) {
       return { target: null, plan: null, refusal: resolved.refusal, emptyLibrary: false }
     }

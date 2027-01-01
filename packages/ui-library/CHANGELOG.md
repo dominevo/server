@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Author keys of native apps: an administrator can list, accept and forget them
+- Typed hooks for moving a film or a series to another folder
 
 ## [0.1.151] - 2027-01-01
 

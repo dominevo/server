@@ -16,6 +16,7 @@ import { type Carry, NO_CARRY, planCarry } from './carry.js'
 import type { BinContext } from './context.js'
 import { isManagedElsewhere, originOf } from './identity.js'
 import { stateDeps } from './move.js'
+import type { FileVersion } from './origins.js'
 import { repoint } from './repoint.js'
 import { type Target, titleFolderOf } from './targets.js'
 import { companionsIn } from './companions.js'
@@ -25,6 +26,11 @@ export interface Missing {
   readonly seasonNumber: number | null
   readonly episodeNumber: number | null
   readonly name: string
+}
+
+export interface Adopted {
+  readonly changed: number
+  readonly bytes: number
 }
 
 export interface AdoptPlan {
@@ -162,7 +168,7 @@ export async function applyAdopt(
   title: Title,
   target: Target,
   plan: AdoptPlan,
-): Promise<{ readonly changed: number; readonly bytes: number }> {
+): Promise<Adopted> {
   const changed = plan.found.filter(({ row, to }) => row.filePath !== to)
   if (changed.length === 0) return { changed: 0, bytes: 0 }
   const paths = new Map(changed.map(({ row, to }) => [row.filePath ?? '', to]))
@@ -183,6 +189,12 @@ export async function applyAdopt(
   }
   let bytes = 0
   for (const { to } of changed) bytes += (await lstat(to)).size
+  // The old files as they are now: one the probe never read is left out all the same.
+  const versions = new Map<string, FileVersion>()
+  for (const from of paths.keys()) {
+    const found = await ctx.deps.relocation.versionOf(from)
+    if (found !== null) versions.set(from, found)
+  }
   await repoint(
     ctx.deps.db,
     {
@@ -192,6 +204,7 @@ export async function applyAdopt(
       folders,
       origins: changed.map(({ row, to }) => originOf(row, title.item, to)),
       leaving: false,
+      versions,
       extra: plan.history.writes,
     },
     ctx.invalid,

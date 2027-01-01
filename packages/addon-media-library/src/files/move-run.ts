@@ -21,7 +21,7 @@ import type { FileVersion } from './origins.js'
 import { repoint } from './repoint.js'
 import { forgetReplaced, hideCopy } from './replaced.js'
 import { Tally } from './tally.js'
-import { type Target, titleFolderOf } from './targets.js'
+import { isTargetPlace, type Target, titleFolderOf } from './targets.js'
 import { stateOf, type Title } from './title.js'
 
 /** How long before a file that is playing is asked about again. */
@@ -78,6 +78,17 @@ async function foldersToMake(paths: readonly string[], root: string): Promise<Re
   return out
 }
 
+/** The title as the catalogue holds it now. */
+interface TitleRows {
+  readonly item: ItemRow
+  readonly rows: readonly ItemRow[]
+}
+
+/** The hold on scans of a last step, given up while a file plays. */
+interface ScanHold {
+  release: () => void
+}
+
 /** What became of one file in the last step; `pending` is tried again later. */
 type Finished = 'moved' | 'kept' | 'pending' | 'stopped'
 
@@ -88,7 +99,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
   let work: Promise<void> = Promise.resolve()
   let claimed = false
 
-  const itemRows = async (move: MoveRow): Promise<{ item: ItemRow; rows: ItemRow[] } | null> => {
+  const itemRows = async (move: MoveRow): Promise<TitleRows | null> => {
     const [item] = parseRows(
       ItemRowSchema,
       await deps.db.query(ITEMS, { where: { id: move.itemId }, limit: 1 }),
@@ -179,6 +190,11 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
       if (free < file.sizeBytes + FREE_MARGIN_BYTES) return 'no-space'
       run.step = 'copy'
       run.currentFile = file.name
+      // Right before a file is opened for writing: another disk under the folder gets nothing.
+      const { rootDevice } = run.move
+      if (rootDevice !== null && (await deps.relocation.deviceOf(file.root)) !== rootDevice) {
+        return 'library-absent'
+      }
       await records.putFile({ ...file, state: 'copying' })
       const copied = await deps.relocation.copy({
         from: file.fromPath,
@@ -211,7 +227,9 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     files: readonly MoveFileRow[],
     roots: readonly string[],
   ): Promise<MediaMoveReason | null> => {
+    const targets = await ctx.targets()
     for (const file of files) {
+      if (!isTargetPlace(targets, file.root, file.toPath)) return 'outside-library'
       if (file.partPath !== null && (await destination(move, file.root, true)) === 'absent') {
         return 'library-absent'
       }
@@ -232,7 +250,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
   const waitUntilFree = async (
     run: Running,
     ids: readonly string[],
-    hold: { release: () => void },
+    hold: ScanHold,
   ): Promise<boolean> => {
     let state = await stateOf(stateDeps(ctx), ids, 0)
     if (state === 'free') return !run.stop
@@ -328,7 +346,6 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     file: MoveFileRow,
     roots: readonly string[],
     wait: (ids: readonly string[]) => Promise<boolean>,
-    reread: boolean,
   ): Promise<Finished> => {
     const move = run.move
     const drop = { original: file.fromPath, placed: file.toPath, roots, expected: file }
@@ -353,6 +370,15 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
       await records.putFile({ ...file, state: 'placed' })
     }
     if (file.origin !== null && !(await wait([file.origin.itemId]))) return 'stopped'
+    // Asked after the wait, which may have been long: the disk can have changed under it.
+    const disk = await destination(move, file.root, file.partPath !== null)
+    if (disk === 'absent') return 'pending'
+    // A disk that answers with another number: the copy is read again before the original goes.
+    const same =
+      disk !== 'renumbered' ||
+      file.partPath === null ||
+      (await presenceOf(file.fromPath)) !== 'yes' ||
+      (await deps.relocation.sameContent(file.toPath, file.fromPath))
     const original = await presenceOf(file.fromPath)
     // The library looks at the new file only once it is seen to be there, whole.
     if ((await deps.relocation.sizeOf(file.toPath)) !== file.sizeBytes) {
@@ -372,12 +398,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
         }
         return keep(run, file, changed)
       }
-      // A disk that answers with another number: the copy is read again before the original goes.
-      if (
-        reread &&
-        file.partPath !== null &&
-        !(await deps.relocation.sameContent(file.toPath, file.fromPath))
-      ) {
+      if (!same) {
         if (await looksAt(move, file.toPath)) await lookBack(move, file)
         else await hide(file, true)
         return keep(run, file, 'check-failed')
@@ -431,6 +452,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     if (file.state !== 'placing' && file.state !== 'placed') return false
     if (file.origin !== null && !(await looksAt(move, file.toPath))) return false
     const seen =
+      isTargetPlace(await ctx.targets(), file.root, file.toPath) &&
       (await destination(move, file.root, file.partPath !== null)) !== 'absent' &&
       (await deps.relocation.sizeOf(file.toPath)) === file.sizeBytes
     if (seen || !(await deps.relocation.unchanged(file.fromPath, roots, file)).ok) return false
@@ -482,7 +504,11 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
       for (const file of await records.files(run.move.id)) {
         if (run.stop) break
         if (file.state === 'done' || file.state === 'kept') continue
-        // A library folder that is not there, or no longer configured, is waited for.
+        // A library folder that is not there, or no longer one a title may go to, is waited for.
+        if (!isTargetPlace(await ctx.targets(), file.root, file.toPath)) {
+          waitingFor = 'outside-library'
+          continue
+        }
         const disk = roots.includes(file.root)
           ? await destination(run.move, file.root, file.partPath !== null)
           : 'absent'
@@ -492,13 +518,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
         }
         run.step = 'remove'
         run.currentFile = file.name
-        const result = await finishOne(
-          run,
-          file,
-          roots,
-          (ids) => waitUntilFree(run, ids, hold),
-          disk === 'renumbered',
-        )
+        const result = await finishOne(run, file, roots, (ids) => waitUntilFree(run, ids, hold))
         if (result === 'stopped') break
         if (result === 'pending') waitingFor = 'check-failed'
       }
@@ -746,14 +766,18 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
       }
       if (claimed) return false
       claimed = true
-      const move = (await records.moves()).find((row) => row.id === moveId)
-      if (move?.state !== 'finishing') {
-        claimed = false
-        return false
+      // Once launched, the run gives the claim back; until then this call does, whatever it meets.
+      let launched = false
+      try {
+        const move = (await records.moves()).find((row) => row.id === moveId)
+        if (move?.state !== 'finishing') return false
+        launch(() => guarded({ ...runOf(move, 'remove'), stop: true }, finish))
+        launched = true
+        await work
+        return true
+      } finally {
+        if (!launched) claimed = false
       }
-      launch(() => guarded({ ...runOf(move, 'remove'), stop: true }, finish))
-      await work
-      return true
     },
 
     recover: () => {

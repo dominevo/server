@@ -29,7 +29,7 @@ export interface Repoint {
   readonly origins: readonly OriginRow[]
   /** The old paths are left behind for good (a move), or stay on disk (another folder is used). */
   readonly leaving: boolean
-  /** The files at the old paths, where the caller knows them better than the probe rows. */
+  /** The files at the old paths as the caller sees them: they go before the probe rows. */
   readonly versions?: ReadonlyMap<string, FileVersion>
   /** Other writes that belong to the same change. */
   readonly extra?: readonly DbWrite[]

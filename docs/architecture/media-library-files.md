@@ -24,6 +24,12 @@ agreement. An entry is deleted for good only by emptying or when its days are ov
 
 ## Another folder
 
+**Where a title may go** is one answer (`targetRootsOf` in `targets.ts`): a media folder the scan
+walks (`folderRoots`), outside every video folder, and a folder of it that is in no video folder and
+holds none. An external library manager's path is a target only when it is also a media folder. The
+list, both previews, start, use and the last step all ask it; a last step whose destination stopped
+being one waits (`outside-library`).
+
 A file found in a folder takes its item id from its path. A file that is no longer there keeps a
 record (`origins.ts`, table `media-library:moved-files`): the scan gives it the id, the name and the
 numbers it had, so marks, resume points, lists, follows and the chosen match, all keyed on the id,
@@ -46,12 +52,14 @@ to go to are counted as `historyLost`.
 
 1. Copy (other disk only): each file to a hidden `.<name>.<operation>.part`, flushed, read back and
    compared by size and digest. Free space is asked before the move and before each file; a disk
-   that does not say is a refusal. A stop, a failure or a restart here removes those partial copies
+   that does not say is a refusal. A destination that answers with another device number gets no
+   further file. A stop, a failure or a restart here removes those partial copies
    and nothing else; the originals were not touched.
 2. Check: every original is still the size and time that were copied, every new name is free.
 3. Last step, with scans held: each file takes its name (a link, which never overwrites); the
    library looks there only once the new file is seen with the right size; then the original is
-   unlinked. A file that plays waits for its end, and meanwhile a scan does not catalogue its second
+   unlinked. The disk and the original are read again after any wait and any re-reading of a copy.
+   A file that plays waits for its end, and meanwhile a scan does not catalogue its second
    copy. An original that cannot be removed stays on disk, out of the catalogue, and the file is
    counted as kept; so is a file that could not be moved, each with its reason. While the library looks
 at a new place that cannot be read, the step waits.

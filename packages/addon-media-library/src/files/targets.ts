@@ -6,6 +6,7 @@ import { lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import type { MediaFolderRefusal } from '@dominevo/types'
 import { hashKey } from '../naming.js'
+import type { ResolvedSources } from '../settings.js'
 import { seriesDirOf } from '../sidecars.js'
 import { presenceOf } from './disk.js'
 
@@ -24,6 +25,38 @@ export const normalRoots = (roots: readonly string[]): readonly string[] => [
 
 export const libraryFoldersOf = (roots: readonly string[]): readonly LibraryFolder[] =>
   normalRoots(roots).map((path) => ({ id: `lf_${hashKey(path)}`, path }))
+
+export type TargetSources = Pick<ResolvedSources, 'folderRoots' | 'videoRoots'>
+
+/** Where a title may be moved or pointed. */
+export interface TargetRoots {
+  readonly roots: readonly string[]
+  /** The video folders: what lies in one is never part of a film or a series. */
+  readonly videos: readonly string[]
+}
+
+const holds = (folder: string, path: string): boolean =>
+  path === folder || path.startsWith(`${folder}${sep}`)
+
+const inVideos = (targets: TargetRoots, path: string): boolean =>
+  targets.videos.some((video) => holds(video, path))
+
+/**
+ * The one answer to which folders a title may go to: the media folders the scan walks, outside every
+ * video folder. A folder the scan does not walk would lose its titles at the next scan.
+ */
+export function targetRootsOf(sources: TargetSources): TargetRoots {
+  const videos = normalRoots(sources.videoRoots ?? [])
+  const targets: TargetRoots = { roots: [], videos }
+  return {
+    videos,
+    roots: normalRoots(sources.folderRoots).filter((root) => !inVideos(targets, root)),
+  }
+}
+
+/** Whether a file at `path`, in the library folder `root`, is one the scan reads for a title. */
+export const isTargetPlace = (targets: TargetRoots, root: string, path: string): boolean =>
+  targets.roots.includes(root) && !inVideos(targets, path)
 
 /** One segment, visible, and nothing a disk or a person would read as a path. */
 export function isFolderName(name: string): boolean {
@@ -52,14 +85,15 @@ const no = (refusal: MediaFolderRefusal): Resolved => ({ ok: false, refusal })
 
 /** The folder `name` of the library folder `folderId`: a real folder below it, or not there yet. */
 export async function resolveTarget(
-  roots: readonly string[],
+  targets: TargetRoots,
   folderId: string,
   name: string,
 ): Promise<Resolved> {
-  const folder = libraryFoldersOf(roots).find((candidate) => candidate.id === folderId)
+  const folder = libraryFoldersOf(targets.roots).find((candidate) => candidate.id === folderId)
   if (folder === undefined) return no('unknown-folder')
   if (!isFolderName(name)) return no('bad-name')
   const path = join(folder.path, name)
+  if (!isTargetFolder(targets, path)) return no('outside-library')
   try {
     const real = await realpath(folder.path)
     let found
@@ -78,6 +112,10 @@ export async function resolveTarget(
     return no('unreadable')
   }
 }
+
+/** A folder of a title is not in a video folder, and holds none. */
+export const isTargetFolder = (targets: TargetRoots, path: string): boolean =>
+  !inVideos(targets, path) && !targets.videos.some((video) => holds(path, video))
 
 /** The folders a library folder holds now, by name; links and hidden folders are not offered. */
 export async function foldersIn(root: string): Promise<readonly string[]> {

@@ -731,7 +731,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       item: (userId, itemId) => store.itemRow(userId, itemId),
       follows,
       users: async () => ctx.api.userManagement.listUsers.query(),
-      libraryRoots: (kind) => (kind === 'series' ? seriesRoots() : movieRoots()),
+      sources: async () => resolveSources(await this.readSettings()),
     })
     // Before the first scan and before any request: a stop may have interrupted a move.
     await files.recover().catch((error: unknown) => {

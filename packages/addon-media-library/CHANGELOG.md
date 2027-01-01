@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Subtitles look the same on iPhone, Android and web: five ready looks (size, colour, height, outline, background), on a new Subtitle look page and in the player's subtitle sheet, saved per person on the hub. The old Small / Medium / Large size is replaced.
 - An administrator can point a film or a series to another folder that already has its files; watched marks, lists and the chosen match stay.
 - An administrator can move a film or a series to another library folder, also on another disk: originals are removed only after every file is copied and checked.
+- An administrator can point a film or a series at another folder that already has its files, or move it to another folder, keeping marks, watch lists and match; originals are removed only after every copy is confirmed
 
 ## [0.1.71] - 2027-01-01
 

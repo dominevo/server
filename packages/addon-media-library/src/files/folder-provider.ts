@@ -1,4 +1,5 @@
 /** The methods that give a title another folder; the same administrators as the bin. */
+import { join } from 'node:path'
 import type { CapCaller, IMediaLibraryProvider, MediaFolderRefusal } from '@dominevo/types'
 import { account } from './account.js'
 import { applyAdopt, planAdopt } from './adopt.js'
@@ -8,6 +9,7 @@ import { Tally } from './tally.js'
 import {
   diskOf,
   foldersIn,
+  isTargetFolder,
   libraryFoldersOf,
   resolveTarget,
   suggestedName,
@@ -23,8 +25,6 @@ export type FolderMethods = Pick<
 export interface FolderProviderDeps {
   readonly titleOf: (caller: CapCaller | undefined, itemId: string) => Promise<Title>
   readonly admin: (caller: CapCaller | undefined) => CapCaller
-  /** The library folders a film, or a series, may be kept in. */
-  readonly libraryRoots: (kind: Title['kind']) => Promise<readonly string[]>
   /** A move is running: no title changes folder meanwhile. */
   readonly busy: () => Promise<boolean>
 }
@@ -40,12 +40,12 @@ export const titleFoldersOf = (title: Title): readonly string[] => [
 
 export function createFolderMethods(ctx: BinContext, deps: FolderProviderDeps): FolderMethods {
   const planned = async (title: Title, folderId: string, folderName: string) => {
-    const roots = await deps.libraryRoots(title.kind)
-    const library = libraryFoldersOf(roots).find((folder) => folder.id === folderId)
+    const targets = await ctx.targets()
+    const library = libraryFoldersOf(targets.roots).find((folder) => folder.id === folderId)
     if (library !== undefined && (await isLibraryAbsent(ctx, library.path))) {
       return { target: null, plan: null, refusal: 'library-absent' as const }
     }
-    const resolved = await resolveTarget(roots, folderId, folderName)
+    const resolved = await resolveTarget(targets, folderId, folderName)
     if (!resolved.ok) return { target: null, plan: null, refusal: resolved.refusal }
     const plan = await planAdopt(ctx, title, resolved.target)
     const refusal: MediaFolderRefusal | null = (await deps.busy()) ? 'move-running' : plan.refusal
@@ -56,7 +56,8 @@ export function createFolderMethods(ctx: BinContext, deps: FolderProviderDeps): 
     listMoveTargets: async ({ itemId, caller }) => {
       const title = await deps.titleOf(caller, itemId)
       const from = titleFoldersOf(title)
-      const roots = await deps.libraryRoots(title.kind)
+      const targets = await ctx.targets()
+      const { roots } = targets
       const disks = new Set(await Promise.all(from.map(diskOf)))
       const folders = await Promise.all(
         libraryFoldersOf(roots).map(async (folder) => {
@@ -67,7 +68,9 @@ export function createFolderMethods(ctx: BinContext, deps: FolderProviderDeps): 
             freeBytes: await freeBytesOf(folder.path),
             sameDisk: disk !== null && disks.size === 1 && disks.has(disk),
             current: from.some((path) => path.startsWith(`${folder.path}/`)),
-            existing: [...(await foldersIn(folder.path))],
+            existing: (await foldersIn(folder.path)).filter((name) =>
+              isTargetFolder(targets, join(folder.path, name)),
+            ),
           }
         }),
       )
@@ -75,7 +78,13 @@ export function createFolderMethods(ctx: BinContext, deps: FolderProviderDeps): 
         itemId,
         kind: title.kind,
         from: [...from],
-        suggestedName: suggestedName(from, roots, title.item.title, title.item.year),
+        // A file loose in any library folder, a target or not, is named after the title.
+        suggestedName: suggestedName(
+          from,
+          [...roots, ...(await ctx.roots())],
+          title.item.title,
+          title.item.year,
+        ),
         folders,
       }
     },

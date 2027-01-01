@@ -47,7 +47,14 @@ export interface FilesRig {
   readonly activity: FileActivity
   readonly unfollowed: string[]
   readonly rescans: { count: number }
-  readonly settings: { keepDays: number | Error; scanning: boolean; roots: string[] | null }
+  /** `roots`: the folder roots; `managerPath`: where an external library manager is mounted. */
+  readonly settings: {
+    keepDays: number | Error
+    scanning: boolean
+    roots: string[] | null
+    videoRoots: string[]
+    managerPath: string | null
+  }
   readonly follows: { listed: Followed[]; episodes: FollowEpisode[] }
   readonly clock: { offset: number }
   /** A file service over the same disk and store, as a restarted process would build it. */
@@ -95,7 +102,20 @@ export async function filesRig(): Promise<FilesRig> {
   const activity = new FileActivity(() => Date.now())
   const unfollowed: string[] = []
   const rescans = { count: 0 }
-  const settings: FilesRig['settings'] = { keepDays: 30, scanning: false, roots: null }
+  const settings: FilesRig['settings'] = {
+    keepDays: 30,
+    scanning: false,
+    roots: null,
+    videoRoots: [],
+    managerPath: null,
+  }
+  const folderRoots = (): string[] => settings.roots ?? [root]
+  /** Where a catalogued file may live, as the addon answers it. */
+  const allRoots = async (): Promise<readonly string[]> => [
+    ...folderRoots(),
+    ...settings.videoRoots,
+    ...(settings.managerPath === null ? [] : [settings.managerPath]),
+  ]
   const follows: FilesRig['follows'] = { listed: [], episodes: [] }
   const clock = { offset: 0 }
   const holds = { taken: 0, released: 0 }
@@ -128,7 +148,11 @@ export async function filesRig(): Promise<FilesRig> {
   })
   const sources = () =>
     resolveSources(
-      MediaLibrarySettingsSchema.parse({ folderRoots: (settings.roots ?? [root]).join('\n') }),
+      MediaLibrarySettingsSchema.parse({
+        folderRoots: folderRoots().join('\n'),
+        videoRoots: settings.videoRoots.join('\n'),
+        seriesPathTo: settings.managerPath ?? '',
+      }),
     )
 
   const scan = async (): Promise<readonly AppearedFile[]> => {
@@ -148,7 +172,8 @@ export async function filesRig(): Promise<FilesRig> {
       logger,
       audit,
       now: () => Date.now() + clock.offset,
-      roots: async () => settings.roots ?? [root],
+      roots: allRoots,
+      sources: async () => sources(),
       keepDays: async () => {
         if (settings.keepDays instanceof Error) throw settings.keepDays
         return settings.keepDays
@@ -183,7 +208,6 @@ export async function filesRig(): Promise<FilesRig> {
         },
       },
       users: async () => [{ id: 'admin', username: 'ada' }],
-      libraryRoots: async () => settings.roots ?? [root],
     })
 
   const item: FilesRig['item'] = async (kind, episode) => {
