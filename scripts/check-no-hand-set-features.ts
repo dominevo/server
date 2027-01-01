@@ -47,6 +47,7 @@ const SKIPPED: readonly string[] = [
   'packages/addon-export-hap/src/reconcile/accessory-shape.ts', // normalises a shape key's inputs; copies the device's features, sets none
   'packages/ui-library/src/composites/device-card/connected/fan-model.ts', // a destructured prop default in a card model
   // `features` here are COMPOSITION features (customize catalog entries), not DeviceFeature.
+  'packages/system/src/builtins/core-blocks/helper-reading-upgrade.ts',
   'packages/system/src/builtins/core-blocks/composition-api.ts',
   'packages/system/src/builtins/core-blocks/core-blocks.addon.ts',
   'packages/system/src/builtins/core-blocks/link-contributions.ts',
