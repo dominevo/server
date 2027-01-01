@@ -2022,7 +2022,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "userManagement.renameUser": "Change an account's username. Sessions, tokens and links are keyed by the user id and keep working; the name is unique (same exact-match rule as sign-in).",
   "userManagement.resetPassword": "Set a new password for a user.",
   "userManagement.revokeOauthSession": "Revoke one OAuth session so its tokens stop working.",
-  "userManagement.setUserAccess": "Replace what a person may do: admin, or a list of grant items (a device, an app, \"all devices\"). An admin keeps no grants; a person with an empty list reaches nothing but the baseline.",
+  "userManagement.setUserAccess": "Replace what a person may do: admin, or a list of grant items (a device, an app, \"all devices\"). An admin keeps no grants; a person with an empty list reaches nothing but the baseline. A person who holds only-granted-features keeps it: an access without the item is refused unless limitRemoved says the limit is taken away on purpose.",
   "userManagement.setUserDisabled": "Disable or re-enable a user. Disabling ends every session of the user and the verifier refuses the user from the next request. Refused for yourself and for the last break-glass admin.",
   "userManagement.setUserProfile": "Set the display-only email and name of a user (null clears one).",
   "userManagement.transferBreakGlass": "Move the break-glass role to another administrator: the target must be enabled, an admin and hold a password. It ends with exactly ONE holder; the previous holder can then be demoted, disabled or deleted under the usual last-admin rules. Any enabled administrator with a password may call it, re-authenticated with their OWN current password (never logged).",

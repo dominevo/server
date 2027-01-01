@@ -8,7 +8,13 @@ import type {
   UserRecord,
   UserScope,
 } from '@dominevo/types'
-import { GrantItemSchema, UserRecordSchema, UsernameSchema } from '@dominevo/types'
+import {
+  accessOfUser,
+  GrantItemSchema,
+  grantsOnlyGrantedFeatures,
+  UserRecordSchema,
+  UsernameSchema,
+} from '@dominevo/types'
 import { requireAccountFailureGuard } from './account-failure-guard.js'
 import type { AuthManager } from './auth-manager.js'
 import { parseRecord } from './parse-record.js'
@@ -33,6 +39,27 @@ interface CreateUserInput {
 }
 
 type UpdatableUserFields = Partial<Pick<UserRecord, 'isAdmin' | 'scopes'>>
+
+/** How an update may change a person's access. */
+export interface UpdateUserOptions {
+  /** The caller chose to remove the "only what is granted by name" limit of this person. */
+  readonly limitRemoved?: boolean
+}
+
+interface PersistOptions {
+  /** The write carries a new access for the person, so the stored grants row is replaced. */
+  readonly replacesScopes?: boolean
+}
+
+/**
+ * Does a stored scope list carry the "only what is granted by name" limit? Read
+ * from the row itself, whatever the admin flag says: an administrator ignores
+ * the row, and it takes effect again the moment the flag is cleared.
+ */
+function holdsOnlyGrantedLimit(scopes: readonly UserScope[]): boolean {
+  const access = accessOfUser({ isAdmin: false, scopes })
+  return access.kind === 'grants' && grantsOnlyGrantedFeatures(access.items)
+}
 
 const USERS_COLLECTION = 'users'
 
@@ -80,33 +107,77 @@ export interface UserRecordsDeps {
 /** The one log method the manager needs. */
 export type UserManagerLog = Pick<IScopedLogger, 'warn' | 'info'>
 
+/** The item kind the first access model stored (planning#921). It only ever granted, so dropping it cannot widen a person. */
+const RETIRED_GRANT_KIND = 'app'
+
+function isRetiredGrantItem(item: unknown): boolean {
+  return (
+    item !== null && typeof item === 'object' && 'kind' in item && item.kind === RETIRED_GRANT_KIND
+  )
+}
+
+/** The items of a stored grants row, or `null` when the scope is not one. */
+function storedGrantItems(scope: unknown): readonly unknown[] | null {
+  if (scope === null || typeof scope !== 'object') return null
+  if (!('type' in scope) || scope.type !== 'grants' || !('items' in scope)) return null
+  const items: unknown = scope.items
+  return Array.isArray(items) ? items : null
+}
+
+function isUnknownGrantItem(item: unknown): boolean {
+  return !isRetiredGrantItem(item) && !GrantItemSchema.safeParse(item).success
+}
+
+/** Does a stored scope list hold a grant item this reader cannot read? */
+function holdsUnknownGrantItem(scopes: unknown): boolean {
+  if (!Array.isArray(scopes)) return false
+  const list: readonly unknown[] = scopes
+  return list.some((scope) => storedGrantItems(scope)?.some(isUnknownGrantItem) === true)
+}
+
 /**
- * A stored grants row may still hold an item kind the model retired (the
- * per-addon `app` item, planning#921). Only those items are dropped (fail
- * closed: they grant nothing); every valid item, the device grants included,
- * is kept so a re-save of the user cannot wipe them. What was dropped is
- * logged with the user id, so an operator sees which one to re-grant.
+ * A stored grants row is read item by item, and an item this reader cannot
+ * read never widens the person:
+ *
+ *  - the retired per-addon `app` item only ever granted, so it alone is
+ *    dropped and every valid item (the device grants included) is kept;
+ *  - any other unreadable item may be a LIMIT written by a newer server, so
+ *    the whole row reads as empty: the person holds nothing until an
+ *    administrator saves their access again. The stored row is left as it is
+ *    (see `persist`).
+ *
+ * Both are logged with the user id.
  */
 function failClosedStaleGrants(data: Record<string, unknown>, log: UserManagerLog | null): unknown {
   const scopes: unknown = data['scopes']
   if (!Array.isArray(scopes)) return data
   const dropped: string[] = []
-  const next = scopes.map((scope: unknown) => {
-    if (scope === null || typeof scope !== 'object') return scope
-    if (!('type' in scope) || scope.type !== 'grants' || !('items' in scope)) return scope
-    if (!Array.isArray(scope.items)) return scope
-    const kept: unknown[] = []
-    const items: unknown[] = scope.items
-    for (const item of items) {
-      if (GrantItemSchema.safeParse(item).success) kept.push(item)
-      else dropped.push(JSON.stringify(item))
+  const unknown: string[] = []
+  const list: readonly unknown[] = scopes
+  const next = list.map((scope: unknown) => {
+    const items = storedGrantItems(scope)
+    if (items === null || scope === null || typeof scope !== 'object') return scope
+    const unreadable = items.filter(isUnknownGrantItem)
+    if (unreadable.length > 0) {
+      unknown.push(...unreadable.map((item) => JSON.stringify(item)))
+      return { ...scope, items: [] }
     }
-    return kept.length === scope.items.length ? scope : { ...scope, items: kept }
+    const kept = items.filter((item) => !isRetiredGrantItem(item))
+    if (kept.length === items.length) return scope
+    dropped.push(...items.filter(isRetiredGrantItem).map((item) => JSON.stringify(item)))
+    return { ...scope, items: kept }
   })
-  if (dropped.length === 0) return data
-  log?.warn(
-    `user ${String(data['id'])} holds retired grant items, dropped until re-granted: ${dropped.join(', ')}`,
-  )
+  if (dropped.length === 0 && unknown.length === 0) return data
+  if (unknown.length > 0) {
+    log?.warn(
+      `user ${String(data['id'])} holds grant items this server cannot read, so the person holds nothing until their access is saved again: ${unknown.join(', ')}`,
+    )
+  }
+  if (dropped.length > 0) {
+    log?.warn(
+      `user ${String(data['id'])} holds retired grant items, dropped until re-granted: ${dropped.join(', ')}`,
+    )
+  }
   return { ...data, scopes: next }
 }
 
@@ -286,9 +357,25 @@ export class UserManager {
     })
   }
 
-  async update(id: string, data: UpdatableUserFields): Promise<void> {
+  async update(
+    id: string,
+    data: UpdatableUserFields,
+    options: UpdateUserOptions = {},
+  ): Promise<void> {
     const existing = await this.requireUser(id)
     const next: UserRecord = { ...existing, ...data, updatedAt: Date.now() }
+    if (
+      data.scopes !== undefined &&
+      options.limitRemoved !== true &&
+      holdsOnlyGrantedLimit(existing.scopes) &&
+      !holdsOnlyGrantedLimit(data.scopes)
+    ) {
+      throw userError(
+        'system.user-limit-would-be-removed',
+        { username: existing.username },
+        `"${existing.username}" is limited to the apps and functions granted by name. This save would remove that limit: remove it on purpose, or keep it in what is saved`,
+      )
+    }
     if (data.isAdmin === true && next.passwordHash === null) {
       throw userError(
         'system.user-passwordless-admin',
@@ -306,7 +393,7 @@ export class UserManager {
         `User "${existing.username}" holds the break-glass role and must stay an administrator`,
       )
     }
-    await this.persist(next)
+    await this.persist(next, { replacesScopes: data.scopes !== undefined })
   }
 
   /**
@@ -499,20 +586,43 @@ export class UserManager {
     return oldest.id
   }
 
-  private async persist(next: UserRecord): Promise<void> {
+  private async persist(next: UserRecord, options: PersistOptions = {}): Promise<void> {
+    await this.write(next, options)
+    bumpUserDirectoryEpoch()
+  }
+
+  /**
+   * Writes a user. A write that does not replace the person's access keeps the
+   * stored grants row as it is when that row holds an item this reader cannot
+   * read: the record in hand was read with that row empty, and writing it back
+   * would erase what another server version stored.
+   */
+  private async write(next: UserRecord, options: PersistOptions): Promise<void> {
     const kind = this.usersKind
     if (kind !== null) {
       const parsed = localAuthRecordKinds.users.schema.safeParse(userToBody(next))
       if (!parsed.success) throw new Error(parsed.error.message)
-      await kind.put({ id: next.id, data: parsed.data })
-    } else {
-      await this.store.update.mutate({
-        collection: USERS_COLLECTION,
+      const stored = options.replacesScopes === true ? null : await kind.get(next.id)
+      const keep = stored !== null && holdsUnknownGrantItem(stored.data.scopes)
+      await kind.put({
         id: next.id,
-        data: { ...next },
+        data: keep ? { ...parsed.data, scopes: stored.data.scopes } : parsed.data,
       })
+      return
     }
-    bumpUserDirectoryEpoch()
+    const stored =
+      options.replacesScopes === true
+        ? []
+        : await this.store.query.query({
+            collection: USERS_COLLECTION,
+            filter: { where: { id: next.id } },
+          })
+    const storedScopes: unknown = stored[0]?.data['scopes']
+    await this.store.update.mutate({
+      collection: USERS_COLLECTION,
+      id: next.id,
+      data: holdsUnknownGrantItem(storedScopes) ? { ...next, scopes: storedScopes } : { ...next },
+    })
   }
 
   /** Sets the profile language, or clears it (`null` = not chosen). */
@@ -526,18 +636,7 @@ export class UserManager {
       ...(language !== null ? { language } : {}),
       updatedAt: Date.now(),
     }
-    const kind = this.usersKind
-    if (kind !== null) {
-      const parsed = localAuthRecordKinds.users.schema.safeParse(userToBody(next))
-      if (!parsed.success) throw new Error(parsed.error.message)
-      await kind.put({ id, data: parsed.data })
-      return
-    }
-    await this.store.update.mutate({
-      collection: USERS_COLLECTION,
-      id,
-      data: { ...next },
-    })
+    await this.write(next, {})
   }
 
   async delete(id: string): Promise<void> {

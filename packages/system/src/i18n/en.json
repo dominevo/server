@@ -543,6 +543,7 @@
   "system.user-no-password": "User \"{username}\" has no password: sign in through the identity provider",
   "system.user-disabled": "User \"{username}\" is disabled",
   "system.user-disable-self": "You cannot disable your own account",
+  "system.user-limit-would-be-removed": "\"{username}\" is limited to the apps and functions granted by name. This save would remove that limit: remove it on purpose, or keep it in what is saved",
   "system.user-break-glass-not-admin": "User \"{username}\" holds the break-glass role and must stay an administrator",
   "system.user-last-break-glass": "Cannot {action} \"{username}\": it is the last break-glass administrator",
   "system.user-break-glass-target-ineligible": "\"{username}\" must be an enabled administrator with a password to hold the break-glass role",

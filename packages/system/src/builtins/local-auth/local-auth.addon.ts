@@ -520,10 +520,14 @@ export class LocalAuthAddon extends BaseAddon {
         // everywhere); a person stores exactly one grants row (D1130).
         const scopes = [...scopesOfAccess(input.access)]
         assertPersonScopes(scopes)
-        await this.userManager.update(input.userId, {
-          isAdmin: input.access.kind === 'admin',
-          scopes,
-        })
+        // A person limited to what is granted by name keeps that limit unless
+        // the caller says it is removed: `update` refuses a save that merely
+        // leaves the item out.
+        await this.userManager.update(
+          input.userId,
+          { isAdmin: input.access.kind === 'admin', scopes },
+          { limitRemoved: input.limitRemoved === true },
+        )
         return { success: true as const }
       },
       validateCredentials: async (input) => {

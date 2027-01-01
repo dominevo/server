@@ -237,10 +237,16 @@ export const userManagementCapability = {
     /**
      * Replace what a person may do: `admin`, or a list of grant items (a
      * device, an app, "all devices"). An admin keeps no grants; a person with an
-     * empty list reaches nothing but the baseline.
+     * empty list reaches nothing but the baseline. A person who holds
+     * `only-granted-features` keeps it: an access without the item is refused
+     * unless `limitRemoved` says the limit is taken away on purpose.
      */
     setUserAccess: method(
-      z.object({ userId: z.string(), access: UserAccessSchema }),
+      z.object({
+        userId: z.string(),
+        access: UserAccessSchema,
+        limitRemoved: z.literal(true).optional(),
+      }),
       z.object({ success: z.literal(true) }),
       { kind: 'mutation', auth: 'admin', access: 'create' },
     ),
