@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Live protocol: a connection a page makes for sound alone has places of its own and never takes the place of one with pictures; its sound takes no second place of a camera and is not counted as a second viewer; live picture streams say where sound is placed on them
+- An administrator can list the live-protocol connections of a hub (what runs, codec and size, lateness, standstills, why each ended) and run a bounded test of one camera that takes no viewer's place, never talks and never wakes a sleeping camera.
+
 ## [0.1.57] - 2027-01-01
 
 ### Changed
@@ -16,8 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A live view starts only with the peer its description names.
 - Talking through a camera over WebRTC is heard also when the app is the one that proposes the connection
 - Live view on a line that loses packets: a repeated packet is no longer taken for a longer path, so less waits ahead of the sound and the pictures (sound lateness at 5 % loss down by about a third)
-- Live protocol: a connection a page makes for sound alone has places of its own and never takes the place of one with pictures; its sound takes no second place of a camera and is not counted as a second viewer; live picture streams say where sound is placed on them
-- An administrator can list the live-protocol connections of a hub (what runs, codec and size, lateness, standstills, why each ended) and run a bounded test of one camera that takes no viewer's place, never talks and never wakes a sleeping camera.
 
 ## [0.1.56] - 2027-01-01
 

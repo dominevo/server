@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New support MCP tools: live_protocol_check, live_protocol_sessions and live_protocol_test (administrators, with confirmation).
+
 ## [0.1.133] - 2027-01-01
 
 ### Changed
 
 - The API catalogue lists the methods that give a film or a series another folder
-- New support MCP tools: live_protocol_check, live_protocol_sessions and live_protocol_test (administrators, with confirmation).
 
 ## [0.1.132] - 2027-01-01
 
