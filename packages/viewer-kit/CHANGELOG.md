@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Apps can show rows a person puts in order (ReorderList) and pick single settings fields to draw (host API 38).
+
 ## [0.1.25] - 2026-12-30
 
 ### Changed
