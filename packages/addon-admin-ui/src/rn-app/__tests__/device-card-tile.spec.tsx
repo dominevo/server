@@ -43,6 +43,17 @@ describe('the device card widget', () => {
     expect(screen.queryByText('Opens on the web page')).toBeNull()
   })
 
+  it('is what a tile in the Complete style draws, whichever widget it is', async () => {
+    host.answers.set('deviceTiles.getDetail', detailed(lampDetail(1)))
+    answers(() => ok())
+    const styled = { ...widget(ID, 'device-tile', [1], {}), look: { style: 'full' } }
+    servePage([lampDetail(1).tile], [styled], { w: 4, h: 4 })
+    open()
+
+    await said('Energy today')
+    await said('Brightness')
+  })
+
   it('sends the main command from its button and opens the sheet from a row', async () => {
     show()
     await said('Energy today')

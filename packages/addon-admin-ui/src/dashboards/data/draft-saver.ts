@@ -13,7 +13,7 @@ import type {
   DashboardConflict,
   DashboardRefused,
   DashboardSaved,
-  DashboardsPort,
+  DashboardSavePort,
   DashboardUpdateAnswer,
 } from './port'
 
@@ -36,7 +36,7 @@ export type SaveDraftOutcome = DashboardSaved | DashboardConflict | DashboardRef
 export type EditorKey = symbol
 
 export interface DraftSaverOptions {
-  readonly port: DashboardsPort
+  readonly port: DashboardSavePort
   readonly callerId: string
   /** The hub said what it holds now; runs before the save answers. */
   readonly onCurrent: (dashboard: Dashboard) => Promise<void>

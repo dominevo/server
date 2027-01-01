@@ -1,8 +1,8 @@
-/** The rounded box of every tile, as tall as its size says. */
-import type { ReactElement, ReactNode } from 'react'
+/** The rounded box of every tile, as tall as its size says, or as the cell it is in where that is higher. */
+import { type ReactElement, type ReactNode, useContext } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import type { GridSize } from '../../dashboards/model/layout'
-import { tileHeight } from './grid'
+import { CellRowsContext, tileHeight } from './grid'
 import { useTileLook, type WarnLook } from './look'
 
 interface TileBoxProps {
@@ -16,11 +16,12 @@ interface TileBoxProps {
 export function TileBox({ size, wash, testID, children }: TileBoxProps): ReactElement {
   const { tileColor, tileRadius } = useTileLook()
   const { fontScale } = useWindowDimensions()
+  const rows = Math.max(size.h, useContext(CellRowsContext) ?? 0)
   return (
     <View
       testID={testID}
       style={{
-        height: tileHeight(size, fontScale),
+        height: tileHeight({ w: size.w, h: rows }, fontScale),
         borderRadius: tileRadius,
         backgroundColor: tileColor,
         overflow: 'hidden',

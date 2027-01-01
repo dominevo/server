@@ -207,6 +207,19 @@ describe('a page of a dashboard on the phone', () => {
     expect(host.calls.slice(before)).toEqual([])
   })
 
+  it('fills a cell two rows high with the box of a tile that draws one row', async () => {
+    servePage([plug(1, 'Iron')], undefined, { w: 2, h: 2 })
+    open()
+
+    const heights: unknown[] = []
+    for (let box = (await found('Iron')).parentElement; box; box = box.parentElement) {
+      const said: unknown = JSON.parse(box.getAttribute('data-box') ?? '{}').height
+      if (typeof said === 'number') heights.push(said)
+    }
+    // Two rows and the gap between them: the box of the tile is as high as its cell, not one row.
+    expect(heights[0]).toBe(2 * 82 + 10)
+  })
+
   it('says a page without widgets is empty', async () => {
     servePage([])
     open()

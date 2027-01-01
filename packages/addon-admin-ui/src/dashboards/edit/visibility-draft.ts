@@ -7,7 +7,7 @@ import {
   type DashboardWidgetVisibility,
   widgetConditionProblem,
 } from '@dominevo/types/client'
-import { isEmptyCondition } from '../../pages/build/automation/ConditionEditor'
+import { isEmptyCondition } from '../../pages/build/automation/condition-empty'
 
 export const SCREENS: readonly DashboardBreakpoint[] = DashboardBreakpointSchema.options
 

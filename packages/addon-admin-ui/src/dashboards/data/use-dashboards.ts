@@ -20,6 +20,7 @@ import type {
   DashboardDuplicate,
   DashboardDuplicateAnswer,
   DashboardReadAnswer,
+  DashboardSavePort,
   DashboardSummary,
   DashboardsPort,
 } from './port'
@@ -197,7 +198,11 @@ const useSaving = (callerId: string): boolean =>
 
 /** Each component that calls this is one editor. */
 export function useSaveDraft(callerId: string): SaveDraft {
-  const port = useDashboardsPort()
+  return useSaveDraftOver(callerId, useDashboardsPort())
+}
+
+/** {@link useSaveDraft} over a port that is handed in: an app that only saves has no whole port. */
+export function useSaveDraftOver(callerId: string, port: DashboardSavePort): SaveDraft {
   const queries = useQueryClient()
   const [editor] = useState<EditorKey>(() => Symbol('editor'))
   const { mutateAsync } = useMutation({

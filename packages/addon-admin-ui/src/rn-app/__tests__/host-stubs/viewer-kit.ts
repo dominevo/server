@@ -26,6 +26,35 @@ export interface SentCommand {
 export const commandError = (failure: 'not-sent' | 'refused' | 'unknown', code?: string): Error =>
   Object.assign(new Error(failure), { failure, ...(code !== undefined && { code }) })
 
+interface GridOffset {
+  readonly dx: number
+  readonly dy: number
+}
+interface GridBox {
+  readonly left: number
+  readonly top: number
+  readonly width: number
+  readonly height: number
+}
+interface GridItem extends GridBox {
+  readonly id: string
+  readonly label: string
+  readonly resizable?: boolean
+}
+/** The props of the host's `KitEditGrid`, as the app hands them. */
+export interface EditGridStubProps {
+  readonly height: number
+  readonly items: readonly GridItem[]
+  readonly selectedId: string | null
+  readonly onSelect: (id: string) => void
+  readonly onHover?: (id: string, kind: 'move' | 'resize', offset: GridOffset | null) => void
+  readonly onDrop: (id: string, offset: GridOffset) => void
+  readonly onResize: (id: string, offset: GridOffset) => void
+  readonly onStep: (id: string, step: GridOffset & { readonly kind: 'move' | 'resize' }) => void
+  readonly ghost?: GridBox | null
+  readonly renderItem: (id: string) => ReactNode
+  readonly testID?: string
+}
 interface FakeHost {
   person: string
   status: 'connected' | 'connecting' | 'offline'
@@ -64,6 +93,15 @@ interface FakeHost {
   /** What a camera's picture says of itself. */
   pictureState: 'still' | 'live'
   notices: string[]
+  /** The questions the app asked the person, by title, and what the person answers. */
+  confirms: string[]
+  confirmAnswer: boolean
+  /** What answers the shell's Back while the app is mounted; `null` and the shell leaves the app. */
+  back: (() => boolean) | null
+  /** What the grid of tiles was last drawn with: a spec lets a tile go through it. */
+  grid: EditGridStubProps | null
+  /** Whether the person administers the hub. */
+  admin: boolean
 }
 
 const fresh = (): FakeHost => ({
@@ -90,6 +128,11 @@ const fresh = (): FakeHost => ({
   openAnswer: 'opened',
   pictureState: 'still',
   notices: [],
+  confirms: [],
+  confirmAnswer: true,
+  back: null,
+  grid: null,
+  admin: false,
 })
 
 export let host: FakeHost = fresh()
@@ -218,6 +261,8 @@ export const logger = {
   error: () => {},
 }
 
+export const useKitBottomInset = (): number => 0
+
 export const KitScreenScroll = ({ children }: { children?: ReactNode }): ReactElement =>
   createElement('div', { 'data-testid': 'scroll' }, children)
 
@@ -311,11 +356,14 @@ export function KitCameraPicture(props: {
 export function SheetModal({
   visible,
   dialogLabel,
+  testID,
   onClose,
   children,
 }: {
   visible: boolean
   dialogLabel?: string
+  /** The host puts it on the card. */
+  testID?: string
   /** The back gesture of the phone, and the backdrop. */
   onClose?: () => void
   children?: ReactNode
@@ -323,7 +371,7 @@ export function SheetModal({
   return visible
     ? createElement(
         'div',
-        { role: 'dialog', 'aria-label': dialogLabel },
+        { role: 'dialog', 'aria-label': dialogLabel, 'data-testid': testID },
         createElement('span', { 'data-testid': 'modal-back', onClick: onClose }),
         children,
       )
@@ -399,3 +447,164 @@ export const useNotice =
   () =>
   ({ title }: { title: string }): void =>
     void host.notices.push(title)
+
+export function useHostBack(handler: () => boolean): void {
+  useEffect(() => {
+    host.back = handler
+    return () => void (host.back = null)
+  })
+}
+
+export const useConfirm =
+  () =>
+  async ({ title }: { title: string }): Promise<boolean> => {
+    host.confirms.push(title)
+    return host.confirmAnswer
+  }
+
+export function SheetIconButton(props: {
+  icon: string
+  label: string
+  onPress: () => void
+  testID?: string
+}): ReactElement {
+  return createElement('button', {
+    'aria-label': props.label,
+    'data-testid': props.testID,
+    'data-icon': props.icon,
+    onClick: props.onPress,
+  })
+}
+
+export function SelectionBar(props: {
+  actions: readonly { id: string; label: string; onPress: () => void }[]
+  visible?: boolean
+  children: ReactNode
+}): ReactElement {
+  const bar =
+    props.visible === false
+      ? null
+      : createElement(
+          'div',
+          { 'data-testid': 'selection-bar' },
+          ...props.actions.map(({ id, label, onPress }) =>
+            createElement('button', { key: id, onClick: onPress }, label),
+          ),
+        )
+  return createElement('div', null, props.children, bar)
+}
+
+/**
+ * The host's grid, without its gestures: a press on a tile chooses it. Unlike the host it lets a press
+ * through to what the tile draws, so a spec proves the app itself sends nothing from there. A spec
+ * lets a tile go through `host.grid`.
+ */
+export function KitEditGrid(props: EditGridStubProps): ReactElement {
+  host.grid = props
+  const id = props.testID ?? 'grid'
+  return createElement(
+    'div',
+    { 'data-testid': id },
+    ...props.items.map((item) =>
+      createElement(
+        'div',
+        {
+          key: item.id,
+          'data-testid': `${id}-${item.id}`,
+          'aria-label': item.label,
+          'aria-selected': item.id === props.selectedId,
+          'data-resizable': item.resizable !== false,
+          // As the host's tile, it takes the press alone: what is under the grid hears nothing of it.
+          onClick: (event: { stopPropagation: () => void }) => {
+            event.stopPropagation()
+            props.onSelect(item.id)
+          },
+        },
+        props.renderItem(item.id),
+      ),
+    ),
+    props.ghost ? createElement('div', { 'data-testid': `${id}-ghost` }) : null,
+  )
+}
+
+export const useKitIsAdmin = (): boolean => host.admin
+
+export function FilterChips(props: {
+  options: readonly { id: string; label: string }[]
+  selected: readonly string[]
+  onChange: (selected: readonly string[]) => void
+  mode?: 'single' | 'multi'
+}): ReactElement {
+  const toggled = (id: string): readonly string[] =>
+    props.mode === 'single'
+      ? [id]
+      : props.selected.includes(id)
+        ? props.selected.filter((one) => one !== id)
+        : [...props.selected, id]
+  return createElement(
+    'div',
+    null,
+    ...props.options.map((one) =>
+      createElement(
+        'button',
+        {
+          key: one.id,
+          'aria-pressed': props.selected.includes(one.id),
+          onClick: () => props.onChange(toggled(one.id)),
+        },
+        one.label,
+      ),
+    ),
+  )
+}
+
+export function TextField(props: {
+  value: string
+  onChangeText: (next: string) => void
+  label: string
+  maxLength?: number
+  disabled?: boolean
+}): ReactElement {
+  return createElement('input', {
+    'aria-label': props.label,
+    value: props.value,
+    maxLength: props.maxLength,
+    disabled: props.disabled === true,
+    onChange: (event: { target: { value: string } }) => props.onChangeText(event.target.value),
+  })
+}
+
+export function ToggleRow(props: {
+  label: string
+  description?: string
+  value: boolean
+  onValueChange: (value: boolean) => void
+  disabled?: boolean
+}): ReactElement {
+  return createElement(
+    'label',
+    null,
+    createElement('input', {
+      type: 'checkbox',
+      role: 'switch',
+      'aria-label': props.label,
+      checked: props.value,
+      disabled: props.disabled === true,
+      onChange: () => props.onValueChange(!props.value),
+    }),
+    props.description,
+  )
+}
+
+export function SearchField(props: {
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+}): ReactElement {
+  return createElement('input', {
+    type: 'search',
+    'aria-label': props.placeholder,
+    value: props.value,
+    onChange: (event: { target: { value: string } }) => props.onChange(event.target.value),
+  })
+}

@@ -25,6 +25,7 @@ declare module 'react-native' {
     readonly paddingBottom?: number
     readonly paddingLeft?: number
     readonly paddingRight?: number
+    readonly margin?: number
     readonly marginTop?: number
     readonly marginHorizontal?: number
     readonly marginBottom?: number
@@ -47,9 +48,15 @@ declare module 'react-native' {
     readonly borderTopRightRadius?: number
     readonly borderBottomWidth?: number
     readonly borderWidth?: number
+    readonly borderStyle?: 'solid' | 'dashed'
     readonly borderColor?: string
     readonly pointerEvents?: 'none' | 'auto' | 'box-none' | 'box-only'
     readonly aspectRatio?: number
+    readonly transform?: readonly (
+      | { readonly translateX: number }
+      | { readonly translateY: number }
+      | { readonly scale: number }
+    )[]
   }
   export interface TextStyle extends ViewStyle {
     readonly color?: string
@@ -64,11 +71,19 @@ declare module 'react-native' {
     readonly testID?: string
     readonly children?: ReactNode
     readonly accessible?: boolean
-    readonly accessibilityRole?: 'tab' | 'button' | 'header' | 'text' | 'image' | 'adjustable'
+    readonly accessibilityRole?:
+      | 'tab'
+      | 'button'
+      | 'checkbox'
+      | 'header'
+      | 'text'
+      | 'image'
+      | 'adjustable'
     readonly accessibilityLiveRegion?: 'polite'
     readonly accessibilityLabel?: string
     readonly accessibilityState?: {
       readonly selected?: boolean
+      readonly checked?: boolean
       readonly disabled?: boolean
       readonly expanded?: boolean
     }

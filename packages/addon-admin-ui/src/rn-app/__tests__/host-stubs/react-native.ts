@@ -57,6 +57,7 @@ const element =
         'data-actions': JSON.stringify(Reflect.get(props, 'accessibilityActions')),
         'aria-label': props.accessibilityLabel,
         'aria-selected': props.accessibilityState?.selected,
+        'aria-checked': Reflect.get(Object(props.accessibilityState), 'checked'),
         'aria-disabled': props.accessibilityState?.disabled,
         'aria-expanded': Reflect.get(Object(props.accessibilityState), 'expanded'),
         disabled: props.disabled,

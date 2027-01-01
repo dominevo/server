@@ -163,6 +163,9 @@ export type DashboardPeopleAnswer =
   | { readonly status: 'ok'; readonly people: readonly DashboardPerson[] }
   | DashboardNotFound
 
+/** What a save needs of the port: an app that only saves gives this much. */
+export type DashboardSavePort = Pick<DashboardsPort, 'update'>
+
 export interface DashboardsPort {
   readonly list: () => Promise<readonly DashboardSummary[]>
   readonly get: (id: string) => Promise<DashboardReadAnswer>

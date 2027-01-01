@@ -4,15 +4,13 @@
  * limit, a template's `condition` input. It owns no switch and no save: the
  * caller decides what "no condition" means.
  */
-import {
-  type AutomationRecipe,
-  type AutomationWhen,
-  isLeaf,
-  validateWhenTree,
-} from '@dominevo/types'
+import { type AutomationRecipe, type AutomationWhen, validateWhenTree } from '@dominevo/types'
 import { ErrorBox } from '@dominevo/ui-library'
 import type { AutomationDevice } from './automation-data'
+import { isEmptyCondition } from './condition-empty'
 import { WhenTree } from './WhenTree'
+
+export { isEmptyCondition }
 
 /** The seed of a condition just switched on: an empty ALL. */
 export const EMPTY_CONDITION: AutomationWhen = { kind: 'all', children: [] }
@@ -24,12 +22,6 @@ export const EMPTY_CONDITION: AutomationWhen = { kind: 'all', children: [] }
 export function guardProblem(when: AutomationWhen): string | null {
   if (isEmptyCondition(when)) return null
   return validateWhenTree(when)
-}
-
-/** True for the seed: an ALL / ANY with nothing in it, however nested, which limits nothing. */
-export function isEmptyCondition(when: AutomationWhen): boolean {
-  if (isLeaf(when) || when.kind === 'not') return false
-  return when.children.every(isEmptyCondition)
 }
 
 export interface ConditionEditorProps {

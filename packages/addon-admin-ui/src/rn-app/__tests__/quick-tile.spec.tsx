@@ -5,7 +5,7 @@
  * tile whose values are old.
  */
 import type { DeviceTile } from '@dominevo/types'
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { detailOf } from '../../dashboards/__fixtures__/details'
 import { lockLocked, playerPlaying } from '../../dashboards/__fixtures__/tiles'
@@ -165,6 +165,21 @@ describe('the keys on the tile', () => {
       cleanup()
       resetHost()
     }
+  })
+
+  it('leave the simple tile of that size where the remote has no key for it', async () => {
+    // A remote that only has keys this size does not draw: the tile was a large empty box.
+    serve(SIZES.rockers, { layout: ['power', 'home'] })
+    host.commands.set('deviceTiles.run', () => ({ status: 'ok', tile: null, pending: false }))
+    open()
+    await waitFor(() => expect(host.calls).toContain('remote.getLayout'))
+    await pause(40)
+    expect(keys()).toEqual([])
+    expect(screen.queryByTestId('rockers')).toBeNull()
+    // The simple tile does what the device does at a press; the remote-style one opened the remote.
+    fireEvent.click(await button('TV'))
+    await waitFor(() => expect(host.attempts).toEqual(['deviceTiles.run']))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('are read once for a tile, and the whole remote is not on the page', async () => {

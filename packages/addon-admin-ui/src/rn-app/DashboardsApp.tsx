@@ -1,7 +1,7 @@
 /**
  * The dashboards of the hub on the phone: the pages of the open one on top, the chosen page below, both
- * remembered for the person. It reads only, and only while it is looked at; the dashboards are edited on
- * the web page.
+ * remembered for the person. It reads only while it is looked at. A person who may change the open
+ * dashboard arranges it here, on a viewer that has the grid for it; an older one stays read-only.
  */
 
 import {
@@ -23,14 +23,15 @@ import {
   useState,
 } from 'react'
 import { View } from 'react-native'
-import type { DashboardSummary } from '../dashboards/data/port'
+import type { Dashboard, DashboardSummary } from '../dashboards/data/port'
 import { dashboardListQuery, dashboardQuery, readAgain } from '../dashboards/data/use-dashboards'
 import { chosenPageOf, keptPages, rememberedPages } from './chosen-page'
 import { CommandNotes, CommandQuestion } from './commands/CommandSurface'
 import { type Commander, useCommander } from './commands/use-commander'
 import { DashboardsSheet } from './DashboardsSheet'
+import { EditDashboard } from './edit/EditDashboard'
 import { createDashboardReads } from './hub-reads'
-import { useKitHubConnection, useKitPlace } from './kit-parts'
+import { KitEditGrid, useKitHubConnection, useKitPlace } from './kit-parts'
 import { NativeDashboardHost, PERSON } from './native-host'
 import { PageNames } from './PageNames'
 import { DashboardPageView } from './page/DashboardPageView'
@@ -52,6 +53,12 @@ function useOpenDashboard(id: string | undefined, reads: Reads) {
     ...dashboardQuery(PERSON, id ?? '', reads),
     enabled: id !== undefined && link === 'connected' && seen,
   })
+}
+
+/** The dashboard and the page a person began to arrange. */
+interface EditStart {
+  readonly dashboard: Dashboard
+  readonly pageId: string
 }
 
 interface OpenDashboardProps {
@@ -102,6 +109,29 @@ function OpenDashboard({
     () => new Map(content?.pages.map((one) => [one.id, one.title] as const) ?? []),
     [content],
   )
+  // What the person began from: a read that lands meanwhile does not start the draft again.
+  const [editing, setEditing] = useState<EditStart | null>(null)
+  const held = state === 'ready' && answer?.status === 'ok' ? answer.dashboard : null
+  // The rule of the web page: whoever was not only let to look. The hub judges every save again.
+  const editable = KitEditGrid !== undefined && held?.access !== 'view' && link === 'connected'
+  if (editing) {
+    return (
+      <EditDashboard
+        dashboard={editing.dashboard}
+        pageId={editing.pageId}
+        judge={reads.judgeConditions}
+        old={link === 'offline' || read.isError}
+        since={since}
+        commander={commander}
+        sheet={sheet}
+        onSheet={onSheet}
+        onDone={(pageId) => {
+          setEditing(null)
+          onPage(pageId)
+        }}
+      />
+    )
+  }
   return (
     <PageBackground preset={shown ? dashboardBackgroundOf(shown) : null}>
       <PageNames
@@ -110,6 +140,12 @@ function OpenDashboard({
         onChoose={onPage}
         onOpenDashboards={onOpenDashboards}
         opensLabel={text('dashboardsApp.openDashboards')}
+        editLabel={text('dashboardsApp.edit.open')}
+        onEdit={
+          held !== null && editable && shown
+            ? () => setEditing({ dashboard: held, pageId: shown.id })
+            : undefined
+        }
       />
       <CommandNotes commander={commander} />
       <KitScreenScroll contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>

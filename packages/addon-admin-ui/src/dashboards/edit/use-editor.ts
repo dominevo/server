@@ -2,7 +2,7 @@
 import type { DashboardBreakpoint, DashboardPage } from '@dominevo/types/client'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { Dashboard } from '../data/port'
-import { type SaveDraftOutcome, useSaveDraft } from '../data/use-dashboards'
+import { type SaveDraft, type SaveDraftOutcome, useSaveDraft } from '../data/use-dashboards'
 import {
   type DashboardDraft,
   type DraftAction,
@@ -39,6 +39,8 @@ export interface Editor {
   readonly reload: () => void
   /** After a conflict: saves the draft over what the hub holds. */
   readonly keepMine: () => void
+  /** After a conflict: the draft stays and is not saved yet; the next save goes over what the hub holds. */
+  readonly keepEditing: () => void
 }
 
 /** The page asked for, else the first: the one that was open may have been deleted. */
@@ -49,13 +51,23 @@ function shownPage(draft: DashboardDraft, pageId: string | undefined): Dashboard
   return page
 }
 
-export function useEditor({ callerId, dashboard, pageId, onSaved }: EditorOptions): Editor {
+export function useEditor(options: EditorOptions): Editor {
+  return useEditorWith(options, useSaveDraft(options.callerId).save)
+}
+
+/** What an editor needs besides who saves for it. */
+export type EditorStart = Omit<EditorOptions, 'callerId'>
+
+/** {@link useEditor} with the save handed in, for an app that has no whole port. */
+export function useEditorWith(
+  { dashboard, pageId, onSaved }: EditorStart,
+  send: SaveDraft['save'],
+): Editor {
   const [draft, dispatch] = useReducer(draftReducer, dashboard, draftOf)
   const [shownId, setShownId] = useState(pageId)
   const [selectedId, select] = useState<string | null>(null)
   const [problem, setProblem] = useState<SaveProblem | null>(null)
   const [saving, setSaving] = useState(false)
-  const { save: send } = useSaveDraft(callerId)
   const page = shownPage(draft, shownId)
   const dirty = useMemo(() => isDirty(draft), [draft])
 
@@ -101,6 +113,11 @@ export function useEditor({ callerId, dashboard, pageId, onSaved }: EditorOption
     void saveDraft(draftReducer(draft, action))
   }, [problem, draft, saveDraft])
 
+  const keepEditing = useCallback(() => {
+    if (problem?.status !== 'conflict') return
+    dispatch({ type: 'keep-mine', current: problem.current })
+    setProblem(null)
+  }, [problem])
   return {
     draft,
     dirty,
@@ -114,5 +131,6 @@ export function useEditor({ callerId, dashboard, pageId, onSaved }: EditorOption
     save,
     reload,
     keepMine,
+    keepEditing,
   }
 }

@@ -51,7 +51,10 @@ export function lineOf(
   return rewritten(said, language)
 }
 
-export const iconOf = ({ widget }: MapContext, tile: DeviceTile): string => {
+/** The part of the context the icon and the tone of a tile are read from. */
+export type LookContext = Pick<MapContext, 'widget'>
+
+export const iconOf = ({ widget }: LookContext, tile: DeviceTile): string => {
   if (tile.state === 'offline') return 'wifi-off'
   return widget.look?.icon ?? tile.icon
 }
@@ -70,7 +73,7 @@ export function toneOfHub(tile: DeviceTile): TileTone {
 }
 
 /** The same, or the accent the widget chose while its device is at rest. */
-export function toneOfTile({ widget }: MapContext, tile: DeviceTile): TileTone {
+export function toneOfTile({ widget }: LookContext, tile: DeviceTile): TileTone {
   const lit = tile.lit === true && tile.tone !== 'muted'
   const resting = !lit && tile.tone !== 'danger' && tile.tone !== 'warning'
   const accent = resting ? widget.look?.accent : undefined

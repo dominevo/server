@@ -23,3 +23,13 @@ export const SegmentedControl = part(kit.SegmentedControl, 'SegmentedControl')
 export const KitCameraPicture = part(kit.KitCameraPicture, 'KitCameraPicture')
 export const useKitOpenDevice = part(kit.useKitOpenDevice, 'useKitOpenDevice')
 export const useDateLocale = part(kit.useDateLocale, 'useDateLocale')
+
+/**
+ * Host API 40, and absent on a viewer older than that: the app is read-only there. Asked by presence,
+ * never through `part`, so the bundle still loads on the host it declares (37).
+ */
+export const KitEditGrid = kit.KitEditGrid
+export const SheetIconButton = part(kit.SheetIconButton, 'SheetIconButton')
+export const TextField = part(kit.TextField, 'TextField')
+/** What can be done with the chosen tile (host API 33; its soft look came with 40, as arranging did). */
+export const SelectionBar = part(kit.SelectionBar, 'SelectionBar')

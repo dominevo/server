@@ -18,7 +18,7 @@ import { DeviceInfoListSchema } from '@dominevo/types/client'
 import { type KitCapClient, logger } from '@dominevo/viewer-kit'
 import { z } from 'zod'
 import type { DashboardHubReads } from '../dashboards/data/host'
-import type { DashboardsPort } from '../dashboards/data/port'
+import type { DashboardSavePort, DashboardsPort } from '../dashboards/data/port'
 
 /** Only what the app tells of a track: the capability's own schema is far larger than that. */
 const SightingsSchema = z.object({
@@ -129,7 +129,7 @@ export function createPreferenceReads(client: KitCapClient) {
   }
 }
 
-/** The dashboards themselves. The app writes none yet. */
+/** The dashboards themselves, read. */
 export function createDashboardReads(
   client: KitCapClient,
 ): Pick<DashboardsPort, 'list' | 'get' | 'judgeConditions'> {
@@ -141,5 +141,51 @@ export function createDashboardReads(
     list: () => listed.query({}),
     get: (id) => one.query({ id }),
     judgeConditions: (conditions) => judged.query({ conditions }),
+  }
+}
+
+/** A save the hub has to answer within this; past it nobody knows whether it was written. */
+const SAVE_DEADLINE_MS = 30_000
+
+/**
+ * A failed save as the data layer reads failures (`callFailureOf`): one that never left carries the
+ * code of "not connected", one the hub refused carries the hub's code in `data`, and any other stays
+ * unanswered, so the saver looks for it in what the hub holds next.
+ */
+class SaveNotSent extends Error {
+  readonly code = 'HUB_NOT_CONNECTED'
+}
+
+class SaveRefused extends Error {
+  readonly data: { readonly code: string }
+  constructor(code: string) {
+    super(`the hub refused the save (${code})`)
+    this.data = { code }
+  }
+}
+
+function saveFailure(error: unknown): unknown {
+  const failure = typeof error === 'object' && error !== null ? Reflect.get(error, 'failure') : null
+  if (failure === 'not-sent') return new SaveNotSent('the save did not leave')
+  const code = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : null
+  return failure === 'refused' && typeof code === 'string' ? new SaveRefused(code) : error
+}
+
+/** The one write of the app: a whole dashboard over the revision it was read at. */
+export function createDashboardWrites(client: KitCapClient): DashboardSavePort {
+  const { output } = dashboardsCapability.methods.update
+  return {
+    update: async (update) => {
+      const answer = await client
+        .mutate('dashboards', 'update', { ...update }, { deadlineMs: SAVE_DEADLINE_MS })
+        .catch((error: unknown) => {
+          throw saveFailure(error)
+        })
+      if (answer === null) throw new Error('No procedure found on path "dashboards.update"')
+      const parsed = output.safeParse(answer)
+      // Written, and unreadable: nobody knows what the hub holds, which is what a lost answer is.
+      if (!parsed.success) throw new UnreadableAnswer('dashboards.update')
+      return parsed.data
+    },
   }
 }

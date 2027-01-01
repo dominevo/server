@@ -26,6 +26,8 @@ export interface PlacedSection {
   readonly width: number
   readonly height: number
   readonly titleHeight: number
+  /** Where the row under its widgets begins, inside the section; absent when it has none. */
+  readonly tailTop?: number
   /** In reading order, placed inside the section. */
   readonly widgets: readonly PlacedWidget[]
 }
@@ -41,19 +43,32 @@ export interface Screen {
   readonly width: number
   readonly fontScale: number
   readonly titled: (sectionId: string) => boolean
+  /** While the page is arranged: one more row under each section, for what adds to it. */
+  readonly tail?: boolean
+}
+
+/** How far one cell is from the next, in points: across and down. */
+export interface CellSteps {
+  readonly step: number
+  readonly row: number
+}
+
+export function cellSteps({ columns, width, fontScale }: Screen): CellSteps {
+  const cell = (width - (columns - 1) * GRID_GAP) / columns
+  return { step: cell + GRID_GAP, row: rowHeight(fontScale) + GRID_GAP }
 }
 
 export function placePage(layout: PageLayout, screen: Screen): Placed {
-  const { columns, width, fontScale } = screen
-  const cell = (width - (columns - 1) * GRID_GAP) / columns
-  const step = cell + GRID_GAP
-  const row = rowHeight(fontScale) + GRID_GAP
+  const { fontScale } = screen
+  const { step, row } = cellSteps(screen)
   const span = (cells: number): number => cells * step - GRID_GAP
   const title = Math.round(TITLE_HEIGHT * Math.min(TITLE_SCALE, Math.max(1, fontScale)))
   const sections: (PlacedSection & { readonly x: number; readonly w: number })[] = []
   for (const pos of layout.sections.toSorted(readingOrder)) {
     const titleHeight = screen.titled(pos.id) ? title : 0
     const rows = bottomOf(pos.widgets)
+    const filled = titleHeight + Math.max(0, rows * row - GRID_GAP)
+    const tailTop = rows === 0 ? titleHeight : filled + GRID_GAP
     const above = sections.filter((one) => pos.x < one.x + one.w && one.x < pos.x + pos.w)
     const top = Math.max(0, ...above.map((one) => one.top + one.height + SECTION_GAP))
     sections.push({
@@ -63,8 +78,9 @@ export function placePage(layout: PageLayout, screen: Screen): Placed {
       left: pos.x * step,
       top,
       width: span(pos.w),
-      height: titleHeight + Math.max(0, rows * row - GRID_GAP),
+      height: screen.tail ? tailTop + row - GRID_GAP : filled,
       titleHeight,
+      ...(screen.tail && { tailTop }),
       widgets: pos.widgets.toSorted(readingOrder).map((item) => ({
         id: item.id,
         w: item.w,

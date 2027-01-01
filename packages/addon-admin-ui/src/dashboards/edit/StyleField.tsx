@@ -2,10 +2,10 @@
 import { FormField, Skeleton, ViewSwitch } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { DrawnStyle, StyleSubject } from '../model/style-sizes'
+import { aboutOf, type StyleChoice } from '../model/style-about'
+import type { StyleSubject } from '../model/style-sizes'
 
-/** `now`: without a style, as a widget from before there were any. */
-export type StyleChoice = DrawnStyle | 'now'
+export type { StyleChoice }
 
 export interface StyleFieldProps {
   /** `null` while they are not known. */
@@ -16,17 +16,6 @@ export interface StyleFieldProps {
   readonly onChange: (choice: StyleChoice) => void
   /** Under what the style is. */
   readonly children?: ReactNode
-}
-
-function aboutOf(choice: StyleChoice, subject: StyleSubject | null): string {
-  if (
-    choice === 'chart' &&
-    (subject === 'battery' || subject === 'energy' || subject === 'weather')
-  )
-    return `${subject}Chart`
-  if (choice === 'simple' && (subject === 'weather' || subject === 'room' || subject === 'lamps'))
-    return `${subject}Simple`
-  return choice === 'image' && subject === 'camera' ? 'cameraImage' : choice
 }
 
 export function StyleField(props: StyleFieldProps): ReactNode {

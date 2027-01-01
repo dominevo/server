@@ -4,6 +4,7 @@ import type { ComponentType } from 'react'
 import { z } from 'zod'
 import type { GridSize } from '../model/layout'
 import { CORE_WIDGET_DEVICES } from '../model/widget-name'
+import { PLAIN_START } from '../model/widget-start'
 import { AgendaWidget } from './AgendaWidget'
 import { AutoListWidget } from './AutoListWidget'
 import { BatteryWidget } from './BatteryWidget'
@@ -177,7 +178,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     named: true,
     icon: 'widget',
     sizes: [size(4, 2), size(4, 3), size(6, 3), size(4, 4)],
-    defaultSize: size(4, 3),
+    defaultSize: PLAIN_START.agenda,
     configSchema: z.object({ ...TITLE, calendarIds: z.array(z.string()).optional() }),
   },
   weather: {
@@ -220,7 +221,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     named: false,
     icon: null,
     sizes: [size(4, 1), size(6, 1)],
-    defaultSize: size(4, 1),
+    defaultSize: PLAIN_START.people,
     configSchema: z.object({ ...TITLE, homePlaceId: z.string().optional() }),
   },
   clock: {
@@ -230,7 +231,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     named: false,
     icon: null,
     sizes: [size(2, 1), size(4, 1), size(6, 1)],
-    defaultSize: size(4, 1),
+    defaultSize: PLAIN_START.clock,
     configSchema: z.object({ ...TITLE, timeZone: z.string().optional() }),
   },
   note: {

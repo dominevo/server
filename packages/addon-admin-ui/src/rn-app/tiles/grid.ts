@@ -1,4 +1,5 @@
 /** The cells of the phone's grid: four columns, rows of one height, as the approved drawings. */
+import { createContext } from 'react'
 import type { GridSize } from '../../dashboards/model/layout'
 
 export const GRID_COLUMNS = 4
@@ -18,3 +19,10 @@ export const tileWidth = ({ w }: GridSize, gridWidth: number): number => {
   const cell = (gridWidth - (GRID_COLUMNS - 1) * GRID_GAP) / GRID_COLUMNS
   return w * cell + (w - 1) * GRID_GAP
 }
+
+/**
+ * The rows of the cell a tile is drawn in, on a page; `null` anywhere else. A drawing is made for at
+ * most so many rows (a plain tile for one): in a higher cell its box still fills the cell, with the
+ * drawing in the middle, never a short box over a hole.
+ */
+export const CellRowsContext = createContext<number | null>(null)

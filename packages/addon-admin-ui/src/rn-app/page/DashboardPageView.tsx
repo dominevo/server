@@ -2,7 +2,7 @@
  * One page of a dashboard, live: its grid over the tiles of its devices. The tiles, the rooms and the
  * conditions are read together, and each widget is handed only what it draws.
  */
-import { DASHBOARD_COLUMNS, type DashboardPage } from '@dominevo/types/client'
+import { DASHBOARD_COLUMNS, type DashboardPage, type DashboardWidget } from '@dominevo/types/client'
 import { useKitFrameActive, useKitTheme } from '@dominevo/viewer-kit'
 import {
   type Dispatch,
@@ -23,6 +23,7 @@ import {
   useAutoWidgetsRead,
 } from '../../dashboards/data/auto-widgets'
 import { usePeopleRead } from '../../dashboards/data/people'
+import type { TileRead } from '../../dashboards/data/page-tiles'
 import type { DashboardsPort } from '../../dashboards/data/port'
 import { type Rooms, roomIdOf, useRoomsRead } from '../../dashboards/data/rooms'
 import { useJudgedVerdicts } from '../../dashboards/data/use-verdicts'
@@ -30,10 +31,12 @@ import { useWidgetTiles } from '../../dashboards/data/widget-tiles'
 import { breakpointOf } from '../../dashboards/model/breakpoints'
 import { layoutFor } from '../../dashboards/model/derive'
 import { conditionsOf, hiddenOn, shownLayout, widgetsOf } from '../../dashboards/model/visibility'
-import { devicesOf } from '../../dashboards/model/widget-name'
+import { devicesOf, textSetting } from '../../dashboards/model/widget-name'
 import type { Commander } from '../commands/use-commander'
 import { drawnDeviceOf, toldDevicesOf } from '../map/widget'
 import { PERSON } from '../native-host'
+import { type Arranging, ArrangeGrid } from '../edit/ArrangeGrid'
+import { sizesOfWidget } from '../edit/sizes'
 import { StaleNote } from '../StaleNote'
 import { DeviceSheet } from '../sheet/DeviceSheet'
 import {
@@ -43,6 +46,7 @@ import {
   useChildIds,
   useSheetChildren,
 } from '../sheet/use-sheet-children'
+import { CoveredContext } from '../tiles/covered'
 import { useSignedInId } from '../use-signed-in'
 import { useWords } from '../words'
 import { ChipStrip } from './ChipStrip'
@@ -50,6 +54,7 @@ import { type CellDevice, PageCell } from './PageCell'
 import { PageGrid } from './PageGrid'
 import { PageSentence } from './PageSentence'
 import { type ShadesChoice, ShadesSheet } from './ShadesSheet'
+import { cellSteps } from './place'
 import { sentenceScope } from './sentence-scope'
 import { useChips } from './use-chips'
 import { useReadBefore } from './use-return'
@@ -70,7 +75,13 @@ interface DashboardPageViewProps {
   /** The other pages of the dashboard, by id: what a tap may open. */
   readonly pageTitles: ReadonlyMap<string, string>
   readonly onPage: (pageId: string) => void
+  /** The page is being arranged: every widget is drawn, none acts, and a tap chooses one. */
+  readonly arranging?: Arranging
 }
+
+/** What a tile is handed while the page is arranged: nothing is asked of a device from there. */
+const inert = (): void => {}
+const untitled = (): boolean => false
 
 /** The layout of this screen without what is hidden from it. */
 function useShownLayout(
@@ -78,6 +89,8 @@ function useShownLayout(
   width: number,
   judge: DashboardsPort['judgeConditions'],
   isEmpty: AutoWidgets['isEmpty'],
+  /** Nothing hidden: what is arranged is what is stored. */
+  all: boolean,
 ) {
   const callerId = useSignedInId()
   const breakpoint = breakpointOf(width)
@@ -87,13 +100,15 @@ function useShownLayout(
   const layout = useMemo(() => {
     const looker = { breakpoint, callerId, verdictOf, isEmpty }
     const stored = layoutFor(page, breakpoint).layout
-    return shownLayout(stored, hiddenOn(page, looker), columns)
-  }, [page, breakpoint, columns, callerId, verdictOf, isEmpty])
-  return { layout, columns }
+    return all ? stored : shownLayout(stored, hiddenOn(page, looker), columns)
+  }, [page, breakpoint, columns, callerId, verdictOf, isEmpty, all])
+  return { layout, columns, breakpoint }
 }
 
 export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   const { page, judge, old, since, commander, sheet, onSheet, pageTitles, onPage: turnTo } = props
+  const { arranging } = props
+  const still = arranging !== undefined
   const { colors, spacing, typography } = useKitTheme()
   const text = useWords()
   const window = useWindowDimensions()
@@ -117,7 +132,8 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
     [rooms.deviceIds, household.deviceIds, auto.deviceIds, childIds, members],
   )
   const tiles = useWidgetTiles(PERSON, own, others)
-  const { layout, columns } = useShownLayout(page, window.width, judge, auto.isEmpty)
+  const shown = useShownLayout(page, window.width, judge, auto.isEmpty, still)
+  const { layout, columns, breakpoint } = shown
   const byId = useMemo(() => new Map(widgets.map((one) => [one.id, one] as const)), [widgets])
   const behind = useReadBefore(since)
   const stale = old || behind || tiles.stale || rooms.stale
@@ -169,58 +185,56 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   )
   const chips = useChips(page, tiles, stale, outcomes)
 
-  const renderWidget = useCallback(
-    (id: string, w: number, h: number): ReactNode => {
-      const widget = byId.get(id)
-      if (!widget) return null
-      const roomId = roomIdOf(widget)
-      const room = roomId === undefined ? NO_ROOM : rooms.readOf(roomId)
-      const deviceId = drawnDeviceOf({ widget })
-      const ofHouse = household.readOf(widget)
-      const ids =
-        room.status === 'ok'
-          ? room.room.deviceIds
-          : widget.widgetId === 'people' && ofHouse.status === 'ok'
-            ? ofHouse.people.flatMap((person) => person.deviceIds)
-            : widget.widgetId === 'auto-list'
-              ? auto.rowsOf(widget.id).map((row) => row.deviceId)
-              : toldDevicesOf(widget)
-      const devices = ids.map(
-        (one): CellDevice => ({
-          deviceId: one,
-          read: tiles.tileOf(one),
-          command: outcomes.get(one)?.status,
-        }),
-      )
-      const command = deviceId === undefined ? undefined : outcomes.get(deviceId)?.status
-      const running = ids.filter((one) => outcomes.get(one)?.status === 'running').join(',')
-      return (
-        <PageCell
-          widget={widget}
-          w={w}
-          h={h}
-          devices={devices}
-          room={room}
-          stale={stale}
-          command={command}
-          running={running}
-          onCommand={ask}
-          onOpen={openSheet}
-          tapTitle={widget.tap?.kind === 'page' ? pageTitles.get(widget.tap.pageId) : undefined}
-          onPage={goTo}
-          onShades={listShades}
-          onList={listDevices}
-          onReload={tiles.reload}
-          onKey={keyed}
-        />
-      )
-    },
+  const drawWith = useCallback(
+    (tileOf: (deviceId: number) => TileRead) =>
+      (widget: DashboardWidget, w: number, h: number): ReactNode => {
+        const roomId = roomIdOf(widget)
+        const room = roomId === undefined ? NO_ROOM : rooms.readOf(roomId)
+        const deviceId = drawnDeviceOf({ widget })
+        const ofHouse = household.readOf(widget)
+        const ids =
+          room.status === 'ok'
+            ? room.room.deviceIds
+            : widget.widgetId === 'people' && ofHouse.status === 'ok'
+              ? ofHouse.people.flatMap((person) => person.deviceIds)
+              : widget.widgetId === 'auto-list'
+                ? auto.rowsOf(widget.id).map((row) => row.deviceId)
+                : toldDevicesOf(widget)
+        const devices = ids.map(
+          (one): CellDevice => ({
+            deviceId: one,
+            read: tileOf(one),
+            command: outcomes.get(one)?.status,
+          }),
+        )
+        const command = deviceId === undefined ? undefined : outcomes.get(deviceId)?.status
+        const running = ids.filter((one) => outcomes.get(one)?.status === 'running').join(',')
+        return (
+          <PageCell
+            widget={widget}
+            w={w}
+            h={h}
+            devices={devices}
+            room={room}
+            stale={stale}
+            command={command}
+            running={running}
+            onCommand={still ? inert : ask}
+            onOpen={still ? inert : openSheet}
+            tapTitle={widget.tap?.kind === 'page' ? pageTitles.get(widget.tap.pageId) : undefined}
+            onPage={still ? inert : goTo}
+            onShades={still ? inert : listShades}
+            onList={still ? inert : listDevices}
+            onReload={tiles.reload}
+            onKey={still ? inert : keyed}
+          />
+        )
+      },
     [
-      byId,
       rooms,
       household,
       auto,
-      tiles,
+      tiles.reload,
       stale,
       outcomes,
       ask,
@@ -230,7 +244,39 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
       goTo,
       listShades,
       listDevices,
+      still,
     ],
+  )
+  const drawWidget = useMemo(() => drawWith(tiles.tileOf), [drawWith, tiles.tileOf])
+  const renderWidget = useCallback(
+    (id: string, w: number, h: number): ReactNode => {
+      const widget = byId.get(id)
+      return widget ? drawWidget(widget, w, h) : null
+    },
+    [byId, drawWidget],
+  )
+  const sizesOf = useCallback(
+    (id: string) => {
+      const widget = byId.get(id)
+      if (!widget) return undefined
+      const [deviceId] = widget.devices
+      return sizesOfWidget(
+        widget,
+        deviceId === undefined ? { status: 'gone' } : tiles.tileOf(deviceId),
+      )
+    },
+    [byId, tiles],
+  )
+  const labelOf = useCallback(
+    (id: string): string => {
+      const widget = byId.get(id)
+      if (!widget) return id
+      const [deviceId] = widget.devices
+      const read = deviceId === undefined ? undefined : tiles.tileOf(deviceId)
+      const named = textSetting(widget, 'title') ?? (read?.status === 'ok' ? read.tile.name : '')
+      return named === '' ? text('dashboardsApp.edit.tile') : named
+    },
+    [byId, tiles, text],
   )
 
   const quiet = { color: colors.foregroundMuted, fontSize: typography.size.md }
@@ -238,6 +284,45 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   const scope = stale ? null : sentenceScope(layout, byId, rooms, tiles.tileOf)
   const empty = widgets.length === 0 ? 'emptyPage' : 'tile.allHidden'
   const noted = !old && tiles.stale && tiles.connected
+  if (arranging) {
+    const steps = cellSteps({ columns, width, fontScale: window.fontScale, titled: untitled })
+    const known = {
+      breakpoint,
+      columns,
+      layout,
+      steps,
+      sections: page.sections,
+      tileOf: tiles.tileOf,
+      reload: tiles.reload,
+      draw: drawWidget,
+      drawWith,
+    }
+    const over = arranging.over?.(known)
+    const instead = arranging.instead?.(known)
+    return (
+      <View onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}>
+        {/* Covered, as under a sheet: a key that sends on its own sends nothing either. */}
+        <CoveredContext.Provider value={true}>
+          <AutoWidgetsContext.Provider value={auto}>
+            {instead ?? (
+              <ArrangeGrid
+                page={page}
+                layout={layout}
+                breakpoint={breakpoint}
+                columns={columns}
+                width={width}
+                arranging={arranging}
+                sizesOf={sizesOf}
+                labelOf={labelOf}
+                renderWidget={renderWidget}
+              />
+            )}
+            {over}
+          </AutoWidgetsContext.Provider>
+        </CoveredContext.Provider>
+      </View>
+    )
+  }
   return (
     <View onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}>
       {noted ? <StaleNote onRetry={tiles.reload} /> : null}

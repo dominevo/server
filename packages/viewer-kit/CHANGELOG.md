@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Host API 40: the types of KitEditGrid, the grid of tiles a person arranges by a held drag and a corner.
+- Host API 40: SelectionBar takes look="soft", an icon over each word with no boxes inside the panel.
+
 ## [0.1.27] - 2027-01-01
 
 ### Changed

@@ -14,9 +14,10 @@ import { Trans, useTranslation } from 'react-i18next'
 import { type TileRead, usePageTilesContext, useTile } from '../data/page-tiles'
 import { useReadsHistory } from '../data/use-history-offer'
 import type { GridSize } from '../model/layout'
-import { refitSize, type StyleScale } from '../model/size-scale'
-import { type DrawnStyle, firstOf, offeredStyles } from '../model/style-sizes'
-import { chosenSubjectOf, widgetInStyle } from '../model/style-subject'
+import { deviceStartOf, startSizeOf } from '../model/device-start'
+import type { StyleScale } from '../model/size-scale'
+import type { DrawnStyle } from '../model/style-sizes'
+import { chosenSubjectOf } from '../model/style-subject'
 import { useScaleOfTile } from '../widgets/style/use-widget-scale'
 import { OneDevicePicker } from './OneDevicePicker'
 import { SeriesField } from './SeriesField'
@@ -24,9 +25,6 @@ import { StyleDialogLayout } from './StyleDialogLayout'
 import { StyleField } from './StyleField'
 import { StylePreview } from './StylePreview'
 import { withSetting } from './widget-options'
-
-/** The room held while nothing is known of the device: what most of them start at. */
-const HELD: GridSize = { w: 2, h: 3 }
 
 interface NotesProps {
   readonly read: TileRead
@@ -105,20 +103,29 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
   const [series, setSeries] = useState('')
   const scaleOf = useScaleOfTile(tile ? [tile] : [])
 
-  const subject = tile && chosenSubjectOf(widget, tile)
-  const readsHistory = useReadsHistory(callerId, deviceId, tile, subject)
-  const styles =
-    subject &&
-    offeredStyles(subject, { readsHistory, readsCard: isAdmin, hasRemote: tile.remote === true })
-  // A style chosen for one device stays for the next one, where that has it.
-  const style = styles && (styles.find((one) => one === picked) ?? firstOf(subject, styles))
-  const drawn = tile && style ? widgetInStyle(widget, tile, style) : null
-  const styled = drawn && {
-    ...drawn,
-    config: withSetting(drawn.config, 'series', style === 'chart' ? series : ''),
+  const readsHistory = useReadsHistory(
+    callerId,
+    deviceId,
+    tile,
+    tile && chosenSubjectOf(widget, tile),
+  )
+  const start =
+    tile &&
+    deviceStartOf(
+      widget,
+      tile,
+      { readsHistory, readsCard: isAdmin, hasRemote: tile.remote === true },
+      picked,
+    )
+  const subject = start ? start.subject : null
+  const styles = start?.styles
+  const style = start?.style ?? null
+  const styled = start && {
+    ...start.widget,
+    config: withSetting(start.widget.config, 'series', style === 'chart' ? series : ''),
   }
   const scale = tile && style && styled ? scaleOf(styled, tile, style) : null
-  const size = scale ? refitSize(scale.sizes, scale.start, columns) : HELD
+  const size = startSizeOf(scale, columns)
   const isKnown = read.status === 'failed' || read.status === 'gone'
 
   return (

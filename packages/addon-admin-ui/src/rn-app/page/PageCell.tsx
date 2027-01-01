@@ -12,6 +12,7 @@ import { drawnDevice } from '../../dashboards/model/containers'
 import type { GridSize } from '../../dashboards/model/layout'
 import { quickFormOf } from '../../dashboards/model/quick-keys'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
+import { drawnStyleOf } from '../../dashboards/model/style-sizes'
 import { textSetting } from '../../dashboards/model/widget-name'
 import { handlersFor } from '../commands/handlers'
 import type { Outcome } from '../commands/outcome'
@@ -23,6 +24,7 @@ import type { Drawn } from '../map/drawn'
 import { isQuick } from '../map/quick'
 import { drawnDeviceOf, mapWidget } from '../map/widget'
 import { useCovered } from '../tiles/covered'
+import { CellRowsContext } from '../tiles/grid'
 import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
 import { AgendaCell } from './AgendaCell'
@@ -231,8 +233,18 @@ const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
 
 function AnyCell(props: PageCellProps): ReactElement {
   const { source, widgetId } = props.widget
-  const Own = source === 'core' ? OWN[widgetId] : undefined
-  return Own ? <Own {...props} /> : <Cell {...props} />
+  // "Complete" is the whole card of the device, whichever widget was given that style.
+  const Own =
+    source !== 'core'
+      ? undefined
+      : drawnStyleOf(props.widget) === 'full'
+        ? DeviceCardCell
+        : OWN[widgetId]
+  return (
+    <CellRowsContext.Provider value={props.h}>
+      {Own ? <Own {...props} /> : <Cell {...props} />}
+    </CellRowsContext.Provider>
+  )
 }
 
 export const PageCell = memo(AnyCell, same)

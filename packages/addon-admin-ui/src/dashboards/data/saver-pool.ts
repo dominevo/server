@@ -2,7 +2,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { DashboardDraft } from '../model/draft'
 import { DraftSaver, type EditorKey, type SaveDraftOutcome } from './draft-saver'
-import type { Dashboard, DashboardsPort } from './port'
+import type { Dashboard, DashboardSavePort } from './port'
 
 export interface SaveRequest {
   readonly callerId: string
@@ -14,7 +14,7 @@ export interface SaveRequest {
 export class SaverPool {
   private readonly savers = new Map<string, DraftSaver>()
 
-  constructor(private readonly port: DashboardsPort) {}
+  constructor(private readonly port: DashboardSavePort) {}
 
   /** How many dashboards have a save running, or one whose answer was lost. */
   get size(): number {
@@ -31,11 +31,11 @@ export class SaverPool {
   }
 }
 
-const pools = new WeakMap<QueryClient, WeakMap<DashboardsPort, SaverPool>>()
+const pools = new WeakMap<QueryClient, WeakMap<DashboardSavePort, SaverPool>>()
 
 /** One pool for each app (its query client) and port. */
-export function saverPoolOf(queries: QueryClient, port: DashboardsPort): SaverPool {
-  const byPort = pools.get(queries) ?? new WeakMap<DashboardsPort, SaverPool>()
+export function saverPoolOf(queries: QueryClient, port: DashboardSavePort): SaverPool {
+  const byPort = pools.get(queries) ?? new WeakMap<DashboardSavePort, SaverPool>()
   pools.set(queries, byPort)
   const pool = byPort.get(port) ?? new SaverPool(port)
   byPort.set(port, pool)
