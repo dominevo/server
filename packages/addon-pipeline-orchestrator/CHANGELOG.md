@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The log says so when a saved list was too long to be loaded whole.
+
 ## [0.1.286] - 2027-01-01
 
 ### Changed
