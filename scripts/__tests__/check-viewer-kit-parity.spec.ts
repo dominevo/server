@@ -128,6 +128,7 @@ export interface PluginBuildFiles {
   readonly version: string
   /** The host modules. */
   readonly nativeModules?: readonly string[]
+  readonly signature?: string
 }
 const beta = parseBuildFiles(raw.beta)
 `
