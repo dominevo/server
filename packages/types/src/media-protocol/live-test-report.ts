@@ -129,11 +129,58 @@ export const LiveTimelineEventSchema = z.object({
 })
 export type LiveTimelineEvent = z.infer<typeof LiveTimelineEventSchema>
 
+/** Where the sound of a view travels: on the stream of its pictures, or on a connection of its own. */
+export const LiveSoundPlaceSchema = z.enum(['beside-pictures', 'own-connection'])
+export type LiveSoundPlace = z.infer<typeof LiveSoundPlaceSchema>
+
+/** The sound one of the two places brought, for as long as it brought any. */
+export const LiveSoundCarriedSchema = z.object({
+  frames: Count,
+  /** Places where frames are missing, and how much in all. `null`: no frame came there. */
+  holes: Count.nullable(),
+  missingMs: Ms.nullable(),
+  /** `null`: fewer than two frames. */
+  lateness: LiveLatenessSchema.nullable(),
+})
+export type LiveSoundCarried = z.infer<typeof LiveSoundCarriedSchema>
+
+export const LiveSoundMoveSchema = z.object({ atMs: Ms, to: LiveSoundPlaceSchema })
+export type LiveSoundMove = z.infer<typeof LiveSoundMoveSchema>
+
+/**
+ * `not-asked`: the line never gave a reason for it. `made`: it was opened. `not-made`: it was asked
+ * for and could not be had, so the sound stayed beside the pictures.
+ */
+export const LiveSoundConnectionSchema = z.enum(['not-asked', 'made', 'not-made'])
+export type LiveSoundConnection = z.infer<typeof LiveSoundConnectionSchema>
+
+/**
+ * Where the sound of the test travelled. The test moves it as a page does: beside the pictures at
+ * first, and on a connection of its own once it was seen to arrive late for them again and again.
+ */
+export const LiveSoundTravelSchema = z.object({
+  /** Where it was when the test ended. */
+  place: LiveSoundPlaceSchema,
+  /** Each time it went from one to the other, in order. Empty: it stayed beside the pictures. */
+  moves: z.array(LiveSoundMoveSchema).max(64),
+  /** Times the sound was seen to arrive late for its picture, a second apart at least. */
+  lateSigns: Count,
+  connection: LiveSoundConnectionSchema,
+  /** What the stream with the pictures brought: the sound before a move, and after one back. */
+  beside: LiveSoundCarriedSchema,
+  /** What the connection for sound alone brought. `null`: there was none. */
+  apart: LiveSoundCarriedSchema.nullable(),
+})
+export type LiveSoundTravel = z.infer<typeof LiveSoundTravelSchema>
+
 export const LiveTestReportSchema = z.object({
   scenario: LiveTestScenarioSchema,
   /** How long the stream was followed. */
   followedMs: Ms,
+  /** Of the stream that was opened; its sound is the one that came beside the pictures. */
   receiving: LiveReceivingSideSchema,
+  /** `null`: the test asked for no sound beside pictures, so there was none to move. */
+  sound: LiveSoundTravelSchema.nullable(),
   /** `null`: the hub's side was not read, as from a machine that is not the hub. */
   hub: LiveHubSideSchema.nullable(),
   /** Both ends on the clock of the receiving one, in order. */

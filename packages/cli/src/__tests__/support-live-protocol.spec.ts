@@ -67,7 +67,7 @@ const sessions = (over: object = {}): object => ({
   ...over,
 })
 
-const report = (receiving: object = {}): object => ({
+const report = (receiving: object = {}, sound: object | null = null): object => ({
   scenario: {
     watch: 'live-low',
     audio: false,
@@ -95,6 +95,7 @@ const report = (receiving: object = {}): object => ({
     ended: null,
     ...receiving,
   },
+  sound,
   hub: {
     carrier: 'web-socket',
     deviceId: 7,
@@ -265,6 +266,61 @@ describe('live_protocol_test', () => {
     expect(hub.calls.find((call) => call.path === TEST)?.input).toEqual(ARGS)
     expect(await liveProtocolTest(hub.ctx, ARGS, token)).toMatchObject({ status: 'refused' })
     expect(runs(hub.calls)).toBe(1)
+  })
+
+  it('says where the sound travelled, and what each of the two places brought', async () => {
+    const beside = {
+      frames: 90,
+      holes: 0,
+      missingMs: 0,
+      lateness: { medianMs: 186, p95Ms: 400, maxMs: 700 },
+    }
+    const apart = {
+      frames: 210,
+      holes: 0,
+      missingMs: 0,
+      lateness: { medianMs: 3, p95Ms: 60, maxMs: 90 },
+    }
+    const moved = {
+      place: 'own-connection',
+      moves: [{ atMs: 6_200.4, to: 'own-connection' }],
+      lateSigns: 4,
+      connection: 'made',
+      beside,
+      apart,
+    }
+    const hub = gatedHub(answers({ [TEST]: { ok: true, report: report({}, moved) } }))
+    const token = dryRunOf(await liveProtocolTest(hub.ctx, ARGS, undefined)).token
+    const done = await liveProtocolTest(hub.ctx, ARGS, token)
+    expect(JSON.stringify(done)).toContain('fine on this line')
+    expect(JSON.stringify(done)).toContain(
+      JSON.stringify({
+        travelled: 'own-connection',
+        moves: [{ atMs: 6_200, to: 'own-connection' }],
+        seenLate: 4,
+        ownConnection: 'made',
+        besidePictures: { frames: 90, lateness: beside.lateness, missingMs: 0 },
+        onItsOwnConnection: { frames: 210, lateness: apart.lateness, missingMs: 0 },
+      }),
+    )
+    const stuck = {
+      ...moved,
+      place: 'beside-pictures',
+      moves: [],
+      connection: 'not-made',
+      apart: null,
+    }
+    const other = gatedHub(answers({ [TEST]: { ok: true, report: report({}, stuck) } }))
+    const again = dryRunOf(await liveProtocolTest(other.ctx, ARGS, undefined)).token
+    const said = JSON.stringify(await liveProtocolTest(other.ctx, ARGS, again))
+    expect(said).toContain('no connection of its own could be made')
+    expect(said).toContain('"onItsOwnConnection":null')
+    // A test without sound has nothing to say of it.
+    const silent = gatedHub(answers())
+    const third = dryRunOf(await liveProtocolTest(silent.ctx, ARGS, undefined)).token
+    expect(JSON.stringify(await liveProtocolTest(silent.ctx, ARGS, third))).toContain(
+      '"sound":null',
+    )
   })
 
   it('names what went wrong, and a hub that is busy with another test', async () => {

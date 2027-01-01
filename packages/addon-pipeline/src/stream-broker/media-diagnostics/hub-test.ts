@@ -2,10 +2,10 @@
  * A test of the live protocol that the hub runs against itself (planning#1792, D1345): the test's page
  * is here, on a carrier in memory, and the line between the two is the one that was named. The
  * connection is a test by its ticket: it has no place of a viewer and no talk, and it ends with the
- * scenario.
+ * scenario. Where its sound arrives late the test's page makes a second connection for it, as a page
+ * does, on a line of the same kind that is its own.
  */
 import {
-  encodeMediaText,
   LIVE_TEST_DEFAULT_S,
   type LiveHubSide,
   type LiveTestLine,
@@ -14,9 +14,18 @@ import {
   type LiveTestResult,
   type LiveTestScenario,
 } from '@dominevo/types'
+import type {
+  ConnectionPurpose,
+  DialCarrier,
+} from '@dominevo/ui-library/media-player/without-screen'
+import type { MediaCarrier } from '../media-session/index.js'
 import { type SessionClock, systemClock } from '../media-session/session-clock.js'
-import type { MediaConnections } from '../media-socket/media-connections.js'
-import { type LiveTestLink, runLiveTest, saysOver } from './live-test.js'
+import type {
+  MediaConnections,
+  TestConnection,
+  TestStarted,
+} from '../media-socket/media-connections.js'
+import { dialOver, runLiveTest, type TestLine } from './live-test.js'
 import { LoopCarrier } from './loop-carrier.js'
 import { shapeCarrier } from './shaped-line.js'
 import { withoutAddresses } from './without-addresses.js'
@@ -55,6 +64,37 @@ export interface HubTestDeps {
 /** The test decodes nothing: it names no codec, and the hub gives it the camera's own. */
 const ACCEPTS_AS_IS = { yes: [], no: [] }
 
+/** The test's end of one of its connections: the carrier in memory, and the line in front of it. */
+function lineOf(
+  scenario: LiveTestScenario,
+  clock: SessionClock,
+  random: (() => number) | undefined,
+  begin: (carrier: MediaCarrier) => TestConnection | null,
+): DialCarrier {
+  return (events) => {
+    const loop = new LoopCarrier(clock)
+    const shaped = shapeCarrier(loop, scenario.line, clock, random)
+    const started = begin(shaped.carrier)
+    const ends = new Set<() => void>()
+    // Before anything is delivered: the carrier hands over in a later turn.
+    loop.onConfirmed = (total) => shaped.confirmed(total, (all) => started?.confirmed(all))
+    loop.onClosed = () => {
+      for (const ended of [...ends]) ended()
+    }
+    // No place for it: it ends as a socket that was refused does, a moment after it was dialled.
+    if (started === null) clock.after(0, () => loop.close())
+    const line: TestLine = {
+      hand: (text) => started?.text(text),
+      listen: (heard, ended) => {
+        loop.onArrived = heard
+        ends.add(ended)
+      },
+      end: () => started?.end(),
+    }
+    return dialOver(line, shaped)(events)
+  }
+}
+
 export async function runHubTest(
   deps: HubTestDeps,
   request: LiveTestRequest,
@@ -64,8 +104,6 @@ export async function runHubTest(
   if (ticket === null) return { ok: false, reason: 'busy' }
   const scenario = scenarioOf(request)
   const ended: LiveHubSide[] = []
-  const loop = new LoopCarrier(clock)
-  const shaped = shapeCarrier(loop, scenario.line, clock, random)
   const asked = {
     camera: request.deviceId,
     onStreamEnded: (facts: LiveHubSide) => {
@@ -73,31 +111,28 @@ export async function runHubTest(
       ended.push({ ...facts, detail })
     },
   }
-  const started = connections.startTest(ticket, asked, shaped.carrier)
-  if (started === null) return { ok: false, reason: 'busy' }
-  // Before anything is delivered: the carrier hands over in a later turn.
-  loop.onConfirmed = (total) => shaped.confirmed(total, (all) => started.confirmed(all))
+  const test: { started: TestStarted | null } = { started: null }
+  /** The ticket is spent by the first connection; the one for sound alone is made beside it. */
+  const dial = (purpose?: ConnectionPurpose): DialCarrier =>
+    lineOf(scenario, clock, random, (carrier) => {
+      if (purpose === 'sound') return test.started?.soundAlone(carrier) ?? null
+      const made = connections.startTest(ticket, asked, carrier)
+      test.started ??= made
+      return made
+    })
   try {
-    started.text(encodeMediaText({ t: 'hello', caps: [] }))
-    const link: LiveTestLink = {
-      say: saysOver(shaped, (message) => started.text(encodeMediaText(message))),
-      listen: (heard) => {
-        loop.onArrived = heard
-        return () => {
-          loop.onArrived = () => {}
-        }
-      },
-    }
     const report = await runLiveTest({
       scenario,
       camera: request.deviceId,
       accept: ACCEPTS_AS_IS,
-      link,
+      dial,
       hubSide: () => ended.at(-1) ?? null,
       clock,
     })
+    // The ticket was not taken: another test holds the place.
+    if (test.started === null) return { ok: false, reason: 'busy' }
     return { ok: true, report }
   } finally {
-    started.end()
+    test.started?.end()
   }
 }

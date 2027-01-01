@@ -15,6 +15,8 @@ export class LoopCarrier implements MediaCarrier {
   onArrived: (message: string | Uint8Array) => void = () => {}
   /** Bytes of everything that arrived, as a running total. */
   onConfirmed: (total: number) => void = () => {}
+  /** The session closed it: nothing arrives any more. */
+  onClosed: () => void = () => {}
   private waiting: readonly (string | Uint8Array)[] = []
   private cancel: (() => void) | null = null
   private total = 0
@@ -34,10 +36,12 @@ export class LoopCarrier implements MediaCarrier {
   }
 
   close(): void {
+    if (this.isClosed) return
     this.isClosed = true
     this.cancel?.()
     this.cancel = null
     this.waiting = []
+    this.onClosed()
   }
 
   private delivers(): void {

@@ -248,6 +248,25 @@ function requestOf(args: LiveTestRequest): LiveTestRequest {
   }
 }
 
+/** Where the sound travelled, and what each of the two places brought. `null`: a test without it. */
+function soundSummary({ sound }: LiveTestReport): { readonly [key: string]: unknown } | null {
+  if (sound === null) return null
+  const { place, moves, lateSigns, connection, beside, apart } = sound
+  const carried = (one: typeof beside): { readonly [key: string]: unknown } => ({
+    frames: one.frames,
+    lateness: one.lateness,
+    missingMs: one.missingMs,
+  })
+  return {
+    travelled: place,
+    moves: moves.map(({ atMs, to }) => ({ atMs: Math.round(atMs), to })),
+    seenLate: lateSigns,
+    ownConnection: connection,
+    besidePictures: carried(beside),
+    onItsOwnConnection: apart === null ? null : carried(apart),
+  }
+}
+
 /** What a model needs of a report: the numbers that decide, and a verdict in plain words. */
 export function reportSummary(report: LiveTestReport): { readonly [key: string]: unknown } {
   const { receiving, hub, scenario } = report
@@ -266,6 +285,9 @@ export function reportSummary(report: LiveTestReport): { readonly [key: string]:
     (receiving.soundHoles ?? 0) > 0
       ? `${String(receiving.soundHoles)} hole(s) in the sound, ${String(receiving.soundMissingMs)} ms in all`
       : null,
+    report.sound?.connection === 'not-made'
+      ? 'the sound arrived late, and no connection of its own could be made for it'
+      : null,
   ].filter((problem) => problem !== null)
   return {
     verdict: problems.length === 0 ? 'fine on this line' : problems.join('; '),
@@ -276,8 +298,7 @@ export function reportSummary(report: LiveTestReport): { readonly [key: string]:
     pictures: receiving.pictures,
     pictureKbps: receiving.pictureKbps === null ? null : Math.round(receiving.pictureKbps),
     pictureLateness: receiving.pictureLateness,
-    soundFrames: receiving.soundFrames,
-    soundLateness: receiving.soundLateness,
+    sound: soundSummary(report),
     sourceDialledAgain: Math.max(0, receiving.runs - 1),
     qualitySteps: receiving.steps.map(({ atMs, served, reduced, why }) => ({
       atMs: Math.round(atMs),
@@ -379,7 +400,7 @@ export function registerLiveProtocol(server: McpServer, ctx: McpContext): void {
   )
   server.tool(
     LIVE_PROTOCOL_TEST_TOOL,
-    `Test the hub's own live protocol against a camera: a real stream on a connection of the hub's own, over the line that is named, followed from both ends for ${String(LIVE_TEST_DEFAULT_S)} s by default (${String(LIVE_TEST_MAX_S)} at most), and a short report with a verdict. It costs the hub one viewer of that camera for its length; it takes nobody's place, opens no talk, wakes no sleeping battery camera, ends by itself, and runs one at a time. Two steps: call without confirm_token for the plan and a one-shot token, then again with the SAME arguments and that token. Needs an admin \`dominevo login\`.`,
+    `Test the hub's own live protocol against a camera: a real stream on a connection of the hub's own, over the line that is named, followed from both ends; with sound its page moves the sound to a connection of its own where the line carries it badly, as a page does, and the report says where it travelled and how late it was in each place. It runs for ${String(LIVE_TEST_DEFAULT_S)} s by default (${String(LIVE_TEST_MAX_S)} at most), and a short report with a verdict. It costs the hub one viewer of that camera for its length; it takes nobody's place, opens no talk, wakes no sleeping battery camera, ends by itself, and runs one at a time. Two steps: call without confirm_token for the plan and a one-shot token, then again with the SAME arguments and that token. Needs an admin \`dominevo login\`.`,
     { ...LiveProtocolTestArgsShape, confirm_token: z.string().optional() },
     async ({ confirm_token, ...args }): Promise<ToolTextResult> =>
       text(await liveProtocolTest(ctx, requestOf(args), confirm_token)),

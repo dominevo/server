@@ -15,6 +15,7 @@ const base = buildLibPreset({
     'headless/index': 'src/headless/index.ts',
     'playback/index': 'src/playback/index.ts',
     'media-player/index': 'src/media-player/index.ts',
+    'media-player/without-screen': 'src/media-player/without-screen.ts',
   },
   externals: 'framework+ui',
 })

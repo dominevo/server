@@ -45,6 +45,11 @@
       "import": "./dist/media-player/index.js",
       "require": "./dist/media-player/index.cjs"
     },
+    "./media-player/without-screen": {
+      "types": "./dist/media-player/without-screen.d.ts",
+      "import": "./dist/media-player/without-screen.js",
+      "require": "./dist/media-player/without-screen.cjs"
+    },
     "./headless/testing": {
       "types": "./src/headless/testing.ts",
       "import": "./src/headless/testing.ts"

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ## [0.1.59] - 2027-01-01
+### Changed
+
+- The live protocol test moves the sound to its own connection, and gives it back, by the rules a page runs
 
 ### Fixed
 

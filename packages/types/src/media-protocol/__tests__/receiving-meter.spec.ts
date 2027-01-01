@@ -10,6 +10,8 @@
  * ended, and a goodbye not read -> "until the stream ended"; 0 for what never came -> "could not
  * measure"; the smallest step as the usual one -> "one short step"; 1024 entries of its own -> "room in
  * its timeline".
+ * A stream number asked of a meter that was given none -> "whichever stream"; the sound read from the
+ * pictures -> "the sound it brought".
  */
 import { describe, expect, it } from 'vitest'
 import type { MediaHeader } from '../header.js'
@@ -242,8 +244,51 @@ describe('the receiving end of a test', () => {
       followedMs: 10_000,
       receiving: meter.report(10_000),
       hub: null,
+      sound: null,
       timeline: [...meter.timeline, { atMs: 10_000, side: 'hub', what: 'ended', detail: null }],
     }
     expect(LiveTestReportSchema.safeParse(report).success).toBe(true)
+  })
+
+  it('follows whichever stream the connection carries where it was given no number', () => {
+    const meter = new ReceivingMeter(null)
+    for (let frame = 0; frame < 10; frame += 1) {
+      const stream = frame < 5 ? 1 : 2
+      meter.media(header('audio-frame', 500 + frame * 64, { stream, run: stream }), 250, frame * 64)
+    }
+    meter.text({ t: 'ended', stream: 2, reason: 'source-lost', fallback: false }, 700)
+    expect(meter.report(700)).toMatchObject({ soundFrames: 10, runs: 2, ended: 'source-lost' })
+    const one = new ReceivingMeter(1)
+    one.media(header('audio-frame', 500, { stream: 2 }), 250, 0)
+    expect(one.report(100).soundFrames).toBe(0)
+  })
+
+  it('says of the sound it brought what its report says: frames, holes and lateness', () => {
+    const meter = watched(50, () => 400)
+    for (let frame = 0; frame < 20; frame += 1) {
+      // One frame is missing, and every fourth comes 30 ms late.
+      if (frame === 9) continue
+      meter.media(
+        header('audio-frame', 500 + frame * 64),
+        250,
+        frame * 64 + (frame % 4 === 0 ? 30 : 0),
+      )
+    }
+    const { soundCarried } = meter
+    expect(soundCarried).toEqual({
+      frames: 19,
+      holes: 1,
+      missingMs: 64,
+      lateness: { medianMs: 0, p95Ms: 30, maxMs: 30 },
+    })
+    const report = meter.report(2_000)
+    expect(soundCarried.lateness).toEqual(report.soundLateness)
+    expect(soundCarried.frames).toBe(report.soundFrames)
+    expect(new ReceivingMeter(1).soundCarried).toEqual({
+      frames: 0,
+      holes: null,
+      missingMs: null,
+      lateness: null,
+    })
   })
 })

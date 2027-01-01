@@ -8,6 +8,7 @@ import type {
   LiveLateness,
   LiveReceivingSide,
   LiveServedStep,
+  LiveSoundCarried,
   LiveTimelineEvent,
 } from './live-test-report.js'
 
@@ -102,14 +103,32 @@ export class ReceivingMeter {
   private steps: readonly LiveServedStep[] = []
   private events: readonly LiveTimelineEvent[] = []
 
-  /** @param stream the number the `open` was given. */
-  constructor(private readonly stream: number) {}
+  /**
+   * @param stream the number the `open` was given. `null`: whichever stream the connection carries,
+   *   for one that has a single stream at a time.
+   */
+  constructor(private readonly stream: number | null) {}
+
+  private isOf(stream: number): boolean {
+    return this.stream === null || stream === this.stream
+  }
+
+  /** The sound this stream brought, by itself. */
+  get soundCarried(): LiveSoundCarried {
+    const holes = this.sound.holes
+    return {
+      frames: this.sound.count,
+      holes: holes?.count ?? null,
+      missingMs: holes === null ? null : Math.round(holes.missingMs),
+      lateness: this.sound.lateness,
+    }
+  }
 
   /** @param atMs since the `open` left. */
   text(message: HubMessage, atMs: number): void {
     // The goodbye of the connection ends its streams too.
     if (message.t === 'bye') return this.ends(message.reason, atMs, 'bye')
-    if (!('stream' in message) || message.stream !== this.stream) return
+    if (!('stream' in message) || !this.isOf(message.stream)) return
     switch (message.t) {
       case 'opened':
         this.openedMs ??= atMs
@@ -137,7 +156,7 @@ export class ReceivingMeter {
 
   /** A whole message of the stream. @param bytes of its payload. */
   media(header: MediaHeader, bytes: number, atMs: number): void {
-    if (header.stream !== this.stream) return
+    if (!this.isOf(header.stream)) return
     if (this.run !== header.run) this.begins(header.run)
     if (header.kind === 'audio-frame') return this.sound.arrived(atMs, header.timeMs)
     if (header.kind !== 'video-unit') return
@@ -160,7 +179,7 @@ export class ReceivingMeter {
     const { firstPictureMs, shown } = this
     const still = this.standing(atMs)
     const overMs = shown === null ? 0 : shown.lastMs - shown.firstMs
-    const holes = this.sound.holes
+    const carried = this.soundCarried
     // No picture at all is not a picture that never stood.
     const saw = firstPictureMs !== null
     return {
@@ -175,10 +194,10 @@ export class ReceivingMeter {
       stoodStill: saw ? this.stoodStill + (still > 0 ? 1 : 0) : null,
       stoodStillLongestMs: saw ? Math.round(Math.max(this.stoodStillLongestMs, still)) : null,
       pictureLateness: this.pictures.lateness,
-      soundFrames: this.sound.count,
-      soundHoles: holes?.count ?? null,
-      soundMissingMs: holes === null ? null : Math.round(holes.missingMs),
-      soundLateness: this.sound.lateness,
+      soundFrames: carried.frames,
+      soundHoles: carried.holes,
+      soundMissingMs: carried.missingMs,
+      soundLateness: carried.lateness,
       steps: [...this.steps],
       ended: this.ended,
     }

@@ -1,25 +1,40 @@
 /**
  * One test of the live protocol (planning#1792): a real stream on a connection of its own, followed
  * from both ends for the length of its scenario, and one report of it.
+ *
+ * The test's page is the player's own code without a screen: its connection (`HubLink`), and for a
+ * stream with sound the part that moves the sound to a connection of its own on a weak line
+ * (`SoundApart`). So the sound of a test travels where the sound of a page would, and the report
+ * says where that was.
  */
 import {
   decodeHubMessage,
+  decodePageMessage,
   HUB_TO_PAGE_KINDS,
   type LiveHubSide,
+  type LiveSoundMove,
+  type LiveSoundPlace,
+  type LiveSoundTravel,
   type LiveTestReport,
   type LiveTestScenario,
   type LiveTimelineEvent,
+  MediaQualitySchema,
   MediaReassembler,
   type PageMessage,
   ReceivingMeter,
 } from '@dominevo/types'
+import {
+  type ConnectionPurpose,
+  type DialCarrier,
+  HubLink,
+  SOUND_SIGN_APART_MS,
+  SoundApart,
+} from '@dominevo/ui-library/media-player/without-screen'
 import type { SessionClock } from '../media-session/session-clock.js'
 import type { ShapedCarrier } from './shaped-line.js'
+import { SCREEN_TICK_MS, TestScreen } from './test-screen.js'
+import { type SoundOfTestStream, type TestOpen, TestStream } from './test-stream.js'
 
-const STREAM = 1
-/** When a picture is confirmed, as a page does it. */
-const CONFIRM_EVERY_MS = 250
-const CONFIRM_EVERY_BYTES = 256 * 1024
 const PROFILES = {
   'live-low': 'low',
   'live-mid': 'mid',
@@ -27,25 +42,57 @@ const PROFILES = {
   'live-auto': 'auto',
   sound: 'low',
 } as const
+/** The page of a test has no address: its connections are dialled for it. */
+const TEST_HUB_URL = 'https://hub.invalid'
+/** Samples in a frame of the sound the hub sends. */
+const FRAME_SAMPLES = 1024
+const MOVES_MAX = 64
+/** One place less than a report holds: the last word of the hub is added to it. */
+const TIMELINE_MAX = 1_023
 
-/** The test's own connection, past its `hello` and `welcome`. */
-export interface LiveTestLink {
-  say(message: PageMessage): void
-  /** Every message of the hub from now on. @returns stops it. */
-  listen(heard: (message: string | Uint8Array) => void): () => void
+/** The hub's end of a connection of the test, where both ends are in one process. */
+export interface TestLine {
+  /** What the page says, handed to the hub's session. */
+  readonly hand: (text: string) => void
+  /** Every message of the hub from now on, and the end of the connection where the hub ends it. */
+  readonly listen: (heard: (message: string | Uint8Array) => void, ended: () => void) => void
+  /** The page ends the connection. */
+  readonly end: () => void
 }
 
 /**
- * What the test's page says, over a line that is shaped: its `ack` takes the way back of that line, as
- * on a real one, and the rest is heard at once.
+ * The page's end of such a connection, over a line that is shaped: its `ack` takes the way back of
+ * that line, as on a real one, and the rest is heard at once.
  */
-export function saysOver(
-  shaped: Pick<ShapedCarrier, 'acked'>,
-  hear: (message: PageMessage) => void,
-): LiveTestLink['say'] {
-  return (message) => {
-    if (message.t === 'ack') shaped.acked(() => hear(message))
-    else hear(message)
+export function dialOver(line: TestLine, shaped: Pick<ShapedCarrier, 'acked'>): DialCarrier {
+  return (events) => {
+    let isOpen = true
+    line.listen(
+      (message) => {
+        if (isOpen) events.message(message)
+      },
+      () => {
+        if (!isOpen) return
+        isOpen = false
+        events.closed(null)
+      },
+    )
+    return {
+      kind: 'websocket',
+      waitingBytes: 0,
+      send: (data) => {
+        // The page of a test has no voice.
+        if (!isOpen || typeof data !== 'string') return
+        const said = decodePageMessage(data)
+        if (said.ok && said.value.t === 'ack') shaped.acked(() => line.hand(data))
+        else line.hand(data)
+      },
+      close: () => {
+        if (!isOpen) return
+        isOpen = false
+        line.end()
+      },
+    }
   }
 }
 
@@ -54,7 +101,11 @@ export interface LiveTestInput {
   readonly camera: number
   /** What the device that receives can decode, as a page says it. */
   readonly accept: Extract<PageMessage, { t: 'open' }>['accept']
-  readonly link: LiveTestLink
+  /**
+   * How the test's page reaches the hub. With `sound`: for its connection for sound alone, which
+   * the page asks for only on a line that carries its sound badly. `null`: none can be made.
+   */
+  readonly dial: (purpose?: ConnectionPurpose) => DialCarrier | null
   /** The hub's numbers of the stream once it ended. Absent: only the receiving end is read. */
   readonly hubSide?: () => LiveHubSide | null
   readonly clock: Pick<SessionClock, 'now' | 'after'>
@@ -65,11 +116,10 @@ export function openOf(
   scenario: LiveTestScenario,
   camera: number,
   accept: LiveTestInput['accept'],
-): Extract<PageMessage, { t: 'open' }> {
+): TestOpen {
   const isSoundOnly = scenario.watch === 'sound'
   return {
     t: 'open',
-    stream: STREAM,
     camera,
     start: { kind: 'live', intent: 'play' },
     profile: PROFILES[scenario.watch],
@@ -80,43 +130,206 @@ export function openOf(
   }
 }
 
-export function runLiveTest(input: LiveTestInput): Promise<LiveTestReport> {
-  const { scenario, camera, accept, link, clock } = input
-  const meter = new ReceivingMeter(STREAM)
-  const reader = new MediaReassembler({ accept: HUB_TO_PAGE_KINDS })
-  const startedAt = clock.now()
-  const since = (): number => clock.now() - startedAt
-  let confirmedAt = Number.NEGATIVE_INFINITY
-  let unconfirmed = 0
-  const stop = link.listen((message) => {
-    if (typeof message === 'string') {
-      const read = decodeHubMessage(message)
-      if (read.ok) meter.text(read.value, since())
+/** What the connection for sound alone brought, read beside the page that listens to it. */
+class SoundConnectionTap {
+  readonly meter = new ReceivingMeter(null)
+  /** The page asked for the connection, whether or not one could be dialled. */
+  wasAsked = false
+  madeAtMs: number | null = null
+  private reader = new MediaReassembler({ accept: HUB_TO_PAGE_KINDS })
+
+  constructor(private readonly since: () => number) {}
+
+  over(dial: DialCarrier): DialCarrier {
+    return (events) => {
+      this.reader = new MediaReassembler({ accept: HUB_TO_PAGE_KINDS })
+      return dial({
+        ...events,
+        message: (data) => {
+          this.hears(data)
+          events.message(data)
+        },
+      })
+    }
+  }
+
+  private hears(data: string | Uint8Array): void {
+    const atMs = this.since()
+    if (typeof data === 'string') {
+      const read = decodeHubMessage(data)
+      if (!read.ok) return
+      if (read.value.t === 'welcome') this.madeAtMs ??= atMs
+      else this.meter.text(read.value, atMs)
       return
     }
-    const taken = reader.take(message)
+    const taken = this.reader.take(data)
     if (taken.status !== 'complete') return
-    const { header, payload } = taken.message
-    meter.media(header, payload.byteLength, since())
-    if (header.kind !== 'video-unit') return
-    // As a page does: the hub leaves out pictures that nobody confirmed.
-    unconfirmed += payload.byteLength
-    if (since() - confirmedAt < CONFIRM_EVERY_MS && unconfirmed < CONFIRM_EVERY_BYTES) return
-    confirmedAt = since()
-    unconfirmed = 0
-    link.say({ t: 'ack', stream: STREAM, seq: header.seq, bufferMs: 0 })
+    this.meter.media(taken.message.header, taken.message.payload.byteLength, atMs)
+  }
+}
+
+const noConnection = (scenario: LiveTestScenario, detail: string): LiveTestReport => ({
+  scenario,
+  followedMs: 0,
+  receiving: new ReceivingMeter(null).report(0),
+  sound: null,
+  hub: null,
+  timeline: [{ atMs: 0, side: 'receiving', what: 'no connection', detail }],
+})
+
+const byTime = (one: LiveTimelineEvent, other: LiveTimelineEvent): number => one.atMs - other.atMs
+
+export async function runLiveTest(input: LiveTestInput): Promise<LiveTestReport> {
+  const { scenario, camera, accept, dial, clock } = input
+  const now = (): number => clock.now()
+  let startedAt = now()
+  const since = (): number => now() - startedAt
+  const movesSound = scenario.watch !== 'sound' && scenario.audio
+  const tap = new SoundConnectionTap(since)
+  const link = new HubLink(
+    {
+      mintTicket: () => Promise.resolve({ ok: true, ticket: null }),
+      dialerOf: (_hubUrl, _ticket, purpose) => {
+        if (purpose === undefined) return dial()
+        tap.wasAsked = true
+        const forSound = movesSound ? dial(purpose) : null
+        return forSound === null ? null : tap.over(forSound)
+      },
+      now,
+    },
+    TEST_HUB_URL,
+  )
+  const taken = await link.acquire({ atOnce: true })
+  if (!taken.ok) {
+    link.close()
+    return noConnection(scenario, taken.kind === 'cannot' ? taken.limit : taken.detail)
+  }
+  startedAt = now()
+
+  const noted: LiveTimelineEvent[] = []
+  const notes = (what: string, detail: string | null): void => {
+    noted.push({ atMs: since(), side: 'receiving', what, detail })
+  }
+  const moves: LiveSoundMove[] = []
+  let place: LiveSoundPlace = 'beside-pictures'
+  let lateSigns = 0
+  let signAt = Number.NEGATIVE_INFINITY
+  let frameMs = 0
+  let apart: SoundApart | null = null
+  let stream: TestStream | null = null
+  const screen = new TestScreen({
+    now,
+    late: () => {
+      const at = now()
+      if (at - signAt >= SOUND_SIGN_APART_MS) {
+        signAt = at
+        lateSigns += 1
+        notes('sound late', null)
+      }
+      apart?.lateSeen()
+    },
   })
-  link.say(openOf(scenario, camera, accept))
+  /** What the view plays, whichever connection brought it. */
+  const played: SoundOfTestStream = {
+    isAsked: true,
+    config: (_part, config) => {
+      if (config !== null) frameMs = (FRAME_SAMPLES * 1000) / config.sampleRate
+    },
+    frame: (_part, timeMs) => screen.sound(timeMs, frameMs),
+  }
+  const seesPlace = (): void => {
+    const where = apart?.carries === true ? 'own-connection' : 'beside-pictures'
+    if (where === place) return
+    place = where
+    if (moves.length < MOVES_MAX) moves.push({ atMs: since(), to: where })
+    notes('sound moved', where)
+  }
+  if (movesSound) {
+    apart = new SoundApart({
+      link: link.sound,
+      camera,
+      sound: played,
+      talks: false,
+      pictures: () => {
+        const shown = stream?.liveClock ?? null
+        return shown === null ? [] : [shown]
+      },
+      pictureAt: () => stream?.pictureArrivedAt ?? null,
+      isLive: () => stream?.isOpened === true,
+      profile: () => {
+        const served = MediaQualitySchema.safeParse(stream?.served)
+        return served.success ? served.data : PROFILES[scenario.watch]
+      },
+      isTalking: () => false,
+      changed: () => {
+        stream?.fitsSound()
+        seesPlace()
+      },
+      talk: () => undefined,
+      now,
+    })
+  }
+  stream = new TestStream({
+    connection: taken.connection,
+    open: openOf(scenario, camera, accept),
+    meterOf: (id) => new ReceivingMeter(id),
+    sound: apart?.ofPictures ?? null,
+    begins: () => screen.begins(),
+    picture: (timeMs) => screen.picture(timeMs),
+    since,
+    now,
+  })
+  const meter = stream.open()
+  if (meter === null) {
+    apart?.close()
+    link.close()
+    return noConnection(scenario, 'no room for a stream')
+  }
+  apart?.begin()
+  let stopLooking: (() => void) | null = null
+  const looks = (): void => {
+    stopLooking = clock.after(SCREEN_TICK_MS, () => {
+      screen.tick()
+      looks()
+    })
+  }
+  if (apart !== null) looks()
+
+  const opened = stream
   return new Promise((resolve, reject) => {
     const finish = (): LiveTestReport => {
       const followedMs = since()
+      stopLooking?.()
+      seesPlace()
       const receiving = meter.report(followedMs)
-      if (receiving.ended === null) link.say({ t: 'close', stream: STREAM })
-      stop()
+      if (receiving.ended === null) opened.close()
+      // Read before the rest is closed: the hub's last word is of the stream that was opened.
       const hub = input.hubSide?.() ?? null
+      const sound: LiveSoundTravel | null =
+        apart === null
+          ? null
+          : {
+              place,
+              moves,
+              lateSigns,
+              connection: !tap.wasAsked ? 'not-asked' : tap.madeAtMs === null ? 'not-made' : 'made',
+              beside: meter.soundCarried,
+              apart: tap.madeAtMs === null ? null : tap.meter.soundCarried,
+            }
+      if (tap.madeAtMs !== null) {
+        noted.push({
+          atMs: tap.madeAtMs,
+          side: 'receiving',
+          what: 'sound connection',
+          detail: null,
+        })
+      }
+      apart?.close()
+      link.close()
       const ended: readonly LiveTimelineEvent[] =
         hub === null ? [] : [{ atMs: followedMs, side: 'hub', what: 'ended', detail: hub.reason }]
-      return { scenario, followedMs, receiving, hub, timeline: [...meter.timeline, ...ended] }
+      const told = [...meter.timeline, ...noted].sort(byTime).slice(-TIMELINE_MAX)
+      return { scenario, followedMs, receiving, sound, hub, timeline: [...told, ...ended] }
     }
     clock.after(scenario.durationMs, () => {
       // a failure here has to reach the caller, who gives the test's place back

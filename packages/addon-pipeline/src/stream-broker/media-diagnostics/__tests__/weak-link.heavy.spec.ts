@@ -1,7 +1,7 @@
 /**
  * The two ends of the live protocol on a line that is shaped outside them, for numbers of a real
  * kernel: the hub's end (`serveMediaSocket`, a synthetic camera and its sound) and the receiving end
- * (`runLiveTest` over a real web socket) are two processes, each started by
+ * (`runLiveTest`, the page's own code over real web sockets) are two processes, each started by
  * `scripts/weak-link-rig.sh` in a network namespace of its own.
  *
  * It asserts nothing about the line: it writes what was measured. Without `WEAK_LINK_ROLE` it does
@@ -18,12 +18,16 @@ import {
   CONNECTION_ID_HEADER,
   CONNECTION_PLACE_HEADER,
   encodeMediaReach,
-  encodeMediaText,
   type LiveTestReport,
   type LiveTestScenario,
   MEDIA_REACH_HEADER,
   MEDIA_SUBPROTOCOL,
+  SOUND_CONNECTION_QUERY,
 } from '@dominevo/types'
+import type {
+  ConnectionPurpose,
+  DialCarrier,
+} from '@dominevo/ui-library/media-player/without-screen'
 import { describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { specLogger } from '../../__tests__/fixtures/gop-stream.js'
@@ -43,7 +47,7 @@ import { MEDIA_SOCKET_DEFAULTS } from '../../media-socket/limits.js'
 import type { MediaLiveSources } from '../../media-socket/live-sources.js'
 import { serveMediaSocket } from '../../media-socket/serve-media-socket.js'
 import { WEBRTC_FALLBACK_PROFILE } from '../../webrtc/webrtc-fallback-profile.js'
-import { type LiveTestLink, runLiveTest } from '../live-test.js'
+import { runLiveTest } from '../live-test.js'
 
 const env = (name: string, otherwise = ''): string => process.env[`WEAK_LINK_${name}`] ?? otherwise
 const ROLE = env('ROLE')
@@ -160,49 +164,51 @@ describe.skipIf(ROLE !== 'hub')('the hub end of a weak line', () => {
 
 let dials = 0
 
-/** A connection as the hub hands it on, past its `hello` and `welcome`. */
-async function dial(): Promise<{ readonly link: LiveTestLink; close(): void }> {
-  const headers = {
-    [CALLER_USER_ID_HEADER]: 'ann',
-    [CALLER_USERNAME_HEADER]: 'ann',
-    [CALLER_CREDENTIAL_HEADER]: 'login-of-ann',
-    [CALLER_IS_ADMIN_HEADER]: '0',
-    [CONNECTION_ID_HEADER]: `c-${String(process.pid)}-${String((dials += 1))}`,
-    [CONNECTION_PLACE_HEADER]: 'app',
-    [MEDIA_REACH_HEADER]:
-      encodeMediaReach({
-        live: new Set([CAMERA]),
-        recordings: new Set([CAMERA]),
-        clips: new Set([CAMERA]),
-        talk: new Set([CAMERA]),
-      }) ?? '',
-  }
-  const ws = new WebSocket(`ws://${HOST}:${String(PORT)}/`, [MEDIA_SUBPROTOCOL], { headers })
-  ws.on('error', () => {})
-  // Listened for from the start: on a slow line the first message can come with the answer itself.
-  const welcomed = new Promise<void>((done, failed) => {
-    ws.once('message', () => done())
-    ws.once('close', () => failed(new Error('closed before its welcome')))
-  })
-  await new Promise<void>((done, failed) => {
-    ws.once('open', () => done())
-    ws.once('error', failed)
-  })
-  ws.send(encodeMediaText({ t: 'hello', caps: [] }))
-  await welcomed
-  return {
-    link: {
-      say: (message) => {
-        if (ws.readyState === ws.OPEN) ws.send(encodeMediaText(message))
+/**
+ * The page's end of a connection as the hub hands it on. What is said before the socket is open
+ * waits for it.
+ */
+function dial(purpose?: ConnectionPurpose): DialCarrier {
+  return (events) => {
+    const headers = {
+      [CALLER_USER_ID_HEADER]: 'ann',
+      [CALLER_USERNAME_HEADER]: 'ann',
+      [CALLER_CREDENTIAL_HEADER]: 'login-of-ann',
+      [CALLER_IS_ADMIN_HEADER]: '0',
+      [CONNECTION_ID_HEADER]: `c-${String(process.pid)}-${String((dials += 1))}`,
+      [CONNECTION_PLACE_HEADER]: 'app',
+      [MEDIA_REACH_HEADER]:
+        encodeMediaReach({
+          live: new Set([CAMERA]),
+          recordings: new Set([CAMERA]),
+          clips: new Set([CAMERA]),
+          talk: new Set([CAMERA]),
+        }) ?? '',
+    }
+    const asked = purpose === 'sound' ? `?${SOUND_CONNECTION_QUERY}=1` : ''
+    const url = `ws://${HOST}:${String(PORT)}/${asked}`
+    const ws = new WebSocket(url, [MEDIA_SUBPROTOCOL], { headers })
+    let waiting: readonly (string | Uint8Array)[] = []
+    ws.on('error', () => {})
+    ws.on('open', () => {
+      for (const message of waiting) ws.send(message)
+      waiting = []
+    })
+    ws.on('message', (data: Buffer, binary: boolean) =>
+      events.message(binary ? data : data.toString('utf8')),
+    )
+    ws.on('close', (code) => events.closed(code))
+    return {
+      kind: 'websocket',
+      get waitingBytes() {
+        return ws.bufferedAmount
       },
-      listen: (heard) => {
-        const told = (data: Buffer, binary: boolean): void =>
-          heard(binary ? data : data.toString('utf8'))
-        ws.on('message', told)
-        return () => void ws.off('message', told)
+      send: (data) => {
+        if (ws.readyState === ws.OPEN) ws.send(data)
+        else if (ws.readyState === ws.CONNECTING) waiting = [...waiting, data]
       },
-    },
-    close: () => ws.terminate(),
+      close: () => ws.terminate(),
+    }
   }
 }
 
@@ -214,66 +220,15 @@ const realClock = {
   },
 }
 
-/**
- * The sound of a page that moves it: with the pictures at first, then on a connection of its own,
- * and no longer with the pictures from the first frame that arrives there.
- */
-async function followMoved(
-  watch: LiveTestScenario['watch'],
-  durationMs: number,
-  moveAfterMs: number,
-): Promise<readonly [pictures: LiveTestReport, sound: LiveTestReport]> {
-  const first = await dial()
-  let stream: number | null = null
-  const beside: LiveTestLink = {
-    say: (message) => {
-      if (message.t === 'open') stream = message.stream
-      first.link.say(message)
-    },
-    listen: first.link.listen,
-  }
-  const pictures = runLiveTest({
-    scenario: { watch, audio: true, durationMs, line: { kind: 'as-is' } },
-    camera: CAMERA,
-    accept: ACCEPT,
-    link: beside,
-    clock: realClock,
-  }).finally(() => first.close())
-  await new Promise((next) => setTimeout(next, moveAfterMs))
-  const second = await dial()
-  // The first frame of sound is the second message in bytes: its config comes before it.
-  let heard = 0
-  const stop = second.link.listen((data) => {
-    if (typeof data === 'string' || (heard += 1) < 2) return
-    stop()
-    if (stream !== null) first.link.say({ t: 'setAudio', stream, on: false })
-  })
-  const sound = runLiveTest({
-    scenario: {
-      watch: 'sound',
-      audio: true,
-      durationMs: durationMs - moveAfterMs - 500,
-      line: { kind: 'as-is' },
-    },
-    camera: CAMERA,
-    accept: ACCEPT,
-    link: second.link,
-    clock: realClock,
-  }).finally(() => second.close())
-  return [await pictures, await sound]
-}
-
-async function follow(scenario: LiveTestScenario): Promise<LiveTestReport> {
-  const { link, close } = await dial()
-  const report = await runLiveTest({
+/** @param movesSound the page may make its connection for sound alone, as on a weak line. */
+function follow(scenario: LiveTestScenario, movesSound = false): Promise<LiveTestReport> {
+  return runLiveTest({
     scenario,
     camera: CAMERA,
     accept: ACCEPT,
-    link,
+    dial: (purpose) => (purpose === 'sound' && !movesSound ? null : dial(purpose)),
     clock: realClock,
   })
-  close()
-  return report
 }
 
 /** The numbers of one end, and the moments that explain them. */
@@ -303,10 +258,13 @@ describe.skipIf(ROLE !== 'receiver')('the receiving end of a weak line', () => {
       // The moment the line may begin to change, for who shapes it.
       writeFileSync(`${env('MARK', '/tmp/weak-link.mark')}.${String(rep)}`, '')
       if (env('SOUND') === 'moved') {
-        const moveAfterMs = Number(env('MOVE_AFTER', '3')) * 1000
-        const [beside, moved] = await followMoved(watch, durationMs, moveAfterMs)
-        write(rowOf('pictures', rep, beside))
-        write(rowOf('sound', rep, moved))
+        // The sound of a page that moves it: with the pictures until the line is seen to be weak.
+        const moved = await follow(
+          { watch, audio: true, durationMs, line: { kind: 'as-is' } },
+          true,
+        )
+        write(rowOf('pictures', rep, moved))
+        write({ side: 'sound', cell: env('CELL'), variant: env('VARIANT'), rep, ...moved.sound })
         await new Promise((next) => setTimeout(next, 2_000))
         continue
       }

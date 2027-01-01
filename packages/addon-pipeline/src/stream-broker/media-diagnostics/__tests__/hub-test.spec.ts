@@ -7,6 +7,9 @@
  * place"; `asGlance` left out -> "as a look"; no second question after `codec-unasked` -> "as a look";
  * `test` not cleared at the end -> "one at a time"; the book not told of an end -> "the last that
  * ended"; `endAll` without the test -> "a hub that stops".
+ * The test's connection for sound alone: no look at the one it has -> "one beside it"; not closed with
+ * the test -> "ends with the test"; `endAll` without it -> "ends with the test"; `soundAlone` not set on
+ * its session -> "the sound and nothing else"; no second line dialled by the test -> "moves its sound".
  */
 import {
   decodeHubMessage,
@@ -19,9 +22,10 @@ import {
   type MediaReach,
   type PageMessage,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { OPENED, openLive, SessionRig } from '../../media-session/__tests__/fixtures/session-rig.js'
 import { LOW, SyntheticCamera } from '../../media-session/__tests__/fixtures/synthetic-camera.js'
+import { SyntheticSound } from '../../media-session/__tests__/fixtures/synthetic-sound.js'
 import type { LiveOpener, LiveOpenRequest } from '../../media-session/index.js'
 import { MEDIA_SOCKET_DEFAULTS } from '../../media-socket/limits.js'
 import {
@@ -49,6 +53,8 @@ const reachOf = (cameras: readonly number[]): MediaReach => ({
 interface HubOptions {
   /** The opener asks about this codec before it opens anything. */
   readonly asksCodec?: boolean
+  /** The cameras hand their sound over so long after it was heard. */
+  readonly soundDelayMs?: number
 }
 
 /** A hub with two cameras, one stream of each camera at most, and room for one connection. */
@@ -57,7 +63,9 @@ function hub(options: HubOptions = {}) {
   const { clock } = rig
   for (const camera of [CAMERA, OTHER_CAMERA]) {
     rig.cameras.set(camera, new SyntheticCamera(clock, LOW))
+    rig.sounds.set(camera, new SyntheticSound(clock, { delayMs: options.soundDelayMs ?? 0 }))
   }
+  const soundAlone: LiveOpenRequest[] = []
   const asked: LiveOpenRequest[] = []
   const opener: LiveOpener = {
     open: (request) => {
@@ -68,6 +76,15 @@ function hub(options: HubOptions = {}) {
           ? { ok: false, refusal: { reason: 'codec-unasked', fallback: false, codec: H264 } }
           : rig.openingOf(request.camera),
       )
+    },
+    openSoundOnly: (request) => {
+      soundAlone.push(request)
+      const sound = rig.sounds.get(request.camera)
+      if (sound === undefined) {
+        return Promise.resolve({ ok: false, refusal: { reason: 'not-found', fallback: false } })
+      }
+      const opened = { ...OPENED, audio: true }
+      return Promise.resolve({ ok: true, opened, sound, release: () => sound.release() })
     },
   }
   const connections = new MediaConnections({
@@ -108,7 +125,17 @@ function hub(options: HubOptions = {}) {
   }
   const test = (more: Partial<Parameters<typeof runHubTest>[1]> = {}): Promise<LiveTestResult> =>
     runHubTest({ connections, clock, random: () => 0.5 }, { deviceId: CAMERA, ...more })
-  return { rig, clock, connections, asked, person, test, run: (ms: number) => rig.run(ms, 5) }
+  /** Moves the hub's clock and the timers of the test's page together, under `vi.useFakeTimers`. */
+  const runBoth = async (ms: number): Promise<void> => {
+    for (let left = ms; left > 0; left -= 5) {
+      await rig.run(5, 5)
+      vi.advanceTimersByTime(5)
+      await Promise.resolve()
+      await Promise.resolve()
+    }
+  }
+  const run = (ms: number): Promise<void> => rig.run(ms, 5)
+  return { rig, clock, connections, asked, soundAlone, person, test, run, runBoth }
 }
 
 const TEN_S = 10_000
@@ -233,6 +260,120 @@ describe("the hub's own test of the live protocol", () => {
     await run(1_600)
     const result = await running
     expect(result.ok && result.report.hub?.reason).toBe('hub-stopping')
+  })
+})
+
+describe("the sound of the hub's own test", () => {
+  const asked = { camera: CAMERA, onStreamEnded: () => {} }
+  /** A test that runs, and what the hub says on a connection for sound alone beside it. */
+  function begun() {
+    const made = hub()
+    const { connections, clock } = made
+    const started = connections.startTest(
+      connections.testTicket() ?? '',
+      asked,
+      new LoopCarrier(clock),
+    )
+    if (started === null) throw new Error('no test')
+    const heard: HubMessage[] = []
+    const loop = new LoopCarrier(clock)
+    loop.onArrived = (message) => {
+      const read = typeof message === 'string' ? decodeHubMessage(message) : null
+      if (read?.ok === true) heard.push(read.value)
+    }
+    return { ...made, started, heard, loop }
+  }
+
+  it('has one connection for sound alone beside it, which takes no place and is in the book', async () => {
+    const { connections, clock, started, loop, person, run } = begun()
+    const sound = started.soundAlone(loop)
+    expect(sound).not.toBeNull()
+    expect(started.soundAlone(new LoopCarrier(clock))).toBeNull()
+    expect(connections.size).toBe(0)
+    expect(connections.watchedCameras()).toEqual([])
+    const booked = connections.sessions().open.map((one) => [one.test, one.soundAlone])
+    expect(booked.toSorted()).toEqual([
+      [true, false],
+      [true, true],
+    ])
+    // The one connection this hub has room for is still free.
+    person().says(openLive(1, CAMERA))
+    await run(200)
+    expect(connections.watchedCameras()).toEqual([CAMERA])
+    // It ended by itself: the test may have another one.
+    sound?.end()
+    expect(started.soundAlone(new LoopCarrier(clock))).not.toBeNull()
+    started.end()
+  })
+
+  it('serves the sound of its camera there and nothing else', async () => {
+    const { started, loop, heard, run, soundAlone } = begun()
+    const sound = started.soundAlone(loop)
+    sound?.text(encodeMediaText({ t: 'hello', caps: [] }))
+    sound?.text(encodeMediaText(openLive(1, CAMERA)))
+    sound?.text(encodeMediaText({ ...openLive(2, OTHER_CAMERA), pictures: false }))
+    sound?.text(encodeMediaText({ ...openLive(3, CAMERA), audio: true, pictures: false }))
+    await run(300)
+    const refused = heard.flatMap((message) => (message.t === 'refused' ? [message] : []))
+    expect(refused.map(({ stream, reason }) => [stream, reason])).toEqual([
+      [1, 'command-unsupported'],
+      [2, 'not-found'],
+    ])
+    expect(heard.find((message) => message.t === 'opened')).toMatchObject({ stream: 3 })
+    // As a look: a camera that sleeps is not woken for the sound of a test.
+    expect(soundAlone.map(({ camera, start }) => [camera, start.intent])).toEqual([
+      [CAMERA, 'glance'],
+    ])
+    started.end()
+  })
+
+  it('ends with the test, and with a hub that stops', async () => {
+    const one = begun()
+    one.started.soundAlone(one.loop)
+    one.started.end()
+    expect(one.connections.sessions().open).toEqual([])
+    expect(
+      one.connections
+        .sessions()
+        .ended.map(({ soundAlone }) => soundAlone)
+        .toSorted(),
+    ).toEqual([false, true])
+    expect(one.started.soundAlone(new LoopCarrier(one.clock))).toBeNull()
+    const other = begun()
+    other.started.soundAlone(other.loop)
+    other.connections.stop()
+    expect(other.connections.sessions().open).toEqual([])
+    const reasons = other.connections.sessions().ended.map(({ endReason }) => endReason)
+    expect(reasons).toEqual(['hub-stopping', 'hub-stopping'])
+  })
+
+  it('moves its sound to that connection where it arrives late for its pictures, and says so', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    try {
+      const { test, runBoth, connections, soundAlone } = hub({ soundDelayMs: 400 })
+      const running = test({ audio: true, durationS: 8 })
+      await runBoth(4_000)
+      const open = connections.sessions().open.map((one) => [one.test, one.soundAlone])
+      expect(open.toSorted()).toEqual([
+        [true, false],
+        [true, true],
+      ])
+      await runBoth(4_100)
+      const result = await running
+      if (!result.ok) throw new Error(result.reason)
+      const { sound } = result.report
+      expect(sound).toMatchObject({ place: 'own-connection', connection: 'made' })
+      expect(sound?.moves.map(({ to }) => to)).toEqual(['own-connection'])
+      expect(sound?.apart?.frames).toBeGreaterThan(50)
+      expect(soundAlone.map(({ camera }) => camera)).toEqual([CAMERA])
+      // The hub's last word is of the stream with the pictures, not of the one for sound.
+      expect(result.report.hub).toMatchObject({ stream: 1, reason: 'closed by the page' })
+      // Both connections of the test are over with it.
+      expect(connections.sessions().open).toEqual([])
+      expect(connections.testTicket()).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

@@ -18,6 +18,7 @@ import {
   type MediaCarrier,
   type MediaCarrierEvents,
   MediaSession,
+  type MediaSessionDeps,
   NotRewrittenLog,
   type RecordedViewer,
   type StreamGate,
@@ -112,12 +113,22 @@ export interface TestAsked {
   readonly onStreamEnded: (facts: LiveHubSide) => void
 }
 
-/** The session of a test, for the page of the test: what it says, and its end. */
-export interface TestStarted {
+/** One connection of a test, for the page of the test: what it says, and its end. */
+export interface TestConnection {
   confirmed(total: number): void
   text(message: string): void
-  /** The test is over: its connection ends, and another test may be asked for. */
+  /** It ends. With the first one the test is over, and another test may be asked for. */
   end(): void
+}
+
+/** The session of a test: its connection, and the one its page may make beside it for sound alone. */
+export interface TestStarted extends TestConnection {
+  /**
+   * The test's connection for sound alone, as a page makes one on a weak line. It serves the sound
+   * of the test's camera and nothing else, takes no place either, and ends with the test. `null`:
+   * the test has one already, or is over.
+   */
+  soundAlone(carrier: MediaCarrier): TestConnection | null
 }
 
 interface HeldTest {
@@ -125,6 +136,8 @@ interface HeldTest {
   readonly expiresAt: number
   /** `null` until the ticket is spent. */
   readonly session: MediaSession | null
+  /** Of its connection for sound alone. `null`: it has none now. */
+  readonly sound: MediaSession | null
 }
 
 const EVERYBODY_ELSE: ReadonlySet<number> = new Set()
@@ -303,7 +316,7 @@ export class MediaConnections {
     const isTaken = held !== null && (held.session !== null || held.expiresAt > now)
     if (this.stopped || isTaken) return null
     const ticket = randomBytes(16).toString('base64url')
-    this.test = { ticket, expiresAt: now + TEST_TICKET_TTL_MS, session: null }
+    this.test = { ticket, expiresAt: now + TEST_TICKET_TTL_MS, session: null, sound: null }
     return ticket
   }
 
@@ -334,37 +347,71 @@ export class MediaConnections {
       },
       place: 'app',
     }
-    const session = new MediaSession({
-      carrier,
-      limits: { streams: 1 },
-      liveProtocolDefault: this.deps.liveProtocolDefault(),
-      gate: testGate(camera),
-      live: testOpener(openerFor(caller)),
-      logger,
-      notRewritten: this.notRewritten,
-      clock: this.clock,
+    const live = testOpener(openerFor(caller))
+    /** A connection of the test: outside the map of the people's, and in the book. */
+    const connectionOf = (
+      id: string,
+      over: MediaCarrier,
+      forSound: boolean,
+      told: Pick<MediaSessionDeps, 'onStreamEnded' | 'onEnded'>,
+    ): MediaSession => {
+      const made = new MediaSession({
+        carrier: over,
+        limits: { streams: 1 },
+        liveProtocolDefault: this.deps.liveProtocolDefault(),
+        gate: testGate(camera),
+        live,
+        ...(forSound ? { soundAlone: true } : {}),
+        logger,
+        notRewritten: this.notRewritten,
+        clock: this.clock,
+        ...told,
+      })
+      const who = { connectionId: id, carrier: over.kind, place: caller.place }
+      const facts = { ...who, soundAlone: forSound, test: true, userId: caller.userId }
+      this.book.opened({ ...facts, username: null }, () => made.snapshot())
+      logger.info('media test connection opened', {
+        tags: { deviceId: camera },
+        meta: { connectionId: id, soundAlone: forSound },
+      })
+      return made
+    }
+    const session = connectionOf(connectionId, carrier, false, {
       onStreamEnded: (facts) => {
         this.book.streamEnded(connectionId, facts)
         asked.onStreamEnded(facts)
       },
       onEnded: (reason) => {
         this.book.closed(connectionId, reason)
-        if (this.test?.session === session) this.test = null
+        const running = this.test
+        if (running === null || running.session !== session) return
+        this.test = null
+        running.sound?.close('normal', 'the test is over')
       },
     })
     this.test = { ...held, session }
-    const who = { connectionId, carrier: carrier.kind, place: caller.place, soundAlone: false }
-    this.book.opened({ ...who, test: true, userId: caller.userId, username: null }, () =>
-      session.snapshot(),
-    )
-    logger.info('media test connection opened', {
-      tags: { deviceId: camera },
-      meta: { connectionId },
+    const ofSession = (one: MediaSession): TestConnection => ({
+      confirmed: (total) => one.confirmed(total),
+      text: (message) => one.receiveText(message),
+      end: () => one.close('normal', 'the test is over'),
     })
     return {
-      confirmed: (total) => session.confirmed(total),
-      text: (message) => session.receiveText(message),
-      end: () => session.close('normal', 'the test is over'),
+      ...ofSession(session),
+      soundAlone: (over) => {
+        const running = this.test
+        if (running === null || running.session !== session || running.sound !== null) return null
+        const soundId = `${connectionId}-sound`
+        const sound: MediaSession = connectionOf(soundId, over, true, {
+          onStreamEnded: (facts) => this.book.streamEnded(soundId, facts),
+          onEnded: (reason) => {
+            this.book.closed(soundId, reason)
+            const now = this.test
+            if (now !== null && now.sound === sound) this.test = { ...now, sound: null }
+          },
+        })
+        this.test = { ...running, sound }
+        return ofSession(sound)
+      },
     }
   }
 
@@ -384,7 +431,9 @@ export class MediaConnections {
 
   endAll(reason: MediaByeReason, detail: string): void {
     for (const { session } of [...this.open.values()]) session?.close(reason, detail)
-    this.test?.session?.close(reason, detail)
+    const test = this.test
+    test?.sound?.close(reason, detail)
+    test?.session?.close(reason, detail)
   }
 
   /**
