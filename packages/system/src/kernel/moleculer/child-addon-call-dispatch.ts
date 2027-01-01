@@ -1,7 +1,7 @@
 import type { AddonCallInput, AddonSettingsMethod } from '../transport/child-cap-protocol.js'
 import type { CustomActionRegistry } from '../custom-action-registry.js'
 import { acceptNodeStreamDialInChild } from '../node-streams/node-stream-dial-router.js'
-import { requireHomeSettingsScope } from '@dominevo/types'
+import { requireHomeSettingsScope } from '@dominevo/types/addon'
 import type { IDominevoAddon, AddonDataPlaneEndpoint, ScopedSettingsScope } from '@dominevo/types'
 
 /**
