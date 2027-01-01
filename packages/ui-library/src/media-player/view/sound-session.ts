@@ -272,7 +272,10 @@ export class SoundSession {
       this.input.link.tryNow()
       return void this.attach()
     }
-    if (wasHidden) this.tryNow()
+    if (!wasHidden) return
+    this.tryNow()
+    // A mute that grew long while the page was away moved nothing then.
+    this.fitsRoute()
   }
 
   close(): void {

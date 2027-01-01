@@ -18,9 +18,11 @@ import {
   SOUND_AGAIN_MS,
   SOUND_DIALS_MAX,
   SOUND_IDLE_CLOSE_MS,
+  SOUND_LIVELY_MS,
 } from '../../connection'
 import { AAC_16K, type FakeSocket, fakeHub } from '../../connection/__tests__/fake-hub'
 import { ALIVE_ANSWER_MS } from '../../connection/alive'
+import { PONG_MAX_MS } from '../../connection/media-connection'
 import type { PictureMoment, PicturePart } from '../../sink'
 import { fakeScreen } from '../../sink/__tests__/fake-media'
 import { fakeSpeaker } from '../../sink/__tests__/fake-speaker'
@@ -33,6 +35,7 @@ import {
   SoundApart,
 } from '../sound-apart'
 import type { SoundNews } from '../sound-news'
+import { SIGN_OF_LIFE_MS } from '../sign-of-life'
 import { ViewSound } from '../view-sound'
 import type { LiveClock } from '../view-stream'
 import { flush, HUB, type Open, served, weak } from './view-rig'
@@ -935,6 +938,82 @@ describe('the connection for sound as the others find it', () => {
     await view.goesOn(ALIVE_ANSWER_MS + 100)
     expect(connection.isOpen).toBe(false)
     expect(view.link.sound.isWanted).toBe(false)
+  })
+
+  it('is not closed by a short wait while it brings sound: one answer may be late', async () => {
+    const view = rig()
+    await view.begins()
+    await view.weak()
+    await view.goesOn(3_000)
+    const [socket] = view.soundSockets()
+    if (socket === undefined) throw new Error('no connection for sound')
+    const hold = view.link.sound.hold()
+    const connection = await hold.acquire()
+    if (connection === null) throw new Error('no connection for sound')
+    // The line stands still for a moment, as where a packet is sent again.
+    view.state.deaf.add(socket)
+    hold.probe(connection, SIGN_OF_LIFE_MS)
+    await view.goesOn(SIGN_OF_LIFE_MS + 200)
+    view.state.deaf.delete(socket)
+    await view.goesOn(ALIVE_ANSWER_MS)
+    expect(socket.closedWith).toBeNull()
+    expect(view.apart.carries).toBe(true)
+  })
+
+  it('is closed after the longer wait where it brought sound and is dead', async () => {
+    const view = rig()
+    await view.begins()
+    await view.weak()
+    await view.goesOn(3_000)
+    const [socket] = view.soundSockets()
+    if (socket === undefined) throw new Error('no connection for sound')
+    const hold = view.link.sound.hold()
+    const connection = await hold.acquire()
+    if (connection === null) throw new Error('no connection for sound')
+    view.state.deaf.add(socket)
+    hold.probe(connection, SIGN_OF_LIFE_MS)
+    await view.goesOn(ALIVE_ANSWER_MS + 100)
+    expect(socket.closedWith).not.toBeNull()
+  })
+
+  it('is closed by a short wait where it was quiet before', async () => {
+    const view = rig()
+    const { hold, connection, socket } = await held(view)
+    await view.goesOn(SOUND_LIVELY_MS + 500)
+    view.state.deaf.add(socket)
+    hold.probe(connection, SIGN_OF_LIFE_MS)
+    await view.goesOn(SIGN_OF_LIFE_MS + 100)
+    expect(connection.isOpen).toBe(false)
+  })
+
+  it('is not closed under a running talk by a wait shorter than its own for a dead line', async () => {
+    const view = rig()
+    const { hold, connection, socket } = await held(view)
+    const talk = connection.stream({
+      events: { message: () => undefined, media: () => undefined, lost: () => undefined },
+      bufferMs: () => 0,
+    })
+    const speaks = async (ms: number): Promise<void> => {
+      for (let passed = 0; passed < ms; passed += 100) {
+        talk?.voice(passed, Uint8Array.of(1))
+        await view.goesOn(100)
+      }
+    }
+    await speaks(SOUND_LIVELY_MS + 500)
+    view.state.deaf.add(socket)
+    hold.probe(connection, SIGN_OF_LIFE_MS)
+    await speaks(ALIVE_ANSWER_MS + 500)
+    expect(connection.isOpen).toBe(true)
+    // Its answer comes late, and it lives.
+    view.state.deaf.delete(socket)
+    connection.ping()
+    await speaks(PONG_MAX_MS)
+    expect(connection.isOpen).toBe(true)
+    // One that answers nothing for as long as a dead line does is closed, talk or not.
+    view.state.deaf.add(socket)
+    hold.probe(connection, SIGN_OF_LIFE_MS)
+    await speaks(PONG_MAX_MS + 200)
+    expect(connection.isOpen).toBe(false)
   })
 
   it('counts one failed dial once, however many wait for it', async () => {

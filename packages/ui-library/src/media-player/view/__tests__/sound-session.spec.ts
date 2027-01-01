@@ -618,6 +618,26 @@ describe('on a page with a connection for sound alone', () => {
     expect(rig.events.trouble).not.toHaveBeenCalled()
   })
 
+  it('lets it go when the page was away as the mute grew long, and is back', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(1_000)
+    rig.session.setMuted(true)
+    await rig.goesOn(SOUND_IDLE_CLOSE_MS - 2_000)
+    rig.session.hidden()
+    await rig.goesOn(4_000)
+    // A page that is away moves nothing.
+    expect(rig.hub.sockets[1]?.closedWith).toBeNull()
+    rig.session.visible()
+    await rig.goesOn(2_000)
+    expect(rig.hub.sockets[1]?.closedWith).not.toBeNull()
+    expect(rig.hub.sockets[0]?.closedWith).toBeNull()
+    expect(rig.hub.sockets[0]?.said('open')).toHaveLength(2)
+    expect(rig.events.trouble).not.toHaveBeenCalled()
+  })
+
   it('keeps a running talk on its connection through a long mute', async () => {
     const rig = soundRig({ isMuted: false })
     rig.session.start()

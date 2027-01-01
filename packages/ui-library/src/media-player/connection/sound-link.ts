@@ -3,8 +3,9 @@
  * pictures waits behind them whenever a packet of theirs is sent again; on a connection of its own it
  * does not. It is made only where that was seen to happen, again and again, and somebody listens; it
  * is the only one of its kind on the page, and it is let go a while after the last listener. One
- * that answers no probe is closed: at once where the page asks, as after sleep. Nothing else closes
- * it for who is still on it.
+ * that answers no probe is closed: at once where the page asks, as after sleep, unless it brought
+ * something a moment ago or carries a talk (`leastWait`). Nothing else closes it for who is still
+ * on it.
  *
  * A hub that does not offer streams without pictures or does not say where it places sound
  * (`sound-clock`: an older one would count this connection as any other), an address it cannot be made at, and an address
@@ -14,7 +15,7 @@
  */
 import { ALIVE_ANSWER_MS } from './alive'
 import type { Acquired, HubLink, HubWord } from './hub-link'
-import type { MediaConnection } from './media-connection'
+import { type MediaConnection, PONG_MAX_MS } from './media-connection'
 
 /** Nobody listens for so long: the connection goes. */
 export const SOUND_IDLE_CLOSE_MS = 30_000
@@ -25,6 +26,8 @@ export const SOUND_WEAK_SIGNS = 3
 export const SOUND_WEAK_WITHIN_MS = 10_000
 /** Signs closer than this are one: late sound is said with every frame of it. */
 export const SOUND_SIGN_APART_MS = 1_000
+/** It brought something, or carried talk, within so long: it is in use, and no short wait judges it. */
+export const SOUND_LIVELY_MS = 2_000
 /** So many times in a row it could not be made at an address: not there again. */
 export const SOUND_DIALS_MAX = 3
 
@@ -216,9 +219,23 @@ export class SoundLink {
     if (connection !== this.connection || !connection.isOpen) return
     const askedAt = this.input.now()
     connection.ping()
-    setTimeout(() => {
-      if (connection.isOpen && connection.heardAt < askedAt) this.lost(connection)
-    }, withinMs)
+    setTimeout(
+      () => {
+        if (connection.isOpen && connection.heardAt < askedAt) this.lost(connection)
+      },
+      Math.max(withinMs, this.leastWait(connection, askedAt)),
+    )
+  }
+
+  /**
+   * The shortest wait that may close it. Where a packet is sent again an answer is late, not missing:
+   * one that brought something a moment ago waits as long as a page that asks, and one with a talk
+   * on it as long as a line takes to be called dead.
+   */
+  private leastWait(connection: MediaConnection, now: number): number {
+    const { voicedAt } = connection
+    if (voicedAt !== null && now - voicedAt < SOUND_LIVELY_MS) return PONG_MAX_MS
+    return now - connection.heardAt < SOUND_LIVELY_MS ? ALIVE_ANSWER_MS : 0
   }
 
   /** @param forGood no other attempt at this address changes it. */

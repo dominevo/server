@@ -851,12 +851,18 @@ without pictures.
   its own stream up, and while a person talks over it only the sound goes back: the talk is never ended by this,
   and the stream is judged again after it. A `busy` refusal closes that stream only. The connection is probed
   (a ping, 1 s to answer; at a tap on an open one the sign of life of the main connection) on such a silence, on
-  `tryNow` and on `visible`, and closed only when nothing answers. After the page moved, the old one is left by
-  whoever is on it before the new address is asked.
+  `tryNow` and on `visible`, and closed only when nothing answers. The short wait of a tap judges only a connection
+  that was quiet: one that brought anything within the last 2 s waits 1 s, and one the page sent voice on within
+  the last 2 s waits 5 s, as long as a line takes to be called dead (`SoundLink.leastWait`), so a packet that is
+  sent again closes nothing under a talk. After the page moved, the old one is left by whoever is on it before the
+  new address is asked.
 - **The sound moves without a hole, both ways.** The picture stream carries it until the stream without pictures
   has joined it, and only then is told `setAudio` off; given back on purpose (another address, another quality, no
   gain) it is carried here until the picture stream brings it again, 1.5 s at most. `SoundSession` opens its new
-  stream before it closes the old one, and a mute is `setAudio` alone.
+  stream before it closes the old one. A mute is `setAudio` alone for its first 30 s; after that the stream of a
+  `SoundSession` moves back to the connection of the page and the one for sound is let go, and an unmute takes it
+  again. A page that was away when the 30 s were over moves it when it is back. A talk keeps the stream where it is
+  until it is over.
 - **Where the sound belongs on the picture's time** is said by the hub: `clock` on a live stream with pictures
   (`welcome.features` has `sound-clock`) gives one moment of the hub's clock and its time on the run, with the run
   and again whenever the hub moves it (it follows the camera's clock in steps of over 100 ms). A stream without

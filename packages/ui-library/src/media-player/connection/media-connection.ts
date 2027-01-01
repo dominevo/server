@@ -78,6 +78,8 @@ export class MediaConnection {
   readonly since: number
   /** When anything last came from the hub. */
   heardAt: number
+  /** When the page last sent voice on it. `null`: it never did. */
+  voicedAt: number | null = null
   private readonly carrier: MediaCarrier
   private readonly reader = new MediaReassembler({ accept: HUB_TO_PAGE_KINDS })
   private readonly streams = new Map<number, OpenStream>()
@@ -160,6 +162,7 @@ export class MediaConnection {
         nextVoice += 1
         const header = { kind: 'voice', seq, timeMs, epoch: 0, run: 0, stream: id } as const
         carrier.send(new Uint8Array(encodeMediaMessage(header, payload)))
+        this.voicedAt = this.now()
         return seq
       },
       close: () => {
