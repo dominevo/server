@@ -64,12 +64,14 @@ import { episodeThumbPath, singleOutcome, watchActions, type WatchAction } from 
 import { MediaSeriesInfoSheet } from './components/MediaSeriesInfoSheet.js'
 import { MediaEpisodeSheet } from './components/MediaEpisodeSheet.js'
 import { MediaBlockedFor } from './components/MediaBlockedFor.js'
+import { MediaCoverSheet } from './components/MediaCoverSheet.js'
 import { MediaCastRow, MediaCastRowSkeleton } from './components/MediaCastRow.js'
 import { MediaSeriesActions } from './components/MediaSeriesActions.js'
 import { useMediaDevice } from './use-media-device.js'
 import { detailFacts, ratingAndRuntime } from './media-watchlist.js'
 import { useWatchMenu } from './use-watch-menu.js'
 import { useFilesMenu } from './use-files-menu.js'
+import { useFilesAdmin } from './use-media-files.js'
 import type { MediaMenuEntry, MediaMenuSection } from './components/MediaWatchSheet.js'
 import type { MediaItemSummary } from './media-model.js'
 import {
@@ -264,6 +266,15 @@ export function MediaSeriesScreen({
     label: t(action === 'watched' ? 'media.watch.markWatched' : 'media.watch.markUnwatched'),
     onPress: () => markSeasonNow(action === 'watched'),
   })
+  // An administrator's: the hub refuses everyone else, and for them there is no entry.
+  const admin = useFilesAdmin()
+  const [coverSeason, setCoverSeason] = useState<number | null>(null)
+  const coverEntry = (seasonNumber: number): MediaMenuEntry => ({
+    id: 'cover',
+    icon: 'image',
+    label: t('media.cover.menu'),
+    onPress: () => setCoverSeason(seasonNumber),
+  })
   const seasonSection = (): readonly MediaMenuSection[] =>
     seasonRow === undefined || episodes.data === undefined
       ? []
@@ -271,7 +282,10 @@ export function MediaSeriesScreen({
           {
             id: 'season',
             title: t(seasonLabelKey(seasonRow.seasonNumber), { number: seasonRow.seasonNumber }),
-            entries: seasonActions.map(markEntry),
+            entries: [
+              ...seasonActions.map(markEntry),
+              ...(admin ? [coverEntry(seasonRow.seasonNumber)] : []),
+            ],
           },
         ]
   const filesMenu = useFilesMenu(seriesId)
@@ -701,6 +715,11 @@ export function MediaSeriesScreen({
         onClose={() => setInfoOpen(false)}
       />
       {watchMenu.sheet}
+      <MediaCoverSheet
+        seriesId={seriesId}
+        seasonNumber={coverSeason}
+        onClose={() => setCoverSeason(null)}
+      />
       {cast.sheet}
       <MediaCastBar exceptItemId={onTv?.itemId} />
     </View>

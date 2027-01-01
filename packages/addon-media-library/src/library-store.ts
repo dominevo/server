@@ -40,6 +40,9 @@ import {
   streamsOf,
   FileRowSchema,
   ITEMS,
+  SEASON_COVERS,
+  type SeasonCoverRow,
+  SeasonCoverRowSchema,
   type FileRow,
   ItemRowSchema,
   type ItemRow,
@@ -58,6 +61,7 @@ import {
   type ImageKind,
   personIdOf,
   seasonImageKey,
+  coverOfImageKey,
   seasonOfImageKey,
   personImageKey,
   personPhotoOf,
@@ -157,6 +161,14 @@ export class WatchlistKindError extends Error {
   }
 }
 
+/** The key of the picture a season shows with no choice. */
+export const AUTOMATIC_COVER = 'auto'
+
+/** The pictures offered for a season, as the hub listed them. */
+export interface CoverPreviews {
+  sourceOf(itemId: string, season: number, coverId: string): string | undefined
+}
+
 /** Subtitles kept outside the media folder, listed as the same sidecars the folder's own files are. */
 export interface OnlineSubtitleSource {
   list(itemId: string): Promise<readonly SubtitleSidecar[]>
@@ -235,6 +247,8 @@ export class LibraryStore {
   }
 
   /** Where subtitles fetched online are kept; the one lister reads them beside the ones next to the video. */
+  private coverPreviews: CoverPreviews | undefined
+
   attachOnlineSubtitles(source: OnlineSubtitleSource): void {
     this.online = source
   }
@@ -795,6 +809,20 @@ export class LibraryStore {
     })
   }
 
+  attachCoverPreviews(previews: CoverPreviews): void {
+    this.coverPreviews = previews
+  }
+
+  /** The pictures administrators put on the seasons of a series, for the title it is matched to now. */
+  async chosenCovers(series: Pick<ItemRow, 'id' | 'tmdbId'>): Promise<Map<number, SeasonCoverRow>> {
+    const rows = parseRows(
+      SeasonCoverRowSchema,
+      await this.db.query(SEASON_COVERS, { where: { itemId: series.id } }),
+      (message) => this.logger.warn(`dropped an unreadable season cover: ${message}`),
+    )
+    return new Map(rows.flatMap((row) => (row.tmdbId === series.tmdbId ? [[row.season, row]] : [])))
+  }
+
   async listSeasons(userId: string, seriesId: string): Promise<MediaSeason[]> {
     const episodes = await this.visible(userId, await this.episodesOf(seriesId))
     if (episodes.length === 0) return []
@@ -803,6 +831,8 @@ export class LibraryStore {
       limit: 1,
     })
     const posters = series?.seasonPosters ?? {}
+    const chosen =
+      series === undefined ? new Map<number, SeasonCoverRow>() : await this.chosenCovers(series)
     const watched = new Set(
       (
         await this.queryProgress({
@@ -826,9 +856,14 @@ export class LibraryStore {
         episodeCount: entry.count,
         watchedCount: entry.watched,
         posterUrl:
-          posters[String(seasonNumber)] === undefined
+          posters[String(seasonNumber)] === undefined && !chosen.has(seasonNumber)
             ? null
-            : imagePathOf(seriesId, seasonImageKey(seasonNumber), series?.matchRev),
+            : imagePathOf(
+                seriesId,
+                seasonImageKey(seasonNumber),
+                // The time of the choice: a new address, so no cached picture is served for it.
+                chosen.get(seasonNumber)?.chosenAt ?? series?.matchRev,
+              ),
       }))
   }
 
@@ -1083,6 +1118,23 @@ export class LibraryStore {
     return item === undefined ? [] : this.imageSourcesOf(item, 'poster')
   }
 
+  /** Where one stored picture value is read from; none for an empty or a foreign one. */
+  private coverSources(item: ItemRow, cover: string | null): ImageSource[] {
+    if (cover === null) return []
+    const local = localCoverPath(cover)
+    if (local !== null) return [{ kind: 'local', path: local }]
+    if (isRemoteUrl(cover)) return [{ kind: 'remote', url: cover }]
+    // A path, or an absolute http URL: both go to the arr door, which fetches only on the arr's own origin.
+    if (cover.startsWith('/') || cover.startsWith('http://')) {
+      return [{ kind: 'arr', path: cover, sourceId: item.sourceId }]
+    }
+    this.logger.warn('image skipped: no usable source', {
+      tags: { itemId: item.id },
+      meta: { reason: 'foreign-origin' },
+    })
+    return []
+  }
+
   private async imageSourcesOf(item: ItemRow, which: ImageKind): Promise<ImageSource[]> {
     const itemId = item.id
     const personId = personIdOf(which)
@@ -1094,28 +1146,30 @@ export class LibraryStore {
           : personPhotoOf(item.details, personId)
       return photo !== null && isPersonPhotoUrl(photo) ? [{ kind: 'remote', url: photo }] : []
     }
-    const out: ImageSource[] = []
+    const offered = coverOfImageKey(which)
+    if (offered !== null) {
+      if (offered.coverId !== AUTOMATIC_COVER) {
+        const source = this.coverPreviews?.sourceOf(itemId, offered.season, offered.coverId)
+        return source === undefined ? [] : this.coverSources(item, source)
+      }
+      return this.coverSources(
+        item,
+        item.seasonPosters?.[String(offered.season)] ?? item.posterSource,
+      )
+    }
     const season = seasonOfImageKey(which)
-    const cover =
+    const automatic =
       season !== null
         ? (item.seasonPosters?.[String(season)] ?? null)
         : which === 'poster'
           ? item.posterSource
           : item.fanartSource
-    if (cover !== null) {
-      const local = localCoverPath(cover)
-      if (local !== null) out.push({ kind: 'local', path: local })
-      else if (isRemoteUrl(cover)) out.push({ kind: 'remote', url: cover })
-      else if (cover.startsWith('/') || cover.startsWith('http://')) {
-        // A path, or an absolute http URL: both go to the arr door, which fetches only on the arr's own origin.
-        out.push({ kind: 'arr', path: cover, sourceId: item.sourceId })
-      } else {
-        this.logger.warn('image skipped: no usable source', {
-          tags: { itemId },
-          meta: { reason: 'foreign-origin' },
-        })
-      }
-    }
+    const chosen = season === null ? undefined : (await this.chosenCovers(item)).get(season)
+    // The automatic picture stands behind a chosen one that no longer reads.
+    const out =
+      chosen === undefined
+        ? this.coverSources(item, automatic)
+        : [...this.coverSources(item, chosen.source), ...this.coverSources(item, automatic)]
     if (which === 'poster' && isPlayableKind(item) && item.filePath !== null) {
       const [file] = await this.queryFiles({
         where: { path: item.filePath },

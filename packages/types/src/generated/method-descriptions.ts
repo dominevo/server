@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2100 of 2116 methods.
+ * Coverage: 2102 of 2118 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -964,6 +964,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.listMoveTargets": "Where a film or a series can be kept: the library folders of its kind with free space and the folders they hold. Like every method of the files, for an administrator who signed in.",
   "mediaLibrary.listMovies": "Movies, sorted by title.",
   "mediaLibrary.listRecentlyAdded": "The series and movies added most recently.",
+  "mediaLibrary.listSeasonCovers": "The pictures one season of a series may take: the sources' posters of that season, the series poster and the picture files of its folder. A source that did not answer sets unread. Refused with unknown-item (also one hidden from the caller) or not-a-series.",
   "mediaLibrary.listSeasons": "The seasons of a series, with how many episodes the caller has watched.",
   "mediaLibrary.listSeries": "Series, sorted by title.",
   "mediaLibrary.listVideos": "The Videos section: albums and the videos that sit alone at the top level, sorted by title.",
@@ -992,6 +993,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.setMatch": "Choose the title a film or a series is matched to; null goes back to the automatic match. The choice wins over every other source and survives a rescan. The item keeps its id. The title, year, plot, picture addresses and rating of this item (of a series, its episodes too) are read before the answer; pictures are fetched when first asked for, and the collection of a film follows the next time collections are read. When a source does not answer the answer is pending, its age is not known, and a later scan completes it. A choice is dropped when the item's own source comes to name another title. Refused like getMatch, and with tmdb-not-configured or tmdb-not-found.",
   "mediaLibrary.setPlaybackPrefs": "Write the named fields of the caller's playback preferences and answer all of them. With onlyUnset, a field the hub already holds is kept: that is how a device hands over what was kept on it, once, without replacing a choice made elsewhere.",
   "mediaLibrary.setProgress": "Record the caller's position. The write with the later updatedAt wins, so an offline replay can arrive late and out of order; an older write is ignored and the stored row is answered.",
+  "mediaLibrary.setSeasonCover": "Put one of the listed pictures on a season, for the whole home; null goes back to the automatic one. The choice survives rescans and a new match of the same title. Refused like listSeasonCovers, and with unknown-cover (not one the hub lists) or source-unavailable.",
   "mediaLibrary.setSeriesLanguage": "Remember the languages the caller chose inside one series; a field left out is not touched.",
   "mediaLibrary.setWatchlisted": "Put a series or a movie on the caller's watchlist, or take it off. Idempotent: the answer is the state now. An episode is refused (watchlist-kind).",
   "mediaLibrary.startMove": "Move the title's files to that folder, answering at once. A file of another disk is copied and checked first, and no original is removed until every file is. Nothing is ever overwritten.",

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**274 capabilities · 2116 methods.**
+**274 capabilities · 2118 methods.**
 
 ## Method index
 
@@ -983,6 +983,8 @@
 | `mediaLibrary.getMatch` | query | admin | media-library |
 | `mediaLibrary.listMatchCandidates` | query | admin | media-library |
 | `mediaLibrary.setMatch` | mutation | admin | media-library |
+| `mediaLibrary.listSeasonCovers` | query | admin | media-library |
+| `mediaLibrary.setSeasonCover` | mutation | admin | media-library |
 | `mediaLibrary.rescan` | mutation | admin | media-library |
 | `mediaLibrary.follow` | mutation | admin | media-library |
 | `mediaLibrary.lookupSeries` | query | admin | media-library |
@@ -4556,7 +4558,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1191`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1215`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4602,6 +4604,8 @@
 | getMatch | `mediaLibrary.getMatch` | query | admin | `{ itemId: string }` | `MediaMatchSchema` |
 | listMatchCandidates | `mediaLibrary.listMatchCandidates` | query | admin | `{ itemId: string; term?: string; year?: number }` | `MediaMatchCandidateSchema[]` |
 | setMatch | `mediaLibrary.setMatch` | mutation | admin | `{ itemId: string; tmdbId: number \| null }` | `MediaMatchChangeSchema` |
+| listSeasonCovers | `mediaLibrary.listSeasonCovers` | query | admin | `{ seriesId: string; seasonNumber: number }` | `MediaSeasonCoversSchema` |
+| setSeasonCover | `mediaLibrary.setSeasonCover` | mutation | admin | `{ seriesId: string; seasonNumber: number; coverId: string \| null }` | `{ chosenId: string \| null }` |
 | rescan | `mediaLibrary.rescan` | mutation | admin | `{}` | `{ started: boolean }` |
 | follow | `mediaLibrary.follow` | mutation | admin | `{ kind?: "series" \| "movie"; seriesId?: string; tmdbId?: number; tvdbId?: number; fromSeason?: number }` | `FollowedSchema` |
 | lookupSeries | `mediaLibrary.lookupSeries` | query | admin | `{ tvdbId: number }` | `{ tmdbId: number; title: string; year: number \| null; followed: boolean }` |

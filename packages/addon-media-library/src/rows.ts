@@ -45,6 +45,21 @@ export const SourceSaysSchema = z.object({
 })
 export type SourceSays = z.infer<typeof SourceSaysSchema>
 
+export const SEASON_COVERS = 'media-library:season-covers'
+
+/** The picture an administrator put on one season; it wins over every source. */
+export const SeasonCoverRowSchema = z.object({
+  itemId: z.string(),
+  season: z.number().int().nonnegative(),
+  /** The title it was chosen for: another match of the item does not take it. */
+  tmdbId: z.number().int().nullable(),
+  /** The same forms as `posterSource`: a `local:` path or an https URL. Never handed to a client. */
+  source: z.string(),
+  chosenBy: z.string(),
+  chosenAt: z.number().int(),
+})
+export type SeasonCoverRow = z.infer<typeof SeasonCoverRowSchema>
+
 /** Item row: one series, movie, episode, album or video of the catalogue. */
 export const ItemRowSchema = z.object({
   id: z.string(),
@@ -512,6 +527,18 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
     ],
   },
   PERSON_NAMES_DECLARATION,
+  {
+    collection: SEASON_COVERS,
+    primaryKey: ['itemId', 'season'],
+    columns: [
+      text('itemId', true),
+      int('season', true),
+      int('tmdbId'),
+      text('source', true),
+      text('chosenBy', true),
+      int('chosenAt', true),
+    ],
+  },
   {
     collection: PINS,
     primaryKey: ['itemId', 'source'],

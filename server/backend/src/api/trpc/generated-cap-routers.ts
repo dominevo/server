@@ -11194,6 +11194,24 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setMatch(methodInput as any)
       }),
+    listSeasonCovers: adminProcedure
+      .input(mediaLibraryCapability.methods.listSeasonCovers.input.loose())
+      .output(mediaLibraryCapability.methods.listSeasonCovers.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listSeasonCovers(methodInput as any)
+      }),
+    setSeasonCover: adminProcedure
+      .input(mediaLibraryCapability.methods.setSeasonCover.input.loose())
+      .output(mediaLibraryCapability.methods.setSeasonCover.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setSeasonCover(methodInput as any)
+      }),
     rescan: adminProcedure
       .input(mediaLibraryCapability.methods.rescan.input.loose())
       .output(mediaLibraryCapability.methods.rescan.output)

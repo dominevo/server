@@ -178,7 +178,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 27 caps, 249 methods.
+ * Coverage: 27 caps, 251 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -196,7 +196,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "jobs": ["cancel", "collect", "dismiss", "get", "getSummary", "list"],
   "keychain-admin": ["acknowledgeReset", "deleteOrphans", "downloadRecoveryKey", "importSecret", "purgeRetiredKeys", "resetKeychain", "reveal", "rotateMasterKey", "setSystemSecret"],
   "media-cast": ["control", "get", "list", "listTargets", "start", "stop"],
-  "media-library": ["binFiles", "browse", "closeStream", "dismissContinue", "emptyBin", "followCollection", "getAgeLimit", "getCollection", "getItem", "getItemDetails", "getMatch", "getMoveStatus", "getMovieCollection", "getPlaybackLinks", "getPlaybackPrefs", "getProgress", "getSeriesLanguage", "getTitleFiles", "listAbsentEpisodes", "listAlbumVideos", "listBin", "listCollections", "listContinue", "listEpisodes", "listFileHistory", "listMatchCandidates", "listMoveTargets", "listMovies", "listRecentlyAdded", "listSeasons", "listSeries", "listVideos", "listWatchlist", "markWatched", "openStream", "previewFileBin", "previewMove", "previewUseFolder", "refreshCollection", "renewStream", "restoreBinEntry", "search", "searchCollections", "searchLibrary", "setAgeLimit", "setBinKeepDays", "setMatch", "setPlaybackPrefs", "setProgress", "setSeriesLanguage", "setWatchlisted", "startMove", "stopMove", "useFolder"],
+  "media-library": ["binFiles", "browse", "closeStream", "dismissContinue", "emptyBin", "followCollection", "getAgeLimit", "getCollection", "getItem", "getItemDetails", "getMatch", "getMoveStatus", "getMovieCollection", "getPlaybackLinks", "getPlaybackPrefs", "getProgress", "getSeriesLanguage", "getTitleFiles", "listAbsentEpisodes", "listAlbumVideos", "listBin", "listCollections", "listContinue", "listEpisodes", "listFileHistory", "listMatchCandidates", "listMoveTargets", "listMovies", "listRecentlyAdded", "listSeasonCovers", "listSeasons", "listSeries", "listVideos", "listWatchlist", "markWatched", "openStream", "previewFileBin", "previewMove", "previewUseFolder", "refreshCollection", "renewStream", "restoreBinEntry", "search", "searchCollections", "searchLibrary", "setAgeLimit", "setBinKeepDays", "setMatch", "setPlaybackPrefs", "setProgress", "setSeasonCover", "setSeriesLanguage", "setWatchlisted", "startMove", "stopMove", "useFolder"],
   "net-files": ["cancelTransfer", "dismissTransfer", "info", "list", "listBrowsable", "listProtocols", "listTransfers", "mkdir", "offerFile", "remove", "rename", "resolveConflict", "retryFailed", "startTransfer"],
   "net-hosts": ["addShare", "checkHostKey", "closeShell", "createHost", "forgetHostKey", "getHost", "listHosts", "listIdentities", "listKnownHosts", "listMyShells", "listReachNodes", "removeHost", "removeIdentity", "removeShare", "saveIdentity", "testConnection", "trustHostKey", "updateHost", "updateShare"],
   "notification-groups": ["clearImage", "createOwn", "createOwnNotifier", "deleteOwn", "deleteOwnNotifier", "importImageUrl", "listOwn", "listOwnNotifiers", "post", "requestImageUpload", "revealMagicCode", "revokeMagicCode", "rotateMagicCode", "setImage", "setImageCrop", "testOwnNotifier", "updateOwn", "updateOwnNotifier"],

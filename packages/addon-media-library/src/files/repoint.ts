@@ -12,6 +12,8 @@ import {
   FolderPinRowSchema,
   ITEMS,
   type ItemRow,
+  SEASON_COVERS,
+  SeasonCoverRowSchema,
 } from '../rows.js'
 import type { FileVersion, OriginRow } from './origins.js'
 import { supersede } from './replaced.js'
@@ -131,6 +133,30 @@ export async function repoint(
       collection: FOLDER_PINS,
       conflict: ['path', 'source'],
       rows: followed.map(({ pin, now }) => ({ ...pin, path: now })),
+    })
+  }
+  // A picture an administrator chose from the title's folder moved with it.
+  const moved = new Map([...change.paths, ...change.files])
+  const covers = parseRows(
+    SeasonCoverRowSchema,
+    await queryAllIn(
+      db,
+      SEASON_COVERS,
+      'itemId',
+      'itemId',
+      rows.map((row) => row.id),
+    ),
+    invalid,
+  ).flatMap((cover) => {
+    const source = pictureAt(cover.source, moved)
+    return source === null || source === cover.source ? [] : [{ ...cover, source }]
+  })
+  if (covers.length > 0) {
+    writes.push({
+      op: 'upsertMany',
+      collection: SEASON_COVERS,
+      conflict: ['itemId', 'season'],
+      rows: covers,
     })
   }
   const from = new Map([...change.paths].map(([old, now]) => [now, old] as const))

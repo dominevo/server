@@ -63,7 +63,15 @@ export function trailerUrlOf(details: ItemDetails): string | null {
 }
 
 /** What the image plane serves for an item: its two artworks, and a person of its credits (`person-<id>`). */
-export type ImageKind = 'poster' | 'fanart' | `person-${number}` | `season-${number}`
+export type ImageKind =
+  | 'poster'
+  | 'fanart'
+  | `person-${number}`
+  | `season-${number}`
+  /** A picture offered for a season: `auto`, or the id the hub listed it under. */
+  | `cover-${number}-${string}`
+
+const COVER_KEY = /^cover-(\d{1,3})-(auto|[0-9a-f]{16})$/
 
 const PERSON_KEY = /^person-(\d{1,12})$/
 const SEASON_KEY = /^season-(\d{1,3})$/
@@ -76,8 +84,22 @@ export function isImageKind(value: string | undefined): value is ImageKind {
   return (
     value === 'poster' ||
     value === 'fanart' ||
-    (value !== undefined && (PERSON_KEY.test(value) || SEASON_KEY.test(value)))
+    (value !== undefined &&
+      (PERSON_KEY.test(value) || SEASON_KEY.test(value) || COVER_KEY.test(value)))
   )
+}
+
+export function coverImageKey(season: number, coverId: string): ImageKind {
+  return `cover-${season}-${coverId}`
+}
+
+/** What a cover key names, or `null` for any other key. */
+export function coverOfImageKey(
+  kind: ImageKind,
+): { readonly season: number; readonly coverId: string } | null {
+  const match = COVER_KEY.exec(kind)
+  const [, season, coverId] = match ?? []
+  return season === undefined || coverId === undefined ? null : { season: Number(season), coverId }
 }
 
 /** The image key of one season's poster. */

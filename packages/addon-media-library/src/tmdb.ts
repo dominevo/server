@@ -10,6 +10,7 @@ import type {
   MovieFacts,
   ProviderEpisode,
   ProviderMatch,
+  ProviderPoster,
   TranslationMap,
 } from './metadata.js'
 import { ProviderAuthError } from './metadata.js'
@@ -483,7 +484,8 @@ export function createTmdbClient(deps: TmdbDeps): TmdbClient {
     language,
     withLanguage: view,
     call: async (path, query = {}) => {
-      const params = new URLSearchParams({ ...query, language })
+      // Empty: no language at all, which is how a picture list answers every language.
+      const params = new URLSearchParams(language === '' ? query : { ...query, language })
       try {
         const bytes = await get(`${API}${path}?${params.toString()}`)
         return JSON.parse(bytes.toString('utf8'))
@@ -505,6 +507,36 @@ function airDateOf(raw: string | null | undefined): {
 } {
   const day = text(raw)
   return day !== null && /^\d{4}-\d{2}-\d{2}$/.test(day) ? { airDate: day } : {}
+}
+
+const SeasonImagesSchema = z.object({
+  posters: z
+    .array(
+      z.object({
+        file_path: z.string(),
+        iso_639_1: z.string().nullish(),
+        vote_average: z.number().nullish(),
+      }),
+    )
+    .nullish(),
+})
+
+/** Every poster TMDB holds for one season, in every language, best voted first. */
+export async function tmdbSeasonPosters(
+  client: TmdbClient,
+  tmdbId: number,
+  season: number,
+): Promise<readonly ProviderPoster[]> {
+  const answer = SeasonImagesSchema.parse(
+    await client.withLanguage('').call(`/tv/${tmdbId}/season/${season}/images`),
+  )
+  return [...(answer.posters ?? [])]
+    .toSorted((a, b) => (b.vote_average ?? 0) - (a.vote_average ?? 0))
+    .flatMap((poster) => {
+      const url = image('w500', poster.file_path)
+      const language = poster.iso_639_1?.toLowerCase() || null
+      return url === null ? [] : [{ url, language, textless: language === null }]
+    })
 }
 
 /** The season posters a series answer lists (no extra request); absent when it lists none. */

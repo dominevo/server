@@ -131,6 +131,7 @@ import type { ScanController } from './scan-controller.js'
 import { createWatchedScans } from './watched-scans.js'
 import { MatchGate } from './match-gate.js'
 import { createMatchProvider, MatchService } from './match-service.js'
+import { createSeasonCoverProvider, SeasonCoverService } from './season-covers.js'
 import type { ScanDeps } from './scanner.js'
 import { CollectionService } from './collection-service.js'
 import { FollowService } from './follow-service.js'
@@ -483,6 +484,19 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       tmdbClient,
       audit,
     })
+
+    const seasonCovers = new SeasonCoverService({
+      db,
+      store,
+      tmdbClient,
+      fanart: async () => {
+        const key = resolveSources(await this.readSettings()).fanartApiKey ?? ''
+        return key === '' ? null : createFanartProvider({ fetch: httpRemoteFetch, apiKey: key })
+      },
+      audit,
+      now: () => Date.now(),
+    })
+    store.attachCoverPreviews(seasonCovers)
 
     const collections = new CollectionService({
       follows,
@@ -838,6 +852,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
                 audit,
               ),
               ...createMatchProvider(matches),
+              ...createSeasonCoverProvider(seasonCovers),
               ...files.provider,
               ...withConversions(mediaStreams, activity),
             },

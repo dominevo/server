@@ -149,6 +149,14 @@ export interface SeriesOutlook {
   readonly poster: string | null
 }
 
+/** One poster a source holds, with the language of its words. */
+export interface ProviderPoster {
+  readonly url: string
+  /** Two-letter; `null`: no words (`textless`), or not said. */
+  readonly language: string | null
+  readonly textless: boolean
+}
+
 /** The pictures an image-only provider holds for one known title; either may be absent. */
 export interface ProviderImages {
   readonly poster: string | null
@@ -166,4 +174,6 @@ export interface ImageProvider {
   readonly lookupBy: readonly LookupKey[]
   /** `null` when it holds nothing for these ids; throws when it cannot answer. */
   images(kind: IdentifyKind, ids: LookupIds): Promise<ProviderImages | null>
+  /** Every poster of one season of a series. Absent for a source without them. */
+  seasonPosters?(tvdbId: number, season: number): Promise<readonly ProviderPoster[]>
 }

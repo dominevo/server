@@ -440,6 +440,30 @@ export const MediaSeasonSchema = z.object({
 })
 export type MediaSeason = z.infer<typeof MediaSeasonSchema>
 
+/** A picture an administrator may put on a season. The app names it by `id`, never by an address. */
+export const MediaSeasonCoverSchema = z.object({
+  id: z.string(),
+  /** `season`: a source's poster of that season; `series`: the series poster; `file`: a picture in the season's folder. */
+  kind: z.enum(['season', 'series', 'file']),
+  /** Two-letter language of the words on it; `null`: no words (`textless`), or not known. */
+  language: z.string().nullable(),
+  textless: z.boolean(),
+  /** Relative hub path of the picture on the image plane. */
+  previewUrl: z.string(),
+})
+export type MediaSeasonCover = z.infer<typeof MediaSeasonCoverSchema>
+
+export const MediaSeasonCoversSchema = z.object({
+  /** What the season shows with no choice; `null`: there is no picture. */
+  automaticUrl: z.string().nullable(),
+  /** The chosen picture; `null`: automatic. */
+  chosenId: z.string().nullable(),
+  covers: z.array(MediaSeasonCoverSchema).readonly(),
+  /** A source did not answer: the list may lack some. */
+  unread: z.boolean(),
+})
+export type MediaSeasonCovers = z.infer<typeof MediaSeasonCoversSchema>
+
 /** The most absent episodes one season answers with. */
 export const ABSENT_EPISODES_MAX = 500
 
@@ -1587,6 +1611,30 @@ export const mediaLibraryCapability = {
     setMatch: method(
       z.object({ itemId: z.string().min(1), tmdbId: z.number().int().positive().nullable() }),
       MediaMatchChangeSchema,
+      { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /**
+     * The pictures one season of a series may take: the sources' posters of that season, the series
+     * poster and the picture files of its folder. A source that did not answer sets `unread`. Refused
+     * with `unknown-item` (also one hidden from the caller) or `not-a-series`.
+     */
+    listSeasonCovers: method(
+      z.object({ seriesId: z.string().min(1), seasonNumber: z.number().int().nonnegative() }),
+      MediaSeasonCoversSchema,
+      { auth: 'admin', role: 'admin', caller: 'required' },
+    ),
+    /**
+     * Put one of the listed pictures on a season, for the whole home; `null` goes back to the
+     * automatic one. The choice survives rescans and a new match of the same title. Refused like
+     * `listSeasonCovers`, and with `unknown-cover` (not one the hub lists) or `source-unavailable`.
+     */
+    setSeasonCover: method(
+      z.object({
+        seriesId: z.string().min(1),
+        seasonNumber: z.number().int().nonnegative(),
+        coverId: z.string().min(1).max(64).nullable(),
+      }),
+      z.object({ chosenId: z.string().nullable() }),
       { kind: 'mutation', auth: 'admin', role: 'admin', caller: 'required' },
     ),
     /** Start a scan of every source now; answers at once, the scan runs in the background. */

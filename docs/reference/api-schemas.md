@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1958 shared schemas.**
+**1960 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7301,6 +7301,21 @@ Enum: `"new" \| "newEpisodes"`
 - `titles`: `{ items: MediaItemSummarySchema[]; total: number }`
 - `people`: `{ items: MediaPersonHitSchema[]; total: number }`
 - `episodes`: `{ items: MediaEpisodeHitSchema[]; total: number }`
+
+### `MediaSeasonCoverSchema`
+
+- `id`: `string`
+- `kind`: `"season" \| "series" \| "file"`
+- `language`: `string \| null`
+- `textless`: `boolean`
+- `previewUrl`: `string`
+
+### `MediaSeasonCoversSchema`
+
+- `automaticUrl`: `string \| null`
+- `chosenId`: `string \| null`
+- `covers`: `MediaSeasonCoverSchema[]`
+- `unread`: `boolean`
 
 ### `MediaSeasonSchema`
 

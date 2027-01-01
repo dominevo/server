@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import type { IdentifyKind, ImageProvider, LookupIds, ProviderImages } from './metadata.js'
+import type {
+  IdentifyKind,
+  ImageProvider,
+  LookupIds,
+  ProviderImages,
+  ProviderPoster,
+} from './metadata.js'
 import { ProviderAuthError } from './metadata.js'
 import { isHttp } from './provider-text.js'
 import type { RemoteFetch } from './remote-fetch.js'
@@ -15,6 +21,7 @@ const ArtSchema = z.array(
     url: z.string(),
     lang: z.string().nullish(),
     likes: z.union([z.string(), z.number()]).nullish(),
+    season: z.string().nullish(),
   }),
 )
 const AnswerSchema = z.object({
@@ -22,6 +29,7 @@ const AnswerSchema = z.object({
   moviebackground: ArtSchema.nullish(),
   tvposter: ArtSchema.nullish(),
   showbackground: ArtSchema.nullish(),
+  seasonposter: ArtSchema.nullish(),
 })
 
 export interface FanartDeps {
@@ -52,6 +60,18 @@ export function createFanartProvider(deps: FanartDeps): ImageProvider {
     }
     return ids.tvdbId === null ? null : `/tv/${ids.tvdbId}`
   }
+  /** `null`: Fanart.tv holds nothing for this id. */
+  const answerFor = async (where: string): Promise<z.infer<typeof AnswerSchema> | null> => {
+    try {
+      const bytes = await deps.fetch(`${API}${where}`, { headers })
+      return AnswerSchema.parse(JSON.parse(bytes.toString('utf8')))
+    } catch (error) {
+      if (isHttp(error, 401) || isHttp(error, 403)) throw new ProviderAuthError(FANART_REJECTED)
+      // Fanart.tv answers 404 for an id it holds nothing for: that is "nothing", not a failure.
+      if (isHttp(error, 404)) return null
+      throw error
+    }
+  }
   return {
     id: FANART_ID,
     kinds: ['movie', 'series'],
@@ -59,21 +79,24 @@ export function createFanartProvider(deps: FanartDeps): ImageProvider {
     async images(kind, ids): Promise<ProviderImages | null> {
       const where = path(kind, ids)
       if (where === null) return null
-      try {
-        const bytes = await deps.fetch(`${API}${where}`, { headers })
-        const answer = AnswerSchema.parse(JSON.parse(bytes.toString('utf8')))
-        const poster = pick(kind === 'movie' ? answer.movieposter : answer.tvposter, language)
-        const fanart = pick(
-          kind === 'movie' ? answer.moviebackground : answer.showbackground,
-          language,
-        )
-        return poster === null && fanart === null ? null : { poster, fanart }
-      } catch (error) {
-        if (isHttp(error, 401) || isHttp(error, 403)) throw new ProviderAuthError(FANART_REJECTED)
-        // Fanart.tv answers 404 for an id it holds nothing for: that is "nothing", not a failure.
-        if (isHttp(error, 404)) return null
-        throw error
-      }
+      const answer = await answerFor(where)
+      if (answer === null) return null
+      const poster = pick(kind === 'movie' ? answer.movieposter : answer.tvposter, language)
+      const fanart = pick(
+        kind === 'movie' ? answer.moviebackground : answer.showbackground,
+        language,
+      )
+      return poster === null && fanart === null ? null : { poster, fanart }
+    },
+    async seasonPosters(tvdbId, season): Promise<readonly ProviderPoster[]> {
+      const answer = await answerFor(`/tv/${tvdbId}`)
+      return (answer?.seasonposter ?? [])
+        .filter((art) => art.season === String(season))
+        .map((art) => {
+          const lang = art.lang ?? ''
+          const textless = lang === '' || lang === '00'
+          return { url: art.url, language: textless ? null : lang.toLowerCase(), textless }
+        })
     },
   }
 }

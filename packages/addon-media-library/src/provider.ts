@@ -75,7 +75,13 @@ export async function audited<T>(
 /** The library without the streams (`stream-session.ts`), the matching and the files (`files/`). */
 export type CatalogueProvider = Omit<
   IMediaLibraryProvider,
-  keyof MediaStreams | keyof MediaFiles | 'getMatch' | 'listMatchCandidates' | 'setMatch'
+  | keyof MediaStreams
+  | keyof MediaFiles
+  | 'getMatch'
+  | 'listMatchCandidates'
+  | 'setMatch'
+  | 'listSeasonCovers'
+  | 'setSeasonCover'
 >
 
 /** The `media-library` capability over the store. A caller reads and writes only their own progress. */

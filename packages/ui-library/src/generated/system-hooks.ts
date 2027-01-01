@@ -2648,6 +2648,12 @@ export const useMediaLibraryListMatchCandidates: typeof trpc.mediaLibrary.listMa
 /** Generated alias around `trpc.mediaLibrary.setMatch.useMutation`. */
 export const useMediaLibrarySetMatch: typeof trpc.mediaLibrary.setMatch.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.setMatch.useMutation)
 
+/** Generated alias around `trpc.mediaLibrary.listSeasonCovers.useQuery`. */
+export const useMediaLibraryListSeasonCovers: typeof trpc.mediaLibrary.listSeasonCovers.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listSeasonCovers.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.setSeasonCover.useMutation`. */
+export const useMediaLibrarySetSeasonCover: typeof trpc.mediaLibrary.setSeasonCover.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.setSeasonCover.useMutation)
+
 /** Generated alias around `trpc.mediaLibrary.rescan.useMutation`. */
 export const useMediaLibraryRescan: typeof trpc.mediaLibrary.rescan.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.rescan.useMutation)
 
