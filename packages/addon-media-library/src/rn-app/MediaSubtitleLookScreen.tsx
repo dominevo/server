@@ -149,7 +149,7 @@ export function MediaSubtitleLookScreen(): React.JSX.Element {
               onPress={handle.reset}
               style={styles.reset}
             >
-              <Text style={[styles.label, { color: colors.primary }]}>
+              <Text style={[styles.resetText, { color: colors.primary }]}>
                 {t('media.subtitles.reset')}
               </Text>
             </Pressable>
@@ -194,6 +194,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   label: { flex: 1, fontSize: TYPOGRAPHY.size.md },
+  resetText: { fontSize: TYPOGRAPHY.size.md },
   dotRing: {
     width: DOT_HIT,
     height: DOT_HIT,

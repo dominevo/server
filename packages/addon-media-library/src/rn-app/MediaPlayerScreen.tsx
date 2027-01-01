@@ -835,7 +835,8 @@ export function MediaPlayerScreen({
         <UnlockLayer top={insets.top + SPACING.md} onUnlock={() => setLocked(false)} />
       ) : null}
 
-      {controlsShown && !locked && panelWidth === 0 ? (
+      {/* the subtitle choices leave the picture clear, so a look can be judged on it */}
+      {controlsShown && !locked && sheet !== 'subtitle' ? (
         <MediaPlayerOverlay
           computer={wide}
           insets={insets}
