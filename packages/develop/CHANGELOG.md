@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API tools know the YouTube and link-saving methods
+
 ## [0.1.35] - 2027-01-01
 
 ### Changed

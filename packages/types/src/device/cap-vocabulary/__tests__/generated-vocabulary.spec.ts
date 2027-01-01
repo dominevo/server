@@ -109,6 +109,9 @@ const CAPS_GONE_SINCE_FIXTURE: readonly string[] = ['llm-runtime']
  * comparisons against the fixture leave them out.
  */
 const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
+  // planning#1811 (D1351): YouTube in the Media app, and an addon that saves a link into a library.
+  'media-link-save',
+  'media-youtube',
   // The runner of the automations made in the app; core-blocks alone feeds it (D1339).
   'automation-host',
   // planning#1693 (D1319): the engines of the house, apart from asking a model.
