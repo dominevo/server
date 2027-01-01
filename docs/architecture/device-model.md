@@ -1198,6 +1198,14 @@ another field, so that helper keeps its number and the log names the holders.
 The series recorded under `numeric-sensor.value` stays in history under the
 same device; the new readings start their own.
 
+An edit of a saved helper keeps the reading it publishes: the editor writes a
+number for a helper that holds a number. A save that would change it (the
+capability, a field or the role), from any client and for any helper kind, is
+refused while something else refers to the device, or while that cannot be
+checked, and the refusal names the holders. With nothing referring to it, the
+helper changes, and the device takes the new role on the next apply, also
+after a restart.
+
 ## Personal devices reported by the app
 
 The viewer app registers the phone or tablet it runs on as a device of type `DeviceType.PersonalDevice`. The provider is the addon `provider-personal-devices`: it runs on the hub, is forked, and is not grouped with other addons. The app reaches it only through the singleton capability `personal-device-app` on the hub. Every method runs with the caller's own session; no secret and no token is carried. The methods are `register`, `listMine`, `adopt`, `report` and `unregister`.

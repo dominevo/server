@@ -14,6 +14,7 @@ import {
   composedDeviceStableId,
   coreBlockComposition,
   DEFAULT_HISTORY_RETENTION,
+  type DeviceReference,
   DeviceRole,
   DeviceType,
   ROOM_EXAMPLE_MOTION_SOURCES,
@@ -21,6 +22,7 @@ import {
   ROOM_OCCUPANCY_WINDOW_MS,
   reducerForActive,
   roomCompositionExample,
+  type StatisticHelperSpec,
 } from '@dominevo/types'
 import { customizationBlockName } from '@dominevo/types/node'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -181,6 +183,24 @@ function loadedViews(read: CompositionListRead): readonly CompositionView[] {
   return read.views
 }
 
+/** Nothing refers to a helper's device unless the case says so. */
+function helperReferences(
+  over: Partial<CompositionApiDeps['helperReferences']> = {},
+  references: readonly DeviceReference[] = [],
+): CompositionApiDeps['helperReferences'] {
+  return {
+    blocks: () => stored,
+    deviceIdOf: async () => 1901,
+    deviceUse: async () => ({
+      references: [...references],
+      providers: [{ addonId: 'core-blocks', read: 'ok', error: null }],
+    }),
+    referenceOwners: async () => ['core-blocks'],
+    registeredOwners: async () => ['core-blocks'],
+    ...over,
+  }
+}
+
 function deps(over: Partial<CompositionApiDeps> = {}): CompositionApiDeps {
   return {
     runningProposal: {
@@ -251,6 +271,7 @@ function deps(over: Partial<CompositionApiDeps> = {}): CompositionApiDeps {
     },
     logger: recordingLogger().logger,
     capabilityDefinitions: ALL_CAPABILITY_DEFINITIONS,
+    helperReferences: helperReferences(),
     ...over,
   }
 }
@@ -1681,3 +1702,145 @@ function coreBlockFeatures(blockId: string): readonly Composition['features'][nu
   const found = stored.find((b) => b.id === blockId)
   return found?.source?.kind === 'composition' ? found.source.composition.features : []
 }
+
+describe('a save that would change where a helper publishes its reading (planning#1804)', () => {
+  const HOT: DeviceReference = {
+    kind: 'notification-rule',
+    owner: 'dashboards',
+    refId: 'r1',
+    label: 'Hot day',
+    effect: 'kept',
+  }
+
+  beforeEach(() => {
+    bindings.set(FEEDER_ID, [{ capName: 'temperature-sensor', nativeAddonId: HA }])
+  })
+
+  function statistic(
+    stat: StatisticHelperSpec['stat'],
+    span: '24h' | '7d' = '24h',
+  ): StatisticHelperSpec {
+    return {
+      kind: 'statistic',
+      stat,
+      window: { kind: 'rolling', span },
+      source: { source: FEEDER, cap: 'temperature-sensor', fieldPath: 'temperature' },
+    }
+  }
+
+  function typed(spec: StatisticHelperSpec): Composition {
+    const compiled = compileHelper(spec)
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.problems))
+    return compiled.composition
+  }
+
+  /** The body the template wrote before: a bare number. */
+  function numbered(spec: StatisticHelperSpec): Composition {
+    const body = typed(spec)
+    const [first, ...rest] = body.features
+    if (body.target.kind !== 'new' || first === undefined || first.kind !== 'fields') {
+      throw new Error('unexpected shape')
+    }
+    const value = first.fields['temperature']
+    const clock = first.fields['lastFetchedAt']
+    if (value === undefined || clock === undefined) throw new Error('unexpected fields')
+    return {
+      ...body,
+      target: { ...body.target, role: DeviceRole.NumericSensor },
+      features: [
+        { kind: 'fields', cap: 'numeric-sensor', fields: { value, lastFetchedAt: clock } },
+        ...rest,
+      ],
+    }
+  }
+
+  function save(over: Partial<CompositionApiDeps>, composition: Composition, name?: string) {
+    return buildCompositionApi(deps(over)).updateComposition({
+      blockId: 'b1',
+      expectedUpdatedAt: 1,
+      block: { composition, ...(name === undefined ? {} : { name }) },
+      caller: CALLER,
+    })
+  }
+
+  const referenced = () => ({ helperReferences: helperReferences({}, [HOT]) })
+
+  it('refuses the typed body for a referenced number helper, and stores nothing', async () => {
+    stored = [compositionBlock('b1', numbered(statistic('max')))]
+    const before = stored
+    await expect(save(referenced(), typed(statistic('max')))).rejects.toThrow(
+      /kind of reading would change.*notification-rule "Hot day"/,
+    )
+    expect(stored).toBe(before)
+    expect(converged).toBe(0)
+  })
+
+  it('saves it when nothing refers to the device', async () => {
+    stored = [compositionBlock('b1', numbered(statistic('max')))]
+    const { block } = await save({}, typed(statistic('max')))
+    expect(coreBlockComposition(block)?.target).toMatchObject({ role: 'temperature-sensor' })
+  })
+
+  it('refuses min to count on a referenced temperature helper', async () => {
+    stored = [compositionBlock('b1', typed(statistic('min')))]
+    const before = stored
+    await expect(save(referenced(), typed(statistic('count')))).rejects.toThrow(
+      /kind of reading would change/,
+    )
+    expect(stored).toBe(before)
+  })
+
+  it('names a composition that reads the device', async () => {
+    const reader = compileHelper({
+      ...statistic('max'),
+      source: {
+        source: composedDeviceRef('b1'),
+        cap: 'temperature-sensor',
+        fieldPath: 'temperature',
+      },
+    })
+    if (!reader.ok) throw new Error('the reader does not compile')
+    stored = [
+      compositionBlock('b1', typed(statistic('max'))),
+      compositionBlock('b2', reader.composition),
+    ]
+    await expect(save({}, typed(statistic('count')))).rejects.toThrow('composition "Room b2"')
+  })
+
+  const fails = async (): Promise<never> => {
+    throw new Error('ETIMEDOUT')
+  }
+
+  it.each<[string, Partial<CompositionApiDeps['helperReferences']>]>([
+    ['an owner is absent', { referenceOwners: async () => ['core-blocks', 'exports'] }],
+    [
+      'an owner fails its read',
+      {
+        deviceUse: async () => ({
+          references: [],
+          providers: [{ addonId: 'core-blocks', read: 'failed', error: 'late' }],
+        }),
+      },
+    ],
+    ['the read rejects', { deviceUse: fails }],
+    ['the device is not listed', { deviceIdOf: async () => null }],
+  ])('refuses when %s, saying it could not be checked', async (_name, over) => {
+    stored = [compositionBlock('b1', typed(statistic('max')))]
+    const before = stored
+    await expect(
+      save({ helperReferences: helperReferences(over) }, typed(statistic('count'))),
+    ).rejects.toThrow(/could not be checked.*try again/)
+    expect(stored).toBe(before)
+  })
+
+  it('never reads references for a rename or a window change', async () => {
+    stored = [compositionBlock('b1', typed(statistic('max')))]
+    const refuse = { deviceIdOf: fails, deviceUse: fails, referenceOwners: fails }
+    const { block } = await save(
+      { helperReferences: helperReferences(refuse) },
+      typed(statistic('max', '7d')),
+      'Warmest',
+    )
+    expect(block.name).toBe('Warmest')
+  })
+})

@@ -26,9 +26,9 @@
 import * as os from 'node:os'
 import * as path from 'node:path'
 import {
-  ALL_CAPABILITY_DEFINITIONS,
   type AddonApi,
   type AddonContext,
+  ALL_CAPABILITY_DEFINITIONS,
   COMPOSER_ADDON_ID,
   type CompositionSourceRef,
   type DeviceContext,
@@ -43,11 +43,6 @@ import { SystemEventBus } from '../../../events/system-event-bus.js'
 import { CapabilityRegistry } from '../../../kernel/capability-registry.js'
 import { DeviceRegistry } from '../../../kernel/device-registry.js'
 import { createBrokerDeviceManagerApi } from '../../../kernel/moleculer/device-cap-proxy.js'
-import { type BlockProcessHost, BlockSupervisor } from '../../core-blocks/block-supervisor.js'
-import { buildCompositionApi, type CompositionApi } from '../../core-blocks/composition-api.js'
-import { describeCompositionSources } from '../../core-blocks/composition-sources.js'
-import { CoreBlockStore } from '../../core-blocks/core-block-store.js'
-import { coreBlocksRecordKinds } from '../../core-blocks/record-kinds.js'
 import {
   coreBlockRecordsHarness,
   exportCoreBlockKindRows,
@@ -55,6 +50,11 @@ import {
   fakeSettingsStore,
   seedCoreBlockKindRows,
 } from '../../core-blocks/__tests__/fixtures.js'
+import { type BlockProcessHost, BlockSupervisor } from '../../core-blocks/block-supervisor.js'
+import { buildCompositionApi, type CompositionApi } from '../../core-blocks/composition-api.js'
+import { describeCompositionSources } from '../../core-blocks/composition-sources.js'
+import { CoreBlockStore } from '../../core-blocks/core-block-store.js'
+import { coreBlocksRecordKinds } from '../../core-blocks/record-kinds.js'
 import {
   type Harness,
   type HarnessSettings,
@@ -63,7 +63,6 @@ import {
 } from '../../device-manager/__tests__/device-manager-harness.js'
 import type { FakeSettingsStore as DeviceRowsStore } from '../../device-manager/__tests__/settings-store-api.js'
 import { ComposerAddon } from '../composer.addon.js'
-import { LOOKUP_CAP } from './fixtures.js'
 import {
   BATTERY_CAM,
   CHILD_TYPE,
@@ -74,6 +73,7 @@ import {
   firstPush,
   HA,
 } from './feeder-fixture.js'
+import { LOOKUP_CAP } from './fixtures.js'
 
 export const HUB = 'hub'
 export const CALLER = { userId: 'admin', isAdmin: true }
@@ -422,6 +422,13 @@ export async function buildWorld(opts: WorldOptions = {}): Promise<World> {
       (await composer.getStates({ blockIds: [...blockIds] })).states,
     convergeSoon: () => undefined,
     convergeForClaims: async () => [],
+    helperReferences: {
+      blocks: () => blocks.list(),
+      deviceIdOf: () => Promise.reject(new Error('feeder-world edits no helper')),
+      deviceUse: () => Promise.reject(new Error('feeder-world edits no helper')),
+      referenceOwners: async () => [],
+      registeredOwners: async () => [],
+    },
     logger,
     capabilityDefinitions: ALL_CAPABILITY_DEFINITIONS,
   })

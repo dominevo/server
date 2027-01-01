@@ -87,8 +87,24 @@ describe('the role of an adopted composed row', () => {
     ])
   })
 
-  it('leaves any other row as it is', async () => {
+  it.each([
+    ['temperature-sensor', DeviceRole.NumericSensor],
+    ['humidity-sensor', DeviceRole.NumericSensor],
+    ['temperature-sensor', DeviceRole.HumiditySensor],
+    ['numeric-sensor', DeviceRole.HumiditySensor],
+  ])('moves a stored %s to the planned %s after a restart', async (persisted, wanted) => {
+    expect((await start(persisted, wanted)).mock.calls).toEqual([[41, wanted]])
+  })
+
+  it('keeps a failed write back to a number pending until it lands', async () => {
+    const written = await start('temperature-sensor', DeviceRole.NumericSensor, 1)
+    expect(written.mock.calls).toEqual([
+      [41, 'numeric-sensor'],
+      [41, 'numeric-sensor'],
+    ])
+  })
+
+  it('writes nothing for a row that already has its planned role', async () => {
     expect(await start('numeric-sensor', DeviceRole.NumericSensor)).not.toHaveBeenCalled()
-    expect(await start('light', DeviceRole.TemperatureSensor)).not.toHaveBeenCalled()
   })
 })

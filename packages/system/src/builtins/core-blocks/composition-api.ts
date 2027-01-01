@@ -12,6 +12,10 @@
  * server derives it (`customizationBlockName`), refuses one the client sends,
  * and never lets it move to another device. One per device, by block id (S2).
  *
+ * A save that would move the reading a stored helper publishes (planning#1804)
+ * is refused while anything else refers to its device, or may, and while that
+ * cannot be read. Any other save never asks for references.
+ *
  * A feature an identity link contributed (`contributedBy`, D1063) is switched
  * off by the operator, never removed: an update that drops one is refused as
  * `link-contribution-removed`, except the identity-link reconciler's own write
@@ -55,6 +59,12 @@ import { storedCustomizationTargets, storedPeers } from './composition-peers.js'
 import { CompositionRefusedError, isSourceNotUpRefusal } from './composition-refused.js'
 import type { CompositionDescriptions } from './composition-sources.js'
 import type { NamedCompositionInput } from './core-block-store.js'
+import {
+  type HelperReferencePorts,
+  type HelperReferences,
+  helperReadingChange,
+  readHelperReferences,
+} from './helper-references.js'
 import { proposeForDevice, type RunningProposalPorts } from './running-proposal.js'
 
 export interface CompositionStoreView {
@@ -168,6 +178,8 @@ export interface CompositionApiDeps {
    * shows the mirror. Absent in tests that predate it.
    */
   readonly readComposedDeviceNames?: () => Promise<ReadonlyMap<string, string>>
+  /** Who refers to a helper's device: asked only by a save that moves its reading. */
+  readonly helperReferences: HelperReferencePorts
   /** Every capability definition — the listing is derived from them, never from the registry's live state. */
   readonly capabilityDefinitions: readonly CapabilityDefinition[]
   /**
@@ -634,6 +646,47 @@ async function refuseSave(
 }
 
 /**
+ * Refuses a save that moves the reading of a stored helper whose device is, or
+ * may be, used, or whose uses cannot be read (planning#1804).
+ */
+async function refuseReadingChange(
+  deps: CompositionApiDeps,
+  previous: CoreBlock | null,
+  next: Composition,
+): Promise<void> {
+  if (previous === null) return
+  const change = helperReadingChange(coreBlockComposition(previous), next)
+  if (change === null) return
+  let references: HelperReferences | null = null
+  let failure: string | null = null
+  try {
+    references = await readHelperReferences(deps.helperReferences, previous.id)
+  } catch (err: unknown) {
+    failure = errMsg(err)
+  }
+  if (references?.kind === 'read' && references.holders.length === 0) return
+  const would = `the helper's kind of reading would change (${change})`
+  const reason =
+    references?.kind === 'read'
+      ? `${would}, and its device is or may be used by: ${references.holders.join(', ')}. Remove those uses first, or keep the kind of reading`
+      : `${would}, and what uses its device could not be checked (${
+          failure ??
+          (references?.kind === 'unread'
+            ? `no answer from ${references.owners.join(', ')}`
+            : 'its device is not listed yet')
+        }): try again`
+  deps.logger.warn('composition save refused', {
+    ...(references === null || references.kind === 'unlisted'
+      ? {}
+      : { tags: { deviceId: references.deviceId } }),
+    meta: { name: previous.name, blockId: previous.id, reason },
+  })
+  throw new Error(
+    `core-blocks: the composition "${previous.name}" was refused — helper [reading-kind-change]: ${reason}`,
+  )
+}
+
+/**
  * The name a new block is stored under (rule 1): a new device's own, required;
  * a customization's DERIVED from its device (ruling S2), never the client's.
  */
@@ -862,6 +915,7 @@ export function buildCompositionWrites(deps: CompositionApiDeps): CompositionWri
             caller,
           )
         }
+        await refuseReadingChange(deps, previous, block.composition)
       }
       const stored = await deps.store.updateComposition(
         blockId,

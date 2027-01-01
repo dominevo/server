@@ -157,3 +157,8 @@ its fields, so a helper that anything else refers to is not rewritten, and one
 whose reference owners have not all answered waits. Rejected: serving the old
 field beside the new one, which keeps every reference but leaves one device
 showing the same reading twice for good.
+
+An edit follows the same rule. It keeps the published reading; a save that
+would change the capability, a field or the role is refused while something
+refers to the helper's device or its uses cannot be read, and an unreferenced
+helper changes. The save and the conversion ask one server-side check.

@@ -15,7 +15,6 @@
 import {
   composedDeviceStableId,
   type DeviceDeclaration,
-  DeviceRole,
   errMsg,
   type IScopedLogger,
 } from '@dominevo/types'
@@ -58,18 +57,12 @@ export interface PreviousShape {
   readonly shape: string | null
 }
 
-/** The roles a persisted `numeric-sensor` helper moves to (planning#1804). */
-const READING_ROLES: ReadonlySet<string> = new Set([
-  DeviceRole.TemperatureSensor,
-  DeviceRole.HumiditySensor,
-])
-
 export class ComposedDeviceSet {
   /**
-   * Rows whose reading role is not known to be written, by stableId: those
-   * persisted as a plain number, and those a shape change is moving.
+   * The role each row is known to hold, by stableId. Null: none, or not known to
+   * be written. A row a declaration creates takes the declared role.
    */
-  private numberRows: ReadonlySet<string> = new Set()
+  private rowRoles: ReadonlyMap<string, string | null> = new Map()
   private devices: ReadonlyMap<string, ComposedDeviceHandle> = new Map()
   private existingRows: ReadonlySet<string> = new Set()
   private declaredFingerprint: string | null = null
@@ -83,9 +76,7 @@ export class ComposedDeviceSet {
 
   seedRows(rows: readonly PersistedComposedRow[]): void {
     this.existingRows = new Set(rows.map((r) => r.stableId))
-    this.numberRows = new Set(
-      rows.filter((r) => r.role === DeviceRole.NumericSensor).map((r) => r.stableId),
-    )
+    this.rowRoles = new Map(rows.map((r) => [r.stableId, r.role ?? null]))
   }
 
   get(stableId: string): ComposedDeviceHandle | null {
@@ -112,9 +103,8 @@ export class ComposedDeviceSet {
           meta: { blockId: p.block.id, from: previous.shape, to: p.shape },
         })
         const stableId = composedDeviceStableId(p.block.id)
-        if (p.spec?.role !== undefined && READING_ROLES.has(p.spec.role)) {
-          this.numberRows = new Set([...this.numberRows, stableId])
-        }
+        // `applyDerivedSpec` only warns on a failed write: the declare compares again.
+        this.rowRoles = new Map([...this.rowRoles, [stableId, null]])
         if (p.spec !== null) await this.deps.devices.applyDerivedSpec(device.id, p.spec)
         await this.deps.devices.decommission(device.id)
         this.devices = new Map([...this.devices].filter(([s]) => s !== stableId))
@@ -156,7 +146,7 @@ export class ComposedDeviceSet {
           .filter((s) => this.existingRows.has(s) || result.devices.has(s)),
       )
       this.declaredFingerprint = fingerprint
-      await this.moveNumberRoles(planned)
+      await this.writeRowRoles(planned)
     } catch (err: unknown) {
       // A failed reconcile changes nothing (D49): the devices we had stay.
       this.deps.logger.warn(
@@ -168,27 +158,34 @@ export class ComposedDeviceSet {
 
   /**
    * An adopted device keeps its row's role: only a rebuild of a LIVE one applies
-   * the planned spec. A helper that became a temperature while the process was
-   * down gets its role here. A write that rejects is retried on the next declare.
+   * the planned spec. A row whose role is not the planned one (a helper edited
+   * or converted while the process was down, a write that failed) gets it here.
+   * A write that rejects stays pending and is retried on the next declare.
    */
-  private async moveNumberRoles(planned: readonly PlannedBlock[]): Promise<void> {
+  private async writeRowRoles(planned: readonly PlannedBlock[]): Promise<void> {
     for (const p of planned) {
       const stableId = p.declaration?.stableId
       const role = p.spec?.role
       if (stableId === undefined || role === undefined) continue
-      if (!this.numberRows.has(stableId) || !READING_ROLES.has(role)) continue
       const device = this.devices.get(stableId)
       if (device === undefined) continue
+      const held = this.rowRoles.get(stableId)
+      if (held === role) continue
+      // No entry: this declaration created the row, with the planned role.
+      if (held === undefined) {
+        this.rowRoles = new Map([...this.rowRoles, [stableId, role]])
+        continue
+      }
       try {
         await this.deps.devices.setRole(device.id, role)
-        this.numberRows = new Set([...this.numberRows].filter((s) => s !== stableId))
-        this.deps.logger.info('composed helper took its reading role', {
+        this.rowRoles = new Map([...this.rowRoles, [stableId, role]])
+        this.deps.logger.info('composed device took its planned role', {
           tags: { deviceId: device.id },
           meta: { blockId: p.block.id, role },
         })
       } catch (err: unknown) {
         this.declaredFingerprint = null
-        this.deps.logger.warn('composed helper role not written, retried on the next apply', {
+        this.deps.logger.warn('composed device role not written, retried on the next apply', {
           tags: { deviceId: device.id },
           meta: { blockId: p.block.id, error: errMsg(err) },
         })

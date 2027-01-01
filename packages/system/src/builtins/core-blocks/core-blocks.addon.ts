@@ -119,6 +119,7 @@ import {
   HelperReadingUpgrade,
   keepsDeviceReferences,
 } from './helper-reading-upgrade.js'
+import type { HelperReferencePorts } from './helper-references.js'
 import { reportDroppedTranslations } from './hero-catalog-report.js'
 import { HeroLayoutService, movementReader } from './hero-layout-service.js'
 import { heroSliceReader } from './hero-layout-slice.js'
@@ -1034,25 +1035,37 @@ export class CoreBlocksAddon extends BaseAddon {
     ]
   }
 
+  /** Who refers to a helper's device: the save and the conversion ask the same (planning#1804). */
+  private helperReferencePorts(): HelperReferencePorts {
+    const requireApi = (): AddonApi => {
+      const api = this.ctx.api
+      if (!api) throw new Error('core-blocks: no ctx.api on this node — references cannot be read')
+      return api
+    }
+    return {
+      blocks: () => (this.store?.isLoaded() === true ? this.store.list() : null),
+      deviceIdOf: (ref) => this.deviceIdOfRef(ref),
+      deviceUse: (deviceId) => requireApi().deviceManager.getDeviceUse.query({ deviceId }),
+      referenceOwners: async () =>
+        (await requireApi().addons.list.query())
+          .filter((addon) => keepsDeviceReferences(addon.manifest.capabilities))
+          .map((addon) => addon.manifest.id),
+      registeredOwners: async () =>
+        (
+          await requireApi().addons.listCapabilityProviders.query({
+            capName: deviceRemovalHookCapability.name,
+          })
+        ).map((provider) => provider.addonId),
+    }
+  }
+
   /** Number helpers whose source is a temperature or a humidity (planning#1804). Hub only. */
   private armHelperUpgrade(): (() => void) | null {
     const api = this.ctx.api
     if (api === undefined || this.supervisor === null) return null
     const logger = this.ctx.logger.child('helper-reading')
     const upgrade = new HelperReadingUpgrade({
-      blocks: () => (this.store?.isLoaded() === true ? this.store.list() : []),
-      deviceIdOf: (ref) => this.deviceIdOfRef(ref),
-      deviceUse: (deviceId) => api.deviceManager.getDeviceUse.query({ deviceId }),
-      referenceOwners: async () =>
-        (await api.addons.list.query())
-          .filter((addon) => keepsDeviceReferences(addon.manifest.capabilities))
-          .map((addon) => addon.manifest.id),
-      registeredOwners: async () =>
-        (
-          await api.addons.listCapabilityProviders.query({
-            capName: deviceRemovalHookCapability.name,
-          })
-        ).map((provider) => provider.addonId),
+      ...this.helperReferencePorts(),
       save: (block, composition) =>
         this.blockSaves.run(block.id, async () => {
           this.refuseStaleBlock('update', block.id, block.updatedAt, undefined)
@@ -1925,6 +1938,7 @@ export class CoreBlocksAddon extends BaseAddon {
       },
       // An operator write of a customization re-derives the link contributions (D1063).
       compositionWritten: () => this.linkContributions?.requestPass(),
+      helperReferences: this.helperReferencePorts(),
       convergeForClaims: () => {
         if (this.supervisor === null) {
           return Promise.reject(

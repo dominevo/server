@@ -79,6 +79,7 @@ async function run(input: {
   readonly use?: DeviceUse
   readonly owners?: readonly string[]
   readonly registered?: readonly string[]
+  readonly loaded?: () => boolean
 }) {
   let next = 0
   const store = await coreBlockStoreHarness(recordingLogger().logger, {
@@ -97,7 +98,7 @@ async function run(input: {
   const reads: number[] = []
   const log = recordingLogger()
   const upgrade = new HelperReadingUpgrade({
-    blocks: () => store.list(),
+    blocks: () => (input.loaded?.() === false ? null : store.list()),
     deviceIdOf: async () => 41,
     deviceUse: async (deviceId) => {
       reads.push(deviceId)
@@ -232,6 +233,21 @@ describe('a statistic helper saved as a number', () => {
     expect(lines.find((line) => line.level === 'warn')?.extras).toMatchObject({
       meta: { holders: ['may be used by composition "Warmest outside"'] },
     })
+  })
+
+  it('waits while the stored blocks are not read yet, then converts', async () => {
+    let loaded = false
+    const { upgrade, saved, lines } = await run({
+      compositions: [stored(statistic('temperature'))],
+      loaded: () => loaded,
+    })
+    expect(await upgrade.run()).toEqual({ pending: 1 })
+    expect(await upgrade.run()).toEqual({ pending: 1 })
+    expect(saved).toEqual([])
+    expect(lines.filter((line) => line.level === 'warn')).toHaveLength(1)
+    loaded = true
+    expect(await upgrade.run()).toEqual({ pending: 0 })
+    expect(saved).toHaveLength(1)
   })
 
   it('a pressure stays a number', () => {

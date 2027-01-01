@@ -9,41 +9,22 @@
  * is never "unused".
  */
 import {
-  COMPOSER_ADDON_ID,
-  CORE_BLOCKS_ADDON_ID,
   type Composition,
   CompositionSchema,
-  type CompositionSourceRef,
   type CoreBlock,
   compileHelper,
-  composedDeviceStableId,
   coreBlockComposition,
-  type DeviceReference,
-  type DeviceUse,
   deviceRemovalHookCapability,
   errMsg,
   type IScopedLogger,
   sameHelperBody,
 } from '@dominevo/types'
-import { compositionRepointFate } from './repoint-references.js'
+import { type HelperReferencePorts, readHelperReferences } from './helper-references.js'
 
 const NUMBER_CAP = 'numeric-sensor'
 const DEVICE_REMOVAL_HOOK = deviceRemovalHookCapability.name
 
-/** References to the DEVICE that never read one of its values. */
-const DEVICE_ONLY_KINDS: ReadonlySet<DeviceReference['kind']> = new Set([
-  'access',
-  'notification-mute',
-])
-
-export interface HelperReadingUpgradePorts {
-  readonly blocks: () => readonly CoreBlock[]
-  readonly deviceIdOf: (ref: CompositionSourceRef) => Promise<number | null>
-  readonly deviceUse: (deviceId: number) => Promise<DeviceUse>
-  /** Every installed addon that keeps device references: each one must answer. */
-  readonly referenceOwners: () => Promise<readonly string[]>
-  /** Those a read can reach now: only a running provider answers for its addon. */
-  readonly registeredOwners: () => Promise<readonly string[]>
+export interface HelperReadingUpgradePorts extends HelperReferencePorts {
   readonly save: (block: CoreBlock, composition: Composition) => Promise<void>
   readonly logger: IScopedLogger
 }
@@ -97,21 +78,22 @@ export class HelperReadingUpgrade {
 
   constructor(private readonly ports: HelperReadingUpgradePorts) {}
 
-  /** One pass. `pending` counts the helpers that could not be judged yet. */
+  /**
+   * One pass. `pending` counts the helpers that could not be judged yet; while
+   * the stored blocks are not read, how many there are is not known, and it is 1.
+   */
   async run(): Promise<{ readonly pending: number }> {
-    const candidates = this.candidates()
+    const blocks = this.ports.blocks()
+    if (blocks === null) {
+      this.warnOnce('blocks', 'helper conversion waits: the stored blocks are not read yet', {})
+      return { pending: 1 }
+    }
+    const candidates = this.candidates(blocks)
     if (candidates.length === 0) return { pending: 0 }
     let pending = candidates.length
     try {
-      const owners = await this.ports.referenceOwners()
-      const registered = new Set(await this.ports.registeredOwners())
-      const absent = owners.filter((owner) => !registered.has(owner))
-      if (absent.length > 0) {
-        this.warnUnread(absent, pending)
-        return { pending }
-      }
       for (const candidate of candidates) {
-        const verdict = await this.judge(candidate, owners)
+        const verdict = await this.judge(candidate)
         if (verdict.kind === 'judged') pending -= 1
         if (verdict.kind !== 'unread') continue
         // One read that an owner did not answer is enough for this pass.
@@ -132,8 +114,8 @@ export class HelperReadingUpgrade {
   }
 
   /** Helpers an owner already failed on come last, the oldest failure first. */
-  private candidates(): readonly Candidate[] {
-    const found = this.ports.blocks().flatMap((block) => {
+  private candidates(blocks: readonly CoreBlock[]): readonly Candidate[] {
+    const found = blocks.flatMap((block) => {
       if (this.refused.has(block.id)) return []
       const composition = coreBlockComposition(block)
       const next = composition === null ? null : numberStatisticOutput(composition)
@@ -143,29 +125,14 @@ export class HelperReadingUpgrade {
     return found.toSorted((a, b) => failed.indexOf(a.block.id) - failed.indexOf(b.block.id))
   }
 
-  private async judge({ block, next }: Candidate, owners: readonly string[]): Promise<Verdict> {
-    const own = { addonId: COMPOSER_ADDON_ID, stableId: composedDeviceStableId(block.id) }
-    const deviceId = await this.ports.deviceIdOf(own)
-    if (deviceId === null) {
+  private async judge({ block, next }: Candidate): Promise<Verdict> {
+    const references = await readHelperReferences(this.ports, block.id)
+    if (references.kind === 'unlisted') {
       this.waitForDevice(block.id)
       return { kind: 'unlisted' }
     }
-    const use = await this.ports.deviceUse(deviceId)
-    const answered = new Set(use.providers.filter((p) => p.read !== 'failed').map((p) => p.addonId))
-    const unread = [
-      ...new Set([
-        ...owners.filter((owner) => !answered.has(owner)),
-        ...use.providers.filter((p) => p.read === 'failed').map((p) => p.addonId),
-      ]),
-    ]
-    if (unread.length > 0) return { kind: 'unread', owners: unread }
-    const holders = [
-      ...use.references
-        .filter((ref) => !DEVICE_ONLY_KINDS.has(ref.kind))
-        .filter((ref) => !(ref.owner === CORE_BLOCKS_ADDON_ID && ref.refId === block.id))
-        .map((ref) => `${ref.kind} "${ref.label}"`),
-      ...this.readers(block.id, own),
-    ]
+    if (references.kind === 'unread') return { kind: 'unread', owners: references.owners }
+    const { deviceId, holders } = references
     if (holders.length > 0) {
       this.refused.add(block.id)
       this.ports.logger.warn(
@@ -183,18 +150,6 @@ export class HelperReadingUpgrade {
       },
     })
     return { kind: 'judged' }
-  }
-
-  /** The other stored compositions that name, or may name, this helper's device. */
-  private readers(blockId: string, own: CompositionSourceRef): readonly string[] {
-    return this.ports.blocks().flatMap((other) => {
-      const composition = other.id === blockId ? null : coreBlockComposition(other)
-      if (composition === null) return []
-      const fate = compositionRepointFate(composition, own, own)
-      if (fate.kind === 'untouched') return []
-      const named = `composition "${other.name}"`
-      return [fate.kind === 'rewrite' ? named : `may be used by ${named}`]
-    })
   }
 
   private waitForDevice(blockId: string): void {
