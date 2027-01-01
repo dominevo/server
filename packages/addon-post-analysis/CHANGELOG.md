@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A notification whose event frame was no longer held (a hub that is behind, as after a restart) now carries a frame of the clip of that moment with the first push, and the log says which source the still came from
+
 ## [0.1.134] - 2027-01-01
 
 ### Fixed

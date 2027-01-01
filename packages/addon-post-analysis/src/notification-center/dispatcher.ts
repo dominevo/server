@@ -208,6 +208,13 @@ import {
 } from './notification-image.js'
 import { nextUnstoredMediaId } from './unstored-media-id.js'
 import {
+  NC_CLIP_FRAME_AFTER_MS,
+  NC_CLIP_FRAME_GRACE_MS,
+  type NcClipFrameJob,
+  type NcClipFrameOutcome,
+  startClipFrame,
+} from './clip-frame-still.js'
+import {
   isRaiseRow,
   raiseOf,
   raisedOpenInput,
@@ -1502,6 +1509,22 @@ export const NC_STILL_WAIT_MAX_AGE_MS = 30_000
  */
 function canStillGainMedia(entry: NcOutboxEntry): boolean {
   return entry.recordKind === 'object-event'
+}
+
+/** Where a still came from when the event's own frame did not land in the bounded wait. */
+type NcStillFallbackSource = 'clip-frame' | 'later-frame' | 'none'
+
+/**
+ * A frame of the clip can stand for this row's still: an immediate rule about a live camera track
+ * that asked for a picture. A delivered parcel has its own cut, at its own instant (D1000).
+ */
+function clipFrameApplies(entry: NcOutboxEntry): boolean {
+  return (
+    canStillGainMedia(entry) &&
+    entry.payload.delivery === 'immediate' &&
+    entry.payload.media !== 'none' &&
+    !isDeliveredParcel(entry.payload.subject)
+  )
 }
 
 /**
@@ -5506,7 +5529,13 @@ export class NcDispatcher {
       this.deps.stillSettled?.(subject.trackId) === true
     // The capture this row waits on ended: one more look, then nothing else can land (D1334).
     let captureEnded = false
+    // A frame of the clip at the trigger instant, cut while the poll goes on (planning#1809).
+    const wantsClip = clipFrameApplies(entry)
+    let clip: NcClipFrameJob | null = null
     while (waitedMs < waitBoundMs && !captureEnded && !ended()) {
+      if (wantsClip && clip === null && waitedMs >= NC_CLIP_FRAME_AFTER_MS) {
+        clip = this.startClipFrameOf(entry)
+      }
       const landing =
         subject.eventId === undefined && subject.trackId !== undefined
           ? this.deps.stillLanding?.(subject.trackId)
@@ -5536,11 +5565,89 @@ export class NcDispatcher {
         return { still, waitedMs }
       }
     }
+    // The stored frame of the moment did not land: the clip's frame of that moment comes before
+    // any stored frame of a later one.
+    let cut: NcClipFrameOutcome | null = null
+    if (wantsClip) {
+      cut = await (clip ?? this.startClipFrameOf(entry)).within(
+        startedAt + waitBoundMs + NC_CLIP_FRAME_GRACE_MS,
+      )
+      const fromClip = cut.ok ? await this.stillOfClipFrame(entry, cut.base64) : null
+      if (fromClip !== null) {
+        this.noteStillSource(entry, 'clip-frame', cut, waitedMs)
+        return { still: fromClip, waitedMs }
+      }
+    }
     // The give-up pass: the bound is spent, so a frame from later is better
     // than no frame at all. `narrowToTriggerInstant` reports the age it settled
     // for — this is the one branch that ships a picture of a different moment,
     // and it is never silent.
-    return { still: await this.resolveAttachment(entry, 'any'), waitedMs }
+    const later = await this.resolveAttachment(entry, 'any')
+    if (cut !== null) {
+      this.noteStillSource(entry, later === null ? 'none' : 'later-frame', cut, waitedMs)
+    }
+    return { still: later, waitedMs }
+  }
+
+  private startClipFrameOf(entry: NcOutboxEntry): NcClipFrameJob {
+    const subject = entry.payload.subject
+    return startClipFrame(
+      { source: this.deps.getPastStill, now: this.now, sleep: this.sleep },
+      subject.deviceId,
+      subject.timestamp,
+    )
+  }
+
+  /** The clip's frame rendered as the row's picture; null when it cannot be drawn. */
+  private async stillOfClipFrame(
+    entry: NcOutboxEntry,
+    base64: string,
+  ): Promise<NcResolvedAttachment | null> {
+    const bytes = decodeStillBytes(base64)
+    if (bytes === null) return null
+    try {
+      const rendered = await this.stillOfFile(entry, {
+        mediaId: nextUnstoredMediaId(),
+        kind: 'keyFrame',
+        base64,
+        sizeBytes: bytes.byteLength,
+        timestamp: entry.payload.subject.timestamp,
+      })
+      return rendered ?? null
+    } catch (err) {
+      this.deps.logger.debug('clip frame could not be rendered as the still', {
+        tags: { deviceId: entry.payload.subject.deviceId },
+        meta: { ruleId: entry.ruleId, recordId: entry.recordId, error: String(err) },
+      })
+      return null
+    }
+  }
+
+  /**
+   * Which source the still came from once the event's own frame did not land, or why there is
+   * none (planning#1809). `clip` is `used`, or the reason the clip brought no frame.
+   */
+  private noteStillSource(
+    entry: NcOutboxEntry,
+    source: NcStillFallbackSource,
+    cut: NcClipFrameOutcome,
+    waitedMs: number,
+  ): void {
+    const subject = entry.payload.subject
+    const drawn = cut.ok && source !== 'clip-frame' ? 'clip-not-rendered' : null
+    this.deps.logger.info('still source decided — the event frame did not land', {
+      tags: { deviceId: subject.deviceId },
+      meta: {
+        ruleId: entry.ruleId,
+        recordId: entry.recordId,
+        ...(subject.trackId !== undefined ? { trackId: subject.trackId } : {}),
+        source,
+        clip: drawn ?? (cut.ok ? 'used' : cut.reason),
+        clipMs: cut.tookMs,
+        waitedMs,
+        ...(!cut.ok && cut.error !== undefined ? { error: cut.error } : {}),
+      },
+    })
   }
 
   /**
@@ -6145,29 +6252,8 @@ export class NcDispatcher {
         const shortlist = await this.narrowToTriggerZone(entry, inBand, freshness)
         if (shortlist.length === 0) continue
         for (const file of shortlist) {
-          const bytes = decodeStillBytes(file.base64)
-          if (bytes === null) continue
-          const source: NcImageSource = {
-            bytes,
-            kind: file.kind,
-            timestamp: file.timestamp,
-            annotated: isAnnotatedSceneKind(file.kind),
-          }
-          const image = await this.imageStage.notificationImage({
-            entry,
-            source,
-            camera: primaryImageCamera(entry.payload),
-            withSubject: true,
-            locale: this.texts.language,
-          })
-          if (image === null) return null
-          return {
-            ...stillOf(
-              image,
-              entry.payload.targetSettings?.debugTools === true ? source : undefined,
-            ),
-            takenAt: file.timestamp,
-          }
+          const rendered = await this.stillOfFile(entry, file)
+          if (rendered !== undefined) return rendered
         }
       } catch (err) {
         this.deps.logger.debug('attachment media read failed', {
@@ -6176,6 +6262,36 @@ export class NcDispatcher {
       }
     }
     return null
+  }
+
+  /**
+   * One clean frame rendered by the row's picture mode. `undefined`: its bytes cannot be read, the
+   * next frame is tried. `null`: the image stage drew nothing, and no other frame is tried.
+   */
+  private async stillOfFile(
+    entry: NcOutboxEntry,
+    file: MediaFileBytes,
+  ): Promise<NcResolvedAttachment | null | undefined> {
+    const bytes = decodeStillBytes(file.base64)
+    if (bytes === null) return undefined
+    const source: NcImageSource = {
+      bytes,
+      kind: file.kind,
+      timestamp: file.timestamp,
+      annotated: isAnnotatedSceneKind(file.kind),
+    }
+    const image = await this.imageStage.notificationImage({
+      entry,
+      source,
+      camera: primaryImageCamera(entry.payload),
+      withSubject: true,
+      locale: this.texts.language,
+    })
+    if (image === null) return null
+    return {
+      ...stillOf(image, entry.payload.targetSettings?.debugTools === true ? source : undefined),
+      takenAt: file.timestamp,
+    }
   }
 }
 

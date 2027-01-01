@@ -4033,6 +4033,28 @@ frame of this track is the best likeness"; the notification asks the narrower
 answer — the event detail and the notification may show different frames of
 the same track, on purpose.
 
+### When the event's own frame is no longer held: a frame of the clip (planning#1809)
+
+The stored still of a live track is captured from the frame the detection ran on. A node that
+is seconds behind recycles that frame before the capture reads it (`event media: capture batch
+lost`), so no stored frame of the moment ever lands and the poll spends its bound for nothing.
+The clip ring still holds the moment. So, for an `immediate` rule about a camera track that asked
+for a picture (`clipFrameApplies`; a delivered parcel keeps its own cut, D1000):
+
+- after `NC_CLIP_FRAME_AFTER_MS` (2 s) of polling with nothing landed, ONE frame is cut from the
+  clip at the trigger instant (`getPastStill`, the D691 cut) while the poll goes on;
+- a stored frame that lands inside the bound still wins: it is what the event itself shows;
+- at the bound the cut is waited for `NC_CLIP_FRAME_GRACE_MS` (0.5 s) more at most, and its frame
+  is rendered by the same image stage and goes with the first push;
+- a stored frame from a later moment stays the last resort, and text-only after it.
+
+The order is therefore: stored frame of the moment, clip frame of the moment, stored frame of a
+later moment, nothing. Once the stored frame did not land the choice is one line, `still source
+decided — the event frame did not land`, `tags: { deviceId }`, with `source` (`clip-frame` |
+`later-frame` | `none`) and `clip` (`used`, or why the clip brought nothing: `no-clip-source`,
+`clip-timeout`, `clip-no-frame`, `clip-undecodable`, `clip-refused`, `clip-not-rendered`).
+Code: `clip-frame-still.ts`, `NcDispatcher.waitForStill`.
+
 ### `full` is the clean scene: every boxed tile has a clean twin ([D654](../decisions/adr-0654-a-full-frame-notification-is-the-clean-twin-of-the-trigger-instant.md), 2026-09-27)
 
 The `firstFrame` / `snapshot` / `lastFrame` tiles are written with the track's
