@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1972 shared schemas.**
+**2001 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7064,6 +7064,31 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 - `progress`: `MediaProgressSchema \| null`
 - `watchlisted?`: `boolean`
 - `watchState?`: `MediaWatchStateSchema`
+
+### `MediaLinkSaveAnswerSchema`
+
+- `{ accepted: true; requestId: string }`
+- `{ accepted: false; reason: "unsupported-link" \| "folder-refused" \| "busy" \| "unavailable" }`
+
+### `MediaLinkSaveQualitySchema`
+
+Enum: `"best" \| "2160p" \| "1080p" \| "720p" \| "480p" \| "audio"`
+
+### `MediaLinkSaveRequestSchema`
+
+- `url`: `string`
+- `folder`: `string`
+- `title?`: `string`
+- `quality`: `MediaLinkSaveQualitySchema`
+- `subtitles`: `boolean`
+- `requestedBy`: `string`
+
+### `MediaLinkSaveStatusSchema`
+
+- `state`: `"waiting" \| "saving" \| "done" \| "failed" \| "unknown"`
+- `percent`: `number \| null`
+- `path`: `string \| null`
+- `detail`: `string \| null`
 
 ### `MediaMarkersSchema`
 
@@ -14373,6 +14398,165 @@ Enum: `"running" \| "paused" \| "stopped" \| "starting" \| "stopping" \| "crashe
 ### `WrapperKindSchema`
 
 Enum: `"docker" \| "electron" \| "native" \| "contradictory" \| "unknown"`
+
+### `YoutubeAccountStateSchema`
+
+Enum: `"none" \| "connected" \| "needs-sign-in"`
+
+### `YoutubeAllowanceSchema`
+
+- `used`: `number`
+- `limit`: `number`
+
+### `YoutubeChannelListSchema`
+
+- `{ ok: true; channels: YoutubeFollowedChannelSchema[]; readAt: number \| null }`
+- `YoutubeRefusedSchema`
+- `{ ok: false; reason: "no-account" \| "needs-sign-in" }`
+
+### `YoutubeChannelPageSchema`
+
+- `{ ok: true; channel: { channelId: string; title: string; thumbnailUrl: string \| null; videoCount: number \| null; followed: boolean; description: string }; videos: YoutubeVideoSchema[]; nextPageToken: string \| null }`
+- `YoutubeRefusedSchema`
+
+### `YoutubeChannelSchema`
+
+- `channelId`: `string`
+- `title`: `string`
+- `thumbnailUrl`: `string \| null`
+- `videoCount`: `number \| null`
+- `followed`: `boolean`
+
+### `YoutubeFeedSchema`
+
+- `{ ok: true; liveNow: YoutubeVideoSchema[]; videos: YoutubeVideoSchema[]; readAt: number \| null }`
+- `YoutubeRefusedSchema`
+
+### `YoutubeFollowedChannelSchema`
+
+- `channelId`: `string`
+- `title`: `string`
+- `thumbnailUrl`: `string \| null`
+- `videoCount`: `number \| null`
+- `followed`: `boolean`
+- `lastVideoAt`: `number \| null`
+- `liveNow`: `boolean`
+
+### `YoutubeFollowResultSchema`
+
+- `{ ok: true; followed: boolean }`
+- `YoutubeRefusedSchema`
+- `{ ok: false; reason: "too-many"; limit: number }`
+
+### `YoutubeKeyCheckSchema`
+
+- `result`: `"works" \| "no-key" \| "key-refused" \| "api-not-enabled" \| "reads-finished" \| "unreachable"`
+- `detail`: `string \| null`
+
+### `YoutubeLinkResultSchema`
+
+- `{ ok: true; kind: "video"; video: YoutubeVideoDetailsSchema }`
+- `{ ok: true; kind: "channel"; channel: YoutubeChannelSchema }`
+- `YoutubeRefusedSchema`
+
+### `YoutubeLiveStateSchema`
+
+Enum: `"none" \| "live" \| "upcoming"`
+
+### `YoutubeQuotaSchema`
+
+- `searches`: `YoutubeAllowanceSchema`
+- `reads`: `YoutubeAllowanceSchema`
+- `resetsAt`: `number`
+
+### `YoutubeRefusalSchema`
+
+Enum: `"no-key" \| "searches-finished" \| "reads-finished" \| "key-refused" \| "api-not-enabled" \| "share-finished" \| "unreachable" \| "age-limit" \| "not-found" \| "invalid-link"`
+
+### `YoutubeRefusedSchema`
+
+- `ok`: `false`
+- `reason`: `YoutubeRefusalSchema`
+- `until`: `number \| null`
+
+### `YoutubeSaveResultSchema`
+
+- `{ ok: true; requestId: string }`
+- `{ ok: false; reason: "not-offered" \| "not-allowed" \| "no-video-folder" \| "invalid-link" \| "invalid-album" \| "too-many-saves" \| "provider-refused" \| "provider-unavailable" }`
+
+### `YoutubeSaveStatusSchema`
+
+- `{ ok: true; status: MediaLinkSaveStatusSchema }`
+- `{ ok: false; reason: "not-offered" \| "not-allowed" \| "provider-unavailable" }`
+
+### `YoutubeSearchResultSchema`
+
+- `{ ok: true; channels: YoutubeChannelSchema[]; videos: YoutubeVideoSchema[]; nextPageToken: string \| null; cached: boolean; quota: YoutubeQuotaSchema }`
+- `YoutubeRefusedSchema`
+
+### `YoutubeSetupSchema`
+
+- `key`: `"set" \| "missing" \| "refused"`
+- `quota`: `YoutubeQuotaSchema`
+- `clientToCreate`: `"web" \| "tv"`
+- `client`: `{ kind: "web" \| "tv"; set: boolean }`
+- `returnAddress`: `string \| null`
+- `save`: `{ enabled: boolean; provider: "present" \| "absent" \| "unknown" }`
+- `linkedAccounts`: `number`
+
+### `YoutubeSignInModeSchema`
+
+Enum: `"redirect" \| "code" \| "unavailable"`
+
+### `YoutubeSignInStartSchema`
+
+- `{ mode: "redirect"; attemptId: string; url: string; expiresAt: number }`
+- `{ mode: "code"; attemptId: string; verificationUrl: string; userCode: string; expiresAt: number; pollSec: number }`
+- `{ mode: "refused"; reason: "age-limit" \| "no-client" \| "no-public-address" \| "client-refused" \| "unreachable" \| "too-soon" }`
+
+### `YoutubeSignInStateSchema`
+
+- `state`: `"waiting" \| "confirming" \| "connected" \| "denied" \| "expired" \| "failed" \| "unknown" \| "age-limit"`
+- `accountName`: `string \| null`
+
+### `YoutubeStatusSchema`
+
+- `{ ok: true; key: "set" \| "missing" \| "refused"; quota: YoutubeQuotaSchema; account: YoutubeAccountStateSchema; accountName: string \| null; signIn: YoutubeSignInModeSchema; saveOffered: boolean }`
+- `YoutubeRefusedSchema`
+
+### `YoutubeVideoDetailsSchema`
+
+- `videoId`: `string`
+- `title`: `string`
+- `channelId`: `string`
+- `channelTitle`: `string`
+- `publishedAt`: `number \| null`
+- `durationSec`: `number \| null`
+- `thumbnailUrl`: `string \| null`
+- `live`: `YoutubeLiveStateSchema`
+- `viewers`: `number \| null`
+- `madeForKids`: `boolean \| null`
+- `embeddable`: `boolean \| null`
+- `description`: `string`
+
+### `YoutubeVideoResultSchema`
+
+- `{ ok: true; video: YoutubeVideoDetailsSchema }`
+- `YoutubeRefusedSchema`
+
+### `YoutubeVideoSchema`
+
+- `videoId`: `string`
+- `title`: `string`
+- `channelId`: `string`
+- `channelTitle`: `string`
+- `publishedAt`: `number \| null`
+- `durationSec`: `number \| null`
+- `thumbnailUrl`: `string \| null`
+- `live`: `YoutubeLiveStateSchema`
+- `viewers`: `number \| null`
+- `madeForKids`: `boolean \| null`
+- `embeddable`: `boolean \| null`
 
 ### `ZoneCrossingDirectionSchema`
 

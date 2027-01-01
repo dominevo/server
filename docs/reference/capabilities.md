@@ -4,7 +4,7 @@
 
 # Capabilities
 
-274 capability definitions in `packages/types/src/capabilities/`.
+276 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (158)
+## System-scoped (160)
 
 Singleton or collection providers, addressed without a device.
 
@@ -150,7 +150,7 @@ Singleton or collection providers, addressed without a device.
 | `actions` | 11 | — | — | — | — | `core-blocks` |
 | `addon-pages` | 1 | — | — | — | — | `addon-pages-aggregator` |
 | `addon-pages-source` | 1 | — | — | — | ✓ | `benchmark` `matter-broker` `model-studio` `net-tools` `osd-manager` `provider-homematic` `provider-zigbee-z2m` `training` |
-| `addon-routes` | 2 | — | — | — | ✓ | `auth-oidc` `export-alexa` `export-google` `google-services` `import-alexa` `notifiers` `provider-homeassistant` `homeassistant-export` `provider-personal-devices` |
+| `addon-routes` | 2 | — | — | — | ✓ | `auth-oidc` `export-alexa` `export-google` `google-services` `import-alexa` `media-library` `notifiers` `provider-homeassistant` `homeassistant-export` `provider-personal-devices` |
 | `addon-settings` | 11 | — | — | — | — | — |
 | `addon-widgets` | 2 | — | — | — | — | `addon-widgets-aggregator` |
 | `addon-widgets-source` | 1 | — | — | — | ✓ | `auth-webauthn` `stream-broker` `pipeline-orchestrator` `pipeline-analytics` `provider-homematic` |
@@ -229,8 +229,10 @@ Singleton or collection providers, addressed without a device.
 | `map-provider` | 2 | — | — | — | — | `map-provider` |
 | `media-cast` | 6 | — | — | — | — | `media-library` |
 | `media-library` | 83 | — | — | — | — | `media-library` |
+| `media-link-save` | 3 | — | — | — | — | — |
 | `media-player-commands` | 3 | — | — | — | — | `core-blocks` |
 | `media-transcode` | 7 | — | — | — | ✓ | `media-transcode` |
+| `media-youtube` | 17 | — | — | — | — | `media-library` |
 | `mesh-network` | 6 | — | — | — | — | `tailscale-client` |
 | `metrics-provider` | 11 | — | — | — | — | `metrics-native` |
 | `migrations` | 13 | — | — | — | ✓ | `sqlite-settings` |

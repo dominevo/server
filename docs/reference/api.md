@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**274 capabilities · 2130 methods.**
+**276 capabilities · 2150 methods.**
 
 ## Method index
 
@@ -1029,6 +1029,9 @@
 | `mediaLibrary.listFileHistory` | query | admin | media-library |
 | `mediaLibrary.rescanPath` | mutation | admin | media-library |
 | `mediaLibrary.getScanStatus` | query | admin | media-library |
+| `mediaLinkSave.describe` | query | admin | media-link-save |
+| `mediaLinkSave.save` | mutation | admin | media-link-save |
+| `mediaLinkSave.status` | query | admin | media-link-save |
 | `mediaPlayer.getStatus` | query | protected | media-player (auto) |
 | `mediaPlayer.turnOn` | mutation | protected | media-player |
 | `mediaPlayer.turnOff` | mutation | protected | media-player |
@@ -1061,6 +1064,23 @@
 | `mediaTranscode.makeOffline` | mutation | admin | media-transcode |
 | `mediaTranscode.offlineJobs` | query | admin | media-transcode |
 | `mediaTranscode.removeOffline` | mutation | admin | media-transcode |
+| `mediaYoutube.getOverview` | query | protected | media-youtube |
+| `mediaYoutube.search` | query | protected | media-youtube |
+| `mediaYoutube.openLink` | query | protected | media-youtube |
+| `mediaYoutube.getChannel` | query | protected | media-youtube |
+| `mediaYoutube.getVideo` | query | protected | media-youtube |
+| `mediaYoutube.follow` | mutation | protected | media-youtube |
+| `mediaYoutube.unfollow` | mutation | protected | media-youtube |
+| `mediaYoutube.listFollowed` | query | protected | media-youtube |
+| `mediaYoutube.getFeed` | query | protected | media-youtube |
+| `mediaYoutube.startSignIn` | mutation | protected | media-youtube |
+| `mediaYoutube.getSignIn` | mutation | protected | media-youtube |
+| `mediaYoutube.disconnectAccount` | mutation | protected | media-youtube |
+| `mediaYoutube.listSubscriptions` | query | protected | media-youtube |
+| `mediaYoutube.saveToLibrary` | mutation | protected | media-youtube |
+| `mediaYoutube.getSave` | mutation | protected | media-youtube |
+| `mediaYoutube.getSetup` | query | admin | media-youtube |
+| `mediaYoutube.checkKey` | mutation | admin | media-youtube |
 | `meshNetwork.getStatus` | query | protected | mesh-network |
 | `meshNetwork.join` | mutation | protected | mesh-network |
 | `meshNetwork.startLogin` | mutation | protected | mesh-network |
@@ -4663,6 +4683,19 @@
 | rescanPath | `mediaLibrary.rescanPath` | mutation | admin | `{ path: string }` | `RescanPathResultSchema` |
 | getScanStatus | `mediaLibrary.getScanStatus` | query | admin | `{}` | `MediaScanStatusSchema` |
 
+### `media-link-save` → `mediaLinkSave.*`
+
+- **Source:** `packages/types/src/capabilities/media-link-save.cap.ts:75`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IMediaLinkSaveProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| describe | `mediaLinkSave.describe` | query | admin | `{}` | `{ ready: boolean; qualities: MediaLinkSaveQualitySchema[]; subtitles: boolean }` |
+| save | `mediaLinkSave.save` | mutation | admin | `MediaLinkSaveRequestSchema` | `MediaLinkSaveAnswerSchema` |
+| status | `mediaLinkSave.status` | query | admin | `{ requestId: string }` | `MediaLinkSaveStatusSchema` |
+
 ### `media-player` → `mediaPlayer.*`
 
 - **Source:** `packages/types/src/capabilities/media-player.cap.ts:210`
@@ -4725,6 +4758,33 @@
 | makeOffline | `mediaTranscode.makeOffline` | mutation | admin | `{ jobId: string; itemId: string; userIds: string[]; plan: MediaOfflinePlanSchema }` | `{ ok: true } \| { ok: false; reason: "conversion-off" }` |
 | offlineJobs | `mediaTranscode.offlineJobs` | query | admin | `{ jobIds: string[] }` | `({ jobId: string; state: "waiting" \| "preparing" \| "ready" \| "failed"; percent: number \| null; reason: MediaOfflineFailureSchema \| null; readyAt: number \| null; video: { path: string; size: number } \| null; subtitles: ({ stream: number; path: string })[] })[]` |
 | removeOffline | `mediaTranscode.removeOffline` | mutation | admin | `{ jobId: string }` | `{ removed: boolean }` |
+
+### `media-youtube` → `mediaYoutube.*`
+
+- **Source:** `packages/types/src/capabilities/media-youtube.cap.ts:347`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IMediaYoutubeProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getOverview | `mediaYoutube.getOverview` | query | protected | `{}` | `YoutubeStatusSchema` |
+| search | `mediaYoutube.search` | query | protected | `{ query: string; madeForKidsOnly?: boolean; pageToken?: string }` | `YoutubeSearchResultSchema` |
+| openLink | `mediaYoutube.openLink` | query | protected | `{ url: string }` | `YoutubeLinkResultSchema` |
+| getChannel | `mediaYoutube.getChannel` | query | protected | `{ channelId: string; tab?: "videos" \| "live"; pageToken?: string }` | `YoutubeChannelPageSchema` |
+| getVideo | `mediaYoutube.getVideo` | query | protected | `{ videoId: string }` | `YoutubeVideoResultSchema` |
+| follow | `mediaYoutube.follow` | mutation | protected | `{ channelId: string }` | `YoutubeFollowResultSchema` |
+| unfollow | `mediaYoutube.unfollow` | mutation | protected | `{ channelId: string }` | `YoutubeFollowResultSchema` |
+| listFollowed | `mediaYoutube.listFollowed` | query | protected | `{}` | `YoutubeChannelListSchema` |
+| getFeed | `mediaYoutube.getFeed` | query | protected | `{}` | `YoutubeFeedSchema` |
+| startSignIn | `mediaYoutube.startSignIn` | mutation | protected | `{}` | `YoutubeSignInStartSchema` |
+| getSignIn | `mediaYoutube.getSignIn` | mutation | protected | `{ attemptId: string }` | `YoutubeSignInStateSchema` |
+| disconnectAccount | `mediaYoutube.disconnectAccount` | mutation | protected | `{}` | `{ disconnected: boolean; revoked: boolean }` |
+| listSubscriptions | `mediaYoutube.listSubscriptions` | query | protected | `{}` | `YoutubeChannelListSchema` |
+| saveToLibrary | `mediaYoutube.saveToLibrary` | mutation | protected | `{ videoId: string; album: string; quality?: MediaLinkSaveQualitySchema; subtitles?: boolean; proof?: string }` | `YoutubeSaveResultSchema` |
+| getSave | `mediaYoutube.getSave` | mutation | protected | `{ requestId: string; proof?: string }` | `YoutubeSaveStatusSchema` |
+| getSetup | `mediaYoutube.getSetup` | query | admin | `{}` | `YoutubeSetupSchema` |
+| checkKey | `mediaYoutube.checkKey` | mutation | admin | `{}` | `YoutubeKeyCheckSchema` |
 
 ### `mesh-network` → `meshNetwork.*`
 

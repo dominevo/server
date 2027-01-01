@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2114 of 2130 methods.
+ * Coverage: 2132 of 2150 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1011,6 +1011,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.unfollowCollection": "Stop following a collection and the movies it had followed; one somebody followed by itself stays. Idempotent: removed is false when it was not followed. To stop one movie of it use unfollow: it is not followed again by the collection.",
   "mediaLibrary.useFolder": "Look for the title's files in a folder that already has them. Nothing is moved or deleted; the title keeps its ids, marks and match.",
   "mediaLibrary.wanted": "What a downloader should fetch: episodes aired (air date today or earlier, server date) of a followed series, from fromSeason on (never season 0), with no episode file in the library for that series, season and episode (a multi-episode file covers its range). Oldest air date first. Matching is by TMDB season and episode numbers: a library numbered differently (absolute numbering, split seasons) shows as wanted. A followed movie is listed as kind: 'movie' once its home release is today or earlier and the library holds no file for its TMDB id; limit applies to the merged list, oldest date first.",
+  "mediaLinkSave.describe": "Whether the provider can work now. A caller that finds no provider at all treats saving as absent.",
+  "mediaLinkSave.save": "Take one request. The answer comes at once; the work goes on and status follows it.",
+  "mediaLinkSave.status": "Where one accepted request is. A request the provider no longer remembers is unknown.",
   "mediaPlayer.channelDown": "Switch to the previous channel, or move down by the given number of steps.",
   "mediaPlayer.channelUp": "Switch to the next channel, or move up by the given number of steps.",
   "mediaPlayer.getAcceptedFormats": "The formats the player decodes, so a sender picks a stream it can play.",
@@ -1043,6 +1046,21 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaTranscode.removeOffline": "Stop a job and delete its files. For the media library's own use.",
   "mediaTranscode.renew": "Keep a stream's conversion slot. For the media library's own use.",
   "mediaTranscode.start": "Open a stream of one title for one person on one device; the one that device had is replaced. For the media library's own use.",
+  "mediaYoutube.checkKey": "Try the key with one read and say in words whether it works.",
+  "mediaYoutube.disconnectAccount": "Forget the caller's Google account here and revoke it at Google. revoked: false: forgotten here, Google did not confirm.",
+  "mediaYoutube.follow": "Follow a channel in Media: no Google account is needed and nothing is written at Google.",
+  "mediaYoutube.getChannel": "A channel with its newest videos (tab: 'videos') or what is live or announced (tab: 'live').",
+  "mediaYoutube.getFeed": "New videos of the caller's followed channels and who is live now, from the scheduled read. Costs nothing.",
+  "mediaYoutube.getOverview": "Whether YouTube can be used by the caller, the day's counts, and what the app may offer. Costs nothing.",
+  "mediaYoutube.getSave": "Where a copy the caller asked for is. Only an administrator is told the file's path and the provider's own words; anybody else gets null for both.",
+  "mediaYoutube.getSetup": "What the settings page shows: which Google client to create, the return address, the counts.",
+  "mediaYoutube.getSignIn": "Where the caller's sign-in attempt is. With the code way the hub asks Google here, no faster than Google allows.",
+  "mediaYoutube.listFollowed": "The channels the caller follows in Media, with their newest video and whether they are live. Costs nothing.",
+  "mediaYoutube.listSubscriptions": "The caller's own YouTube subscriptions, read from their account about once an hour.",
+  "mediaYoutube.openLink": "What a pasted address names: a video or a channel. One read, no search.",
+  "mediaYoutube.saveToLibrary": "Ask whoever provides media-link-save to put a copy of a video in the library. Refused not-offered unless the administrator turned it on; the key and the Google sign-in never go with the request.",
+  "mediaYoutube.search": "Channels and videos for a text. One search of the day's 100, plus one or two other reads for durations and the made-for-kids mark; the same text asked again within a day costs nothing. madeForKidsOnly keeps only videos marked so (unknown is left out) and no channels.",
+  "mediaYoutube.startSignIn": "Start linking the caller's own Google account (read-only). The answer says which way this hub can do it.",
   "meshNetwork.getStatus": "Return the current join state + endpoints + peer count. Cheap poll-target — admin UI hits this every few seconds.",
   "meshNetwork.join": "Join the host to the provider's mesh using a one-time auth key (generated by the operator in the provider's admin dashboard). Implementations should be idempotent — re-calling with the same key while already joined is a no-op + success.",
   "meshNetwork.leave": "Leave the mesh. After this the meshIp/magicDnsHostname/etc. vanish until the next join. The bound account stays — a subsequent join reuses it without prompting for a new login.",

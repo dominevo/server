@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists the smaller pictures of Media and the two methods of an app's settings page.
+- The API catalogue lists the YouTube and link-saving methods
 
 ## [0.1.137] - 2027-01-01
 

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2130 method paths across 274 capabilities.
+ * Coverage: 2150 method paths across 276 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1046,6 +1046,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.unfollowCollection': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.useFolder': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.wanted': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaLinkSave.describe': { capName: "media-link-save", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaLinkSave.save': { capName: "media-link-save", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaLinkSave.status': { capName: "media-link-save", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaPlayer.channelDown': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'mediaPlayer.channelUp': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null, adminGate: false } as const,
   'mediaPlayer.getAcceptedFormats': { capName: "media-player", capScope: "device", addonId: null, access: "view", role: "device", featureId: null, adminGate: false } as const,
@@ -1078,6 +1081,23 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaTranscode.removeOffline': { capName: "media-transcode", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'mediaTranscode.renew': { capName: "media-transcode", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'mediaTranscode.start': { capName: "media-transcode", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaYoutube.checkKey': { capName: "media-youtube", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaYoutube.disconnectAccount': { capName: "media-youtube", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.follow': { capName: "media-youtube", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.getChannel': { capName: "media-youtube", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.getFeed': { capName: "media-youtube", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.getOverview': { capName: "media-youtube", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.getSave': { capName: "media-youtube", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.getSetup': { capName: "media-youtube", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaYoutube.getSignIn': { capName: "media-youtube", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.getVideo': { capName: "media-youtube", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.listFollowed': { capName: "media-youtube", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.listSubscriptions': { capName: "media-youtube", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.openLink': { capName: "media-youtube", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.saveToLibrary': { capName: "media-youtube", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.search': { capName: "media-youtube", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.startSignIn': { capName: "media-youtube", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaYoutube.unfollow': { capName: "media-youtube", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
   'meshNetwork.getStatus': { capName: "mesh-network", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'meshNetwork.join': { capName: "mesh-network", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
   'meshNetwork.leave': { capName: "mesh-network", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
@@ -2308,9 +2328,11 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "map-provider",
   "media-cast",
   "media-library",
+  "media-link-save",
   "media-player",
   "media-player-commands",
   "media-transcode",
+  "media-youtube",
   "mesh-network",
   "meter",
   "metrics-provider",
@@ -2645,8 +2667,10 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "map-provider",
   "media-cast",
   "media-library",
+  "media-link-save",
   "media-player-commands",
   "media-transcode",
+  "media-youtube",
   "mesh-network",
   "metrics-provider",
   "migrations",

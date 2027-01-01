@@ -4,7 +4,7 @@
 
 # Decisions
 
-1305 architecture decision records. One file per decision, never
+1307 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1319,7 +1319,9 @@ that rots.
 | D1346 | [A film taken offline is one finished set of files, each behind a ticket of its own](adr-1346-a-film-taken-offline-is-one-finished-file-behind-a-ticket-of-its-own.md) | ✅ accepted | 2027-01-01 |
 | D1347 | [A smaller picture is one description, made in software, and Automatic is chosen by the app with one shared rule](adr-1347-a-smaller-picture-is-one-description-made-in-software-and-automatic-is-chosen-by-the-app.md) | ✅ accepted | 2027-01-01 |
 | D1348 | [Time-lapse exports run one at a time, a person's Test first](adr-1348-scheduled-time-lapse-exports-run-one-at-a-time.md) | ✅ accepted | 2027-01-01 |
+| D1349 | [A person limited to the apps picked for them is one grant item, read by the one resolver](adr-1349-a-person-limited-to-the-apps-picked-for-them-is-one-grant-item-read-by-the-one-resolver.md) | ✅ accepted | 2027-01-01 |
 | D1350 | [An addon declares the settings its app draws; a person's own values are a fourth scope, stored with the users and written only by the hub](adr-1350-an-addon-declares-the-settings-of-its-app-a-persons-values-live-with-the-users.md) | ✅ accepted | 2027-01-01 |
+| D1351 | [YouTube in Media is a capability of its own, read through the home's key and counted before every call](adr-1351-youtube-in-media-is-a-capability-of-its-own-read-through-the-homes-key-and-counted.md) | ✅ accepted | 2027-01-01 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
