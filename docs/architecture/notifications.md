@@ -8083,14 +8083,20 @@ on its own. The series card of an announced season carries the switch of the sec
 
 - **An announced season is one the source lists with no dated episode**, numbered after every dated one
   (`announced-seasons.ts`). It is kept on the follow (`announced`, each with when it appeared) and
-  refreshed with the daily catalogue; a read that fails keeps what is held. A series that ended shows it
-  too.
+  refreshed with the daily catalogue. A series that ended shows it too.
+- **A known one leaves only when it becomes real** (a file in the library, or dated episodes the page
+  lists) **or when the source that listed it has answered without it on two different days.** A failed
+  read, a change of source or no source that fits takes nothing away. One that returns keeps when it was
+  first seen. So a season another source listed stays until the library has it.
 - **A series the library numbers another way** is read from TheTVDB or TVmaze, the first that lists every
-  file of the library. When none does, nothing is said. TheTVDB is asked for its episodes only, so a
-  season it lists no episode of is not seen there.
+  file of the library. Its seasons are announced after every one that aired, each with the day of its
+  first episode, and the catalogue's dates are never used for them (`numberedElsewhere`). TheTVDB is
+  asked for its episodes only, so a season it lists no episode of is not seen there.
 - **Each is said once** (`season-news.ts`). `release-dates` remembers every season seen, also when the
   source stops listing it. The first read of the seasons of a title writes them down and says nothing.
-- **The news leave out a season** that the person is told of by one of these two (`toldBySeasonKinds`).
+- **The news leave out only the line that says the same** as one of these two (`toldBySeasonKinds`): the
+  season is announced, or has that date. A later move or loss of the date is told.
+- **Switching a notice on, or adding a phone, sends nothing old** (`newsUntil` starts then).
 - **One message per phone and window.** One season names it in the title; more are counted, one line each.
 
 ### Media: what an administrator starts with (planning#1680)
