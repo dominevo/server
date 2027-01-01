@@ -57,6 +57,7 @@ const KEYED_TEXTS: readonly KeyedText[] = [
   { keyField: 'titleKey', textField: 'title' },
   { keyField: 'contentKey', textField: 'content' },
   { keyField: 'messageKey', textField: 'message' },
+  { keyField: 'confirmMessageKey', textField: 'confirmMessage' },
 ]
 
 /** A value a phrase cannot fill: it carries none. */
@@ -77,8 +78,9 @@ function phraseText(value: Record<string, unknown>, lookup: CatalogLookup): stri
 
 /**
  * Returns `value` with every `labelKey` / `nameKey` / `descriptionKey` / `titleKey` /
- * `contentKey` / `messageKey` that the catalog can resolve replaced into `label` / `name` /
- * `description` / `title` / `content` / `message`, and the text of every phrase
+ * `contentKey` / `messageKey` / `confirmMessageKey` that the catalog can resolve replaced into
+ * `label` / `name` / `description` / `title` / `content` / `message` / `confirmMessage`, and the
+ * text of every phrase
  * `{ key, fallback }` into its `fallback`.
  * Pure: the input is never mutated; a subtree with nothing to change is
  * returned as the SAME object. A key the catalog does not hold keeps the

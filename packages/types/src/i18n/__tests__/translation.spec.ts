@@ -87,6 +87,14 @@ describe('localizeConfigTree', () => {
     })
   })
 
+  it('substitutes the question a button asks before it runs', () => {
+    const field = { confirmMessage: 'Sure?', confirmMessageKey: 'demo:ask.sure' }
+    const out = localizeConfigTree(field, (ns, key) =>
+      ns === 'demo' && key === 'ask.sure' ? 'Sicuro?' : undefined,
+    )
+    expect(out).toEqual({ confirmMessage: 'Sicuro?', confirmMessageKey: 'demo:ask.sure' })
+  })
+
   it('keeps the English text for an unknown key and for a field without keys', () => {
     const out = JSON.stringify(localizeConfigTree(schema, lookupIt))
     expect(out).toContain('"label":"Port"')

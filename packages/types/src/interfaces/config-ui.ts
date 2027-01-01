@@ -1352,6 +1352,8 @@ export interface ConfigAddonActionButtonField extends ConfigFieldBase {
   assignResult?: Readonly<Record<string, string>>
   /** Confirmation prompt before executing. */
   confirmMessage?: string
+  /** `"<namespace>:<key>"` of the translated `confirmMessage`; that stays the English text. */
+  confirmMessageKey?: string
 }
 
 /**
