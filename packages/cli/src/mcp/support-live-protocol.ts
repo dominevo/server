@@ -248,13 +248,20 @@ function requestOf(args: LiveTestRequest): LiveTestRequest {
   }
 }
 
+/** A hub of a version before the travel of the sound was reported. */
+const SOUND_NOT_REPORTED = 'not reported by this hub'
+
 /** Where the sound travelled, and what each of the two places brought. `null`: a test without it. */
-function soundSummary({ sound }: LiveTestReport): { readonly [key: string]: unknown } | null {
+function soundSummary({
+  sound,
+}: LiveTestReport): { readonly [key: string]: unknown } | string | null {
+  if (sound === undefined) return SOUND_NOT_REPORTED
   if (sound === null) return null
   const { place, moves, lateSigns, connection, beside, apart } = sound
   const carried = (one: typeof beside): { readonly [key: string]: unknown } => ({
     frames: one.frames,
     lateness: one.lateness,
+    holes: one.holes,
     missingMs: one.missingMs,
   })
   return {
@@ -284,6 +291,9 @@ export function reportSummary(report: LiveTestReport): { readonly [key: string]:
     receiving.leftOut > 0 ? `${String(receiving.leftOut)} picture(s) were left out` : null,
     (receiving.soundHoles ?? 0) > 0
       ? `${String(receiving.soundHoles)} hole(s) in the sound, ${String(receiving.soundMissingMs)} ms in all`
+      : null,
+    (report.sound?.apart?.holes ?? 0) > 0
+      ? `${String(report.sound?.apart?.holes)} hole(s) in the sound on its own connection, ${String(report.sound?.apart?.missingMs)} ms in all`
       : null,
     report.sound?.connection === 'not-made'
       ? 'the sound arrived late, and no connection of its own could be made for it'

@@ -40,6 +40,11 @@ export interface TestStreamInput {
   readonly meterOf: (stream: number) => ReceivingMeter
   /** `null`: the sound is counted, and nobody plays it. */
   readonly sound: SoundOfTestStream | null
+  /**
+   * The hub said what it serves, at the opening and at every change of it, or the stream is over:
+   * the moments a page looks again at where its sound belongs.
+   */
+  readonly changed: () => void
   /** A run of pictures began: what was shown of the one before is over. */
   readonly begins: () => void
   /** A picture that is there to be shown, at its time on the run. */
@@ -94,6 +99,8 @@ export class TestStream {
         media: (header, payload) => this.media(header, payload),
         lost: (end) => {
           if (end !== 'link') this.meter?.text({ t: 'bye', reason: end }, this.input.since())
+          this.isOpened = false
+          this.input.changed()
         },
       },
     })
@@ -124,10 +131,14 @@ export class TestStream {
         this.isOpened = true
         this.hasSound = message.audio
         this.served = message.served
-        return this.fitsSound()
+        this.fitsSound()
+        return this.input.changed()
       case 'profile':
         this.served = message.served
-        return
+        return this.input.changed()
+      case 'ended':
+        this.isOpened = false
+        return this.input.changed()
       case 'run':
         this.run = message
         this.places = []

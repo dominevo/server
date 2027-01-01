@@ -12,6 +12,9 @@
  * its timeline".
  * A stream number asked of a meter that was given none -> "whichever stream"; the sound read from the
  * pictures -> "the sound it brought".
+ * The sound told of from the other connection not read -> "came by the other connection"; the clock of the
+ * stream before kept -> "another stream on the same connection". An answer without `sound` refused ->
+ * "a hub that says nothing of the sound's travel".
  */
 import { describe, expect, it } from 'vitest'
 import type { MediaHeader } from '../header.js'
@@ -290,5 +293,66 @@ describe('the receiving end of a test', () => {
       missingMs: null,
       lateness: null,
     })
+  })
+
+  it('counts no hole for the time its sound came by the other connection, and one for what came by neither', () => {
+    const timeOf = (frame: number): number => 500 + frame * 64
+    const heardOn = (meter: ReceivingMeter, from: number, to: number): void => {
+      for (let frame = from; frame < to; frame += 1) {
+        meter.media(header('audio-frame', timeOf(frame)), 250, frame * 64)
+      }
+    }
+    const elsewhere = (meter: ReceivingMeter, from: number, to: number): void => {
+      for (let frame = from; frame < to; frame += 1) meter.soundElsewhere(timeOf(frame))
+    }
+    const moved = new ReceivingMeter(1)
+    heardOn(moved, 0, 20)
+    elsewhere(moved, 20, 120)
+    heardOn(moved, 120, 140)
+    expect(moved.soundCarried).toMatchObject({ frames: 40, holes: 0, missingMs: 0 })
+    expect(moved.report(10_000)).toMatchObject({
+      soundFrames: 40,
+      soundHoles: 0,
+      soundMissingMs: 0,
+    })
+    // Twenty frames came by neither of the two.
+    const lost = new ReceivingMeter(1)
+    heardOn(lost, 0, 20)
+    elsewhere(lost, 20, 100)
+    heardOn(lost, 120, 140)
+    expect(lost.soundCarried).toMatchObject({ frames: 40, holes: 1, missingMs: 20 * 64 })
+    // What the other one brought while this one still does is no step back.
+    const both = new ReceivingMeter(1)
+    heardOn(both, 0, 10)
+    elsewhere(both, 8, 12)
+    heardOn(both, 10, 30)
+    expect(both.soundCarried).toMatchObject({ frames: 30, holes: 0 })
+  })
+
+  it('takes another stream on the same connection for another clock: nothing is missing between the two', () => {
+    const meter = new ReceivingMeter(null)
+    for (let frame = 0; frame < 20; frame += 1) {
+      meter.media(header('audio-frame', 500 + frame * 64), 250, frame * 64)
+    }
+    meter.anotherStream()
+    for (let frame = 0; frame < 20; frame += 1) {
+      meter.media(header('audio-frame', 90_000 + frame * 64), 250, 9_000 + frame * 64)
+    }
+    expect(meter.soundCarried).toMatchObject({ frames: 40, holes: 0, missingMs: 0 })
+    expect(meter.soundCarried.lateness?.maxMs).toBe(0)
+  })
+
+  it("reads the answer of a hub that says nothing of the sound's travel", () => {
+    const meter = watched(2)
+    const older = {
+      scenario: { watch: 'live-low', audio: true, durationMs: 10_000, line: { kind: 'as-is' } },
+      followedMs: 10_000,
+      receiving: meter.report(10_000),
+      hub: null,
+      timeline: [],
+    }
+    const read = LiveTestReportSchema.safeParse(older)
+    expect(read.success).toBe(true)
+    expect(read.data?.sound).toBeUndefined()
   })
 })

@@ -10,8 +10,10 @@
 # Variants, one after the other on the same line:
 #   base   one connection, the kernel's defaults (cubic)
 #   apart  the sound on a connection of its own
-#   moved  as a page does it: the sound with the pictures at first, then (MOVE_AFTER s, 3) on a
-#          connection of its own, and no longer with the pictures once it arrives there
+#   moved  as a page does it: the sound with the pictures at first, and on a connection of its own
+#          only once the page's own rule sees it arrive late for its pictures again and again. It
+#          may never move: the row `side: sound` says where it travelled, each move with its time,
+#          and what each of the two places brought
 #   reno   congestion control reno on the hub's end
 #   bbr    congestion control bbr on the hub's end, set in its namespace only; the module has to
 #          be loaded on the machine already, and nothing here loads it
@@ -126,7 +128,6 @@ for VARIANT in "$@"; do
   fi
   ip netns exec "$R" env WEAK_LINK_ROLE=receiver WEAK_LINK_CELL="$LABEL" WEAK_LINK_VARIANT="$VARIANT" \
     WEAK_LINK_SECONDS="$DUR" WEAK_LINK_REPS="$REPS" WEAK_LINK_SOUND="$sound" \
-    WEAK_LINK_MOVE_AFTER="${MOVE_AFTER:-3}" \
     WEAK_LINK_WATCH="${WATCH:-live-low}" WEAK_LINK_MARK="$TMP/mark" \
     bash -c "$(declare -f as_user); OUT='$OUT' PORT=$PORT NET=$NET TMP='$TMP' RUN_AS=$RUN_AS as_user npx vitest run $SPEC" \
     </dev/null >"$TMP/receiver.log" 2>&1 &

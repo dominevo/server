@@ -58,6 +58,14 @@ class Arrivals {
     if (stepMs !== null && stepMs > 0) this.steps.push(stepMs)
   }
 
+  /**
+   * A frame of this clock came another way. It is not counted here, and the time it covers is
+   * not missing: the next step is measured from it.
+   */
+  elsewhere(timeMs: number): void {
+    this.lastTimeMs = Math.max(this.lastTimeMs ?? timeMs, timeMs)
+  }
+
   get lateness(): LiveLateness | null {
     const sorted = [...this.before, ...this.late].sort((one, other) => one - other)
     if (sorted.length < 2) return null
@@ -122,6 +130,25 @@ export class ReceivingMeter {
       missingMs: holes === null ? null : Math.round(holes.missingMs),
       lateness: this.sound.lateness,
     }
+  }
+
+  /**
+   * A frame of sound of this stream's clock came by another connection, as when the sound of a
+   * view moved to one of its own. The time it spent there is no hole here; what came by neither
+   * still is one.
+   */
+  soundElsewhere(timeMs: number): void {
+    this.sound.elsewhere(timeMs)
+  }
+
+  /**
+   * For a meter that was given no number: the stream it followed is over and another one begins
+   * on the connection, with a clock of its own. Nothing is missing between the two.
+   */
+  anotherStream(): void {
+    this.run = null
+    this.pictures.begins()
+    this.sound.begins()
   }
 
   /** @param atMs since the `open` left. */

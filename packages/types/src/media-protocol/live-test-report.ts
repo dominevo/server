@@ -149,9 +149,10 @@ export type LiveSoundMove = z.infer<typeof LiveSoundMoveSchema>
 
 /**
  * `not-asked`: the line never gave a reason for it. `made`: it was opened. `not-made`: it was asked
- * for and could not be had, so the sound stayed beside the pictures.
+ * for and could not be had, so the sound stayed beside the pictures. `being-made`: it was dialled
+ * and had not answered when the test ended, which says nothing of whether it can be had.
  */
-export const LiveSoundConnectionSchema = z.enum(['not-asked', 'made', 'not-made'])
+export const LiveSoundConnectionSchema = z.enum(['not-asked', 'made', 'not-made', 'being-made'])
 export type LiveSoundConnection = z.infer<typeof LiveSoundConnectionSchema>
 
 /**
@@ -166,7 +167,10 @@ export const LiveSoundTravelSchema = z.object({
   /** Times the sound was seen to arrive late for its picture, a second apart at least. */
   lateSigns: Count,
   connection: LiveSoundConnectionSchema,
-  /** What the stream with the pictures brought: the sound before a move, and after one back. */
+  /**
+   * What the stream with the pictures brought: the sound before a move, and after one back. The
+   * time the sound spent on the other connection is no hole of this one.
+   */
   beside: LiveSoundCarriedSchema,
   /** What the connection for sound alone brought. `null`: there was none. */
   apart: LiveSoundCarriedSchema.nullable(),
@@ -179,8 +183,11 @@ export const LiveTestReportSchema = z.object({
   followedMs: Ms,
   /** Of the stream that was opened; its sound is the one that came beside the pictures. */
   receiving: LiveReceivingSideSchema,
-  /** `null`: the test asked for no sound beside pictures, so there was none to move. */
-  sound: LiveSoundTravelSchema.nullable(),
+  /**
+   * `null`: the test asked for no sound beside pictures, so there was none to move. Absent: the
+   * hub that answered does not report it.
+   */
+  sound: LiveSoundTravelSchema.nullable().optional(),
   /** `null`: the hub's side was not read, as from a machine that is not the hub. */
   hub: LiveHubSideSchema.nullable(),
   /** Both ends on the clock of the receiving one, in order. */

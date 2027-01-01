@@ -907,12 +907,16 @@ capability, both `auth: 'admin'`:
 - **The receiving end is the page's own code.** `runLiveTest` builds the player's `HubLink`, `MediaConnection` and
   `SoundApart` from `@dominevo/ui-library/media-player/without-screen` (an entry with no React and no DOM), so when the
   sound moves to a connection of its own, and when it is given back, is decided by the rules a page runs and not by a
-  copy of them. What a hub has no browser for is the video element: `test-screen.ts` stands in for it with a playhead
+  copy of them, and the page's part is told to look again at the moments a page tells it: what the hub serves at the
+  opening and at every change of it, the end of the stream, and a sound seen late. What a hub has no browser for is the
+  video element: `test-screen.ts` stands in for it with a playhead
   steered by the player's `steer`, `PictureHold` and `SoundDelay`. The second connection is the test's own
   (`TestStarted.soundAlone`): one beside the test, sound alone of the same camera, in the book with `test: true`, no
   place taken, ended with the test. `LiveTestReport.sound` says where the sound ended (`place`), each move with its
-  time, how many times it was seen late for the picture shown, whether the connection was made, and per place what it
-  brought (`beside`, `apart`: frames, holes, missing ms, lateness). It is `null` where the scenario asked for no sound
+  time, how many times it was seen late for the picture shown, whether the connection was made (`being-made`: dialled and
+  not answered when the test ended), and per place what it brought (`beside`, `apart`: frames, holes, missing ms,
+  lateness). The time the sound spent at the other place is no hole of a place; what came by neither is one. An answer
+  without `sound` is an older hub's, and reads as not reported. It is `null` where the scenario asked for no sound
   beside pictures. The lateness of a place is arrival against the best of its run, so the two places are compared with
   each other and not with the pictures. On the modelled lossy lines the hub lets sound pass waiting pictures, so sound
   beside the pictures is rarely late for its picture and the sound usually stays where it is; the report then says so

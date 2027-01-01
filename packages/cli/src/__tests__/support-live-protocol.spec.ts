@@ -268,6 +268,43 @@ describe('live_protocol_test', () => {
     expect(runs(hub.calls)).toBe(1)
   })
 
+  it('says that a hub did not report the travel of the sound, and does not fail on its answer', async () => {
+    const older = Object.fromEntries(Object.entries(report()).filter(([key]) => key !== 'sound'))
+    const hub = gatedHub(answers({ [TEST]: { ok: true, report: older } }))
+    const token = dryRunOf(await liveProtocolTest(hub.ctx, ARGS, undefined)).token
+    const done = await liveProtocolTest(hub.ctx, ARGS, token)
+    expect(JSON.stringify(done)).toContain('fine on this line')
+    expect(JSON.stringify(done)).toContain('"sound":"not reported by this hub"')
+  })
+
+  it('names the holes of each place of the sound, and a connection that was still being made', async () => {
+    const carried = { frames: 90, holes: 0, missingMs: 0, lateness: null }
+    const travel = {
+      place: 'own-connection',
+      moves: [{ atMs: 6_200, to: 'own-connection' }],
+      lateSigns: 4,
+      connection: 'made',
+      beside: carried,
+      apart: { ...carried, holes: 2, missingMs: 320 },
+    }
+    const hub = gatedHub(answers({ [TEST]: { ok: true, report: report({}, travel) } }))
+    const token = dryRunOf(await liveProtocolTest(hub.ctx, ARGS, undefined)).token
+    const done = JSON.stringify(await liveProtocolTest(hub.ctx, ARGS, token))
+    expect(done).toContain('2 hole(s) in the sound on its own connection, 320 ms in all')
+    const making = {
+      ...travel,
+      place: 'beside-pictures',
+      moves: [],
+      connection: 'being-made',
+      apart: null,
+    }
+    const late = gatedHub(answers({ [TEST]: { ok: true, report: report({}, making) } }))
+    const again = dryRunOf(await liveProtocolTest(late.ctx, ARGS, undefined)).token
+    const told = JSON.stringify(await liveProtocolTest(late.ctx, ARGS, again))
+    expect(told).toContain('fine on this line')
+    expect(told).toContain('"ownConnection":"being-made"')
+  })
+
   it('says where the sound travelled, and what each of the two places brought', async () => {
     const beside = {
       frames: 90,
@@ -299,8 +336,8 @@ describe('live_protocol_test', () => {
         moves: [{ atMs: 6_200, to: 'own-connection' }],
         seenLate: 4,
         ownConnection: 'made',
-        besidePictures: { frames: 90, lateness: beside.lateness, missingMs: 0 },
-        onItsOwnConnection: { frames: 210, lateness: apart.lateness, missingMs: 0 },
+        besidePictures: { frames: 90, lateness: beside.lateness, holes: 0, missingMs: 0 },
+        onItsOwnConnection: { frames: 210, lateness: apart.lateness, holes: 0, missingMs: 0 },
       }),
     )
     const stuck = {

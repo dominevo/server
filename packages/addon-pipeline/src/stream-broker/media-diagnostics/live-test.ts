@@ -12,6 +12,7 @@ import {
   decodePageMessage,
   HUB_TO_PAGE_KINDS,
   type LiveHubSide,
+  type LiveSoundConnection,
   type LiveSoundMove,
   type LiveSoundPlace,
   type LiveSoundTravel,
@@ -136,35 +137,72 @@ class SoundConnectionTap {
   /** The page asked for the connection, whether or not one could be dialled. */
   wasAsked = false
   madeAtMs: number | null = null
+  /** Dialled, and neither answered nor over. */
+  private waiting = 0
   private reader = new MediaReassembler({ accept: HUB_TO_PAGE_KINDS })
 
   constructor(private readonly since: () => number) {}
 
+  /** `being-made`: one was dialled and had not answered yet. */
+  get outcome(): LiveSoundConnection {
+    if (!this.wasAsked) return 'not-asked'
+    if (this.madeAtMs !== null) return 'made'
+    return this.waiting > 0 ? 'being-made' : 'not-made'
+  }
+
   over(dial: DialCarrier): DialCarrier {
     return (events) => {
       this.reader = new MediaReassembler({ accept: HUB_TO_PAGE_KINDS })
-      return dial({
+      let isWaiting = true
+      this.waiting += 1
+      const settled = (): void => {
+        if (isWaiting) this.waiting -= 1
+        isWaiting = false
+      }
+      const carrier = dial({
         ...events,
         message: (data) => {
-          this.hears(data)
+          if (this.hears(data)) settled()
           events.message(data)
         },
+        closed: (why) => {
+          settled()
+          events.closed(why)
+        },
       })
+      return {
+        kind: carrier.kind,
+        get waitingBytes(): number {
+          return carrier.waitingBytes
+        },
+        send: (data) => carrier.send(data),
+        close: (code) => {
+          settled()
+          carrier.close(code)
+        },
+      }
     }
   }
 
-  private hears(data: string | Uint8Array): void {
+  /** @returns the hub answered the dial with this message. */
+  private hears(data: string | Uint8Array): boolean {
     const atMs = this.since()
     if (typeof data === 'string') {
       const read = decodeHubMessage(data)
-      if (!read.ok) return
-      if (read.value.t === 'welcome') this.madeAtMs ??= atMs
-      else this.meter.text(read.value, atMs)
-      return
+      if (!read.ok) return false
+      if (read.value.t === 'welcome') {
+        this.madeAtMs ??= atMs
+        return true
+      }
+      // Another stream for the sound, as after the pictures changed their quality: another clock.
+      if (read.value.t === 'opened') this.meter.anotherStream()
+      this.meter.text(read.value, atMs)
+      return false
     }
     const taken = this.reader.take(data)
-    if (taken.status !== 'complete') return
+    if (taken.status !== 'complete') return false
     this.meter.media(taken.message.header, taken.message.payload.byteLength, atMs)
+    return false
   }
 }
 
@@ -217,6 +255,7 @@ export async function runLiveTest(input: LiveTestInput): Promise<LiveTestReport>
   let frameMs = 0
   let apart: SoundApart | null = null
   let stream: TestStream | null = null
+  let beside: ReceivingMeter | null = null
   const screen = new TestScreen({
     now,
     late: () => {
@@ -235,7 +274,11 @@ export async function runLiveTest(input: LiveTestInput): Promise<LiveTestReport>
     config: (_part, config) => {
       if (config !== null) frameMs = (FRAME_SAMPLES * 1000) / config.sampleRate
     },
-    frame: (_part, timeMs) => screen.sound(timeMs, frameMs),
+    frame: (_part, timeMs) => {
+      // Given by the other connection, at its time on the pictures' clock: no hole beside them.
+      if (apart?.carries === true) beside?.soundElsewhere(timeMs)
+      screen.sound(timeMs, frameMs)
+    },
   }
   const seesPlace = (): void => {
     const where = apart?.carries === true ? 'own-connection' : 'beside-pictures'
@@ -274,12 +317,14 @@ export async function runLiveTest(input: LiveTestInput): Promise<LiveTestReport>
     open: openOf(scenario, camera, accept),
     meterOf: (id) => new ReceivingMeter(id),
     sound: apart?.ofPictures ?? null,
+    changed: () => apart?.fit(),
     begins: () => screen.begins(),
     picture: (timeMs) => screen.picture(timeMs),
     since,
     now,
   })
   const meter = stream.open()
+  beside = meter
   if (meter === null) {
     apart?.close()
     link.close()
@@ -312,7 +357,7 @@ export async function runLiveTest(input: LiveTestInput): Promise<LiveTestReport>
               place,
               moves,
               lateSigns,
-              connection: !tap.wasAsked ? 'not-asked' : tap.madeAtMs === null ? 'not-made' : 'made',
+              connection: tap.outcome,
               beside: meter.soundCarried,
               apart: tap.madeAtMs === null ? null : tap.meter.soundCarried,
             }

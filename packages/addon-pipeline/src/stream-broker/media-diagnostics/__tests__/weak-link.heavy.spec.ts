@@ -258,7 +258,8 @@ describe.skipIf(ROLE !== 'receiver')('the receiving end of a weak line', () => {
       // The moment the line may begin to change, for who shapes it.
       writeFileSync(`${env('MARK', '/tmp/weak-link.mark')}.${String(rep)}`, '')
       if (env('SOUND') === 'moved') {
-        // The sound of a page that moves it: with the pictures until the line is seen to be weak.
+        // The sound of a page: with the pictures until the page's own rule sees it arrive late for
+        // them. It may never move; the `sound` row says where it travelled and what each place brought.
         const moved = await follow(
           { watch, audio: true, durationMs, line: { kind: 'as-is' } },
           true,

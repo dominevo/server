@@ -12,6 +12,9 @@
  * for a longer hold never told -> "gives the sound back"; `fitsSound` left out of `changed` -> "what
  * each place brought", "gives the sound back"; the tap left off the second connection, or the second
  * dial not offered to the link -> "moves the sound", "what each place brought", "gives the sound back".
+ * The page's part not told of a `profile` -> "opens its sound anew"; the beside meter not told of what
+ * came by the other connection -> "gives the sound back", "opens its sound anew"; a dial that did not
+ * answer read as none -> "still being made".
  */
 import {
   HUB_TO_PAGE_KINDS,
@@ -75,8 +78,10 @@ interface Begun {
   /** @param tells `false`: the session is given nobody to tell of its streams. */
   readonly tells?: boolean
   readonly camera?: number
-  /** `false`: no connection for sound alone can be made. */
-  readonly soundDial?: boolean
+  /** `false`: no connection for sound alone can be made. `silent`: one is dialled and never answers. */
+  readonly soundDial?: boolean | 'silent'
+  /** So long after the test began the hub serves the pictures as `high`, and says so. */
+  readonly servesHighAfterMs?: number
   /** On the connection with the pictures every frame of sound waits, between 300 and 500 ms. */
   readonly soundWaits?: boolean
 }
@@ -119,6 +124,11 @@ class TestHub {
 
   begin(scenario: LiveTestScenario, begun: Begun = {}): Promise<Tested> {
     const { tells = true, camera = CAMERA, soundDial = true, soundWaits = false } = begun
+    let toPictures: Heard | null = null
+    if (begun.servesHighAfterMs !== undefined) {
+      const served = { t: 'profile', stream: 1, served: 'high', codecPath: 'as-is', reduced: null }
+      this.clock.after(begun.servesHighAfterMs, () => toPictures?.(JSON.stringify(served)))
+    }
     const { clock, rig } = this
     const ended: LiveHubSide[] = []
     const live: LiveOpener = {
@@ -136,7 +146,10 @@ class TestHub {
     let lines = 0
     const dial = (purpose?: ConnectionPurpose): DialCarrier | null => {
       const forSound = purpose === 'sound'
-      if (forSound && !soundDial) return null
+      if (forSound && soundDial === false) return null
+      if (forSound && soundDial === 'silent') {
+        return () => ({ kind: 'websocket', waitingBytes: 0, send: () => {}, close: () => {} })
+      }
       return (events) => {
         lines += 1
         const real = new WebSocketModel(clock, FAST)
@@ -163,6 +176,7 @@ class TestHub {
           },
           listen: (heard: Heard) => {
             real.onArrived = soundWaits && !forSound ? holdsSoundBack(clock, heard) : heard
+            if (!forSound) toPictures = heard
           },
           end: () => session.close('normal'),
         }
@@ -405,6 +419,44 @@ describe('the sound of a test of the live protocol', () => {
     expect(report.sound?.moves.map(({ to }) => to)).toEqual(['own-connection', 'beside-pictures'])
     expect(report.sound).toMatchObject({ place: 'beside-pictures', connection: 'made' })
     expect(hub.setAudio).toEqual([false, true])
+    // It never stopped: the time it came by the other connection is no hole beside the pictures.
+    expect(report.sound?.beside).toMatchObject({ holes: 0, missingMs: 0 })
+    expect(report.sound?.apart).toMatchObject({ holes: 0, missingMs: 0 })
+    expect(report.receiving).toMatchObject({ soundHoles: 0, soundMissingMs: 0 })
+  })
+
+  it('opens its sound anew where the hub serves the pictures as another quality, as a page does', async () => {
+    const hub = new TestHub()
+    const { report } = await hub.test(listening(AS_IS, 25_000), {
+      soundWaits: true,
+      servesHighAfterMs: 12_000,
+    })
+    // The hub would keep a second stream of the camera for the sound alone: the page asks again.
+    expect(hub.soundAlone.map(({ profile }) => profile)).toEqual(['low', 'high'])
+    expect(report.sound?.moves.map(({ to }) => to)).toEqual([
+      'own-connection',
+      'beside-pictures',
+      'own-connection',
+    ])
+    expect(report.sound?.moves[1]?.atMs).toBeGreaterThan(12_000)
+    expect(report.sound).toMatchObject({ place: 'own-connection', connection: 'made' })
+    expect(report.sound?.apart).toMatchObject({ holes: 0, missingMs: 0 })
+    expect(report.sound?.beside).toMatchObject({ holes: 0, missingMs: 0 })
+  })
+
+  it('says that the connection for the sound was still being made where the test ended before it answered', async () => {
+    const hub = new TestHub()
+    const { report } = await hub.test(listening(AS_IS, 6_000), {
+      soundWaits: true,
+      soundDial: 'silent',
+    })
+    expect(LiveTestReportSchema.parse(report)).toEqual(report)
+    expect(report.sound).toMatchObject({
+      place: 'beside-pictures',
+      moves: [],
+      connection: 'being-made',
+      apart: null,
+    })
   })
 
   it('has no travel to report for a test without sound, or of the sound alone', async () => {
