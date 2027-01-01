@@ -18,6 +18,8 @@ export interface ListRow {
   readonly place?: string
   readonly value: string
   readonly tone: 'plain' | 'warning' | 'danger'
+  /** What became of the last command, beside what the row still says of its device. */
+  readonly trouble?: { readonly text: string; readonly tone: 'warning' | 'danger' }
   /** Its own command. */
   /** `of`: what it acts on, where the row's name does not say it. */
   readonly action?: { readonly icon: string; readonly label: string; readonly of?: string }
@@ -75,43 +77,43 @@ function Row({ row, onRow, onAction }: RowProps): ReactElement {
   const { colors, spacing, typography } = useTileLook()
   const inks = { plain: colors.foreground, warning: colors.warning, danger: colors.danger }
   const words = { fontSize: typography.size.md, fontWeight: typography.weight.bold }
-  const { action } = row
+  const { action, trouble } = row
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={labelOf(row.name, row.place, row.value)}
+        accessibilityLabel={labelOf(row.name, row.place, row.value, trouble?.text)}
         accessibilityState={{ disabled: !onRow }}
         onPress={onRow && (() => onRow(row.key))}
-        style={{
-          flex: 1,
-          minWidth: 0,
-          minHeight: TOUCH,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: spacing.md,
-        }}
+        style={{ flex: 1, minWidth: 0, minHeight: TOUCH, justifyContent: 'center' }}
       >
-        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: spacing.sm }}>
-          <Text numberOfLines={1} style={{ ...words, color: colors.foreground, flexShrink: 1 }}>
-            {row.name}
-          </Text>
-          {row.place === undefined ? null : (
-            <Text
-              numberOfLines={1}
-              style={{
-                flexShrink: 2,
-                color: colors.foregroundMuted,
-                fontSize: typography.size.md,
-              }}
-            >
-              {row.place}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', gap: spacing.sm }}>
+            <Text numberOfLines={1} style={{ ...words, color: colors.foreground, flexShrink: 1 }}>
+              {row.name}
             </Text>
-          )}
+            {row.place === undefined ? null : (
+              <Text
+                numberOfLines={1}
+                style={{
+                  flexShrink: 2,
+                  color: colors.foregroundMuted,
+                  fontSize: typography.size.md,
+                }}
+              >
+                {row.place}
+              </Text>
+            )}
+          </View>
+          <Text numberOfLines={1} style={{ ...words, color: inks[row.tone], maxWidth: '45%' }}>
+            {row.value}
+          </Text>
         </View>
-        <Text numberOfLines={1} style={{ ...words, color: inks[row.tone], maxWidth: '45%' }}>
-          {row.value}
-        </Text>
+        {trouble === undefined ? null : (
+          <Text style={{ color: inks[trouble.tone], fontSize: typography.size.sm }}>
+            {trouble.text}
+          </Text>
+        )}
       </Pressable>
       {action === undefined || !onAction ? null : (
         <Pressable

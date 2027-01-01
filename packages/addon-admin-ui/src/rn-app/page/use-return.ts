@@ -11,6 +11,11 @@ import { PERSON } from '../native-host'
 
 /** The prefix of the keys of the data layer's `usePageTiles`. */
 const TILES = ['dashboards', PERSON, 'tiles']
+const BESIDE = ['auto-widgets', 'status', 'household', 'places', 'detail'].map((part) => [
+  'dashboards',
+  PERSON,
+  part,
+])
 
 interface Return {
   readonly current: boolean
@@ -31,8 +36,9 @@ export function useReturn(): number | null {
   useEffect(() => {
     if (back.since === null) return
     readAgain(queries, PERSON)
-    // The tiles too: a page looked at again after a while reads at its next interval otherwise.
-    void queries.invalidateQueries({ queryKey: TILES })
+    // The tiles and what is polled beside them too: a page looked at again after a while reads at
+    // its next interval otherwise.
+    for (const queryKey of [TILES, ...BESIDE]) void queries.invalidateQueries({ queryKey })
   }, [back.since, queries])
   return back.since
 }

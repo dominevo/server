@@ -25,6 +25,7 @@ import type { ControlsContext } from './SheetControls'
 import { useDetail } from './use-detail'
 import type { ChildTile, SheetChildren } from './use-sheet-children'
 
+const NOTHING_UNLISTED = { pending: 0, failed: 0 }
 /** The sheet leaves some of the page in sight. */
 const HEIGHT = 0.85
 /** As wide as it grows on a tablet. */
@@ -49,6 +50,7 @@ export interface DeviceSheetProps {
 interface ContentProps extends Omit<DeviceSheetProps, 'inside'> {
   readonly listed: readonly ChildTile[]
   readonly listedAs: SheetChildren['kind']
+  readonly unlisted: SheetChildren['unlisted']
   /** The container this is a child of, where the sheet shows one. */
   readonly parent: { readonly name: string; readonly back: () => void } | null
   readonly onEnter: (deviceId: number) => void
@@ -57,7 +59,7 @@ interface ContentProps extends Omit<DeviceSheetProps, 'inside'> {
 /** What the sheet says of one device: the one it was opened on, or a child of it. */
 function SheetContent(props: ContentProps): ReactElement {
   const { deviceId, tile, connected, stale, commander, onClose, listed, parent, onEnter } = props
-  const { listedAs, onMembers } = props
+  const { listedAs, unlisted, onMembers } = props
   const { colors, spacing, typography, radius } = useKitTheme()
   const text = useWords()
   const { language } = useDashboardHost()
@@ -188,6 +190,7 @@ function SheetContent(props: ContentProps): ReactElement {
             )}
             <ChildList
               listed={listed}
+              unlisted={unlisted}
               kind={listedAs}
               commander={commander}
               blocked={old}
@@ -251,6 +254,7 @@ export function DeviceSheet(props: DeviceSheetProps): ReactElement {
         {...(shown && { deviceId: shown.deviceId, tile: shown.tile })}
         listed={shown ? NONE : inside.listed}
         listedAs={inside.kind}
+        unlisted={shown ? NOTHING_UNLISTED : inside.unlisted}
         parent={shown ? { name: props.tile.name, back } : null}
         onEnter={inside.enter}
       />

@@ -22,10 +22,12 @@ interface KnownProps extends PageCellProps {
 }
 
 function Known(props: KnownProps): ReactElement {
-  const { deviceId, tile, context, command, widget, onOpen, onCommand } = props
+  const { deviceId, tile, context, devices, widget, onOpen, onCommand } = props
   const { radius } = useKitTheme()
   const connected = useHubConnected()
   const read = useDetail(deviceId, tile, connected)
+  // The widget is handed no command of its own: what became of one is told with its device.
+  const command = devices.find((one) => one.deviceId === deviceId)?.command
   const drawn = deviceCardDrawn(context, { tile, read, command })
   const page = pageTapOf(props)
   // A press opens the device, unless something else was chosen for the whole widget.

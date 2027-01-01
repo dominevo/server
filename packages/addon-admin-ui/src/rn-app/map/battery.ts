@@ -2,8 +2,9 @@
  * The battery of a device: its tile fills as far as it is full, and says when it charges. A level
  * nobody measured is never a zero.
  */
+import { batteryTone } from '@dominevo/types'
 import type { TileRead } from '../../dashboards/data/page-tiles'
-import { batteryTone, binaryIsLow } from '../../dashboards/model/battery'
+import { binaryIsLow } from '../../dashboards/model/battery'
 import { withUnit } from '../../dashboards/model/tenths'
 import type { BatteryRead } from '../page/use-battery-values'
 import type { TileTone } from '../tiles/types'
@@ -17,10 +18,15 @@ const NOT_READ = {
   failed: 'dashboardsApp.tile.unread',
 } as const
 
+/** The tone of the web's battery widget, as a tile of this app paints it. */
 const TONES: Readonly<Record<ReturnType<typeof batteryTone>, TileTone>> = {
-  muted: 'info',
+  success: 'success',
   warning: 'warning',
   danger: 'danger',
+  primary: 'accent',
+  heat: 'heat',
+  info: 'info',
+  muted: 'neutral',
 }
 
 export function batteryTile(context: MapContext, read: TileRead, battery: BatteryRead): Drawn {
@@ -55,13 +61,13 @@ export function batteryTile(context: MapContext, read: TileRead, battery: Batter
   const tone = batteryTone(percent)
   const value = withUnit(percent, '%', language)
   const line = charge === null ? value : text(`dashboardsApp.battery.${charge}`, { value })
-  const own = context.widget.look?.icon ?? (tone === 'muted' ? 'battery' : 'battery-low')
+  const low = tone === 'warning' || tone === 'danger' ? tone : null
+  const painted = low ?? (tone === 'success' ? tone : null)
+  const own = context.widget.look?.icon ?? (low === null ? 'battery' : 'battery-low')
   if (context.size.w === 1) {
     // One cell stacks its icon over its words: there is no row to fill.
     const drawn = quietTile(context, { name, line: value, icon: own })
-    return drawn.kind === 'base'
-      ? { ...drawn, data: { ...drawn.data, tone: tone === 'muted' ? 'neutral' : TONES[tone] } }
-      : drawn
+    return drawn.kind === 'base' ? { ...drawn, data: { ...drawn.data, tone: TONES[tone] } } : drawn
   }
   return {
     kind: 'slider',
@@ -77,7 +83,7 @@ export function batteryTile(context: MapContext, read: TileRead, battery: Batter
       max: 100,
       step: 1,
       dragLine: '{value}%',
-      ...(tone !== 'muted' && { alert: tone }),
+      ...(painted !== null && { alert: painted }),
     },
   }
 }

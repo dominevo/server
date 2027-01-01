@@ -4,7 +4,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { useDashboardHost } from './host'
+import { useDashboardHost, useHostSeen } from './host'
 import { useLiveRead } from './live-read'
 import { NOT_READY_RETRY } from './read-errors'
 import { SAFETY_READ_MS } from './safety-read'
@@ -34,6 +34,7 @@ export const deviceStatusKey = (
 export function useDeviceStatus<T>(options: DeviceStatusOptions<T>): WidgetRead<T | null> {
   const { cap, deviceId, read, schema, enabled = true } = options
   const callerId = useDashboardHost().personId
+  const seen = useHostSeen()
   const queryKey = useMemo(
     () => deviceStatusKey(callerId, cap, deviceId),
     [callerId, cap, deviceId],
@@ -42,7 +43,7 @@ export function useDeviceStatus<T>(options: DeviceStatusOptions<T>): WidgetRead<
     queryKey,
     enabled,
     networkMode: 'always',
-    refetchInterval: SAFETY_READ_MS,
+    refetchInterval: seen ? SAFETY_READ_MS : false,
     refetchOnWindowFocus: 'always',
     ...NOT_READY_RETRY,
     queryFn: async (): Promise<T | null> => {

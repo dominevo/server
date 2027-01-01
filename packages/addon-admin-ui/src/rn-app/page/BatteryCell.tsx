@@ -15,7 +15,7 @@ const GONE: TileRead = { status: 'gone' }
 const NONE: readonly number[] = []
 
 export function BatteryCell(props: PageCellProps): ReactElement {
-  const { widget, w, h, devices, stale, onOpen } = props
+  const { widget, w, h, devices, stale, onOpen, onReload } = props
   const text = useWords()
   const { language } = useDashboardHost()
   const [deviceId] = widget.devices
@@ -30,7 +30,9 @@ export function BatteryCell(props: PageCellProps): ReactElement {
   )
   // It commands nothing: a press opens what was set for it, else the sheet of its device.
   const open = known ? () => onOpen(deviceId) : undefined
-  const press = pageTapOf(props) ?? open
+  const unread = read.status === 'failed' ? onReload : undefined
+  const again = known && battery.status === 'failed' ? batteries.retry : unread
+  const press = again ?? pageTapOf(props) ?? open
   const handlers = {
     onPress: press,
     onLongPress: open,

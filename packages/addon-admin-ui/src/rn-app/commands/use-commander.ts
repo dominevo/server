@@ -14,7 +14,7 @@ import { askingFirst } from '../../dashboards/model/asks-first'
 import { drawnDevice } from '../../dashboards/model/containers'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { createHubReads } from '../hub-reads'
-import { type Outcome, type Question, type ShownPage, signatureOf } from './outcome'
+import { type OnSent, type Outcome, type Question, type ShownPage, signatureOf } from './outcome'
 import { type AlarmOrder, type Sending, type Sent, send, sendAlarm } from './send'
 
 /** A device that has not moved by then is shown as the hub has it. */
@@ -23,7 +23,7 @@ export const RUNNING_BOUND_MS = 15_000
 export interface Commander {
   readonly outcomes: ReadonlyMap<number, Outcome>
   readonly question: Question | null
-  readonly ask: (deviceId: number, ask: TileAsk) => void
+  readonly ask: (deviceId: number, ask: TileAsk, onSent?: OnSent) => void
   /** A mode of an alarm no command of its tile brings to: asked, then sent to the panel. */
   readonly askAlarm: (deviceId: number, order: AlarmOrder) => void
   /**
@@ -155,7 +155,13 @@ export function useCommander(): Commander {
       deviceId: number,
       tile: DeviceTile,
       ask: TileAsk,
-      deliver: (sending: Sending) => Promise<Sent> = (sending) => send(sending, tile, ask),
+      {
+        deliver = (sending) => send(sending, tile, ask),
+        onSent,
+      }: {
+        readonly deliver?: (sending: Sending) => Promise<Sent>
+        readonly onSent?: OnSent | undefined
+      } = {},
     ): Promise<void> => {
       const { name, icon } = tile
       const before = signatureOf(tile)
@@ -168,15 +174,18 @@ export function useCommander(): Commander {
         before,
         answered: null,
         ...onceOf(ask),
+        ...(onSent && { onSent }),
       }
       flying.current.add(deviceId)
       mark(deviceId, running)
+      onSent?.(true)
       const sent = await deliver({ client, locale: language, signal: stop.current.signal })
       flying.current.delete(deviceId)
       if (stop.current.signal.aborted) return
       // The answer goes into the page on screen; into values from before, never.
       const page = shown.current?.tiles
       if (sent.kind === 'ran') {
+        onSent?.(true)
         if (sent.tile && page && !page.stale) page.replace(deviceId, sent.tile)
         else if (sent.tile) page?.reload()
         if (!sent.pending && sent.tile) return mark(deviceId, null)
@@ -189,6 +198,7 @@ export function useCommander(): Commander {
         bounds.current.set(deviceId, bound)
         return
       }
+      onSent?.(false)
       if (sent.kind === 'unknown') {
         const reason = sent.reason ?? 'outcomeUnknown'
         return mark(deviceId, { ...running, status: 'unsure', reason })
@@ -240,7 +250,7 @@ export function useCommander(): Commander {
     (
       deviceId: number,
       { pageId, tile }: { pageId: string; tile: DeviceTile },
-      asking: Pick<Question, 'ask' | 'confirm' | 'alarm'>,
+      asking: Pick<Question, 'ask' | 'confirm' | 'alarm' | 'onSent'>,
     ) => {
       mark(deviceId, null)
       open({
@@ -257,7 +267,7 @@ export function useCommander(): Commander {
   )
 
   const ask = useCallback(
-    (deviceId: number, given: TileAsk) => {
+    (deviceId: number, given: TileAsk, onSent?: OnSent) => {
       const taken = takenFor(deviceId, given)
       if (!taken) return
       const { tile } = taken
@@ -268,8 +278,8 @@ export function useCommander(): Commander {
       }
       const guarded = askingFirst(tile, given)
       const confirm = guarded.confirm ?? (tile.guarded ? 'action' : null)
-      if (!confirm) return void run(deviceId, tile, guarded)
-      put(deviceId, taken, { ask: guarded, confirm })
+      if (!confirm) return void run(deviceId, tile, guarded, { onSent })
+      put(deviceId, taken, { ask: guarded, confirm, onSent })
     },
     [takenFor, refuse, run, put],
   )
@@ -294,7 +304,9 @@ export function useCommander(): Commander {
         return refuse(deviceId, { name, icon, ask: given }, 'refused.stale')
       }
       const drawn = drawnDevice(taken.tile, deviceId)
-      void run(deviceId, taken.tile, given, (sending) => sendAlarm(sending, drawn, order, code))
+      void run(deviceId, taken.tile, given, {
+        deliver: (sending) => sendAlarm(sending, drawn, order, code),
+      })
     },
     [takenFor, refuse, run],
   )
@@ -322,15 +334,19 @@ export function useCommander(): Commander {
     if (tiles.stale) return no('old')
     if (signatureOf(tile) !== given.signature) return no('refused.stale')
     const order = given.alarm
-    if (!order) return void run(deviceId, tile, given.ask)
+    if (!order) return void run(deviceId, tile, given.ask, { onSent: given.onSent })
     const drawn = drawnDevice(tile, deviceId)
-    void run(deviceId, tile, given.ask, (sending) => sendAlarm(sending, drawn, order, null))
+    void run(deviceId, tile, given.ask, {
+      deliver: (sending) => sendAlarm(sending, drawn, order, null),
+    })
   }, [dismiss, refuse, run])
 
   const retry = useCallback(
     (deviceId: number) => {
       const before = known.current.get(deviceId)
-      if (before?.status === 'failed' && !before.noRetry) ask(deviceId, before.ask)
+      if (before?.status === 'failed' && !before.noRetry) {
+        ask(deviceId, before.ask, before.onSent)
+      }
     },
     [ask],
   )

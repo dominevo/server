@@ -133,3 +133,33 @@ describe('the devices of a group in its sheet', () => {
     expect(hub.asked).not.toContain(21)
   })
 })
+
+describe('a member of a group whose tile is not there to be listed', () => {
+  /** The read of the members answers as `then` says; the page's own is answered as ever. */
+  function members(then: () => unknown): void {
+    const hub = serve()
+    const answer = host.answers.get('deviceTiles.getTiles')
+    host.answers.set('deviceTiles.getTiles', (input) => {
+      const ids: readonly number[] = Reflect.get(Object(input), 'deviceIds')
+      return ids.includes(23) ? then() : answer?.(input)
+    })
+    expect(hub.tiles.has(23)).toBe(true)
+  }
+
+  it('is said to be still read, never simply left out', async () => {
+    members(() => new Promise(() => {}))
+    const shown = await openSheet()
+
+    await within(shown).findByText('4 devices are still being read')
+    within(shown).getByText('In this group')
+  })
+
+  it('is said not to have been read', async () => {
+    members(() => {
+      throw new Error('no answer')
+    })
+    const shown = await openSheet()
+
+    await within(shown).findByText('4 devices could not be read', undefined, { timeout: 3_000 })
+  })
+})

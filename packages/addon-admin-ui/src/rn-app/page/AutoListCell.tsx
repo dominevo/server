@@ -1,5 +1,5 @@
 /** An automatic list: what the hub works out for the page, drawn with the tiles of its devices. */
-import type { ReactElement } from 'react'
+import { type ReactElement, useRef } from 'react'
 import { useAutoWidgets } from '../../dashboards/data/auto-widgets'
 import { useDashboardHost } from '../../dashboards/data/host'
 import type { TileRead } from '../../dashboards/data/page-tiles'
@@ -15,6 +15,9 @@ export function AutoListCell(props: PageCellProps): ReactElement {
   const text = useWords()
   const { language } = useDashboardHost()
   const auto = useAutoWidgets()
+  // The answer to a question comes long after the press: the row is marked in the list as it is then.
+  const latest = useRef(auto)
+  latest.current = auto
   const deviceOf = (id: number) => devices.find((one) => one.deviceId === id)
   const tileOf = (id: number): TileRead => deviceOf(id)?.read ?? { status: 'pending' }
   const read = auto.readOf(widget.id)
@@ -38,8 +41,7 @@ export function AutoListCell(props: PageCellProps): ReactElement {
     if (ask === null) return
     // A code is typed in the sheet, never carried by a press.
     if (ask.needsInput === true || one.tile.primary?.needsInput === true) return onOpen(deviceId)
-    auto.pressed(widget.id, deviceId, true)
-    onCommand(deviceId, ask)
+    onCommand(deviceId, ask, (sent) => latest.current.pressed(widget.id, deviceId, sent))
   }
   return (
     <ListTile

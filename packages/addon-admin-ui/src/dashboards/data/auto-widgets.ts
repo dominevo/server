@@ -7,7 +7,7 @@ import { RESOLVE_WIDGETS_MAX, type ResolvedWidget, type ResolveWidgetItem } from
 import { autoWidgetKey, autoWidgetOf, type DashboardWidget } from '@dominevo/types/client'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useMemo } from 'react'
-import { useDashboardHost } from './host'
+import { useDashboardHost, useHostSeen } from './host'
 import { useLiveRead } from './live-read'
 import { type AutoRow, usePressedRows } from './pressed-rows'
 import { isNotOnThisHub } from './read-errors'
@@ -103,6 +103,7 @@ export function useAutoWidgetsRead(
   const { useHub, language: locale } = useDashboardHost()
   const client = useHub()
   const queries = useQueryClient()
+  const seen = useHostSeen()
   const asked = JSON.stringify(items.map(withoutTitle))
   const queryKey = useMemo(
     () => ['dashboards', callerId, 'auto-widgets', locale, asked],
@@ -112,7 +113,8 @@ export function useAutoWidgetsRead(
     queryKey,
     enabled: items.length > 0,
     networkMode: 'always',
-    refetchInterval: (query) => (isNotOnThisHub(query.state.error) ? false : SAFETY_READ_MS),
+    refetchInterval: (query) =>
+      !seen || isNotOnThisHub(query.state.error) ? false : SAFETY_READ_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: 'always',
     // While a page is edited, what was said of its other widgets stays (`current` leaves out one whose

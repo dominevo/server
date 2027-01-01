@@ -17,10 +17,11 @@ import { TOUCH } from '../tiles/parts'
 import { useWords } from '../words'
 import { PowerKey } from './PowerKey'
 import { SheetLevel } from './SheetLevel'
-import type { ChildTile } from './use-sheet-children'
+import type { ChildTile, Unlisted } from './use-sheet-children'
 
 interface ChildListProps {
   readonly listed: readonly ChildTile[]
+  readonly unlisted: Unlisted
   /** What they are to the device of the sheet. */
   readonly kind: 'children' | 'members'
   readonly commander: Commander
@@ -30,7 +31,7 @@ interface ChildListProps {
   readonly onEnter: (deviceId: number) => void
 }
 
-interface ChildRowProps extends Omit<ChildListProps, 'listed' | 'kind'>, ChildTile {}
+interface ChildRowProps extends Omit<ChildListProps, 'listed' | 'unlisted' | 'kind'>, ChildTile {}
 
 const isPowerAsk = ({ command }: TileAsk): boolean =>
   command.via === 'run' && (command.action === 'turnOn' || command.action === 'turnOff')
@@ -138,10 +139,13 @@ function ChildRow(props: ChildRowProps): ReactElement {
   )
 }
 
-export function ChildList({ listed, kind, ...rest }: ChildListProps): ReactElement | null {
+export function ChildList(props: ChildListProps): ReactElement | null {
+  const { listed, unlisted, kind, ...rest } = props
   const { colors, spacing, typography } = useKitTheme()
   const text = useWords()
-  if (listed.length === 0) return null
+  const { pending, failed } = unlisted
+  if (listed.length + pending + failed === 0) return null
+  const line = { color: colors.foregroundMuted, fontSize: typography.size.sm }
   return (
     <View style={{ alignSelf: 'stretch', gap: spacing.md }}>
       <Text
@@ -157,6 +161,12 @@ export function ChildList({ listed, kind, ...rest }: ChildListProps): ReactEleme
       {listed.map((one) => (
         <ChildRow key={one.deviceId} {...one} {...rest} />
       ))}
+      {pending > 0 ? (
+        <Text style={line}>{text('dashboardsApp.sheet.stillReading', { count: pending })}</Text>
+      ) : null}
+      {failed > 0 ? (
+        <Text style={line}>{text('dashboardsApp.sheet.notRead', { count: failed })}</Text>
+      ) : null}
     </View>
   )
 }

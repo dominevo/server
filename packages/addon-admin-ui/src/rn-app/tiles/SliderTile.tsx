@@ -28,7 +28,7 @@ export interface SliderTileData extends TileData {
   /** The line while the finger moves, with `{value}` where the number goes. */
   readonly dragLine: string
   /** A level that asks to be seen: the fill takes this colour instead of the tile's own. */
-  readonly alert?: 'warning' | 'danger'
+  readonly alert?: 'success' | 'warning' | 'danger'
   readonly retryLabel?: string
 }
 
@@ -148,6 +148,7 @@ export function SliderTile(props: SliderTileProps): ReactElement {
             }}
           >
             <View
+              testID="tile-fill-colour"
               style={{ flex: 1, backgroundColor: color, opacity: strength, pointerEvents: 'none' }}
             />
             <View

@@ -35,6 +35,8 @@ const chargeOf = (value: unknown): BatteryLevel['charge'] =>
 export interface BatteryValues {
   readonly of: (deviceId: number) => BatteryRead
   readonly stale: boolean
+  /** Reads again: for a level that was not read. */
+  readonly retry: () => void
 }
 
 export function useBatteryValues(deviceIds: readonly number[], whole = false): BatteryValues {
@@ -61,16 +63,21 @@ export function useBatteryValues(deviceIds: readonly number[], whole = false): B
       )
       const answer = await reads.query({ items })
       return new Map(
-        ids.map((id, i): readonly [number, BatteryLevel] => {
+        ids.map((id, i): readonly [number, BatteryRead] => {
           const [level, charge, binary] = WHOLE.map((_path, at) =>
-            at < paths.length ? answer.items[i * paths.length + at]?.value : null,
+            at < paths.length ? answer.items[i * paths.length + at] : undefined,
           )
+          // Not read is not "unknown"; and a level without knowing what kind it is says nothing.
+          // The chips ask the level alone and keep saying what they said.
+          const unread = whole && [level, binary].some((one) => one?.reason === 'read-failed')
+          if (unread) return [id, { status: 'failed' }]
           return [
             id,
             {
-              percent: typeof level === 'number' ? level : null,
-              charge: chargeOf(charge),
-              binary: binary === true,
+              status: 'ok',
+              percent: typeof level?.value === 'number' ? level.value : null,
+              charge: chargeOf(charge?.value),
+              binary: binary?.value === true,
             },
           ]
         }),
@@ -79,16 +86,17 @@ export function useBatteryValues(deviceIds: readonly number[], whole = false): B
   })
   const shown = useMemo(() => new Set(ids), [ids])
   useLiveRead({ queryKey, read, devices: shown, enabled })
-  const { data, isError } = read
+  const { data, isError, refetch } = read
   return useMemo<BatteryValues>(
     () => ({
       of: (deviceId) => {
         const level = data?.get(deviceId)
-        if (level !== undefined) return { status: 'ok', ...level }
+        if (level !== undefined) return level
         return { status: isError ? 'failed' : 'pending' }
       },
       stale: data !== undefined && (isError || link !== 'connected'),
+      retry: () => void refetch(),
     }),
-    [data, isError, link],
+    [data, isError, link, refetch],
   )
 }

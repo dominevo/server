@@ -142,3 +142,64 @@ describe('the battery widget', () => {
     expect(screen.queryByText('10%')).toBeNull()
   })
 })
+
+const COLOURS = { danger: '#danger', warning: '#warning', success: '#success', info: '#info' }
+
+const fillColour = (): string | undefined => {
+  const style = screen.queryByTestId('tile-fill-colour')?.getAttribute('data-style')
+  return style ? JSON.parse(style).backgroundColor : undefined
+}
+
+describe('the tone of the battery widget', () => {
+  it.each([
+    [15, '#danger', 'battery-low'],
+    [20, '#danger', 'battery-low'],
+    [35, '#warning', 'battery-low'],
+    [76, '#success', 'battery'],
+  ])('is the web widget one at %i %%', async (level, colour, icon) => {
+    host.colors = COLOURS
+    host.answers.set('deviceTiles.readValues', levels([level]))
+    show()
+
+    await waitFor(() => expect(fillColour()).toBe(colour))
+    expect(document.querySelector(`[data-icon="${icon}"]`)).not.toBeNull()
+  })
+})
+
+describe('a battery that was not read', () => {
+  const notRead = { value: null, quantity: null, display: null, reason: 'read-failed' }
+
+  it('says so, not that it is unknown, and is read again at a press', async () => {
+    let failing = true
+    host.answers.set('deviceTiles.readValues', (input) => {
+      if (!failing) return levels([82])(input)
+      const items: readonly unknown[] = Reflect.get(Object(input), 'items')
+      return { items: items.map(() => notRead) }
+    })
+    show()
+
+    await waitFor(async () => expect(await label('Remote')).toBe('Remote, Could not be read'))
+    failing = false
+    fireEvent.click(await button('Remote'))
+
+    await waitFor(async () => expect(await label('Remote')).toBe('Remote, 82%'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('is read again at a press where the whole read failed', async () => {
+    let failing = true
+    host.answers.set('deviceTiles.readValues', (input) => {
+      if (failing) throw new Error('no answer')
+      return levels([82])(input)
+    })
+    show()
+
+    await waitFor(async () => expect(await label('Remote')).toContain('Could not be read'), {
+      timeout: 3_000,
+    })
+    failing = false
+    fireEvent.click(await button('Remote'))
+
+    await waitFor(async () => expect(await label('Remote')).toBe('Remote, 82%'))
+  })
+})

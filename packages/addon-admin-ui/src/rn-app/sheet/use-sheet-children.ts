@@ -44,11 +44,18 @@ export function sameMembers(a: SheetMembers | null, b: SheetMembers | null): boo
   return a.of === b.of && a.ids.length === b.ids.length && a.ids.every((id, i) => id === b.ids[i])
 }
 
+export interface Unlisted {
+  readonly pending: number
+  readonly failed: number
+}
+
 export interface SheetChildren {
   /** What the listed ones are to the open device: the children of a container, or a group's devices. */
   readonly kind: 'children' | 'members'
   /** Those of the open device that are there for this person, as the hub has them. */
   readonly listed: readonly ChildTile[]
+  /** Of the same, those whose tile is not there to be listed: still being read, or not read. */
+  readonly unlisted: Unlisted
   /** The one the sheet shows in place of the device; `null` = the device itself. */
   readonly shown: ChildTile | null
   readonly enter: (deviceId: number) => void
@@ -66,11 +73,15 @@ export function useSheetChildren(
   const children = sheet === null ? NO_IDS : childrenOf(containers, sheet)
   const kind = children.length > 0 ? 'children' : 'members'
   const ids = kind === 'children' ? children : [...new Set(members)].filter((id) => id !== sheet)
-  // One the hub has no tile of is left out, and nothing is said of it.
-  const listed = ids.flatMap((deviceId): ChildTile[] => {
-    const read = tiles.tileOf(deviceId)
-    return read.status === 'ok' ? [{ deviceId, tile: read.tile }] : []
-  })
+  // One the hub says is not there is left out, and nothing is said of it. One that is not read is
+  // counted: it may be a lock, and must not look absent.
+  const reads = ids.map((deviceId) => ({ deviceId, read: tiles.tileOf(deviceId) }))
+  const listed = reads.flatMap(({ deviceId, read }): ChildTile[] =>
+    read.status === 'ok' ? [{ deviceId, tile: read.tile }] : [],
+  )
+  const countOf = (status: 'pending' | 'failed'): number =>
+    reads.filter(({ read }) => read.status === status).length
+  const unlisted = { pending: countOf('pending'), failed: countOf('failed') }
   const [picked, setPicked] = useState<{ readonly of: number; readonly id: number } | null>(null)
   const shown =
     picked && picked.of === sheet
@@ -93,5 +104,5 @@ export function useSheetChildren(
     setPicked(null)
     left()
   }, [left])
-  return { kind, listed, shown, enter, back }
+  return { kind, listed, unlisted, shown, enter, back }
 }

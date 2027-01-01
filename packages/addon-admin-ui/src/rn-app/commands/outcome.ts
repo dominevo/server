@@ -4,6 +4,12 @@ import type { PageTiles } from '../../dashboards/data/page-tiles'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import type { AlarmOrder } from './send'
 
+/**
+ * Told to who asked, once the command has really left: `true` as it leaves and again when it ran,
+ * `false` when it ends failed or nobody knows. One that is called off or never leaves tells nothing.
+ */
+export type OnSent = (sent: boolean) => void
+
 export interface Outcome {
   readonly status: 'running' | 'failed' | 'unsure'
   readonly name: string
@@ -17,6 +23,8 @@ export interface Outcome {
   readonly answered: string | null
   /** It cannot be sent again from its line: what it needs is not kept. */
   readonly noRetry?: true
+  /** Kept so that the same command sent again from its line tells the same one. */
+  readonly onSent?: OnSent | undefined
 }
 
 export interface Question {
@@ -32,6 +40,7 @@ export interface Question {
   readonly openedAt: number
   /** The yes goes to the alarm panel itself, not to the tile. */
   readonly alarm?: AlarmOrder
+  readonly onSent?: OnSent | undefined
 }
 
 /** The page on screen, which is where a command can be taken from. */

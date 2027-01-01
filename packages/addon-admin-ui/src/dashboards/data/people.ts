@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { textSetting } from '../widgets/widget-props'
 import { homeWords, isNamed } from './home-words'
-import { useDashboardHost } from './host'
+import { useDashboardHost, useHostSeen } from './host'
 import { NOT_READY_RETRY } from './read-errors'
 import { STRUCTURE_READ_MS, useStructureRead } from './rooms'
 
@@ -107,12 +107,13 @@ export interface PlacesRead {
 
 export function usePlaces(callerId: string, enabled = true): PlacesRead {
   const client = useDashboardHost().useHub()
+  const seen = useHostSeen()
   return useQuery({
     queryKey: ['dashboards', callerId, 'places'],
     queryFn: () => client.places.list.query({}),
     enabled,
     networkMode: 'always',
-    refetchInterval: STRUCTURE_READ_MS,
+    refetchInterval: seen ? STRUCTURE_READ_MS : false,
     refetchOnWindowFocus: 'always',
     ...NOT_READY_RETRY,
   })
@@ -138,6 +139,7 @@ export function homePlaceOf(
 export function usePeopleRead(callerId: string, widgets: readonly DashboardWidget[]): People {
   const { useHub, words: texts } = useDashboardHost()
   const client = useHub()
+  const seen = useHostSeen()
   const mine = widgets.filter(isPeopleWidget)
   const enabled = mine.length > 0
   const queryKey = useMemo(() => ['dashboards', callerId, 'household'], [callerId])
@@ -156,7 +158,7 @@ export function usePeopleRead(callerId: string, widgets: readonly DashboardWidge
     },
     enabled,
     networkMode: 'always',
-    refetchInterval: STRUCTURE_READ_MS,
+    refetchInterval: seen ? STRUCTURE_READ_MS : false,
     refetchOnWindowFocus: 'always',
     ...NOT_READY_RETRY,
   })

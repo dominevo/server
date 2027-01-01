@@ -42,6 +42,14 @@ const OUTCOMES = {
   unsure: 'dashboardsApp.command.outcomeUnknown',
 } as const
 
+export const troubleOf = (
+  command: 'failed' | 'unsure',
+  { text }: MapContext,
+): NonNullable<ListRow['trouble']> => ({
+  text: text(OUTCOMES[command]),
+  tone: command === 'failed' ? 'danger' : 'warning',
+})
+
 const NOT_READ = {
   pending: 'dashboardsApp.tile.loading',
   failed: 'dashboardsApp.tile.unread',
@@ -92,11 +100,16 @@ function rowOf(row: AutoRow, shared: RowContext): ListRow {
   }
   const drawn = valueOf(row, read.tile, shared)
   const command = sources.commandOf(row.deviceId)
-  if (command !== undefined) {
-    return { ...drawn, value: context.text(OUTCOMES[command]), tone: 'warning' }
+  if (command === 'running') {
+    return { ...drawn, value: context.text(OUTCOMES.running), tone: 'warning' }
   }
-  const action = actionOf(read.tile, shared)
-  return action ? { ...drawn, action } : drawn
+  // As on a tile: a command that failed can be pressed again, one nobody knows the end of cannot.
+  const action = command === 'unsure' ? undefined : actionOf(read.tile, shared)
+  return {
+    ...drawn,
+    ...(command !== undefined && { trouble: troubleOf(command, context) }),
+    ...(action && { action }),
+  }
 }
 
 /** What an empty list says: good news only when every device it looked at answered, just now. */

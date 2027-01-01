@@ -10,20 +10,15 @@ import { onlyLooked } from '../commands/offered'
 import type { Outcome } from '../commands/outcome'
 import type { DetailAnswered } from '../sheet/use-detail'
 import type { ListRow, ListTileData } from '../tiles/ListTile'
+import { troubleOf } from './auto-list'
 import type { MapContext } from './context'
 import { stateOf } from './state'
-
-const OUTCOMES = {
-  running: 'dashboardsApp.command.running',
-  failed: 'dashboardsApp.command.notRun',
-  unsure: 'dashboardsApp.command.outcomeUnknown',
-} as const
 
 export const STATE_ROW = 'state'
 
 export interface CardSources {
   readonly tile: DeviceTile
-  readonly read: Pick<DetailAnswered, 'detail' | 'status'>
+  readonly read: Pick<DetailAnswered, 'detail' | 'status' | 'old'>
   readonly command: Outcome['status'] | undefined
 }
 
@@ -100,11 +95,15 @@ function stateRow(context: MapContext, { tile, command }: CardSources): ListRow 
     localNumbers(one, language),
   )
   const base = reading(STATE_ROW, first, second, tile.tone)
-  if (command !== undefined) return { ...base, value: text(OUTCOMES[command]), tone: 'warning' }
-  const main = lost || stale || onlyLooked(tile) ? null : mainAction(tile)
-  if (!main) return base
+  if (command === 'running') {
+    return { ...base, value: text('dashboardsApp.command.running'), tone: 'warning' }
+  }
+  const row = { ...base, ...(command && { trouble: troubleOf(command, context) }) }
+  // As on a tile: a command that failed can be pressed again, one nobody knows the end of cannot.
+  const main = lost || stale || command === 'unsure' || onlyLooked(tile) ? null : mainAction(tile)
+  if (!main) return row
   const of = textSetting(context.widget, 'title') ?? tile.name
-  return { ...base, action: { icon: main.icon, label: main.label.text, of } }
+  return { ...row, action: { icon: main.icon, label: main.label.text, of } }
 }
 
 export function deviceCardDrawn(context: MapContext, sources: CardSources): CardDrawn {
@@ -118,6 +117,10 @@ export function deviceCardDrawn(context: MapContext, sources: CardSources): Card
     notes: [
       ...(tile.state === 'offline' ? [{ text: text('dashboardsApp.card.away'), warns: true }] : []),
       ...(stale ? [{ text: text('dashboardsApp.sheet.old'), warns: true }] : []),
+      // The state is its tile's and may be fresh: it is the readings under it that are not.
+      ...(read.old && !stale
+        ? [{ text: text('dashboardsApp.card.oldReadings'), warns: true }]
+        : []),
     ],
   }
   const state = stateRow(context, sources)

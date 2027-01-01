@@ -17,7 +17,7 @@ import { handlersFor } from '../commands/handlers'
 import type { Outcome } from '../commands/outcome'
 import type { Sent } from '../commands/send'
 import { useAim } from '../commands/use-aim'
-import type { KeyPressed } from '../commands/use-commander'
+import type { Commander, KeyPressed } from '../commands/use-commander'
 import { useRemoteKeys } from '../commands/use-remote-keys'
 import type { Drawn } from '../map/drawn'
 import { isQuick } from '../map/quick'
@@ -60,7 +60,7 @@ export interface PageCellProps {
   readonly command: Outcome['status'] | undefined
   /** The devices of this widget with a command on its way, joined by commas. */
   readonly running: string
-  readonly onCommand: (deviceId: number, ask: TileAsk) => void
+  readonly onCommand: Commander['ask']
   readonly onOpen: (deviceId: number) => void
   /** The name of the page a tap was set to open; absent where the dashboard has none. */
   readonly tapTitle?: string | undefined
