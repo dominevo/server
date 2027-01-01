@@ -8084,14 +8084,17 @@ on its own. The series card of an announced season carries the switch of the sec
 - **An announced season is one the source lists with no dated episode**, numbered after every dated one
   (`announced-seasons.ts`). It is kept on the follow (`announced`, each with when it appeared) and
   refreshed with the daily catalogue. A series that ended shows it too.
-- **A known one leaves only when it becomes real** (a file in the library, or dated episodes the page
-  lists) **or when the source that listed it has answered without it on two different days.** A failed
-  read, a change of source or no source that fits takes nothing away. One that returns keeps when it was
-  first seen. So a season another source listed stays until the library has it.
+- **A known one leaves** when it becomes real (a file in the library, or dated episodes the page lists),
+  when a later season has aired or has dated episodes, when the numbering of the series flips (no date
+  is carried across), in another numbering 60 days after its own day, or when the source that listed it
+  has answered without it on two different days. A failed read takes nothing away. One that returns
+  keeps when it was first seen, and is not announced again.
 - **A series the library numbers another way** is read from TheTVDB or TVmaze, the first that lists every
   file of the library. Its seasons are announced after every one that aired, each with the day of its
   first episode, and the catalogue's dates are never used for them (`numberedElsewhere`). TheTVDB is
   asked for its episodes only, so a season it lists no episode of is not seen there.
+- **`season-dated` also tells a moved or withdrawn day** while it is the season's own (no episode has
+  one, so the news cannot know it). A withdrawal needs a second read.
 - **Each is said once** (`season-news.ts`). `release-dates` remembers every season seen, also when the
   source stops listing it. The first read of the seasons of a title writes them down and says nothing.
 - **The news leave out only the line that says the same** as one of these two (`toldBySeasonKinds`): the

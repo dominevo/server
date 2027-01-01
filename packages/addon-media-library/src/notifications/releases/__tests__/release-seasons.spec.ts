@@ -177,4 +177,77 @@ describe('a followed series', () => {
     await evening(2)
     expect(said()).toHaveLength(1)
   })
+
+  const dated = (date: string | null): Promise<void> => reads([{ season: 2, date }])
+
+  it('says once that the day of an announced season moved, and once that it was withdrawn', async () => {
+    await noon(0, () => reads([]))
+    await noon(1, () => dated('2027-03-14'))
+    await evening(1)
+    for (const day of [2, 3]) {
+      await noon(day, () => dated('2027-04-01'))
+      await evening(day)
+    }
+    for (const day of [4, 5, 6]) {
+      await noon(day, () => dated(null))
+      await evening(day)
+    }
+    expect(said().slice(1)).toEqual([
+      'Season 2 has a new date | North Harbour · now from April 1, 2027',
+      'Season 2: date withdrawn | North Harbour · no date any more',
+    ])
+  })
+
+  it('says nothing of a day that one answer lacks', async () => {
+    await noon(0, () => reads([]))
+    await noon(1, () => dated('2027-03-14'))
+    await evening(1)
+    await noon(2, () => dated(null))
+    await evening(2)
+    await noon(3, () => dated('2027-03-14'))
+    await evening(3)
+    expect(said()).toHaveLength(1)
+  })
+
+  it('says a moved day of a series numbered another way', async () => {
+    const elsewhere = (date: string) =>
+      w.answers(1, NAME, AIRED, { announced: [{ season: 3, date }], numberedElsewhere: true })
+    await noon(0, () => w.answers(1, NAME, AIRED, { announced: [], numberedElsewhere: true }))
+    await noon(1, () => elsewhere('2027-03-14'))
+    await evening(1)
+    await noon(2, () => elsewhere('2027-04-01'))
+    await evening(2)
+    expect(said().at(-1)).toBe('Season 3 has a new date | North Harbour · now from April 1, 2027')
+  })
+
+  it('says a first episode on another day than the season had', async () => {
+    await w.save('announced', 'ann', { targetIds: [] })
+    await noon(0, () => reads([]))
+    await noon(1, () => dated('2027-03-14'))
+    await noon(2, () => reads([], { ...AIRED, '2x1': '2027-03-21' }))
+    await evening(2)
+    expect(said()).toEqual(['Season 2 has a new date | North Harbour · now from March 21, 2027'])
+  })
+
+  it('compares no day of one numbering with a day of the other', async () => {
+    await noon(0, () => reads([]))
+    await noon(1, () => dated('2027-03-14'))
+    await evening(1)
+    await noon(2, () =>
+      w.answers(1, NAME, AIRED, {
+        announced: [{ season: 2, date: '2027-05-05' }],
+        numberedElsewhere: true,
+      }),
+    )
+    await evening(2)
+    expect(said()).toHaveLength(1)
+  })
+
+  it('the news do not repeat a season announced with a day whose first episode has none', async () => {
+    await w.save('news', 'ann')
+    await noon(0, () => reads([]))
+    await noon(1, () => reads([{ season: 2, date: '2027-03-14' }], { ...AIRED, '2x1': null }))
+    await evening(1)
+    expect(said()).toEqual(['Season 2 announced | North Harbour · from March 14, 2027'])
+  })
 })

@@ -306,14 +306,16 @@ describe('a known announced season', () => {
     expect(await announced()).toMatchObject([{ seasonNumber: 3, announcedAt: NOW + DAY_MS }])
   })
 
-  it('stays when the source changes after one new file, and no other source has it', async () => {
+  it('leaves at once when the numbering flips, either way, and no date is carried over', async () => {
+    seasons = [season(1), season(2), { season: 3, date: '2027', overview: null }]
+    await readOn(2)
+    // One new file the catalogue does not list: the series is numbered another way from now on.
     await holds([[2, 2]])
     second = { seasons: [], episodes: [] }
-    await readOn(2)
     await readOn(3)
-    expect(await numbers()).toEqual([3])
+    expect(await numbers()).toEqual([])
     second = {
-      seasons: [season(1), season(2)],
+      seasons: [season(1), season(2), season(3)],
       episodes: [
         { season: 1, episode: 1, airDate: '2025-01-01' },
         { season: 2, episode: 1, airDate: '2026-01-01' },
@@ -321,8 +323,21 @@ describe('a known announced season', () => {
       ],
     }
     await readOn(4)
+    expect(await announced()).toMatchObject([
+      { seasonNumber: 3, date: null, announcedAt: NOW + DAY_MS },
+    ])
+    listed = [...listed, ep(2, 2, '2026-01-08')]
+    seasons = [season(1), season(2)]
+    outlookFails = true
     await readOn(5)
-    expect(await numbers()).toEqual([3])
+    expect(await numbers()).toEqual([])
+  })
+
+  it('leaves when a later season has dated episodes', async () => {
+    seasons = [season(1), season(2), season(3), season(4)]
+    listed = [...listed, ep(4, 1, '2027-01-01')]
+    await readOn(2)
+    expect(await numbers()).toEqual([])
   })
 
   it('stays, with its day, while its source lists it after that day without episodes', async () => {
@@ -362,6 +377,33 @@ describe('the dates of a series numbered another way', () => {
     await holds([[3, 1]])
     await service.refresh(SERIES)
     // Nothing is left to say of it: its numbering lists no missing episodes either.
+    expect(await announced()).toBeNull()
+  })
+
+  it('leaves when a later season has aired or has dated episodes', async () => {
+    second = {
+      seasons: [season(1), season(2), season(3), season(4)],
+      episodes: [...own, { season: 4, episode: 1, airDate: '2027-01-01' }],
+    }
+    await service.refresh(SERIES)
+    expect(await announced()).toMatchObject([{ seasonNumber: 4, date: '2027-01-01' }])
+  })
+
+  it('leaves 60 days after its own day, also when no source can be read', async () => {
+    second = {
+      seasons: [season(1), season(2), season(3)],
+      episodes: [...own, { season: 3, episode: 1, airDate: '2026-07-01' }],
+    }
+    await service.refresh(SERIES)
+    clock = new Date(2026, 7, 30, 12).getTime()
+    await service.refresh(SERIES)
+    expect(await announced()).toMatchObject([{ seasonNumber: 3, date: '2026-07-01' }])
+    secondFails = true
+    clock = new Date(2026, 7, 31, 12).getTime()
+    await service.refresh(SERIES)
+    expect(await announced()).toBeNull()
+    secondFails = false
+    await service.refresh(SERIES)
     expect(await announced()).toBeNull()
   })
 

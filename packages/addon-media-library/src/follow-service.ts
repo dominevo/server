@@ -25,6 +25,7 @@ import {
   keptAnnounced,
   type SeasonsRead,
   standing,
+  stillHeld,
 } from './announced-seasons.js'
 import { LaneQueue, type BacklogGate } from './analysis-lanes.js'
 import type { AuditWriter } from './audit-ledger.js'
@@ -576,9 +577,11 @@ export class FollowService {
       }))
       read = { listing: { seasons, episodes: dated }, source: catalogueId, numberedElsewhere }
     }
-    if (read === null) return { announced: held, numberedElsewhere }
+    const today = dayOf(this.deps.now())
+    if (read === null)
+      return { announced: stillHeld(held, numberedElsewhere, today), numberedElsewhere }
     const lastHeld = lastHeldSeason(episodes)
-    const announced = keptAnnounced(read, held, { today: dayOf(this.deps.now()), at, lastHeld })
+    const announced = keptAnnounced(read, held, { today, at, lastHeld })
     return { announced, numberedElsewhere }
   }
 

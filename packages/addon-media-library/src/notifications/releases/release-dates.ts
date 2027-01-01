@@ -202,7 +202,11 @@ function newsOfPart(changes: readonly DateChange[], today: string): DateNews | n
   if (to !== null && to < today) {
     return isLearnedLate(first, last) ? { ...part, what: 'out' } : null
   }
-  if (changes.some(({ announced }) => announced)) return { ...part, what: 'announced', from: null }
+  if (changes.some(({ announced }) => announced)) {
+    // Announced and then left without a day: the day it had says that one was lost.
+    const lost = to === null ? (changes.find((change) => change.to !== null)?.to ?? null) : null
+    return { ...part, what: 'announced', from: lost }
+  }
   if (from === to) return null
   if (to === null) return from === null || from < today ? null : { ...part, what: 'undated' }
   return { ...part, what: from === null ? 'dated' : 'moved' }

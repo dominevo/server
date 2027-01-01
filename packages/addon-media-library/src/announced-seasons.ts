@@ -1,10 +1,13 @@
 /**
  * The announced seasons of a followed series (planning#1784), with no I/O: which they are, and how
- * they are kept on the follow. One that was known leaves only when it becomes real (a file in the
- * library, or episodes the page lists) or when the source that listed it has answered without it on
- * two different days: one thin answer, or another source, takes nothing away.
+ * they are kept on the follow. One that was known leaves when it becomes real (a file in the library,
+ * or episodes the page lists), when a later season has aired or has dated episodes, when the
+ * numbering of the series flips, in another numbering {@link STALE_DAYS} days after its own day, or
+ * when the source that listed it has answered without it on two different days: one thin answer takes
+ * nothing away.
  */
 import { z } from 'zod'
+import { addDays } from './calendar-day.js'
 import type { SeasonListing } from './metadata.js'
 
 export const AnnouncedSeasonSchema = z.object({
@@ -18,6 +21,8 @@ export const AnnouncedSeasonSchema = z.object({
   source: z.string().optional(),
   /** The day its source first answered without it, until it is listed again. */
   missedOn: z.string().nullish(),
+  /** It is numbered another way than the catalogue does. */
+  elsewhere: z.boolean().optional(),
   /** It left: kept so that one that returns keeps when it was first seen. */
   gone: z.boolean().optional(),
 })
@@ -31,6 +36,29 @@ export const isDay = (date: string | null): date is string => date?.length === F
 /** The seasons that are still announced. */
 export const standing = (seasons: readonly AnnouncedSeason[]): readonly AnnouncedSeason[] =>
   seasons.filter(({ gone }) => gone !== true)
+
+/** How long after its day a season of another numbering, which no page lists, is still announced. */
+const STALE_DAYS = 60
+
+const isStale = (date: string | null, elsewhere: boolean, today: string): boolean =>
+  elsewhere && isDay(date) && addDays(date, STALE_DAYS) < today
+
+/**
+ * What still holds before anything is read: entries of the other numbering leave at once, with no date
+ * to carry over, and so does one whose day is long over.
+ */
+export function stillHeld(
+  held: readonly AnnouncedSeason[] | null,
+  numberedElsewhere: boolean,
+  today: string,
+): AnnouncedSeason[] | null {
+  if (held === null) return null
+  return held.map((entry) => {
+    if ((entry.elsewhere === true) !== numberedElsewhere)
+      return { ...entry, elsewhere: numberedElsewhere, date: null, missedOn: null, gone: true }
+    return isStale(entry.date, numberedElsewhere, today) ? { ...entry, gone: true } : entry
+  })
+}
 
 /** What one source answered of the seasons of a series. */
 export interface SeasonsRead {
@@ -108,19 +136,30 @@ export interface KeptAsk {
 /** What is kept after one answer. `held`: `null` while they were never read. */
 export function keptAnnounced(
   read: SeasonsRead,
-  held: readonly AnnouncedSeason[] | null,
+  stored: readonly AnnouncedSeason[] | null,
   { today, at, lastHeld }: KeptAsk,
 ): AnnouncedSeason[] {
   const { source, numberedElsewhere } = read
+  const held = stillHeld(stored, numberedElsewhere, today)
   const listed = listedOf(read)
   const announced = announcedIn(read, listed, today)
   const before = new Map(held?.map((entry) => [entry.season, entry]) ?? [])
   const numbers = [...new Set([...before.keys(), ...announced])].toSorted((a, b) => a - b)
+  // The last season that has aired or has dated episodes: none before it is still to come.
+  const reached = Math.max(
+    0,
+    ...read.listing.episodes.flatMap(({ season, airDate }) => (airDate === null ? [] : [season])),
+    ...[...listed].flatMap(([season, { date }]) => (isDay(date) && date < today ? [season] : [])),
+  )
   return numbers.flatMap((season): AnnouncedSeason[] => {
     const prior = before.get(season)
     const here = listed.get(season)
-    const isReal = season <= lastHeld || (!numberedElsewhere && here?.hasDatedEpisode === true)
-    if (isReal) return prior === undefined ? [] : [{ ...prior, missedOn: null, gone: true }]
+    const isOver =
+      season <= lastHeld ||
+      (!numberedElsewhere && here?.hasDatedEpisode === true) ||
+      season < reached ||
+      isStale(here?.date ?? prior?.date ?? null, numberedElsewhere, today)
+    if (isOver) return prior === undefined ? [] : [{ ...prior, missedOn: null, gone: true }]
     const isAnnounced = announced.has(season)
     if (here !== undefined && (isAnnounced || (prior !== undefined && prior.gone !== true))) {
       // Another source that gives no date does not take a known one away.
@@ -132,6 +171,7 @@ export function keptAnnounced(
           overview: here.overview ?? prior?.overview ?? null,
           seenAt: prior === undefined ? (held === null ? null : at) : prior.seenAt,
           source,
+          elsewhere: numberedElsewhere,
           missedOn: null,
           gone: false,
         },

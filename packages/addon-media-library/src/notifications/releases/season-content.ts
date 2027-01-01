@@ -3,6 +3,7 @@
  * announced, or an announced one got its date.
  */
 import type { Locale } from '@dominevo/types'
+import { isDay } from '../../announced-seasons.js'
 import { dayOf } from '../../calendar-day.js'
 import type { FollowedTitle, TitleRef } from '../../follow-service.js'
 import { titleKeyOf } from '../title-key.js'
@@ -44,13 +45,37 @@ export async function toldBySeasonKinds(
   return told
 }
 
+/**
+ * One line a season: what a person who was not told in between needs to know of all its changes. A day
+ * that came and went, or moved and came back, is no news to them.
+ */
+function latestOf(items: readonly SeasonItem[]): readonly SeasonItem[] {
+  const bySeason = new Map<string, readonly SeasonItem[]>()
+  for (const item of items) {
+    const { kind, tmdbId } = item.followed.title
+    const key = `${titleKeyOf(kind, tmdbId)}:${String(item.change.season)}`
+    bySeason.set(key, [...(bySeason.get(key) ?? []), item])
+  }
+  return [...bySeason.values()].flatMap((list) => {
+    const first = list[0]
+    const last = list.at(-1)
+    if (first === undefined || last === undefined) return []
+    const { from: _, ...change } = last.change
+    const { what, from } = first.change
+    if (from !== undefined) {
+      return from === change.date ? [] : [{ ...last, change: { ...change, from } }]
+    }
+    return what === 'dated' && !isDay(change.date) ? [] : [{ ...last, change }]
+  })
+}
+
 function messageOf(
   items: readonly SeasonItem[],
   kind: SeasonKind,
   { after, until, today }: { after: number; until: number; today: string },
   targetIds: readonly string[],
 ): ReleaseMessageContent | null {
-  const told = items.filter(({ change }) => change.at > after && change.at <= until)
+  const told = latestOf(items.filter(({ change }) => change.at > after && change.at <= until))
   const [only, ...others] = told
   if (only === undefined) return null
   return {

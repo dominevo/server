@@ -250,7 +250,16 @@ const DateChangeSchema = z.object({
 export type DateChange = z.infer<typeof DateChangeSchema>
 
 /** A season that was seen, announced or with episodes; `date`: the day it opens, once known. */
-const WatchedSeasonSchema = z.object({ season: z.number().int(), date: z.string().nullable() })
+const WatchedSeasonSchema = z.object({
+  season: z.number().int(),
+  date: z.string().nullable(),
+  /** The day is the season's own, no episode has one: its moves are told by the season notice. */
+  seasonLevel: z.boolean().optional(),
+  /** Numbered another way than the dates of the catalogue. */
+  elsewhere: z.boolean().optional(),
+  /** One answer lacked the day: the next one confirms it. */
+  missing: z.boolean().optional(),
+})
 export type WatchedSeason = z.infer<typeof WatchedSeasonSchema>
 
 const SeasonChangeSchema = z.object({
@@ -258,6 +267,8 @@ const SeasonChangeSchema = z.object({
   what: z.enum(['announced', 'dated']),
   /** `YYYY-MM-DD` or `YYYY`; `null`: neither is known. */
   date: z.string().nullable(),
+  /** The day it had: set when the date moved, or was withdrawn (`date` is then no day). */
+  from: z.string().optional(),
   /** When it was seen, on the hub's clock. */
   at: z.number().int(),
   /** Numbered another way than the dates of the catalogue. */

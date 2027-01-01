@@ -1,6 +1,5 @@
 /** What each kind of release notification has to say to one person, read at the moment of the send. */
 import type { IScopedLogger, Locale } from '@dominevo/types'
-import { isDay } from '../../announced-seasons.js'
 import { addDays, dayOf } from '../../calendar-day.js'
 import type { CollectionService, JoinedMovies } from '../../collection-service.js'
 import type { FollowedTitle, HeldCalendar, SeesTitle } from '../../follow-service.js'
@@ -159,19 +158,17 @@ interface FollowedChanges {
 }
 
 /**
- * Whether a season notice says the same as a line of the news: that a season is announced or has its
- * date, with that date. A later move or loss of the date, or a date the notice did not have, is news.
+ * Whether a season notice says the same as a line of the news: that the season is announced or has
+ * its date, with that date. A first episode that never had a day adds nothing to any notice of its
+ * season. A later move or loss of the date, or a date the notice did not have, is news.
  */
 function isSaidByNotice(
-  { what, opens, season, to }: DateNews,
+  { what, opens, season, from, to }: DateNews,
   told: readonly SeasonChange[],
 ): boolean {
   if (!opens || (what !== 'announced' && what !== 'dated')) return false
-  // A day the notice gave that the news no longer have is news; a year or nothing says as much.
-  return told.some(
-    (change) =>
-      change.season === season && (change.date === to || (to === null && !isDay(change.date))),
-  )
+  const isBare = from === null && to === null
+  return told.some((change) => change.season === season && (isBare || change.date === to))
 }
 
 /** What a person may be told of: the dates of the titles, and the movies that joined a collection. */

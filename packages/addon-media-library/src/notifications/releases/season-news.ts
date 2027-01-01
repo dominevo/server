@@ -1,7 +1,9 @@
 /**
  * What is new of the announced seasons of one followed series between two reads (planning#1784), with
- * no I/O. A season is announced once and gets a date once: every one seen is remembered, also when the
- * source stops listing it. The first read of the seasons only writes them down.
+ * no I/O. A season is announced once: every one seen is remembered, also when the source stops listing
+ * it. It is then told that it got a date, and, while the day is the season's own (no episode has one,
+ * so the news of the releases cannot know it), that the day moved or was withdrawn. The first read of
+ * the seasons only writes them down.
  */
 import { isDay } from '../../announced-seasons.js'
 import type { DatedFollow, DatedPart } from '../../follow-service.js'
@@ -50,16 +52,50 @@ export function seasonsAfter(
   for (const season of new Set([...listed.keys(), ...openings.keys()])) {
     const said = listed.get(season) ?? null
     const opening = openings.get(season) ?? null
-    const day = isDay(said) ? said : opening
     const held = memory.get(season)
+    // A day of the other numbering is not compared, nor kept.
+    const isSame = held !== undefined && (held.elsewhere === true) === numberedElsewhere
+    const heldDate = isSame ? held.date : null
+    const day = isDay(said) ? said : opening
     const isAhead = day === null || day >= today
-    memory.set(season, { season, date: day ?? held?.date ?? null })
+    const isWithdrawn =
+      day === null &&
+      heldDate !== null &&
+      heldDate >= today &&
+      held?.seasonLevel === true &&
+      listed.has(season)
+    if (isWithdrawn && held.missing !== true) {
+      memory.set(season, { ...held, missing: true })
+      continue
+    }
+    const date = day ?? (isWithdrawn ? null : heldDate)
+    const seasonLevel =
+      day === null ? date !== null && held?.seasonLevel === true : opening === null
+    memory.set(season, {
+      season,
+      date,
+      seasonLevel,
+      ...(numberedElsewhere ? { elsewhere: true } : {}),
+    })
     if (isBaseline) continue
+    const tell = (what: SeasonChange['what'], to: string | null, from?: string): void => {
+      changes.push({
+        season,
+        what,
+        date: to,
+        at,
+        ...(from === undefined ? {} : { from }),
+        ...numbering,
+      })
+    }
     if (held === undefined) {
-      const isNew = listed.has(season) || (day !== null && isAhead)
-      if (isNew) changes.push({ season, what: 'announced', date: day ?? said, at, ...numbering })
-    } else if (held.date === null && day !== null && isAhead) {
-      changes.push({ season, what: 'dated', date: day, at, ...numbering })
+      if (listed.has(season) || (day !== null && isAhead)) tell('announced', day ?? said)
+    } else if (isWithdrawn) {
+      tell('dated', said, heldDate)
+    } else if (day !== null && isAhead) {
+      if (held.date === null) tell('dated', day)
+      else if (held.seasonLevel === true && heldDate !== null && heldDate !== day)
+        tell('dated', day, heldDate)
     }
   }
   const seasons: WatchedSeason[] = [...memory.values()].toSorted((a, b) => a.season - b.season)
