@@ -155,4 +155,35 @@ describe('the sound of a camera on a second connection of the page', () => {
     await vi.waitFor(() => expect(sound.page.said('opened')).toHaveLength(1))
     expect(rig.cameras).toHaveLength(1)
   })
+
+  it('made for sound alone its stream takes no second of the places of a camera', async () => {
+    rig.settings = { ...rig.settings, streamsPerCamera: 1 }
+    await watching()
+    const sound = await rig.dial(FOR_SOUND)
+    sound.page.say(withoutPictures)
+    await vi.waitFor(() => expect(sound.page.said('opened')).toHaveLength(1))
+    // The sound on its own connections is bounded as a camera is, apart: no second one of them.
+    sound.page.say({ ...withoutPictures, stream: 2 })
+    await vi.waitFor(() =>
+      expect(sound.page.said('refused')).toMatchObject([{ stream: 2, reason: 'busy' }]),
+    )
+    // And the place of the pictures is still the only one of its kind.
+    const other = await rig.dial()
+    other.open(1, CAMERA)
+    await vi.waitFor(() => expect(other.page.said('refused')).toMatchObject([{ reason: 'busy' }]))
+  })
+
+  it('is one watcher of the camera with its pictures, and one where it is all there is', async () => {
+    const pictures = await watching()
+    const sound = await rig.dial(FOR_SOUND)
+    sound.page.say(withoutPictures)
+    await vi.waitFor(() => expect(rig.sounds.listeners.size).toBe(2))
+    expect(rig.watching(CAMERA)).toBe(1)
+    // The picture is shown elsewhere and closed here: somebody still listens.
+    pictures.page.say({ t: 'close', stream: 1 })
+    await vi.waitFor(() => expect(rig.sounds.listeners.size).toBe(1))
+    expect(rig.watching(CAMERA)).toBe(1)
+    sound.page.say({ t: 'close', stream: 1 })
+    await vi.waitFor(() => expect(rig.watching(CAMERA)).toBe(0))
+  })
 })

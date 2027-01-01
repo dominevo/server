@@ -65,6 +65,11 @@ const isForSound = ({ caller }: Connection): boolean => caller.soundAlone === tr
 
 const STOPPED = ['hub-stopping', 'the hub stops'] as const
 
+interface Watched {
+  readonly userId: string
+  readonly camera: number
+}
+
 interface Connection {
   readonly caller: MediaConnectionCaller
   /** `null` until the handshake is done. */
@@ -95,11 +100,18 @@ export type CarrierOf<T extends MediaCarrier = MediaCarrier> = (events: MediaCar
 export class MediaConnections {
   private readonly open = new Map<string, Connection>()
   private readonly places: CameraPlaces
+  /**
+   * Of the streams on connections for sound alone: bounded as `places` are, and apart, so the sound
+   * of a picture that has a place does not take a second one.
+   */
+  private readonly soundPlaces: CameraPlaces
   private stopped = false
   private readonly notRewritten: NotRewrittenLog
 
   constructor(private readonly deps: MediaConnectionsDeps) {
-    this.places = new CameraPlaces(() => deps.settings().streamsPerCamera)
+    const perCamera = (): number => deps.settings().streamsPerCamera
+    this.places = new CameraPlaces(perCamera)
+    this.soundPlaces = new CameraPlaces(perCamera)
     this.notRewritten = new NotRewrittenLog(deps.logger)
   }
 
@@ -181,7 +193,7 @@ export class MediaConnections {
       carrier,
       limits: { streams: settings().streamsPerConnection },
       liveProtocolDefault: this.deps.liveProtocolDefault(),
-      gate: createReachGate(caller.reach, this.places, caller),
+      gate: createReachGate(caller.reach, forSound ? this.soundPlaces : this.places, caller),
       live: openerFor(caller),
       ...(recordedFor === undefined || forSound ? {} : { recorded: recordedFor(caller) }),
       ...(clipsFor === undefined || forSound ? {} : { clips: clipsFor(caller) }),
@@ -223,8 +235,27 @@ export class MediaConnections {
     for (const { session } of [...this.open.values()]) session?.close(reason, detail)
   }
 
-  /** One entry per stream that shows a camera: each is a person watching. */
+  /**
+   * One entry per stream that shows a camera: each is a person watching. A stream on a connection for
+   * sound alone is the same watcher as one of the same person on their other connections, and counts
+   * only where there is none.
+   */
   watchedCameras(): readonly number[] {
-    return [...this.open.values()].flatMap(({ session }) => session?.cameras ?? [])
+    const all = [...this.open.values()]
+    const watched = (ofSound: boolean): readonly Watched[] =>
+      all
+        .filter((one) => isForSound(one) === ofSound)
+        .flatMap(({ caller, session }) =>
+          (session?.cameras ?? []).map((camera) => ({ userId: caller.userId, camera })),
+        )
+    const counted = watched(false)
+    const unmatched = [...counted]
+    const alone = watched(true).filter(({ userId, camera }) => {
+      const at = unmatched.findIndex((one) => one.userId === userId && one.camera === camera)
+      if (at < 0) return true
+      unmatched.splice(at, 1)
+      return false
+    })
+    return [...counted, ...alone].map(({ camera }) => camera)
   }
 }
