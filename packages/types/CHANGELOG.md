@@ -12,13 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App build signatures cover the package name (format 2): a build can name its author's key and key handovers, and apps.listApps carries the package name
 - The hub can remember the key of an app's author: apps.listApps gives the accepted key, and an administrator can list, accept or forget one
 - The key of an app's author is judged over all the builds of its package; a signed build with no accepted key known reads unknown, and apps.listApps says authorUnavailable when the hub cannot read its memory
+- The online subtitle allowance also says whether an account is set or was refused.
 
 ## [0.1.204] - 2027-01-01
 
 ### Changed
 
 - media-library gains the methods for the files of a title, its bin and history, for administrators only.
-- The online subtitle allowance also says whether an account is set or was refused.
 
 ## [0.1.203] - 2026-12-31
 
