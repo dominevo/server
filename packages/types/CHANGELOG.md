@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A settings button's confirmation question can be translated
 - Media library: list and set the cover of a season
 - The absent-episodes answer of the media library also lists the announced seasons
+- Dashboard documents can now hold quick chips, a page background preset and a remote style for players; older pages are unchanged.
+- A small device tile can name a second device that is only read, and show its value under the name (planning#1696).
+- A second value left on a widget that no longer draws one leaves with its device and stays out of a copy; the field has a size limit of its own.
 
 ## [0.1.207] - 2027-01-01
 
@@ -24,9 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media library: new methods to give a title another folder, by using one that has the files or by moving them, with preview and progress
 ### Changed
 
-- Dashboard documents can now hold quick chips, a page background preset and a remote style for players; older pages are unchanged.
-- A small device tile can name a second device that is only read, and show its value under the name (planning#1696).
-- A second value left on a widget that no longer draws one leaves with its device and stays out of a copy; the field has a size limit of its own.
 
 ## [0.1.206] - 2027-01-01
 
