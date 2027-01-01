@@ -100,6 +100,8 @@ export class ViewSound {
 
   /** The view starts. */
   begin(): void {
+    // Closed before it started: a sink made now would be closed by nothing.
+    if (this.isOver) return
     this.hasBegun = true
     if (!this.isMuted) this.starts()
   }

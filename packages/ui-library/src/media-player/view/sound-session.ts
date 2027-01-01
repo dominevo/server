@@ -18,8 +18,9 @@ import { asksForSignOfLife } from './sign-of-life'
 import type { SoundNews } from './sound-news'
 import { SoundStream } from './sound-stream'
 import { type Trouble, TroubleLog, type TryingAgain } from './trouble-log'
-import type { Refusal, StreamFailure, WaitingFor } from './view-stream'
+import { UnknownCamera } from './unknown-camera'
 import { ViewSound } from './view-sound'
+import type { Refusal, StreamFailure, WaitingFor } from './view-stream'
 import { WakePass } from './wake-pass'
 
 /** The hub has no stream without pictures: `welcome` does not name `sound-only`. */
@@ -94,6 +95,7 @@ export class SoundSession {
   private readonly clock: SoundClock
   private readonly sound: ViewSound
   private readonly voice: ViewTalk
+  private readonly unknown: UnknownCamera
   private readonly stopMoving: () => void
   private stream: SoundStream | null = null
   private attempt = 0
@@ -114,6 +116,17 @@ export class SoundSession {
     this.choice = mediaSource === undefined ? findMediaSource() : mediaSource
     this.trouble = new TroubleLog(this.now, (state) => this.tell(state), input.random)
     this.wake = new WakePass(this.now)
+    this.unknown = new UnknownCamera({
+      link: input.link,
+      now: this.now,
+      asksNow: () => {
+        input.events.state(CONNECTING)
+        this.attachUnlessAway()
+      },
+      attaches: () => this.attachUnlessAway(),
+      ends: () => this.ends('not-found', false),
+      later: (failure, run) => this.plan.askAgainIn(this.trouble.pauseAfter(failure), run),
+    })
     this.clock = new SoundClock(this.now)
     this.sound = new ViewSound({
       choice: this.choice,
@@ -147,6 +160,8 @@ export class SoundSession {
     if (this.isOver || this.hasStarted) return
     this.hasStarted = true
     this.input.events.state(CONNECTING)
+    // The page may have closed it as it heard that.
+    if (this.isOver) return
     this.trouble.begins()
     if (this.input.isAsked !== false) this.wake.asked()
     this.sound.begin()
@@ -178,6 +193,7 @@ export class SoundSession {
   reconnect(isAsked = true): void {
     if (this.isOver || !this.hasStarted) return
     if (isAsked) this.wake.asked()
+    this.unknown.startOver()
     this.trouble.begins()
     this.trouble.startOver()
     this.input.link.tryNow()
@@ -224,6 +240,7 @@ export class SoundSession {
     this.stopMoving()
     this.plan.close()
     this.attaching?.abort()
+    this.unknown.close()
     this.trouble.close()
     this.closeStream()
   }
@@ -273,6 +290,7 @@ export class SoundSession {
     this.plan.stopAsking()
     this.closeStream()
     if (attempt !== this.attempt) return
+    this.unknown.leaves()
     this.attaching?.abort()
     this.attaching = new AbortController()
     const { signal } = this.attaching
@@ -352,8 +370,9 @@ export class SoundSession {
 
   private refused(stream: SoundStream, refusal: Refusal): void {
     const { reason } = refusal
-    // One the hub does not know may be known on another connection: a person asks again.
-    if (isDenied(reason)) return this.ends(reason, reason !== 'not-found')
+    // As a view: a camera the hub does not know may be known on another connection.
+    if (reason === 'not-found') return this.unknown.said(stream.connection)
+    if (isDenied(reason)) return this.ends(reason, true)
     const next = afterRefusal({ refusal, stream, answers: NO_DECODER, wake: this.wake })
     switch (next.does) {
       case 'fails':

@@ -8,6 +8,7 @@
  * stream -> "talks"; the sound not closed -> "closing".
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FakeSocket } from '../../connection/__tests__/fake-hub'
 import { soundRig } from './sound-session-rig'
 import { flush } from './view-rig'
 
@@ -283,6 +284,52 @@ describe('a stream that is lost', () => {
     expect(rig.sounding()).toEqual([true])
   })
 
+  it('asks on a new connection for a camera that its old one does not know, at once', async () => {
+    let old: FakeSocket | null = null
+    const rig = soundRig({
+      onOpen: ({ stream }, socket) => {
+        if (socket !== old) return false
+        const reason = 'not-found'
+        socket.say({ t: 'refused', stream, command: 'open', reason, fallback: false })
+        return true
+      },
+    })
+    rig.session.start()
+    await flush(40_000)
+    // Taken away and shared again: this connection will not learn of it.
+    old = rig.hub.last()
+    rig.session.reconnect()
+    await flush(1_000)
+    expect(rig.hub.sockets).toHaveLength(2)
+    expect(rig.states().at(-1)).toBe('open')
+    expect(rig.states()).not.toContain('error')
+  })
+
+  it('asks seldom, on new connections, for a camera the hub does not know yet', async () => {
+    let knows = false
+    const rig = soundRig({
+      onOpen: ({ stream }, socket) => {
+        if (knows) return false
+        const reason = 'not-found'
+        socket.say({ t: 'refused', stream, command: 'open', reason, fallback: false })
+        return true
+      },
+    })
+    rig.session.start()
+    await flush(25_000)
+    expect(rig.events.state.mock.calls.at(-1)).toEqual([
+      { state: 'error', reason: 'not-found', isFinal: false },
+    ])
+    expect(rig.opens()).toHaveLength(1)
+    await flush(60_000)
+    expect(rig.opens().length).toBeGreaterThan(1)
+    expect(rig.opens().length).toBeLessThan(5)
+    expect(rig.hub.sockets).toHaveLength(rig.opens().length)
+    knows = true
+    await flush(60_000)
+    expect(rig.states().at(-1)).toBe('open')
+  })
+
   it('opens nothing for a page that is away, and is back with it', async () => {
     const rig = soundRig()
     rig.session.start()
@@ -299,6 +346,16 @@ describe('a stream that is lost', () => {
 })
 
 describe('closing', () => {
+  it('leaves nothing behind when the page closes it as it hears of the start', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.events.state.mockImplementationOnce(() => rig.session.close())
+    rig.session.start()
+    await flush()
+    rig.link.close()
+    expect(rig.speaker.sources()).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('closes its stream, gives the microphone back, and says that nothing sounds', async () => {
     const rig = soundRig({ isMuted: false })
     rig.session.start()

@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
 import { fakeScreen } from '../../sink/__tests__/fake-media'
+import { UnknownCamera } from '../unknown-camera'
 import { accepts, delivers, flush, type Open, type Rig, rig } from './view-rig'
 
 beforeEach(() => void vi.useFakeTimers())
@@ -39,6 +40,23 @@ function hubOf(neighbour?: number): Hub {
   }
   return hub
 }
+
+it('asks no more for a view that was closed as it heard of the end', async () => {
+  const view = rig()
+  const taken = await view.link.acquire()
+  if (!taken.ok) throw new Error('no connection')
+  const later = vi.fn()
+  const unknown: UnknownCamera = new UnknownCamera({
+    link: view.link,
+    now: () => taken.connection.since,
+    asksNow: () => {},
+    attaches: () => {},
+    ends: () => unknown.close(),
+    later,
+  })
+  unknown.said(taken.connection)
+  expect(later).not.toHaveBeenCalled()
+})
 
 it('goes at once, is asked for slowly on new connections, and its picture comes back', async () => {
   const hub = hubOf()

@@ -1,9 +1,11 @@
 /** The sound of a whole view: what the hub is asked for, and what the owner hears of it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AAC_16K, type FakeSocket } from '../../connection/__tests__/fake-hub'
-import { fakeSpeaker, type FakeSpeaker } from '../../sink/__tests__/fake-speaker'
+import { fakeScreen } from '../../sink/__tests__/fake-media'
+import { type FakeSpeaker, fakeSpeaker } from '../../sink/__tests__/fake-speaker'
 import type { SoundNews } from '../sound-news'
-import { accepts, delivers, flush, type Rig, rig, type RigOptions } from './view-rig'
+import { ViewSound } from '../view-sound'
+import { accepts, delivers, flush, type Rig, type RigOptions, rig } from './view-rig'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
@@ -557,6 +559,27 @@ describe('what the person chose stays', () => {
 })
 
 describe('the end', () => {
+  it('makes nothing when it begins after it was closed', () => {
+    const makeElement = vi.fn(() => fakeSpeaker().audio)
+    const tell = vi.fn()
+    const sound = new ViewSound({
+      choice: fakeScreen().choice,
+      isMuted: false,
+      makeElement,
+      pictureNow: () => null,
+      holdPicture: () => {},
+      changed: () => {},
+      tell,
+      sinceStart: () => 0,
+      now: () => 0,
+      isServed: () => null,
+    })
+    sound.close()
+    sound.begin()
+    expect(makeElement).not.toHaveBeenCalled()
+    expect(tell).not.toHaveBeenCalled()
+  })
+
   it('of the view is the end of the sound, and tells how it went', async () => {
     const { view, speaker, last } = await begun({ isMuted: false })
     view.session.close()

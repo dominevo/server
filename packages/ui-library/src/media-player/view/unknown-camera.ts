@@ -54,13 +54,14 @@ export class UnknownCamera {
   leaves(): void {
     const { on } = this
     this.close()
-    this.on = null
     if (on?.isOpen === true && !isTaken(on)) this.input.link.giveUp(on)
   }
 
+  /** Nothing is asked after it, also where the page closed as it heard of the end. */
   close(): void {
     this.stopWaitingForEnd?.()
     this.stopWaitingForEnd = null
+    this.on = null
   }
 
   private asksOnAnother(): void {
