@@ -58,6 +58,17 @@ async function stranger() {
 const names = (fingerprint: string) => (sdp: string) =>
   sdp.replace(FINGERPRINT, `a=fingerprint:sha-256 ${fingerprint}\r\n`)
 
+/** A datagram with the record that changes to the agreed keys, which goes with the last message. */
+function endsTheHandshake(datagram: Buffer): boolean {
+  const CHANGE_CIPHER_SPEC = 20
+  const HEADER = 13
+  for (let at = 0; at + HEADER <= datagram.length; ) {
+    if (datagram[at] === CHANGE_CIPHER_SPEC) return true
+    at += HEADER + datagram.readUInt16BE(at + 11)
+  }
+  return false
+}
+
 describe('the client of the description', () => {
   it('that offers gets pictures, and its commands are obeyed', async () => {
     const { client, channel } = await connect('offers')
@@ -106,19 +117,20 @@ describe('the client of the description', () => {
   })
 
   it.each(['offers', 'answers'] as const)('that %s and loses datagrams at first', async (how) => {
-    let sent = 0
+    let lost = 0
     const { client } = await connect(how, {
       handshake: ({ transport }) => {
         const { send } = transport
         const lossy = async (data: Buffer): Promise<void> => {
-          sent += 1
-          // The end of its flight, and a part of the repeated one.
-          if (![3, 5, 6, 8].includes(sent)) await send(data)
+          // The end of its last flight, and the first repeat of it: the third one arrives.
+          if (lost < 2 && endsTheHandshake(data)) lost += 1
+          else await send(data)
         }
         Object.assign(transport, { send: lossy })
       },
     })
     await seesPictures(client)
+    expect(lost).toBe(2)
   })
 
   it('that sends its addresses later, and asks for ours', async () => {
