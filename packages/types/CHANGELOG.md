@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.213] - 2027-01-01
+
 ### Added
 
 - Media renditions (720p, 480p, 360p) as one description for live and offline, openStream answers the qualities a title offers, pickAutomaticQuality for the automatic choice, encoder-busy and too-slow as typed reasons.
