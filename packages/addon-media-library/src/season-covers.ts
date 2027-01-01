@@ -17,6 +17,7 @@ import { coverImageKey } from './item-details.js'
 import { AUTOMATIC_COVER, imagePathOf, type LibraryStore } from './library-store.js'
 import type { ImageProvider, ProviderPoster } from './metadata.js'
 import { hashKey } from './naming.js'
+import { isHttp } from './provider-text.js'
 import { type ItemRow, SEASON_COVERS } from './rows.js'
 import { localCover } from './sidecars.js'
 import { type TmdbClient, tmdbSeasonPosters } from './tmdb.js'
@@ -188,6 +189,8 @@ export class SeasonCoverService {
       try {
         return [...(await ask())]
       } catch (error) {
+        // A source that holds no such season has answered: there is nothing there.
+        if (isHttp(error, 404)) return []
         unread = true
         this.deps.store.logger.warn('season covers: a source did not answer', {
           tags: { itemId: series.id },

@@ -20,6 +20,7 @@ let store: LibraryStore
 let season: string
 let asked: string[]
 let tmdbDown: boolean
+let tmdbMissing: boolean
 
 const client: TmdbClient = {
   language: 'it-IT',
@@ -27,6 +28,7 @@ const client: TmdbClient = {
   call: async (path) => {
     asked.push(path)
     if (tmdbDown) throw new Error('HTTP 503')
+    if (tmdbMissing) throw new Error('HTTP 404')
     return {
       posters: [
         { file_path: '/plain.jpg', iso_639_1: null, vote_average: 3 },
@@ -92,6 +94,7 @@ const sourcesOfSeason2 = () => store.imageSource('ann', SERIES, seasonImageKey(2
 beforeEach(async () => {
   asked = []
   tmdbDown = false
+  tmdbMissing = false
   audit.events.length = 0
   real = await openRealDb()
   store = new LibraryStore(real.db, recordingLogger())
@@ -154,6 +157,23 @@ describe('the pictures offered for a season', () => {
     const listed = await service().list(SERIES, 2, 'admin')
     expect(listed.unread).toBe(true)
     expect(listed.covers.length).toBeGreaterThan(0)
+  })
+
+  it('a source that holds no such season is not one that did not answer', async () => {
+    tmdbMissing = true
+    const listed = await service().list(SERIES, 2, 'admin')
+    expect(listed.unread).toBe(false)
+  })
+
+  it('works for a season numbered by its year: preview, choice and poster', async () => {
+    const covers = service()
+    const id = (await covers.list(SERIES, 2024, 'admin')).covers[0]!.id
+    expect(isImageKind(coverImageKey(2024, id))).toBe(true)
+    expect(isImageKind(seasonImageKey(2024))).toBe(true)
+    const chosen = { kind: 'remote', url: 'https://image.tmdb.org/t/p/w500/it.jpg' }
+    expect(await store.imageSource('ann', SERIES, coverImageKey(2024, id))).toEqual([chosen])
+    await covers.set({ seriesId: SERIES, seasonNumber: 2024, coverId: id }, ADMIN)
+    expect((await store.imageSource('ann', SERIES, seasonImageKey(2024)))[0]).toEqual(chosen)
   })
 })
 

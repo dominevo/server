@@ -71,10 +71,10 @@ export type ImageKind =
   /** A picture offered for a season: `auto`, or the id the hub listed it under. */
   | `cover-${number}-${string}`
 
-const COVER_KEY = /^cover-(\d{1,3})-(auto|[0-9a-f]{16})$/
+const COVER_KEY = /^cover-(\d{1,4})-(auto|[0-9a-f]{16})$/
 
 const PERSON_KEY = /^person-(\d{1,12})$/
-const SEASON_KEY = /^season-(\d{1,3})$/
+const SEASON_KEY = /^season-(\d{1,4})$/
 
 export function personImageKey(personId: number): ImageKind {
   return `person-${personId}`
