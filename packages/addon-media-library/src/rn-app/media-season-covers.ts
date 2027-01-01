@@ -70,3 +70,10 @@ export function filteredCovers(
   if (filter === ALL_COVERS) return covers
   return covers.filter((c) => (filter === TEXTLESS_COVERS ? c.textless : c.language === filter))
 }
+
+const COVER_COLUMNS = 3
+
+/** The picture width that puts three framed tiles side by side in `available`. */
+export function coverTileWidth(available: number, gap: number, frame: number): number {
+  return Math.floor((available - gap * (COVER_COLUMNS - 1)) / COVER_COLUMNS) - frame * 2
+}

@@ -3,7 +3,15 @@
  * the series poster and the picture files of the season's folder, filtered by the words on them.
  */
 import React, { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SheetHeader, SheetModal, haptics, useKitLanguage, useKitTheme } from '@dominevo/viewer-kit'
 import type { MediaSeasonCover } from '@dominevo/types'
@@ -11,6 +19,7 @@ import {
   ALL_COVERS,
   TEXTLESS_COVERS,
   coverFilters,
+  coverTileWidth,
   filteredCovers,
 } from '../media-season-covers.js'
 import { languageName } from '../media-tracks.js'
@@ -26,7 +35,6 @@ import { MediaPoster } from './MediaPoster.js'
 import { MediaPrimaryButton } from './MediaPrimaryButton.js'
 import { MediaSkeleton } from './MediaSkeleton.js'
 
-const COLUMNS = 3
 /** The widest the grid of pictures grows, on a computer. */
 const GRID_MAX = 480
 const FRAME = 2
@@ -101,11 +109,13 @@ function CoverBody({ seriesId, seasonNumber, onClose }: CoverBodyProps): React.J
   const data = covers.data
   const current = data === undefined ? null : (data.chosenId ?? AUTOMATIC)
   const selected = picked ?? current
-  const tileWidth =
-    Math.floor(
-      (Math.min(width, GRID_MAX) - SPACING.xl * 2 - SPACING.md * (COLUMNS - 1)) / COLUMNS,
-    ) -
-    FRAME * 2
+  // The sheet has margins of its own: the grid is as wide as it is laid out, not as the window.
+  const [bodyWidth, setBodyWidth] = useState<number | null>(null)
+  const tileWidth = coverTileWidth(
+    Math.min(bodyWidth ?? width, GRID_MAX) - SPACING.xl * 2,
+    SPACING.md,
+    FRAME,
+  )
 
   const labelOf = (cover: MediaSeasonCover): string => {
     if (cover.kind === 'series') return t('media.cover.fromSeries')
@@ -147,7 +157,10 @@ function CoverBody({ seriesId, seasonNumber, onClose }: CoverBodyProps): React.J
   }
 
   return (
-    <View style={styles.body}>
+    <View
+      style={styles.body}
+      onLayout={(event: LayoutChangeEvent) => setBodyWidth(event.nativeEvent.layout.width)}
+    >
       <SheetHeader title={t('media.cover.title', { number: seasonNumber })} onClose={onClose} />
       {covers.isError ? (
         <MediaErrorState

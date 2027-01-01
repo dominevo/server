@@ -7,7 +7,12 @@ import { createElement } from 'react'
 import { cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { MediaSeriesScreen } from '../MediaSeriesScreen.js'
-import { coverFilters, filteredCovers, parseSeasonCovers } from '../media-season-covers.js'
+import {
+  coverFilters,
+  coverTileWidth,
+  filteredCovers,
+  parseSeasonCovers,
+} from '../media-season-covers.js'
 import { DEFAULT_MEDIA_PREFS, useMediaPrefsStore } from '../media-prefs-store.js'
 import { fakeHost, type HubAnswer } from './host-stubs/fake-host.js'
 import { mountScreen } from './mount.js'
@@ -134,5 +139,13 @@ describe('the filters', () => {
 
   it('an unreadable answer is not an empty one', () => {
     expect(parseSeasonCovers({})).toBeNull()
+  })
+})
+
+describe('the grid of covers', () => {
+  it('fits three framed tiles in the width it is given', () => {
+    const width = coverTileWidth(325, 12, 2)
+    expect(3 * (width + 4) + 2 * 12).toBeLessThanOrEqual(325)
+    expect(3 * (width + 5) + 2 * 12).toBeGreaterThan(325)
   })
 })
