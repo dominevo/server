@@ -12,13 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Media: a film or an episode can be prepared on the hub to be taken offline on a phone (original quality), with its subtitles, cover and details
-- Media: a film can be watched at 720p, 480p or 360p, and taken offline as a 720p or a light 480p copy; the hub makes the smaller picture in software, HDR mapped to SDR, never larger than the film. New setting: smaller pictures at the same time (default 2).
 
 ### Changed
 
 - Media and its converter are one addon package now: installed, updated and removed together, in one process. A hub that had Media Conversion installed keeps its settings; the old package is removed by itself after the update.
 - Media Conversion that cannot start (for example its ffmpeg cannot be fetched) no longer stops the Media library: it says why in the log and tries again at the next film
-- Media player on a phone: the series, the episode and its details are named under the picture; audio and subtitles, the queue (seasons and episodes, or the films of a collection) and the next episode are buttons under the bar; speed, sleep timer and lock are behind the three dots; holding the left or right of the picture winds through the film
 
 ## [0.1.76] - 2027-01-01
 

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1969 shared schemas.**
+**1972 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1228,6 +1228,17 @@ Enum: `"admin" \| "user"`
 - `{ kind: "own-devices" }`
 - `{ kind: "ids"; ids: string[] }`
 - `{ kind: "not-shown" }`
+
+### `AppSettingsPartSchema`
+
+- `{ addonId: string; cap: string; scope: "person"; state: "ready"; revision: number; chosen: string[]; form: SettingsSchemaWithValuesSchema }`
+- `{ addonId: string; cap: string; scope: "cluster"; state: "ready"; form: SettingsSchemaWithValuesSchema }`
+- `{ addonId: string; cap: string; scope: "person" \| "cluster"; state: "unavailable"; reason: "addon-not-answering" \| "preferences-unavailable" \| "not-a-person" }`
+
+### `AppSettingsSchema`
+
+- `parts`: `AppSettingsPartSchema[]`
+- `unanswered`: `({ addonId: string; reason: "addon-not-answering" \| "preferences-unavailable" \| "not-a-person" })[]`
 
 ### `ArchiveEntrySchema`
 
@@ -2681,6 +2692,7 @@ Enum: `"pending" \| "running" \| "ok" \| "failed" \| "skipped"`
 - `tab?`: `string`
 - `location?`: `"settings" \| "top-tab" \| "hero"`
 - `order?`: `number`
+- `app?`: `string`
 - `fields`: `any[]`
 
 ### `ConfigTabDeclarationSchema`
@@ -10400,6 +10412,12 @@ Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "
 - `create?`: `true`
 - `account?`: `string[]`
 - `preferences?`: `string[]`
+
+### `PersonSettingsWriteSchema`
+
+- `{ status: "saved"; revision: number; chosen: string[]; form: SettingsSchemaWithValuesSchema }`
+- `{ status: "conflict"; revision: number; chosen: string[]; form: SettingsSchemaWithValuesSchema }`
+- `{ status: "refused"; reason: "not-a-person" \| "not-declared" \| "invalid" \| "addon-not-answering" \| "preferences-unavailable"; findings: ({ key: string; reason: "unknown-key" \| "unsupported-field" \| "invalid-value" })[] }`
 
 ### `PetFeederStatusSchema`
 

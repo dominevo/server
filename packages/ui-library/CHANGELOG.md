@@ -17,9 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Live view with Dominevo on iPhone: the sound no longer goes on and off several times a second
 
 ## [0.1.157] - 2027-01-01
-### Changed
-
-- The scoped settings form of an addon draws the home scopes only; a person's own settings are drawn by the addon's app.
 
 ### Fixed
 

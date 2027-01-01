@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**274 capabilities · 2128 methods.**
+**274 capabilities · 2130 methods.**
 
 ## Method index
 
@@ -33,11 +33,13 @@
 | `addonPagesSource.listPages` | query | admin | addon-pages-source |
 | `addonRoutes.getRoutes` | query | admin | addon-routes |
 | `addonRoutes.invoke` | mutation | admin | addon-routes |
-| `addonSettings.getScopedSettings` | query | protected | addon-settings |
-| `addonSettings.listScopedSettings` | query | protected | addon-settings |
+| `addonSettings.getScopedSettings` | query | admin | addon-settings |
+| `addonSettings.listScopedSettings` | query | admin | addon-settings |
 | `addonSettings.updateScopedSettings` | mutation | admin | addon-settings |
-| `addonSettings.readScopedValues` | query | protected | addon-settings |
-| `addonSettings.listSettingsIndex` | query | protected | addon-settings |
+| `addonSettings.readScopedValues` | query | admin | addon-settings |
+| `addonSettings.listSettingsIndex` | query | admin | addon-settings |
+| `addonSettings.getAppSettings` | query | protected | addon-settings |
+| `addonSettings.updatePersonSettings` | mutation | protected | addon-settings |
 | `addonSettings.getDeclaredSettingsKeys` | query | admin | addon-settings |
 | `addonSettings.unsetStoredSettingsKeys` | mutation | admin | addon-settings |
 | `addonSettings.getDeviceSettings` | query | protected | addon-settings |
@@ -2230,18 +2232,20 @@
 
 ### `addon-settings` → `addonSettings.*`
 
-- **Source:** `packages/types/src/capabilities/addon-settings.cap.ts:120`
+- **Source:** `packages/types/src/capabilities/addon-settings.cap.ts:227`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton` · nodeIdMode: `data`
 - **Archetypes:** —
 - **Provider interface:** `IAddonSettingsProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| getScopedSettings | `addonSettings.getScopedSettings` | query | protected | `{ addonId: string; cap: string; scope: "cluster" \| "device-defaults" \| "node"; nodeId?: string }` | `SettingsSchemaWithValuesSchema \| null` |
-| listScopedSettings | `addonSettings.listScopedSettings` | query | protected | `{ addonId: string; nodeId?: string }` | `({ cap: string; scope: "cluster" \| "device-defaults" \| "node"; sectionIds: string[] })[] \| null` |
+| getScopedSettings | `addonSettings.getScopedSettings` | query | admin | `{ addonId: string; cap: string; scope: "cluster" \| "device-defaults" \| "node"; nodeId?: string }` | `SettingsSchemaWithValuesSchema \| null` |
+| listScopedSettings | `addonSettings.listScopedSettings` | query | admin | `{ addonId: string; nodeId?: string }` | `({ cap: string; scope: "cluster" \| "device-defaults" \| "node" \| "person"; sectionIds: string[] })[] \| null` |
 | updateScopedSettings | `addonSettings.updateScopedSettings` | mutation | admin | `{ addonId: string; cap: string; scope: "cluster" \| "device-defaults" \| "node"; nodeId?: string; patch: SettingsPatchSchema }` | `SettingsUpdateResultSchema` |
-| readScopedValues | `addonSettings.readScopedValues` | query | protected | `{ addonId: string; cap: string; scope: "cluster" \| "device-defaults" \| "node"; nodeId?: string }` | `Record<string, unknown> \| null` |
-| listSettingsIndex | `addonSettings.listSettingsIndex` | query | protected | `{}` | `SettingsIndexSchema` |
+| readScopedValues | `addonSettings.readScopedValues` | query | admin | `{ addonId: string; cap: string; scope: "cluster" \| "device-defaults" \| "node"; nodeId?: string }` | `Record<string, unknown> \| null` |
+| listSettingsIndex | `addonSettings.listSettingsIndex` | query | admin | `{}` | `SettingsIndexSchema` |
+| getAppSettings | `addonSettings.getAppSettings` | query | protected | `{ appId: string }` | `AppSettingsSchema` |
+| updatePersonSettings | `addonSettings.updatePersonSettings` | mutation | protected | `{ addonId: string; cap: string; patch: SettingsPatchSchema; reset?: "all" \| string[]; baseRevision?: number; onlyUnset?: boolean; deviceId?: string }` | `PersonSettingsWriteSchema` |
 | getDeclaredSettingsKeys | `addonSettings.getDeclaredSettingsKeys` | query | admin | `{ addonId: string; nodeId?: string }` | `{ keys: string[]; complete?: boolean } \| null` |
 | unsetStoredSettingsKeys | `addonSettings.unsetStoredSettingsKeys` | mutation | admin | `{ addonId: string; nodeId?: string; keys: string[] }` | `{ removed: string[]; refused: ({ key: string; reason: string })[]; secretsCleared: number }` |
 | getDeviceSettings | `addonSettings.getDeviceSettings` | query | protected | `{ addonId: string; deviceId: number; nodeId?: string }` | `SettingsSchemaWithValuesSchema \| null` |

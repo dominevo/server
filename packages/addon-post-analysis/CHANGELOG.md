@@ -14,9 +14,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Where the camera keeps a clip for its rules, a notification whose event frame was no longer held (a hub that is behind, as after a restart) carries a frame of that clip with the first push when the frame is ready in time: the notification never leaves later for it, and the log says which source the still came from
 - The 'notification delivered' log line splits the time from event to send into three parts (before the row was written, before the send started, inside the send), so a late notification can be attributed
 - Time-lapse exports run one at a time: windows that close together no longer order their exports in the same second, which had slowed every write on the disk the databases share. Every due time-lapse is made in its turn, a Test goes before the scheduled ones that wait, an export that timed out is cancelled, and a time-lapse whose rule was removed or switched off while it waited is dropped
-### Added
-
-- The "General" notification settings are flagged for the settings page of the Notifications app.
 
 ## [0.1.134] - 2027-01-01
 

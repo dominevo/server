@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2128 method paths across 274 capabilities.
+ * Coverage: 2130 method paths across 274 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -82,14 +82,16 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'addons.startJob': { capName: "addons", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'addons.uninstallPackage': { capName: "addons", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'addons.updatePackage': { capName: "addons", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'addonSettings.getAppSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'addonSettings.getDeclaredSettingsKeys': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'addonSettings.getDeviceSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
-  'addonSettings.getScopedSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
-  'addonSettings.listScopedSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
-  'addonSettings.listSettingsIndex': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
-  'addonSettings.readScopedValues': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
+  'addonSettings.getScopedSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'addonSettings.listScopedSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'addonSettings.listSettingsIndex': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'addonSettings.readScopedValues': { capName: "addon-settings", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'addonSettings.unsetStoredSettingsKeys': { capName: "addon-settings", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'addonSettings.updateDeviceSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'addonSettings.updatePersonSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null, adminGate: false } as const,
   'addonSettings.updateScopedSettings': { capName: "addon-settings", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'addonWidgets.getDashboardCatalog': { capName: "addon-widgets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'addonWidgets.listWidgets': { capName: "addon-widgets", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,

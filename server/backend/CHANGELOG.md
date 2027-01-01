@@ -14,14 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The slow call line says how long the hub had been up
 
 ## [0.1.280] - 2027-01-01
-### Added
-
-- Two methods serve the settings page of an app: the sections an addon flagged for it, and a person's own values, checked against the declared fields before they are stored.
 
 ### Changed
 
 - Carries the offline copies of Media and the temperature and humidity helpers
-- Reading the home settings of an addon through a session is for administrators.
 
 ## [0.1.279] - 2027-01-01
 

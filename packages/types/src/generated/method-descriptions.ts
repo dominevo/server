@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2112 of 2128 methods.
+ * Coverage: 2114 of 2130 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -61,6 +61,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "addons.startJob": "Start a lifecycle job (install / update / uninstall / restart) for one or more addon packages. Returns the jobId immediately — the job runs asynchronously. Observe progress via EventCategory.AddonsJobProgress / AddonsJobLog events or poll getJob.",
   "addons.uninstallPackage": "Uninstall a package. nodeId omitted (or 'hub') uninstalls on the hub — the original behaviour, which still THROWS on failure. An agent nodeId removes it from that agent through $agent.undeploy (runners stopped, caps deregistered, code deleted) and prunes the node's declared roster so the back-fill never returns it. everywhere: true does both for every node that has it (agents first, hub last); offline nodes answer pending-reconnect. Node-level failures in those two modes are REPORTED per node, never thrown. Protected packages are refused.",
   "addons.updatePackage": "Update one package on a node. nodeId omitted (or 'hub') installs on the hub via npm; an agent nodeId makes the hub pack the resolved version and push the tarball to that agent ($agent.deploy + $agent.reload) — agents need no npm runtime.",
+  "addonSettings.getAppSettings": "The settings of one app the caller may see: their own, and the home's for an administrator.",
   "addonSettings.getDeclaredSettingsKeys": "The settings keys an addon declares.",
   "addonSettings.getDeviceSettings": "The settings form, with current values, an addon holds for one device.",
   "addonSettings.getScopedSettings": "The settings form, with current values, of one capability scope of an addon.",
@@ -69,6 +70,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "addonSettings.readScopedValues": "The raw stored values of one capability scope of an addon.",
   "addonSettings.unsetStoredSettingsKeys": "Remove stored settings keys of an addon, reporting which were removed and which refused.",
   "addonSettings.updateDeviceSettings": "Apply a settings patch to one device through its addon.",
+  "addonSettings.updatePersonSettings": "Save the caller's own values of one capability of an addon.",
   "addonSettings.updateScopedSettings": "Apply a settings patch to one capability scope of an addon.",
   "addonWidgets.getDashboardCatalog": "The widgets a dashboard may place and the state of the addons that bring them, for any signed-in person. Widgets of an integration page or of the sign-in page are left out.",
   "addonWidgets.listWidgets": "List the widgets addons contribute to the UI, with versioned bundle URLs.",
