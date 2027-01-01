@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An administrator can give a film or a series another folder: the new media library methods are served
 - The server closure ships werift 0.29.5, with the patch that writes each protected packet once
 - An addon package whose addons moved into another package of the same author is no longer loaded beside it, and is removed once the new one runs
+- A package replaced by another is removed, and the update's backup cleared, only after the moved addon has really started; uploading the replaced package is refused
 
 ## [0.1.276] - 2027-01-01
 

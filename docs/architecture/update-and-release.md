@@ -1911,6 +1911,37 @@ runner to prove nothing depended on it, and only then touch the registry.**
 Unpublishing before the copy is gone destroys the only artefact that could put
 the node back.
 
+### An addon that moved into a bundle of its own scope
+
+When a package's addon ids move into another package of the same scope, a node
+that installed both holds two packages declaring one id. Nothing is listed
+anywhere: a scoped package is **superseded** when another installed package of
+its scope declares every addon id it declares, and more
+(`packages/system/src/kernel/superseded-package.ts`,
+[D1342](../decisions/adr-1342-media-and-its-converter-are-one-package-and-one-runner-and-a-package-whose-addons-moved-into-a-bundle-is-superseded.md)).
+
+| Moment | What happens to the superseded package |
+| --- | --- |
+| A directory scan (hub boot, hot reload, the agent's scan) | skipped, with `Skipped package … (package-superseded)`; the bundle's entry gets the id |
+| The hub's scan, and the bundle did not load a moved id (its entry cannot be imported) | loaded after all, with `Loaded package … although … supersedes it`: the id stays with the package that runs it |
+| The bundle is updated while the old runner is up | the registry is reconciled with the disk: the old entry is evicted and its runner stopped, the bundle's entry is loaded, then the bundle's runner restarts |
+| After that restart | the update waits, at most two minutes, until the runner said the moved addons started. Then the backup is cleared and the sweep runs. Not said in time: the backup and the old package stay, with a warning. Not loaded from the new version at all: the update fails at once, backup kept |
+| A healthy boot, and each time a runner reports what it started | the single-copy sweep removes the package folder and its row in `manifest.json`, but only when every moved id is served from the bundle (`single-copy cleanup — removed …`); otherwise the line says why it stays |
+| The update is put back | the bundle no longer declares the id, so nothing is superseded: the old package is loaded again |
+| Someone installs, updates or uploads it to the hub | refused, naming the bundle |
+
+"Served" is the runner's own word, not the fork's: the register frame a runner
+sends after its addons started names the members that did, and it counts only
+for the connection that sent it. The hub's registry (`servingPackageOf`) and the
+agent (`agent-served-addons.ts`) answer the sweep from that.
+
+The addon id does not change in such a move, and settings, choices per node,
+capability bindings, owned secrets and the data folder are keyed by it: nothing
+is migrated and nothing but the package folder is deleted. On npm the retired
+name is deprecated by hand (`npm deprecate <name> "<where it went>"`) and
+recorded in `RETIRED` of `scripts/check-npm-orphan-packages.ts`. A node that
+runs from a baked tree never sweeps; there the folder stays, unloaded.
+
 Two residues that outlive a quarantine and must be cleaned in the same pass:
 
 1. **`<dataDir>/addons/manifest.json` still names the package.** Renaming the

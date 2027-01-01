@@ -240,6 +240,14 @@ export async function registerAddonUploadRoute(
       })
     }
 
+    // Gate (D1342): a package whose addons an installed package of its scope took
+    // over is refused on the hub like an install or an update of it, before
+    // anything is written.
+    const superseded = hubUploadRefusal(manifest, nodeId, addonPackageService)
+    if (superseded !== null) {
+      return reply.status(409).send({ error: superseded })
+    }
+
     // Branch by deployment target. `nodeId === 'hub'` (or absent) installs on
     // the hub AND broadcasts to every connected agent that can run any of
     // the package's addons (i.e. anything not marked hub-only). Any other
@@ -272,6 +280,25 @@ export async function registerAddonUploadRoute(
       convergence,
     )
   })
+}
+
+/** What the upload route asks of the package service before a hub install. */
+export interface UploadAdmission {
+  supersededRefusal(name: string, addonIds: readonly string[]): string | null
+}
+
+/**
+ * Why an archive must not be installed on the hub, or `null`. An archive bound
+ * for an agent is not judged here: the hub's installed packages are not the
+ * agent's, and the agent's own scan applies the rule to what it holds.
+ */
+export function hubUploadRefusal(
+  manifest: TarballManifest,
+  nodeId: string | null,
+  admission: UploadAdmission,
+): string | null {
+  if (nodeId !== null && nodeId !== '' && nodeId !== 'hub') return null
+  return admission.supersededRefusal(manifest.name, manifest.addonIds)
 }
 
 /**

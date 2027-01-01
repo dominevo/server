@@ -277,7 +277,7 @@ import { ClusterUpdateService } from './core/cluster-update/cluster-update.servi
 import { StorageService } from './core/storage/storage.service'
 import { StreamProbeService } from './core/streaming/stream-probe.service'
 import { bootManual } from './manual-boot'
-import { runSingleCopyCleanup } from './single-copy-cleanup-runner.js'
+import { runCleanupAtHealthyBoot } from './single-copy-cleanup-runner.js'
 
 // ---- Process-level error handlers ----
 
@@ -2422,12 +2422,18 @@ async function bootstrap() {
   // seeds them for exactly the boot that would otherwise fail. The agent runs
   // the SAME function at its own confirmation point; neither role owns a
   // private idea of what may be deleted.
-  void runSingleCopyCleanup({
-    dataDir: dataPath,
-    addonRoot: process.env['DOMINEVO_ADDONS_DIR'] ?? path.join(dataPath, 'addons'),
-    log: (line) => logger.info(line),
-    servedBy: (addonId) => addonRegistry.servingPackageOf(addonId),
-  })
+  //
+  // A superseded package (D1342) goes only when the registry says its
+  // replacement serves the moved addons, which a runner reports after its own
+  // start: the registry is handed over so the sweep runs again at that report.
+  void runCleanupAtHealthyBoot(
+    {
+      dataDir: dataPath,
+      addonRoot: process.env['DOMINEVO_ADDONS_DIR'] ?? path.join(dataPath, 'addons'),
+      log: (line) => logger.info(line),
+    },
+    addonRegistry,
+  )
 }
 
 /**

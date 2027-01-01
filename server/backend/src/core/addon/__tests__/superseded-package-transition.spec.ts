@@ -54,6 +54,12 @@ interface Harness {
   readonly stopped: string[]
   readonly spawned: string[]
   readonly entries: Map<string, Record<string, unknown>>
+  /** A runner connects: the registry sees it on this connection from now on. */
+  readonly connect: (childId: string, incarnation: number) => void
+  /** A runner's connection closes. */
+  readonly disconnect: (childId: string) => void
+  /** The frame a runner sends once its addons started, naming them. */
+  readonly childStarted: (childId: string, incarnation: number, addonIds: readonly string[]) => void
 }
 
 const roots: string[] = []
@@ -73,6 +79,7 @@ function harness(): Harness {
   }
   const stopped: string[] = []
   const spawned: string[] = []
+  const connected = new Map<string, number>()
   const moleculer = stubOf(MoleculerService, {
     broker: {
       nodeID: 'hub',
@@ -84,7 +91,10 @@ function harness(): Harness {
         return {}
       },
     },
-    childRegistry: {},
+    childRegistry: {
+      listChildren: () =>
+        [...connected].map(([childId, incarnation]) => ({ childId, caps: [], incarnation })),
+    },
     setRunnerIdResolver: () => undefined,
     rescreenRemoteNodes: () => undefined,
   })
@@ -102,13 +112,46 @@ function harness(): Harness {
     unregisterAllWrappersForAddon: () => undefined,
     declareFromManifest: () => undefined,
   })
-  Reflect.set(registry, 'customActionRegistry', { unregisterAddon: () => undefined })
+  Reflect.set(registry, 'customActionRegistry', {
+    unregisterAddon: () => undefined,
+    registerAddon: () => undefined,
+  })
   const addonsRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'superseded-transition-'))
   roots.push(addonsRoot)
   process.env.DOMINEVO_ADDONS_DIR = addonsRoot
   const entries: unknown = Reflect.get(registry, 'addonEntries')
   if (!(entries instanceof Map)) throw new Error('the registry keeps its entries in a Map')
-  return { registry, addonsRoot, warn, stopped, spawned, entries }
+  const apply: unknown = Reflect.get(registry, 'applyChildCustomActions')
+  if (typeof apply !== 'function') throw new Error('the registry applies a child description')
+  return {
+    registry,
+    addonsRoot,
+    warn,
+    stopped,
+    spawned,
+    entries,
+    connect: (childId, incarnation) => connected.set(childId, incarnation),
+    disconnect: (childId) => connected.delete(childId),
+    childStarted: (childId, incarnation, addonIds) => {
+      connected.set(childId, incarnation)
+      Reflect.apply(apply, registry, [
+        {
+          childId,
+          caps: [],
+          incarnation,
+          customActions: Object.fromEntries(addonIds.map((id) => [id, {}])),
+        },
+      ])
+    },
+  }
+}
+
+/** How one entry of a written package differs from a plain hub addon. */
+interface EntryShape {
+  /** The entry's module throws when it is imported. */
+  readonly broken?: readonly string[]
+  /** Entries meant for agents only: the hub never registers them. */
+  readonly agentOnly?: readonly string[]
 }
 
 function writePackage(
@@ -116,6 +159,7 @@ function writePackage(
   pkg: string,
   version: string,
   ids: readonly string[],
+  shape: EntryShape = {},
 ): string {
   const dir = path.join(addonsRoot, pkg)
   fs.rmSync(dir, { recursive: true, force: true })
@@ -125,13 +169,22 @@ function writePackage(
     JSON.stringify({
       name: pkg,
       version,
-      dominevo: { addons: ids.map((id) => ({ id, name: id, entry: `dist/${id}.js` })) },
+      dominevo: {
+        addons: ids.map((id) => ({
+          id,
+          name: id,
+          entry: `dist/${id}.js`,
+          ...(shape.agentOnly?.includes(id) ? { execution: { placement: 'agent-only' } } : {}),
+        })),
+      },
     }),
   )
   for (const id of ids) {
     fs.writeFileSync(
       path.join(dir, 'dist', `${id}.js`),
-      'class A { async initialize() {} }\nmodule.exports = { default: A }\n',
+      shape.broken?.includes(id)
+        ? 'throw new Error("broken build")\n'
+        : 'class A { async initialize() {} }\nmodule.exports = { default: A }\n',
     )
   }
   return dir
@@ -194,7 +247,7 @@ describe('the bundle is updated while the retired package still runs its addon',
     expect(h.registry.listAddonIdsForPackage(BUNDLE).toSorted()).toEqual([CONVERTER, LIBRARY])
   })
 
-  it('an update that moved no entry reads one manifest and reconciles nothing', async () => {
+  it('an update that moved no entry reads manifests and reconciles nothing', async () => {
     const h = hubWithBothPackages()
     writePackage(h.addonsRoot, BUNDLE, '1.0.1', [LIBRARY])
     const before = h.entries.get(CONVERTER)
@@ -203,6 +256,123 @@ describe('the bundle is updated while the retired package still runs its addon',
 
     expect(h.entries.get(CONVERTER)).toBe(before)
     expect(h.stopped).toEqual([])
+  })
+})
+
+describe('who serves an addon that runs in a runner', () => {
+  /** The bundle was updated and the registry reconciled: the fork of the new runner returned. */
+  async function afterTheFork(): Promise<Harness> {
+    const h = hubWithBothPackages()
+    writePackage(h.addonsRoot, BUNDLE, '2.0.0', [LIBRARY, CONVERTER])
+    await h.registry.adoptPackageEntryChanges(BUNDLE)
+    expect(ownerOf(h, CONVERTER)).toBe(BUNDLE)
+    expect(h.entries.get(CONVERTER)?.['initialized']).toBe(true)
+    return h
+  }
+
+  it('a fork that returned is not an addon that started: nobody serves it yet', async () => {
+    const h = await afterTheFork()
+    h.connect(CONVERTER, 7)
+
+    expect(h.registry.servingPackageOf(CONVERTER)).toBeNull()
+  })
+
+  it('a runner that left before its addons started never served them', async () => {
+    const h = await afterTheFork()
+    h.connect(CONVERTER, 7)
+    h.disconnect(CONVERTER)
+
+    expect(h.registry.servingPackageOf(CONVERTER)).toBeNull()
+    expect(await h.registry.awaitAddonsServedFrom(BUNDLE, [CONVERTER], 20)).toEqual({
+      kind: 'not-served',
+      addonIds: [CONVERTER],
+    })
+  })
+
+  it('the bundle serves the addon once its runner said it started', async () => {
+    const h = await afterTheFork()
+    h.childStarted(CONVERTER, 7, [CONVERTER])
+
+    expect(h.registry.servingPackageOf(CONVERTER)).toBe(BUNDLE)
+  })
+
+  it('a runner that started without the addon does not serve it', async () => {
+    const h = await afterTheFork()
+    h.childStarted(CONVERTER, 7, [])
+
+    expect(h.registry.servingPackageOf(CONVERTER)).toBeNull()
+  })
+
+  it('what a runner said does not outlive it: the next one has to say it again', async () => {
+    const h = await afterTheFork()
+    h.childStarted(CONVERTER, 7, [CONVERTER])
+    h.connect(CONVERTER, 8)
+    expect(h.registry.servingPackageOf(CONVERTER)).toBeNull()
+
+    h.disconnect(CONVERTER)
+    expect(h.registry.servingPackageOf(CONVERTER)).toBeNull()
+
+    // The same catalogs from another process: it is heard, though nothing in them changed.
+    h.childStarted(CONVERTER, 9, [CONVERTER])
+    expect(h.registry.servingPackageOf(CONVERTER)).toBe(BUNDLE)
+  })
+
+  it('a wait ends when the runner says the addon started, and everyone listening is told', async () => {
+    const h = await afterTheFork()
+    const told: number[] = []
+    h.registry.onAddonsServed(() => told.push(1))
+    const waiting = h.registry.awaitAddonsServedFrom(BUNDLE, [CONVERTER], 5_000)
+
+    h.childStarted(CONVERTER, 7, [CONVERTER])
+
+    expect(await waiting).toEqual({ kind: 'served' })
+    expect(told).toEqual([1])
+    // The same frame again (a cap of a device changed): nothing new was said.
+    h.childStarted(CONVERTER, 7, [CONVERTER])
+    expect(told).toEqual([1])
+  })
+})
+
+describe('a bundle whose moved entry cannot be imported', () => {
+  it('leaves the addon with the package that runs it, and the update is told so at once', async () => {
+    const h = hubWithBothPackages()
+    const before = h.entries.get(CONVERTER)
+    writePackage(h.addonsRoot, BUNDLE, '2.0.0', [LIBRARY, CONVERTER], { broken: [CONVERTER] })
+
+    await h.registry.adoptPackageEntryChanges(BUNDLE)
+
+    expect(h.entries.get(CONVERTER)).toBe(before)
+    expect(ownerOf(h, CONVERTER)).toBe(RETIRED)
+    expect(h.stopped).toEqual([])
+    expect(await h.registry.awaitAddonsServedFrom(BUNDLE, [CONVERTER], 5_000)).toEqual({
+      kind: 'not-loaded',
+      addonIds: [CONVERTER],
+    })
+  })
+})
+
+describe('an update of a package with an entry the hub never registers', () => {
+  it('an entry for agents only is not a changed entry: nothing is reconciled', async () => {
+    const h = harness()
+    const AGENT_SIDE = 'agent-side'
+    const shape = { agentOnly: [AGENT_SIDE] }
+    const dir = writePackage(h.addonsRoot, BUNDLE, '1.0.0', [LIBRARY, AGENT_SIDE], shape)
+    h.entries.set(LIBRARY, runningEntry(LIBRARY, BUNDLE, '1.0.0', dir))
+    const scan = vi.spyOn(h.registry, 'loadNewAddons')
+
+    writePackage(h.addonsRoot, BUNDLE, '1.0.1', [LIBRARY, AGENT_SIDE], shape)
+    expect(await h.registry.adoptPackageEntryChanges(BUNDLE)).toBe(false)
+
+    expect(scan).not.toHaveBeenCalled()
+  })
+
+  it('an entry that did not load is tried again at the next update', async () => {
+    const h = harness()
+    const dir = writePackage(h.addonsRoot, BUNDLE, '1.0.0', [LIBRARY, CONVERTER])
+    h.entries.set(LIBRARY, runningEntry(LIBRARY, BUNDLE, '1.0.0', dir))
+
+    expect(await h.registry.adoptPackageEntryChanges(BUNDLE)).toBe(true)
+    expect(h.registry.listAddonIdsForPackage(BUNDLE).toSorted()).toEqual([CONVERTER, LIBRARY])
   })
 })
 

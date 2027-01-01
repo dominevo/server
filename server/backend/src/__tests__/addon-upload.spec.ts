@@ -44,7 +44,7 @@ import type { MoleculerService } from '../core/moleculer/moleculer.service.js'
 function buildValidTarball(manifest: {
   name: string
   version: string
-  dominevo?: { requires: { server?: string } }
+  dominevo?: { requires?: { server?: string }; addons?: readonly { id: string }[] }
 }): Buffer {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vitest-tarball-'))
   try {
@@ -149,6 +149,7 @@ function makeAddonPackageService(): AddonPackageService {
   // default happy-path tests deploy a regular addon and never call it.
   return {
     restartServer: vi.fn((_requestedBy?: string) => {}),
+    supersededRefusal: () => null,
   } as unknown as AddonPackageService
 }
 
@@ -348,6 +349,47 @@ describe('POST /api/addons/upload', () => {
     }
   })
 
+  it('refuses a hub upload of a package another installed package superseded, before the installer', async () => {
+    const bridge = makeAddonBridge({ name: 'addon-x', version: '2.0.0' })
+    const asked: { name: string; addonIds: readonly string[] }[] = []
+    const pkgSvc = {
+      restartServer: vi.fn(),
+      supersededRefusal: (name: string, addonIds: readonly string[]) => {
+        asked.push({ name, addonIds })
+        return `Refused: ${name} is superseded by @acme/addon-library (package-superseded); nothing was installed`
+      },
+    } as unknown as AddonPackageService
+    fastify = await makeServer({
+      auth: makeAuth('admin'),
+      bridge,
+      moleculer: makeMoleculer(vi.fn()),
+      addonPackageService: pkgSvc,
+    })
+    const res = await fastify.inject({
+      method: 'POST',
+      url: '/api/addons/upload',
+      headers: {
+        'content-type': `multipart/form-data; boundary=${TGZ_BOUNDARY}`,
+        authorization: 'Bearer t',
+      },
+      payload: buildMultipart(TGZ_BOUNDARY, {
+        file: {
+          filename: 'addon-x.tgz',
+          content: buildValidTarball({
+            name: '@acme/addon-converter',
+            version: '0.1.6',
+            dominevo: { addons: [{ id: 'converter' }] },
+          }),
+        },
+      }),
+    })
+
+    expect(res.statusCode).toBe(409)
+    expect(res.json()).toMatchObject({ error: expect.stringContaining('package-superseded') })
+    expect(asked).toEqual([{ name: '@acme/addon-converter', addonIds: ['converter'] }])
+    expect(bridge.getInstaller).not.toHaveBeenCalled()
+  })
+
   it('restarts the server (not an in-process reload) when a framework package is deployed', async () => {
     // @dominevo/system ships hub builtins that can't hot-reload in place — the
     // upload path must call restartServer() and SKIP the per-addon restartAddon.
@@ -370,7 +412,10 @@ describe('POST /api/addons/upload', () => {
         restartAddon,
         getCapabilityRegistry: vi.fn(() => ({ getSingleton: vi.fn((_n: string) => null) })),
       } as unknown as AddonRegistryService
-      const pkgSvc = { restartServer } as unknown as AddonPackageService
+      const pkgSvc = {
+        restartServer,
+        supersededRefusal: () => null,
+      } as unknown as AddonPackageService
 
       fastify = await makeServer({
         auth: makeAuth('admin'),

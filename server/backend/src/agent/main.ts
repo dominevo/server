@@ -81,7 +81,7 @@ import {
 import type { ServiceBroker } from 'moleculer'
 import { buildServerManagementProvider } from '../api/core/server-management.provider.js'
 import { resolveBuiltinsDir } from '../core/addon/package-dir-utils.js'
-import { runSingleCopyCleanup } from '../single-copy-cleanup-runner.js'
+import { runCleanupAtHealthyBoot } from '../single-copy-cleanup-runner.js'
 import {
   BUILTINS_PACKAGE,
   mergeClosureCandidates,
@@ -152,6 +152,7 @@ import { DEFAULT_UPDATE_CHECK_INTERVAL_SECONDS } from '../core/updates/update-ch
 import { AGENT_DECLARED_CAPABILITIES } from './agent-declared-capabilities.js'
 import { resolveAgentInfraCapabilities } from './agent-infra-capabilities.js'
 import type { LoadedAddonEntry } from './agent-service.js'
+import { AgentServedAddons } from './agent-served-addons.js'
 import { createAgentService } from './agent-service.js'
 import type { AgentUpdateControls } from './agent-update-routes.js'
 import { createAgentHubAddonControls } from './agent-hub-addon-update.js'
@@ -459,6 +460,7 @@ async function startAgent(configPath?: string): Promise<void> {
   })
 
   const loadedAddons = new Map<string, LoadedAddonEntry>()
+  const agentServed = new AgentServedAddons(loadedAddons, agentRunnerOfAddon)
   const roster = createAddonRosterReadiness()
 
   // D3 subtree registry: accumulates manifests from every group-runner child
@@ -732,12 +734,17 @@ async function startAgent(configPath?: string): Promise<void> {
     // — a copy nothing loads (both roles pass `['@dominevo/server/system']` as the
     // loader's skip list) and that WINS over the closure for anything resolving
     // through it.
-    void runSingleCopyCleanup({
-      dataDir: config.dataDir,
-      addonRoot: config.addonsDir,
-      log: (line) => consoleLogger.info(line),
-      servedBy: (addonId) => loadedAddons.get(addonId)?.packageName ?? null,
-    })
+    //
+    // A superseded package (D1342) goes only when the runner of its replacement
+    // said the moved addons started; the sweep runs again at each such report.
+    void runCleanupAtHealthyBoot(
+      {
+        dataDir: config.dataDir,
+        addonRoot: config.addonsDir,
+        log: (line) => consoleLogger.info(line),
+      },
+      agentServed,
+    )
   }
 
   // Logger factory — creates scoped loggers from the shared LogManager.
@@ -948,6 +955,11 @@ async function startAgent(configPath?: string): Promise<void> {
     // `$agent.registerNode` Moleculer RPC path. Idempotent: if the Moleculer path
     // fires first, the subtree's atomic-replace handles the re-registration safely.
     agentUdsRegistry.onChildRegistered((child) => {
+      agentServed.childRegistered(
+        child.childId,
+        child.incarnation,
+        child.customActions === undefined ? undefined : Object.keys(child.customActions),
+      )
       const childNodeId = `${agentNodeId}/${child.childId}`
       const childParams = buildAgentChildUdsManifest(
         childNodeId,
@@ -960,7 +972,8 @@ async function startAgent(configPath?: string): Promise<void> {
       registration.trigger(`child ${childNodeId} connected`)
       consoleLogger.info(`UDS child registered — subtree updated: ${childNodeId}`)
     })
-    agentUdsRegistry.onChildGone((childId) => {
+    agentUdsRegistry.onChildGone((childId, incarnation) => {
+      agentServed.childGone(childId, incarnation)
       const childNodeId = `${agentNodeId}/${childId}`
       subtree.removeNode(childNodeId)
       registration.trigger(`child ${childNodeId} gone`)

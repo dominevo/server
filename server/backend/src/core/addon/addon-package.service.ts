@@ -58,6 +58,7 @@ import {
   judgePackageName,
   readDeclaredAddonIds,
   readInstalledPackages,
+  readSupersededPackages,
   supersededBy,
   supersededReason,
   unscopedName,
@@ -354,6 +355,14 @@ type FetchedRequires =
     }
   | { readonly read: false; readonly reason: string }
 
+/**
+ * An update whose taken-over addons are not proved served. `failure` is what the
+ * update reports: `null` while their process may still come up.
+ */
+interface TakeOverUnconfirmed {
+  readonly failure: string | null
+}
+
 export class AddonPackageService {
   private readonly logger: IScopedLogger
 
@@ -401,6 +410,8 @@ export class AddonPackageService {
   private static readonly CAPABILITY_LOOKUP_CONCURRENCY = 6
   private static readonly NPM_REGISTRY = 'https://registry.npmjs.org'
   private static readonly REGISTRY_TIMEOUT_MS = 10_000
+  /** How long an update waits for the process of an addon it took over to say it started. */
+  private static readonly TAKEN_OVER_WAIT_MS = 120_000
 
   constructor(
     private readonly loggingService: LoggingService,
@@ -1222,6 +1233,11 @@ export class AddonPackageService {
         this.logger.info('Addon(s) restarted after update', {
           meta: { name, restarted: result.restarted },
         })
+        // A version that took addons over from another package (D1342) is up only
+        // when their process said they started: until then the backup and the
+        // package they came from are what a failed start falls back to.
+        const takenOver = await this.confirmTakenOverAddons(name, backupDir)
+        if (takenOver !== 'served') return takenOver.failure
         if (backupDir != null) await this.installer!.clearBackup(name)
         // The new version is up. A package it superseded is removed now, not at the
         // next boot: the sweep proves per addon id that this package serves it.
@@ -1271,6 +1287,42 @@ export class AddonPackageService {
       )
       return `the update could not be confirmed: ${errMsg(err)}`
     }
+  }
+
+  /**
+   * The addon ids `name` took over from packages it supersedes on disk, proved
+   * served from `name` by their own process. `served` also when it took nothing
+   * over. Otherwise the failure to report: a message when an id was not loaded
+   * from the new version at all, `null` when its process has not answered yet.
+   */
+  private async confirmTakenOverAddons(
+    name: string,
+    backupDir?: string,
+  ): Promise<'served' | TakeOverUnconfirmed> {
+    const takenOver = readSupersededPackages(this.resolveAddonsDir())
+      .filter((pkg) => pkg.by === name)
+      .flatMap((pkg) => pkg.addonIds)
+    if (takenOver.length === 0) return 'served'
+    const served = await this.addonRegistry.awaitAddonsServedFrom(
+      name,
+      takenOver,
+      AddonPackageService.TAKEN_OVER_WAIT_MS,
+    )
+    if (served.kind === 'served') return 'served'
+    if (served.kind === 'not-loaded') {
+      this.logger.error(
+        'Update installed, but addons it takes over were not loaded from it — backup retained, the packages they came from keep serving them',
+        { meta: { name, backupDir, addonIds: served.addonIds } },
+      )
+      return {
+        failure: `the updated package did not load ${served.addonIds.join(', ')}; the previous package still serves it`,
+      }
+    }
+    this.logger.warn(
+      'Update installed, but addons it takes over have not started yet — backup and superseded package retained',
+      { meta: { name, backupDir, addonIds: served.addonIds } },
+    )
+    return { failure: null }
   }
 
   /**
@@ -2539,6 +2591,8 @@ export class AddonPackageService {
         `Refused: ${admission.message}; nothing was installed`,
       )
     }
+    const superseded = this.supersededRefusal(name, fetched.addonIds)
+    if (superseded !== null) throw userError('server.package-folded', { name }, superseded)
   }
 
   /**
@@ -2586,7 +2640,7 @@ export class AddonPackageService {
    * with more, must not be installed or updated either (D1342): the loader
    * would skip it and the next sweep would remove it.
    */
-  private supersededRefusal(name: string, addonIds: readonly string[]): string | null {
+  supersededRefusal(name: string, addonIds: readonly string[]): string | null {
     const installed = readInstalledPackages(this.resolveAddonsDir()).filter(
       (pkg) => pkg.name !== name,
     )

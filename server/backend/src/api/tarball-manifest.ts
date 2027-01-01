@@ -15,11 +15,26 @@ export interface TarballManifest {
   readonly version: string
   /** The package declares a non-empty `dominevo.addons[]`. */
   readonly addonsDeclared: boolean
+  /** The ids of `dominevo.addons[]`, in order; empty when it declares none. */
+  readonly addonIds: readonly string[]
   /** `dominevo.requires` of the package (D989); `undefined` when it declares none or it is malformed. */
   readonly requires?: PackageRequires
 }
 
 const TARBALL_EXTENSIONS = ['.tgz', '.tar.gz']
+
+/** The ids of a manifest's `dominevo.addons[]`; an entry without a string id is left out. */
+function declaredAddonIds(dominevo: unknown): readonly string[] {
+  if (typeof dominevo !== 'object' || dominevo === null) return []
+  const addons: unknown = Reflect.get(dominevo, 'addons')
+  if (!Array.isArray(addons)) return []
+  const ids: string[] = []
+  for (const entry of addons) {
+    const id: unknown = typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'id') : null
+    if (typeof id === 'string') ids.push(id)
+  }
+  return ids
+}
 
 export function isTarballFilename(filename: string): boolean {
   return TARBALL_EXTENSIONS.some((ext) => filename.endsWith(ext))
@@ -59,6 +74,7 @@ export function readTarballManifest(buffer: Buffer, filename: string): TarballMa
       name: pkg['name'],
       version: pkg['version'],
       addonsDeclared: declaresAddons(pkg),
+      addonIds: declaredAddonIds(dominevo),
       ...(requires?.success ? { requires: requires.data } : {}),
     }
   } catch {

@@ -70,6 +70,72 @@ export async function runSupersededPackageSweep(
   return sweep(opts, () => supersededCandidates(opts))
 }
 
+/** Who can say which package serves an addon on this node, and when that changed. */
+export interface ServedAddonsSource {
+  /** The package this process serves `addonId` from; `null`: from nowhere. */
+  servingPackageOf(addonId: string): string | null
+  /** Be told each time a process of this node says which of its addons started. */
+  onAddonsServed(listener: () => void): void
+}
+
+/** The sweeps `runCleanupAtHealthyBoot` drives; replaced in a test. */
+export interface CleanupSweeps {
+  readonly all: (opts: CleanupRunnerOptions) => Promise<CleanupResult>
+  readonly superseded: (opts: CleanupRunnerOptions) => Promise<CleanupResult>
+  /** Is a superseded package on disk at all? One read of the installed manifests. */
+  readonly anySuperseded: (addonRoot: string) => boolean
+}
+
+const REAL_SWEEPS: CleanupSweeps = {
+  all: (opts) => runSingleCopyCleanup(opts),
+  superseded: (opts) => runSupersededPackageSweep(opts),
+  anySuperseded: (addonRoot) => readSupersededPackages(addonRoot).length > 0,
+}
+
+/**
+ * The sweep of BOTH roles at their healthy-boot moment, and what follows it.
+ *
+ * At that moment a runner may still be starting its addons, and a superseded
+ * package whose replacement has not said it serves the moved ids is kept
+ * (D1342). So the sweep of superseded packages runs again each time a process
+ * says which addons it started, for as long as one is on disk: the folder goes
+ * when its replacement is proved, with no timer and no second boot.
+ */
+export async function runCleanupAtHealthyBoot(
+  opts: Omit<CleanupRunnerOptions, 'servedBy'>,
+  source: ServedAddonsSource,
+  sweeps: CleanupSweeps = REAL_SWEEPS,
+): Promise<CleanupResult> {
+  const withProof: CleanupRunnerOptions = {
+    ...opts,
+    servedBy: (addonId) => source.servingPackageOf(addonId),
+  }
+  const result = await sweeps.all(withProof)
+  let running = false
+  let again = false
+  const onServed = async (): Promise<void> => {
+    if (running) {
+      again = true
+      return
+    }
+    running = true
+    try {
+      do {
+        again = false
+        if (sweeps.anySuperseded(opts.addonRoot)) await sweeps.superseded(withProof)
+      } while (again)
+    } catch (err) {
+      opts.log(
+        `superseded-package sweep failed: ${err instanceof Error ? err.message : String(err)} — nothing was removed`,
+      )
+    } finally {
+      running = false
+    }
+  }
+  source.onAddonsServed(() => void onServed())
+  return result
+}
+
 function supersededCandidates(opts: CleanupRunnerOptions): readonly CleanupCandidate[] {
   return discoverSupersededPackages(readSupersededPackages(opts.addonRoot), {
     exists: (p) => fs.existsSync(p),

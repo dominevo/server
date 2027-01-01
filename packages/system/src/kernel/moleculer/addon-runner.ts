@@ -44,7 +44,7 @@
  * every loaded addon before closing the UDS channel.
  */
 import { findAddonRefusal } from '../addon-refused-error.js'
-import { allBlockedRefusal, runAddonInits } from './runner-init-loop.js'
+import { allBlockedRefusal, runAddonInits, startedAddonIds } from './runner-init-loop.js'
 import {
   formatRunnerRefusalLine,
   refusalReportOf,
@@ -798,7 +798,17 @@ async function main(): Promise<void> {
   // only now that every `initialize()` has returned, and this is the one
   // register the parent is guaranteed to receive after that. The hub used to
   // learn them by evaluating the addon's bundle inside hub-main (D444).
-  refreshChildCaps('post-init', customActionRegistry.describeAll(specs.map((spec) => spec.addonId)))
+  // Only the members that started are described: a member blocked by its migrations is hosted by
+  // nobody, and the parent reads this frame as "these addons are served here".
+  refreshChildCaps(
+    'post-init',
+    customActionRegistry.describeAll(
+      startedAddonIds(
+        specs.map((spec) => spec.addonId),
+        initOutcome.blocked,
+      ),
+    ),
+  )
 
   // ── Hub reachability + reconnect re-register ────────────────────────
   // The UDS connect IS parent reachability. `onConnected` fires on the

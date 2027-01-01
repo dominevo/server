@@ -149,6 +149,25 @@ describe('a directory scan with a bundle and the package it replaced', () => {
     expect(ownerOf(second, 'library')).toBe('@acme/addon-z-library')
   })
 
+  it.each([
+    ['the retired package sorts first', '@acme/addon-a-converter', '@acme/addon-z-library'],
+    ['the bundle sorts first', '@acme/addon-z-converter', '@acme/addon-a-library'],
+  ])('a bundle whose moved entry cannot be imported leaves the id with its old package when %s', async (_label, retiredName, bundleName) => {
+    const warns: Line[] = []
+    const loader = new AddonLoader(recordingLogger(warns))
+    writePackage(retiredName, ['converter'], 'retired')
+    const bundleDir = writePackage(bundleName, ['library', 'converter'], 'bundle')
+    fs.writeFileSync(path.join(bundleDir, 'dist', 'converter.mjs'), 'throw new Error("broken build")\n')
+
+    await loader.loadFromDirectory(addonsDir)
+
+    expect(ownerOf(loader, 'converter')).toBe(retiredName)
+    expect(ownerOf(loader, 'library')).toBe(bundleName)
+    const kept = warns.find((w) => w.message.includes('although'))
+    expect(kept?.message).toContain(retiredName)
+    expect(kept?.message).toContain('did not load converter')
+  })
+
   it('a package the caller loads from elsewhere supersedes nothing here', async () => {
     const loader = new AddonLoader()
     writePackage('@acme/addon-a-converter', ['converter'], 'retired')

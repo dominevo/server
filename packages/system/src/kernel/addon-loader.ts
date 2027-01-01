@@ -11,6 +11,7 @@ import { asJsonObject, parseJsonUnknown, validateAddonDataFolders } from '@domin
 import { reservedRunnerRefusal } from '@dominevo/types/addon'
 import {
   SUPERSEDED_PACKAGE_CODE,
+  type SupersededPackageDir,
   readSupersededPackages,
   supersededReason,
 } from './superseded-package.js'
@@ -273,9 +274,11 @@ export class AddonLoader {
     // (D1342): which of the two a scan meets first is the file system's choice,
     // and the first owner of an id would otherwise keep it.
     const superseded = new Set<string>()
+    const setAside: SupersededPackageDir[] = []
     for (const pkg of readSupersededPackages(addonsDir)) {
       if (skip.has(pkg.name) || skip.has(pkg.by)) continue
       superseded.add(path.resolve(pkg.dir))
+      setAside.push(pkg)
       this.logger.warn(`Skipped package ${supersededReason(pkg.name, pkg.by)}`, {
         meta: {
           code: SUPERSEDED_PACKAGE_CODE,
@@ -307,6 +310,26 @@ export class AddonLoader {
       // Non-scoped (legacy or flat layout)
       if (skip.has(entry.name)) continue
       await this.tryLoadAddon(path.join(addonsDir, entry.name))
+    }
+
+    // An id the superseding package declares and did not load stays with the
+    // package that shipped it: that one is loaded after all, and the line says
+    // why. Ids the superseding package did load keep their first owner.
+    for (const pkg of setAside) {
+      const notLoaded = pkg.addonIds.filter((id) => !this.addons.has(id))
+      if (notLoaded.length === 0) continue
+      this.logger.warn(
+        `Loaded package ${pkg.name} although ${pkg.by} supersedes it: ${pkg.by} did not load ${notLoaded.join(', ')}`,
+        {
+          meta: {
+            code: SUPERSEDED_PACKAGE_CODE,
+            loadedPackage: pkg.name,
+            supersededBy: pkg.by,
+            notLoaded,
+          },
+        },
+      )
+      await this.tryLoadAddon(pkg.dir)
     }
   }
 

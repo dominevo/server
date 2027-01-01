@@ -1,6 +1,10 @@
 import { AddonMigrationsBlockedError } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { allBlockedRefusal, runAddonInits } from '../../moleculer/runner-init-loop.js'
+import {
+  allBlockedRefusal,
+  runAddonInits,
+  startedAddonIds,
+} from '../../moleculer/runner-init-loop.js'
 
 interface Entry {
   readonly spec: { readonly addonId: string }
@@ -83,5 +87,13 @@ describe('a runner whose member addon is blocked by its migrations', () => {
     expect(refusal?.addonId).toBe('a')
     expect(refusal?.reason).toContain('a/m1')
     expect(allBlockedRefusal([])).toBeNull()
+  })
+
+  it('the members a runner describes as started leave out the blocked ones', () => {
+    expect(startedAddonIds(['a', 'b', 'c'], [{ addonId: 'b', migrationIds: ['m1'] }])).toEqual([
+      'a',
+      'c',
+    ])
+    expect(startedAddonIds(['a'], [])).toEqual(['a'])
   })
 })

@@ -55,6 +55,19 @@ export async function runAddonInits<E extends RunnerInitEntry>(
   return { initialised, blocked }
 }
 
+/**
+ * The addons of a runner that did start: its planned members without the blocked ones. These are
+ * the ids the post-init register frame describes, so the parent never takes a member that was
+ * skipped for one this process serves.
+ */
+export function startedAddonIds(
+  plannedIds: readonly string[],
+  blocked: readonly BlockedAddon[],
+): readonly string[] {
+  const skipped = new Set(blocked.map((b) => b.addonId))
+  return plannedIds.filter((id) => !skipped.has(id))
+}
+
 /** The refusal a runner leaves with when every member was blocked; null when none was. */
 export function allBlockedRefusal(blocked: readonly BlockedAddon[]): RunnerRefusalReport | null {
   const first = blocked[0]

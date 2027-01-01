@@ -10,7 +10,8 @@ import { randomUUID } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import type { GroupCandidate } from '../../agent/agent-group-runner.js'
+import { type GroupCandidate, readPackageManifestAddons } from '../../agent/agent-group-runner.js'
+import { ChildServedAddons } from '../../child-served-addons.js'
 import { recordBootHealth } from './boot-health-snapshot.js'
 import { readHubStaleGateContext, reportHubAddonSupport } from './hub-addon-support.js'
 import type { DataPlaneSink, RegisteredChild } from '@dominevo/server/system'
@@ -506,6 +507,17 @@ export type PackageRestartResult =
       readonly errors: readonly string[]
     }
 
+/**
+ * Whether addon ids are served from a package on this node
+ * ({@link AddonRegistryService.awaitAddonsServedFrom}). `not-loaded`: the package
+ * declares the id and no entry was loaded from it. `not-served`: the entry is
+ * there and its process has not said the addon started, within the bound.
+ */
+export type AddonsServedResult =
+  | { readonly kind: 'served' }
+  | { readonly kind: 'not-loaded'; readonly addonIds: readonly string[] }
+  | { readonly kind: 'not-served'; readonly addonIds: readonly string[] }
+
 /** Outcome of one addon restart. `crashing`: forked, but in crash backoff with its capabilities missing. */
 export interface AddonRestartResult {
   readonly success: boolean
@@ -601,6 +613,10 @@ export class AddonRegistryService {
    */
   private readonly childCatalogFingerprints = new Map<string, string>()
   private readonly childCatalogAddons = new Map<string, ReadonlySet<string>>()
+  /** The members each forked child said it started, per connection. */
+  private readonly childServed = new ChildServedAddons()
+  /** Called when a child says which of its members started (a new connection, or other members). */
+  private readonly servedListeners = new Set<() => void>()
   /**
    * AddonIds whose group-runner disconnect is operator-initiated (update /
    * restart / uninstall). The Moleculer `$node.disconnected` handler skips
@@ -2544,36 +2560,86 @@ export class AddonRegistryService {
   }
 
   /**
-   * The package this node SERVES an addon id from: the entry is registered and
-   * its start was carried out. `null` for an id nobody serves here. The sweep of
-   * a superseded package reads it to prove the replacement is in place (D1342).
+   * The package this node SERVES an addon id from; `null` for an id nobody
+   * serves here. An addon that runs in a runner is served once its process said
+   * so, on the connection it holds now: a fork that returned is not that. An
+   * addon hosted by this process is served once its start was carried out. The
+   * sweep of a superseded package reads it to prove the replacement is in place
+   * (D1342).
    */
   servingPackageOf(addonId: string): string | null {
     const entry = this.addonEntries.get(addonId)
-    return entry !== undefined && entry.initialized ? entry.packageName : null
+    if (entry === undefined) return null
+    if (!this.isForkedAddonEntry(entry)) return entry.initialized ? entry.packageName : null
+    const childId = this.childIdForAddon(addonId)
+    const live = this.moleculer.childRegistry
+      ?.listChildren()
+      .find((child) => child.childId === childId)
+    if (live === undefined) return null
+    return this.childServed.serves(childId, addonId, live.incarnation) ? entry.packageName : null
+  }
+
+  /** Be told each time a forked child says which of its members started. */
+  onAddonsServed(listener: () => void): void {
+    this.servedListeners.add(listener)
+  }
+
+  /**
+   * Wait, at most `timeoutMs`, until this node serves every one of `addonIds`
+   * from `packageName`. An id no entry of that package was loaded for is
+   * answered at once: no process will ever report it.
+   */
+  async awaitAddonsServedFrom(
+    packageName: string,
+    addonIds: readonly string[],
+    timeoutMs: number,
+  ): Promise<AddonsServedResult> {
+    const notLoaded = addonIds.filter(
+      (id) => this.addonEntries.get(id)?.packageName !== packageName,
+    )
+    if (notLoaded.length > 0) return { kind: 'not-loaded', addonIds: notLoaded }
+    const pending = (): readonly string[] =>
+      addonIds.filter((id) => this.servingPackageOf(id) !== packageName)
+    if (pending().length === 0) return { kind: 'served' }
+    return new Promise<AddonsServedResult>((resolve) => {
+      const settle = (result: AddonsServedResult): void => {
+        clearTimeout(timer)
+        this.servedListeners.delete(check)
+        resolve(result)
+      }
+      const check = (): void => {
+        if (pending().length === 0) settle({ kind: 'served' })
+      }
+      const timer = setTimeout(() => settle({ kind: 'not-served', addonIds: pending() }), timeoutMs)
+      this.servedListeners.add(check)
+    })
   }
 
   /**
    * After a package changed on disk (update, rollback): when the addon ids it
-   * declares there are not the ids registered from it, run the full disk
-   * reconcile. That evicts an entry whose own package no longer declares it (or
-   * is superseded, D1342) and loads an entry the package gained. A package whose
-   * id set did not move costs one manifest read.
+   * declares there for this node are not the ids registered from it, run the
+   * full disk reconcile. That evicts an entry whose own package no longer
+   * declares it (or is superseded, D1342) and loads an entry the package gained.
+   * An entry meant for agents only is never registered here and does not count.
+   * A package whose id set did not move costs manifest reads and imports no
+   * module; a declared entry that did not load is tried again at every update
+   * of its package.
    */
   async adoptPackageEntryChanges(packageName: string): Promise<boolean> {
     const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'dominevo-data')
     const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
-    const declared = readInstalledPackages(addonsDir).find((pkg) => pkg.name === packageName)
-    if (declared === undefined) return false
+    const installed = readInstalledPackages(addonsDir).find((pkg) => pkg.name === packageName)
+    if (installed === undefined) return false
+    const declared = (readPackageManifestAddons(installed.dir)?.declarations ?? [])
+      .filter((declaration) => !isAgentOnlyPlacement(declaration))
+      .map((declaration) => declaration.id)
     const registered = new Set(this.listAddonIdsForPackage(packageName))
     // A package nothing is registered from is a first install: its own path loads it.
     if (registered.size === 0) return false
-    const same =
-      declared.addonIds.length === registered.size &&
-      declared.addonIds.every((id) => registered.has(id))
+    const same = declared.length === registered.size && declared.every((id) => registered.has(id))
     if (same) return false
     this.logger.info('Package entries changed on disk: reconciling the registry', {
-      meta: { packageName, declared: declared.addonIds, registered: [...registered] },
+      meta: { packageName, declared, registered: [...registered] },
     })
     await this.loadNewAddons()
     return true
@@ -4758,6 +4824,19 @@ export class AddonRegistryService {
   private applyChildCustomActions(child: RegisteredChild): void {
     const catalogs = child.customActions
     if (catalogs === undefined) return
+    // Before the fingerprint: a respawned child that describes the same catalogs
+    // is still another process saying its members started.
+    if (this.childServed.note(child.childId, child.incarnation, Object.keys(catalogs))) {
+      for (const listener of [...this.servedListeners]) {
+        try {
+          listener()
+        } catch (err: unknown) {
+          this.logger.warn('A listener of served addons failed', {
+            meta: { childId: child.childId, error: errMsg(err) },
+          })
+        }
+      }
+    }
     const fingerprint = childCatalogsFingerprint(catalogs)
     if (this.childCatalogFingerprints.get(child.childId) === fingerprint) return
     this.childCatalogFingerprints.set(child.childId, fingerprint)
