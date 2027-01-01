@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media settings: the Library and Services tabs are now rows that open a page each, with the sources of the details ordered by dragging and the import of followed series and movies run separately.
 - Media settings: true state for online subtitles, errors with retry, a question before unsaved sources are lost, and saves that no longer overwrite newer changes
 - Media and its converter are one addon package now: installed, updated and removed together, in one process. A hub that had Media Conversion installed keeps its settings; the old package is removed by itself after the update.
+- Media Conversion that cannot start (for example its ffmpeg cannot be fetched) no longer stops the Media library: it says why in the log and tries again at the next film
 
 ## [0.1.73] - 2027-01-01
 

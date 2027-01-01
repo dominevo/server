@@ -343,4 +343,47 @@ describe('the addon', () => {
       if (alive(pid)) process.kill(pid, 'SIGKILL')
     }
   })
+
+  // The converter shares its process with the library: a start that threw would end it for both.
+  it.each([
+    [
+      'the binary cannot be had',
+      'binary',
+      (fault: string | undefined): void => {
+        world.ffmpegFault = fault
+      },
+    ],
+    [
+      'the address of its streams cannot be served',
+      'stream-plane',
+      (fault: string | undefined): void => {
+        world.serveFault = fault
+      },
+    ],
+  ])('starts when %s, says why, refuses a film with the reason, and converts once it is mended', async (_what, step, setFault) => {
+    const served: number[] = []
+    world.onServe = () => served.push(1)
+    setFault('no way through')
+    const { provider, logger } = await boot()
+
+    const said = logger.lines.filter((line) => line.level === 'error')
+    expect(said.map((line) => line.meta)).toEqual([{ step, error: 'no way through' }])
+    expect(said[0]?.message).toContain('degraded')
+    expect(logger.lines.some((line) => line.message === 'media-transcode initialized')).toBe(false)
+    expect(served).toEqual([])
+    await expect(provider.start(START)).rejects.toThrow(`not ready (${step}): no way through`)
+    expect(await provider.renew({ streamId: 's', userId: 'ann' })).toEqual({
+      state: 'ended',
+      endReason: null,
+      waitingFor: null,
+    })
+
+    setFault(undefined)
+    const started = await provider.start(START)
+    expect(started.ok).toBe(true)
+    expect(served).toEqual([1])
+    expect(logger.lines.some((line) => line.message === 'media-transcode is ready again')).toBe(
+      true,
+    )
+  })
 })

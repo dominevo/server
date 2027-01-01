@@ -33,7 +33,12 @@ The library and the converter are two addons of one package, `@dominevo/addon-me
 `media-library` (sources in `src/`) and `media-transcode` (sources in `src/converter/`), both in the
 runner `media` (`execution.group`). They are installed, updated and removed together. ffmpeg stays a
 child process of the converter; a fault that ends the runner ends both addons, and the respawn brings
-both back. Each addon keeps its own id, and with it its settings, its data folder
+both back. A runner leaves on any error thrown out of a member's start, so the converter's start
+throws nothing: when it cannot prepare (the ffmpeg binary, its folders, the address of its streams)
+it logs `media-transcode started degraded` at error with the `step` and the error, registers its
+provider all the same, and answers a start by throwing that reason, which the library reports as
+`converter-unavailable`. The preparation is tried again at each start, and `media-transcode is ready
+again` marks the one that worked. The catalogue keeps running meanwhile. Each addon keeps its own id, and with it its settings, its data folder
 (`addons-data/media-transcode`) and its capability: they still talk only through `ctx.api`.
 
 The converter was a package of its own until 0.1.5. A hub that still holds

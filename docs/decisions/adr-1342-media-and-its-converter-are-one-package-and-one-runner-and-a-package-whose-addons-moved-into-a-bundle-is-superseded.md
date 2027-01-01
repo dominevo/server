@@ -13,6 +13,7 @@ applies-to:
   - server/backend/src/single-copy-cleanup-runner.ts
   - server/backend/src/agent/addon-scan.ts
   - server/backend/src/child-served-addons.ts
+  - packages/addon-media-library/src/converter/media-transcode.addon.ts
 ---
 
 ## Context

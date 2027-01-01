@@ -199,6 +199,10 @@ export interface AddonWorld {
   /** The addon's own settings row. */
   store: Record<string, unknown>
   ffmpegPath: string
+  /** Set: the binary cannot be had, and asking for it fails with this. */
+  ffmpegFault?: string
+  /** Set: the plane cannot be served, and serving it fails with this. */
+  serveFault?: string
   /** Called when the addon serves its plane. */
   onServe: () => void
   /** What the runner of a node answers; the node asked is in the call's own options. */
@@ -266,7 +270,10 @@ export function addonContext(world: AddonWorld): {
     }),
     deps: {
       ensureBinary: async () => unavailable('ensureBinary'),
-      ensureFfmpeg: async () => world.ffmpegPath,
+      ensureFfmpeg: async () => {
+        if (world.ffmpegFault !== undefined) throw new Error(world.ffmpegFault)
+        return world.ffmpegPath
+      },
       ensurePython: async () => null,
       installPythonPackages: ignored,
       installPythonRequirements: ignored,
@@ -274,6 +281,7 @@ export function addonContext(world: AddonWorld): {
     },
     dataPlane: {
       serve: async ({ prefix }) => {
+        if (world.serveFault !== undefined) throw new Error(world.serveFault)
         world.onServe()
         return { prefix, baseUrl: 'http://127.0.0.1:0', dispose: ignored }
       },

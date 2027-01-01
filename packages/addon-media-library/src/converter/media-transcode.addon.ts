@@ -10,6 +10,8 @@ import {
   type ConfigUISchema,
   errMsg,
   type IMediaTranscodeProvider,
+  type MediaStreamState,
+  type MediaTranscodeStartResult,
   mediaTranscodeCapability,
   nodePin,
   type ScopedSettingsScope,
@@ -38,12 +40,32 @@ import { extractSubtitles } from './subtitle-runner.js'
 
 const PLACES_KEY = 'places'
 
+/** What a start needs, in order: a failure names the one it stopped at. */
+type ConverterStep = 'settings' | 'identity' | 'binary' | 'folders' | 'stream-plane'
+
+interface ConverterFault {
+  readonly step: ConverterStep
+  readonly error: string
+}
+
+/** What a start is answered once the addon was shut down, as its sessions answered it. */
+const SHUT_DOWN: MediaTranscodeStartResult = { ok: false, reason: 'conversion-off', slots: null }
+
+/** The answer about a stream this converter does not hold. */
+const NO_STREAM: MediaStreamState = { state: 'ended', endReason: null, waitingFor: null }
+
 export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   private sessions: StreamSessions | null = null
   private guard: DetectionGuard | null = null
   /** Held in memory: a start does not wait for the settings. */
   private settings: ConversionSettings = ConversionSettingsSchema.parse({})
   private places: Places = { hubId: '', dataDir: '', chosen: [] }
+  /** Why no film is converted now; `null` when the converter is ready. */
+  private fault: ConverterFault | null = null
+  private preparing: Promise<void> | null = null
+  private planeServed = false
+  /** Shut down: nothing is prepared again, and a start is answered as switched off. */
+  private stopped = false
 
   constructor() {
     super({})
@@ -93,20 +115,87 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   }
 
   protected async onInitialize(): Promise<AddonInitResult> {
+    const { logger } = this.ctx
+    // Nothing here throws: this addon shares its process with the library, and a start that
+    // failed would end that process for both. What could not be prepared is said, and tried
+    // again when a film is asked for.
+    await this.prepare()
+    const provider: IMediaTranscodeProvider = {
+      start: async (input) =>
+        this.stopped ? SHUT_DOWN : (await this.readySessions()).start(input),
+      renew: async (input) => this.sessions?.renew(input) ?? NO_STREAM,
+      close: async (input) => this.sessions?.close(input) ?? NO_STREAM,
+    }
+    if (this.fault === null) logger.info('media-transcode initialized')
+    return {
+      providers: [{ capability: mediaTranscodeCapability, provider }],
+    }
+  }
+
+  /** The sessions, preparing once more when the last attempt failed; throws the reason when it fails again. */
+  private async readySessions(): Promise<StreamSessions> {
+    if (this.sessions === null || this.fault !== null) await this.prepare()
+    if (this.sessions === null || this.fault !== null) {
+      const fault = this.fault
+      throw new Error(
+        fault === null
+          ? 'the converter is not ready'
+          : `the converter is not ready (${fault.step}): ${fault.error}`,
+      )
+    }
+    return this.sessions
+  }
+
+  /** One preparation at a time: a second caller waits for the one in flight. */
+  private prepare(): Promise<void> {
+    this.preparing ??= this.prepareOnce().finally(() => {
+      this.preparing = null
+    })
+    return this.preparing
+  }
+
+  private async prepareOnce(): Promise<void> {
+    const { logger } = this.ctx
+    let step: ConverterStep = 'settings'
+    try {
+      if (this.sessions === null) {
+        await this.readSettings()
+        step = 'identity'
+        const stored = await this.state(PLACES_KEY, PlacesSchema.nullable(), null).get()
+        this.places = await placesOfThisHub(stored, this.ctx.dataDir, logger)
+        step = 'binary'
+        const ffmpegPath = await this.ctx.deps.ensureFfmpeg()
+        step = 'folders'
+        await this.emptyFolders()
+        this.openSessions(ffmpegPath)
+      }
+      step = 'stream-plane'
+      await this.servePlane()
+      if (this.fault !== null) logger.info('media-transcode is ready again')
+      this.fault = null
+    } catch (error) {
+      this.fault = { step, error: errMsg(error) }
+      logger.error('media-transcode started degraded: no film is converted until this is fixed', {
+        meta: { step, error: this.fault.error },
+      })
+    }
+  }
+
+  private async emptyFolders(): Promise<void> {
     const { ctx } = this
     const { logger } = ctx
-    await this.readSettings()
-    const stored = await this.state(PLACES_KEY, PlacesSchema.nullable(), null).get()
-    this.places = await placesOfThisHub(stored, ctx.dataDir, logger)
-    const ffmpegPath = await ctx.deps.ensureFfmpeg()
-
     await emptyDataFolder(dataSessionsFolder(ctx.dataDir), logger)
     const left: string[] = []
     const inUse = this.settings.tempFolder.trim()
     for (const chosen of new Set([...this.places.chosen, ...(inUse === '' ? [] : [inUse])]))
       if (!(await emptyChosenFolder(chosen, this.places.hubId, logger))) left.push(chosen)
     await this.remember(left)
+  }
 
+  /** The sessions and the guard that watches the cameras for them. Touches no file and no network. */
+  private openSessions(ffmpegPath: string): void {
+    const { ctx } = this
+    const { logger } = ctx
     const now = (): number => Date.now()
     const guard: DetectionGuard = new DetectionGuard({
       read: () => this.detectionLoad(),
@@ -139,27 +228,27 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
     this.sessions = sessions
     this.guard = guard
     guard.start()
-    const provider: IMediaTranscodeProvider = {
-      start: (input) => sessions.start(input),
-      renew: (input) => sessions.renew(input),
-      close: (input) => sessions.close(input),
-    }
-    await ctx.dataPlane?.serve({
+  }
+
+  /** The address the streams are read at. Served once, and only after the folders were emptied. */
+  private async servePlane(): Promise<void> {
+    const { sessions } = this
+    if (this.planeServed || sessions === null) return
+    await this.ctx.dataPlane?.serve({
       prefix: STREAM_PLANE_PREFIX,
       access: 'public',
-      handler: createStreamPlaneHandler({ sessions, logger }),
+      handler: createStreamPlaneHandler({ sessions, logger: this.ctx.logger }),
     })
-    logger.info('media-transcode initialized')
-    return {
-      providers: [{ capability: mediaTranscodeCapability, provider }],
-    }
+    this.planeServed = true
   }
 
   protected override async onShutdown(): Promise<void> {
+    this.stopped = true
     this.guard?.stop()
     this.guard = null
     await this.sessions?.shutdown()
     this.sessions = null
+    this.planeServed = false
   }
 
   /** The cameras whose detection runs on THIS node: that of another one is not slowed from here. */
