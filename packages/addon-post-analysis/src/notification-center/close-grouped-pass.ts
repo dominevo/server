@@ -7,7 +7,7 @@ import type { NcAlarmMatchPhase, NcAlarmPushVerdict } from './alarm/alarm-push-p
 import { intrusionDeviceOf } from './alarm/alarm-push-policy.js'
 import type { NcSnoozeGateInput } from './dispatcher.js'
 import type { NcIsRowStopped } from './my-device-stop-verdict.js'
-import { NcDispatcher } from './dispatcher.js'
+import { NcDispatcher, silencedPersonOf } from './dispatcher.js'
 import type { NcBuildEntriesExtras } from './evaluate-and-enqueue.js'
 import type { NcEventOrigin } from './event-intake.js'
 import type { NcGroupedFate } from './grouped/grouped-close-pass.js'
@@ -480,8 +480,14 @@ export async function closeGroupedPass(
  * is covered only when EVERY class is (a class snooze must not silence the dog it was not
  * set for). A covering window with a summary counts the suppression, as the gate does.
  */
+/** What {@link snoozedAtClose} reads of the centre. */
+export type NcSnoozedAtCloseHost = Pick<
+  CloseGroupedPassHost,
+  'isRowStopped' | 'logger' | 'recordSnoozeSuppression' | 'snoozeDecision'
+> & { readonly dispatcher: Pick<NcDispatcher, 'snoozeOwnerOf'> }
+
 export async function snoozedAtClose(
-  host: CloseGroupedPassHost,
+  host: NcSnoozedAtCloseHost,
   rule: NcRule,
   windowKey: string,
   entries: readonly NcOutboxEnqueueInput[],
@@ -511,7 +517,9 @@ export async function snoozedAtClose(
         },
       )
     }
-    const ownerUserId = owner.known ? owner.ownerUserId : undefined
+    // A group is judged here only on a window set for everybody: each member's own silence is
+    // the send gate's, which leaves out that member alone (planning#1557).
+    const ownerUserId = silencedPersonOf(owner)
     // The ONE judgement of a multi-class delivery (`snoozeCoverage`): the send gate asks
     // the same function with the same classes, so the two cannot disagree.
     const suppressed = snoozeCoverage(

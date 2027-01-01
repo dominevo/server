@@ -79,8 +79,17 @@ export interface NcSnoozeGrant extends NcActionGrantBase {
   readonly kind: 'snooze'
   readonly ruleId: string
   readonly ruleName: string
-  /** Whose silence this is. Never the tapper's — see the docblock. */
+  /**
+   * Whose silence this is when the notification was one person's: frozen at the mint. Through a
+   * group it is only who owns the group, and the window is opened for {@link presser}
+   * (`snoozePersonOf`, planning#1557).
+   */
   readonly userId: string
+  /**
+   * The person the tap itself proved: set by a phone's own credential at the press, never at the
+   * mint and never by a signed link, which proves nobody.
+   */
+  readonly presser?: string
   readonly minutes: number
   /** The subject's class, so the window silences THIS animal and not the
    *  person who walks in after it. Absent = every class. */

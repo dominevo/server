@@ -47,6 +47,7 @@ function snoozeGrantOf(
     ruleId: entry.ruleId,
     ruleName: entry.payload.ruleName,
     userId,
+    presser: userId,
     minutes,
     ...(className !== undefined ? { classes: [className] } : {}),
     deviceId: entry.deviceId,
@@ -82,14 +83,21 @@ export async function applyPushAction(
     log('push action refused: the delivery target could not be read', { reason: owner.reason })
     return refused('not-allowed')
   }
-  if (owner.ownerUserId === undefined || owner.ownerUserId !== input.userId) {
+  // A silence is each person's own: through a group, every person behind one of its phones may
+  // ask for theirs (planning#1557). Every other action stays the target owner's.
+  const reached =
+    input.type === 'SNOOZE' && owner.people !== undefined
+      ? owner.people.includes(input.userId)
+      : owner.ownerUserId !== undefined && owner.ownerUserId === input.userId
+  if (!reached) {
     log('push action refused: the delivery is not addressed to this person', {})
     return refused('not-allowed')
   }
   switch (input.type) {
     case 'SNOOZE': {
-      // The gate the URL mint applies: an owned target (checked above), a STORED rule (a deleted
-      // or system rule had no buttons), not an alarm rule, and only the durations the rule offers.
+      // The gate the URL mint applies: a person the delivery reaches (checked above), a STORED rule
+      // (a deleted or system rule had no buttons), not an alarm rule, and only the durations the
+      // rule offers.
       const rule = host.ruleOf(entry.ruleId)
       if (rule === null) {
         log('push action refused: the rule no longer exists', {})

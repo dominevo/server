@@ -61,6 +61,7 @@ import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { attachmentRecords, type NcShippedFile } from './attachment-records.js'
 import { audienceAtSend } from './audience/audience-at-send.js'
 import { endedByStops, stopAtSend, withStoppedMembers } from './my-device-stop-at-send.js'
+import { snoozeAtSend } from './snooze-at-send.js'
 import type { NcMyDeviceStopRules, NcStopRecipients } from './my-device-stop-verdict.js'
 import { judgeAudience, type NcAudienceGate } from './audience/audience-gate.js'
 import { collectMediaReaders } from './media-readers.js'
@@ -1284,10 +1285,23 @@ export interface NcMintButtonsInput {
 /** The frozen system event as it sits on a durable row. */
 export type NcOutboxSystemEvent = NonNullable<NcOutboxPayload['subject']['systemEvent']>
 
-/** A target's owner as the send gate would read it — or why it could not be read. */
+/**
+ * A target's owner as the send gate would read it — or why it could not be read. `people` is set
+ * for a group only: the distinct owners of its members. A silence through a group is each of those
+ * people's own (planning#1557); the group's `ownerUserId` says who made the group, not who is silenced.
+ */
 export type NcSnoozeOwnerRead =
-  | { readonly known: true; readonly ownerUserId?: string }
+  | {
+      readonly known: true
+      readonly ownerUserId?: string
+      readonly people?: readonly string[]
+    }
   | { readonly known: false; readonly reason: string }
+
+/** Whose own silence covers a delivery to this target as a whole: nobody's, for a group. */
+export function silencedPersonOf(read: NcSnoozeOwnerRead): string | undefined {
+  return read.known && read.people === undefined ? read.ownerUserId : undefined
+}
 
 /** What the snooze gate decides on. */
 export interface NcSnoozeGateInput {
@@ -1651,22 +1665,32 @@ export class NcDispatcher {
     return withAudience(withStoppedMembers(result, heard.stopped))
   }
 
-  /** A row whose target is allowed it: `entry.payload.audience` and the members are judged. */
-  private async deliverTo(entry: NcOutboxEntry, target: NcTargetRef): Promise<NcDeliverResult> {
+  /**
+   * A row whose target is allowed it: `entry.payload.audience` and the members are judged. First
+   * the silences, each for the person who set it (`snoozeAtSend`).
+   */
+  private async deliverTo(entry: NcOutboxEntry, whole: NcTargetRef): Promise<NcDeliverResult> {
     // Snooze — checked HERE, after the target resolves (the window may be
     // personal, and only the target knows whose delivery this is) and BEFORE
     // the notification is built: a silenced notification must not cost a clip
     // render. A silenced send is benign, never a dead-letter — the operator
     // asked for this silence and it ends by itself.
-    if (this.deps.snoozeGate !== undefined) {
-      const memberClasses = groupMemberClasses(entry)
-      const addonPayload = addonEventPayloadOf(entry)
-      const snoozeId = await this.deps.snoozeGate({
+    const { snoozeGate } = this.deps
+    if (snoozeGate === undefined) return this.deliverUnsilenced(entry, whole)
+    const memberClasses = groupMemberClasses(entry)
+    const addonPayload = addonEventPayloadOf(entry)
+    const silence = await snoozeAtSend(
+      {
+        gate: snoozeGate,
+        resolveTarget: (id) => this.resolveTarget(id),
+        logger: this.deps.logger,
+      },
+      entry,
+      whole,
+      {
         ruleId: entry.ruleId,
         ruleName: entry.payload.ruleName,
-        targetId: target.id,
         deviceId: entry.deviceId,
-        ...(target.ownerUserId !== undefined ? { ownerUserId: target.ownerUserId } : {}),
         ...(entry.payload.subject.className !== undefined
           ? { className: entry.payload.subject.className }
           : {}),
@@ -1677,29 +1701,43 @@ export class NcDispatcher {
         ...(addonPayload !== undefined ? { addonEventPayload: addonPayload } : {}),
         ...(isAlarmIntrusionRow(entry) ? { alarmIntrusion: true as const } : {}),
         at: this.now(),
-      })
-      if (snoozeId !== null) {
-        // A dropped branch that logs nothing reads as "never happened", and a
-        // snooze is exactly when someone will ask why a camera went quiet.
-        this.deps.logger.info('notification suppressed by snooze', {
-          tags: { deviceId: entry.deviceId },
-          meta: {
-            snoozeId,
-            ruleId: entry.ruleId,
-            targetId: target.id,
-            target: target.name,
-            eventId: entry.recordId,
-            // WHICH subject was silenced. A window can now be class-scoped, so
-            // "why is 102 quiet" has a second half — quiet about WHAT — and a
-            // line that omits it cannot tell a cat window from a whole-camera
-            // one.
-            class: entry.payload.subject.className ?? null,
-            ...(memberClasses.length >= 2 ? { classes: memberClasses } : {}),
-          },
-        })
-        return { ok: true, ...raiseSuppressed(entry, 'snooze') }
-      }
+      },
+    )
+    if (silence.kind === 'send') {
+      return withStoppedMembers(
+        await this.deliverUnsilenced(entry, silence.target),
+        silence.silenced,
+      )
     }
+    // A dropped branch that logs nothing reads as "never happened", and a
+    // snooze is exactly when someone will ask why a camera went quiet.
+    this.deps.logger.info('notification suppressed by snooze', {
+      tags: { deviceId: entry.deviceId },
+      meta: {
+        snoozeId: silence.snoozeId,
+        ruleId: entry.ruleId,
+        targetId: whole.id,
+        target: whole.name,
+        eventId: entry.recordId,
+        // WHICH subject was silenced. A window can now be class-scoped, so
+        // "why is 102 quiet" has a second half — quiet about WHAT — and a
+        // line that omits it cannot tell a cat window from a whole-camera
+        // one.
+        class: entry.payload.subject.className ?? null,
+        ...(memberClasses.length >= 2 ? { classes: memberClasses } : {}),
+        ...(silence.silenced.length > 0
+          ? { members: silence.silenced.map(({ targetId }) => targetId) }
+          : {}),
+      },
+    })
+    return withStoppedMembers({ ok: true, ...raiseSuppressed(entry, 'snooze') }, silence.silenced)
+  }
+
+  /** The row past the silences: `target` is without the members left out for theirs. */
+  private async deliverUnsilenced(
+    entry: NcOutboxEntry,
+    target: NcTargetRef,
+  ): Promise<NcDeliverResult> {
     // A finished cycle whose closed run says it was not a real one (aborted,
     // a standby blip) is not announced. Judged on the durable run record; an
     // unreadable or still-open run never silences (D49) - the facts come back
@@ -2710,19 +2748,25 @@ export class NcDispatcher {
   }
 
   /**
-   * The owner the send gate passes for this target (D692 C4): the grouped close asks the
-   * snooze verdict per target with exactly this, so "snoozed at close" is judged for the
-   * same person the send would be. Resolved through the same catalog read as a send. A
+   * Whose delivery this target is, for a silence (D692 C4, planning#1557): the grouped close and
+   * the taps ask it. A group answers with the people behind its members (`people`): its own owner
+   * is never the person the send gate judges. Resolved through the same catalog read as a send. A
    * read that cannot answer is said as such (`known: false`), never as "unowned".
    */
   async snoozeOwnerOf(targetId: string): Promise<NcSnoozeOwnerRead> {
     try {
       const target = await this.resolveTarget(targetId)
       if (target === null) return { known: false, reason: 'target-not-found' }
-      return {
-        known: true,
-        ...(target.ownerUserId !== undefined ? { ownerUserId: target.ownerUserId } : {}),
+      const owner = target.ownerUserId !== undefined ? { ownerUserId: target.ownerUserId } : {}
+      if (target.kind !== NOTIFIER_GROUP_KIND) return { known: true, ...owner }
+      const members = await Promise.all(
+        (target.memberIds ?? []).map((id) => this.resolveTarget(id)),
+      )
+      const people = new Set<string>()
+      for (const member of members) {
+        if (member?.ownerUserId !== undefined) people.add(member.ownerUserId)
       }
+      return { known: true, ...owner, people: [...people] }
     } catch (err) {
       return { known: false, reason: String(err) }
     }

@@ -430,10 +430,12 @@ export interface NcMemberRetry {
   readonly stopped?: readonly NcStoppedMember[]
 }
 
-/** A group member left out because its person stopped the cameras of the row (planning#1504). */
+/** A group member left out because its person stopped the cameras of the row (planning#1504), or silenced it. */
 export interface NcStoppedMember {
   readonly targetId: string
   readonly userId: string
+  /** Left out for this silence of its person, not for a stop (planning#1557). */
+  readonly snoozeId?: string
 }
 
 /**

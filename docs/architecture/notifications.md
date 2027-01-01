@@ -51,6 +51,7 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/__tests__/scene-state-cache.spec.ts
   - packages/addon-post-analysis/src/notification-center/__tests__/snooze-does-not-suppress-actions.heavy.spec.ts
   - packages/addon-post-analysis/src/notification-center/snooze-exempt.ts
+  - packages/addon-post-analysis/src/notification-center/snooze-at-send.ts
   - packages/addon-post-analysis/src/notification-center/still-shelf.ts
   - packages/addon-post-analysis/src/notification-center/summary/summary-rule.ts
   - packages/addon-post-analysis/src/notification-center/calendar-events/calendar-events-selection.ts
@@ -2720,7 +2721,7 @@ FULL rule on its latest subject. Dropped members carry a named reason:
 `fused-into-notified`, or `failed-condition:<id>`. A window left empty sends nothing and
 says so (`grouped window closed with NO notification`). A snooze that covers a target at
 close writes NO row for it (`rule-snoozed-at-close`), judged by the same function the send
-gate uses; a mute set mid-window does the same. A member sent in one window of a rule is
+gate uses (a notifier group: only a window set for everybody, see Snooze); a mute set mid-window does the same. A member sent in one window of a rule is
 never in a later one (`notified-tracks.ts`), and a member dropped because it was not the
 identity the rule asks for is not re-opened while its track stays unrecognised for it
 (a RAM-only judged set, 30 min TTL).
@@ -2856,6 +2857,33 @@ readings are deliberate and fail toward DELIVERING: a subject carrying no class
 (a doorbell press, an occupancy edge, a node going offline) never matches a
 CLASSED window, and at equal scope a classed window is NARROWER, so an
 overlapping unclassed one owns the silence and therefore owns the digest.
+
+**Through a notifier group a silence is each person's own** (`snooze-at-send.ts`). The group
+itself is silenced only by a window set for everybody (`global`). Otherwise the send gate asks
+once per member, with the owner of that member's phone, and leaves out only the phones whose
+person holds a covering window; the person who made the group is one more person here. A member
+left out travels as a stopped member, so the group sends no fallback in its place and owes no
+retry; when every member is left out the row ends as suppressed. The grouped close drops a group
+only for a window set for everybody and leaves the rest to the send gate. Whose window a pressed
+button opens is `snoozePersonOf` (`granted-actions.ts`): the person the phone's own credential
+proved, when the group reaches them; a signed link proves nobody, so it opens the window of the
+only person behind the group's phones and is refused, with the reason on the page and in the log
+(`snooze refused: the press names nobody`), when there are several. A window stored earlier keeps
+its meaning as a personal one: it silences its person's own phones, inside a group or not.
+
+| Case | What happens |
+| --- | --- |
+| the group's owner presses | only the owner's phones stop |
+| another member presses | only that member's phones stop |
+| a link, several people behind the group | refused, with the reason; nobody is silenced |
+| a link, one person behind the group | that person's phones stop |
+| a person with two phones in the group | both stop, on one window |
+| someone joins the group later | notified: no window is theirs |
+| the window ends | by the clock; the next send reaches the phone again |
+| the other members | the same message, buttons included |
+| a person silences a camera from the app | their phones stop, inside a group or not |
+| an administrator silences a rule for everybody | the whole group stops |
+| an alarm rule | nobody is silenced, and a press is refused |
 
 **An alarm rule is exempt, and nobody has to remember to say so.**
 `snooze-exempt.ts` derives it: the rule names an `alarm-*` system-event kind,

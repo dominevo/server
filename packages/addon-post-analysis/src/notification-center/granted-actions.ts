@@ -25,7 +25,7 @@ import type {
   NcAlarmArmAnywayRejection,
   NcAlarmInputBypassRefusal,
 } from './alarm/alarm-panel-device.js'
-import { NcDispatcher } from './dispatcher.js'
+import { NcDispatcher, type NcSnoozeOwnerRead } from './dispatcher.js'
 import { NcRuleActionRunner } from './rule-actions.js'
 import type { NcRuleFireRef } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
@@ -106,11 +106,56 @@ export interface GrantedActionsHost {
   readonly texts: NcTextCatalog
 }
 
+/** Why a pressed silence names no person. */
+export type NcSnoozePersonRefusal = 'several-people' | 'not-reached' | 'nobody' | 'unreadable'
+
+export type NcSnoozePerson =
+  | { readonly ok: true; readonly userId: string }
+  | { readonly ok: false; readonly reason: NcSnoozePersonRefusal }
+
+/** What a pressed silence that opened nothing tells the person holding the phone. */
+export const SNOOZE_PERSON_REFUSAL_COPY: Readonly<Record<NcSnoozePersonRefusal, string>> = {
+  'several-people':
+    'This notification went to several people and the link cannot tell who pressed it — nothing was silenced. Silence it from the app',
+  'not-reached': 'This notification was not sent to you — nothing was silenced',
+  nobody: 'No phone of this group belongs to a person — nothing was silenced',
+  unreadable: 'The destination could not be read — nothing was silenced',
+}
+
+/**
+ * Whose window a pressed silence opens (planning#1557): only the person who pressed.
+ *
+ * A notification sent to one person's own target is that person's, as frozen at the mint: a tap
+ * there identifies nobody and needs to. Through a GROUP the target is read at the press, so a
+ * grant minted earlier follows the same rule: the person the phone's credential proved, when the
+ * group reaches them; without one (a signed link), the only person behind the group's phones, and
+ * when there are several the press is refused rather than guessed.
+ */
+export function snoozePersonOf(read: NcSnoozeOwnerRead, grant: NcSnoozeGrant): NcSnoozePerson {
+  // A destination that cannot be read now is taken as the mint read it, unless the press claims
+  // to be somebody else: that claim cannot be checked.
+  if (!read.known) {
+    return grant.presser === undefined || grant.presser === grant.userId
+      ? { ok: true, userId: grant.userId }
+      : { ok: false, reason: 'unreadable' }
+  }
+  const { people } = read
+  if (people === undefined) return { ok: true, userId: grant.userId }
+  if (grant.presser !== undefined) {
+    return people.includes(grant.presser)
+      ? { ok: true, userId: grant.presser }
+      : { ok: false, reason: 'not-reached' }
+  }
+  const [only, ...others] = people
+  if (only === undefined) return { ok: false, reason: 'nobody' }
+  return others.length === 0 ? { ok: true, userId: only } : { ok: false, reason: 'several-people' }
+}
+
 /**
  * Open the window a snooze button granted.
  *
- * Personal, always: `grant.userId` was frozen when the notification was
- * addressed, and a tap identifies nobody — so the worst a forwarded
+ * Personal, always, and the person is {@link snoozePersonOf}'s: the one the notification was
+ * addressed to, or through a group the one who pressed — so the worst a forwarded
  * notification can do is silence the person it was already sent to.
  *
  * `summary: false`, deliberately, and this is the one place the app's
@@ -124,9 +169,30 @@ export interface GrantedActionsHost {
 export async function applyGrantedSnooze(
   host: Pick<GrantedActionsHost, 'actionStepsOf' | 'logger' | 'snoozes'> & {
     readonly rules: Pick<NcRuleStore, 'get'>
+    readonly dispatcher: Pick<NcDispatcher, 'snoozeOwnerOf'>
   },
   grant: NcSnoozeGrant,
 ): Promise<void> {
+  // A grant that names no target was one person's: nothing to read.
+  const read: NcSnoozeOwnerRead =
+    grant.targetId === undefined
+      ? { known: true }
+      : await host.dispatcher.snoozeOwnerOf(grant.targetId)
+  const person = snoozePersonOf(read, grant)
+  if (!person.ok) {
+    // Never a silent drop, and never somebody else's silence: the press opens nothing and says why.
+    host.logger.info('snooze refused: the press names nobody', {
+      tags: { deviceId: grant.deviceId },
+      meta: {
+        reason: person.reason,
+        ruleId: grant.ruleId,
+        targetId: grant.targetId,
+        presser: grant.presser ?? null,
+      },
+    })
+    throw new NcActionRefusedError(SNOOZE_PERSON_REFUSAL_COPY[person.reason])
+  }
+  const userId = person.userId
   const rule = host.rules.get(grant.ruleId)
   // The exemption is re-checked at REDEMPTION, not just at mint: a rule
   // edited into an alarm rule between the two must not be silenceable by a
@@ -138,7 +204,7 @@ export async function applyGrantedSnooze(
   // an addon event has no camera, so the window is rule-scoped and carries the
   // payload filter instead of a device.
   const snooze = await host.snoozes.create({
-    userId: grant.userId,
+    userId,
     ...(grant.payloadMatch !== undefined
       ? { scope: 'rule' as const, ruleId: grant.ruleId, payloadMatch: grant.payloadMatch }
       : {
@@ -159,7 +225,7 @@ export async function applyGrantedSnooze(
     tags: { deviceId: grant.deviceId },
     meta: {
       snoozeId: snooze.id,
-      by: grant.userId,
+      by: userId,
       minutes: grant.minutes,
       classes: grant.classes ?? null,
       payloadMatch: grant.payloadMatch ?? null,

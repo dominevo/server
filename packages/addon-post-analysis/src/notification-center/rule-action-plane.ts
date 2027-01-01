@@ -91,7 +91,9 @@ export function createRuleActionHandler(deps: {
           claim.reason === 'already-used' ? 409 : claim.reason === 'expired' ? 410 : 404
         return refuse(status, claim.reason, cameraDeviceId)
       }
-      const grant = claim.grant
+      // The credential proved who pressed: a silence through a group is that person's own.
+      const grant =
+        claim.grant.kind === 'snooze' ? { ...claim.grant, presser: caller.userId } : claim.grant
       try {
         await deps.run(grant)
         deps.logger.info('rule action ran from an app notification', {

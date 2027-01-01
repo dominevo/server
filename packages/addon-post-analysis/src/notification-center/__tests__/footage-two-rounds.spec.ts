@@ -66,8 +66,15 @@ describe('what the row keeps between the two rounds', () => {
   })
 
   it('a snooze in between: the row is sent, with what the phones got and who they are', async () => {
-    let asked = 0
-    const s = scene(ALL, { snoozeGate: async () => ((asked += 1) > 1 ? 'snooze-1' : null) })
+    // Silenced once the first round left: how often one round asks the gate is not this spec's.
+    let left = false
+    const s = scene(ALL, {
+      snoozeGate: async () => (left ? 'snooze-1' : null),
+      refuseMember: () => {
+        left = true
+        return undefined
+      },
+    })
     await s.outbox.enqueue([ring(HOME.id)])
     await s.outbox.drainOnce()
     expect(s.world.chatMedia).toEqual([])

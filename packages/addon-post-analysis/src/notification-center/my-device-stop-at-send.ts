@@ -107,10 +107,18 @@ export function withStoppedMembers(
   stopped: readonly NcStoppedMember[],
 ): NcDeliverResult {
   if (stopped.length === 0) return result
+  // The send may have left members out itself, for their own silence: both lists are kept.
   if (result.ok) {
-    return result.stoppedByRecipient === true ? result : { ...result, stoppedMembers: stopped }
+    return result.stoppedByRecipient === true
+      ? result
+      : { ...result, stoppedMembers: [...stopped, ...(result.stoppedMembers ?? [])] }
   }
-  return result.retry === undefined ? result : { ...result, retry: { ...result.retry, stopped } }
+  return result.retry === undefined
+    ? result
+    : {
+        ...result,
+        retry: { ...result.retry, stopped: [...stopped, ...(result.retry.stopped ?? [])] },
+      }
 }
 
 /** A group send nobody got BECAUSE of a stop: what was left are fallbacks of the phones left out. */
