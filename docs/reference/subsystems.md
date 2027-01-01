@@ -10,7 +10,7 @@ set of globs — is the only hand-written input, in `docs/subsystems.yaml`.
 Everything else on this page is a join over the workspace and over document
 frontmatter, so it cannot disagree with the repository.
 
-**32 subsystems · 13242 source files · 2724 file(s) in no subsystem.**
+**32 subsystems · 13275 source files · 2756 file(s) in no subsystem.**
 
 Status: ✅ its own owner page claims it · ⚠️ described only by other documents
 (often decision records, which are normative and never re-verified) · ❌ no
@@ -25,7 +25,7 @@ commits. A generated page may not.
 | --- | --- | --- | --- | --- |
 | Kernel, addon lifecycle and boot | 145 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `architecture/overview.md` _(covers)_, +106 more, 14 ADRs | 2026-12-07 | ✅ |
 | Transport and cross-node routing | 132 | `architecture/transport.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/overview.md` _(covers)_, +77 more, 12 ADRs | 2026-10-22 | ✅ |
-| Capability system and codegen | 455 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/capabilities.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +368 more, 53 ADRs | 2026-12-31 | ✅ |
+| Capability system and codegen | 456 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/capabilities.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +368 more, 53 ADRs | 2026-12-31 | ✅ |
 | Device model and the provider contract | 286 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/device-model.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, +108 more, 10 ADRs | 2026-12-29 | ✅ |
 | Device providers (per vendor) | 1189 | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `addons/addon-provider-reolink.md` _(covers)_, +109 more, 14 ADRs | 2026-12-25 | ✅ |
 | Decode and the data planes | 92 | `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, `design/2026-08-28-faces-plates-frame-locality.md` _(covers)_, +34 more, 7 ADRs | 2026-12-31 | ⚠️ |
@@ -82,7 +82,7 @@ Declares what a node can do — every `*.cap.ts`, the routers generated from the
 
 - **Owner doc**: `docs/architecture/capabilities.md`
 - **Code**: `packages/types/src/capabilities/**`, `packages/types/src/generated/**`, `packages/types/src/interfaces/**`, `packages/types/src/cap-call-context.ts`, `packages/system/src/kernel/capability-registry.ts`, `packages/system/src/kernel/capability-handle.ts`, `packages/system/src/kernel/cap-router-builder.ts`, `packages/system/src/kernel/infra-capabilities.ts`, `server/backend/src/core/capability/**`
-- **Files**: 455 (454 claimed by some document)
+- **Files**: 456 (455 claimed by some document)
 - **Uncovered**: `server/backend/src/core/capability` (1)
 
 ### ✅ Device model and the provider contract
@@ -351,4 +351,4 @@ Everything that measures or builds Dominevo rather than running it — the bench
 The taxonomy has a hole here. This list is the `--max-orphans` ratchet in
 `.github/workflows/ci.yml`; it only ever goes down.
 
-`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (154), `packages/addon-post-analysis/src/rn-app` (120), `packages/addon-media-library/src` (117), `packages/addon-net-tools/src/rn-app` (105), `packages/addon-core-apps/src/apps/calendar` (91), +153 more directories
+`packages/addon-waste-collections/python/vendor/waste_collection_schedule/source` (978), `packages/addon-media-library/src/rn-app` (164), `packages/addon-post-analysis/src/rn-app` (120), `packages/addon-media-library/src` (117), `packages/addon-net-tools/src/rn-app` (105), `packages/addon-core-apps/src/apps/calendar` (91), +154 more directories

@@ -10,15 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A device credential revocation that found nothing to revoke is no longer logged at info
+- Administrators can manage the files of a film or series in Media: a bin with restore and a history.
 
 ## [0.1.273] - 2026-12-31
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Added
-
-- Administrators can manage the files of a film or series in Media: a bin with restore and a history.
 
 ## [0.1.272] - 2026-12-31
 
