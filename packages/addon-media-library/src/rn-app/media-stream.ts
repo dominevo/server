@@ -111,6 +111,7 @@ const REFUSAL_KEYS: Readonly<Record<StreamWhy['reason'], string>> = {
   'converter-unavailable': 'media.stream.converterUnavailable',
   'conversion-off': 'media.stream.conversionOff',
   'converter-busy': 'media.stream.busy',
+  'encoder-busy': 'media.stream.encoderBusy',
   'detection-busy': 'media.stream.detectionBusy',
   'disk-full': 'media.stream.diskFull',
   'disk-unknown': 'media.stream.diskUnknown',
@@ -184,7 +185,11 @@ export function parseStreamState(raw: unknown): MediaStreamState | null {
     state,
     endReason: endReason === null || !isEndReason(endReason) ? null : endReason,
     waitingFor:
-      waitingFor === 'converter-busy' || waitingFor === 'detection-busy' ? waitingFor : null,
+      waitingFor === 'converter-busy' ||
+      waitingFor === 'encoder-busy' ||
+      waitingFor === 'detection-busy'
+        ? waitingFor
+        : null,
   }
 }
 
@@ -201,6 +206,7 @@ const END_REASONS: Readonly<Record<EndReason, 'reopen' | 'stopped' | 'give-up'>>
   'disk-full': 'give-up',
   'format-changed': 'give-up',
   'converter-failed': 'give-up',
+  'too-slow': 'give-up',
 }
 const isEndReason = (value: unknown): value is EndReason =>
   typeof value === 'string' && Object.hasOwn(END_REASONS, value)

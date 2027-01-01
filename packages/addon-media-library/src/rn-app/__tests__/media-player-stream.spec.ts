@@ -494,6 +494,10 @@ describe('a file that plays directly and stops for no fault of its own', () => {
 describe('a real refusal keeps the page, in plain words', () => {
   it.each([
     [
+      refused('encoder-busy'),
+      'The home server is already making as many smaller pictures as it can. Try again in a while, or watch in the original quality.',
+    ],
+    [
       refused('converter-unavailable'),
       'It needs converting, and the converter on the home server is not installed or is not answering.',
     ],

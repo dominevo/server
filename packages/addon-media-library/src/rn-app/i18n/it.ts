@@ -619,6 +619,8 @@ export const IT: MediaCatalog = {
       'Il server di casa sta già convertendo il numero massimo di video ({{used}}). Riprova quando ne finisce uno.',
     'media.stream.busyPerson':
       'Hai già il numero massimo di video in conversione per una persona ({{own}}). Chiudine uno e riprova.',
+    'media.stream.encoderBusy':
+      'Il server di casa sta già preparando tutte le immagini ridotte che può. Riprova tra poco, o guarda in qualità originale.',
     'media.stream.detectionBusy':
       'Il server di casa è impegnato a controllare le telecamere e ora non converte. Riprova tra un po’.',
     'media.stream.stoppedForDetection':

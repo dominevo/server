@@ -610,6 +610,8 @@ export const EN: MediaCatalog = {
       'The home server is already converting as many videos as it can ({{used}}). Try again when one of them ends.',
     'media.stream.busyPerson':
       'You already have as many videos converting as one person may ({{own}}). Close one of them and try again.',
+    'media.stream.encoderBusy':
+      'The home server is already making as many smaller pictures as it can. Try again in a while, or watch in the original quality.',
     'media.stream.detectionBusy':
       'The home server is busy watching the cameras and is not converting now. Try again in a while.',
     'media.stream.stoppedForDetection':

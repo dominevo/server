@@ -43,6 +43,7 @@ describe('after a renewal', () => {
     [ended(null), 'reopen'],
     [ended('detection-busy'), 'stopped'],
     [ended('converter-failed'), 'give-up'],
+    [ended('too-slow'), 'give-up'],
     [ended('replaced'), 'give-up'],
   ])('%j: %s', (state, next) => {
     expect(afterRenew(state)).toBe(next)
