@@ -385,10 +385,28 @@ describe('Continuity between devices, over the real SQLite store', () => {
       introSkip: null,
       audioLanguage: null,
       subtitleLanguage: null,
+      subtitleLook: null,
     }
 
     it('a person who chose nothing has every field null', async () => {
       expect(await store.getPlaybackPrefs('ann')).toEqual(NOTHING)
+    })
+
+    it('keeps how the subtitles look, per person, beside the other preferences', async () => {
+      const look = {
+        preset: 'box',
+        size: 120,
+        colour: 'white',
+        height: 8,
+        outline: 'normal',
+        background: 75,
+      } as const
+      await store.setPlaybackPrefs('ann', { audioLanguage: 'it' })
+      await store.setPlaybackPrefs('ann', { subtitleLook: look })
+      const kept = await store.getPlaybackPrefs('ann')
+      expect(kept.subtitleLook).toEqual(look)
+      expect(kept.audioLanguage).toBe('it')
+      expect((await store.getPlaybackPrefs('bob')).subtitleLook).toBeNull()
     })
 
     it('a write touches only the fields it names', async () => {

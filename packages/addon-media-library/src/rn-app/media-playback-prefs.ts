@@ -2,7 +2,7 @@
  * media-playback-prefs — the playback preferences of the PERSON, which the hub keeps: play the
  * next episode, "Still watching?", what happens in an intro and the preferred languages. They
  * used to live on each device; a device's old values are handed to the hub once, and only where
- * the hub holds nothing yet. The subtitle size stays on the device.
+ * the hub holds nothing yet. How the subtitles look is one of them.
  *
  * On the wire a field the person never chose is `null`, and the app's default applies; the empty
  * language is a real choice ("no preference").
@@ -19,6 +19,12 @@ import {
   INTRO_SKIP_MODES,
   STILL_WATCHING_OPTIONS,
 } from './media-next-episode.js'
+import {
+  DEFAULT_SUBTITLE_LOOK,
+  isSameLook,
+  parseSubtitleLook,
+  type SubtitleLook,
+} from './media-subtitle-look.js'
 import { introSkipFor, type MediaPrefs } from './media-prefs-store.js'
 
 /** The values the player and the settings screen work with: every field decided. */
@@ -30,6 +36,7 @@ export interface PlaybackPrefsValues {
   /** Two letters; empty is "no preference". */
   readonly audioLanguage: string
   readonly subtitleLanguage: string
+  readonly subtitleLook: SubtitleLook
 }
 
 export const DEFAULT_PLAYBACK_PREFS: PlaybackPrefsValues = {
@@ -39,6 +46,7 @@ export const DEFAULT_PLAYBACK_PREFS: PlaybackPrefsValues = {
   introSkip: DEFAULT_INTRO_SKIP,
   audioLanguage: '',
   subtitleLanguage: '',
+  subtitleLook: DEFAULT_SUBTITLE_LOOK,
 }
 
 function isWire(v: unknown): v is Readonly<Record<string, unknown>> {
@@ -60,6 +68,7 @@ export function parsePlaybackPrefs(raw: unknown): MediaPlaybackPrefs | null {
     introSkip: INTRO_SKIP_MODES.find((mode) => mode === raw.introSkip) ?? null,
     audioLanguage: text(raw.audioLanguage),
     subtitleLanguage: text(raw.subtitleLanguage),
+    subtitleLook: parseSubtitleLook(raw.subtitleLook),
   }
 }
 
@@ -72,6 +81,7 @@ export function devicePlaybackPrefs(prefs: MediaPrefs, userId: string | null): P
     introSkip: introSkipFor(prefs, userId),
     audioLanguage: prefs.audioLanguage,
     subtitleLanguage: prefs.subtitleLanguage,
+    subtitleLook: prefs.subtitleLook,
   }
 }
 
@@ -85,6 +95,7 @@ export function hubPlaybackPrefs(hub: MediaPlaybackPrefs): PlaybackPrefsValues {
     introSkip: hub.introSkip ?? DEFAULT_PLAYBACK_PREFS.introSkip,
     audioLanguage: hub.audioLanguage ?? DEFAULT_PLAYBACK_PREFS.audioLanguage,
     subtitleLanguage: hub.subtitleLanguage ?? DEFAULT_PLAYBACK_PREFS.subtitleLanguage,
+    subtitleLook: hub.subtitleLook ?? DEFAULT_PLAYBACK_PREFS.subtitleLook,
   }
 }
 
@@ -118,6 +129,9 @@ export function handoverValues(
     ...(hub.subtitleLanguage === null && device.subtitleLanguage !== d.subtitleLanguage
       ? { subtitleLanguage: device.subtitleLanguage }
       : {}),
+    ...(hub.subtitleLook === null && !isSameLook(device.subtitleLook, d.subtitleLook)
+      ? { subtitleLook: device.subtitleLook }
+      : {}),
   }
 }
 
@@ -131,6 +145,7 @@ export function hubHeldValues(hub: MediaPlaybackPrefs): MediaPlaybackPrefsPatch 
     ...(hub.introSkip !== null ? { introSkip: hub.introSkip } : {}),
     ...(hub.audioLanguage !== null ? { audioLanguage: hub.audioLanguage } : {}),
     ...(hub.subtitleLanguage !== null ? { subtitleLanguage: hub.subtitleLanguage } : {}),
+    ...(hub.subtitleLook !== null ? { subtitleLook: hub.subtitleLook } : {}),
   }
 }
 
@@ -153,6 +168,7 @@ export function shownValues(
     ...(patch.introSkip === undefined ? {} : { introSkip: shown.introSkip }),
     ...(patch.audioLanguage === undefined ? {} : { audioLanguage: shown.audioLanguage }),
     ...(patch.subtitleLanguage === undefined ? {} : { subtitleLanguage: shown.subtitleLanguage }),
+    ...(patch.subtitleLook === undefined ? {} : { subtitleLook: shown.subtitleLook }),
   }
 }
 
@@ -184,6 +200,7 @@ export function afterRefusedWrite(
     introSkip: fieldAfterRefusal('introSkip', current, patch, before),
     audioLanguage: fieldAfterRefusal('audioLanguage', current, patch, before),
     subtitleLanguage: fieldAfterRefusal('subtitleLanguage', current, patch, before),
+    subtitleLook: fieldAfterRefusal('subtitleLook', current, patch, before),
   }
 }
 
@@ -212,6 +229,7 @@ export function afterAnsweredWrite(
     introSkip: fieldAnswered('introSkip', current, patch, answered),
     audioLanguage: fieldAnswered('audioLanguage', current, patch, answered),
     subtitleLanguage: fieldAnswered('subtitleLanguage', current, patch, answered),
+    subtitleLook: fieldAnswered('subtitleLook', current, patch, answered),
   }
 }
 

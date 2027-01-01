@@ -5,7 +5,7 @@
  * what plays while the hub has not answered or cannot be reached.
  *
  * Only a preference the player really reads lives here: "play the next episode
- * automatically", "still watching?", the subtitle size, what happens in an intro and the
+ * automatically", "still watching?", how the subtitles look, what happens in an intro and the
  * preferred audio / subtitle language. The playback speed is per session and is never stored. In memory first, so a screen opens on the value with no
  * storage round trip; storage carries it across a restart. Unreadable storage
  * is "the default", never a throw.
@@ -18,6 +18,13 @@ import {
   STILL_WATCHING_OPTIONS,
   type IntroSkipMode,
 } from './media-next-episode.js'
+import {
+  DEFAULT_SUBTITLE_LOOK,
+  isSameLook,
+  legacySubtitleLook,
+  parseSubtitleLook,
+  type SubtitleLook,
+} from './media-subtitle-look.js'
 
 interface PrefsStorage {
   readonly getItem: (key: string) => Promise<string | null>
@@ -50,7 +57,7 @@ export interface MediaPrefs {
   /** Ask "Still watching?" instead of autoplaying after `stillWatchingAfter` episodes in a row. */
   readonly stillWatching: boolean
   readonly stillWatchingAfter: number
-  readonly subtitleSize: SubtitleSize
+  readonly subtitleLook: SubtitleLook
   /**
    * Inside an intro marker: nothing, a "Skip intro" button, or the jump by itself. A choice of the
    * PERSON, not of the device: the hub keeps no per-person preferences for this app, so this
@@ -80,21 +87,14 @@ function parseIntroSkipByUser(raw: unknown): IntroSkipByUser {
   return out
 }
 
-export type SubtitleSize = 'small' | 'medium' | 'large'
-export const SUBTITLE_SIZES: readonly SubtitleSize[] = ['small', 'medium', 'large']
-
 export const DEFAULT_MEDIA_PREFS: MediaPrefs = {
   autoplayNext: true,
   audioLanguage: '',
   subtitleLanguage: '',
   stillWatching: false,
   stillWatchingAfter: DEFAULT_STILL_WATCHING_AFTER,
-  subtitleSize: 'medium',
+  subtitleLook: DEFAULT_SUBTITLE_LOOK,
   introSkipByUser: {},
-}
-
-function isSubtitleSize(v: unknown): v is SubtitleSize {
-  return SUBTITLE_SIZES.some((size) => size === v)
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -115,9 +115,11 @@ export function parseMediaPrefs(raw: string | null | undefined): MediaPrefs {
         stillWatchingAfter:
           STILL_WATCHING_OPTIONS.find((n) => n === o.stillWatchingAfter) ??
           DEFAULT_STILL_WATCHING_AFTER,
-        subtitleSize: isSubtitleSize(o.subtitleSize)
-          ? o.subtitleSize
-          : DEFAULT_MEDIA_PREFS.subtitleSize,
+        // `subtitleSize` is what a device kept before the looks: read into one, and stored no more
+        subtitleLook:
+          parseSubtitleLook(o.subtitleLook) ??
+          legacySubtitleLook(o.subtitleSize) ??
+          DEFAULT_SUBTITLE_LOOK,
         introSkipByUser: parseIntroSkipByUser(o.introSkipByUser),
       }
     }
@@ -135,7 +137,6 @@ interface MediaPrefsState extends MediaPrefs {
   setSubtitleLanguage: (value: string) => void
   setStillWatching: (value: boolean) => void
   setStillWatchingAfter: (value: number) => void
-  setSubtitleSize: (value: SubtitleSize) => void
   setIntroSkip: (userId: string, value: IntroSkipMode) => void
   /**
    * Several playback values at once, stored in one write: a change made while the hub keeps none,
@@ -153,6 +154,7 @@ export interface PlaybackValuesPatch {
   readonly introSkip?: IntroSkipMode | undefined
   readonly audioLanguage?: string | undefined
   readonly subtitleLanguage?: string | undefined
+  readonly subtitleLook?: SubtitleLook | undefined
 }
 
 /** `prefs` with `values` applied; the same object when nothing would change (no write then). */
@@ -169,6 +171,10 @@ export function withPlaybackValues(
     stillWatchingAfter: values.stillWatchingAfter ?? prefs.stillWatchingAfter,
     audioLanguage: values.audioLanguage ?? prefs.audioLanguage,
     subtitleLanguage: values.subtitleLanguage ?? prefs.subtitleLanguage,
+    subtitleLook:
+      values.subtitleLook === undefined || isSameLook(values.subtitleLook, prefs.subtitleLook)
+        ? prefs.subtitleLook
+        : values.subtitleLook,
     introSkipByUser:
       userId === null || introSkip === undefined || prefs.introSkipByUser[userId] === introSkip
         ? prefs.introSkipByUser
@@ -180,6 +186,7 @@ export function withPlaybackValues(
     next.stillWatchingAfter === prefs.stillWatchingAfter &&
     next.audioLanguage === prefs.audioLanguage &&
     next.subtitleLanguage === prefs.subtitleLanguage &&
+    next.subtitleLook === prefs.subtitleLook &&
     next.introSkipByUser === prefs.introSkipByUser
   return same ? prefs : next
 }
@@ -194,6 +201,7 @@ type PlaybackFields = Pick<
   | 'stillWatchingAfter'
   | 'audioLanguage'
   | 'subtitleLanguage'
+  | 'subtitleLook'
   | 'introSkipByUser'
 >
 
@@ -204,6 +212,7 @@ function playbackFields(prefs: MediaPrefs): PlaybackFields {
     stillWatchingAfter: prefs.stillWatchingAfter,
     audioLanguage: prefs.audioLanguage,
     subtitleLanguage: prefs.subtitleLanguage,
+    subtitleLook: prefs.subtitleLook,
     introSkipByUser: prefs.introSkipByUser,
   }
 }
@@ -215,7 +224,7 @@ function persist(prefs: MediaPrefs): void {
     subtitleLanguage,
     stillWatching,
     stillWatchingAfter,
-    subtitleSize,
+    subtitleLook,
     introSkipByUser,
   } = prefs
   const value = JSON.stringify({
@@ -224,7 +233,7 @@ function persist(prefs: MediaPrefs): void {
     subtitleLanguage,
     stillWatching,
     stillWatchingAfter,
-    subtitleSize,
+    subtitleLook,
     introSkipByUser,
   })
   void loadStorage()
@@ -266,10 +275,6 @@ export const useMediaPrefsStore = create<MediaPrefsState>((set, get) => ({
   },
   setStillWatchingAfter: (value) => {
     set({ stillWatchingAfter: value })
-    persist(get())
-  },
-  setSubtitleSize: (value) => {
-    set({ subtitleSize: value })
     persist(get())
   },
   setIntroSkip: (userId, value) => {

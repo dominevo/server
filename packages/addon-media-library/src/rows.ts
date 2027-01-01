@@ -254,6 +254,8 @@ export const PlaybackPrefsRowSchema = z.object({
   introSkip: z.string().nullish(),
   audioLanguage: z.string().nullish(),
   subtitleLanguage: z.string().nullish(),
+  /** A `MediaSubtitleLook`; read through its schema. */
+  subtitleLook: z.unknown(),
   updatedAt: z.number().int(),
 })
 export type PlaybackPrefsRow = z.infer<typeof PlaybackPrefsRowSchema>
@@ -579,6 +581,7 @@ export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
       text('introSkip'),
       text('audioLanguage'),
       text('subtitleLanguage'),
+      { name: 'subtitleLook', type: 'JSON' },
       int('updatedAt', true),
     ],
   },

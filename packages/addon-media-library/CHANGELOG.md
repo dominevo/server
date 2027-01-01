@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A refused subtitle account is said as such and no longer blocks downloads; it is not tried again until the username or password change.
 - Media app: sliding a finger on the letter index now shows each letter large and moves the list to it
 - Audio and subtitle tracks of the same language are now told apart by their own title, Chinese script, flags or format
+- Subtitles look the same on iPhone, Android and web: five ready looks (size, colour, height, outline, background), on a new Subtitle look page and in the player's subtitle sheet, saved per person on the hub. The old Small / Medium / Large size is replaced.
 
 ## [0.1.71] - 2027-01-01
 

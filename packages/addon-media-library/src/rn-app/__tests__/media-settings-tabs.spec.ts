@@ -58,7 +58,7 @@ describe('the tabs of the Media settings on a viewer that cannot draw the notifi
     const view = mountScreen(createElement(MediaSettingsScreen), HUB)
     await view.findByText('Your age limit')
     expect(view.getByText(PLAYBACK)).toBeTruthy()
-    expect(view.getByText('Subtitle size')).toBeTruthy()
+    expect(view.getByText('Subtitle look')).toBeTruthy()
     expect(view.queryAllByRole('tab')).toEqual([])
     expect(view.queryByTestId('settings-schema-form')).toBeNull()
   })

@@ -4,9 +4,9 @@
  * such tab, and tabs are drawn only when there is more than one. A tab that was opened stays mounted
  * behind the others: a change that was not saved is still there, with its Save / Discard.
  *
- * "You" is two groups that say where each one applies. The playback preferences are the signed-in PERSON's and the hub keeps them: they follow
- * the person to every device. The subtitle size stays on this device, because a large screen and
- * a small one want different sizes. Each applies at once (no Save / Discard).
+ * "You" holds the signed-in PERSON's playback preferences, which the hub keeps: they follow the
+ * person to every device, how the subtitles look included (on its own page). Each applies at once
+ * (no Save / Discard).
  *
  * The rows are always there and always work. While the hub's values are not known (not answered
  * yet, or the read failed) they show this device's, one quiet line says so, and a failed read
@@ -16,7 +16,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './media-tokens.js'
-import { SUBTITLE_SIZES, useMediaPrefsStore, type SubtitleSize } from './media-prefs-store.js'
+import { useMediaPrefsStore } from './media-prefs-store.js'
 import {
   INTRO_SKIP_MODES,
   STILL_WATCHING_OPTIONS,
@@ -40,6 +40,8 @@ import { MediaBinSettingsRow } from './components/MediaBinSettingsRow.js'
 import { MediaMyAgeLimit } from './components/MediaMyAgeLimit.js'
 import { MediaNotifications } from './components/MediaNotifications.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
+import { PRESET_LABEL } from './components/MediaSubtitlePresets.js'
+import { MediaValueRow } from './components/MediaValueRow.js'
 import {
   LIBRARY_SECTIONS,
   MEDIA_SETTINGS_TABS,
@@ -47,9 +49,8 @@ import {
   type MediaSettingsTab,
 } from './media-settings-tabs.js'
 import { hasNotifyKit } from './media-notify-kit.js'
-import { useMediaDevice } from './use-media-device.js'
-import type { SettingsParams } from './media-routes.js'
-import { useMediaHeader } from './use-media-nav.js'
+import { MEDIA_SUBTITLE_LOOK, type SettingsParams } from './media-routes.js'
+import { useMediaHeader, useMediaNav } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
 import { usePlaybackPrefs } from './use-playback-prefs.js'
 
@@ -58,12 +59,6 @@ const INTRO_SKIP_LABEL: Record<IntroSkipMode, string> = {
   button: 'media.settings.introSkipButton',
   auto: 'media.settings.introSkipAuto',
 }
-const SUBTITLE_SIZE_LABEL: Record<SubtitleSize, string> = {
-  small: 'media.player.subtitleSizeSmall',
-  medium: 'media.player.subtitleSizeMedium',
-  large: 'media.player.subtitleSizeLarge',
-}
-
 const PAGE_MAX_WIDTH = 760
 const TABS_MAX_WIDTH = 520
 
@@ -151,18 +146,12 @@ function YourSettings(): React.JSX.Element {
   const t = useMediaT()
   const language = useKitLanguage().resolved
   const { colors } = useKitTheme()
-  const { computer } = useMediaDevice()
+  const nav = useMediaNav()
   const prefs = usePlaybackPrefs()
   const { values, set } = prefs
-  const subtitleSize = useMediaPrefsStore((s) => s.subtitleSize)
-  const setSubtitleSize = useMediaPrefsStore((s) => s.setSubtitleSize)
   const hydrate = useMediaPrefsStore((s) => s.hydrate)
   const introOptions = useMemo(
     () => INTRO_SKIP_MODES.map((mode) => ({ value: mode, label: t(INTRO_SKIP_LABEL[mode]) })),
-    [t],
-  )
-  const sizeOptions = useMemo(
-    () => SUBTITLE_SIZES.map((size) => ({ value: size, label: t(SUBTITLE_SIZE_LABEL[size]) })),
     [t],
   )
   const afterOptions = useMemo<readonly SelectOption<number>[]>(
@@ -233,6 +222,13 @@ function YourSettings(): React.JSX.Element {
           options={languageOptions}
           value={values.subtitleLanguage}
           onChange={(subtitleLanguage) => set({ subtitleLanguage })}
+        />
+        <MediaValueRow
+          testID="media-settings-subtitle-look"
+          label={t('media.subtitles.lookTitle')}
+          line={null}
+          value={t(PRESET_LABEL[values.subtitleLook.preset])}
+          onPress={() => nav.open(MEDIA_SUBTITLE_LOOK)}
           last
         />
       </Section>
@@ -264,18 +260,6 @@ function YourSettings(): React.JSX.Element {
           {t('media.settings.onDeviceOnly')}
         </Text>
       ) : null}
-      <Section
-        title={t(computer ? 'media.settings.thisComputer' : 'media.settings.thisPhone')}
-        testID="media-settings-this-device"
-      >
-        <SelectRow
-          label={t('media.settings.subtitleSize')}
-          options={sizeOptions}
-          value={subtitleSize}
-          onChange={setSubtitleSize}
-          last
-        />
-      </Section>
       <MediaMyAgeLimit />
     </View>
   )

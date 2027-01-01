@@ -254,14 +254,14 @@ describe("the person's playback preferences", () => {
       ).toMatchObject({
         autoplayNext: false,
         subtitleLanguage: 'en',
-        subtitleSize: 'large',
+        subtitleLook: expect.objectContaining({ size: 135 }),
         stillWatching: true,
       }),
     )
     expect(useMediaPrefsStore.getState()).toMatchObject({
       autoplayNext: false,
       subtitleLanguage: 'en',
-      subtitleSize: 'large',
+      subtitleLook: { size: 135 },
     })
   })
 
@@ -465,21 +465,18 @@ describe('the Media settings screen', () => {
       ).toBe('false'),
     )
     expect(view.getByText('Preferred audio language')).toBeTruthy()
-    expect(view.getByText('Subtitle size')).toBeTruthy()
+    expect(view.getByText('Subtitle look')).toBeTruthy()
   }
 
-  it('says which settings apply everywhere and which stay on this device', async () => {
+  it('says that every playback setting applies everywhere, how the subtitles look included', async () => {
     const view = mountScreen(createElement(MediaSettingsScreen), {
       ...ME,
       'mediaLibrary.getPlaybackPrefs': NO_PREFS,
     })
     await view.findByText(/Playback · on all your devices/)
     expect(view.getByText('Play the next episode automatically')).toBeTruthy()
-    const onDevice = view.getByText(/Only on this (phone|computer)/)
-    expect(view.getByText('Subtitle size')).toBeTruthy()
-    // the series note speaks of what the hub remembers: it sits with those settings, above the device's own
-    const note = view.getByText(/remembered for the whole series/)
-    expect(note.compareDocumentPosition(onDevice) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+    expect(view.getByText('Subtitle look')).toBeTruthy()
+    expect(view.queryByText(/Only on this/)).toBeNull()
     expect(view.queryByTestId('media-settings-device-only')).toBeNull()
     expect(view.queryByTestId('media-settings-pending')).toBeNull()
     expect(view.queryByTestId('media-settings-failed')).toBeNull()

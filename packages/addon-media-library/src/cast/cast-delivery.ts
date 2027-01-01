@@ -11,9 +11,7 @@ export type CastDelivery =
     }
   | { readonly kind: 'refused'; readonly reason: CastRefusal }
 
-const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
-  ['mp4', 'video/mp4'],
-])
+const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([['mp4', 'video/mp4']])
 
 function refused(reason: CastRefusal): CastDelivery {
   return { kind: 'refused', reason }

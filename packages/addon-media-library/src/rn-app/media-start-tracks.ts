@@ -48,6 +48,11 @@ const FORMAT_NAMES: Readonly<Record<string, string>> = {
   hdmv_pgs_subtitle: 'PGS',
 }
 
+/** Whether a codec's subtitles are pictures, not text. */
+export function isPictureSubtitle(codec: string): boolean {
+  return PICTURE_SUBTITLES.has(codec.toLowerCase())
+}
+
 /** One stream of the file as a track of a list, numbered `index`. */
 export function storedTrack(stream: StoredStream, index: number): PlayerTrack {
   return {
@@ -69,7 +74,7 @@ export function storedTracks(
   if (file === null || !file.probed) return []
   return file.streams
     .filter((stream) => stream.kind === kind)
-    .filter((stream) => kind === 'audio' || !PICTURE_SUBTITLES.has(stream.codec.toLowerCase()))
+    .filter((stream) => kind === 'audio' || !isPictureSubtitle(stream.codec))
     .map(storedTrack)
 }
 

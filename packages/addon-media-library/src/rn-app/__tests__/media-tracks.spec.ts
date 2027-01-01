@@ -10,7 +10,6 @@ import {
   pipOnLeave,
   SPEED_OPTIONS,
   speedLabel,
-  subtitleStyleFor,
   textSelection,
   trackLabel,
 } from '../media-tracks.js'
@@ -203,15 +202,5 @@ describe('parseSummary overview', () => {
   it('returns the overview when the hub sends it, null otherwise', () => {
     expect(parseSummary({ ...row, overview: 'A start.' })?.overview).toBe('A start.')
     expect(parseSummary(row)?.overview).toBeNull()
-  })
-})
-
-describe('subtitleStyleFor', () => {
-  it('styles the size on Android and leaves the system captions elsewhere', () => {
-    expect(subtitleStyleFor('android', 'small')?.fontSize).toBeLessThan(
-      subtitleStyleFor('android', 'large')?.fontSize ?? 0,
-    )
-    expect(subtitleStyleFor('ios', 'large')).toBeUndefined()
-    expect(subtitleStyleFor('web', 'large')).toBeUndefined()
   })
 })

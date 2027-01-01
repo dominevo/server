@@ -42,7 +42,7 @@ export function playbackPrefsKey(userId: string | null): readonly unknown[] {
 }
 const HANDOVER_KEY = [...MEDIA_KEY, 'playbackPrefsHandover'] as const
 export const HANDOVER_NAMESPACE = 'media'
-export const HANDOVER_FLAG = 'playback-prefs-handed-over'
+export const HANDOVER_FLAG = 'playback-prefs-handed-over-2'
 
 /**
  * Where the values come from: the hub; this device because the hub has no such methods

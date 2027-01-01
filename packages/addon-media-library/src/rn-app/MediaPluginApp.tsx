@@ -26,6 +26,7 @@ import { MediaPersonScreen } from './MediaPersonScreen.js'
 import { MediaSearchScreen } from './MediaSearchScreen.js'
 import { MediaSeriesScreen } from './MediaSeriesScreen.js'
 import { MediaSettingsScreen } from './MediaSettingsScreen.js'
+import { MediaSubtitleLookScreen } from './MediaSubtitleLookScreen.js'
 import { popStack, popToRoot } from './media-back.js'
 import { MediaFrameProvider } from './media-frame.js'
 import {
@@ -51,8 +52,9 @@ import {
 const Stack = createNativeStackNavigator()
 
 /**
- * The two pages with a bar to drag. From iOS 26 the back swipe can begin anywhere on a page and takes
- * the finger from the bar, so it is off here: the player's own Back and the shell's bar leave them.
+ * The pages with a bar to drag. From iOS 26 the back swipe can begin anywhere on a page and takes
+ * the finger from the bar, so it is off here: the player's own Back and the shell's bar leave them;
+ * the subtitle look has its header's.
  */
 const DRAG_PAGE = { gestureEnabled: false } as const
 
@@ -142,6 +144,10 @@ function SettingsRoute({ route }: RouteProps<SettingsParams>): React.JSX.Element
   return withCastBar(<MediaSettingsScreen {...route.params} />)
 }
 
+function SubtitleLookRoute(_props: RouteProps<NoParams>): React.JSX.Element {
+  return withCastBar(<MediaSubtitleLookScreen />)
+}
+
 const HOME_PARAMS: BrowseParams = { section: 'home' }
 
 /** The props the host mounts a plugin root with (host API doc, "Bundle"): the viewer-kit declares no type for them. */
@@ -196,6 +202,8 @@ export function MediaPluginApp({ initialPath: opened }: PluginRootProps): React.
           <Stack.Screen name="Collection" component={CollectionRoute} />
           <Stack.Screen name="List" component={ListRoute} />
           <Stack.Screen name="Settings" component={SettingsRoute} />
+          {/* a finger drags its sliders: the back swipe would take it */}
+          <Stack.Screen name="SubtitleLook" component={SubtitleLookRoute} options={DRAG_PAGE} />
         </Stack.Navigator>
       </NavigationContainer>
     </MediaFrameProvider>

@@ -59,11 +59,20 @@ declare module 'react-native' {
     readonly right?: Size
     readonly bottom?: Size
     readonly opacity?: number
+    readonly transform?: readonly (
+      | { readonly translateX: number }
+      | { readonly translateY: number }
+    )[]
   }
   export interface TextStyle extends ViewStyle {
     readonly color?: string
     readonly fontSize?: number
-    readonly fontWeight?: 'normal' | 'bold' | '500' | '600' | '700'
+    readonly fontWeight?: 'normal' | 'bold' | '500' | '600' | '700' | '800'
+    readonly fontStyle?: 'normal' | 'italic'
+    readonly textDecorationLine?: 'none' | 'underline'
+    readonly textShadowColor?: string
+    readonly textShadowOffset?: { readonly width: number; readonly height: number }
+    readonly textShadowRadius?: number
     readonly lineHeight?: number
     readonly textAlign?: 'left' | 'center' | 'right'
     readonly textTransform?: 'uppercase' | 'lowercase' | 'none'
@@ -340,6 +349,8 @@ declare module 'expo-linear-gradient' {
   import type { StyleProp, ViewStyle } from 'react-native'
   export interface LinearGradientProps {
     readonly colors: readonly [string, string, ...string[]]
+    /** Where each colour stands, 0..1. */
+    readonly locations?: readonly [number, number, ...number[]]
     /** Where the gradient runs from and to, as fractions of the box; top to bottom when left out. */
     readonly start?: { readonly x: number; readonly y: number }
     readonly end?: { readonly x: number; readonly y: number }
@@ -423,7 +434,6 @@ declare module 'react-native-video' {
     /** 0..1, the player's own level (the web build; a phone uses the device volume). */
     readonly volume?: number
     readonly muted?: boolean
-    readonly subtitleStyle?: { readonly fontSize: number } | undefined
     readonly selectedAudioTrack?: SelectedTrack
     readonly selectedTextTrack?: SelectedTrack
     readonly allowsExternalPlayback?: boolean
@@ -437,6 +447,10 @@ declare module 'react-native-video' {
     /** The headphones went away and the sound would come out of the speaker. */
     readonly onAudioBecomingNoisy?: () => void
     readonly onPictureInPictureStatusChanged?: (data: { readonly isActive: boolean }) => void
+    /** The picture went to another screen (AirPlay), or came back. An iPhone only. */
+    readonly onExternalPlaybackChange?: (data: {
+      readonly isExternalPlaybackActive: boolean
+    }) => void
     /** The picture waits for data (`true`) or has enough to go on. A platform may not report the first load. */
     readonly onBuffer?: (data: { readonly isBuffering: boolean }) => void
     readonly onError?: (error: unknown) => void

@@ -44,6 +44,8 @@ export const MEDIA_SEARCH = '/search'
 export const MEDIA_SETTINGS = '/settings'
 /** Only the account of the online subtitles: where the player sends who has to fill it in. */
 export const MEDIA_SUBTITLE_SETTINGS = '/settings?section=subtitles'
+/** How the person's own subtitles look. */
+export const MEDIA_SUBTITLE_LOOK = '/settings/subtitle-look'
 
 export interface BrowseParams {
   readonly section: MediaSection
@@ -118,6 +120,7 @@ export type MediaRoute =
   | { readonly name: 'Bin'; readonly params: NoParams }
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: SettingsParams }
+  | { readonly name: 'SubtitleLook'; readonly params: NoParams }
 
 /** The section a path belongs to; Home for the root and anything unknown. */
 export function activeMediaSection(path: string): MediaSection {
@@ -293,6 +296,7 @@ export function parseMediaPath(path: string): MediaRoute | null {
   const files = /^\/files\/([^/]+)(?:\/(history)|\/season\/(\d{1,4}|none))?$/.exec(clean)
   if (files !== null) return parseFiles(files[1], files[2], files[3])
   if (clean === '/search') return { name: 'Search', params: {} }
+  if (clean === MEDIA_SUBTITLE_LOOK) return { name: 'SubtitleLook', params: {} }
   if (clean === '/settings') {
     const subtitles = /(?:^|&)section=subtitles(?:&|$)/.test(query)
     return { name: 'Settings', params: subtitles ? { section: 'subtitles' } : {} }

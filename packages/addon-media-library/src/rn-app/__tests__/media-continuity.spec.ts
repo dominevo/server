@@ -140,6 +140,7 @@ describe("the person's playback preferences on the hub", () => {
       introSkip: 'auto',
       audioLanguage: '',
       subtitleLanguage: null,
+      subtitleLook: null,
     })
     expect(hub === null ? null : hubPlaybackPrefs(hub)).toEqual({
       ...DEFAULT_PLAYBACK_PREFS,
@@ -158,8 +159,14 @@ describe("the person's playback preferences on the hub", () => {
       introSkip: null,
       audioLanguage: null,
       subtitleLanguage: null,
+      subtitleLook: null,
     }
     expect(handoverValues(untouched, HOLDS_NOTHING)).toEqual({})
+    // a size kept before the looks is one of the things the person changed
+    const large = { ...DEFAULT_MEDIA_PREFS.subtitleLook, size: 135 }
+    expect(handoverValues({ ...untouched, subtitleLook: large }, HOLDS_NOTHING)).toEqual({
+      subtitleLook: large,
+    })
     const changed = devicePlaybackPrefs(
       {
         ...DEFAULT_MEDIA_PREFS,

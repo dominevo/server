@@ -68,11 +68,11 @@ const bar = () => {
 }
 
 describe('the pages of the app', () => {
-  it('the player and the remote have no back swipe; every other page keeps it', () => {
+  it('the pages with a bar to drag have no back swipe; every other page keeps it', () => {
     resetFakeHost()
     render(createElement(MediaPluginApp, { appId: 'media', initialPath: '' }))
     const off = declaredScreens.filter((s) => s.options?.gestureEnabled === false)
-    expect(off.map((s) => s.name)).toEqual(['Play', 'Cast'])
+    expect(off.map((s) => s.name)).toEqual(['Play', 'Cast', 'SubtitleLook'])
     expect(declaredScreens.length).toBeGreaterThan(5)
   })
 

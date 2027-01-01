@@ -1,12 +1,11 @@
 /**
  * MediaPlayerSheets — the pickers of the player's bottom row: the playback
- * speed (this playback only), the subtitles ("Aa": which track, the delay of an
- * external one, the stored size) and the chapter jump list. A pick applies at
+ * speed (this playback only), the subtitles ("Aa": their look, which track, the delay of an
+ * external one) and the chapter jump list. A pick applies at
  * once and closes the sheet; the delay steps keep it open.
  */
 import React from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { SUBTITLE_SIZES, type SubtitleSize } from './media-prefs-store.js'
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import {
   SPEED_OPTIONS,
   speedLabel,
@@ -25,6 +24,12 @@ import { SPACING, TABULAR, TYPOGRAPHY } from './media-tokens.js'
 import { formatClock } from './media-progress.js'
 import { Icon, MenuRow, PickerSheet, useKitLanguage, useKitTheme } from '@dominevo/viewer-kit'
 import { SheetCloseButton } from './components/SheetCloseButton.js'
+import {
+  MediaSubtitleShortStyle,
+  type SubtitleDrawing,
+} from './components/MediaSubtitleShortStyle.js'
+import { MediaPlayerSidePanel } from './MediaPlayerSidePanel.js'
+import type { SubtitleLookHandle } from './use-subtitle-look.js'
 import type { SleepChoice } from './media-sleep-timer.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -45,6 +50,30 @@ function SheetFrame({ title, testID, onClose, children }: SheetFrameProps): Reac
     >
       {children}
     </PickerSheet>
+  )
+}
+
+/** The subtitle choices: a panel beside the picture on a wide window, else a sheet at its foot. */
+function SubtitleFrame({
+  panelWidth,
+  title,
+  onClose,
+  children,
+}: {
+  readonly panelWidth: number
+  readonly title: string
+  readonly onClose: () => void
+  readonly children: React.ReactNode
+}): React.JSX.Element {
+  const testID = 'media-subtitle-style-sheet'
+  return panelWidth > 0 ? (
+    <MediaPlayerSidePanel width={panelWidth} title={title} testID={testID} onClose={onClose}>
+      {children}
+    </MediaPlayerSidePanel>
+  ) : (
+    <SheetFrame title={title} testID={testID} onClose={onClose}>
+      {children}
+    </SheetFrame>
   )
 }
 
@@ -141,31 +170,42 @@ export interface MediaSubtitleSheetProps {
   /** The shown external subtitle, if any. */
   readonly externalId: string | null
   readonly delayMs: number
-  /** Whether the player styles subtitles here (Android only). */
-  readonly sizeAvailable: boolean
-  readonly size: SubtitleSize
+  readonly look: SubtitleLookHandle
+  /** Who draws the chosen track. */
+  readonly drawing: SubtitleDrawing
+  /** The width of the panel beside the picture; 0 for a sheet at the foot. */
+  readonly panelWidth: number
+  /** How tall the sheet's content is: the subtitles stay above it. */
+  readonly onHeight: (height: number) => void
+  readonly onMoreLook: () => void
   readonly onText: (index: number | null) => void
   readonly onExternal: (id: string, language: string | null) => void
   readonly onDelay: (ms: number) => void
-  readonly onSize: (size: SubtitleSize) => void
   /** Open the online search (its own sheet). */
   readonly onSearchOnline: () => void
   readonly onClose: () => void
 }
 
-/** The "Aa" sheet: which subtitles show, the delay of an external one, and the size. */
+/** What the sheet's header and margins add to its content's height. */
+const SHEET_CHROME = 72
+/** The sheet leaves the picture its share of an upright window. */
+const SHEET_SHARE = 0.45
+
+/** The "Aa" sheet: how the subtitles look, which show, and the delay of an external one. */
 export function MediaSubtitleSheet({
   textTracks,
   externalSubtitles,
   text,
   externalId,
   delayMs,
-  sizeAvailable,
-  size,
+  look,
+  drawing,
+  panelWidth,
+  onHeight,
+  onMoreLook,
   onText,
   onExternal,
   onDelay,
-  onSize,
   onSearchOnline,
   onClose,
 }: MediaSubtitleSheetProps): React.JSX.Element {
@@ -180,20 +220,17 @@ export function MediaSubtitleSheet({
   const heading = (label: string): React.JSX.Element => (
     <Text style={[styles.heading, { color: colors.foregroundMuted }]}>{label}</Text>
   )
-  const sizeLabels: Readonly<Record<SubtitleSize, string>> = {
-    small: t('media.player.subtitleSizeSmall'),
-    medium: t('media.player.subtitleSizeMedium'),
-    large: t('media.player.subtitleSizeLarge'),
-  }
+  const { height: windowHeight } = useWindowDimensions()
   const off = text === null && externalId === null
   return (
-    <SheetFrame
-      title={t('media.player.subtitles')}
-      testID="media-subtitle-style-sheet"
-      onClose={onClose}
-    >
+    <SubtitleFrame panelWidth={panelWidth} title={t('media.player.subtitles')} onClose={onClose}>
       {/* scroll-inset-ok: the body of a sheet, bounded by the sheet */}
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView
+        style={panelWidth > 0 ? styles.fill : { maxHeight: windowHeight * SHEET_SHARE }}
+        contentContainerStyle={styles.list}
+        onLayout={(e) => onHeight(e.nativeEvent.layout.height + SHEET_CHROME)}
+      >
+        <MediaSubtitleShortStyle handle={look} drawing={drawing} onMore={onMoreLook} />
         {textTracks.length + externalSubtitles.length > 0 ? (
           <View>
             {heading(t('media.player.subtitles'))}
@@ -286,25 +323,8 @@ export function MediaSubtitleSheet({
             )}
           </View>
         ) : null}
-        {sizeAvailable ? (
-          <View>
-            {heading(t('media.player.subtitleStyle'))}
-            {SUBTITLE_SIZES.map((option) => (
-              <MenuRow
-                key={option}
-                label={sizeLabels[option]}
-                selected={size === option}
-                trailing={mark(size === option)}
-                onPress={() => {
-                  onSize(option)
-                  onClose()
-                }}
-              />
-            ))}
-          </View>
-        ) : null}
       </ScrollView>
-    </SheetFrame>
+    </SubtitleFrame>
   )
 }
 
@@ -352,6 +372,7 @@ export function MediaChaptersSheet({
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   list: { paddingBottom: SPACING.lg },
   heading: {
     fontSize: TYPOGRAPHY.size.sm,

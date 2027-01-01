@@ -9,6 +9,7 @@ import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MediaOnlineSubtitleSheet } from '../MediaOnlineSubtitleSheet.js'
+import { DEFAULT_SUBTITLE_LOOK } from '../media-subtitle-look.js'
 import { MediaSubtitleSheet } from '../MediaPlayerSheets.js'
 import {
   describeSubtitleError,
@@ -74,12 +75,22 @@ describe('the "Search online" row', () => {
         text: null,
         externalId: null,
         delayMs: 0,
-        sizeAvailable: false,
-        size: 'medium',
+        look: {
+          look: DEFAULT_SUBTITLE_LOOK,
+          customised: false,
+          source: 'hub',
+          preview: () => undefined,
+          change: () => undefined,
+          pick: () => undefined,
+          reset: () => undefined,
+        },
+        drawing: 'app',
+        panelWidth: 0,
+        onHeight: () => undefined,
+        onMoreLook: () => undefined,
         onText: () => undefined,
         onExternal: () => undefined,
         onDelay: () => undefined,
-        onSize: () => undefined,
         onSearchOnline,
         onClose: () => undefined,
       }),

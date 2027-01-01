@@ -111,6 +111,25 @@ export type MediaIntroSkipMode = z.infer<typeof MediaIntroSkipModeSchema>
 /** A language a preference names: a short code such as `it`; the empty string is "no preference". */
 const PreferenceLanguageSchema = z.string().max(35)
 
+/** The ready looks of the subtitles the app draws. */
+export const MEDIA_SUBTITLE_PRESETS = ['classic', 'box', 'yellow', 'contrast', 'soft'] as const
+export const MEDIA_SUBTITLE_COLOURS = ['white', 'yellow', 'cyan', 'green', 'grey'] as const
+export const MEDIA_SUBTITLE_OUTLINES = ['none', 'soft', 'normal', 'strong'] as const
+
+/** How a person's subtitles look: a ready look and what they changed in it. */
+export const MediaSubtitleLookSchema = z.object({
+  preset: z.enum(MEDIA_SUBTITLE_PRESETS),
+  /** Text size, percent of the standard one. */
+  size: z.number().int().min(50).max(175),
+  colour: z.enum(MEDIA_SUBTITLE_COLOURS),
+  /** Distance from the foot of the picture, percent of its height. */
+  height: z.number().int().min(0).max(30),
+  outline: z.enum(MEDIA_SUBTITLE_OUTLINES),
+  /** How solid the box behind the text is, percent; 0 is no box. */
+  background: z.number().int().min(0).max(100),
+})
+export type MediaSubtitleLook = z.infer<typeof MediaSubtitleLookSchema>
+
 const PlaybackPrefsFields = {
   /** At the end of an episode, start the next one after the countdown. */
   autoplayNext: z.boolean(),
@@ -120,6 +139,7 @@ const PlaybackPrefsFields = {
   introSkip: MediaIntroSkipModeSchema,
   audioLanguage: PreferenceLanguageSchema,
   subtitleLanguage: PreferenceLanguageSchema,
+  subtitleLook: MediaSubtitleLookSchema,
 } as const
 
 /**
@@ -133,6 +153,7 @@ export const MediaPlaybackPrefsSchema = z.object({
   introSkip: PlaybackPrefsFields.introSkip.nullable(),
   audioLanguage: PlaybackPrefsFields.audioLanguage.nullable(),
   subtitleLanguage: PlaybackPrefsFields.subtitleLanguage.nullable(),
+  subtitleLook: PlaybackPrefsFields.subtitleLook.nullable(),
 })
 export type MediaPlaybackPrefs = z.infer<typeof MediaPlaybackPrefsSchema>
 

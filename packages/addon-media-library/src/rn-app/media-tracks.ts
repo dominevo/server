@@ -361,26 +361,3 @@ export function pipAvailable(platform: string): boolean {
 export function pipOnLeave(platform: string, paused: boolean, ended: boolean): boolean {
   return pipAvailable(platform) && !paused && !ended
 }
-
-/** Subtitle sizes in sp, smallest first. */
-const SUBTITLE_FONT: Readonly<Record<'small' | 'medium' | 'large', number>> = {
-  small: 14,
-  medium: 18,
-  large: 24,
-}
-
-/**
- * The size of the subtitles is styled by react-native-video on Android only
- * (`subtitleStyle`); iOS and the web draw them with the system's own captions.
- */
-export function subtitleStyleAvailable(platform: string): boolean {
-  return platform === 'android'
-}
-
-/** The player's `subtitleStyle` for a size; `undefined` where it is not applied. */
-export function subtitleStyleFor(
-  platform: string,
-  size: 'small' | 'medium' | 'large',
-): { readonly fontSize: number } | undefined {
-  return subtitleStyleAvailable(platform) ? { fontSize: SUBTITLE_FONT[size] } : undefined
-}

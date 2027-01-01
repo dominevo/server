@@ -24,7 +24,7 @@ describe('the Media settings on a viewer without the settings-form kit exports',
     const view = mountScreen(createElement(MediaSettingsBody), {}, (h) => {
       h.isAdmin = true
     })
-    expect(view.getByText('Subtitle size')).toBeTruthy()
+    expect(view.getByText('Subtitle look')).toBeTruthy()
     expect(view.queryAllByRole('tab')).toEqual([])
     expect(view.queryByTestId('settings-schema-form')).toBeNull()
   })

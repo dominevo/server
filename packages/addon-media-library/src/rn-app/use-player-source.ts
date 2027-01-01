@@ -51,6 +51,8 @@ export interface PlayerSource {
   readonly supported: boolean
   /** What to hand the player; `null` while there is nothing to play yet. */
   readonly source: VideoSource | null
+  /** Where the chosen subtitle file is read, its delay applied; `null` with none or no address yet. */
+  readonly subtitleUrl: string | null
   /** Ask for fresh links (a retry); nothing to do when the file is read directly. */
   readonly remint: () => void
   /** The start changed: the source, which may already wait behind a page that asks, is built anew. */
@@ -87,6 +89,15 @@ export function usePlayerSource({
     if (playUrl === null && ready) setPlayUrl(url)
   }, [playUrl, ready, url])
 
+  const subtitlePath =
+    externalSub === null
+      ? null
+      : viaLinks
+        ? (linkData?.subtitles[externalSub.id] ?? null)
+        : externalSub.path
+  const subtitleUrl =
+    subtitlePath === null ? null : urls.resolve(externalSubtitlePath(subtitlePath, delayMs))
+
   // The file or the stream, plus the chosen external subtitle carrying its delay.
   const file = useMemo((): VideoSource | null => {
     // A link carries its own proof: a plain src, no headers.
@@ -94,16 +105,12 @@ export function usePlayerSource({
       playUrl === null ? null : viaLinks ? { uri: playUrl } : authedSource(playUrl, urls.headersFor)
     const base = stream === undefined ? own : stream
     if (base === null) return null
-    if (externalSub === null) return base
-    const subPath = viaLinks ? (linkData?.subtitles[externalSub.id] ?? null) : externalSub.path
-    if (subPath === null) return base
-    const subUrl = urls.resolve(externalSubtitlePath(subPath, delayMs))
-    if (subUrl === null) return base
-    const track = externalTextTrack(externalSub, subUrl)
+    if (externalSub === null || subtitleUrl === null) return base
+    const track = externalTextTrack(externalSub, subtitleUrl)
     // A stream has a file beside it only in a browser, which sends what it sends with any request.
     if (stream !== undefined) return { ...base, textTracks: [track] }
-    return withExternalTrack(base, track, viaLinks ? undefined : urls.headersFor(subUrl))
-  }, [playUrl, urls, externalSub, delayMs, viaLinks, linkData, stream])
+    return withExternalTrack(base, track, viaLinks ? undefined : urls.headersFor(subtitleUrl))
+  }, [playUrl, urls, externalSub, subtitleUrl, viaLinks, stream])
   const given = useRef<{
     readonly key: string
     readonly source: VideoSource
@@ -130,6 +137,7 @@ export function usePlayerSource({
   return {
     supported,
     source: ready || stream !== undefined ? (given.current?.source ?? null) : null,
+    subtitleUrl,
     remint,
     rebuild: () => setPlayUrl(null),
     failed: () => {

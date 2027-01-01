@@ -4,7 +4,6 @@
  * The player holds what is chosen; this only mounts the sheet that is open.
  */
 import React from 'react'
-import { Platform } from 'react-native'
 import { MediaOnlineSubtitleSheet } from './MediaOnlineSubtitleSheet.js'
 import {
   MediaChaptersSheet,
@@ -14,7 +13,6 @@ import {
 } from './MediaPlayerSheets.js'
 import { MediaTrackSheet } from './MediaTrackSheet.js'
 import { chapterIndexAt, type PlayerChapter } from './media-chapters.js'
-import type { SubtitleSize } from './media-prefs-store.js'
 import {
   sleepChoiceOf,
   sleepChoices,
@@ -23,7 +21,9 @@ import {
   type SleepTimer,
 } from './media-sleep-timer.js'
 import type { ExternalSubtitle } from './media-subtitles.js'
-import { subtitleStyleAvailable, type PlayerTrack } from './media-tracks.js'
+import type { PlayerTrack } from './media-tracks.js'
+import type { SubtitleDrawing } from './components/MediaSubtitleShortStyle.js'
+import type { SubtitleLookHandle } from './use-subtitle-look.js'
 import { useMediaT } from './use-media-t.js'
 
 export type PlayerSheetId = 'tracks' | 'speed' | 'subtitle' | 'online' | 'chapters' | 'sleep'
@@ -47,8 +47,13 @@ export interface MediaPlayerSheetStackProps {
   readonly onDelay: (ms: number) => void
   readonly speed: number
   readonly onSpeed: (speed: number) => void
-  readonly subtitleSize: SubtitleSize
-  readonly onSubtitleSize: (size: SubtitleSize) => void
+  readonly subtitleLook: SubtitleLookHandle
+  readonly subtitleDrawing: SubtitleDrawing
+  /** The width of the subtitle panel beside the picture; 0 where it is a sheet. */
+  readonly panelWidth: number
+  readonly onSubtitleSheetHeight: (height: number) => void
+  /** The page with every option of the look. */
+  readonly onSubtitleLook: () => void
   readonly sleep: SleepTimer
   readonly onSleep: (timer: SleepTimer) => void
   readonly hasNext: boolean
@@ -102,12 +107,14 @@ export function MediaPlayerSheetStack(props: MediaPlayerSheetStackProps): React.
           text={props.text}
           externalId={props.externalSub?.id ?? null}
           delayMs={props.delayMs}
-          sizeAvailable={subtitleStyleAvailable(Platform.OS)}
-          size={props.subtitleSize}
+          look={props.subtitleLook}
+          drawing={props.subtitleDrawing}
+          panelWidth={props.panelWidth}
+          onHeight={props.onSubtitleSheetHeight}
+          onMoreLook={props.onSubtitleLook}
           onText={props.onText}
           onExternal={props.onExternal}
           onDelay={props.onDelay}
-          onSize={props.onSubtitleSize}
           onSearchOnline={() => onOpen('online')}
           onClose={close}
         />

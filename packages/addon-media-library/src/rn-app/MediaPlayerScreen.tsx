@@ -8,7 +8,7 @@
  * a vertical swipe at the right edge is the volume, a sideways one at the top centre the
  * brightness; headphones taken off pause it where the
  * app says so; the bottom row has speed, lock,
- * subtitle size and the next episode.
+ * subtitles and the next episode. Text subtitles are drawn by the app over the picture.
  */
 import { MediaPlayerRefusal, playerRefusal } from './MediaPlayerRefusal.js'
 import { useCastSheet } from './use-cast-sheet.js'
@@ -39,8 +39,6 @@ import {
   speedLabel,
   pipAvailable,
   pipOnLeave,
-  subtitleStyleFor,
-  textSelection,
 } from './media-tracks.js'
 import { MediaPlayerOverlay } from './MediaPlayerOverlay.js'
 import { MediaPlayerSheetStack, type PlayerSheetId } from './MediaPlayerSheetStack.js'
@@ -76,7 +74,10 @@ import { usePlayerLeave } from './use-player-leave.js'
 import { usePlayerWait } from './use-player-wait.js'
 import { MediaPlayerWaiting } from './MediaPlayerWaiting.js'
 import { usePlayerTracks } from './use-player-tracks.js'
-import { externalSelection } from './media-subtitles.js'
+import { MediaSubtitleOverlay } from './MediaSubtitleOverlay.js'
+import { sidePanelWidth } from './MediaPlayerSidePanel.js'
+import { usePlayerSubtitles } from './use-player-subtitles.js'
+import { useSubtitleLook } from './use-subtitle-look.js'
 import { useTrickplay } from './use-trickplay.js'
 import {
   autoplayDue,
@@ -95,7 +96,7 @@ import { usePlayerHeadphones } from './use-player-headphones.js'
 import { MediaPlayerPill } from './MediaPlayerPill.js'
 import { playerTopBarHeight } from './MediaPlayerBars.js'
 import { episodeThumbPath } from './media-watched.js'
-import { MEDIA_SUBTITLE_SETTINGS, playPath } from './media-routes.js'
+import { MEDIA_SUBTITLE_LOOK, MEDIA_SUBTITLE_SETTINGS, playPath } from './media-routes.js'
 import {
   useItem,
   useMediaLanguage,
@@ -143,15 +144,16 @@ export function MediaPlayerScreen({
   const positionKnown = askedStartMs !== null || saved.data !== undefined
   const parent = useItem(item.data?.seriesId ?? null)
   const next = useNextEpisode(item.data ?? null)
-  // The person's preferences (the hub's, or this device's until it answers); the subtitle size is the device's.
+  // The person's preferences (the hub's, or this device's until it answers).
   const playbackPrefs = usePlaybackPrefs().values
   const autoplayNext = playbackPrefs.autoplayNext
   const hydratePrefs = useMediaPrefsStore((s) => s.hydrate)
   const preferredSubtitle = playbackPrefs.subtitleLanguage
   const stillWatching = playbackPrefs.stillWatching
   const stillWatchingAfter = playbackPrefs.stillWatchingAfter
-  const subtitleSize = useMediaPrefsStore((s) => s.subtitleSize)
-  const setSubtitleSize = useMediaPrefsStore((s) => s.setSubtitleSize)
+  const subtitleLook = useSubtitleLook()
+  // How much of the window's foot the subtitle sheet covers, once it measured itself.
+  const [sheetHeight, setSheetHeight] = useState(0)
   const introSkip = playbackPrefs.introSkip
   const confirm = useConfirm()
   const notice = useMediaNotice()
@@ -346,6 +348,26 @@ export function MediaPlayerScreen({
     stream: stream.covers ? stream.source : undefined,
   })
   const source = stream.covers && sentToTv ? null : playback.source
+  const subtitles = usePlayerSubtitles({
+    file:
+      externalSub === null
+        ? null
+        : {
+            id: externalSub.id,
+            url: playback.subtitleUrl,
+            headers:
+              playback.subtitleUrl === null ? undefined : urls.headersFor(playback.subtitleUrl),
+          },
+    streamUrl: stream.covers && !filesBeside ? (source?.uri ?? null) : null,
+    rendition: tracks.reportedName,
+    text,
+    textTracks,
+    streams: file?.streams ?? NO_STREAMS,
+    positionMs,
+  })
+  const panelWidth =
+    sheet === 'subtitle' ? sidePanelWidth({ width: windowWidth, height: windowHeight }) : 0
+  const videoStream = file?.streams.find((s) => s.kind === 'video')
   const loadFailed =
     item.isError || (item.isSuccess && (detail === null || detail.playPath === null))
   // Why there is no picture to control, if so: only leaving is a key's to do then.
@@ -590,7 +612,8 @@ export function MediaPlayerScreen({
         goNext(false)
         return
       case 'exit':
-        if (keysOpen) setKeysOpen(false)
+        if (panelWidth > 0) setSheet(null)
+        else if (keysOpen) setKeysOpen(false)
         else close()
         return
       case 'fullscreen':
@@ -600,7 +623,8 @@ export function MediaPlayerScreen({
   const desktop = useDesktopPlayer({
     enabled: wide,
     context: {
-      sheetOpen: cast.isOpen || sheet !== null,
+      // the panel beside the picture is not a dialog: the keys keep working, Escape closes it
+      sheetOpen: cast.isOpen || (sheet !== null && panelWidth === 0),
       locked,
     },
     onAction: onKey,
@@ -747,12 +771,9 @@ export function MediaPlayerScreen({
           controls={false}
           paused={paused || ended}
           rate={speed}
-          subtitleStyle={subtitleStyleFor(Platform.OS, subtitleSize)}
           // A stream carries the one sound track it was asked for.
           selectedAudioTrack={audioSelection(onStream ? null : audio)}
-          selectedTextTrack={
-            externalSub === null ? textSelection(text) : externalSelection(externalSub.id)
-          }
+          selectedTextTrack={subtitles.selectedTextTrack}
           onAudioTracks={onAudioTracks}
           onTextTracks={onTextTracks}
           allowsExternalPlayback
@@ -764,7 +785,11 @@ export function MediaPlayerScreen({
           onBuffer={wait.onBuffer}
           onEnd={onEnd}
           onAudioBecomingNoisy={headphones.disconnected}
-          onPictureInPictureStatusChanged={headphones.pictureInPicture}
+          onPictureInPictureStatusChanged={(status) => {
+            headphones.pictureInPicture(status)
+            subtitles.onPictureInPicture(status)
+          }}
+          onExternalPlaybackChange={subtitles.onExternalPlayback}
           onError={(e: unknown) => {
             logger.warn('media', 'playback failed', {
               itemId,
@@ -780,6 +805,23 @@ export function MediaPlayerScreen({
         />
       ) : null}
 
+      <MediaSubtitleOverlay
+        cues={subtitles.cues}
+        positionMs={positionMs}
+        running={!paused && !ended && !waiting}
+        speed={speed}
+        look={subtitleLook.look}
+        window={{ width: windowWidth, height: windowHeight }}
+        video={
+          videoStream?.width != null && videoStream.height != null
+            ? { width: videoStream.width, height: videoStream.height }
+            : null
+        }
+        insets={insets}
+        panelWidth={panelWidth}
+        reserved={sheet === 'subtitle' && panelWidth === 0 ? sheetHeight : 0}
+      />
+
       <View
         accessibilityLabel={t('media.player.toggleControls')}
         style={StyleSheet.absoluteFill}
@@ -793,7 +835,7 @@ export function MediaPlayerScreen({
         <UnlockLayer top={insets.top + SPACING.md} onUnlock={() => setLocked(false)} />
       ) : null}
 
-      {controlsShown && !locked ? (
+      {controlsShown && !locked && panelWidth === 0 ? (
         <MediaPlayerOverlay
           computer={wide}
           insets={insets}
@@ -915,8 +957,14 @@ export function MediaPlayerScreen({
         onDelay={tracks.changeDelay}
         speed={speed}
         onSpeed={setSpeed}
-        subtitleSize={subtitleSize}
-        onSubtitleSize={setSubtitleSize}
+        subtitleLook={subtitleLook}
+        subtitleDrawing={subtitles.drawing}
+        panelWidth={panelWidth}
+        onSubtitleSheetHeight={setSheetHeight}
+        onSubtitleLook={() => {
+          setSheet(null)
+          nav.open(MEDIA_SUBTITLE_LOOK)
+        }}
         sleep={sleep}
         onSleep={sleeper.set}
         hasNext={nextEpisode !== null}
@@ -935,6 +983,7 @@ export function MediaPlayerScreen({
 const PLAYS: Playability = { verdict: 'plays' }
 const NO_CHAPTERS: NonNullable<MediaItemDetail['chapters']> = []
 const NO_EXTERNAL: NonNullable<MediaItemDetail['externalSubtitles']> = []
+const NO_STREAMS: NonNullable<MediaItemDetail['file']>['streams'] = []
 
 const styles = StyleSheet.create({
   page: { flex: 1 },

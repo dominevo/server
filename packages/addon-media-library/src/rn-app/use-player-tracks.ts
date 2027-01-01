@@ -56,6 +56,8 @@ export interface PlayerTracks {
   readonly textTracks: readonly PlayerTrack[]
   readonly audio: number | null
   readonly text: number | null
+  /** The name the player reports for the shown track: on a stream, its rendition's. */
+  readonly reportedName: string | null
   /** The external subtitle file shown instead of an embedded track, and its delay. */
   readonly externalId: string | null
   readonly delayMs: number
@@ -255,6 +257,7 @@ export function usePlayerTracks({
     textTracks,
     audio,
     text,
+    reportedName: reported.find((track) => track.index === text)?.title ?? null,
     externalId: fileIsRendition ? null : externalId,
     delayMs,
     reloadAt,

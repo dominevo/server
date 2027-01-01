@@ -279,7 +279,7 @@ describe('the subtitles of a stream', () => {
 
   it('lists the renditions once each, a file marked as one, with no delay', async () => {
     const view = await play()
-    fireEvent.click(view.getByLabelText('Subtitle size'))
+    fireEvent.click(view.getByLabelText('Subtitle look'))
     view.getByText('Italian')
     view.getByText('English')
     view.getByText('English · File')
@@ -313,7 +313,7 @@ describe('the subtitles of a stream', () => {
     })
     at(603)
     at(604)
-    fireEvent.click(view.getByLabelText('Subtitle size'))
+    fireEvent.click(view.getByLabelText('Subtitle look'))
     fireEvent.click(view.getByTestId('media-subtitle-search-online'))
     fireEvent.click(await view.findByText('Found.WEB'))
     await waitFor(() => expect(fakeHost.video?.source?.uri).toBe(urlOf('s2')))
@@ -358,7 +358,7 @@ describe('the subtitles of a stream', () => {
     expect(chosen()).toEqual({ type: 'disabled' })
     loadWith(LISTED)
     await waitFor(() => expect(chosen()).toEqual({ type: 'index', value: 1 }))
-    view.getByLabelText('Subtitle size')
+    view.getByLabelText('Subtitle look')
   })
 })
 
@@ -393,7 +393,7 @@ describe('the subtitle files of a stream in a browser', () => {
     load()
     at(603)
     at(604)
-    fireEvent.click(view.getByLabelText('Subtitle size'))
+    fireEvent.click(view.getByLabelText('Subtitle look'))
     fireEvent.click(view.getByLabelText('Show subtitles 0.1 s later'))
     await waitFor(() =>
       expect(fakeHost.video?.source?.textTracks).toEqual([

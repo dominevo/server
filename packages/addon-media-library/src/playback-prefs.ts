@@ -1,5 +1,6 @@
 import {
   MEDIA_INTRO_SKIP_MODES,
+  MediaSubtitleLookSchema,
   type IScopedLogger,
   type MediaPlaybackPrefs,
   type MediaPlaybackPrefsPatch,
@@ -25,6 +26,7 @@ const NO_PREFS: MediaPlaybackPrefs = {
   introSkip: null,
   audioLanguage: null,
   subtitleLanguage: null,
+  subtitleLook: null,
 }
 
 export const NO_SERIES_LANGUAGE: MediaSeriesLanguage = {
@@ -40,6 +42,7 @@ const PREF_FIELDS = [
   'introSkip',
   'audioLanguage',
   'subtitleLanguage',
+  'subtitleLook',
 ] as const satisfies readonly (keyof MediaPlaybackPrefs)[]
 
 const SERIES_FIELDS = [
@@ -57,6 +60,7 @@ function toPrefs(row: PlaybackPrefsRow | undefined): MediaPlaybackPrefs {
     introSkip: MEDIA_INTRO_SKIP_MODES.find((mode) => mode === row.introSkip) ?? null,
     audioLanguage: row.audioLanguage ?? null,
     subtitleLanguage: row.subtitleLanguage ?? null,
+    subtitleLook: MediaSubtitleLookSchema.safeParse(row.subtitleLook).data ?? null,
   }
 }
 
