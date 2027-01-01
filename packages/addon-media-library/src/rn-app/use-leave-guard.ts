@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigation, usePreventRemove } from '@react-navigation/native'
 import { useConfirm } from '@dominevo/viewer-kit'
+import { useMediaFrame } from './media-frame.js'
 import { useMediaT } from './use-media-t.js'
 
 interface Dispatcher {
@@ -14,12 +15,13 @@ interface Dispatcher {
 export function useLeaveGuard(dirty: boolean): void {
   const t = useMediaT()
   const confirm = useConfirm()
+  const { noteStay } = useMediaFrame()
   const navigation = useNavigation<Dispatcher>()
   /** The action to replay. Set first, so the hold is off by the time it runs. */
   const [leaving, setLeaving] = useState<{ readonly action: unknown } | null>(null)
   const asking = useRef(false)
   usePreventRemove(dirty && leaving === null, ({ data }) => {
-    // popping to the root asks for the same screen again and again: one question
+    // Back pressed again while the question is open: one question
     if (asking.current) return
     asking.current = true
     void confirm({
@@ -31,6 +33,7 @@ export function useLeaveGuard(dirty: boolean): void {
     }).then((leave) => {
       asking.current = false
       if (leave) setLeaving({ action: data.action })
+      else noteStay()
     })
   })
   useEffect(() => {

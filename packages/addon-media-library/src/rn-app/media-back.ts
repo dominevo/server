@@ -5,12 +5,20 @@ export interface BackTarget {
   readonly goBack: () => void
 }
 
-/** More screens than anybody stacks: the loop below ends even if the container never says it is at its root. */
-const MAX_POPS = 100
+/** What leaving every page at once needs from it. */
+export interface RootTarget extends BackTarget {
+  readonly dispatch: (action: { readonly type: 'POP_TO_TOP' }) => void
+}
 
-/** Leaves every screen above the stack's root (a section picked in the side column). */
-export function popToRoot(nav: BackTarget | null): void {
-  for (let i = 0; i < MAX_POPS; i += 1) if (!popStack(nav)) return
+/**
+ * Leaves every screen above the stack's root (a section picked in the side column), in one action: a
+ * page that holds its removal replays that action, and the person lands on the root. Answers whether
+ * the root is on screen now; `false` while a page holds.
+ */
+export function popToRoot(nav: RootTarget | null): boolean {
+  if (nav === null || !nav.isReady() || !nav.canGoBack()) return true
+  nav.dispatch({ type: 'POP_TO_TOP' })
+  return !nav.canGoBack()
 }
 
 /**

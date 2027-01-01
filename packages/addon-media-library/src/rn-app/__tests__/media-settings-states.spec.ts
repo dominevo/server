@@ -260,7 +260,7 @@ describe('leaving a page with unsaved changes', () => {
     const view = admin(screen)
     await edit(view)
     fakeHost.confirmAnswer = false
-    // the side column pops the stack in a loop: one question
+    // pressed again while the question is open: one question
     await leave(3)
     expect(fakeHost.confirms).toEqual([{ title: 'Discard changes?' }])
     expect(left()).toEqual([])
@@ -268,6 +268,29 @@ describe('leaving a page with unsaved changes', () => {
     fakeHost.confirmAnswer = true
     await leave()
     await waitFor(() => expect(left()).toEqual([ACTION]))
+  })
+
+  it.each([
+    ['discarded', 'Discard'],
+    ['saved', 'Save'],
+  ])('is not held once the draft is %s', async (_name, button) => {
+    const view = admin(createElement(MediaSettingsSourcesScreen))
+    fireEvent.click(await view.findByText('Move up TMDB'))
+    await waitFor(() => expect(fakeHost.removalGuard).not.toBeNull())
+    fireEvent.click(view.getByText(button))
+    await waitFor(() => expect(fakeHost.removalGuard).toBeNull())
+  })
+
+  it('a new order is still held when the list cannot be read again', async () => {
+    const view = admin(createElement(MediaSettingsSourcesScreen))
+    fireEvent.click(await view.findByText('Move up TMDB'))
+    readFails = true
+    fakeHost.focused = false
+    act(() => view.again())
+    fakeHost.focused = true
+    act(() => view.again())
+    await view.findByText('Retry')
+    expect(fakeHost.removalGuard).not.toBeNull()
   })
 })
 

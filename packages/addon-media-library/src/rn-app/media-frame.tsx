@@ -4,7 +4,7 @@
  * section bar has them and this frame adds nothing. The kit offers no such column, so it is Media's
  * own. The player asks for the whole window (`useMediaImmersive`) and the column goes away.
  */
-import React, { createContext, useContext, useMemo, useState } from 'react'
+import React, { createContext, useContext, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import { KIT_WIDE_BREAKPOINT } from '@dominevo/viewer-kit'
 import { MediaSideColumn, SIDE_COLUMN_WIDTH } from './components/MediaSideColumn.js'
@@ -20,6 +20,8 @@ interface MediaFrame {
   readonly noteSection: (section: MediaSection) => void
   /** The sections are on top: whatever title a link opened over them was left. */
   readonly noteRoot: () => void
+  /** The person chose to stay on the page that held: the section picked meanwhile is forgotten. */
+  readonly noteStay: () => void
   readonly setImmersive: (on: boolean) => void
   /** How wide a page is; `null` outside a frame, where a page has the window. */
   readonly width: number | null
@@ -30,6 +32,7 @@ const NO_FRAME: MediaFrame = {
   section: 'home',
   noteSection: () => undefined,
   noteRoot: () => undefined,
+  noteStay: () => undefined,
   setImmersive: () => undefined,
   width: null,
 }
@@ -48,8 +51,8 @@ export interface MediaFrameProviderProps {
   readonly initial: MediaSection
   /** The section of the title a link opened: marked until that title is left, never opened itself. */
   readonly linked?: MediaSection | null
-  /** Leave whatever page is above the sections. */
-  readonly onRoot: () => void
+  /** Leave whatever page is above the sections; `false` while a page with a draft holds. */
+  readonly onRoot: () => boolean
   readonly onSettings: () => void
   readonly children?: React.ReactNode
 }
@@ -68,6 +71,8 @@ export function MediaFrameProvider({
   )
   const [marked, setMarked] = useState<MediaSection | null>(linked)
   const [immersive, setImmersive] = useState(false)
+  /** Picked in the column while a page held: shown once the root is on screen. */
+  const waiting = useRef<MediaSection | null>(null)
   const [measured, setMeasured] = useState<number | null>(null)
   const framed = computer && window.width >= KIT_WIDE_BREAKPOINT
   const width = measured ?? (framed ? window.width - SIDE_COLUMN_WIDTH : window.width)
@@ -79,7 +84,17 @@ export function MediaFrameProvider({
         memory.section = next
         setSection(next)
       },
-      noteRoot: () => setMarked(null),
+      noteRoot: () => {
+        setMarked(null)
+        const picked = waiting.current
+        waiting.current = null
+        if (picked === null) return
+        memory.section = picked
+        setSection(picked)
+      },
+      noteStay: () => {
+        waiting.current = null
+      },
       setImmersive,
       width,
     }),
@@ -92,8 +107,12 @@ export function MediaFrameProvider({
           <MediaSideColumn
             active={marked ?? section}
             onPick={(next) => {
+              waiting.current = null
+              if (!onRoot()) {
+                waiting.current = next
+                return
+              }
               setMarked(null)
-              onRoot()
               value.noteSection(next)
             }}
             onSettings={onSettings}

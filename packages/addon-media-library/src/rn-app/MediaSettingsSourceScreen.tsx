@@ -56,9 +56,10 @@ function LoadedSource({ source }: { readonly source: string }): React.JSX.Elemen
   const row = parseProviderRows(settings.values?.['metadataProviders'])?.find(
     (held) => held.id === source,
   )
-  const dirty =
-    change.kind !== 'keep' || (enabled !== null && row !== undefined && enabled !== row.enabled)
-  useLeaveGuard(dirty)
+  // with the source unread (a failed read) a switch that was moved is still a draft
+  const dirty = change.kind !== 'keep' || (enabled !== null && enabled !== row?.enabled)
+  // a save under way is not a draft any more: it goes on, and says so if it fails
+  useLeaveGuard(dirty && !saving)
   const discard = (): void => {
     setEnabled(null)
     setChange(KEEP_SECRET)

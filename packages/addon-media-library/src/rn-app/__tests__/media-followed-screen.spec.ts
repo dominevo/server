@@ -134,7 +134,7 @@ describe('a series', () => {
     mountScreen(
       createElement(
         MediaFrameProvider,
-        { initial: 'catalogue', onRoot: () => undefined, onSettings: () => undefined },
+        { initial: 'catalogue', onRoot: () => true, onSettings: () => undefined },
         createElement(MediaFollowedScreen, { kind: 'series', tmdbId: 7 }),
       ),
       {
@@ -157,7 +157,7 @@ describe('a series', () => {
     mountScreen(
       createElement(
         MediaFrameProvider,
-        { initial: 'catalogue', onRoot: () => undefined, onSettings: () => undefined },
+        { initial: 'catalogue', onRoot: () => true, onSettings: () => undefined },
         createElement(MediaFollowedScreen, { kind: 'series', tmdbId: 7 }),
       ),
       {

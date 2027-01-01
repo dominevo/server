@@ -79,8 +79,11 @@ function Sources(): React.JSX.Element {
   const [order, setOrder] = useState<readonly string[] | null>(null)
   const rows = parseProviderRows(settings.values?.['metadataProviders'])
   const shown = rows === null || order === null ? rows : orderedRows(rows, order)
-  const dirty = shown?.some((row, index) => row.id !== rows?.[index]?.id) ?? false
-  useLeaveGuard(dirty)
+  // with the list unread (a failed read) a new order is still a draft
+  const dirty =
+    order !== null && (shown === null || shown.some((row, index) => row.id !== rows?.[index]?.id))
+  // a save under way is not a draft any more: it goes on, and says so if it fails
+  useLeaveGuard(dirty && !saving)
   const submit = async (): Promise<void> => {
     if (order === null) return
     try {

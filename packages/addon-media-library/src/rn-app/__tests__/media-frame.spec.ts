@@ -30,7 +30,7 @@ afterEach(() => {
 })
 
 const root = createElement(MediaBrowseRoot, { route: { params: { section: 'home' } } })
-const onRoot = vi.fn()
+const onRoot = vi.fn(() => true)
 const onSettings = vi.fn()
 function framed(child: ReturnType<typeof createElement>, initial: 'home' | 'movies' = 'home') {
   return createElement(MediaFrameProvider, { initial, onRoot, onSettings, children: child })
@@ -64,6 +64,43 @@ describe('the side column of the media app', () => {
     fireEvent.click(await view.findByTestId('media-side-movies'))
     expect(onRoot).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(fakeHost.header).toMatchObject({ title: 'Movies' }))
+  })
+
+  it.each([
+    ['leaves it', false, 'Movies'],
+    ['stays on it', true, 'Home'],
+  ])('a section picked while a page holds its draft: the person %s', async (_name, stays, shown) => {
+    let stay = (): void => undefined
+    function Stay(): null {
+      stay = useMediaFrame().noteStay
+      return null
+    }
+    // made anew at each render, so the change of focus is seen
+    const Held = (): ReturnType<typeof createElement> =>
+      framed(
+        createElement(
+          'div',
+          null,
+          createElement(MediaBrowseRoot, { route: { params: { section: 'home' } } }),
+          createElement(Stay),
+        ),
+      )
+    const view = mountScreen(createElement(Held), {}, (host) => {
+      host.focused = false
+    })
+    onRoot.mockReturnValueOnce(false)
+    fireEvent.click(await view.findByTestId('media-side-movies'))
+    const marked = (): (string | null)[] =>
+      [...view.getByTestId('media-side-column').querySelectorAll('[data-selected="true"]')].map(
+        (tab) => tab.textContent,
+      )
+    // the page is still there: the column does not say another section
+    expect(marked()).toEqual(['Home'])
+    if (stays) act(() => stay())
+    fakeHost.focused = true
+    act(() => view.again())
+    await waitFor(() => expect(fakeHost.header).toMatchObject({ title: shown }))
+    expect(marked()).toEqual([shown])
   })
 
   it('opens on the section a link asked for, else on the one last used', async () => {
@@ -152,13 +189,30 @@ describe('the side column of the media app', () => {
 })
 
 describe('popToRoot', () => {
-  it('pops every screen above the root, and nothing at the root', () => {
+  const stack = (held: boolean) => {
+    const sent: unknown[] = []
     let depth = 3
-    const nav = { isReady: () => true, canGoBack: () => depth > 0, goBack: () => void (depth -= 1) }
-    popToRoot(nav)
-    expect(depth).toBe(0)
-    popToRoot(nav)
-    expect(depth).toBe(0)
-    popToRoot(null)
+    return {
+      sent,
+      isReady: () => true,
+      canGoBack: () => depth > 0,
+      goBack: () => void (depth -= 1),
+      dispatch: (action: unknown) => {
+        sent.push(action)
+        if (!held) depth = 0
+      },
+    }
+  }
+
+  it('leaves every screen in one action, and does nothing at the root', () => {
+    const nav = stack(false)
+    expect(popToRoot(nav)).toBe(true)
+    expect(popToRoot(nav)).toBe(true)
+    expect(nav.sent).toEqual([{ type: 'POP_TO_TOP' }])
+    expect(popToRoot(null)).toBe(true)
+  })
+
+  it('says so when a page holds', () => {
+    expect(popToRoot(stack(true))).toBe(false)
   })
 })

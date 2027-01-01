@@ -72,7 +72,7 @@ it('a key typed in the search of the calendar draws no followed title and scans 
   mountScreen(
     createElement(
       MediaFrameProvider,
-      { initial: 'catalogue', onRoot: () => undefined, onSettings: () => undefined },
+      { initial: 'catalogue', onRoot: () => true, onSettings: () => undefined },
       createElement(MediaCatalogueScreen),
     ),
     {

@@ -520,6 +520,7 @@ declare module '@react-navigation/native' {
     readonly canGoBack: () => boolean
     readonly goBack: () => void
     readonly navigate: (name: string, params: object) => void
+    readonly dispatch: (action: { readonly type: string }) => void
   }
   export function createNavigationContainerRef(): NavigationContainerRefHandle
   export interface NavigationContainerProps {
