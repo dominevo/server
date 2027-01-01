@@ -26,9 +26,9 @@ export interface SctpReceiver {
 export interface SctpRoundTrip {
   /** The timeout a timer that starts now is given. */
   rto: number
-  /** The round trip and how much it varies, once one was measured. */
-  readonly srtt?: number
-  readonly rttvar?: number
+  /** The round trip and how much it varies: numbers once one was measured, there before. */
+  readonly srtt: number | undefined
+  readonly rttvar: number | undefined
   /** Takes one measured round trip and sets `rto` from it. */
   updateRto: (roundTrip: number) => void
 }
@@ -84,8 +84,18 @@ const isReceiver = (value: unknown): value is SctpReceiver =>
   value.sackMisOrdered instanceof Set &&
   value.inboundStreams instanceof Map
 
+const isMeasure = (value: unknown): value is number | undefined =>
+  value === undefined || typeof value === 'number'
+
+/** The two measures are asked for by name: a stack that keeps them elsewhere has neither. */
 const isRoundTrip = (value: unknown): value is SctpRoundTrip =>
-  isObject(value) && typeof value.rto === 'number' && typeof value.updateRto === 'function'
+  isObject(value) &&
+  typeof value.rto === 'number' &&
+  typeof value.updateRto === 'function' &&
+  'srtt' in value &&
+  isMeasure(value.srtt) &&
+  'rttvar' in value &&
+  isMeasure(value.rttvar)
 
 const isAssociation = (value: unknown): value is SctpAssociation =>
   isObject(value) &&

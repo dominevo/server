@@ -45,11 +45,13 @@ const BINARY = 53
 
 /**
  * Two ends of the real stack joined by a line that loses nothing and takes its time: every packet
- * arrives `oneWayMs` after it was sent, either way. The timers are the runner's.
+ * arrives `oneWayMs` after it was sent, either way. While the line `isCut` nothing that is sent on
+ * it arrives, either way. The timers are the runner's.
  */
 export class DelayedPair {
   readonly sender: SctpEnd
   oneWayMs: number
+  isCut = false
   delivered = 0
   sent = 0
   private isOver = false
@@ -92,6 +94,7 @@ export class DelayedPair {
 
   private toward(other: PacketLine): PacketLine['send'] {
     return (packet) => {
+      if (this.isCut) return Promise.resolve()
       const copy = Buffer.from(packet)
       setTimeout(() => {
         if (!this.isOver) other.onData?.(copy)

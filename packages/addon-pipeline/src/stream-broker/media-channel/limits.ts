@@ -42,11 +42,19 @@ export const CHANNEL_CLOSE_GRACE_MS = 3_000
  */
 export const CHANNEL_TIMEOUT_MIN_MS = 400
 
-/** So long a client may hold an answer back by the rules: the wait is never closer to the round trip. */
+/**
+ * So long a client may hold an answer back by the rules: a wait that was measured is never closer
+ * than this to the round trip and four times its variation, at any length under the ceiling.
+ */
 export const CHANNEL_ANSWER_HELD_MS = 200
 
 /**
- * Each time that wait runs out it is doubled, up to this: the stack's own ceiling. A round trip
- * that is measured sets it anew.
+ * From the second wait in a row that runs out with no round trip measured between them, the wait is
+ * doubled, up to this and not further: a packet is tried once every wait, so a channel whose line
+ * was cut moves again at most this long after the line is back, well before a session that takes
+ * nothing is ended. A wait that a measure made longer stays as it is.
  */
+export const CHANNEL_TIMEOUT_DOUBLED_MAX_MS = 2_000
+
+/** The longest wait a measure sets: the stack's own ceiling. */
 export const CHANNEL_TIMEOUT_MAX_MS = 60_000

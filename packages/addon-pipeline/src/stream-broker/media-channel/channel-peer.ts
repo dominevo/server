@@ -96,7 +96,10 @@ class ChannelPeer {
     this.internals = internals
     const { ice, sctp, dtls, transport } = internals
     sctp.association.receiver.advertisedRwnd = PARTS_MAX_BYTES
-    shortenTimeouts(sctp.association)
+    // From inside the stack's own handling of a packet: ended after it.
+    shortenTimeouts(sctp.association, () =>
+      queueMicrotask(() => this.close('the stack keeps no round trip')),
+    )
     this.senderNow = watchSender(sctp.association)
     dtls.onStateChange.subscribe((state) => this.changed(state))
     dtls.dataReceiver = (data) => this.receive(sctp, data)

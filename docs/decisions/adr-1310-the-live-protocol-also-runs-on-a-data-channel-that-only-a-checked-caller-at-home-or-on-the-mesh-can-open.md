@@ -110,39 +110,71 @@ at both ends): at 1 % loss 2 to 5 timeouts in a run, at 2 % 10 to 12, every one 
 the connection standing for 1.0 s, and for each of them sound given up as `waited-too-long` and a hole
 at the page. A web socket on the same line does not do this: the TCP of a Linux host waits 200 ms.
 
-**The floor is 400 ms, and a wait that runs out is doubled** (`CHANNEL_TIMEOUT_MIN_MS`,
-`media-channel/retransmission-timeout.ts`), set on the association when a channel is answered. The
-floor is over the 200 ms a client may hold an acknowledgement back, so one that comes late by the
-rules is not taken for a loss.
+**The floor is 400 ms, and a wait that runs out twice in a row is doubled, up to 2 s**
+(`CHANNEL_TIMEOUT_MIN_MS`, `CHANNEL_TIMEOUT_DOUBLED_MAX_MS`, `media-channel/retransmission-timeout.ts`),
+set on the association when a channel is answered. The floor is over the 200 ms a client may hold an
+acknowledgement back, so one that comes late by the rules is not taken for a loss.
 
 The floor is what the wait never goes under, not what it is. A channel is also made on the mesh,
 where the path may be long, and the library has two habits that a short floor alone would turn
 against such a path: it measures a round trip only on a packet it sent once, and it does not lengthen
-the wait when it runs out. With a wait under the round trip every packet is sent again before its
-acknowledgement, none is measured, and the wait stays too short for good. So:
+the wait when it runs out. So:
 
-- Before the first round trip is measured the wait is the library's own three seconds. How long the
-  path is, is not known yet, and a wait that runs out under a round trip closes the sender's window.
-- Each time the wait runs out it is doubled, up to 60 s (`CHANNEL_TIMEOUT_MAX_MS`), before the
-  library's own handler. Once it is over the round trip a packet is acknowledged before it is sent
-  again, and that measure sets the wait anew.
-- The new value is the library's own sum of the round trip and four times its variation, with its
-  floor of a second replaced by ours, and never closer to the round trip than those 200 ms
-  (`CHANNEL_ANSWER_HELD_MS`): on an even line the sum alone is the round trip itself.
+- Before the first round trip is measured the wait is three seconds and stays that, however often it
+  runs out. That is the library's value and the one of RFC 4960; RFC 9260 says one second. How long
+  the path is, is not known yet, and a wait that runs out under a round trip closes the sender's
+  window.
+- A measure sets the wait anew: the library's own sum of the round trip and four times its
+  variation, plus those 200 ms (`CHANNEL_ANSWER_HELD_MS`), never under the floor. The margin is
+  there at any length up to the library's ceiling of 60 s (`CHANNEL_TIMEOUT_MAX_MS`), so it ends
+  where that sum reaches 59.8 s. The library's floor of a second is not kept: on an even line the
+  sum alone is the round trip itself.
+- The first wait that runs out is not doubled: at home it is a packet lost twice. From the second
+  in a row, with no round trip measured between them, the wait is doubled before the library's own
+  handler, up to 2 s and not further: 0.4, 0.4, 0.8, 1.6, 2, 2 s. Once it is over the round trip a
+  packet is acknowledged before it is sent again, and that measure sets the wait anew.
+- Doubling ends at 2 s because waits that run out one after the other are mostly a line that is
+  cut, and a packet is tried once every wait: the channel moves again at most 2 s after the line is
+  back (3 s before the first measure). Doubled up to 60 s, as it was first written, a channel came
+  back 6.4 s after a cut of 3.3 to 6.3 s began, and 12.8 s after a longer one, past the 10 s of
+  `peer-stalled`; the untouched library tries every second. A wait that a measure made longer than
+  2 s is neither doubled nor shortened when it runs out.
+
+What this leaves: a round trip that goes over 2 s at once is not followed, because the doubling
+stops under it; and one that goes over the wait at once, below that, still costs waits that run out
+(see the numbers below).
 
 The library gives an association up after so many tries only while it is being set up, shut down or
 a stream is reset; for data it does not, and neither does this. `peer-stalled` after 10 s is still the
-session's.
+session's. Those three timers read the same wait, and only the one for data is doubled by us:
 
-Measured on the same shaped line, three runs of 30 s each: at 1 % and at 2 % loss no sound was given
-up and the page had no hole in 6 of 6 runs (before the floor: every run), each wait that ran out was
-400 ms, and once two ran out in a row (0.8 s). With a round trip of 600 ms and no loss, a stream of
+- Set-up runs before any measure: three seconds, as in the library alone.
+- A shutdown that gets no answer is given up after 11 waits: 4.4 s at the floor, where the library
+  alone takes 11 s.
+- A stream reset is asked again after one wait: 400 ms at the floor instead of a second. Each time
+  that runs out the library makes the wait one and a half times as long, rounded up to whole seconds
+  (0.4, 1, 2, 3, 5 s …), and a reset that is done puts it at three seconds. Both are the library's
+  and also change the wait for data, until the next round trip is measured.
+
+Measured on the same shaped line, runs of 30 s. At 1 % and at 2 % loss no sound was given up and
+the page had no hole in 6 of 6 runs when the doubling still went to 60 s (before the floor: every
+run), and in 2 of 2 runs at 2 % as it is now: 15 and 20 waits ran out, each of 400 ms, and the
+connection never stood longer than 0.6 s. With a round trip of 600 ms and no loss, a stream of
 1.4 Mbit/s with sound: no wait ran out, and about 400 of 750 pictures and 440 of 470 frames of sound
-arrived in 30 s, the rest being the slow start of a path that long; with the floor alone, as it was
-first written, 51 waits of 500 ms ran out and 9 pictures arrived. Two ends of the library joined by a
-delayed line carry over a 600 ms round trip what the library alone carries (281 of 281 messages in
-6 s). A path that goes from 4 to 700 ms at once still costs two or three waits that run out, and
-each closes the sender's window to one packet; a path that gets there in steps costs none.
+arrived in 30 s (394 and 436 as it is now, the wait at 0.8 s), the rest being the slow start of a
+path that long; with the floor alone, as it was first written, 51 waits of 500 ms ran out and 9
+pictures arrived.
+
+Two ends of the library joined by a delayed line, a stream of 120 KB/s: over a round trip of 600
+and of 1200 ms from the start no wait runs out and it carries what the library alone does. A line
+cut for 3.5 s is back 1.7 s after its return and one cut for 7 s 0.2 s after. A round trip that goes
+from 4 to 600 or 700 ms at once costs between no wait and three, from one run to the next. One that
+goes from 4 to 1200 ms at once costs
+three (0.4, 0.4, 0.8 s), then the wait is over the round trip; without the doubling it runs out for
+as long as the path is that long (15 times in 8 s). Each one closes the sender's window to one
+packet, and on a path that long it opens slowly: 15 messages arrived in the 8 s after, where the
+library alone, whose wait of a second did not run out, carried 190. That cost is not removed by
+this. A path that gets there in steps costs none.
 
 Rejected: sound on a channel of its own on the same connection (one association, one window and one
 timer: it stands with the pictures), a reserved share of the hub's queue for sound (sound is first in
@@ -155,8 +187,11 @@ stood still suffered from is said on its last line (`media session ended`, `line
 timeouts and the sender's window for a line that lost packets, the room the client named for a client
 that took nothing.
 
-The estimator and the handler of the timer are more of the library's insides that are looked for
-when a channel is made: a version without them opens none, and the version is pinned.
+The estimator, its two measures (the round trip and its variation) and the handler of the timer are
+more of the library's insides that are looked for when a channel is made: a version without them
+opens none, and the version is pinned. One that has them and keeps no round trip in them ends the
+channel at the first measure (`the stack keeps no round trip`), instead of running on its own wait
+unseen.
 `media-channel/__tests__/retransmission-timeout.spec.ts` holds the numbers on the real estimator, on
 two ends of the real stack joined by a delayed line, and on a channel the door opened;
 `packages/addon-pipeline/scripts/weak-link-rig.sh` with `CARRIER=channel` measures a shaped line and

@@ -640,8 +640,10 @@ A lost packet that is lost again when it is sent again comes back only when the 
 out, and until then the connection stands: pictures and sound. The WebRTC stack would wait a second at
 least; on a channel the hub lets it go down to 400 ms once a round trip was measured
 (`media-channel/retransmission-timeout.ts`), which keeps sound under the second it may wait at home.
-On a long path the wait follows the round trip, 200 ms over it at least, and each time it runs out it
-is doubled until a round trip is measured again.
+On a long path the wait follows the round trip, 200 ms over it at least. From the second time in a
+row that it runs out it is doubled, up to 2 s, until a round trip is measured again: a channel whose
+line was cut moves again at most 2 s after the line is back (3 s before the first measure), which
+`peer-stalled` after 10 s leaves room for.
 `media session ended` of a data channel says where the sender stood in `line`: `timeouts` (each a
 standstill of `timeoutMs`), `windowBytes` (small after a loss), `onTheWayBytes`, and `clientRoomBytes`
 (near 0: the client took nothing, the line lost nothing). `packages/addon-pipeline/scripts/weak-link-rig.sh`

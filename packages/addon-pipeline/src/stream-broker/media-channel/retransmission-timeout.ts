@@ -1,4 +1,9 @@
-import { CHANNEL_ANSWER_HELD_MS, CHANNEL_TIMEOUT_MAX_MS, CHANNEL_TIMEOUT_MIN_MS } from './limits.js'
+import {
+  CHANNEL_ANSWER_HELD_MS,
+  CHANNEL_TIMEOUT_DOUBLED_MAX_MS,
+  CHANNEL_TIMEOUT_MAX_MS,
+  CHANNEL_TIMEOUT_MIN_MS,
+} from './limits.js'
 import type { ChannelSender } from './reliable-channel.js'
 import type { SctpAssociation } from './werift-internals.js'
 
@@ -13,21 +18,35 @@ const SECOND_MS = 1_000
  * second each time, and sound that waits a second is given up.
  *
  * Two things are ours: the floor and the doubling. Before the first round trip is measured the wait
- * is the stack's own three seconds: how long the path is, is not known yet, and a wait that runs out
- * under a round trip closes the sender's window for nothing.
+ * is the stack's own three seconds, and stays that: how long the path is, is not known yet, and a
+ * wait that runs out under a round trip closes the sender's window for nothing.
+ *
+ * A measure sets the wait anew: what the stack computes from the round trips (the round trip and
+ * four times its variation), plus the time a client may hold an answer back, at any length up to
+ * the stack's own ceiling ({@link CHANNEL_TIMEOUT_MAX_MS}), and never under
+ * {@link CHANNEL_TIMEOUT_MIN_MS}. The stack's floor of a second is not kept.
  *
  * The stack measures a round trip only on a packet it sent once, and does not lengthen the wait when
- * it runs out. Where the path becomes longer than the wait, every packet would be sent again before
- * its answer, none would be measured, and the wait would stay too short for good. So a wait that runs
- * out again before a round trip was measured is doubled, each time, up to
- * {@link CHANNEL_TIMEOUT_MAX_MS}: once it is longer than the round trip a packet is answered before
- * it is sent again, and that measure sets the wait anew. The first one that runs out is not doubled:
- * at home it is a packet lost twice, and the one sent next should not wait twice as long, which
- * would be most of the second that sound may wait. The new
- * value is what the stack computes from the round trips, with its floor of a second replaced by
- * {@link CHANNEL_TIMEOUT_MIN_MS} and by the round trip plus the time a client may hold an answer back.
+ * it runs out. Where the path becomes longer than the wait at once, packets are sent again before
+ * their answer and are not measured. So from the second wait in a row that runs out without a
+ * measure between them, the wait is doubled. The first one is not: at home it is a packet lost
+ * twice, and the one sent next should not wait twice as long, which would be most of the second
+ * that sound may wait.
+ *
+ * Doubling stops at {@link CHANNEL_TIMEOUT_DOUBLED_MAX_MS}. A wait that runs out again and again is
+ * mostly a line that is cut, not a longer path, and a packet is tried once every wait: when the line
+ * is back the channel moves again within one wait, so that wait must stay well under what ends a
+ * session that takes nothing. A wait that a measure made longer than that is neither doubled nor
+ * shortened when it runs out. What this leaves: a path whose round trip goes over
+ * {@link CHANNEL_TIMEOUT_DOUBLED_MAX_MS} at once is not followed by the doubling.
+ *
+ * @param unmeasured the stack took a round trip and kept none: the wait is the stack's own from
+ *   here on, and the caller ends the channel.
  */
-export function shortenTimeouts({ rtt, sender }: Pick<SctpAssociation, 'rtt' | 'sender'>): void {
+export function shortenTimeouts(
+  { rtt, sender }: Pick<SctpAssociation, 'rtt' | 'sender'>,
+  unmeasured: () => void,
+): void {
   const measure = rtt.updateRto.bind(rtt)
   /** Waits that ran out since a round trip was measured last. */
   let inARow = 0
@@ -35,18 +54,19 @@ export function shortenTimeouts({ rtt, sender }: Pick<SctpAssociation, 'rtt' | '
     measure(roundTrip)
     inARow = 0
     const { srtt, rttvar } = rtt
-    if (srtt === undefined || rttvar === undefined) return
+    if (srtt === undefined || rttvar === undefined) return unmeasured()
     // The stack's own value is the sum of the first two, held between its floor and its ceiling.
     // On a line as even as a wire that sum is the round trip itself: the answer and the end of the
     // wait would come together, so the time a client may hold an answer back is added.
     const needed = (srtt + 4 * rttvar) * SECOND_MS + CHANNEL_ANSWER_HELD_MS
-    rtt.rto = Math.min(rtt.rto, Math.max(CHANNEL_TIMEOUT_MIN_MS, needed) / SECOND_MS)
+    rtt.rto = Math.min(Math.max(CHANNEL_TIMEOUT_MIN_MS, needed), CHANNEL_TIMEOUT_MAX_MS) / SECOND_MS
   }
+  const doubledMax = CHANNEL_TIMEOUT_DOUBLED_MAX_MS / SECOND_MS
   const expired = sender.timer3Expired.bind(sender)
   sender.timer3Expired = () => {
     inARow += 1
     // Before the stack's own handler: the timer it starts again takes this value.
-    if (inARow > 1) rtt.rto = Math.min(rtt.rto * 2, CHANNEL_TIMEOUT_MAX_MS / SECOND_MS)
+    if (inARow > 1) rtt.rto = Math.max(rtt.rto, Math.min(rtt.rto * 2, doubledMax))
     expired()
   }
 }

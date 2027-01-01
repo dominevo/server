@@ -17,7 +17,7 @@ export interface SctpSeen {
 /** The sender of an association, as far as this looks into it. */
 interface Sender {
   readonly congestion: { readonly fastRecoveryExit?: unknown }
-  readonly rtt: { readonly rto: number }
+  readonly rtt: { readonly rto: number; updateRto: (roundTrip: number) => void }
   readonly sender: { timer3Expired: () => void; readonly lastSackedTsn: number }
   readonly outbound: { readonly flightSize: number }
 }
@@ -27,6 +27,7 @@ const isSender = (value: unknown): value is Sender =>
   isObject(value.congestion) &&
   isObject(value.rtt) &&
   typeof value.rtt.rto === 'number' &&
+  typeof value.rtt.updateRto === 'function' &&
   isObject(value.sender) &&
   typeof value.sender.timer3Expired === 'function' &&
   typeof value.sender.lastSackedTsn === 'number' &&
@@ -43,6 +44,9 @@ const NOTHING: SctpSeen = { timeouts: 0, fastRecoveries: 0, stoodMaxMs: 0, timeo
 export class SctpWatch {
   private seen: SctpSeen = NOTHING
   private readonly senders = new Set<Sender>()
+
+  /** @param forgets the stack takes a round trip and keeps none, as another version might. */
+  constructor(private readonly forgets = false) {}
 
   /** The timeout each sender that is watched would wait now. */
   get waitsMs(): readonly number[] {
@@ -84,6 +88,7 @@ export class SctpWatch {
     if (!isSender(association)) throw new Error('this stack has another sender')
     const { congestion, rtt, sender, outbound } = association
     this.senders.add(association)
+    if (this.forgets) rtt.updateRto = () => undefined
     const expired = sender.timer3Expired.bind(sender)
     // As last looked at: when it runs out, the door has already set the next one.
     let waitMs = Math.round(rtt.rto * 1000)
