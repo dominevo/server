@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A notification whose event frame was no longer held (a hub that is behind, as after a restart) now carries a frame of the clip of that moment with the first push, and the log says which source the still came from
+- The 'notification delivered' log line splits the time from event to send into three parts (before the row was written, before the send started, inside the send), so a late notification can be attributed
 
 ## [0.1.134] - 2027-01-01
 

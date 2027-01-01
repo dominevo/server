@@ -2114,6 +2114,13 @@ export class NcDispatcher {
           ...(entry.trackId !== undefined ? { trackId: entry.trackId } : {}),
           // From what happened to the message leaving, and how old its picture was then (D1334).
           eventToSentMs: sentAt - entry.payload.subject.timestamp,
+          // Where that time went (planning#1809): before the row was written (detection and
+          // evaluation), from the row to the start of this send (the drain, or a retry's
+          // backoff: `attempt`), and inside the send. The three add up to `eventToSentMs`.
+          eventToQueuedMs: entry.createdAt - entry.payload.subject.timestamp,
+          queuedToSendMs: startedAt - entry.createdAt,
+          sendMs: sentAt - startedAt,
+          attempt: entry.attempts + 1,
           ...(built.stillTakenAt !== undefined
             ? { pictureAgeMs: sentAt - built.stillTakenAt }
             : {}),

@@ -407,7 +407,7 @@ has no picture unless its last frame is that recent.
 | No marker at all (the projection failed, or the window's marker never landed) | `device event has no marker track — this notification ships text-only` (warn, centre) |
 | The picture landed | `synthetic marker media attached`, with `source` (`live-window` / `snapshot`), `offsetMs` from the event and `attempt` |
 | No picture | `synthetic marker media not attached (gave-up / stale-refused)` with the reason, and `no still could be resolved — this notification ships text-only` (info, dispatcher) |
-| Sent | `notification delivered` with `eventToSentMs` and, when it carries a still, `pictureAgeMs` (how old the picture was when the message left) |
+| Sent | `notification delivered` with `eventToSentMs`, split into `eventToQueuedMs` (detection and evaluation, until the row was written), `queuedToSendMs` (the drain, or a retry's backoff: see `attempt`) and `sendMs` (the send itself, its picture wait included), and, when it carries a still, `pictureAgeMs` (how old the picture was when the message left) |
 
 **Superseded by D897 (2026-10-21):** a sensor rule has the same picture selector
 and the same render stage as a detection rule again, and its stored gif / clip are
