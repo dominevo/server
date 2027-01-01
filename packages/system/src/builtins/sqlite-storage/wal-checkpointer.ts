@@ -261,9 +261,6 @@ export class WalCheckpointer {
           walFrames: report.walFrames,
           checkpointedFrames: report.checkpointedFrames,
           busy: report.busy,
-          // One write + fsync on the same device right after the pass: a
-          // probe of the disk, not the pass's own fsyncs. null = probe failed.
-          ...(report.fsyncProbeMs !== undefined ? { fsyncProbeMs: report.fsyncProbeMs } : {}),
         },
       })
     }

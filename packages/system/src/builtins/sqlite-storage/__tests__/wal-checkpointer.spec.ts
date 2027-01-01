@@ -97,26 +97,15 @@ describe('WalCheckpointer', () => {
     })
   })
 
-  it('a slow checkpoint carries the disk probe the worker took after it, null included', () => {
+  it('a slow checkpoint line carries no disk probe: nothing is written beside the database', () => {
     const { checkpointer, worker, lines } = harness()
     checkpointer.start()
     worker.emit('message', { ...report(4_200), fsyncProbeMs: 1_850 })
-    worker.emit('message', { ...report(3_000), fsyncProbeMs: null })
-    worker.emit('message', report(2_000))
     const metas = lines
       .filter((l) => l.message === 'WAL checkpoint held the worker')
       .map((l) => l.extras?.meta)
-    expect(metas[0]).toMatchObject({ ms: 4_200, fsyncProbeMs: 1_850 })
-    expect(metas[1]).toMatchObject({ ms: 3_000, fsyncProbeMs: null })
-    // No probe reported: the field is absent, not a zero that reads as "instant".
-    expect(metas[2]).not.toHaveProperty('fsyncProbeMs')
-  })
-
-  it('a report whose probe is not a number is unreadable', () => {
-    const { checkpointer, worker, lines } = harness()
-    checkpointer.start()
-    worker.emit('message', { ...report(4_200), fsyncProbeMs: 'fast' })
-    expect(lines.some((l) => l.level === 'warn' && l.message.includes('unreadable'))).toBe(true)
+    expect(metas[0]).toMatchObject({ ms: 4_200 })
+    expect(metas[0]).not.toHaveProperty('fsyncProbeMs')
   })
 
   it('hands the worker the shared flight cells it was given', () => {
