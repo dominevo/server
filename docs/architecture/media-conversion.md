@@ -186,7 +186,8 @@ refused` the numbers behind a refusal. The token is in no line, by a spec.
 | Refused or stopped for the cameras | `new conversions wait: detection is slower than normal` (`timesNormal`, `lost` against `normallyLost`), then `conversions may start again` |
 | Detection slow, and nothing waits | `the load of the detection cannot be read` says why there is no guard |
 | Every seek is slow | many `conversion restarted`; `conversion first segment` for the disk |
-| A reduced quality stops after half a minute | `conversion ended` with `too-slow`: `speed` is the film made per second of work; lower `maxEncodes` |
+| A reduced quality stops after half a minute | `conversion ended` with `too-slow`: `recentSpeed` is the film made per second of work over the latest `recentMs`, `speed` over the whole stream; lower `maxEncodes` |
+| Automatic plays the film itself on a slow line | `automatic: no smaller picture, decided again` with the `reason` the smaller picture could not be had |
 | A reduced quality is refused with few people watching | `conversion refused` with `encoder-busy`: `used` of `limit` smaller pictures |
 | `503` on every segment | `stream not served`: the library does not answer |
 
@@ -206,15 +207,27 @@ refused` the numbers behind a refusal. The token is in no line, by a spec.
   segment start and begins at the exact picture (`exactStart`), so a seek starts a child whose segments and header are
   those of any other. Nothing but about three minutes of film is on the disk, as for a copy, counted at the
   rendition's rate.
-- `maxEncodes` (settings, default 2, 0 for none) of the conversion slots may make a smaller picture at once. One more
-  is refused as `encoder-busy` with the numbers; a sleeping one that cannot wake says the same in `waitingFor`.
-- A hub that makes the picture slower than the film plays ends the stream as `too-slow`, once its child has worked
-  thirty seconds (`SLOW_AFTER_MS`); the time a child waits for its player is not counted.
+- `maxEncodes` (settings, default 2) of the conversion slots may make a smaller picture at once. One more
+  is refused as `encoder-busy` with the numbers; a sleeping one that cannot wake says the same in `waitingFor`. At 0
+  the hub makes none: the library asks the converter (`limits`) and offers no smaller size in `qualities`, and no
+  `good` or `light` offline copy. A converter that does not answer is not "none": the offers stay.
+- A hub that makes the picture slower than the film plays ends the stream as `too-slow`. It is judged on the child's
+  latest thirty seconds of work (`SLOW_AFTER_MS`), picture by picture (`pace.ts`): ended when the film made in them
+  is more than five seconds short (`SLOW_SLACK_SEC`), under about 0.83 times the film's pace. Work is counted between
+  two pictures of the same child: its start after a seek, the stretch a seek threw away and the time it waits for its
+  player are not counted, and a child that gives no picture at all counts as work for nothing.
+- One child has four threads each for the decoder, the filters and the encoder (`RENDITION_THREADS`), whatever the
+  number of cores.
+- A picture the film marks as interlaced is deinterlaced, one picture for one; a progressive one passes untouched.
 - The same film, made the same way, asked again by the same device is the same stream (`conversion reused` in the
   log): same address, and what it made is still there.
 
 **Automatic** is the film itself unless the app names a line (`bandwidthKbps`) that does not carry it; the hub then
-starts with what `pickAutomaticQuality` picks from `qualities`. While it plays, the app calls the same function with
+starts with what `pickAutomaticQuality` picks from `qualities`. A film whose own rate is not known (no length) is the
+film itself unless the line does not carry the best smaller picture. When the smaller picture Automatic picked cannot
+be had (`encoder-busy`, `conversion-off`, the converter not answering, no keyframe index) the hub decides again for
+the film itself and gives it, or the ordinary copied stream, or that one's own refusal; a quality the person named
+keeps its refusal. While it plays, the app calls the same function with
 what it measures, the quality in use and the time since the last change, and opens the stream again at the position
 when the answer differs. Down at once below 1.15 times the rate in use; up only with 1.5 times, and not within a
 minute of a change. Why not several variants in one playlist: D1347.
@@ -235,6 +248,12 @@ says which, and why; delete it by hand.
 
 A shutdown waits 1.5 s: a child stuck in a read of a dead disk cannot be killed, and what it leaves goes
 at the next start.
+
+A smaller picture names the time of every later segment on the child's command line, at most 10 000 of them. A hub
+on Windows takes 32 767 characters on one line, which is about 3 500 times: a smaller picture of a film of some six
+hours or more cannot start there. Not handled.
+
+A film that is interlaced and does not mark its pictures so is scaled as it is: only the mark is read.
 
 ## Not built yet
 
