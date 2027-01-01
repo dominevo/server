@@ -2,6 +2,7 @@
 import type { KitCatalogs, KitCatalogText } from '@dominevo/viewer-kit'
 import en from '../../i18n/en.json'
 import it from '../../i18n/it.json'
+import type { Say } from '../dashboards/widgets/say'
 import { useKitCatalog } from './kit-parts'
 
 /** A module constant: the kit builds a text instance per object. */
@@ -13,3 +14,9 @@ export const HOME_WORDS: readonly string[] = [en, it].map(
 )
 
 export const useWords = (): KitCatalogText => useKitCatalog(CATALOGS)
+
+/** The app's catalogue asked by the web page's keys: what both say is worked out once. */
+export const sayWith =
+  (text: KitCatalogText): Say =>
+  (key, vars) =>
+    text(key.replace(/^dashboards\./, 'dashboardsApp.'), vars)

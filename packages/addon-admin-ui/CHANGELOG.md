@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards app: the battery tile fills as far as the battery is full and says when it is charging or full; a low-or-normal battery is a word, not a number
 - Dashboards app: the energy widget is drawn - a circle for each part of the system with what goes through it, or what the house takes in a small tile
 - The dashboards app draws the people widget: an initial and a place for each person
+- The dashboards app draws the automatic lists: what a rule finds, row by row, with each row's command
 
 ## [0.1.236] - 2027-01-01
 

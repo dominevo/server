@@ -16,6 +16,12 @@ import {
   useState,
 } from 'react'
 import { Text, useWindowDimensions, View } from 'react-native'
+import {
+  type AutoWidgets,
+  AutoWidgetsContext,
+  autoItemsOf,
+  useAutoWidgetsRead,
+} from '../../dashboards/data/auto-widgets'
 import { usePeopleRead } from '../../dashboards/data/people'
 import type { DashboardsPort } from '../../dashboards/data/port'
 import { type Rooms, roomIdOf, useRoomsRead } from '../../dashboards/data/rooms'
@@ -71,6 +77,7 @@ function useShownLayout(
   page: DashboardPage,
   width: number,
   judge: DashboardsPort['judgeConditions'],
+  isEmpty: AutoWidgets['isEmpty'],
 ) {
   const callerId = useSignedInId()
   const breakpoint = breakpointOf(width)
@@ -78,10 +85,10 @@ function useShownLayout(
   const verdictOf = useJudgedVerdicts(PERSON, conditions, judge)
   const columns = DASHBOARD_COLUMNS[breakpoint]
   const layout = useMemo(() => {
-    const looker = { breakpoint, callerId, verdictOf, isEmpty: () => false }
+    const looker = { breakpoint, callerId, verdictOf, isEmpty }
     const stored = layoutFor(page, breakpoint).layout
     return shownLayout(stored, hiddenOn(page, looker), columns)
-  }, [page, breakpoint, columns, callerId, verdictOf])
+  }, [page, breakpoint, columns, callerId, verdictOf, isEmpty])
   return { layout, columns }
 }
 
@@ -97,17 +104,20 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   const own = useMemo(() => devicesOf(page), [page])
   const onPage = useMemo(() => [...own, ...rooms.deviceIds], [own, rooms.deviceIds])
   const household = usePeopleRead(PERSON, widgets)
+  // What the hub works out for the automatic lists and computed values, asked in one call.
+  const autoItems = useMemo(() => autoItemsOf(widgets), [widgets])
+  const auto = useAutoWidgetsRead(PERSON, autoItems)
   const childIds = useChildIds(onPage)
   // The devices of the group whose sheet is open: read with the page, so that they are commanded as
   // any of its devices, and no longer once the sheet is another one.
   const [named, setNamed] = useState<SheetMembers | null>(null)
   const members = membersOf(sheet, named)
   const others = useMemo(
-    () => [...rooms.deviceIds, ...household.deviceIds, ...childIds, ...members],
-    [rooms.deviceIds, household.deviceIds, childIds, members],
+    () => [...rooms.deviceIds, ...household.deviceIds, ...auto.deviceIds, ...childIds, ...members],
+    [rooms.deviceIds, household.deviceIds, auto.deviceIds, childIds, members],
   )
   const tiles = useWidgetTiles(PERSON, own, others)
-  const { layout, columns } = useShownLayout(page, window.width, judge)
+  const { layout, columns } = useShownLayout(page, window.width, judge, auto.isEmpty)
   const byId = useMemo(() => new Map(widgets.map((one) => [one.id, one] as const)), [widgets])
   const behind = useReadBefore(since)
   const stale = old || behind || tiles.stale || rooms.stale
@@ -172,8 +182,16 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
           ? room.room.deviceIds
           : widget.widgetId === 'people' && ofHouse.status === 'ok'
             ? ofHouse.people.flatMap((person) => person.deviceIds)
-            : toldDevicesOf(widget)
-      const devices = ids.map((one): CellDevice => ({ deviceId: one, read: tiles.tileOf(one) }))
+            : widget.widgetId === 'auto-list'
+              ? auto.rowsOf(widget.id).map((row) => row.deviceId)
+              : toldDevicesOf(widget)
+      const devices = ids.map(
+        (one): CellDevice => ({
+          deviceId: one,
+          read: tiles.tileOf(one),
+          command: outcomes.get(one)?.status,
+        }),
+      )
       const command = deviceId === undefined ? undefined : outcomes.get(deviceId)?.status
       const running = ids.filter((one) => outcomes.get(one)?.status === 'running').join(',')
       return (
@@ -201,6 +219,7 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
       byId,
       rooms,
       household,
+      auto,
       tiles,
       stale,
       outcomes,
@@ -227,13 +246,15 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
       {layout.sections.every((section) => section.widgets.length === 0) ? (
         <Text style={quiet}>{text(`dashboardsApp.${empty}`)}</Text>
       ) : (
-        <PageGrid
-          page={page}
-          layout={layout}
-          columns={columns}
-          width={width}
-          renderWidget={renderWidget}
-        />
+        <AutoWidgetsContext.Provider value={auto}>
+          <PageGrid
+            page={page}
+            layout={layout}
+            columns={columns}
+            width={width}
+            renderWidget={renderWidget}
+          />
+        </AutoWidgetsContext.Provider>
       )}
       {shades !== null && looking ? (
         <ShadesSheet

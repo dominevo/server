@@ -26,6 +26,7 @@ import { useCovered } from '../tiles/covered'
 import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
 import { AgendaCell } from './AgendaCell'
+import { AutoListCell } from './AutoListCell'
 import { BatteryCell } from './BatteryCell'
 import { ClockCell } from './ClockCell'
 import { EnergyCell } from './EnergyCell'
@@ -41,6 +42,8 @@ import { WeatherCell } from './WeatherCell'
 export interface CellDevice {
   readonly deviceId: number
   readonly read: TileRead
+  /** What became of the last command sent to it. */
+  readonly command?: Outcome['status'] | undefined
 }
 
 export interface PageCellProps {
@@ -202,12 +205,17 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
   a.devices.length === b.devices.length &&
   a.devices.every((one, i) => {
     const other = b.devices[i]
-    return other?.deviceId === one.deviceId && sameRead(one.read, other.read)
+    return (
+      other?.deviceId === one.deviceId &&
+      other.command === one.command &&
+      sameRead(one.read, other.read)
+    )
   })
 
 /** The widgets that have something of their own beside the tiles. */
 const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
   agenda: AgendaCell,
+  'auto-list': AutoListCell,
   battery: BatteryCell,
   'camera-events': EventsCell,
   clock: ClockCell,

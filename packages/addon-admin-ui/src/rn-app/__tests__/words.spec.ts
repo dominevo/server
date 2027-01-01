@@ -28,6 +28,26 @@ describe.each([
     expect(app['dashboardsApp.people.nobody']).toBe(web.dashboards.people.nobody)
   })
 
+  it('says what an automatic list and a computed value say as the web page does', () => {
+    const groups: Readonly<Record<string, object>> = {
+      auto: web.dashboards.auto,
+      value: web.dashboards.value,
+    }
+    const said = (prefix: string, words: object): [string, string][] =>
+      Object.entries(words).flatMap(([key, one]: [string, unknown]) =>
+        key === 'edit'
+          ? []
+          : typeof one === 'string'
+            ? [[`${prefix}.${key}`, one]]
+            : said(`${prefix}.${key}`, Object(one)),
+      )
+    for (const [group, words] of Object.entries(groups)) {
+      for (const [key, one] of said(`dashboardsApp.${group}`, words)) {
+        expect(app[key], key).toBe(one)
+      }
+    }
+  })
+
   it('says what came of a command as the web page does', () => {
     const tile = web.dashboards.tile
     const groups = { refused: tile.refused, confirm: tile.confirm }
