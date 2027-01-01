@@ -9,20 +9,20 @@ import {
   type AggregateReducer,
   type ArithmeticHelperSpec,
   type ArithmeticOp,
-  type CropAspect,
-  DEFAULT_CROP_ASPECT,
-  type GridRect,
   type Composition,
-  type CompositionSourceRef,
   type CompositionProblem,
+  type CompositionSourceRef,
+  type CropAspect,
   compileHelper,
+  DATETIME_MODES,
+  type DatetimeMode,
+  DEFAULT_CROP_ASPECT,
   type DerivativeHelperSpec,
   type DerivativeUnit,
   type ExpressionHelperSpec,
   type ExpressionInput,
   type ExpressionOutput,
-  DATETIME_MODES,
-  type DatetimeMode,
+  type GridRect,
   GroupCommandsSchema,
   type GroupHelperSpec,
   type GroupTemplate,
@@ -31,31 +31,32 @@ import {
   type HelperCompileResult,
   type HelperMember,
   type HelperSpec,
+  INPUT_VARIANTS,
   type InputHelperSpec,
   InputHelperSpecSchema,
   type InputVariant,
-  INPUT_VARIANTS,
-  inputSpecProblems,
   type IntegralHelperSpec,
+  inputSpecProblems,
+  keptStatisticOutput,
   MAX_HELPER_MEMBERS,
   newCropHelperSpec,
   newGridHelperSpec,
-  seedCropRect,
   type ResetPeriod,
-  reducerForActive,
   type RollingWindow,
-  type ThresholdHelperSpec,
+  reducerForActive,
+  type SourcePickRequest,
+  type StatisticHelperSpec,
+  type StatisticStat,
+  type StatisticWindow,
+  seedCropRect,
   sharedActuatorFeatures,
   sharedActuatorMethods,
   sharedColorModes,
   sharedLightCaps,
-  type SourcePickRequest,
   sourcePickForHistory,
   sourcePickForMath,
   sourcePickForTemplate,
-  type StatisticHelperSpec,
-  type StatisticStat,
-  type StatisticWindow,
+  type ThresholdHelperSpec,
 } from '@dominevo/types'
 import { CREATE_TEMPLATE_PARAM, CREATE_TERMINAL_PARAM } from '../../lib/customization-routes'
 
@@ -736,15 +737,19 @@ export function compileDraft(draft: HelperDraft): HelperCompileResult {
   return compileHelper(spec)
 }
 
-/** Compile, then write. A thrown server refusal comes back as its named lines. */
+/**
+ * Compile, then write. A thrown server refusal comes back as its named lines.
+ * `stored` is what an edited block holds: see `keptStatisticOutput`.
+ */
 export async function writeHelper(
   draft: HelperDraft,
   write: (composition: Composition, name: string) => Promise<void>,
+  stored: Composition | null = null,
 ): Promise<readonly RefusalLine[]> {
   const compiled = compileDraft(draft)
   if (!compiled.ok) return refusalLines(compiled.problems)
   try {
-    await write(compiled.composition, draft.name.trim())
+    await write(keptStatisticOutput(stored, compiled.composition), draft.name.trim())
     return []
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)

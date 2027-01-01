@@ -3,18 +3,23 @@
  * sensor its source says it is (planning#1804), in place and once, unless
  * something may read `numeric-sensor.value` of its device.
  */
-import { describe, expect, it } from 'vitest'
+
 import {
+  type Composition,
   compileHelper,
   composedDeviceStableId,
-  type Composition,
   coreBlockComposition,
-  DeviceRole,
   type DeviceReference,
+  DeviceRole,
   type DeviceUse,
   type StatisticHelperSpec,
 } from '@dominevo/types'
-import { HelperReadingUpgrade, numberStatisticOutput } from '../helper-reading-upgrade.js'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  armHelperReadingUpgrade,
+  HelperReadingUpgrade,
+  numberStatisticOutput,
+} from '../helper-reading-upgrade.js'
 import { coreBlockStoreHarness, recordingLogger } from './fixtures.js'
 
 const STATION = { addonId: 'demo', stableId: 'station' }
@@ -73,6 +78,7 @@ async function run(input: {
   readonly compositions: readonly Composition[]
   readonly use?: DeviceUse
   readonly owners?: readonly string[]
+  readonly registered?: readonly string[]
 }) {
   let next = 0
   const store = await coreBlockStoreHarness(recordingLogger().logger, {
@@ -88,18 +94,24 @@ async function run(input: {
     await store.setTags(block.id, ['garden'])
   }
   const saved: Composition[] = []
+  const reads: number[] = []
+  const log = recordingLogger()
   const upgrade = new HelperReadingUpgrade({
     blocks: () => store.list(),
     deviceIdOf: async () => 41,
-    deviceUse: async () => input.use ?? use([own]),
+    deviceUse: async (deviceId) => {
+      reads.push(deviceId)
+      return input.use ?? use([own])
+    },
+    registeredOwners: async () => input.registered ?? ['core-blocks', 'dashboards'],
     referenceOwners: async () => input.owners ?? ['core-blocks', 'dashboards'],
     save: async (block, composition) => {
       saved.push(composition)
       await store.updateComposition(block.id, { composition })
     },
-    logger: recordingLogger().logger,
+    logger: log.logger,
   })
-  return { upgrade, saved, store }
+  return { upgrade, saved, store, reads, lines: log.lines }
 }
 
 describe('a statistic helper saved as a number', () => {
@@ -169,7 +181,81 @@ describe('a statistic helper saved as a number', () => {
     expect(saved).toEqual([])
   })
 
+  it('reads no helper while an owner is not there, and names it in one warning', async () => {
+    const { upgrade, reads, lines } = await run({
+      compositions: [stored(statistic('temperature')), stored(statistic('humidity'))],
+      owners: ['core-blocks', 'dashboards', 'exports'],
+    })
+    expect(await upgrade.run()).toEqual({ pending: 2 })
+    expect(await upgrade.run()).toEqual({ pending: 2 })
+    expect(reads).toEqual([])
+    expect(lines.filter((line) => line.level === 'warn')).toMatchObject([
+      { extras: { meta: { owners: ['exports'], helpers: 2 } } },
+    ])
+  })
+
+  it('reads one helper per pass while an owner fails its reads', async () => {
+    const { upgrade, reads, lines } = await run({
+      compositions: [stored(statistic('temperature')), stored(statistic('humidity'))],
+      use: use([own], true),
+    })
+    expect(await upgrade.run()).toEqual({ pending: 2 })
+    expect(await upgrade.run()).toEqual({ pending: 2 })
+    expect(reads).toHaveLength(2)
+    expect(lines.filter((line) => line.level === 'warn')).toHaveLength(1)
+  })
+
+  it('says "may be used by" a composition it cannot judge', async () => {
+    const compiled = compileHelper({
+      ...statistic('temperature'),
+      source: {
+        source: { addonId: 'composer', stableId: composedDeviceStableId('b1') },
+        cap: 'numeric-sensor',
+        fieldPath: 'value',
+      },
+    })
+    if (!compiled.ok) throw new Error('the reader does not compile')
+    const [first] = compiled.composition.features
+    if (first === undefined || first.kind !== 'fields') throw new Error('unexpected shape')
+    const handWritten: Composition = {
+      ...compiled.composition,
+      helper: undefined,
+      features: [
+        { ...first, fields: { ...first.fields, extra: { kind: 'code', code: 'return 1' } } },
+      ],
+    }
+    const { upgrade, saved, lines } = await run({
+      compositions: [stored(statistic('temperature')), handWritten],
+    })
+    await upgrade.run()
+    expect(saved).toEqual([])
+    expect(lines.find((line) => line.level === 'warn')?.extras).toMatchObject({
+      meta: { holders: ['may be used by composition "Warmest outside"'] },
+    })
+  })
+
   it('a pressure stays a number', () => {
     expect(numberStatisticOutput(stored(statistic('pressure')))).toBeNull()
+  })
+})
+
+describe('the passes while a helper waits', () => {
+  it('are 1, 5, 30 minutes and then hourly apart', async () => {
+    vi.useFakeTimers()
+    try {
+      const at: number[] = []
+      const start = Date.now()
+      const upgrade = await run({ compositions: [stored(statistic('temperature'))] })
+      vi.spyOn(upgrade.upgrade, 'run').mockImplementation(async () => {
+        at.push((Date.now() - start) / 60_000)
+        return { pending: 1 }
+      })
+      const stop = armHelperReadingUpgrade(upgrade.upgrade, recordingLogger().logger)
+      await vi.advanceTimersByTimeAsync(156 * 60_000)
+      stop()
+      expect(at).toEqual([1, 6, 36, 96, 156])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

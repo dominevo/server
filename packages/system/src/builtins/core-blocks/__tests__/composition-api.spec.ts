@@ -14,6 +14,7 @@ import {
   composedDeviceStableId,
   coreBlockComposition,
   DEFAULT_HISTORY_RETENTION,
+  DeviceRole,
   DeviceType,
   ROOM_EXAMPLE_MOTION_SOURCES,
   ROOM_EXAMPLE_TEMPERATURE_SOURCES,
@@ -344,6 +345,52 @@ describe('createComposition', () => {
 })
 
 describe('updateComposition', () => {
+  it('re-points a statistic that still publishes a number; a new one may not', async () => {
+    for (const id of [60, FEEDER_ID]) {
+      bindings.set(id, [{ capName: 'temperature-sensor', nativeAddonId: HA }])
+    }
+    const numberOver = (source: CompositionSourceRef): Composition => {
+      const compiled = compileHelper({
+        kind: 'statistic',
+        stat: 'max',
+        window: { kind: 'rolling', span: '24h' },
+        source: { source, cap: 'temperature-sensor', fieldPath: 'temperature' },
+      })
+      if (!compiled.ok) throw new Error('the helper does not compile')
+      const { target, features } = compiled.composition
+      const [first, ...rest] = features
+      if (target.kind !== 'new' || first === undefined || first.kind !== 'fields') {
+        throw new Error('unexpected shape')
+      }
+      const value = first.fields['temperature']
+      const clock = first.fields['lastFetchedAt']
+      if (value === undefined || clock === undefined) throw new Error('unexpected fields')
+      return {
+        ...compiled.composition,
+        target: { ...target, role: DeviceRole.NumericSensor },
+        features: [
+          { kind: 'fields', cap: 'numeric-sensor', fields: { value, lastFetchedAt: clock } },
+          ...rest,
+        ],
+      }
+    }
+    const api = buildCompositionApi(deps())
+    await expect(
+      api.createComposition({
+        block: { name: 'Warmest', enabled: true, composition: numberOver(FEEDER) },
+        caller: CALLER,
+      }),
+    ).rejects.toThrow('helper-mismatch')
+    stored = [compositionBlock('b1', numberOver(FEEDER))]
+    const { block } = await api.updateComposition({
+      blockId: 'b1',
+      expectedUpdatedAt: 1,
+      block: { composition: numberOver(OTHER) },
+      caller: CALLER,
+    })
+    expect(coreBlockComposition(block)).toEqual(numberOver(OTHER))
+  })
+
   it('validates a changed composition exactly as create does', async () => {
     const api = buildCompositionApi(deps())
     const { block } = await api.createComposition({

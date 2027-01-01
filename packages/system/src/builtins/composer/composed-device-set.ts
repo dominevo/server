@@ -32,6 +32,8 @@ export interface ComposerDevicePorts {
   setName(deviceId: number, name: string, write?: ComposerDeviceNameWrite): Promise<void>
   decommission(deviceId: number): Promise<void>
   applyDerivedSpec(deviceId: number, derived: ComposerDerivedSpec): Promise<void>
+  /** Rejects when the role was not written; `applyDerivedSpec` only warns. */
+  setRole(deviceId: number, role: string): Promise<void>
 }
 
 export interface ComposerDeclareResult {
@@ -63,7 +65,10 @@ const READING_ROLES: ReadonlySet<string> = new Set([
 ])
 
 export class ComposedDeviceSet {
-  /** Rows persisted as a plain number, by stableId: the only roles an adoption moves. */
+  /**
+   * Rows whose reading role is not known to be written, by stableId: those
+   * persisted as a plain number, and those a shape change is moving.
+   */
   private numberRows: ReadonlySet<string> = new Set()
   private devices: ReadonlyMap<string, ComposedDeviceHandle> = new Map()
   private existingRows: ReadonlySet<string> = new Set()
@@ -106,9 +111,12 @@ export class ComposedDeviceSet {
           tags: { deviceId: device.id },
           meta: { blockId: p.block.id, from: previous.shape, to: p.shape },
         })
+        const stableId = composedDeviceStableId(p.block.id)
+        if (p.spec?.role !== undefined && READING_ROLES.has(p.spec.role)) {
+          this.numberRows = new Set([...this.numberRows, stableId])
+        }
         if (p.spec !== null) await this.deps.devices.applyDerivedSpec(device.id, p.spec)
         await this.deps.devices.decommission(device.id)
-        const stableId = composedDeviceStableId(p.block.id)
         this.devices = new Map([...this.devices].filter(([s]) => s !== stableId))
         this.declaredFingerprint = null
       } catch (err: unknown) {
@@ -161,18 +169,18 @@ export class ComposedDeviceSet {
   /**
    * An adopted device keeps its row's role: only a rebuild of a LIVE one applies
    * the planned spec. A helper that became a temperature while the process was
-   * down gets its role here. A failed write is retried on the next declare.
+   * down gets its role here. A write that rejects is retried on the next declare.
    */
   private async moveNumberRoles(planned: readonly PlannedBlock[]): Promise<void> {
     for (const p of planned) {
       const stableId = p.declaration?.stableId
       const role = p.spec?.role
-      if (stableId === undefined || p.spec === null || role === undefined) continue
+      if (stableId === undefined || role === undefined) continue
       if (!this.numberRows.has(stableId) || !READING_ROLES.has(role)) continue
       const device = this.devices.get(stableId)
       if (device === undefined) continue
       try {
-        await this.deps.devices.applyDerivedSpec(device.id, p.spec)
+        await this.deps.devices.setRole(device.id, role)
         this.numberRows = new Set([...this.numberRows].filter((s) => s !== stableId))
         this.deps.logger.info('composed helper took its reading role', {
           tags: { deviceId: device.id },

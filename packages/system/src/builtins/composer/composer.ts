@@ -307,6 +307,7 @@ export class Composer {
   private readonly forwards: ForwardCommands | null
   private readonly history: HistoryHelpers | null
   private historySpecs: ReadonlyMap<string, HistorySpec> = new Map()
+  private unreadableSeries: ReadonlySet<string> = new Set()
   /** The rows the composer owns, read ONCE before its first withdrawal decision. */
   private readonly rowSeed: ConfirmedSeed<PersistedComposedRow>
   /**
@@ -709,6 +710,7 @@ export class Composer {
       },
     )
     this.historySpecs = historySpecsOf(input.blocks)
+    this.warnUnreadableSeries(input.blocks)
     if (!this.closed) this.history?.start()
     await this.reconcileClaims()
     return {
@@ -1291,6 +1293,21 @@ export class Composer {
       this.composed.idOf(composedDeviceStableId(blockId)) ??
       (entry === undefined ? null : this.deviceIdOf(entry))
     return deviceId === null ? {} : { deviceId }
+  }
+
+  /** A statistic with no value field is never read: said once per block. */
+  private warnUnreadableSeries(blocks: readonly ComposerBlock[]): void {
+    const unreadable = blocks.filter(
+      (block) => block.composition.helper?.kind === 'statistic' && !this.historySpecs.has(block.id),
+    )
+    for (const block of unreadable) {
+      if (this.unreadableSeries.has(block.id)) continue
+      this.deps.logger.warn(
+        'composer: this statistic has no readable value field, its history is not read',
+        { tags: this.tagsOf(block.id), meta: { blockId: block.id } },
+      )
+    }
+    this.unreadableSeries = new Set(unreadable.map((block) => block.id))
   }
 
   private verdict(blockId: string): ComposerBlockVerdict {

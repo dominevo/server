@@ -2,8 +2,9 @@
  * Project a helper spec onto the composition the composer already runs (D944).
  * Pure: it stores nothing. A group does not compile to `avg(...)` / `any(...)`.
  */
-import { inputDraft, inputSpecProblems } from './input.js'
-import { DeviceType } from '../../device/device-type.js'
+
+import { DeviceRole, DeviceType } from '../../device/device-type.js'
+import { canonicalJson } from '../../migrations/migration.js'
 import {
   type Composition,
   type CompositionAggregateSource,
@@ -13,13 +14,18 @@ import {
   type CompositionSourceRef,
 } from '../composition.js'
 import type { CompositionProblem } from '../composition-report.js'
-import { canonicalJson } from '../../migrations/migration.js'
 import { problem } from '../plan-result.js'
 import { reducerForActive } from './actuator.js'
 import { type GroupTemplate, groupTemplate } from './catalog.js'
-import { derivativeDraft, integralDraft, statisticDraft } from './compile-history.js'
+import {
+  derivativeDraft,
+  integralDraft,
+  statisticDraft,
+  statisticOutput,
+} from './compile-history.js'
 import { arithmeticDraft, expressionDraft, thresholdDraft } from './compile-math.js'
 import { DEFAULT_HISTORY_RETENTION, type HistoryRetention } from './history-window.js'
+import { inputDraft, inputSpecProblems } from './input.js'
 import {
   type EngineHostedHelperSpec,
   type GroupHelperSpec,
@@ -345,6 +351,51 @@ export function rederiveHelperFeatures(stored: Composition): Composition {
   )
   if (canonicalJson(stored.features) !== canonicalJson(older)) return stored
   return { ...stored, features: compiled.composition.features }
+}
+
+const NUMBER_CAP = 'numeric-sensor'
+
+/** A statistic whose value is written to `numeric-sensor.value`. */
+export function publishesNumberStatistic(composition: Composition): boolean {
+  const [first] = composition.features
+  return (
+    composition.helper?.kind === 'statistic' &&
+    first !== undefined &&
+    first.kind === 'fields' &&
+    first.cap === NUMBER_CAP
+  )
+}
+
+/**
+ * What an EDIT of `stored` writes, given what its spec compiles to. A stored
+ * statistic that publishes a number keeps publishing one (planning#1804):
+ * references name a field of its device, so only the upgrade, which looks for
+ * them first, moves it to a temperature or a humidity. A new helper (`stored`
+ * null) is what the template says.
+ */
+export function keptStatisticOutput(
+  stored: Composition | null,
+  compiled: Composition,
+): Composition {
+  const helper = compiled.helper
+  if (stored === null || !publishesNumberStatistic(stored)) return compiled
+  if (helper?.kind !== 'statistic' || publishesNumberStatistic(compiled)) return compiled
+  const [first, ...rest] = compiled.features
+  if (first === undefined || first.kind !== 'fields' || compiled.target.kind !== 'new') {
+    return compiled
+  }
+  const value = first.fields[statisticOutput(helper).field]
+  const clock = first.fields['lastFetchedAt']
+  if (value === undefined || clock === undefined) return compiled
+  const parsed = CompositionSchema.safeParse({
+    ...compiled,
+    target: { ...compiled.target, role: DeviceRole.NumericSensor },
+    features: [
+      { kind: 'fields', cap: NUMBER_CAP, fields: { value, lastFetchedAt: clock } },
+      ...rest,
+    ],
+  })
+  return parsed.success ? parsed.data : compiled
 }
 
 export function templateDeviceType(spec: HelperSpec): DeviceType | null {

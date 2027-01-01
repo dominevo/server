@@ -106,6 +106,7 @@ beforeEach(async () => {
       decommission: async (id) => {
         decommissioned.push(id)
       },
+      setRole: async () => undefined,
       applyDerivedSpec: async () => undefined,
     },
     claims: hub.claimsApi(),

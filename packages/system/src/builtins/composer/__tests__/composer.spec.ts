@@ -1,11 +1,13 @@
 // packages/system/src/builtins/composer/__tests__/composer.spec.ts
+
+import type { DeviceDeclaration } from '@dominevo/types'
 import {
   type ComposerApplyInput,
   type Composition,
+  CompositionSchema,
   type CompositionSourceRef,
   compileHelper,
   compileScalarOverride,
-  CompositionSchema,
   composedDeviceRef,
   DeviceType,
   ROOM_EXAMPLE_MOTION_SOURCES,
@@ -13,12 +15,11 @@ import {
   ROOM_OCCUPANCY_WINDOW_MS,
   roomCompositionExample,
 } from '@dominevo/types'
-import type { DeviceDeclaration } from '@dominevo/types'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { ComposedDeviceHandle } from '../composed-device.js'
 import { ComposedPlaceholderDevice } from '../composed-device.js'
-import type { PersistedComposedRow } from '../composition-declarations.js'
 import { Composer, type ComposerDeclareResult } from '../composer.js'
+import type { PersistedComposedRow } from '../composition-declarations.js'
 import { SourceTracker } from '../source-tracker.js'
 import {
   FakeHub,
@@ -139,6 +140,7 @@ function makeComposer(): Composer {
         decommissioned.push(id)
         for (const [stableId, t] of targets) if (t.id === id) targets.delete(stableId)
       },
+      setRole: async () => undefined,
       applyDerivedSpec: async () => undefined,
     },
     claims: hub.claimsApi(),
@@ -179,6 +181,34 @@ beforeEach(async () => {
 })
 
 describe('apply', () => {
+  it('says once that a statistic has no readable value field', async () => {
+    const compiled = compileHelper({
+      kind: 'statistic',
+      stat: 'max',
+      window: { kind: 'rolling', span: '24h' },
+      source: {
+        source: { addonId: 'demo', stableId: 'station' },
+        cap: 'weather-station',
+        fieldPath: 'temperature',
+      },
+    })
+    if (!compiled.ok) throw new Error('the helper does not compile')
+    const blocks = [
+      {
+        id: 'b9',
+        name: 'Warmest',
+        enabled: true,
+        updatedAt: 1,
+        composition: { ...compiled.composition, features: compiled.composition.features.slice(1) },
+      },
+    ]
+    await composer.apply(input({ blocks }))
+    await composer.apply(input({ blocks }))
+    const said = log.lines.filter((line) => line.message.includes('no readable value field'))
+    expect(said).toHaveLength(1)
+    expect(said[0]?.extras).toMatchObject({ meta: { blockId: 'b9' } })
+  })
+
   it('waits, by name, for the shared integration', async () => {
     const result = await composer.apply(input({ integrationId: null }))
     expect(result.blocks).toEqual([

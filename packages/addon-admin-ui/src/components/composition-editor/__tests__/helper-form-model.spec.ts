@@ -3,15 +3,18 @@
  */
 
 import {
+  type Composition,
   compileHelper,
   type GroupHelperSpec,
   type GroupTemplate,
   groupTemplate,
   type HelperMember,
+  type HelperSpec,
   newCropHelperSpec,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
+  calculationTileIds,
   canSaveDraft,
   commandResultsFromSnapshot,
   compileDraft,
@@ -20,23 +23,23 @@ import {
   draftFromHelper,
   draftMembers,
   fieldStateOf,
-  calculationTileIds,
-  mathTileIds,
-  sharedMethodsView,
-  withDraftMembers,
-  type HelperFormDraft,
   groupStatusFromSnapshot,
+  type HelperFormDraft,
   helperTemplateGroups,
   isHelperComposition,
+  mathTileIds,
   memberPresence,
   namedExcluded,
   outputReading,
   refusalFromMessage,
   sharedCapsView,
+  sharedMethodsView,
   specFromDraft,
   withActive,
   withAggregate,
+  withDraftMembers,
   withTemplate,
+  writeHelper,
 } from '../helper-form-model'
 
 const porch: HelperMember = {
@@ -218,6 +221,47 @@ describe('editing a stored helper', () => {
     expect(isHelperComposition(compiled.composition)).toBe(true)
     const free = { ...compiled.composition, helper: undefined }
     expect(isHelperComposition(free)).toBe(false)
+  })
+})
+
+describe('saving a helper that still publishes a number', () => {
+  const source: HelperMember = {
+    source: { addonId: 'demo', stableId: 'station' },
+    cap: 'weather-station',
+    fieldPath: 'temperature',
+  }
+  const spec: HelperSpec = {
+    kind: 'statistic',
+    stat: 'max',
+    window: { kind: 'rolling', span: '24h' },
+    source,
+  }
+
+  async function saved(stored: Composition | null): Promise<string[]> {
+    const draft = draftFromHelper(spec, 'Renamed', '')
+    if (draft === null) throw new Error('no draft')
+    const caps: string[] = []
+    await writeHelper(
+      draft,
+      async (next) => {
+        for (const feature of next.features) {
+          if (feature.kind === 'fields') caps.push(feature.cap)
+        }
+      },
+      stored,
+    )
+    return caps
+  }
+
+  it('keeps it a number; a new one is a temperature', async () => {
+    const compiled = compileHelper(spec)
+    if (!compiled.ok) throw new Error('the helper does not compile')
+    const number: Composition = {
+      ...compiled.composition,
+      features: [{ kind: 'fields', cap: 'numeric-sensor', fields: {} }],
+    }
+    expect(await saved(number)).toEqual(['numeric-sensor', 'group-status'])
+    expect(await saved(null)).toEqual(['temperature-sensor', 'group-status'])
   })
 })
 

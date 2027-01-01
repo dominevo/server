@@ -50,9 +50,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CapabilityRegistry } from '../../../kernel/capability-registry.js'
 import { DeviceRegistry } from '../../../kernel/device-registry.js'
 import { createBrokerDeviceManagerApi } from '../../../kernel/moleculer/device-cap-proxy.js'
+import { coreBlockStoreHarness } from '../../core-blocks/__tests__/fixtures.js'
 import { type BlockProcessHost, BlockSupervisor } from '../../core-blocks/block-supervisor.js'
 import { CoreBlockStore } from '../../core-blocks/core-block-store.js'
-import { coreBlockStoreHarness } from '../../core-blocks/__tests__/fixtures.js'
 import { isRecord } from '../../shared/device-state-changed.js'
 import { type ComposedDeviceHandle, isComposedDevice } from '../composed-device.js'
 import { Composer } from '../composer.js'
@@ -271,6 +271,7 @@ beforeEach(async () => {
     devices: {
       setName: (id, name) => devices.setName(id, name),
       decommission: (id) => devices.decommission(id),
+      setRole: async () => undefined,
       applyDerivedSpec: (id, spec) => devices.applyDerivedSpec(id, spec),
     },
     claims: hub.claimsApi(),

@@ -8,14 +8,16 @@
  * each) and passes the other stored compositions. `planComposition` is the static half the composer
  * re-runs at apply time, where the sources are the tracker's business.
  */
-import type { CapabilityDefinition } from '../capabilities/capability-definition.js'
-import { mediaPlayerCapability } from '../capabilities/media-player.cap.js'
-import type { CustomizeCatalog } from '../capabilities/customize-catalog.js'
-import { CAP_CUSTOMIZE_CATALOG } from '../generated/customize-catalog.js'
+
 import type { z } from 'zod'
+import type { CapabilityDefinition } from '../capabilities/capability-definition.js'
+import type { CustomizeCatalog } from '../capabilities/customize-catalog.js'
+import { mediaPlayerCapability } from '../capabilities/media-player.cap.js'
 import type { DeviceType } from '../device/device-type.js'
-import type { ReadingQuantity } from '../units/quantity.js'
 import type { WireableScalarKind } from '../device/schema-fields.js'
+import { CAP_CUSTOMIZE_CATALOG } from '../generated/customize-catalog.js'
+import type { ReadingQuantity } from '../units/quantity.js'
+import { capLinkServedFields, declaredCapLink, expandCapLink, expandCapLinks } from './cap-link.js'
 import {
   COMPOSED_DEVICE_STABLE_ID_PREFIX,
   COMPOSER_ADDON_ID,
@@ -31,8 +33,41 @@ import {
   featureSources,
   fieldReads,
 } from './composition.js'
+import { planCompositionEvents } from './composition-events.js'
+import {
+  CompositionGraphError,
+  type CompositionPeer,
+  findCandidateCycles,
+} from './composition-graph.js'
 import { planItems } from './composition-items.js'
-import { capLinkServedFields, declaredCapLink, expandCapLink, expandCapLinks } from './cap-link.js'
+import {
+  type CompositionFeatureMode,
+  type CompositionFieldPlan,
+  type CompositionProblem,
+  type CompositionValidation,
+  compositionFieldKey,
+} from './composition-report.js'
+import {
+  compatibility,
+  enumLiteralProblem,
+  narrowUnionRead,
+  roleOf,
+  sourceKinds,
+  unavailableFor,
+  unionTargetProblem,
+} from './field-kinds.js'
+import { groupTemplate } from './helpers/catalog.js'
+import { rederiveHelperFeatures } from './helpers/compile.js'
+import { inputDeviceShape } from './helpers/input.js'
+import { type HelperMemberFact, helperSaveProblems } from './helpers/save.js'
+import { type CompositionPlanResult, compositionFieldAt, problem, refused } from './plan-result.js'
+import { powerSourceActuatorConflicts } from './power-source-link.js'
+import {
+  describeStateField,
+  describeTopLevelStateFields,
+  requiredTopLevelKeys,
+  type StateFieldDescription,
+} from './state-fields.js'
 import {
   commandMethodProblems,
   featureForwards,
@@ -41,40 +76,6 @@ import {
   forwardSourceRefs,
   unwiredMethods,
 } from './validate-forward.js'
-import {
-  compatibility,
-  narrowUnionRead,
-  unionTargetProblem,
-  enumLiteralProblem,
-  roleOf,
-  sourceKinds,
-  unavailableFor,
-} from './field-kinds.js'
-import { groupTemplate } from './helpers/catalog.js'
-import { rederiveHelperFeatures } from './helpers/compile.js'
-import { inputDeviceShape } from './helpers/input.js'
-import { helperSaveProblems, type HelperMemberFact } from './helpers/save.js'
-import { type CompositionPlanResult, compositionFieldAt, problem, refused } from './plan-result.js'
-import {
-  CompositionGraphError,
-  type CompositionPeer,
-  findCandidateCycles,
-} from './composition-graph.js'
-import {
-  type CompositionFeatureMode,
-  type CompositionFieldPlan,
-  type CompositionProblem,
-  type CompositionValidation,
-  compositionFieldKey,
-} from './composition-report.js'
-import { planCompositionEvents } from './composition-events.js'
-import { powerSourceActuatorConflicts } from './power-source-link.js'
-import {
-  describeStateField,
-  describeTopLevelStateFields,
-  requiredTopLevelKeys,
-  type StateFieldDescription,
-} from './state-fields.js'
 
 export type CapabilityLookup = (capName: string) => CapabilityDefinition | null
 
@@ -137,6 +138,8 @@ export interface ValidateCompositionContext {
   readonly self: CompositionSourceRef | null
   /** The block being saved; null on create. Its stored old version is recognised by this id (D663). */
   readonly blockId: string | null
+  /** What that block holds now; absent or null for a new one. */
+  readonly storedSelf?: Composition | null
   /** The EXISTING target device, read once; null for a new-device composition (a missing read is refused). */
   readonly target: CompositionTargetDescription | null
   /** Every OTHER stored composition; cycles run through them. */
@@ -1108,7 +1111,7 @@ export function validateComposition(
     ...capLinkSourceProblems(composition, ctx.sources),
     ...forwardSourceProblems(composition, ctx.sources),
     ...cycles,
-    ...helperSaveProblems(composition, facts),
+    ...helperSaveProblems(composition, facts, ctx.storedSelf ?? null),
     ...powerSourceActuatorConflicts(composition).map((c) =>
       problem(
         'power-source-is-actuator',

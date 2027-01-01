@@ -9,8 +9,8 @@ import {
   COMPOSER_ADDON_ID,
   type ComposerApplyInput,
   type Composition,
-  type CompositionSourceRef,
   CompositionSchema,
+  type CompositionSourceRef,
   compileScalarOverride,
   DeviceType,
   EventCategory,
@@ -305,6 +305,7 @@ function makeComposer(): Composer {
     devices: {
       setName: async () => undefined,
       decommission: async () => undefined,
+      setRole: async () => undefined,
       applyDerivedSpec: async () => undefined,
     },
     claims: hub.claimsApi(),
@@ -892,12 +893,16 @@ describe('rule 5 — the target device gone on two agreeing reads', () => {
 
   it('enabling the SAME block whose target is gone logs the error it withheld while disabled', async () => {
     hub.remove(FEEDER)
-    await composer.apply(input([block({ id: 'b-toggle', composition: ADD_BATTERY, enabled: false })]))
+    await composer.apply(
+      input([block({ id: 'b-toggle', composition: ADD_BATTERY, enabled: false })]),
+    )
     await flush()
     const errors = () =>
       log.lines.filter((l) => l.level === 'error' && l.message.includes('target device is gone'))
     expect(errors()).toEqual([])
-    await composer.apply(input([block({ id: 'b-toggle', composition: ADD_BATTERY, enabled: true })]))
+    await composer.apply(
+      input([block({ id: 'b-toggle', composition: ADD_BATTERY, enabled: true })]),
+    )
     await flush()
     expect(errors().length).toBeGreaterThanOrEqual(1)
   })

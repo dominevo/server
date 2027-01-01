@@ -421,6 +421,11 @@ function judgedSources(
 
 const NONE_LEAVING: ReadonlySet<string> = new Set()
 
+function storedComposition(deps: CompositionApiDeps, blockId: string | null): Composition | null {
+  const block = blockId === null ? null : deps.store.get(blockId)
+  return block === null ? null : coreBlockComposition(block)
+}
+
 async function validateAgainstStore(
   deps: CompositionApiDeps,
   composition: Composition,
@@ -478,6 +483,7 @@ async function validateAgainstStore(
     sources,
     self,
     blockId,
+    storedSelf: storedComposition(deps, blockId),
     // A target with no description is refused by `planComposition` as unread.
     target:
       target === null

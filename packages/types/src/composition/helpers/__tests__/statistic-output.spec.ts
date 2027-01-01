@@ -5,8 +5,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import { DeviceRole } from '../../../device/device-type.js'
-import { compileHelper } from '../compile.js'
+import type { Composition } from '../../composition.js'
+import { compileHelper, keptStatisticOutput } from '../compile.js'
 import type { StatisticStat } from '../history-math.js'
+import { helperSaveProblems } from '../save.js'
 import type { StatisticHelperSpec } from '../spec.js'
 
 function statistic(cap: string, fieldPath: string, stat: StatisticStat): StatisticHelperSpec {
@@ -61,5 +63,57 @@ describe('statistic output', () => {
     ] as const) {
       expect(output(statistic(cap, fieldPath, 'mean')).cap).toBe('numeric-sensor')
     }
+  })
+})
+
+function typedBody(spec: StatisticHelperSpec): Composition {
+  const result = compileHelper(spec)
+  if (!result.ok) throw new Error(JSON.stringify(result.problems))
+  return result.composition
+}
+
+/** The body the template wrote before: a bare number, whatever the source says. */
+function numberBody(spec: StatisticHelperSpec): Composition {
+  const typed = typedBody(spec)
+  const [first, ...rest] = typed.features
+  if (typed.target.kind !== 'new' || first === undefined || first.kind !== 'fields') {
+    throw new Error('unexpected shape')
+  }
+  const value = Object.values(first.fields)[0]
+  const clock = first.fields['lastFetchedAt']
+  if (value === undefined || clock === undefined) throw new Error('unexpected fields')
+  return {
+    ...typed,
+    target: { ...typed.target, role: DeviceRole.NumericSensor },
+    features: [
+      { kind: 'fields', cap: 'numeric-sensor', fields: { value, lastFetchedAt: clock } },
+      ...rest,
+    ],
+  }
+}
+
+describe('a stored helper that still publishes a number', () => {
+  const before = statistic('weather-station', 'temperature', 'max')
+  const moved: StatisticHelperSpec = {
+    ...before,
+    source: { ...before.source, source: { addonId: 'demo', stableId: 'folded' } },
+  }
+  const codes = (next: Composition, stored: Composition | null) =>
+    helperSaveProblems(next, new Map(), stored).map((p) => p.code)
+
+  it('stays valid, also with its source re-pointed', () => {
+    expect(codes(numberBody(before), numberBody(before))).toEqual([])
+    expect(codes(numberBody(moved), numberBody(before))).toEqual([])
+  })
+
+  it('a new helper, or one that is already a temperature, may not be a number', () => {
+    expect(codes(numberBody(before), null)).toEqual(['helper-mismatch'])
+    expect(codes(numberBody(before), typedBody(before))).toEqual(['helper-mismatch'])
+  })
+
+  it('an edit of it keeps the number, and no other edit is touched', () => {
+    expect(keptStatisticOutput(numberBody(before), typedBody(moved))).toEqual(numberBody(moved))
+    expect(keptStatisticOutput(null, typedBody(moved))).toEqual(typedBody(moved))
+    expect(keptStatisticOutput(typedBody(before), typedBody(moved))).toEqual(typedBody(moved))
   })
 })

@@ -96,32 +96,37 @@ export function CompositionBlockEditor({
         start="form"
         saving={update.isPending}
         onSave={async (draft) => {
-          const lines = await writeHelper(draft, async (next, name) => {
-            await update.mutateAsync({
-              blockId: view.block.id,
-              expectedUpdatedAt: view.block.updatedAt,
-              block: {
-                composition: next,
-                ...(name === '' ? {} : { name }),
-              },
-            })
-            if (deviceId !== null && draft.room.trim() !== '') {
-              // The wizard's room is a typed name: the area of that name (folded like the
-              // server does), created at the top level when no area has it yet.
-              const typed = draft.room.trim()
-              const known = (areas ?? []).find(
-                (a) => a.name.trim().toLowerCase() === typed.toLowerCase(),
-              )
-              const area = known ?? (await ensureArea.mutateAsync({ name: typed, parentId: null }))
-              await setDeviceArea.mutateAsync({ deviceId, areaId: area.id })
-            }
-            await read.refetch()
-            // A rename writes the device's name: every list that shows it refreshes now, not on reload.
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: [['coreBlocks']] }),
-              queryClient.invalidateQueries({ queryKey: [['deviceManager']] }),
-            ])
-          })
+          const lines = await writeHelper(
+            draft,
+            async (next, name) => {
+              await update.mutateAsync({
+                blockId: view.block.id,
+                expectedUpdatedAt: view.block.updatedAt,
+                block: {
+                  composition: next,
+                  ...(name === '' ? {} : { name }),
+                },
+              })
+              if (deviceId !== null && draft.room.trim() !== '') {
+                // The wizard's room is a typed name: the area of that name (folded like the
+                // server does), created at the top level when no area has it yet.
+                const typed = draft.room.trim()
+                const known = (areas ?? []).find(
+                  (a) => a.name.trim().toLowerCase() === typed.toLowerCase(),
+                )
+                const area =
+                  known ?? (await ensureArea.mutateAsync({ name: typed, parentId: null }))
+                await setDeviceArea.mutateAsync({ deviceId, areaId: area.id })
+              }
+              await read.refetch()
+              // A rename writes the device's name: every list that shows it refreshes now, not on reload.
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: [['coreBlocks']] }),
+                queryClient.invalidateQueries({ queryKey: [['deviceManager']] }),
+              ])
+            },
+            composition,
+          )
           if (lines.length > 0) return { kind: 'refused', lines }
           return { kind: 'saved', deviceId: deviceId ?? 0 }
         }}

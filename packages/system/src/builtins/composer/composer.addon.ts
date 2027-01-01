@@ -191,6 +191,9 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
           devices.setName(deviceId, name, { stampUserNamed: write?.stampUserNamed === true }),
         decommission: (deviceId) => devices.decommission(deviceId),
         applyDerivedSpec: (deviceId, derived) => devices.applyDerivedSpec(deviceId, derived),
+        setRole: async (deviceId, role) => {
+          await api.deviceManager.setRole.mutate({ deviceId, role })
+        },
       },
       claims: {
         claimFields: (input) => api.deviceState.claimFields.mutate(input),

@@ -147,6 +147,7 @@ function makeComposer(): Composer {
     devices: {
       setName: async () => undefined,
       decommission: async () => undefined,
+      setRole: async () => undefined,
       applyDerivedSpec: async () => undefined,
     },
     claims: hub.claimsApi(),

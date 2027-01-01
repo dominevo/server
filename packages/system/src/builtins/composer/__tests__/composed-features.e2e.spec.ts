@@ -8,8 +8,9 @@
  * bindings: after the apply that built the device, after a bindings change, and
  * gone again when the cap is unbound.
  */
-import { COMPOSER_ADDON_ID, CompositionSchema, DeclaredDevices, DeviceType } from '@dominevo/types'
+
 import type { AddonApi, ComposerApplyInput, IEventBus, SystemEvent } from '@dominevo/types'
+import { COMPOSER_ADDON_ID, CompositionSchema, DeclaredDevices, DeviceType } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CapabilityRegistry } from '../../../kernel/capability-registry.js'
 import { DeviceRegistry } from '../../../kernel/device-registry.js'
@@ -188,6 +189,7 @@ beforeEach(async () => {
     devices: {
       setName: (id, name) => devices.setName(id, name),
       decommission: (id) => devices.decommission(id),
+      setRole: async () => undefined,
       applyDerivedSpec: (id, spec) => devices.applyDerivedSpec(id, spec),
     },
     claims: hub.claimsApi(),

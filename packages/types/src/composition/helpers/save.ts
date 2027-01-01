@@ -4,12 +4,12 @@
  */
 import { DeviceType } from '../../device/device-type.js'
 import type { ReadingQuantity } from '../../units/quantity.js'
-import { compositionSourceKey, type Composition } from '../composition.js'
+import { type Composition, compositionSourceKey } from '../composition.js'
 import type { CompositionProblem } from '../composition-report.js'
 import { problem } from '../plan-result.js'
 import { groupTemplate } from './catalog.js'
+import { compileHelper, keptStatisticOutput, sameHelperBody } from './compile.js'
 import { memberKindAccepted } from './source-pick.js'
-import { compileHelper, sameHelperBody } from './compile.js'
 import type { ArithmeticHelperSpec, GroupHelperSpec } from './spec.js'
 
 /** What a save learned about one member device. Absent keys were not read. */
@@ -79,17 +79,23 @@ function deviceTypeProblems(
 
 /**
  * Problems that refuse a save. No `helper` key means a free composition: this
- * returns nothing, and expression semantics stay as they are.
+ * returns nothing, and expression semantics stay as they are. `stored` is what
+ * the block holds now, null for a new one: a helper that still publishes a
+ * number stays valid as one.
  */
 export function helperSaveProblems(
   composition: Composition,
   facts: ReadonlyMap<string, HelperMemberFact>,
+  stored: Composition | null = null,
 ): readonly CompositionProblem[] {
   const spec = composition.helper
   if (spec === undefined) return []
   const compiled = compileHelper(spec)
   if (!compiled.ok) return compiled.problems
-  if (!sameHelperBody(composition, compiled.composition)) {
+  if (
+    !sameHelperBody(composition, compiled.composition) &&
+    !sameHelperBody(composition, keptStatisticOutput(stored, compiled.composition))
+  ) {
     return [
       problem(
         'helper-mismatch',

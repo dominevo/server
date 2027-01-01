@@ -471,6 +471,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
 - The notification bucket (its capability, rule targets, image store and external posts) is removed: post to a notifier group instead. A one-shot purge deletes the old bucket records and the bucket-assets directory at the next start, and the phone's test push names a group
 - Temperature and humidity helpers created as plain numbers are converted in place after start; a helper something else refers to is left as it is and named in the log
+- Temperature and humidity helpers created as plain numbers are converted in place after start; a helper something else refers to is left as it is and named in the log. The chart of a converted helper starts again
 - The value picker reports the unit kind of a numeric sensor and no longer lists a sensor's last-read time as a value
 
 ## [1.2.537] - 2026-11-01

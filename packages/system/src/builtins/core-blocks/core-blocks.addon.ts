@@ -9,11 +9,6 @@
  * Blocks run on the hub.
  */
 
-import {
-  armHelperReadingUpgrade,
-  HelperReadingUpgrade,
-  keepsDeviceReferences,
-} from './helper-reading-upgrade.js'
 import { randomUUID } from 'node:crypto'
 import * as path from 'node:path'
 import {
@@ -119,6 +114,11 @@ import { createCoreBlocksRemovalHook, recordsComposedDevices } from './device-re
 import { extractSettingsSchema } from './extract-settings-schema.js'
 import { fanLinkForwardRedirect, type LinkedControlReading } from './fan-link-forward.js'
 import { buildFanPresetsRuntime, type FanPresetsRuntime } from './fan-presets-wiring.js'
+import {
+  armHelperReadingUpgrade,
+  HelperReadingUpgrade,
+  keepsDeviceReferences,
+} from './helper-reading-upgrade.js'
 import { reportDroppedTranslations } from './hero-catalog-report.js'
 import { HeroLayoutService, movementReader } from './hero-layout-service.js'
 import { heroSliceReader } from './hero-layout-slice.js'
@@ -1047,6 +1047,12 @@ export class CoreBlocksAddon extends BaseAddon {
         (await api.addons.list.query())
           .filter((addon) => keepsDeviceReferences(addon.manifest.capabilities))
           .map((addon) => addon.manifest.id),
+      registeredOwners: async () =>
+        (
+          await api.addons.listCapabilityProviders.query({
+            capName: deviceRemovalHookCapability.name,
+          })
+        ).map((provider) => provider.addonId),
       save: (block, composition) =>
         this.blockSaves.run(block.id, async () => {
           this.refuseStaleBlock('update', block.id, block.updatedAt, undefined)

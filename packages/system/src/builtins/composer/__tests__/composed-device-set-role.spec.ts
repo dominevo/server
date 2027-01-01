@@ -2,11 +2,12 @@
  * A helper whose output became a temperature (planning#1804) keeps its row. A
  * device adopted at start is not rebuilt, so nothing else moves the row's role.
  */
-import { describe, expect, it, vi } from 'vitest'
+
 import { DeviceRole, DeviceType, type IScopedLogger } from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
+import { type ComposedDeviceHandle, composedDeviceClass } from '../composed-device.js'
 import { ComposedDeviceSet } from '../composed-device-set.js'
 import type { PlannedBlock } from '../composer-plan.js'
-import { composedDeviceClass, type ComposedDeviceHandle } from '../composed-device.js'
 
 const logger: IScopedLogger = {
   debug: () => undefined,
@@ -37,8 +38,13 @@ function planned(role: DeviceRole): PlannedBlock {
   }
 }
 
-async function start(persisted: string, role: DeviceRole) {
-  const applyDerivedSpec = vi.fn(async () => undefined)
+async function start(persisted: string, role: DeviceRole, failures = 0) {
+  let failing = failures
+  const setRole = vi.fn(async () => {
+    if (failing === 0) return
+    failing -= 1
+    throw new Error('the hub did not answer')
+  })
   const device: ComposedDeviceHandle = {
     id: 41,
     name: 'Outside',
@@ -52,7 +58,9 @@ async function start(persisted: string, role: DeviceRole) {
     devices: {
       setName: async () => undefined,
       decommission: async () => undefined,
-      applyDerivedSpec,
+      setRole,
+      // Swallows its own write failures, as the real one does.
+      applyDerivedSpec: async () => undefined,
     },
   })
   set.seedRows([{ id: 41, stableId: 'composed.b1', role: persisted }])
@@ -61,14 +69,21 @@ async function start(persisted: string, role: DeviceRole) {
   if (declaration === null) throw new Error('no declaration')
   await set.reconcile('blocks', [declaration], [block])
   await set.reconcile('blocks', [declaration], [block])
-  return applyDerivedSpec
+  await set.reconcile('blocks', [declaration], [block])
+  return setRole
 }
 
 describe('the role of an adopted composed row', () => {
   it('moves a number that is now a temperature, once', async () => {
-    const applied = await start('numeric-sensor', DeviceRole.TemperatureSensor)
-    expect(applied.mock.calls).toEqual([
-      [41, { type: DeviceType.Sensor, role: 'temperature-sensor' }],
+    const written = await start('numeric-sensor', DeviceRole.TemperatureSensor)
+    expect(written.mock.calls).toEqual([[41, 'temperature-sensor']])
+  })
+
+  it('writes again on the next declare after a failed write, until one lands', async () => {
+    const written = await start('numeric-sensor', DeviceRole.TemperatureSensor, 1)
+    expect(written.mock.calls).toEqual([
+      [41, 'temperature-sensor'],
+      [41, 'temperature-sensor'],
     ])
   })
 

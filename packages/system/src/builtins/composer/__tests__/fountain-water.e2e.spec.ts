@@ -7,18 +7,19 @@
  * consumables entity still serves the cap with `water` alone, the level follows
  * the source, and a level that is unknown falls back to the `empty` flag.
  */
+
+import type {
+  AddonApi,
+  ComposerApplyInput,
+  Composition,
+  IEventBus,
+  SystemEvent,
+} from '@dominevo/types'
 import {
   COMPOSER_ADDON_ID,
   DeclaredDevices,
   DeviceType,
   petFountainFromEntitiesComposition,
-} from '@dominevo/types'
-import type {
-  AddonApi,
-  Composition,
-  ComposerApplyInput,
-  IEventBus,
-  SystemEvent,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CapabilityRegistry } from '../../../kernel/capability-registry.js'
@@ -195,6 +196,7 @@ async function start(composition: Composition): Promise<void> {
     devices: {
       setName: (id, name) => devices.setName(id, name),
       decommission: (id) => devices.decommission(id),
+      setRole: async () => undefined,
       applyDerivedSpec: (id, spec) => devices.applyDerivedSpec(id, spec),
     },
     claims: hub.claimsApi(),
