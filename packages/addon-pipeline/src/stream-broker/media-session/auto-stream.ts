@@ -166,6 +166,11 @@ export class AutoStream implements MediaStream {
     return Math.max(now, this.needs(this.move?.step ?? this.shown) ?? 0)
   }
 
+  facts(): Readonly<Record<string, unknown>> {
+    const { shown: step, ups, downs } = this
+    return { ...this.context.live.facts(), auto: { step, ups, downs } }
+  }
+
   close(): Readonly<Record<string, unknown>> {
     this.closed = true
     this.cancelTick()

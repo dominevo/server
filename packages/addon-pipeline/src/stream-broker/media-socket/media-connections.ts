@@ -1,12 +1,17 @@
+import { randomBytes } from 'node:crypto'
 import {
   type ConnectionPlace,
   type HubConnectionEnd,
   hasPlace,
   type IScopedLogger,
+  type LiveHubSide,
   type LiveProtocolDefault,
+  type LiveSessionsAnswer,
   type MediaByeReason,
   type MediaReach,
 } from '@dominevo/types'
+import { SessionBook } from '../media-diagnostics/session-book.js'
+import { testOpener } from '../media-diagnostics/test-opener.js'
 import {
   type ClipViewer,
   type LiveOpener,
@@ -15,9 +20,11 @@ import {
   MediaSession,
   NotRewrittenLog,
   type RecordedViewer,
+  type StreamGate,
   type StreamValueSources,
   type TalkDesk,
 } from '../media-session/index.js'
+import { type SessionClock, systemClock } from '../media-session/session-clock.js'
 import {
   type MediaSocketSettings,
   SOCKET_MESSAGES_AT_ONCE,
@@ -57,6 +64,8 @@ export interface MediaConnectionsDeps {
   readonly talkFor?: (caller: MediaConnectionCaller) => TalkDesk | undefined
   /** The values of cameras, one feed for every connection. Absent: none are placed on a stream. */
   readonly values?: StreamValueSources
+  /** The time of every session here. Absent: the system's. */
+  readonly clock?: SessionClock
 }
 
 export type NoPlace = 'person' | 'hub'
@@ -93,6 +102,46 @@ class MessageBudget {
   }
 }
 
+/** A ticket of a test that nobody spent is void after this long, and the next test may be asked for. */
+export const TEST_TICKET_TTL_MS = 30_000
+
+/** What a test is run against. */
+export interface TestAsked {
+  readonly camera: number
+  /** Told of the test's stream when it ended. */
+  readonly onStreamEnded: (facts: LiveHubSide) => void
+}
+
+/** The session of a test, for the page of the test: what it says, and its end. */
+export interface TestStarted {
+  confirmed(total: number): void
+  text(message: string): void
+  /** The test is over: its connection ends, and another test may be asked for. */
+  end(): void
+}
+
+interface HeldTest {
+  readonly ticket: string
+  readonly expiresAt: number
+  /** `null` until the ticket is spent. */
+  readonly session: MediaSession | null
+}
+
+const EVERYBODY_ELSE: ReadonlySet<number> = new Set()
+
+/** The judge of a test: live pictures of its one camera. It holds no place that a viewer could want. */
+const testGate = (camera: number): StreamGate => ({
+  mayPlay: (asked, kind) => asked === camera && kind === 'live',
+  enter: ({ camera: asked, start }) =>
+    asked === camera && start.kind === 'live'
+      ? { ok: true, leave: () => {} }
+      : {
+          ok: false,
+          refusal: { reason: 'not-found', fallback: false },
+          detail: 'not the camera of the test',
+        },
+})
+
 /** Makes the carrier of a connection that is open, whichever of the two it is. */
 export type CarrierOf<T extends MediaCarrier = MediaCarrier> = (events: MediaCarrierEvents) => T
 
@@ -107,12 +156,19 @@ export class MediaConnections {
   private readonly soundPlaces: CameraPlaces
   private stopped = false
   private readonly notRewritten: NotRewrittenLog
+  private readonly book: SessionBook
+  private readonly clock: SessionClock
+  /** The one test of this hub: promised by its ticket, or running. */
+  private test: HeldTest | null = null
+  private tests = 0
 
   constructor(private readonly deps: MediaConnectionsDeps) {
     const perCamera = (): number => deps.settings().streamsPerCamera
     this.places = new CameraPlaces(perCamera)
     this.soundPlaces = new CameraPlaces(perCamera)
     this.notRewritten = new NotRewrittenLog(deps.logger)
+    this.clock = deps.clock ?? systemClock
+    this.book = new SessionBook(() => this.clock.wallNow())
   }
 
   get size(): number {
@@ -202,9 +258,24 @@ export class MediaConnections {
       ...(values === undefined ? {} : { values }),
       logger,
       notRewritten: this.notRewritten,
+      clock: this.clock,
+      onStreamEnded: (facts) => this.book.streamEnded(caller.connectionId, facts),
+      onEnded: (reason) => this.book.closed(caller.connectionId, reason),
     })
     connection.session = session
     connection.carrier = carrier
+    this.book.opened(
+      {
+        connectionId: caller.connectionId,
+        carrier: carrier.kind,
+        place: caller.place,
+        soundAlone: forSound,
+        test: false,
+        userId: caller.userId,
+        username: caller.username,
+      },
+      () => session.snapshot(),
+    )
     logger.info('media connection opened', {
       meta: {
         carrier: carrier.kind,
@@ -215,6 +286,86 @@ export class MediaConnections {
     })
     if (this.stopped) session.close(...STOPPED)
     return carrier
+  }
+
+  /** The open connections as they are now, and the last that ended. */
+  sessions(): LiveSessionsAnswer {
+    return this.book.answer()
+  }
+
+  /**
+   * The ticket of the one test this hub runs at a time: spent once, by {@link startTest}. `null`
+   * while a test runs or one is promised, and on a hub that stops.
+   */
+  testTicket(): string | null {
+    const held = this.test
+    const now = this.clock.now()
+    const isTaken = held !== null && (held.session !== null || held.expiresAt > now)
+    if (this.stopped || isTaken) return null
+    const ticket = randomBytes(16).toString('base64url')
+    this.test = { ticket, expiresAt: now + TEST_TICKET_TTL_MS, session: null }
+    return ticket
+  }
+
+  /**
+   * The connection of a test, for the ticket that promised it. It is outside the connections of
+   * people: it takes no place of theirs, is no watcher of the camera, opens live pictures of that one
+   * camera only, with no talk, no recording and no clip, and never wakes a camera that sleeps.
+   * `null`: not the ticket, or spent, or too old.
+   */
+  startTest(ticket: string, asked: TestAsked, carrier: MediaCarrier): TestStarted | null {
+    const held = this.test
+    const isGood = held !== null && held.session === null && held.ticket === ticket
+    if (this.stopped || !isGood || held.expiresAt <= this.clock.now()) return null
+    this.tests += 1
+    const connectionId = `live-test-${String(this.tests)}`
+    const { camera } = asked
+    const { logger, openerFor } = this.deps
+    const caller: MediaConnectionCaller = {
+      connectionId,
+      userId: 'live-test',
+      credentialKey: null,
+      username: null,
+      reach: {
+        live: new Set([camera]),
+        recordings: EVERYBODY_ELSE,
+        clips: EVERYBODY_ELSE,
+        talk: EVERYBODY_ELSE,
+      },
+      place: 'app',
+    }
+    const session = new MediaSession({
+      carrier,
+      limits: { streams: 1 },
+      liveProtocolDefault: this.deps.liveProtocolDefault(),
+      gate: testGate(camera),
+      live: testOpener(openerFor(caller)),
+      logger,
+      notRewritten: this.notRewritten,
+      clock: this.clock,
+      onStreamEnded: (facts) => {
+        this.book.streamEnded(connectionId, facts)
+        asked.onStreamEnded(facts)
+      },
+      onEnded: (reason) => {
+        this.book.closed(connectionId, reason)
+        if (this.test?.session === session) this.test = null
+      },
+    })
+    this.test = { ...held, session }
+    const who = { connectionId, carrier: carrier.kind, place: caller.place, soundAlone: false }
+    this.book.opened({ ...who, test: true, userId: caller.userId, username: null }, () =>
+      session.snapshot(),
+    )
+    logger.info('media test connection opened', {
+      tags: { deviceId: camera },
+      meta: { connectionId },
+    })
+    return {
+      confirmed: (total) => session.confirmed(total),
+      text: (message) => session.receiveText(message),
+      end: () => session.close('normal', 'the test is over'),
+    }
   }
 
   /** Ends every connection, and every one that is let in from now on. */
@@ -233,6 +384,7 @@ export class MediaConnections {
 
   endAll(reason: MediaByeReason, detail: string): void {
     for (const { session } of [...this.open.values()]) session?.close(reason, detail)
+    this.test?.session?.close(reason, detail)
   }
 
   /**

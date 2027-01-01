@@ -74,6 +74,10 @@ export class SoundStream implements MediaStream {
     this.stopListening()
     this.context.sound.release()
     this.context.lane.close()
+    return this.facts()
+  }
+
+  facts(): Readonly<Record<string, unknown>> {
     const openMs = Math.round(this.context.clock.now() - this.openedAt)
     return { pictures: false, openMs, ...this.context.line.facts() }
   }

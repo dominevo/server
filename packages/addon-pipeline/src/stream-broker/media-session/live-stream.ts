@@ -312,14 +312,20 @@ export class LiveStream implements MediaStream {
     this.sound?.close()
     this.values?.close()
     this.context.lane.close()
+    return this.facts()
+  }
+
+  facts(): Readonly<Record<string, unknown>> {
     const now = this.context.clock.now()
     const openMs = Math.round(now - this.openedAt)
     const stood = this.standStill.facts(now)
+    const picture = this.units?.picture ?? null
     return {
       ...this.counts,
       ...stood,
       unconfirmedMs: Math.round(this.ledger.unconfirmedMs),
       openMs,
+      ...(picture === null ? {} : { picture }),
       ...this.soundLine.facts(),
     }
   }

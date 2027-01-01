@@ -39,6 +39,8 @@ export interface MediaStream {
   needsKbps(): number
   /** Resolves when nothing works for it any more after {@link close}; `null` when nothing does. */
   unfinished?(): Promise<void> | null
+  /** What {@link close} would say now, and nothing is freed. Absent: it says nothing before its end. */
+  facts?(): Readonly<Record<string, unknown>>
   /** Frees everything. @returns what it did, for its line in the log. */
   close(): Readonly<Record<string, unknown>>
 }

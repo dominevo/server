@@ -338,6 +338,12 @@ export class TimelineStream implements MediaStream {
     return this.openers === 0 ? null : new Promise((resolve) => this.idle.push(resolve))
   }
 
+  /** Of its live pictures, while it shows them: a recording and a clip say theirs at the end. */
+  facts(): Readonly<Record<string, unknown>> {
+    const openMs = Math.round(this.context.clock.now() - this.openedAt)
+    return { ...this.live?.media.facts?.(), ...this.context.soundLine.facts(), openMs }
+  }
+
   close(): Readonly<Record<string, unknown>> {
     this.closed = true
     this.cancelOpening()

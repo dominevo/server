@@ -18,6 +18,7 @@ import {
 import { NODE_BENCHMARK_START_TOOL, supportNodeBenchmarkStart } from './support-node-benchmark.js'
 import { registerNetworkDoctor } from './network-doctor.js'
 import { registerRemotePlayback } from './support-remote-playback.js'
+import { registerLiveProtocol } from './support-live-protocol.js'
 import { supportDiagnoseCamera } from './support-camera.js'
 import { mediaStorageCheck } from './support-media-storage.js'
 import { migrationsStatus } from './support-migrations.js'
@@ -77,6 +78,7 @@ export function registerSupportTools(
 ): void {
   registerNetworkDoctor(server, ctx)
   registerRemotePlayback(server, ctx)
+  registerLiveProtocol(server, ctx)
   server.tool(
     'support_benchmark_status',
     "The hub's own node-benchmark state: the active or last run and the per-device latency cells it stored. Read-only. support_benchmark_run measures and compares; it does not change Auto tune, the node benchmark does. Needs an admin `dominevo login`.",

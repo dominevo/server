@@ -34,7 +34,12 @@ export type {
   StepOpening,
   StepRefusal,
 } from './live-source.js'
-export { MediaSession, type MediaSessionDeps } from './media-session.js'
+export {
+  MediaSession,
+  type MediaSessionDeps,
+  type OpenStreamFacts,
+  type SessionSnapshot,
+} from './media-session.js'
 export { numbered } from './media-stream.js'
 export { NotRewrittenLog } from './not-rewritten-log.js'
 export type {
@@ -50,5 +55,6 @@ export type {
   ServedRecording,
 } from './recorded-source.js'
 export { reachKindOfStart, type StreamEntry, type StreamGate } from './stream-gate.js'
+export type { StreamSaid } from './stream-said.js'
 export type { TalkDesk, TalkEndWord, TalkVoice } from './stream-talks.js'
 export { busValueSources, type StreamValueSources } from './stream-values.js'

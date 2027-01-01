@@ -29,6 +29,9 @@ import type {
   IStreamBroker,
   LiveProtocolDefault,
   LiveProtocolDefaultAnswer,
+  LiveSessionsAnswer,
+  LiveTestRequest,
+  LiveTestResult,
   LiveViewerCount,
   NcClipRetentionAsk,
   PlaceholderReason,
@@ -118,6 +121,7 @@ import type { LiveHlsAdmitInput } from '../live-hls/live-hls-plane.js'
 import { createHlsRelayOfferer, type HlsRelayOfferer } from '../live-hls/live-hls-relay-offerer.js'
 import { mergeViewerCounts, type ViewerCounts } from '../live-viewers.js'
 import { CH_WEBRTC } from '../log-channels.js'
+import { type LiveProtocolDiagnostics, notServed } from '../media-diagnostics/session-book.js'
 import { systemClock } from '../media-session/session-clock.js'
 import type { MediaLiveSources } from '../media-socket/live-sources.js'
 import {
@@ -4748,6 +4752,27 @@ export class StreamBrokerManager {
 
   async getLiveProtocolDefault(): Promise<LiveProtocolDefaultAnswer> {
     return { liveProtocolDefault: this.liveProtocolDefault() }
+  }
+
+  /** The media plane of this node, once it is served (planning#1792). `null`: it is not. */
+  private liveDiagnostics: () => LiveProtocolDiagnostics | null = () => null
+
+  setLiveProtocolDiagnostics(read: () => LiveProtocolDiagnostics | null): void {
+    this.liveDiagnostics = read
+  }
+
+  async listLiveProtocolSessions(): Promise<LiveSessionsAnswer> {
+    return this.liveDiagnostics()?.sessions() ?? notServed(Date.now())
+  }
+
+  async runLiveProtocolTest(request: LiveTestRequest): Promise<LiveTestResult> {
+    const plane = this.liveDiagnostics()
+    if (plane === null) return { ok: false, reason: 'not-served' }
+    this.logger.info('live protocol test asked', {
+      tags: { deviceId: request.deviceId },
+      meta: { profile: request.profile ?? 'low', line: request.line ?? 'good' },
+    })
+    return plane.test(request)
   }
 
   async listAllCameraStreams(): Promise<readonly CameraStream[]> {

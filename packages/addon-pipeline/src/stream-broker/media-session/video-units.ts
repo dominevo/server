@@ -75,7 +75,15 @@ const sameSets = (a: readonly Buffer[], b: readonly Buffer[]): boolean =>
  * config. One that changes between two keyframes stays in its picture, rewritten the same way,
  * because a new config needs a keyframe.
  */
+/** What the pictures of a stream are, for its line in the log and for who asks about it. */
+export interface PictureShape {
+  readonly codec: string
+  readonly width: number
+  readonly height: number
+}
+
 export class VideoUnits {
+  private shape: PictureShape | null = null
   /** As the camera sent them, for the comparison. */
   private sets: readonly Buffer[] = []
   private config: Uint8Array | null = null
@@ -158,6 +166,11 @@ export class VideoUnits {
     return set
   }
 
+  /** Of the config made last. `null`: none was made yet. */
+  get picture(): PictureShape | null {
+    return this.shape
+  }
+
   private configOf(sets: readonly Buffer[]): Uint8Array | null {
     const sequence = sets.find((set) => isSequenceSet(nalTypeOf(set, this.codec), this.codec))
     if (sequence === undefined) return null
@@ -173,6 +186,7 @@ export class VideoUnits {
       codecString,
       parameterSets: rewritten.ok ? rewritten.value.parameterSets : sets,
     }
+    this.shape = { codec: codecString, width: size.width, height: size.height }
     try {
       return encodeVideoConfig(config)
     } catch (err) {

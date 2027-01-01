@@ -29,6 +29,8 @@ import { sessionViewerCounts, type ViewerCounts } from '../live-viewers.js'
 import { type ChannelDoorDeps, createChannelDoor } from '../media-channel/channel-door.js'
 import { ownAddresses } from '../media-channel/own-addresses.js'
 import { ClipPlaces, ConnectionClips } from '../media-clips/index.js'
+import { runHubTest } from '../media-diagnostics/hub-test.js'
+import type { LiveProtocolDiagnostics } from '../media-diagnostics/session-book.js'
 import { ConnectionRecordings, MemoryWindows } from '../media-recorded/index.js'
 import { busValueSources } from '../media-session/index.js'
 import type { ClipAccess } from '../recorded/clip-access.js'
@@ -81,7 +83,7 @@ export interface ServeMediaSocketInput {
   readonly channel?: Pick<ChannelDoorDeps, 'werift' | 'addresses'>
 }
 
-export interface MediaSocketServed {
+export interface MediaSocketServed extends LiveProtocolDiagnostics {
   dispose(): Promise<void>
 }
 
@@ -247,6 +249,8 @@ export async function serveMediaSocket(
     sessionViewerCounts(connections.watchedCameras()),
   )
   return {
+    sessions: () => connections.sessions(),
+    test: (request) => runHubTest({ connections }, request),
     // Waits for no client: the time to stop is shared by the whole process, and it ends the sockets.
     dispose: async () => {
       manager.setSessionViewerCounts(VIEWER_PLANE, null)

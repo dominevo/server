@@ -886,6 +886,30 @@ It is a model of an ordered carrier and not of a network: what a carrier does to
 - **The rest is a view's.** The same rights, the same refusals; `talk` and `setAudio` work. A recording, a clip and the
   commands of pictures are refused with `command-unsupported`.
 
+**What an administrator reads of the live protocol** (`media-diagnostics/session-book.ts`, `hub-test.ts`,
+[D1345](../decisions/adr-1345-the-hub-tests-its-live-protocol-from-inside.md)). Two methods of the `stream-broker`
+capability, both `auth: 'admin'`:
+
+- `listLiveProtocolSessions` gives the connections open now and the last `LIVE_SESSIONS_ENDED_MAX` that ended, from a
+  book kept in memory by `MediaConnections` and lost with the process. A connection is its carrier (a web socket is the
+  address with a certificate, a data channel is the plain address at home or on the mesh), the account that opened it,
+  its round trip and what waits, and per stream the camera, what runs, codec and size, whether it is sound alone,
+  lateness, standstills, what was left out, how many times it ran again, and why it ended. A number that was not measured
+  is `null`. No ticket, no token and no address is in it.
+- `runLiveProtocolTest` runs `runLiveTest` against one camera under a named line (`good`, `loss-1`, `loss-3`, `loss-5`)
+  for at most `LIVE_TEST_MAX_S` seconds and gives the `LiveTestReport`. The receiving end runs inside the hub on a
+  carrier in memory (`loop-carrier.ts`), so the report says what the camera, the broker and the protocol do under that
+  line and nothing about a person's network. The connection is admitted by a one-shot ticket that only
+  `MediaConnections.testTicket` makes and `startTest` spends: one test per hub (`busy` otherwise), outside the map of
+  people's connections and outside the camera's places, one stream, live of the asked camera only, no recording, no
+  clip, no talk, and every opening forced to `glance` (`test-opener.ts`) so a camera that sleeps is not woken. It ends
+  with its scenario, and with the plane.
+
+The public MCP tools of the `support` toolset read these (`packages/cli/src/mcp/support-live-protocol.ts`):
+`live_protocol_check` (is it on, which of the hub's addresses answer from this computer and with which certificate
+verdict, what a viewer would be given and why), `live_protocol_sessions`, and `live_protocol_test`, which asks for
+confirmation before it runs.
+
 **Talk on the live protocol** (`stream-broker/media-session/stream-talks.ts`, `voice-intake.ts`, `talk/talk-desk.ts`,
 [D1326](../decisions/adr-1326-a-camera-has-one-talker-and-the-intercom-provider-is-where-that-is-decided.md)).
 

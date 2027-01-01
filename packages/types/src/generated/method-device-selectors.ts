@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 777 methods carry a device reference, of which
- * 283 are on SYSTEM-scope caps.
+ * Coverage: 778 methods carry a device reference, of which
+ * 284 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -725,6 +725,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'streamBroker.reportStreamSignal': [{ name: "deviceId", form: "single", optional: false }] as const,
   'streamBroker.restartProfile': [{ name: "deviceId", form: "single", optional: false }] as const,
   'streamBroker.retractCameraStream': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'streamBroker.runLiveProtocolTest': [{ name: "deviceId", form: "single", optional: false }] as const,
   'streamBroker.setDeviceAudioMute': [{ name: "deviceId", form: "single", optional: false }] as const,
   'streamBroker.unassignProfile': [{ name: "deviceId", form: "single", optional: false }] as const,
   'streamCatalog.getCatalog': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -1091,6 +1092,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "streamBroker.reportStreamSignal",
   "streamBroker.restartProfile",
   "streamBroker.retractCameraStream",
+  "streamBroker.runLiveProtocolTest",
   "streamBroker.setDeviceAudioMute",
   "streamBroker.unassignProfile",
   "system.debugWatch",

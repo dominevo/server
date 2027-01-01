@@ -5024,6 +5024,12 @@ export const useStreamBrokerFetchEventMedia: typeof trpc.streamBroker.fetchEvent
 /** Generated alias around `trpc.streamBroker.getLiveProtocolDefault.useQuery`. */
 export const useStreamBrokerGetLiveProtocolDefault: typeof trpc.streamBroker.getLiveProtocolDefault.useQuery = /*#__PURE__*/ alias(() => trpc.streamBroker.getLiveProtocolDefault.useQuery)
 
+/** Generated alias around `trpc.streamBroker.listLiveProtocolSessions.useQuery`. */
+export const useStreamBrokerListLiveProtocolSessions: typeof trpc.streamBroker.listLiveProtocolSessions.useQuery = /*#__PURE__*/ alias(() => trpc.streamBroker.listLiveProtocolSessions.useQuery)
+
+/** Generated alias around `trpc.streamBroker.runLiveProtocolTest.useMutation`. */
+export const useStreamBrokerRunLiveProtocolTest: typeof trpc.streamBroker.runLiveProtocolTest.useMutation = /*#__PURE__*/ alias(() => trpc.streamBroker.runLiveProtocolTest.useMutation)
+
 /** Generated alias around `trpc.streamBroker.listAllCameraStreams.useQuery`. */
 export const useStreamBrokerListAllCameraStreams: typeof trpc.streamBroker.listAllCameraStreams.useQuery = /*#__PURE__*/ alias(() => trpc.streamBroker.listAllCameraStreams.useQuery)
 

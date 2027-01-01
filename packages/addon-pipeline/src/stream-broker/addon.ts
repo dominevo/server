@@ -670,6 +670,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       (category, handler) => this.subscribe({ category }, handler),
     )
     this.brokerManager.setLiveProtocolDefault(() => liveWord.current())
+    this.brokerManager.setLiveProtocolDiagnostics(() => this.mediaSocket)
 
     const reconcileMs = Math.max(5, this.config.catalogReconcileIntervalSec) * 1000
     this.catalogReconcileTimer = setInterval(() => {

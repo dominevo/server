@@ -130,3 +130,22 @@ export {
   type ReassemblyOutcome,
 } from './pieces.js'
 export type { MediaRefusalReason, MediaRefused, MediaResult, MediaTaken } from './result.js'
+export {
+  LIVE_SESSION_STREAMS_MAX,
+  LIVE_SESSIONS_ENDED_MAX,
+  LIVE_TEST_DEFAULT_S,
+  LIVE_TEST_LINES,
+  LIVE_TEST_MAX_S,
+  type LiveSessionConnection,
+  LiveSessionConnectionSchema,
+  type LiveSessionStream,
+  LiveSessionStreamSchema,
+  type LiveSessionsAnswer,
+  LiveSessionsAnswerSchema,
+  type LiveTestLineName,
+  LiveTestLineNameSchema,
+  type LiveTestRequest,
+  LiveTestRequestSchema,
+  type LiveTestResult,
+  LiveTestResultSchema,
+} from './live-sessions.js'

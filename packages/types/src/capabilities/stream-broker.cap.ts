@@ -5,6 +5,11 @@ import { EncodeProfileSchema } from '../encode-profile.js'
 import { NodeStreamOfferSchema } from '../interfaces/addon-node-streams.js'
 import { LiveProtocolDefaultAnswerSchema } from '../media-protocol/live-protocol-default.js'
 import {
+  LiveSessionsAnswerSchema,
+  LiveTestRequestSchema,
+  LiveTestResultSchema,
+} from '../media-protocol/live-sessions.js'
+import {
   type CapabilityDefinition,
   event,
   type InferProvider,
@@ -860,6 +865,23 @@ export const streamBrokerCapability = {
      */
     getLiveProtocolDefault: method(z.void(), LiveProtocolDefaultAnswerSchema, {
       kind: 'query',
+      auth: 'admin',
+    }),
+    /**
+     * The connections of the live protocol on this node: the open ones as they are now, and the last
+     * that ended, with their streams. Read from memory; a node restart forgets the ended ones.
+     */
+    listLiveProtocolSessions: method(z.void(), LiveSessionsAnswerSchema, {
+      kind: 'query',
+      auth: 'admin',
+    }),
+    /**
+     * One test of the live protocol against a camera: a real stream on a connection of the hub's own,
+     * over the line that is named, followed from both ends, and the report of it. One at a time. It
+     * takes no place of a viewer, opens no talk, wakes no camera that sleeps, and ends by itself.
+     */
+    runLiveProtocolTest: method(LiveTestRequestSchema, LiveTestResultSchema, {
+      kind: 'mutation',
       auth: 'admin',
     }),
     /** List every camera stream published across all cameras. */

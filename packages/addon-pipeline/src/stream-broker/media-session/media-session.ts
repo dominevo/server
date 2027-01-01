@@ -53,6 +53,7 @@ import { SoundLine } from './sound-line.js'
 import { SoundStream } from './sound-stream.js'
 import { reachKindOfStart, reachOfCommand, type StreamGate } from './stream-gate.js'
 import { StreamLine } from './stream-line.js'
+import { SaidOfStreams, type StreamSaid } from './stream-said.js'
 import { isTalkCommand, StreamTalks, type TalkDesk, type TalkEndCause } from './stream-talks.js'
 import type { StreamValueSources } from './stream-values.js'
 import {
@@ -87,6 +88,26 @@ export interface MediaSessionDeps {
   readonly clock?: SessionClock
   /** Told of each stream that ended, with the numbers of its line in the log. Absent: nobody reads them. */
   readonly onStreamEnded?: (facts: LiveHubSide) => void
+  /** Told once, when the connection ended, after the last of its streams. Absent: nobody reads it. */
+  readonly onEnded?: (reason: string, detail: string | null) => void
+}
+
+/** One stream of a connection that is open, as it is now. */
+export interface OpenStreamFacts {
+  readonly stream: number
+  readonly deviceId: number
+  readonly shows: MediaReachKind
+  readonly said: StreamSaid
+  /** What its line in the log would say if it ended now. */
+  readonly facts: Readonly<Record<string, unknown>>
+}
+
+export interface SessionSnapshot {
+  /** Of the path. `null` before anything arrived. */
+  readonly roundTripMs: number | null
+  readonly waitingBytes: number
+  readonly unconfirmedBytes: number
+  readonly streams: readonly OpenStreamFacts[]
 }
 
 /** Who ended the connection: `null` when the link was lost and there is nobody to tell. */
@@ -138,6 +159,7 @@ export class MediaSession {
   /** A stream id is used once on a connection: what is still on the way belongs to nobody else. */
   private readonly usedIds = new Set<number>()
   private readonly talks: StreamTalks
+  private readonly saidOf = new SaidOfStreams()
   private readonly startedAt: number
   private readonly log: LineBudget
   /** The page introduced itself. */
@@ -210,6 +232,25 @@ export class MediaSession {
   /** The camera of every stream that shows one, once per stream. */
   get cameras(): readonly number[] {
     return [...this.streams.values()].flatMap((open) => (open.media ? [open.deviceId] : []))
+  }
+
+  /** The connection as it is now, for who asks about it. Nothing is changed by the question. */
+  snapshot(): SessionSnapshot {
+    const { roundTrip, waitingBytes, unconfirmedBytes } = this.meter
+    const streams = [...this.streams].flatMap(([stream, open]) =>
+      open.media === null
+        ? []
+        : [
+            {
+              stream,
+              deviceId: open.deviceId,
+              shows: open.media.showing ?? open.showing,
+              said: this.saidOf.of(stream),
+              facts: open.media.facts?.() ?? {},
+            },
+          ],
+    )
+    return { roundTripMs: roundTrip, waitingBytes, unconfirmedBytes, streams }
   }
 
   /** Ends the connection and tells the page why. */
@@ -649,7 +690,8 @@ export class MediaSession {
     const log = this.ended ? this.deps.logger : this.log
     const meta = { stream, reason, detail, carrier: this.deps.carrier.kind, ...did }
     log.info('media stream ended', { tags: { deviceId: open.deviceId }, meta })
-    this.deps.onStreamEnded?.({ ...meta, openMs: openMsOf(did), deviceId: open.deviceId })
+    const said = this.saidOf.forget(stream)
+    this.deps.onStreamEnded?.({ ...meta, said, openMs: openMsOf(did), deviceId: open.deviceId })
   }
 
   /** What this connection serves: recordings, clips and talk only where this host has them. */
@@ -665,6 +707,7 @@ export class MediaSession {
 
   private say(said: HubMessage): void {
     if (this.ended) return
+    this.saidOf.heard(said)
     const message = said.t === 'opened' ? { ...said, talk: this.talks.offers(said.stream) } : said
     this.scheduler.text(encodeMediaText(message))
     if (this.scheduler.waitingControl > CONTROL_WAITING_MAX) {
@@ -732,6 +775,7 @@ export class MediaSession {
         openMs: Math.round(this.clock.now() - this.startedAt),
       },
     })
+    this.deps.onEnded?.(end, detail ?? null)
     if (end === 'carrier-lost') return
     try {
       // Past the queue: whatever waits there is for streams that are over.

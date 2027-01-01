@@ -20571,6 +20571,22 @@ export function createCapRouter_streamBroker(
         const p = resolveProvider('stream-broker', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
         return p.getLiveProtocolDefault()
       }),
+    listLiveProtocolSessions: adminProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(streamBrokerCapability.methods.listLiveProtocolSessions.output)
+      .query(async ({ input, ctx }) => {
+        const p = resolveProvider('stream-broker', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
+        return p.listLiveProtocolSessions()
+      }),
+    runLiveProtocolTest: adminProcedure
+      .input(streamBrokerCapability.methods.runLiveProtocolTest.input.loose())
+      .output(streamBrokerCapability.methods.runLiveProtocolTest.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('stream-broker', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.runLiveProtocolTest(methodInput as any)
+      }),
     listAllCameraStreams: protectedProcedure
       .input(z.object({ nodeId: z.string().optional() }).optional())
       .output(streamBrokerCapability.methods.listAllCameraStreams.output)

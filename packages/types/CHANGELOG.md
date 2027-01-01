@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Media library: new methods to give a title another folder, by using one that has the files or by moving them, with preview and progress
 - Live protocol: a hub says where it places sound on a live picture stream (`clock`, feature `sound-clock`), and a connection made for sound alone is named in its address (`?sound=1`)
+- The stream broker answers an administrator with the live-protocol connections open now and the last that ended, and runs a test of one camera on a good line or one that loses 1, 3 or 5 % of its packets.
 
 ## [0.1.206] - 2027-01-01
 
