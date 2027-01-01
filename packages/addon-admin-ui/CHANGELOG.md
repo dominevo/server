@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards app: the energy widget is drawn - a circle for each part of the system with what goes through it, or what the house takes in a small tile
 - The dashboards app draws the people widget: an initial and a place for each person
 - The dashboards app draws the automatic lists: what a rule finds, row by row, with each row's command
+- The dashboards app draws the computed values: the number, its unit, and what it is made of or what is missing
 
 ## [0.1.236] - 2027-01-01
 

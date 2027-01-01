@@ -26,6 +26,12 @@ export interface ValueTileData extends TileState {
   readonly line: string
   /** Something to look at: the whole tile takes the warning colour. */
   readonly warns?: boolean
+  /** The number alone asks to be seen. */
+  readonly valueTone?: 'warning' | 'danger'
+  /** The title is read aloud and not drawn. */
+  readonly titleHidden?: boolean
+  /** Words in the place of the number that need their whole sentence: three lines, under one of title. */
+  readonly wraps?: boolean
   readonly samples?: readonly (number | null)[]
   readonly trendLabel?: string
   readonly trendTone?: SparklineTone
@@ -41,7 +47,8 @@ export function ValueTile({ data, onPress, onLongPress, openLabel }: ValueTilePr
   const warns = data.warns === true && !isBlind(data)
   const tall = data.size.h > 1
   const warn = warnLook({ colors, mode })
-  const ink = warns ? warn.ink : colors.foreground
+  const ink = warns ? warn.ink : data.valueTone ? colors[data.valueTone] : colors.foreground
+  const wraps = data.wraps === true && value === null
   const quiet = warns ? warn.quiet : colors.foregroundMuted
   const trend = tall && !isBlind(data) ? data.samples : undefined
   // Something to look at is said in words, smaller than a number.
@@ -69,22 +76,24 @@ export function ValueTile({ data, onPress, onLongPress, openLabel }: ValueTilePr
           opacity: data.stale === true ? 0.55 : 1,
         }}
       >
+        {data.titleHidden === true ? null : (
+          <Text
+            numberOfLines={wraps ? 1 : titleLines}
+            style={{
+              color: quiet,
+              fontSize: typography.size.md,
+              fontWeight: typography.weight.medium,
+            }}
+          >
+            {data.title}
+          </Text>
+        )}
         <Text
-          numberOfLines={titleLines}
-          style={{
-            color: quiet,
-            fontSize: typography.size.md,
-            fontWeight: typography.weight.medium,
-          }}
-        >
-          {data.title}
-        </Text>
-        <Text
-          numberOfLines={1}
+          numberOfLines={wraps ? 3 : 1}
           maxFontSizeMultiplier={VALUE_TEXT_SCALE}
           style={{
             color: value === null ? quiet : ink,
-            fontSize: value === null ? typography.size.lg : big,
+            fontSize: value === null ? (wraps ? typography.size.sm : typography.size.lg) : big,
             fontWeight: typography.weight.bold,
           }}
         >
