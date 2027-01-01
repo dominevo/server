@@ -222,6 +222,44 @@ and answers per field the value and its source (`device`, `fleet-default`, `sche
 `readDeviceStore` keeps returning the raw overrides. Reset is deleting the device row. A store
 that did not answer throws; it never resolves to the schema default.
 
+## The person scope and the settings of an app (D1350)
+
+A fourth scope, `person`, is declared like the others (`personSettingsSchema(cap)` on `BaseAddon`)
+and holds nothing in the addon: a person's values are a row of the account preferences (D894,
+`local-auth`, kind `user-preferences`), id `<userId>:addon.<addonId>`, one row per person and
+addon, `{ key: value }` across the capabilities of that addon. The hub writes it; the addon is
+asked only for the schema, and `updateScopedSettings` / `readScopedValues` refuse the scope by
+name (`requireHomeSettingsScope`), in-process and in a child.
+
+| What | Where |
+| --- | --- |
+| Row | `user-preferences`, `<userId>:addon.<addonId>`, with the revision of D894 |
+| Who writes | the hub, through `addonSettings.updatePersonSettings`; `preferences.put` / `delete` refuse a namespace that starts with `addon.` (`preferences.reserved-namespace`) |
+| Limits | the rows of this family are outside the count of namespaces a client may hold |
+| Removal | with the account (`wipeUser`) and by the orphan sweep, like every other row of the kind |
+| Field types | `boolean`, `number`, `slider`, `select`, `multiselect`, `text`, `textarea`, `color`; never a secret (`check-scoped-settings-declared`) |
+
+A section names the app whose settings page shows it with `app: '<appId>'`, the id of an app the
+same package declares (same guard). Two methods serve that page, both with the caller stamped from
+the session and never read from the input:
+
+- `addonSettings.getAppSettings({ appId })` answers the parts of one app in a stable order: the
+  person parts first, then the home parts (`cluster`, `device-defaults`, `node`), and inside each
+  the addons and sections as declared. The home parts are in the answer of an administrator only.
+  A caller that is not a signed-in person (a share link, a device-bound or minted credential) gets
+  its person parts as `unavailable: not-a-person`. An addon that did not answer is named in
+  `unanswered`; its parts are absent, never empty.
+- `addonSettings.updatePersonSettings({ addonId, cap, patch, reset?, baseRevision?, onlyUnset? })`
+  checks every key against the declared fields of that capability and every value against the
+  field (type, range, options), then writes. A key absent from the patch keeps its value. The
+  answer is `saved`, `conflict` (the stored revision moved: the form comes back with every key at
+  its current value and nothing is written) or `refused` with the findings.
+
+A value the schema no longer declares or accepts reads as the default and leaves the row with the
+next save. Reading or writing the home scopes through a session (`getScopedSettings`,
+`listScopedSettings`, `readScopedValues`, `listSettingsIndex`) is an administrator's; an addon
+reading its own or another addon's values through `ctx.api` is not a session and is unchanged.
+
 ## What the census found, and where each table stands (D871)
 
 - **`notification-center:*` device rows** (liveness, device alerts, system state, snooze

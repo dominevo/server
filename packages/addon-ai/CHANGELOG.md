@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The "Home" chat settings are flagged for the settings page of the Chat app.
+
 ## [0.1.23] - 2026-12-30
 
 ### Fixed

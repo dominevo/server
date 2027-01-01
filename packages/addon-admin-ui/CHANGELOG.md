@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dashboards app draws the computed values: the number, its unit, and what it is made of or what is missing
 - The dashboards app draws the device card: the state with its main button, and the readings of the device
 - In the dashboards app a small energy tile whose read failed reads again at a press
+- The settings pages leave out what an addon declares for a person: those settings are shown in the addon's app.
 
 ### Fixed
 

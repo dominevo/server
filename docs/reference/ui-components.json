@@ -1115,7 +1115,7 @@
         },
         {
           "name": "scope",
-          "type": "ScopedSettingsScope",
+          "type": "HomeSettingsScope",
           "optional": false,
           "doc": ""
         },
