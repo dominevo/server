@@ -4,7 +4,7 @@ import { AAC_16K, type FakeSocket } from '../../connection/__tests__/fake-hub'
 import { fakeScreen } from '../../sink/__tests__/fake-media'
 import { type FakeSpeaker, fakeSpeaker } from '../../sink/__tests__/fake-speaker'
 import type { SoundNews } from '../sound-news'
-import { ViewSound } from '../view-sound'
+import { REPORT_EVERY_MS, ViewSound } from '../view-sound'
 import { accepts, delivers, flush, type Rig, type RigOptions, rig } from './view-rig'
 
 beforeEach(() => void vi.useFakeTimers())
@@ -128,6 +128,39 @@ describe('the report of the sound', () => {
     expect(last()?.report).toMatchObject({ holes: 1, stalls: 0 })
     view.session.setMuted(false)
     expect(last()?.report).toMatchObject({ holes: 0, stalls: 0 })
+  })
+})
+
+describe('the report of sound that is on', () => {
+  const again = ({ view }: Listening): readonly SoundNews[] =>
+    view.events.sound.mock.calls.map(([said]) => said).filter(({ isAgain }) => isAgain === true)
+
+  it('is said again by the clock when something happened, and not when nothing did', async () => {
+    const made = await begun()
+    made.view.session.setMuted(false)
+    await made.goesOn(3_000)
+    // The speaker gives nothing for a second: the person hears that.
+    for (let passed = 0; passed < 1_000; passed += 40) await flush(40)
+    await made.goesOn(REPORT_EVERY_MS)
+    expect(again(made)).toHaveLength(1)
+    const { report } = again(made)[0] ?? {}
+    expect(report?.quiets).toBeGreaterThanOrEqual(1)
+    expect(report?.longestQuietMs).toBeGreaterThanOrEqual(900)
+    // The line stood for that second, once: nothing to wait for.
+    expect(report).toMatchObject({ heldMs: 0, lateBunches: 1 })
+    await made.goesOn(2 * REPORT_EVERY_MS)
+    expect(again(made)).toHaveLength(1)
+  })
+
+  it('is not said by the clock while it is muted', async () => {
+    const made = await begun()
+    made.view.session.setMuted(false)
+    await made.goesOn(3_000)
+    for (let passed = 0; passed < 1_000; passed += 40) await flush(40)
+    await made.goesOn(1_000)
+    made.view.session.setMuted(true)
+    await made.goesOn(2 * REPORT_EVERY_MS)
+    expect(again(made)).toHaveLength(0)
   })
 })
 

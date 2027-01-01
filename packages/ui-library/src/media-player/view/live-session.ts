@@ -135,6 +135,7 @@ export class LiveSession {
       ...(input.makeSoundContext === undefined ? {} : { makeContext: input.makeSoundContext }),
       pictureNow: () => this.screen.sink?.moment ?? null,
       holdPicture: (ms) => this.screen.sink?.waitsForSound(ms),
+      lineDelay: () => this.screen.sink?.lineDelay ?? null,
       arrivesLate: () => this.apart.lateSeen(),
       changed: () => {
         this.apart.fit()

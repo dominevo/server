@@ -20,6 +20,14 @@ export interface SoundReport extends SoundTally {
   readonly offsetMs: number | null
   /** Times the sound started again to be at the picture. */
   readonly restarts: number
+  /**
+   * So much further behind the newest picture than usual the view plays now, for a line that brings
+   * pictures and sound in bunches. `null`: nothing says.
+   */
+  readonly heldMs: number | null
+  /** Such bunches since the view began, and the latest of them. */
+  readonly lateBunches: number
+  readonly longestLateMs: number
 }
 
 export interface SoundNews {
@@ -34,6 +42,8 @@ export interface SoundNews {
   /** The hub sends sound at all. `false`: it is an older one, and `isThere` says nothing of the camera. */
   readonly isServed: boolean | null
   readonly report: SoundReport
+  /** Said again by the clock: only the report is news. Once a minute at most, while sound is on. */
+  readonly isAgain?: boolean
 }
 
 /** What the hub said last of the sound of a stream. */
@@ -56,5 +66,8 @@ export const NO_SOUND_YET: SoundReport = {
   heardAfterMs: null,
   offsetMs: null,
   restarts: 0,
+  heldMs: null,
+  lateBunches: 0,
+  longestLateMs: 0,
   ...NO_TALLY,
 }

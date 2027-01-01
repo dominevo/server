@@ -8,6 +8,7 @@ import type { AudioConfig } from '@dominevo/types/media-protocol'
 import { RetryPace, STEADY_MS } from '../connection'
 import {
   addTallies,
+  type LineDelay,
   makeSoundContext,
   type MediaSourceChoice,
   type PictureMoment,
@@ -24,6 +25,8 @@ import { NO_SOUND_YET, type SoundNews, type SoundReport, type SoundWord } from '
 
 /** An element that broke at once would break again at once. */
 const FAILED_LEAST_MS = 1_000
+/** While sound is on its report is said again so often, when something happened. */
+export const REPORT_EVERY_MS = 60_000
 
 export interface ViewSoundInput {
   /** `null`: this browser has no media source, and the view is not shown here at all. */
@@ -36,6 +39,8 @@ export interface ViewSoundInput {
   readonly pictureNow: () => PictureMoment | null
   /** The sound comes so much too late for the picture. `null`: it does not matter any more. */
   readonly holdPicture: (ms: number | null) => void
+  /** What the line did to the pictures, and what the playhead gives for it. `null`: no picture. */
+  readonly lineDelay?: () => LineDelay | null
   /** The sound arrives after its pictures, steadily or at times: the line carries them badly together. */
   readonly arrivesLate?: () => void
   /** Sound is wanted, or not any more: the streams of the view tell the hub. */
@@ -59,6 +64,9 @@ export class ViewSound {
   private sink: SoundSink | null = null
   private readonly pace: RetryPace
   private againTimer: ReturnType<typeof setTimeout> | null = null
+  private reportTimer: ReturnType<typeof setInterval> | null = null
+  /** What the report counted when the clock last said it, or at the unmuting. */
+  private reported = ''
   private failure: string | null = null
   /** How each stream sounds. Said once by the hub, and told to every sink; `null`: it was unusable. */
   private readonly configs = new WeakMap<PicturePart, AudioConfig | null>()
@@ -192,11 +200,23 @@ export class ViewSound {
     this.pace.reset()
     // The element first, in the touch that asked for it.
     this.makeSink()
+    this.reported = countsOf(this.report)
     this.input.changed()
     this.tell()
   }
 
+  /** Sound is on and nothing changed: what happened meanwhile is said, if anything did. */
+  private reportsAgain(): void {
+    if (this.said === null) return
+    this.measured()
+    if (countsOf(this.report) === this.reported) return
+    this.reported = countsOf(this.report)
+    this.input.tell({ ...this.said, report: this.report, isAgain: true })
+  }
+
   private stops(): void {
+    if (this.reportTimer !== null) clearInterval(this.reportTimer)
+    this.reportTimer = null
     if (this.againTimer !== null) clearTimeout(this.againTimer)
     this.againTimer = null
     this.failure = null
@@ -237,6 +257,7 @@ export class ViewSound {
       },
       now,
     )
+    this.reportTimer ??= setInterval(() => this.reportsAgain(), REPORT_EVERY_MS)
   }
 
   private dropSink(): void {
@@ -296,9 +317,11 @@ export class ViewSound {
   private measured(): void {
     if (this.sink === null) return
     const { offsetMs, restarts, tally } = this.sink
+    const line = this.input.lineDelay?.() ?? null
     this.report = {
       ...this.report,
       ...addTallies(this.tallied, tally),
+      ...(line ?? {}),
       offsetMs: offsetMs ?? this.report.offsetMs,
       restarts: Math.max(restarts, this.report.restarts),
     }
@@ -333,3 +356,7 @@ export class ViewSound {
     this.input.tell({ ...this.said, report: this.report })
   }
 }
+
+/** What has to change for a report to be said again: something that happened, not a measure. */
+const countsOf = ({ stalls, holes, quiets, restarts, lateBunches, heldMs }: SoundReport): string =>
+  [stalls, holes, quiets, restarts, lateBunches, heldMs].join(' ')

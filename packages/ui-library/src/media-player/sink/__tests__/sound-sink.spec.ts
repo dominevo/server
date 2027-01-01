@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type PictureMoment, SoundSink, type SoundSinkEvents } from '../sound-sink'
 import type { MediaSourceChoice } from '../media-source'
 import { PictureHold } from '../picture-hold'
+import { NO_TALLY } from '../sound-tally'
 import { LIVE_TARGET_S } from '../steering'
 import { fakeScreen } from './fake-media'
 import { fakeSpeaker, type FakeSpeaker } from './fake-speaker'
@@ -584,11 +585,18 @@ describe('how the sound stood', () => {
   it('counts the hole, the stall at it and how long it was, and the restart out of it', async () => {
     const made = room({ config: unfillable })
     await made.runs(1_000)
-    expect(made.sink.tally).toEqual({ stalls: 0, stalledMs: 0, longestStallMs: 0, holes: 0 })
+    expect(made.sink.tally).toEqual(NO_TALLY)
     made.lost = [3_000, 5_000]
     await made.runs(6_000)
-    const { stalls, stalledMs, longestStallMs, holes } = made.sink.tally
+    const { stalls, stalledMs, longestStallMs, holes, holeMs, longestHoleMs } = made.sink.tally
     expect({ stalls, holes }).toEqual({ stalls: 1, holes: 1 })
+    // Two seconds of frames of 64 ms never came.
+    expect(holeMs).toBeGreaterThan(1_900)
+    expect(holeMs).toBeLessThan(2_100)
+    expect(longestHoleMs).toBe(holeMs)
+    // What was heard of it: nothing, for as long as it stood and a little more.
+    expect(made.sink.tally.quiets).toBe(1)
+    expect(made.sink.tally.longestQuietMs).toBeGreaterThanOrEqual(longestStallMs)
     expect(longestStallMs).toBeGreaterThan(1_500)
     expect(longestStallMs).toBeLessThan(3_000)
     expect(stalledMs).toBe(longestStallMs)
@@ -636,7 +644,20 @@ describe('how the sound stood', () => {
     await made.runs(3_000)
     made.moves = true
     await made.runs(2_000)
-    expect(made.sink.tally).toEqual({ stalls: 0, stalledMs: 0, longestStallMs: 0, holes: 0 })
+    const { quiets, quietMs, longestQuietMs, ...stood } = made.sink.tally
+    expect(stood).toEqual({
+      stalls: 0,
+      stalledMs: 0,
+      longestStallMs: 0,
+      holes: 0,
+      holeMs: 0,
+      longestHoleMs: 0,
+    })
+    // It was quiet all the same, and that is said: three seconds, and the start after them.
+    expect(quiets).toBe(1)
+    expect(quietMs).toBeGreaterThan(2_500)
+    expect(quietMs).toBeLessThan(4_500)
+    expect(longestQuietMs).toBe(quietMs)
   })
 })
 

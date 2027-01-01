@@ -140,7 +140,8 @@ export class SoundSink {
     if (this.isOver) return
     const before = this.frames.newest(part)
     const frame = this.frames.take(part, timeMs, payload)
-    if (before !== undefined && frame !== null && isHoleBetween(before, frame)) this.stalls.holed()
+    const missingMs = before === undefined || frame === null ? 0 : holeBetween(before, frame)
+    if (missingMs > 0) this.stalls.holed(missingMs)
     // Another one waits until its picture is on the screen.
     if (frame === null) return
     if (this.isPast(frame)) {
@@ -371,6 +372,7 @@ export class SoundSink {
     const isMoving = !paused && currentTime > this.lastAtS
     this.lastAtS = currentTime
     this.hasMoved = isMoving
+    this.stalls.hears(isMoving, this.now())
     if (isMoving) {
       this.movedAt = this.now()
       this.hasBegun = true
@@ -379,8 +381,8 @@ export class SoundSink {
   }
 }
 
-/** A frame that should be between the two is not there. */
-function isHoleBetween(before: SoundFrame, frame: SoundFrame): boolean {
-  const frameMs = frameMsOf(frame)
-  return before.series === frame.series && frame.timeMs - before.timeMs - frameMs > BADLY_TIMED_MS
+/** What should be between the two and is not there, in ms. 0: nothing, or too little to tell. */
+function holeBetween(before: SoundFrame, frame: SoundFrame): number {
+  const missingMs = frame.timeMs - before.timeMs - frameMsOf(frame)
+  return before.series === frame.series && missingMs > BADLY_TIMED_MS ? missingMs : 0
 }

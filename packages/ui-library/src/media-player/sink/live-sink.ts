@@ -8,6 +8,7 @@ import type { VideoConfig } from '@dominevo/types/media-protocol'
 import { isSameVideoConfig, videoFragment, videoInitSegment, videoMimeOf } from '../fmp4'
 import { AppendQueue, type Segment } from './append-queue'
 import { giveSource } from './element-source'
+import { LineLateness, type LineTally } from './line-lateness'
 import type { MediaSourceChoice } from './media-source'
 import type { PictureMoment } from './sound-sink'
 import { type StandingPicture, StallWatch } from './stalls'
@@ -69,6 +70,12 @@ export interface PictureFeed {
   close(): void
 }
 
+/** What the line did, and what the playhead gives for it. */
+export interface LineDelay extends LineTally {
+  /** So much further behind the newest picture than usual it is kept now. */
+  readonly heldMs: number
+}
+
 export interface LiveSinkEvents {
   /** The first picture of a feed is on the screen. */
   shown(feed: number): void
@@ -121,6 +128,7 @@ export class LiveSink {
   private fragments = 0
   private takeoverAt: number | null = null
   private readonly hold = new PictureHold()
+  private readonly lateness = new LineLateness()
   /** The playhead was brought to the live edge since the last start of the pictures. */
   private isSettled = false
   private hasFailed = false
@@ -222,6 +230,10 @@ export class LiveSink {
     return end === undefined ? 0 : Math.max(0, (end - this.video.currentTime) * 1000)
   }
 
+  get lineDelay(): LineDelay {
+    return { ...this.lateness.tally, heldMs: this.hold.holdsMs }
+  }
+
   /** When the camera took the picture that is on the screen. */
   get shownCapturedAtMs(): number | null {
     return this.capturedAtMs
@@ -271,6 +283,7 @@ export class LiveSink {
   /** The page is back: go to the newest picture. */
   resume(): void {
     this.excuseStall()
+    this.lateness.forget()
     if (this.recording === null) this.play()
     this.follow()
   }
@@ -296,6 +309,7 @@ export class LiveSink {
     if ((!opensFeed || feed.recorded !== null) && !picture.burst) feed.isCaughtUp = true
     if ((feed === this.active && !feed.isReturning) || this.active === null) {
       this.active = feed
+      this.arrives(feed, picture)
       return this.append(feed, [{ ...picture, config: feed.codec }])
     }
     // An older stream than the one shown has nothing to say any more.
@@ -313,6 +327,15 @@ export class LiveSink {
   /** The pictures of a source that started again are on their way: the one that stands may. */
   private isExcused({ restartedAt }: FeedState): boolean {
     return restartedAt !== null && this.now() - restartedAt < RESTART_EXCUSED_MS
+  }
+
+  /** A picture of now, of the stream that is shown: when it comes says how the line is. */
+  private arrives({ part, recorded, isCaughtUp }: FeedState, { burst, timeMs }: LivePicture): void {
+    if (recorded !== null || burst || !isCaughtUp || document.hidden) return
+    const now = this.now()
+    const isOver = this.lateness.arrived(now, part, timeMs)
+    this.hold.lineNeeds(this.lateness.neededMs(now))
+    if (isOver) this.hold.bunchOver(this.timeline.nextMs / 1000 - this.video.currentTime)
   }
 
   private takeOver(feed: FeedState): void {
@@ -464,6 +487,7 @@ export class LiveSink {
     this.follow()
     if (this.hasFailed) return
     const mayStand = this.recording !== null && !this.recording.shouldMove
+    if (document.hidden || hasSlept) this.lateness.forget()
     if (document.hidden || hasSlept || mayStand) return this.excuseStall()
     const standing = this.stalls.check(this.now(), this.timeline.intervalMs)
     if (standing !== null && this.active !== null) this.events.stalled(this.active.id, standing)
