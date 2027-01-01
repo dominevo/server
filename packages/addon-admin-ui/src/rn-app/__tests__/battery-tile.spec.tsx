@@ -12,11 +12,28 @@ import { servePage } from './page-hub'
 beforeEach(() => resetHost())
 afterEach(() => cleanup())
 
-const levels = (values: readonly (number | null)[]) => (input: unknown) => {
+interface Cell {
+  readonly level: number | null
+  readonly chargeState?: string
+  readonly binary?: boolean
+}
+
+/** One device: what its battery says, field by field as it is asked. */
+const battery = (cell: Cell) => (input: unknown) => {
   const items: readonly unknown[] = Reflect.get(Object(input), 'items')
   return {
-    items: items.map((_one, i) => ({ value: values[i] ?? null, quantity: null, display: null })),
+    items: items.map((one) => {
+      const path: string = Reflect.get(Object(one), 'path')
+      const value = path === 'level' ? cell.level : (Reflect.get(cell, path) ?? null)
+      return { value, quantity: null, display: null }
+    }),
   }
+}
+const levels = ([level = null]: readonly (number | null)[]) => battery({ level })
+
+const fill = (): string | undefined => {
+  const style = screen.queryByTestId('tile-fill')?.getAttribute('data-style')
+  return style ? JSON.parse(style).width : undefined
 }
 
 function show(tile: DeviceTile = lampOff(4, 'Remote'), title?: string): void {
@@ -80,5 +97,48 @@ describe('the battery widget', () => {
     fireEvent.click(await button('Handset'))
     await screen.findByRole('dialog', { name: 'Remote' }, { timeout: 3_000 })
     expect(host.sent).toHaveLength(0)
+  })
+
+  it('fills its tile as far as the battery is full', async () => {
+    host.answers.set('deviceTiles.readValues', levels([76]))
+    show()
+
+    await waitFor(() => expect(fill()).toBe('76%'))
+  })
+
+  it('fills nothing while the level is not known', async () => {
+    host.answers.set('deviceTiles.readValues', levels([null]))
+    show()
+
+    await waitFor(async () => expect(await label('Remote')).toContain('Unknown'))
+    expect(fill()).toBeUndefined()
+  })
+
+  it('says that it charges, and that it is full, where the device says so', async () => {
+    host.answers.set('deviceTiles.readValues', battery({ level: 76, chargeState: 'charging' }))
+    show()
+    await waitFor(async () => expect(await label('Remote')).toBe('Remote, 76%, charging'))
+    cleanup()
+    resetHost()
+
+    host.answers.set('deviceTiles.readValues', battery({ level: 100, chargeState: 'full' }))
+    show()
+    await waitFor(async () => expect(await label('Remote')).toBe('Remote, 100%, full'))
+  })
+
+  it('says nothing of charging for a cell that is idle or does not tell', async () => {
+    host.answers.set('deviceTiles.readValues', battery({ level: 76, chargeState: 'idle' }))
+    show()
+
+    await waitFor(async () => expect(await label('Remote')).toBe('Remote, 76%'))
+  })
+
+  it('draws a source of two words as a word, with no number and no bar', async () => {
+    host.answers.set('deviceTiles.readValues', battery({ level: 10, binary: true }))
+    show()
+
+    await waitFor(async () => expect(await label('Remote')).toBe('Remote, Low'))
+    expect(fill()).toBeUndefined()
+    expect(screen.queryByText('10%')).toBeNull()
   })
 })

@@ -1,13 +1,16 @@
-/** The battery of a device as a plain tile: how full it is. A level nobody measured is never a zero. */
+/**
+ * The battery of a device: its tile fills as far as it is full, and says when it charges. A level
+ * nobody measured is never a zero.
+ */
 import type { TileRead } from '../../dashboards/data/page-tiles'
-import { batteryTone } from '../../dashboards/model/battery'
+import { batteryTone, binaryIsLow } from '../../dashboards/model/battery'
 import { withUnit } from '../../dashboards/model/tenths'
 import type { BatteryRead } from '../page/use-battery-values'
 import type { TileTone } from '../tiles/types'
-import type { MapContext } from './context'
+import { drawingSize, type MapContext } from './context'
 import type { Drawn } from './drawn'
 import { missingTile, quietTile } from './plain'
-import { nameOf } from './state'
+import { nameOf, stateOf } from './state'
 
 const NOT_READ = {
   pending: 'dashboardsApp.tile.loading',
@@ -15,7 +18,7 @@ const NOT_READ = {
 } as const
 
 const TONES: Readonly<Record<ReturnType<typeof batteryTone>, TileTone>> = {
-  muted: 'neutral',
+  muted: 'info',
   warning: 'warning',
   danger: 'danger',
 }
@@ -33,15 +36,48 @@ export function batteryTile(context: MapContext, read: TileRead, battery: Batter
   if (battery.status !== 'ok') {
     return quietTile(context, { name, line: text(NOT_READ[battery.status]), icon }, 'unknown')
   }
-  const { percent } = battery
+  const { percent, charge, binary } = battery
   if (percent === null) {
     return quietTile(context, { name, line: text('dashboardsApp.tile.unknown'), icon }, 'unknown')
   }
+  if (binary) {
+    // No number was measured: a word, and no bar that would draw one.
+    const low = binaryIsLow(percent)
+    const drawn = quietTile(context, {
+      name,
+      line: text(`dashboardsApp.battery.${low ? 'low' : 'normal'}`),
+      icon: context.widget.look?.icon ?? (low ? 'battery-low' : 'battery'),
+    })
+    return drawn.kind === 'base' && low
+      ? { ...drawn, data: { ...drawn.data, tone: 'warning' } }
+      : drawn
+  }
   const tone = batteryTone(percent)
-  const drawn = quietTile(context, {
-    name,
-    line: withUnit(percent, '%', language),
-    icon: context.widget.look?.icon ?? (tone === 'muted' ? 'battery' : 'battery-low'),
-  })
-  return drawn.kind === 'base' ? { ...drawn, data: { ...drawn.data, tone: TONES[tone] } } : drawn
+  const value = withUnit(percent, '%', language)
+  const line = charge === null ? value : text(`dashboardsApp.battery.${charge}`, { value })
+  const own = context.widget.look?.icon ?? (tone === 'muted' ? 'battery' : 'battery-low')
+  if (context.size.w === 1) {
+    // One cell stacks its icon over its words: there is no row to fill.
+    const drawn = quietTile(context, { name, line: value, icon: own })
+    return drawn.kind === 'base'
+      ? { ...drawn, data: { ...drawn.data, tone: tone === 'muted' ? 'neutral' : TONES[tone] } }
+      : drawn
+  }
+  return {
+    kind: 'slider',
+    data: {
+      ...stateOf(context),
+      size: drawingSize(context.size, 1),
+      name,
+      line,
+      icon: own,
+      tone: TONES[tone],
+      value: percent,
+      min: 0,
+      max: 100,
+      step: 1,
+      dragLine: '{value}%',
+      ...(tone !== 'muted' && { alert: tone }),
+    },
+  }
 }

@@ -27,6 +27,8 @@ export interface SliderTileData extends TileData {
   readonly step: number
   /** The line while the finger moves, with `{value}` where the number goes. */
   readonly dragLine: string
+  /** A level that asks to be seen: the fill takes this colour instead of the tile's own. */
+  readonly alert?: 'warning' | 'danger'
   readonly retryLabel?: string
 }
 
@@ -34,10 +36,12 @@ interface SliderTileProps extends TileActions {
   readonly data: SliderTileData
   /** The value the finger left the tile at. */
   readonly onSet?: (value: number) => void
+  /** The press only opens: it commands nothing, so it stays where nothing may be commanded. */
+  readonly opens?: boolean
 }
 
 export function SliderTile(props: SliderTileProps): ReactElement {
-  const { data, onSet, onPress, onLongPress, onAsk, onRetry, openLabel } = props
+  const { data, onSet, onPress, onLongPress, onAsk, onRetry, openLabel, opens } = props
   const { colors, mode, spacing, typography, tileRadius } = useTileLook()
   const { fontScale } = useWindowDimensions()
   const nameLines = nameLinesIn(data.size, fontScale, {
@@ -53,7 +57,7 @@ export function SliderTile(props: SliderTileProps): ReactElement {
   const value = knownOf(data, data.value)
   const settable =
     value !== null && data.asks !== true && data.status === 'ok' && mayCommand(data) && !!onSet
-  const press = commandOf(data, onAsk, { kind: 'press' }, onPress)
+  const press = opens === true ? onPress : commandOf(data, onAsk, { kind: 'press' }, onPress)
   const drag = useKitValueDrag({
     value,
     min: data.min,
@@ -74,8 +78,9 @@ export function SliderTile(props: SliderTileProps): ReactElement {
   const part =
     shown === null || span <= 0 ? null : Math.min(1, Math.max(0, (shown - data.min) / span))
   const width = part === null ? null : (`${part * 100}%` as const)
-  const color = data.tone === 'info' ? colors.info : colors.primaryFill
-  const strength = data.tone === 'info' ? 0.28 : mode === 'light' ? 0.45 : 0.4
+  const cool = data.alert === undefined && data.tone === 'info'
+  const color = data.alert ? colors[data.alert] : cool ? colors.info : colors.primaryFill
+  const strength = data.alert || cool ? 0.28 : mode === 'light' ? 0.45 : 0.4
   const hold = onLongPress
     ? () => {
         drag.cancel()

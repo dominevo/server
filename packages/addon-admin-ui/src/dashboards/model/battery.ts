@@ -8,3 +8,8 @@ export function batteryTone(percent: number): BatteryTone {
   if (percent >= LOW_PERCENT) return 'muted'
   return percent < EMPTY_PERCENT ? 'danger' : 'warning'
 }
+
+/** A source that only says low or normal has no number: its stand-in under this is "low". */
+const BINARY_LOW_BELOW = 50
+
+export const binaryIsLow = (percent: number): boolean => percent < BINARY_LOW_BELOW

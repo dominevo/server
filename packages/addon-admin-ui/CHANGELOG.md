@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards app: the sheet of a group lists the devices in it, each with its own switch and a way into its own sheet
 - Dashboards app: the lights of a room in the control style are one power button and one brightness for all of them, with the list of the lights one press away
 - Dashboards app: the battery widget is drawn in the app, with a low level marked and an unread one said as unread
+- Dashboards app: the battery tile fills as far as the battery is full and says when it is charging or full; a low-or-normal battery is a word, not a number
 
 ## [0.1.236] - 2027-01-01
 
