@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Media playback preferences carry how a person's subtitles look.
+- A typed report for a test of the live protocol, and the meter of its receiving end.
+
 ## [0.1.205] - 2027-01-01
 
 ### Changed
@@ -16,14 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The key of an app's author is judged over all the builds of its package; a signed build with no accepted key known reads unknown, and apps.listApps says authorUnavailable when the hub cannot read its memory
 - The online subtitle allowance also says whether an account is set or was refused.
 - A library stream now carries its own title and whether it is for the hearing impaired
-- The Media playback preferences carry how a person's subtitles look.
 
 ## [0.1.204] - 2027-01-01
 
 ### Changed
 
 - media-library gains the methods for the files of a title, its bin and history, for administrators only.
-- A typed report for a test of the live protocol, and the meter of its receiving end.
 
 ## [0.1.203] - 2026-12-31
 

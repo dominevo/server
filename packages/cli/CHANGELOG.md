@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue knows how a person's subtitles look
+
 ## [0.1.131] - 2027-01-01
 
 ### Changed
