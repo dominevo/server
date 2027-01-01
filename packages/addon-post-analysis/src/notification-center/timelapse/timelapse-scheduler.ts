@@ -271,7 +271,9 @@ export class TimelapseScheduler {
    * (live: 1441 until 08:39, 101 until 08:46, both windows closed at 07:00).
    * Only the EXPORT of each render waits for the one before it: the renderer
    * takes a turn for it (D1348), because three exports at once starved the
-   * disk the databases write to.
+   * disk the databases write to. Nothing is refused for the length of that
+   * line: a pair that waits stays in `inFlight`, so it is kept once and not
+   * planned again by the ticks that pass meanwhile.
    * A later tick that meets a pair already in `inFlight` counts it and
    * moves on, so a 30-minute render does not make the producer go deaf.
    */
@@ -461,6 +463,15 @@ export class TimelapseScheduler {
         // rule's timelapse must not appear in another user's library.
         ...(rule.ownerUserId !== undefined ? { ownerUserId: rule.ownerUserId } : {}),
         targetIds: rule.targets.map((t) => t.targetId),
+        // A person's Test goes before the scheduled exports that wait (D1348).
+        byPerson: !opts.stamp,
+        // Asked when the export's turn comes, which can be long after this call. A person may
+        // test a rule that is off; a scheduled render of one is dropped.
+        stillWanted: () => {
+          const current = this.deps.store.get(rule.id)
+          if (current === null || !current.deviceIds.includes(deviceId)) return false
+          return current.enabled || !opts.stamp
+        },
       })
       const rows = buildTimelapseOutboxInputs({
         // Frozen HERE, language included — see `TimelapseDeliveryInput.texts`.

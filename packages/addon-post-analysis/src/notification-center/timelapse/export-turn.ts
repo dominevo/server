@@ -12,71 +12,80 @@
  * ## The rule
  *
  * A render takes a TURN for the part that occupies the disk: ordering the export and waiting for
- * its file. Turns are served in the order they were asked, one at a time.
+ * its file. Turns are served one at a time, in the order they were asked.
  *
  *  - A turn that FAILS or times out frees the next one: the release is in a `finally`.
  *  - A turn that waited runs whole: its own time limit starts when the turn starts.
- *  - The line is bounded ({@link TIMELAPSE_EXPORT_MAX_WAITING}). A render that finds it full is
- *    refused with {@link ExportTurnFullError}; its window stays owed and the next tick asks again.
+ *  - A turn asked FIRST (a person pressed Test) goes before the ones that wait, behind the one
+ *    running and behind an earlier first.
+ *  - The line has no fixed length and refuses nobody. Its bound is its caller's: the scheduler
+ *    keeps one render per rule and camera in flight, so at most one turn waits per pair.
  */
-
-/** Renders that may wait behind the one running. Past it a render is refused, and tried again later. */
-export const TIMELAPSE_EXPORT_MAX_WAITING = 16
 
 /** What a turn is told when it starts. */
 export interface ExportTurnStart {
   /** How long it waited for the turns before it. */
   readonly waitedMs: number
-  /** How many were running or waiting when it asked. */
+  /** How many were running or waiting before it when it asked. */
   readonly ahead: number
 }
 
-export class ExportTurnFullError extends Error {
-  readonly waiting: number
-  constructor(waiting: number) {
-    super(`the time-lapse export line is full (${String(waiting)} waiting)`)
-    this.name = 'ExportTurnFullError'
-    this.waiting = waiting
-  }
+/** How a turn is asked. */
+export interface ExportTurnAsk {
+  /** Before the turns that wait. Default: behind them. */
+  readonly first?: boolean
+  /** Called once, when the turn cannot start at once, with how many are before it. */
+  readonly onWait?: (ahead: number) => void
 }
 
 export interface ExportTurns {
-  /** Run `work` when its turn comes. Rejects with {@link ExportTurnFullError} when the line is full. */
-  run<T>(work: (start: ExportTurnStart) => Promise<T>): Promise<T>
+  /** Run `work` when its turn comes. */
+  run<T>(work: (start: ExportTurnStart) => Promise<T>, ask?: ExportTurnAsk): Promise<T>
   /** Turns asked and not started yet. */
   waiting(): number
 }
 
 export interface ExportTurnsOptions {
   readonly now: () => number
-  readonly maxWaiting?: number
 }
 
 export function createExportTurns(options: ExportTurnsOptions): ExportTurns {
-  const maxWaiting = options.maxWaiting ?? TIMELAPSE_EXPORT_MAX_WAITING
-  let tail: Promise<void> = Promise.resolve()
-  let waiting = 0
-  let running = 0
+  /** The turns that wait, in the order they will start. The first `people` were asked first. */
+  const line: (() => void)[] = []
+  let people = 0
+  let busy = false
+  const next = (): void => {
+    const start = line.shift()
+    if (start === undefined) {
+      busy = false
+      return
+    }
+    if (people > 0) people -= 1
+    start()
+  }
   return {
-    waiting: () => waiting,
-    run: async <T>(work: (start: ExportTurnStart) => Promise<T>): Promise<T> => {
-      if (waiting >= maxWaiting) throw new ExportTurnFullError(waiting)
+    waiting: () => line.length,
+    run: async <T>(
+      work: (start: ExportTurnStart) => Promise<T>,
+      ask: ExportTurnAsk = {},
+    ): Promise<T> => {
       const askedAt = options.now()
-      const ahead = waiting + running
-      const before = tail
-      let release: () => void = () => undefined
-      tail = new Promise<void>((resolve) => {
-        release = resolve
-      })
-      waiting += 1
-      await before
-      waiting -= 1
-      running += 1
+      const ahead = busy ? 1 + (ask.first === true ? people : line.length) : 0
+      if (busy) {
+        ask.onWait?.(ahead)
+        await new Promise<void>((resolve) => {
+          if (ask.first === true) {
+            line.splice(people, 0, resolve)
+            people += 1
+          } else line.push(resolve)
+        })
+      }
+      // Handed over by the turn before it: `busy` never drops in between.
+      busy = true
       try {
         return await work({ waitedMs: Math.max(0, options.now() - askedAt), ahead })
       } finally {
-        running -= 1
-        release()
+        next()
       }
     },
   }

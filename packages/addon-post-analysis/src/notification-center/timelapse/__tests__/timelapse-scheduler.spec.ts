@@ -656,6 +656,31 @@ describe('TimelapseScheduler.runNow (the operator’s Test button)', () => {
     expect(out.produced).toBe(1)
   })
 
+  it('tells the renderer a person asked, and a scheduled run that it did not', async () => {
+    const h = await makeHarness()
+    const rule = await seed(h)
+    await h.scheduler.tick()
+    expect(h.render.mock.calls[0]?.[0].byPerson).toBe(false)
+    await h.scheduler.runNow({ ruleId: rule.id, deviceId: 1441 })
+    expect(h.render.mock.calls[1]?.[0].byPerson).toBe(true)
+  })
+
+  it('a render is still wanted while its rule is on and covers the camera', async () => {
+    const h = await makeHarness()
+    const rule = await seed(h)
+    await h.scheduler.tick()
+    const scheduled = h.render.mock.calls[0]?.[0].stillWanted
+    await h.scheduler.runNow({ ruleId: rule.id, deviceId: 1441 })
+    const tested = h.render.mock.calls[1]?.[0].stillWanted
+    expect(scheduled?.()).toBe(true)
+    await h.store.setEnabled(rule.id, false)
+    expect(scheduled?.()).toBe(false)
+    // A person may test a rule that is off: only its removal drops the Test.
+    expect(tested?.()).toBe(true)
+    await h.store.delete(rule.id)
+    expect(tested?.()).toBe(false)
+  })
+
   it('does NOT consume the guard, so the scheduled run still happens', async () => {
     const h = await makeHarness()
     const rule = await seed(h)

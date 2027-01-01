@@ -2,7 +2,7 @@
  * One time-lapse export at a time (planning#1742): the turn line itself.
  */
 import { describe, expect, it } from 'vitest'
-import { createExportTurns, ExportTurnFullError, type ExportTurnStart } from '../export-turn.js'
+import { createExportTurns, type ExportTurnStart } from '../export-turn.js'
 
 interface Gate {
   readonly promise: Promise<void>
@@ -82,16 +82,48 @@ describe('createExportTurns', () => {
     ])
   })
 
-  it('refuses a turn when the line is full, and takes one again when it has room', async () => {
-    const turns = createExportTurns({ now: () => 0, maxWaiting: 1 })
+  it('a turn asked first goes before the waiting ones, never before the one running', async () => {
+    const turns = createExportTurns({ now: () => 0 })
     const first = gate()
-    const running = turns.run(() => first.promise)
+    const started: string[] = []
+    const turn = (name: string, ahead?: (n: number) => void) =>
+      turns.run(
+        async () => {
+          started.push(name)
+          if (name === 'running') await first.promise
+        },
+        name.startsWith('person') ? { first: true, ...(ahead ? { onWait: ahead } : {}) } : {},
+      )
+    const waits: number[] = []
+    const all = [turn('running'), turn('scheduled-1'), turn('scheduled-2')]
     await settle()
-    const waiting = turns.run(async () => 'second')
-    await expect(turns.run(async () => 'third')).rejects.toBeInstanceOf(ExportTurnFullError)
+    all.push(
+      turn('person-1', (n) => waits.push(n)),
+      turn('person-2', (n) => waits.push(n)),
+    )
+    await settle()
+    expect(started).toEqual(['running'])
     first.open()
-    await running
-    await expect(waiting).resolves.toBe('second')
-    await expect(turns.run(async () => 'fourth')).resolves.toBe('fourth')
+    await Promise.all(all)
+    expect(started).toEqual(['running', 'person-1', 'person-2', 'scheduled-1', 'scheduled-2'])
+    // What each was told when it started to wait: the one running, then the person before it.
+    expect(waits).toEqual([1, 2])
+  })
+
+  it('has no fixed length: every turn asked is kept once and run in order', async () => {
+    const turns = createExportTurns({ now: () => 0 })
+    const first = gate()
+    const started: number[] = []
+    const all = Array.from({ length: 40 }, (_, index) =>
+      turns.run(async () => {
+        started.push(index)
+        if (index === 0) await first.promise
+      }),
+    )
+    await settle()
+    expect(turns.waiting()).toBe(39)
+    first.open()
+    await Promise.all(all)
+    expect(started).toEqual(Array.from({ length: 40 }, (_, index) => index))
   })
 })

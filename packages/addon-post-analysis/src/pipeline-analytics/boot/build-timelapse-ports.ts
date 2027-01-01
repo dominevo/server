@@ -161,6 +161,8 @@ export class BuildNotificationPorts extends BuildNotificationPortsBase {
           },
         }),
       getExport: ({ exportId }) => api.recordingExport.getExport.query({ exportId }),
+      // An export whose turn timed out is stopped, so the next one has the disk alone (D1348).
+      cancelExport: ({ exportId }) => api.recordingExport.cancelExport.mutate({ exportId }),
       // How a retry joins the render it already ordered. Scoped to the camera:
       // the row set is per-device history, and the renderer only ever adopts a
       // row for the camera it is rendering.

@@ -5,14 +5,14 @@
  * share could not take it. The renderer now orders an export only when the one before it has
  * ended, whatever way it ended.
  */
-import type { ExportRecord } from '@dominevo/types'
+import type { ExportRecord, IScopedLogger } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { makeSilentLogger } from '../../../pipeline-analytics/__tests__/test-helpers.js'
 import {
   TIMELAPSE_EXPORT_LIFE_MS,
-  TimelapseRenderError,
   TimelapseRenderer,
   type TimelapseRenderOutcome,
+  type TimelapseRenderPorts,
+  type TimelapseRenderRequest,
 } from '../timelapse-renderer.js'
 
 const WINDOW = { startMs: Date.UTC(2026, 0, 5, 22), endMs: Date.UTC(2026, 0, 6, 6) }
@@ -39,8 +39,18 @@ function makeExport(deviceId: number, state: ExportRecord['state']): ExportRecor
   }
 }
 
+/** A step that never answers. */
+const never = <T>(): Promise<T> => new Promise<T>(() => undefined)
+
+/** The bound one step of a turn gets in these specs: real time, so short. */
+const STEP_LIMIT_MS = 30
+
 interface Harness {
   readonly renderer: TimelapseRenderer
+  /** Exports cancelled, in order. */
+  readonly cancelled: string[]
+  /** Every log line's message. */
+  readonly said: string[]
   /** Cameras whose export was ordered, in order. */
   readonly ordered: number[]
   /** The most exports ordered and not ended at any one moment. */
@@ -49,19 +59,36 @@ interface Harness {
   readonly advance: (ms: number) => void
 }
 
-function makeHarness(maxWaiting?: number): Harness {
+function makeHarness(over: Partial<TimelapseRenderPorts> = {}): Harness {
   const ordered: number[] = []
+  const cancelled: string[] = []
+  const said: string[] = []
+  const say = (message: string): void => {
+    said.push(message)
+  }
+  const logger: IScopedLogger = {
+    debug: say,
+    info: say,
+    warn: say,
+    error: say,
+    child: () => logger,
+    withTags: () => logger,
+  }
   const states = new Map<string, ExportRecord['state']>()
   let now = WINDOW.endMs + 300_000
   let mostOpen = 0
   const open = (): number => [...states.values()].filter((state) => state === 'rendering').length
   const renderer = new TimelapseRenderer({
-    logger: makeSilentLogger(),
+    logger,
     now: () => now,
     // A yield, never a wait: the poll loop must let the test's own steps run.
     sleep: () => new Promise((resolve) => setImmediate(resolve)),
     timeoutMs: RENDER_LIMIT_MS,
-    ...(maxWaiting !== undefined ? { maxWaitingExports: maxWaiting } : {}),
+    stepTimeoutMs: STEP_LIMIT_MS,
+    cancelExport: async ({ exportId }) => {
+      cancelled.push(exportId)
+      states.set(exportId, 'failed')
+    },
     getAvailability: async () => ({
       ranges: [{ profile: 'main', startMs: WINDOW.startMs, endMs: WINDOW.endMs }],
       profilesWithFootage: ['main'],
@@ -79,9 +106,12 @@ function makeHarness(maxWaiting?: number): Harness {
     },
     getExport: async ({ exportId }) =>
       makeExport(Number(exportId.slice('exp-'.length)), states.get(exportId) ?? 'rendering'),
+    ...over,
   })
   return {
     renderer,
+    cancelled,
+    said,
     ordered,
     mostOpen: () => mostOpen,
     end: (deviceId, state) => {
@@ -93,7 +123,11 @@ function makeHarness(maxWaiting?: number): Harness {
   }
 }
 
-const render = (h: Harness, deviceId: number): Promise<TimelapseRenderOutcome> =>
+const render = (
+  h: Harness,
+  deviceId: number,
+  over: Partial<TimelapseRenderRequest> = {},
+): Promise<TimelapseRenderOutcome> =>
   h.renderer.render({
     ruleId: `tl-${String(deviceId)}`,
     ruleName: 'Night',
@@ -101,7 +135,21 @@ const render = (h: Harness, deviceId: number): Promise<TimelapseRenderOutcome> =
     window: WINDOW,
     cadenceSec: 30,
     framerate: 12,
+    ...over,
   })
+
+/** Ends each export as soon as it is ordered, until every render has ended. */
+async function endAll(h: Harness, all: readonly Promise<unknown>[]): Promise<void> {
+  let open = true
+  const done = Promise.allSettled(all).then(() => {
+    open = false
+  })
+  while (open) {
+    for (const deviceId of h.ordered) h.end(deviceId, 'ready')
+    await settle()
+  }
+  await done
+}
 
 /** Lets the poll loops and the promise reactions that are due run. */
 async function settle(): Promise<void> {
@@ -154,21 +202,91 @@ describe('TimelapseRenderer — one export at a time', () => {
     await expect(late).resolves.toMatchObject({ exportId: 'exp-12' })
   })
 
-  it('refuses a render when the line is full, with a reason of its own', async () => {
-    const h = makeHarness(1)
+  it('one rule on 22 cameras: every one is made, in turn, none refused', async () => {
+    const h = makeHarness()
+    const cameras = Array.from({ length: 22 }, (_, index) => 100 + index)
+    const all = cameras.map((camera) => render(h, camera))
+    await endAll(h, all)
+    const outcomes = await Promise.all(all)
+    expect(outcomes).toHaveLength(22)
+    expect(h.ordered).toEqual(cameras)
+    expect(h.mostOpen()).toBe(1)
+  })
+
+  it('the Test of a person goes before the scheduled renders that wait, and says it waits', async () => {
+    const h = makeHarness()
+    const scheduled = CAMERAS.map((camera) => render(h, camera))
+    await settle()
+    const test = render(h, 14, { byPerson: true })
+    await settle()
+    expect(h.said).toContain('timelapse export waits for its turn')
+    await endAll(h, [...scheduled, test])
+    expect(h.ordered).toEqual([11, 14, 12, 13])
+  })
+
+  it('a step that never answers ends its turn: the next export is ordered', async () => {
+    const h = makeHarness({
+      exportLifeMs: () => never<number>(),
+    })
+    const stuck = render(h, 11)
+    await expect(stuck).rejects.toMatchObject({ reason: 'export-timeout' })
+    expect(h.ordered).toEqual([])
+    expect(h.cancelled).toEqual([])
+  })
+
+  it('a poll that never answers ends the turn too, and the export is cancelled', async () => {
+    const h = makeHarness({ getExport: () => never<ExportRecord>() })
+    const stuck = render(h, 11)
+    const next = render(h, 12)
+    next.catch(() => undefined)
+    await settle()
+    // Each poll is given up after its own bound; the render's limit then ends the turn.
+    h.advance(RENDER_LIMIT_MS + 1)
+    await expect(stuck).rejects.toMatchObject({ reason: 'export-timeout' })
+    expect(h.cancelled).toEqual(['exp-11'])
+    await settle()
+    expect(h.ordered).toEqual([11, 12])
+  })
+
+  it('an export that timed out is cancelled before the next one is ordered', async () => {
+    const h = makeHarness()
+    const slow = render(h, 11)
+    const next = render(h, 12)
+    await settle()
+    h.advance(RENDER_LIMIT_MS + 1)
+    await expect(slow).rejects.toMatchObject({ reason: 'export-timeout' })
+    expect(h.cancelled).toEqual(['exp-11'])
+    expect(h.said).toContain('timelapse export cancelled after its timeout')
+    await endAll(h, [next])
+    expect(h.ordered).toEqual([11, 12])
+    expect(h.mostOpen()).toBe(1)
+  })
+
+  it('a cancel that never answers does not hold the turn, and the line says it was left', async () => {
+    const h = makeHarness({ cancelExport: () => never<void>() })
+    const slow = render(h, 11)
+    const next = render(h, 12)
+    await settle()
+    h.advance(RENDER_LIMIT_MS + 1)
+    await expect(slow).rejects.toMatchObject({ reason: 'export-timeout' })
+    expect(h.said).toContain('timelapse export left running after its timeout — its turn ends')
+    await endAll(h, [next])
+    expect(h.ordered).toEqual([11, 12])
+  })
+
+  it('a waiting render whose rule was removed or switched off is dropped, with a line', async () => {
+    const h = makeHarness()
+    let wanted = true
     const running = render(h, 11)
+    const dropped = render(h, 12, { stillWanted: () => wanted })
+    const kept = render(h, 13, { stillWanted: () => true })
     await settle()
-    const waiting = render(h, 12)
-    await settle()
-    const refused = render(h, 13)
-    await expect(refused).rejects.toBeInstanceOf(TimelapseRenderError)
-    await expect(refused).rejects.toMatchObject({ reason: 'export-queue-full' })
-    expect(h.ordered).toEqual([11])
+    wanted = false
     h.end(11, 'ready')
     await running
-    await settle()
-    h.end(12, 'ready')
-    await waiting
-    expect(h.ordered).toEqual([11, 12])
+    await expect(dropped).rejects.toMatchObject({ reason: 'rule-gone' })
+    expect(h.said).toContain('timelapse render dropped — its rule was removed or switched off')
+    await endAll(h, [kept])
+    expect(h.ordered).toEqual([11, 13])
   })
 })

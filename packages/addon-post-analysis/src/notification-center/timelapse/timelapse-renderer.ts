@@ -25,6 +25,7 @@ import type {
   ExportDense,
   ExportRecord,
   IScopedLogger,
+  LogExtras,
   TimelapsePreviewMode,
 } from '@dominevo/types'
 import { CamProfileSchema, errMsg } from '@dominevo/types'
@@ -40,7 +41,7 @@ import {
 import { countDetections, type DetectionCounts } from './detection-counts.js'
 import { mergeDetectionIntervals, type TimelapseDetectionEvent } from './detection-intervals.js'
 import { type DetectionMoment, detectionMoments } from './detection-moments.js'
-import { createExportTurns, ExportTurnFullError, type ExportTurns } from './export-turn.js'
+import { createExportTurns, type ExportTurns } from './export-turn.js'
 import {
   COVERAGE_COMPLETE_SLACK_MS,
   type FootageCoverage,
@@ -77,6 +78,13 @@ export const TIMELAPSE_EXPORT_LIFE_MS = PRUNE_WINDOW_DEFAULT_DAYS.timelapseExpor
 const RENDER_POLL_MS = 5_000
 /** Hard bound on one render. Past this the pair stays UNSTAMPED and retries. */
 export const RENDER_TIMEOUT_MS = 30 * 60_000
+/**
+ * Bound on ONE call of a turn (the list, the order, a poll, the cancel). A call that never
+ * answers would otherwise hold the turn, and with it every export behind it (D1348).
+ */
+export const RENDER_STEP_TIMEOUT_MS = 60_000
+/** What a call that did not answer within its bound resolves to. */
+const STEP_LATE: unique symbol = Symbol('timelapse-step-late')
 /** Bound on the post-render pacing check. The check is best-effort by charter:
  *  a byte read that hangs must delay delivery by at most this, never sink it. */
 const PACING_CHECK_TIMEOUT_MS = 20_000
@@ -231,8 +239,21 @@ export interface TimelapseRenderPorts {
   readonly readExportBytes?: (input: { readonly exportId: string }) => Promise<TimelapseExportFile>
   readonly pollMs?: number
   readonly timeoutMs?: number
-  /** How many renders may wait for their export's turn. Default {@link TIMELAPSE_EXPORT_MAX_WAITING}. */
-  readonly maxWaitingExports?: number
+  /**
+   * `recordingExport.cancelExport`: stops an export whose turn timed out, so the next one does
+   * not share the disk with it. Absent: the export is left running, and the line says so.
+   */
+  readonly cancelExport?: (input: { readonly exportId: string }) => Promise<unknown>
+  /** Bound on one call of a turn. Default {@link RENDER_STEP_TIMEOUT_MS}. */
+  readonly stepTimeoutMs?: number
+}
+
+/** The part of a render that takes a turn. */
+interface ExportTurnSteps {
+  /** `work`, or an `export-timeout` when it has not answered within the bound of one call. */
+  readonly bounded: <T>(step: string, work: Promise<T>) => Promise<T>
+  /** The export this turn ordered or joined: what a timeout cancels. */
+  readonly ordered: (record: ExportRecord) => void
 }
 
 /** The slice of `ExportBytes` the pacing check reads. */
@@ -291,6 +312,13 @@ export interface TimelapseRenderRequest {
    * uses for a rule with no zone.
    */
   readonly timezone?: string
+  /** A person asked for it (the Test button): its export goes before the scheduled ones that wait. */
+  readonly byPerson?: boolean
+  /**
+   * Asked when the export's turn comes: false drops the render (its rule was removed or switched
+   * off while it waited). Absent: always wanted.
+   */
+  readonly stillWanted?: () => boolean
 }
 
 export interface TimelapseRenderOutcome {
@@ -329,8 +357,8 @@ export type TimelapseRenderFailure =
   | 'no-footage'
   | 'export-failed'
   | 'export-timeout'
-  /** Too many renders already wait for their export's turn: the window stays owed (D1348). */
-  | 'export-queue-full'
+  /** The rule was removed or switched off while the render waited for its export's turn (D1348). */
+  | 'rule-gone'
 
 export class TimelapseRenderError extends Error {
   readonly reason: TimelapseRenderFailure
@@ -489,16 +517,15 @@ function isAdoptable(record: ExportRecord, nowMs: number): boolean {
 export class TimelapseRenderer {
   private readonly pollMs: number
   private readonly timeoutMs: number
+  private readonly stepTimeoutMs: number
   /** One export at a time, for every render of this renderer (D1348). */
   private readonly turns: ExportTurns
 
   constructor(private readonly ports: TimelapseRenderPorts) {
     this.pollMs = ports.pollMs ?? RENDER_POLL_MS
     this.timeoutMs = ports.timeoutMs ?? RENDER_TIMEOUT_MS
-    this.turns = createExportTurns({
-      now: ports.now,
-      ...(ports.maxWaitingExports !== undefined ? { maxWaiting: ports.maxWaitingExports } : {}),
-    })
+    this.stepTimeoutMs = ports.stepTimeoutMs ?? RENDER_STEP_TIMEOUT_MS
+    this.turns = createExportTurns({ now: ports.now })
   }
 
   async render(request: TimelapseRenderRequest): Promise<TimelapseRenderOutcome> {
@@ -648,37 +675,46 @@ export class TimelapseRenderer {
     //    JOIN it rather than ordering the same ten hours a second time.
     //    ONE export at a time (D1348): the order and the wait for its file are
     //    a turn; an export that fails or times out frees the next one.
-    const finished = await this.inExportTurn(request, async () => {
-      const adopted = await this.findAdoptable(
-        {
-          deviceId,
-          profile: chosen.profile,
-          fromMs: window.startMs,
-          toMs: window.endMs,
-        },
-        { everyMs, outputFps: request.framerate },
-        dense,
-        tags,
+    const finished = await this.inExportTurn(request, async (turn) => {
+      const adopted = await turn.bounded(
+        'the list of exports',
+        this.findAdoptable(
+          {
+            deviceId,
+            profile: chosen.profile,
+            fromMs: window.startMs,
+            toMs: window.endMs,
+          },
+          { everyMs, outputFps: request.framerate },
+          dense,
+          tags,
+        ),
       )
+      const maxLifeMs =
+        adopted === null ? await turn.bounded('the export life', this.ports.exportLifeMs()) : 0
       const queued =
         adopted ??
-        (await this.ports.createExport({
-          deviceId,
-          profile: chosen.profile,
-          fromMs: window.startMs,
-          toMs: window.endMs,
-          options: {
-            includeAudio: false,
-            maxLifeMs: await this.ports.exportLifeMs(),
-            deleteAfterDownload: false,
-            title: `${request.ruleName} ${hourText(window.startMs, request.timezone)}→${hourText(window.endMs, request.timezone)}`,
-            timelapse: {
-              everyMs,
-              outputFps: request.framerate,
-              ...(dense !== undefined ? { dense } : {}),
+        (await turn.bounded(
+          'the export order',
+          this.ports.createExport({
+            deviceId,
+            profile: chosen.profile,
+            fromMs: window.startMs,
+            toMs: window.endMs,
+            options: {
+              includeAudio: false,
+              maxLifeMs,
+              deleteAfterDownload: false,
+              title: `${request.ruleName} ${hourText(window.startMs, request.timezone)}→${hourText(window.endMs, request.timezone)}`,
+              timelapse: {
+                everyMs,
+                outputFps: request.framerate,
+                ...(dense !== undefined ? { dense } : {}),
+              },
             },
-          },
-        }))
+          }),
+        ))
+      turn.ordered(queued)
       this.ports.logger.info(
         adopted === null ? 'timelapse export queued' : 'timelapse export adopted',
         {
@@ -705,7 +741,7 @@ export class TimelapseRenderer {
         },
       )
 
-      return this.awaitReady(queued, tags)
+      return this.awaitReady(queued, tags, turn)
     })
 
     // 4. Two links, two audiences: one a notifier BACKEND can fetch (public,
@@ -758,31 +794,109 @@ export class TimelapseRenderer {
   }
 
   /**
-   * `work` when the exports asked before it have ended. A render that waited says so; one that
-   * finds the line full is refused with its own reason, and its window stays owed.
+   * `work` when the exports asked before it have ended (a person's before the scheduled ones).
+   * A render that waits says so; one whose rule went away meanwhile is dropped; an export that
+   * timed out is cancelled before the turn is given up.
    */
   private async inExportTurn(
     request: TimelapseRenderRequest,
-    work: () => Promise<ExportRecord>,
+    work: (turn: ExportTurnSteps) => Promise<ExportRecord>,
   ): Promise<ExportRecord> {
     const tags = { deviceId: request.deviceId }
-    try {
-      return await this.turns.run((start) => {
+    const byPerson = request.byPerson === true
+    return this.turns.run(
+      async (start) => {
         if (start.ahead > 0) {
           this.ports.logger.info('timelapse export waited for its turn', {
             tags,
             meta: { ruleId: request.ruleId, waitedMs: start.waitedMs, ahead: start.ahead },
           })
         }
-        return work()
-      })
+        if (request.stillWanted?.() === false) {
+          this.ports.logger.info(
+            'timelapse render dropped — its rule was removed or switched off',
+            { tags, meta: { ruleId: request.ruleId, waitedMs: start.waitedMs } },
+          )
+          throw new TimelapseRenderError(
+            'rule-gone',
+            'the rule was removed or switched off while the render waited',
+          )
+        }
+        let ordered: ExportRecord | null = null
+        try {
+          return await work({
+            bounded: (step, call) => this.boundedStep(step, call),
+            ordered: (record) => {
+              ordered = record
+            },
+          })
+        } catch (err) {
+          if (err instanceof TimelapseRenderError && err.reason === 'export-timeout') {
+            await this.cancelTimedOut(request, ordered)
+          }
+          throw err
+        }
+      },
+      {
+        first: byPerson,
+        onWait: (ahead) =>
+          this.ports.logger.info('timelapse export waits for its turn', {
+            tags,
+            meta: { ruleId: request.ruleId, ahead, byPerson },
+          }),
+      },
+    )
+  }
+
+  /** `call`, or an `export-timeout` when it has not answered within the bound of one call. */
+  private async boundedStep<T>(step: string, call: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<typeof STEP_LATE>((resolve) => {
+      timer = setTimeout(() => resolve(STEP_LATE), this.stepTimeoutMs)
+    })
+    try {
+      const answer = await Promise.race([call, late])
+      if (answer === STEP_LATE) {
+        throw new TimelapseRenderError(
+          'export-timeout',
+          `${step} did not answer in ${String(this.stepTimeoutMs)} ms`,
+        )
+      }
+      return answer
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  /**
+   * An export whose turn timed out is stopped, so the next one has the disk alone. When it cannot
+   * be (no cancel on this wiring, or the cancel failed) the turn ends all the same, and says so.
+   */
+  private async cancelTimedOut(
+    request: TimelapseRenderRequest,
+    ordered: ExportRecord | null,
+  ): Promise<void> {
+    if (ordered === null) return
+    const entry = (why?: string): LogExtras => ({
+      tags: { deviceId: request.deviceId },
+      meta: { ruleId: request.ruleId, exportId: ordered.id, ...(why !== undefined ? { why } : {}) },
+    })
+    const cancel = this.ports.cancelExport
+    if (cancel === undefined) {
+      this.ports.logger.warn(
+        'timelapse export left running after its timeout — its turn ends',
+        entry('no cancel on this wiring'),
+      )
+      return
+    }
+    try {
+      await this.boundedStep('the export cancel', cancel({ exportId: ordered.id }))
+      this.ports.logger.warn('timelapse export cancelled after its timeout', entry())
     } catch (err) {
-      if (!(err instanceof ExportTurnFullError)) throw err
-      this.ports.logger.warn('timelapse export not ordered: too many wait for their turn', {
-        tags,
-        meta: { ruleId: request.ruleId, waiting: err.waiting },
-      })
-      throw new TimelapseRenderError('export-queue-full', err.message)
+      this.ports.logger.warn(
+        'timelapse export left running after its timeout — its turn ends',
+        entry(errMsg(err)),
+      )
     }
   }
 
@@ -919,7 +1033,11 @@ export class TimelapseRenderer {
    * deadline, and only a TERMINAL state the engine actually reported ends the
    * wait early.
    */
-  private async awaitReady(queued: ExportRecord, tags: DeviceTags): Promise<ExportRecord> {
+  private async awaitReady(
+    queued: ExportRecord,
+    tags: DeviceTags,
+    turn: ExportTurnSteps,
+  ): Promise<ExportRecord> {
     if (queued.state === 'ready') return queued
     const deadline = this.ports.now() + this.timeoutMs
     let current = queued
@@ -927,8 +1045,8 @@ export class TimelapseRenderer {
     let lastPollError: string | null = null
     while (this.ports.now() < deadline) {
       await this.ports.sleep(this.pollMs)
-      const polled = await this.ports
-        .getExport({ exportId: queued.id })
+      const polled = await turn
+        .bounded('the export poll', this.ports.getExport({ exportId: queued.id }))
         .catch((err: unknown): null => {
           pollFailures += 1
           lastPollError = String(err)
