@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.73] - 2027-01-01
+
 ### Changed
 
 - Subtitles look the same on iPhone, Android and web: five ready looks (size, colour, height, outline, background), on a new Subtitle look page and in the player's subtitle sheet, saved per person on the hub. The old Small / Medium / Large size is replaced.

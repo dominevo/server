@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.56] - 2027-01-01
+
 ### Changed
 
 - The measuring core for tests of the live protocol: one real stream followed from both ends, on a line that is made bad for that stream alone.

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.153] - 2027-01-01
+
 ### Changed
 
 - The media player has a session for the sound of a camera and the talk through it without its picture, for a page beside a picture drawn elsewhere.
