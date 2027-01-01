@@ -23,6 +23,10 @@
  * With `talk` a person talks through the camera: `LiveSession.talk.start()` in the press, `.stop()` on the
  * release. `onTalk` tells whether a press would do something, and what became of the last one. The page asks
  * the hub for the talk session, because only it knows the login.
+ *
+ * A page beside a picture that something else draws has a `SoundSession` on the same link: the sound of
+ * the camera and the talk through it on a stream without pictures, where the hub has the feature
+ * `sound-only`. Its `sounding` tells the moment sound really comes out of the page.
  */
 export {
   type Acquired,
@@ -86,6 +90,11 @@ export {
   type SoundNews,
   type SoundNotLent,
   type SoundReport,
+  SOUND_ONLY_UNSERVED,
+  SoundSession,
+  type SoundSessionEvents,
+  type SoundSessionInput,
+  type SoundSessionState,
   type SoundState,
   type SoundTrackNews,
   type SoundTrackObstacle,

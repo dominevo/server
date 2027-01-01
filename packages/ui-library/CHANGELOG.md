@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Hooks for the files of a film or series and their bin.
+- The media player has a session for the sound of a camera and the talk through it without its picture, for a page beside a picture drawn elsewhere.
 
 ## [0.1.150] - 2026-12-31
 

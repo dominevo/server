@@ -15,6 +15,13 @@ export type { FailureReason, HandOverReason, MissingFunction, SystemLimit } from
 export { LiveSession } from './live-session'
 export type { LiveSessionEvents, LiveViewState, OpeningReport } from './session-types'
 export type { SoundNews, SoundReport, SoundState } from './sound-news'
+export {
+  SOUND_ONLY_UNSERVED,
+  SoundSession,
+  type SoundSessionEvents,
+  type SoundSessionInput,
+  type SoundSessionState,
+} from './sound-session'
 export type {
   LentSound,
   OnSoundTrack,

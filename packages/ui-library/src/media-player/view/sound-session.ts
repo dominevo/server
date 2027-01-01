@@ -1,0 +1,407 @@
+/**
+ * The sound of a live camera and the talk through it, without its picture: for a page beside a picture
+ * that something else draws. It has a stream of its own on the connection of the page (`open` with
+ * `pictures: false`), and gets it back as a view does when the stream or the connection lets it down.
+ *
+ * The sound comes out of an element of this page, so the browser's echo cancelling hears it as it hears
+ * the sound of a view. `sounding` tells the moment it really does: who plays the same camera elsewhere
+ * silences that then, and lets it be heard again when told `false`.
+ */
+import type { MediaQuality } from '@dominevo/types/media-protocol'
+import type { HubLink } from '../connection'
+import { findMediaSource, type MediaSourceChoice, SoundClock } from '../sink'
+import { type TalkCommands, type TalkNews, type TalkOptions, ViewTalk } from '../talk'
+import { afterRefusal } from './after-refusal'
+import { Appointments } from './appointments'
+import { type Failure, failureOf, isDenied, isQuietEnd } from './reasons'
+import { asksForSignOfLife } from './sign-of-life'
+import type { SoundNews } from './sound-news'
+import { SoundStream } from './sound-stream'
+import { type Trouble, TroubleLog, type TryingAgain } from './trouble-log'
+import type { Refusal, StreamFailure, WaitingFor } from './view-stream'
+import { ViewSound } from './view-sound'
+import { WakePass } from './wake-pass'
+
+/** The hub has no stream without pictures: `welcome` does not name `sound-only`. */
+export const SOUND_ONLY_UNSERVED = 'sound-only-unserved'
+
+export type SoundSessionState =
+  | { readonly state: 'connecting'; readonly waitingFor: WaitingFor | null }
+  /** The hub opened the stream. `talk`: this person may talk through this camera. */
+  | { readonly state: 'open'; readonly audio: boolean; readonly talk: boolean }
+  /** No stream, and the session goes on trying by itself. Said again after each attempt. */
+  | TryingAgain
+  /** Nothing is tried any more until `reconnect`. */
+  | {
+      readonly state: 'error'
+      /** The hub's own word, or `sound-only-unserved`. */
+      readonly reason: string
+      /** Another attempt would end the same. */
+      readonly isFinal: boolean
+    }
+
+export interface SoundSessionEvents {
+  state(state: SoundSessionState): void
+  /**
+   * `true` at the moment the first sound comes out of the element, which is later than its arrival;
+   * `false` when none comes out any more, for whatever reason. It starts `false`, and each change is
+   * told once.
+   */
+  sounding(isSounding: boolean): void
+  /** Each time the sound changes: whether it is heard, and why not. `no-stream` for `no-picture`. */
+  sound(news: SoundNews): void
+  /** Whether a press would talk, and what became of the last one. Only with `talk` in the input. */
+  talk(news: TalkNews): void
+  /** One failure, and when the next attempt is made. */
+  trouble(trouble: Trouble): void
+}
+
+export interface SoundSessionInput {
+  readonly link: HubLink
+  readonly camera: number
+  /**
+   * The stream of the camera the sound is taken from. Default: `low`. Naming the one that is shown
+   * beside it keeps the hub from dialling a second stream of the camera.
+   */
+  readonly quality?: MediaQuality
+  /** Default: `true`. Later it is `setMuted`. */
+  readonly isMuted?: boolean
+  /** Given: the camera can be talked through, with `SoundSession.talk`. */
+  readonly talk?: TalkOptions
+  /** `false`: the session opens by itself, and wakes no camera. */
+  readonly isAsked?: boolean
+  /** What the sound comes out of. Default: an element of its own, in no page. */
+  readonly makeAudioElement?: () => HTMLAudioElement
+  /** `null`: this browser has no media source. It talks, and plays no sound. */
+  readonly mediaSource?: MediaSourceChoice | null
+  readonly events: SoundSessionEvents
+  readonly now?: () => number
+  /** Of the pauses between attempts, 0 to 1. */
+  readonly random?: () => number
+}
+
+const CONNECTING: SoundSessionState = { state: 'connecting', waitingFor: null }
+/** No codec is asked about for such a stream. */
+const NO_DECODER = { forgive: (): boolean => false }
+
+export class SoundSession {
+  private readonly now: () => number
+  private readonly startedAt: number
+  private readonly choice: MediaSourceChoice | null
+  private readonly plan = new Appointments()
+  private readonly trouble: TroubleLog
+  private readonly wake: WakePass
+  private readonly clock: SoundClock
+  private readonly sound: ViewSound
+  private readonly voice: ViewTalk
+  private readonly stopMoving: () => void
+  private stream: SoundStream | null = null
+  private attempt = 0
+  /** Ends the wait for the connection of an attempt that is over. */
+  private attaching: AbortController | null = null
+  private sounds = false
+  private wantsSound: boolean
+  /** As the sound itself said it. */
+  private lastNews: SoundNews | null = null
+  private hasStarted = false
+  private isOver = false
+
+  constructor(private readonly input: SoundSessionInput) {
+    this.now = input.now ?? ((): number => performance.now())
+    this.startedAt = this.now()
+    this.wantsSound = input.isMuted === false
+    const { mediaSource } = input
+    this.choice = mediaSource === undefined ? findMediaSource() : mediaSource
+    this.trouble = new TroubleLog(this.now, (state) => this.tell(state), input.random)
+    this.wake = new WakePass(this.now)
+    this.clock = new SoundClock(this.now)
+    this.sound = new ViewSound({
+      choice: this.choice,
+      isMuted: this.choice === null || input.isMuted !== false,
+      makeElement: input.makeAudioElement ?? ((): HTMLAudioElement => new Audio()),
+      pictureNow: () => this.clock.moment,
+      holdPicture: (ms) => this.clock.hold(ms),
+      changed: () => this.stream?.fitsSound(),
+      tell: (news) => this.tellSound(news),
+      sinceStart: () => Math.round(this.now() - this.startedAt),
+      isServed: () => this.hubServes('sound'),
+      now: this.now,
+      ...(input.random === undefined ? {} : { random: input.random }),
+    })
+    this.voice = new ViewTalk({
+      camera: input.camera,
+      options: input.talk,
+      isServed: () => this.hubServes('talk'),
+      stream: () => this.stream,
+      isLive: () => true,
+      isClip: () => false,
+      now: this.now,
+      tell: (news) => input.events.talk(news),
+    })
+    this.stopMoving = input.link.onMoved(() => {
+      if (this.hasStarted && !this.isOver) this.attachUnlessAway()
+    })
+  }
+
+  start(): void {
+    if (this.isOver || this.hasStarted) return
+    this.hasStarted = true
+    this.input.events.state(CONNECTING)
+    this.trouble.begins()
+    if (this.input.isAsked !== false) this.wake.asked()
+    this.sound.begin()
+    this.voice.begin()
+    void this.attach(true)
+  }
+
+  /** The same for the life of the session. `start` belongs into the touch of the person. */
+  get talk(): TalkCommands {
+    return this.voice
+  }
+
+  /** Sound comes out of the element now. */
+  get isSounding(): boolean {
+    return this.sounds
+  }
+
+  /**
+   * The one switch for the sound; it starts muted. While it is muted the hub sends none. Call it again,
+   * best from a touch, when the browser blocked it.
+   */
+  setMuted(isMuted: boolean): void {
+    this.wantsSound = !isMuted
+    if (this.choice !== null) return this.sound.setMuted(isMuted)
+    if (this.lastNews !== null && !this.isOver) this.tellSound(this.lastNews)
+  }
+
+  /** @param isAsked by a person. Else the app came back, or its network: no camera is woken for that. */
+  reconnect(isAsked = true): void {
+    if (this.isOver || !this.hasStarted) return
+    if (isAsked) this.wake.asked()
+    this.trouble.begins()
+    this.trouble.startOver()
+    this.input.link.tryNow()
+    this.input.events.state(CONNECTING)
+    void this.attach()
+  }
+
+  /** The network is back: what waits for its next attempt does not wait any longer. */
+  tryNow(): void {
+    if (this.isOver) return
+    this.trouble.startOver()
+    this.input.link.tryNow()
+    if (this.plan.isAsking && this.stream === null) void this.attach()
+  }
+
+  /** Nobody is at the page: the microphone goes, and nothing is opened until it is back. */
+  hidden(): void {
+    this.plan.isHidden = true
+    this.voice.hidden()
+    this.wake.lapse()
+    this.trouble.excused()
+  }
+
+  visible(): void {
+    const wasHidden = this.plan.isHidden
+    this.plan.isHidden = false
+    if (this.isOver) return
+    this.sound.tryNow()
+    if (this.plan.takeLater() !== null) {
+      this.trouble.startOver()
+      this.input.link.tryNow()
+      return void this.attach()
+    }
+    if (wasHidden) this.tryNow()
+  }
+
+  close(): void {
+    if (this.isOver) return
+    this.isOver = true
+    this.attempt += 1
+    // First: it says why it ends, and gives the microphone back.
+    this.voice.close()
+    this.sound.close()
+    this.stopMoving()
+    this.plan.close()
+    this.attaching?.abort()
+    this.trouble.close()
+    this.closeStream()
+  }
+
+  private hubServes(feature: 'sound' | 'talk'): boolean | null {
+    return this.input.link.hubWord?.features.includes(feature) ?? null
+  }
+
+  private tellSound(news: SoundNews): void {
+    this.lastNews = news
+    this.soundsNow(news.state === 'heard')
+    const { state, reason } = news
+    // Nothing can play it here: it is not asked of the hub, and the page hears why.
+    if (this.choice === null && this.wantsSound && state === 'muted') {
+      return this.input.events.sound({ ...news, state: 'silent', reason: 'no-media-source' })
+    }
+    this.input.events.sound(reason === 'no-picture' ? { ...news, reason: 'no-stream' } : news)
+  }
+
+  private soundsNow(sounds: boolean): void {
+    if (sounds === this.sounds) return
+    this.sounds = sounds
+    this.input.events.sounding(sounds)
+  }
+
+  private tell(state: TryingAgain): void {
+    if (!this.plan.isHidden && !this.isOver) this.input.events.state(state)
+  }
+
+  private closeStream(): void {
+    const { stream } = this
+    this.stream = null
+    // First: the page may do something else when it hears of its talk, and not on this stream.
+    this.voice.fits()
+    stream?.close()
+  }
+
+  private attachUnlessAway(): void {
+    if (!this.plan.isAway('the picture')) void this.attach()
+  }
+
+  /** The stream of the session, new. */
+  private async attach(atOnce = false): Promise<void> {
+    if (this.isOver) return
+    this.attempt += 1
+    const { attempt } = this
+    this.plan.stopAsking()
+    this.closeStream()
+    if (attempt !== this.attempt) return
+    this.attaching?.abort()
+    this.attaching = new AbortController()
+    const { signal } = this.attaching
+    const taken = await this.input.link.acquire({ signal, atOnce })
+    if (attempt !== this.attempt || this.isOver) return
+    if (!taken.ok) {
+      if (taken.kind === 'cannot') return this.ends(taken.limit, true)
+      if (taken.kind === 'forbidden') return this.ends('scope', true)
+      return this.failed({ reason: taken.failure, detail: taken.detail, leastMs: 0 }, 'link')
+    }
+    if (this.plan.isAway('the picture')) return
+    const { connection, warm } = taken
+    if (!connection.features.includes('sound-only')) return this.ends(SOUND_ONLY_UNSERVED, true)
+    if (warm) {
+      const within = asksForSignOfLife(connection, this.now)
+      this.plan.after(within.ms, () => within.isMissing() && this.input.link.giveUp(connection))
+    }
+    const stream: SoundStream = new SoundStream({
+      connection,
+      sound: this.sound,
+      clock: this.clock,
+      talk: this.voice.isAsked && connection.features.includes('talk'),
+      camera: this.input.camera,
+      profile: this.input.quality ?? 'low',
+      intent: this.wake.intentOn(connection),
+      now: this.now,
+      events: {
+        opened: () => this.opened(stream),
+        waiting: (waitedFor) => this.waits(stream, waitedFor),
+        sound: () => {
+          if (stream === this.stream) this.sound.hubSaid(stream.soundWord)
+        },
+        talk: (word) => this.voice.heard(stream, word),
+        failed: (failure) => this.streamFailed(stream, failure),
+      },
+    })
+    this.stream = stream
+    this.voice.fits()
+    stream.open()
+  }
+
+  private opened(stream: SoundStream): void {
+    if (stream !== this.stream) return
+    const { attempt } = this
+    this.trouble.shown()
+    this.wake.satisfied()
+    this.sound.streams()
+    this.voice.fits()
+    if (attempt !== this.attempt) return
+    const audio = stream.soundWord.isThere === true
+    this.input.events.state({ state: 'open', audio, talk: stream.canTalk })
+  }
+
+  private waits(stream: SoundStream, waitedFor: WaitingFor): void {
+    if (waitedFor === 'waking') this.wake.waking()
+    if (stream !== this.stream || stream.isOpened) return
+    // A camera that sleeps is no failure, however long it takes.
+    if (waitedFor === 'waking') this.trouble.excused()
+    this.input.events.state({ state: 'connecting', waitingFor: waitedFor })
+  }
+
+  private streamFailed(stream: SoundStream, failure: StreamFailure): void {
+    if (stream !== this.stream) return
+    const { attempt } = this
+    this.closeStream()
+    if (attempt !== this.attempt) return
+    if (failure.kind === 'refused') return this.refused(stream, failure.refusal)
+    if (failure.kind === 'late') {
+      return this.failed({ reason: 'connection-lost', detail: failure.detail, leastMs: 0 })
+    }
+    if (failure.kind === 'ended') return this.failed(failureOf(failure))
+    if (!isQuietEnd(failure.end) || this.plan.isHidden) {
+      return this.failed(failureOf(failure), 'link')
+    }
+    void this.attach()
+  }
+
+  private refused(stream: SoundStream, refusal: Refusal): void {
+    const { reason } = refusal
+    // One the hub does not know may be known on another connection: a person asks again.
+    if (isDenied(reason)) return this.ends(reason, reason !== 'not-found')
+    const next = afterRefusal({ refusal, stream, answers: NO_DECODER, wake: this.wake })
+    switch (next.does) {
+      case 'fails':
+        return this.failed(next.failure)
+      case 'ends':
+        return this.ends(reason, next.isFinal)
+      case 'leaves':
+        return this.ends(reason, true)
+      case 'opens':
+        this.trouble.excused()
+        return void this.attach()
+      case 'sleeps': {
+        const { againInMs, isWaking } = next
+        this.trouble.excused()
+        if (againInMs === null) return this.ends(reason, false)
+        if (isWaking) this.input.events.state({ state: 'connecting', waitingFor: 'waking' })
+        return this.plan.askAgainIn(againInMs, () => this.attachUnlessAway())
+      }
+    }
+  }
+
+  /**
+   * The session has no stream and gets it back here.
+   * @param of whose pause comes before the next attempt: all on a page share the link's.
+   */
+  private failed(failure: Failure, of: 'session' | 'link' = 'session'): void {
+    if (this.isOver) return
+    const { attempt } = this
+    this.plan.stopAsking()
+    this.closeStream()
+    if (attempt !== this.attempt) return
+    // A page in the background tries again when it is back.
+    if (this.plan.isAway('the picture')) return
+    const againInMs = of === 'link' ? this.input.link.pauseMs : this.trouble.pauseAfter(failure)
+    this.input.events.trouble(this.trouble.failed(failure, againInMs))
+    if (attempt !== this.attempt) return
+    this.input.events.state(this.trouble.message ?? CONNECTING)
+    if (attempt !== this.attempt) return
+    if (of === 'link') return void this.attach()
+    this.plan.askAgainIn(againInMs, () => this.attachUnlessAway())
+  }
+
+  /** Over until a person asks. */
+  private ends(reason: string, isFinal: boolean): void {
+    const { attempt } = this
+    this.trouble.excused()
+    this.closeStream()
+    this.sound.silence()
+    if (attempt === this.attempt) this.input.events.state({ state: 'error', reason, isFinal })
+  }
+}

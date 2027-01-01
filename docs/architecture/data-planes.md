@@ -810,6 +810,12 @@ says `sound-only`; `open` with `pictures: false` on a live start. Without the fi
 - **The source** is dialled and held as for a view, with the same rules for a camera on battery, and released with the
   last stream. When the broker it listens to stops, the stream ends with `source-lost`, as a view does; with its
   sound off it holds no source and stays. `opened.audio` waits at most 5 s to learn whether there is sound, and says `true` when it is not known.
+- **In a page** it is `SoundSession` of the media player (`packages/ui-library/src/media-player/view/sound-session.ts`),
+  beside a picture that something else draws: the stream, the talk of a view (`ViewTalk`) and the sound sink of a view,
+  which follows `SoundClock` where a view follows its picture: the clock of the page, 160 ms behind the quickest arrival of
+  the last 10 s, held back up to 400 ms more for sound that comes in bursts. `sounding` is told when the playhead of its
+  element moves, and when it has not for a second; a hub without the feature is named `sound-only-unserved`. It waits
+  12 s for `opened`, and comes back after a failure with the pauses of a view.
 - **The rest is a view's.** The same rights, the same refusals; `talk` and `setAudio` work. A recording, a clip and the
   commands of pictures are refused with `command-unsupported`.
 

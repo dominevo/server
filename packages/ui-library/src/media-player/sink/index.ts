@@ -1,4 +1,5 @@
 export { type LivePicture, LiveSink, type LiveSinkEvents, type PictureFeed } from './live-sink'
+export { SOUND_BEHIND_MS, SOUND_HOLD_MAX_MS, SoundClock } from './sound-clock'
 export { type PictureMoment, type SoundLimit, SoundSink, type SoundSinkEvents } from './sound-sink'
 export type { Joins } from './recorded-playhead'
 export type { PictureOrigin, PicturePart } from './timeline'
