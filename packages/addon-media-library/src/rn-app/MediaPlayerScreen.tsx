@@ -95,7 +95,7 @@ import { usePlayerHeadphones } from './use-player-headphones.js'
 import { MediaPlayerPill } from './MediaPlayerPill.js'
 import { playerTopBarHeight } from './MediaPlayerBars.js'
 import { episodeThumbPath } from './media-watched.js'
-import { MEDIA_SETTINGS, playPath } from './media-routes.js'
+import { MEDIA_SUBTITLE_SETTINGS, playPath } from './media-routes.js'
 import {
   useItem,
   useMediaLanguage,
@@ -236,7 +236,7 @@ export function MediaPlayerScreen({
     },
   })
 
-  usePlayerLeave({ flush, refresh, screenMinSide })
+  const showControls = controls.show
 
   // Any touch ends the streak of autoplayed episodes and keeps the controls up a while longer.
   const keepControls = controls.keep
@@ -254,7 +254,6 @@ export function MediaPlayerScreen({
     touched()
   }, [touched])
 
-  const showControls = controls.show
   const headphones = usePlayerHeadphones({
     itemId,
     paused,
@@ -268,6 +267,17 @@ export function MediaPlayerScreen({
     onResume: () => setPaused(false),
   })
   const forgetHeadphones = headphones.forget
+  usePlayerLeave({
+    flush,
+    refresh,
+    screenMinSide,
+    onCovered: () => {
+      forgetHeadphones()
+      flush()
+      setPaused(true)
+      showControls()
+    },
+  })
   const brightness = usePlayerBrightness({ elsewhere: sentToTv })
 
   // A clock sleep timer pauses the picture once, when it runs out.
@@ -914,7 +924,7 @@ export function MediaPlayerScreen({
         positionMs={positionMs}
         onSeek={seekTo}
         onlineLanguage={searchLanguage(preferredSubtitle, language)}
-        onOpenSettings={() => nav.open(MEDIA_SETTINGS)}
+        onOpenSettings={() => nav.open(MEDIA_SUBTITLE_SETTINGS)}
       />
       {cast.sheet}
     </View>

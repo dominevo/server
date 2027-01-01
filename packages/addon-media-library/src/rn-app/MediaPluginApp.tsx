@@ -37,6 +37,7 @@ import {
   type ItemParams,
   type MediaListParams,
   type NoParams,
+  type SettingsParams,
   type PersonParams,
   type PlayParams,
   type SeriesParams,
@@ -114,8 +115,8 @@ function ListRoute({ route }: RouteProps<MediaListParams>): React.JSX.Element {
   return withCastBar(<MediaListScreen list={id} {...(genre !== undefined ? { genre } : {})} />)
 }
 
-function SettingsRoute(_props: RouteProps<NoParams>): React.JSX.Element {
-  return withCastBar(<MediaSettingsScreen />)
+function SettingsRoute({ route }: RouteProps<SettingsParams>): React.JSX.Element {
+  return withCastBar(<MediaSettingsScreen {...route.params} />)
 }
 
 const HOME_PARAMS: BrowseParams = { section: 'home' }

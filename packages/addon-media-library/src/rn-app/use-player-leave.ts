@@ -1,9 +1,10 @@
 /**
  * use-player-leave — what the player does as the person leaves it: the position is written on exit
- * and when the app goes out of sight, and a phone goes back to its portrait lock.
+ * and when the app goes out of sight, a page opened over it stops the picture, and a phone goes back to its portrait lock.
  */
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { AppState, Platform } from 'react-native'
+import { useIsFocused } from '@react-navigation/native'
 import { kitOrientation } from '@dominevo/viewer-kit'
 import { bindBackgroundFlush } from './media-background-flush.js'
 
@@ -16,9 +17,24 @@ export interface PlayerLeaveOptions {
   /** Re-asks the pages behind the player. */
   readonly refresh: () => void
   readonly screenMinSide: number
+  /** Another page was opened over the player, which stays mounted under it. */
+  readonly onCovered: () => void
 }
 
-export function usePlayerLeave({ flush, refresh, screenMinSide }: PlayerLeaveOptions): void {
+export function usePlayerLeave({
+  flush,
+  refresh,
+  screenMinSide,
+  onCovered,
+}: PlayerLeaveOptions): void {
+  // Nobody watches a picture under another page: it stops there, and waits for the person's play.
+  const focused = useIsFocused()
+  const covered = useRef(onCovered)
+  covered.current = onCovered
+  useEffect(() => {
+    if (!focused) covered.current()
+  }, [focused])
+
   // Free rotation while playing; leaving restores the portrait lock on a phone only
   // (the lock is app-wide — the same rule as the camera wall).
   useEffect(() => {

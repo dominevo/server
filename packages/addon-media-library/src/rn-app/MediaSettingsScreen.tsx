@@ -47,6 +47,7 @@ import {
 } from './media-settings-tabs.js'
 import { hasNotifyKit } from './media-notify-kit.js'
 import { useMediaDevice } from './use-media-device.js'
+import type { SettingsParams } from './media-routes.js'
 import { useMediaHeader } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
 import { usePlaybackPrefs } from './use-playback-prefs.js'
@@ -68,14 +69,18 @@ const TABS_MAX_WIDTH = 520
 /** Read once: a viewer has the notifications or it does not. */
 const HAS_NOTIFY_KIT = hasNotifyKit(ViewerKit)
 
-export function MediaSettingsScreen(): React.JSX.Element {
+export function MediaSettingsScreen({ section }: SettingsParams): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
-  useMediaHeader({ form: 'inner', title: t('media.settings.title') })
+  const alone = section !== undefined && HAS_ADMIN_KIT
+  useMediaHeader({
+    form: 'inner',
+    title: t(alone ? 'media.player.onlineTitle' : 'media.settings.title'),
+  })
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <KitScreenScroll contentContainerStyle={styles.content}>
-        <MediaSettingsBody />
+        {alone ? <MediaAdminForm sectionIds={[section]} /> : <MediaSettingsBody />}
       </KitScreenScroll>
     </View>
   )

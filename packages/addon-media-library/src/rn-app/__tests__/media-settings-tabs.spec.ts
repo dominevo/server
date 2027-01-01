@@ -103,3 +103,18 @@ describe('the tabs of the Media settings on a viewer that cannot draw the notifi
     expect(view.queryByTestId('settings-schema-form')).toBeNull()
   })
 })
+
+describe('the page of the online subtitles’ account', () => {
+  it('has that section alone: no tabs, none of the other settings', () => {
+    const view = mountScreen(
+      createElement(MediaSettingsScreen, { section: 'subtitles' }),
+      HUB,
+      (host) => {
+        host.isAdmin = true
+      },
+    )
+    expect(formOf(view, ['subtitles'])).toBeDefined()
+    expect(view.queryAllByRole('tab')).toEqual([])
+    expect(view.queryByText(PLAYBACK)).toBeNull()
+  })
+})

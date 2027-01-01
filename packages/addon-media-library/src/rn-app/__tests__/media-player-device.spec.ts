@@ -90,6 +90,28 @@ describe('the brightness swipe', () => {
   })
 })
 
+describe('a page opened over the player', () => {
+  it('stops the picture, which waits for the person when they are back', async () => {
+    const view = await player()
+    expect(paused()).toBe(false)
+    fakeHost.focused = false
+    act(() => view.again())
+    await waitFor(() => expect(paused()).toBe(true))
+    fakeHost.focused = true
+    act(() => view.again())
+    expect(paused()).toBe(true)
+  })
+
+  it('headphones put back under it start nothing', async () => {
+    const view = await player()
+    noisy()
+    fakeHost.focused = false
+    act(() => view.again())
+    connect()
+    expect(paused()).toBe(true)
+  })
+})
+
 describe('headphones', () => {
   it('taken off they pause, put back they play again', async () => {
     const view = await player()

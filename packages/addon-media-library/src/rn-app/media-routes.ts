@@ -42,6 +42,8 @@ export function sectionsWithin(max: number | undefined): readonly MediaSectionSp
 export const MEDIA_HOME = '/'
 export const MEDIA_SEARCH = '/search'
 export const MEDIA_SETTINGS = '/settings'
+/** Only the account of the online subtitles: where the player sends who has to fill it in. */
+export const MEDIA_SUBTITLE_SETTINGS = '/settings?section=subtitles'
 
 export interface BrowseParams {
   readonly section: MediaSection
@@ -89,6 +91,10 @@ export interface MediaListParams {
   readonly genre?: string
 }
 export type NoParams = Readonly<Record<string, never>>
+export interface SettingsParams {
+  /** One section of the library's form on a page of its own; without it, every tab. */
+  readonly section?: 'subtitles'
+}
 
 export type MediaRoute =
   | { readonly name: 'Browse'; readonly params: BrowseParams }
@@ -102,7 +108,7 @@ export type MediaRoute =
   | { readonly name: 'Followed'; readonly params: FollowedParams }
   | { readonly name: 'Collection'; readonly params: CollectionParams }
   | { readonly name: 'Search'; readonly params: NoParams }
-  | { readonly name: 'Settings'; readonly params: NoParams }
+  | { readonly name: 'Settings'; readonly params: SettingsParams }
 
 /** The section a path belongs to; Home for the root and anything unknown. */
 export function activeMediaSection(path: string): MediaSection {
@@ -245,7 +251,10 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (clean === '/videos') return { name: 'Browse', params: { section: 'videos' } }
   if (clean === '/catalogue') return { name: 'Browse', params: { section: 'catalogue' } }
   if (clean === '/search') return { name: 'Search', params: {} }
-  if (clean === '/settings') return { name: 'Settings', params: {} }
+  if (clean === '/settings') {
+    const subtitles = /(?:^|&)section=subtitles(?:&|$)/.test(query)
+    return { name: 'Settings', params: subtitles ? { section: 'subtitles' } : {} }
+  }
   const person = /^\/person\/(\d{1,15})$/.exec(clean)
   if (person !== null) return { name: 'Person', params: { id: Number(person[1]) } }
   const collection = /^\/catalogue\/collection\/(\d{1,15})$/.exec(clean)
