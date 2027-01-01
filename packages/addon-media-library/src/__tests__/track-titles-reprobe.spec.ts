@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LibraryStore } from '../library-store.js'
 import { FILES } from '../rows.js'
-import { scanLibrary } from '../scanner.js'
+import { PROBE_RETRY_MS, scanLibrary } from '../scanner.js'
 import { ARR_SOURCES, scanRig } from './fixtures.js'
 import { openRealDb, recordingLogger, type RealDb } from './helpers.js'
 
@@ -64,6 +64,26 @@ describe('track titles of files probed before they were read', () => {
       { count: 1, left: 1 },
       { count: 1, left: 0 },
     ])
+  })
+
+  it('starts from the files whose tracks only a title tells apart', async () => {
+    const { store, rig } = await aged()
+    const rows = [...(await store.queryFiles({}))].sort((a, b) => a.path.localeCompare(b.path))
+    const [other, alike] = rows
+    const stream = alike?.streams[0]
+    if (other === undefined || alike === undefined || stream === undefined) throw new Error('rows')
+    const subtitle = { ...stream, kind: 'subtitle' as const, language: 'chi' }
+    await real.db.upsertMany(
+      FILES,
+      ['path'],
+      [
+        { ...other, probedAt: 1 },
+        { ...alike, probedAt: 2, streams: [subtitle, { ...subtitle, index: 9 }] },
+      ],
+    )
+    const now = () => 2 + PROBE_RETRY_MS
+    await scanLibrary({ ...rig.deps, now, titleReprobesPerScan: 1 }, ARR_SOURCES)
+    expect(rig.probed).toEqual([alike.path])
   })
 
   it('a re-probe that fails keeps the row and lets the other files have their turn', async () => {

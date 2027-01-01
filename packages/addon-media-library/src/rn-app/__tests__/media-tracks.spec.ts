@@ -49,6 +49,24 @@ describe('trackLabel', () => {
   it('names a language in the requested locale', () => {
     expect(languageName('en', 'it')).toBe('Inglese')
   })
+
+  it('names them on an engine without display names, as the one of the phone apps', () => {
+    const own = Object.getOwnPropertyDescriptor(Intl, 'DisplayNames')
+    if (own === undefined) throw new Error('this runtime has no Intl.DisplayNames to take away')
+    Reflect.deleteProperty(Intl, 'DisplayNames')
+    try {
+      expect(['jpn', 'chi', 'ita', 'fil'].map((code) => languageName(code, 'it'))).toEqual([
+        'Giapponese',
+        'Cinese',
+        'Italiano',
+        'Filippino',
+      ])
+      expect(languageName('ger', 'en')).toBe('German')
+      expect(languageName('qaa', 'it')).toBe('QAA')
+    } finally {
+      Object.defineProperty(Intl, 'DisplayNames', own)
+    }
+  })
 })
 
 describe('chooseTracks', () => {

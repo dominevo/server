@@ -21,6 +21,9 @@ export const SUBTITLE_DELAY_STEP_MS = 100
 export const SUBTITLE_DELAY_MAX_MS = 600_000
 
 /** A track the player was given by the plugin carries this in its title; embedded tracks never do. */
+// How the hub names a file it fetched online: `os` and the service's number.
+const ONLINE_FILE = /^os\d+$/
+const ONLINE_SERVICE = 'OpenSubtitles'
 const EXTERNAL_TITLE_PREFIX = 'dominevo-ext:'
 
 export function clampSubtitleDelay(ms: number): number {
@@ -77,6 +80,20 @@ export function externalSelection(id: string): TrackSelection {
   return { type: SelectedTrackType.TITLE, value: externalTrackTitle(id) }
 }
 
+/**
+ * What a file's label says besides its language and "forced", which are said on their own. A file
+ * fetched online carries the service's number in its name: the service is named, not the number.
+ */
+function ownLabel(subtitle: ExternalSubtitle): string {
+  const language = subtitle.language?.toLowerCase()
+  return subtitle.label
+    .split(' ')
+    .filter((word, at) => !(at === 0 && word.toLowerCase() === language))
+    .filter((word) => !(subtitle.forced && word === 'forced'))
+    .map((word) => (ONLINE_FILE.test(word) ? ONLINE_SERVICE : word))
+    .join(' ')
+}
+
 /** The names of the subtitle files of a list: language and the file's own label, told apart. */
 export function externalNames(
   subtitles: readonly ExternalSubtitle[],
@@ -86,9 +103,9 @@ export function externalNames(
   return trackLabels(
     subtitles.map((subtitle, index) => ({
       index,
-      title: subtitle.label,
+      title: ownLabel(subtitle),
       language: subtitle.language ?? undefined,
-      forced: subtitle.forced,
+      marks: subtitle.forced ? [words.forced] : [],
       format: subtitle.format.toUpperCase(),
     })),
     locale,

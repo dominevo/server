@@ -29,6 +29,7 @@ import { createLocalReader, type LocalReader } from './sidecars.js'
 import type { FileProber } from './probe.js'
 import {
   FILES,
+  hasTracksAlike,
   lacksTrackTitles,
   FileRowSchema,
   ITEMS,
@@ -152,13 +153,13 @@ export function onlineProviders(
 /** The matches found are written every this many, and at the end of each source. */
 export const MATCH_FLUSH_EVERY = 20
 
-/** A failed probe is retried after this long, or at once when the file changes. */
 /**
  * How many files probed before track titles were read one scan probes again: a library catches up
  * over its scans, never all at once.
  */
-const TITLE_REPROBES_PER_SCAN = 50
+const TITLE_REPROBES_PER_SCAN = 200
 
+/** A failed probe is retried after this long, or at once when the file changes. */
 export const PROBE_RETRY_MS = 6 * 60 * 60 * 1000
 
 export const ARR_SERIES = 'arr-series'
@@ -677,14 +678,16 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   // Files: ONE probe per changed file, keyed by path + size + mtime.
   const fileWrites: DbData[] = []
   let chaptersReprobed = 0
-  // Rows without track titles, the one asked longest ago first: a file that keeps failing goes to
-  // the back and the others still have their turn.
+  // Rows without track titles: first those with tracks only a title tells apart, then the one asked
+  // longest ago. One asked lately has no precedence: a file that keeps failing goes to the back.
+  const first = (row: FileRow): boolean =>
+    hasTracksAlike(row) && deps.now() - row.probedAt >= PROBE_RETRY_MS
   const untitled = [...filePaths.keys()]
     .flatMap((path) => {
       const row = knownFiles.get(path)
       return row?.probeOk === true && row.chapters != null && lacksTrackTitles(row) ? [row] : []
     })
-    .sort((a, b) => a.probedAt - b.probedAt)
+    .sort((a, b) => Number(first(b)) - Number(first(a)) || a.probedAt - b.probedAt)
   const titleTurn = new Set(
     untitled.slice(0, deps.titleReprobesPerScan ?? TITLE_REPROBES_PER_SCAN).map((row) => row.path),
   )

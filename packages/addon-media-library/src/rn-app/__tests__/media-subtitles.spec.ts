@@ -12,6 +12,8 @@ import {
   withExternalTrack,
   type ExternalSubtitle,
 } from '../media-subtitles.js'
+import { translatorFor } from '../i18n/index.js'
+import { trackWords } from '../media-tracks.js'
 
 const sub: ExternalSubtitle = {
   id: 's1',
@@ -75,6 +77,14 @@ describe('external track', () => {
       'Italian',
       'Italian · Forced',
     ])
+  })
+  it('says the language once, and the service of a file fetched online instead of its number', () => {
+    const words = trackWords(translatorFor('en'))
+    const names = (label: string, language: string | null, forced = false) =>
+      externalNames([{ ...sub, label, language, forced }], 'it', words)
+    expect(names('it os123456', 'it')).toEqual(['Italiano · OpenSubtitles'])
+    expect(names('it', 'it')).toEqual(['Italiano'])
+    expect(names('ita sdh forced', 'ita', true)).toEqual(['Italiano · sdh · Forced'])
   })
 })
 

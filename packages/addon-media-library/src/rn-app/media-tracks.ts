@@ -6,6 +6,7 @@
 import { SelectedTrackType } from 'react-native-video'
 import type { MediaSeriesLanguage } from '@dominevo/types'
 import type { Translate } from './i18n/index.js'
+import { LANGUAGE_NAMES, THREE_TO_TWO } from './media-language-names.js'
 
 /** One embedded track as the player reports it on load. */
 export interface PlayerTrack {
@@ -47,31 +48,6 @@ export const PREFERRED_LANGUAGES: readonly string[] = [
   'ar',
 ]
 
-// ISO 639-2 codes (terminologic and bibliographic) the files carry, to the two-letter code a preference uses.
-const THREE_TO_TWO: Readonly<Record<string, string>> = {
-  ita: 'it',
-  eng: 'en',
-  fra: 'fr',
-  fre: 'fr',
-  deu: 'de',
-  ger: 'de',
-  spa: 'es',
-  por: 'pt',
-  nld: 'nl',
-  dut: 'nl',
-  rus: 'ru',
-  jpn: 'ja',
-  zho: 'zh',
-  chi: 'zh',
-  kor: 'ko',
-  ara: 'ar',
-  pol: 'pl',
-  tur: 'tr',
-  swe: 'sv',
-  ell: 'el',
-  gre: 'el',
-}
-
 /** "ita", "it-IT" and "IT" are all "it"; an unknown code is lower-cased as it came. */
 export function normalizeLanguage(code: string | null | undefined): string | null {
   if (code === null || code === undefined) return null
@@ -80,18 +56,13 @@ export function normalizeLanguage(code: string | null | undefined): string | nul
   return THREE_TO_TWO[base] ?? base
 }
 
-/** The language written in the app's language; the code itself when the runtime cannot name it. */
+/** The language written in the app's language; the code itself when nobody has a name for it. */
 export function languageName(code: string | null | undefined, locale: string): string | null {
   const norm = normalizeLanguage(code)
   if (norm === null) return null
-  try {
-    const name = new Intl.DisplayNames([locale], { type: 'language' }).of(norm)
-    if (name !== undefined && name.toLowerCase() !== norm)
-      return name.charAt(0).toUpperCase() + name.slice(1)
-  } catch {
-    // the runtime has no display names: the code stands in
-  }
-  return norm.toUpperCase()
+  const names = LANGUAGE_NAMES[norm]
+  if (names === undefined) return norm.toUpperCase()
+  return normalizeLanguage(locale) === 'it' ? names[1] : names[0]
 }
 
 /** "Italiano", "Italiano · Commentary", or "Track 2" when the file says nothing. */

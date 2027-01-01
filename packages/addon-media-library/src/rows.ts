@@ -175,6 +175,14 @@ export function lacksTrackTitles(row: Pick<FileRow, 'streams'>): boolean {
   return row.streams.some((stream) => stream.title === undefined)
 }
 
+/** True when two audio or two subtitle tracks share a language: only their titles tell them apart. */
+export function hasTracksAlike(row: Pick<FileRow, 'streams'>): boolean {
+  const told = row.streams
+    .filter((stream) => stream.kind === 'audio' || stream.kind === 'subtitle')
+    .map((stream) => `${stream.kind}:${stream.language ?? ''}`)
+  return new Set(told).size < told.length
+}
+
 /**
  * An identity pinned onto an item from outside the catalogue sources: `plex` (an import) or `manual`
  * (an admin's identify; wins over `plex`). It outlives a rescan and never replaces an id the arr or
