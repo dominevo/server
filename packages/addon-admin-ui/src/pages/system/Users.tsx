@@ -249,7 +249,11 @@ export function UsersPage() {
       if (request.isAdmin !== user.isAdmin) {
         await updateMutation.mutateAsync({ id: user.id, isAdmin: request.isAdmin })
       }
-      await setScopesMutation.mutateAsync({ userId: user.id, access: request.access })
+      await setScopesMutation.mutateAsync({
+        userId: user.id,
+        access: request.access,
+        ...(request.limitRemoved === true ? { limitRemoved: true as const } : {}),
+      })
       setScopesEditor(null)
     } catch (err: unknown) {
       setRoleError(errorMessage(err))
@@ -833,10 +837,13 @@ function AccessSummary({ user }: { readonly user: SafeUser }): React.ReactElemen
   const devices =
     draft.mode === 'all'
       ? t('users.accessSummary.allDevices')
-      : t('users.accessSummary.devices', { count: draft.pickedIds.length })
+      : draft.pickedIds.length === 0
+        ? t('users.accessSummary.noDevices')
+        : t('users.accessSummary.devices', { count: draft.pickedIds.length })
   return (
     <span className="text-foreground-subtle">
       <span className="font-medium text-foreground">{t('users.accessSummary.viewer')}</span> ·{' '}
+      {draft.limited && <>{t('users.accessSummary.limited')} · </>}
       {devices}
       {features.length > 0 && (
         <> · {t('users.accessSummary.features', { count: features.length })}</>

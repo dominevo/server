@@ -28,16 +28,26 @@ export interface PermissionGroup {
   readonly features: readonly PermissionRow[]
 }
 
-function rowOf(entry: FeatureCatalogEntry, baseline: PermissionOverrides): PermissionRow {
+function rowOf(
+  entry: FeatureCatalogEntry,
+  baseline: PermissionOverrides,
+  onlyGranted: boolean,
+): PermissionRow {
+  if (onlyGranted) return { entry, defaultOn: false }
   const named = baseline[entry.id]
   const defaultOn = named === undefined ? entry.defaultRoles.includes('viewer') : named === 'grant'
   return { entry, defaultOn }
 }
 
-/** Group the catalog by app, in the order apps first appear; the root leads its group. */
+/**
+ * Group the catalog by app, in the order apps first appear; the root leads its group.
+ * `onlyGranted` draws a person limited to what is granted by name: a row nobody touched is off,
+ * whatever the role or the declaration gives.
+ */
 export function buildGroups(
   catalog: readonly FeatureCatalogEntry[],
   baseline: PermissionOverrides = {},
+  onlyGranted = false,
 ): readonly PermissionGroup[] {
   const order: string[] = []
   const byApp = new Map<string, { root: PermissionRow | null; features: PermissionRow[] }>()
@@ -48,7 +58,7 @@ export function buildGroups(
       byApp.set(entry.app, group)
       order.push(entry.app)
     }
-    const row = rowOf(entry, baseline)
+    const row = rowOf(entry, baseline, onlyGranted)
     if (entry.kind === 'app-root') group.root = row
     else group.features.push(row)
   }

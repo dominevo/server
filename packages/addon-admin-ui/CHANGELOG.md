@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The page of a temperature or humidity statistic helper shows its reading
+- Users: a person limited to the apps granted by name is shown as such, their untouched permissions read off, and they can be saved with no device
 
 ## [0.1.237] - 2027-01-01
 

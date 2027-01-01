@@ -6455,7 +6455,8 @@
       "features": "Apps",
       "saveAccess": "Save access",
       "modeAll": "All devices",
-      "permissions": "Permissions"
+      "permissions": "Permissions",
+      "limitedDetail": "{{name}} uses only the apps and functions granted here by name. Anything not granted is off, whatever the Viewer role gives."
     },
     "userSessionsModal": {
       "signOutThisSession": "Sign out this session",
@@ -6516,7 +6517,9 @@
       "blocked_one": "{{count}} blocked",
       "blocked_other": "{{count}} blocked",
       "features_one": "{{count}} app",
-      "features_other": "{{count}} apps"
+      "features_other": "{{count}} apps",
+      "limited": "Only what is granted",
+      "noDevices": "No devices"
     },
     "viewerFeatures": {
       "face-assignment": {

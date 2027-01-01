@@ -6534,7 +6534,8 @@
       "features": "App",
       "saveAccess": "Salva accesso",
       "modeAll": "Tutti i dispositivi",
-      "permissions": "Permessi"
+      "permissions": "Permessi",
+      "limitedDetail": "{{name}} usa solo le app e le funzioni concesse qui per nome. Ciò che non è concesso resta spento, qualunque cosa dia il ruolo Visualizzatore."
     },
     "userSessionsModal": {
       "signOutThisSession": "Disconnetti questa sessione",
@@ -6595,7 +6596,9 @@
       "blocked_one": "{{count}} bloccato",
       "blocked_other": "{{count}} bloccati",
       "features_one": "{{count}} app",
-      "features_other": "{{count}} app"
+      "features_other": "{{count}} app",
+      "limited": "Solo ciò che è concesso",
+      "noDevices": "Nessun dispositivo"
     },
     "viewerFeatures": {
       "face-assignment": {

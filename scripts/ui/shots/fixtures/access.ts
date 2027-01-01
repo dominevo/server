@@ -24,6 +24,17 @@ const CAMERAS = [101, 102, 103, 104, 105, 106, 107, 108]
  */
 const SCOPES_BY_USER: Readonly<Record<string, readonly unknown[]>> = {
   'u-family': [{ type: 'grants', items: [{ kind: 'all-devices' }] }],
+  // Limited to what is granted by name, with no device at all: Media alone.
+  'u-child': [
+    {
+      type: 'grants',
+      items: [
+        { kind: 'only-granted-features' },
+        { kind: 'feature', featureId: 'app:media', effect: 'grant' },
+        { kind: 'feature', featureId: 'media.library', effect: 'grant' },
+      ],
+    },
+  ],
   'u-guest': [
     {
       type: 'grants',
@@ -86,6 +97,18 @@ const USERS = [
     disabled: false,
     breakGlass: false,
     createdAt: Date.UTC(2026, 7, 9),
+  },
+  {
+    id: 'u-child',
+    username: 'junior',
+    isAdmin: false,
+    totpEnabled: false,
+    hasPassword: true,
+    email: null,
+    displayName: null,
+    disabled: false,
+    breakGlass: false,
+    createdAt: Date.UTC(2026, 8, 1),
   },
   {
     id: 'u-guest',

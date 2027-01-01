@@ -27,6 +27,8 @@ export interface PermissionTreeProps {
   readonly overrides: PermissionOverrides
   /** Overrides one level up (the role's, in a person's tree): they set what `Default` means. */
   readonly baseline?: PermissionOverrides
+  /** The person is limited to what is granted by name: a row nobody touched is off. */
+  readonly onlyGranted?: boolean
   readonly onChange: (id: string, choice: PermissionChoice) => void
 }
 
@@ -34,9 +36,13 @@ export function PermissionTree({
   catalog,
   overrides,
   baseline,
+  onlyGranted = false,
   onChange,
 }: PermissionTreeProps): React.ReactElement {
-  const groups = useMemo(() => buildGroups(catalog, baseline), [catalog, baseline])
+  const groups = useMemo(
+    () => buildGroups(catalog, baseline, onlyGranted),
+    [catalog, baseline, onlyGranted],
+  )
   return (
     <div className="space-y-3">
       {groups.map((group) => (

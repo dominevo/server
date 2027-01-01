@@ -217,6 +217,14 @@ export function UserAccessModal({
                     })}
                   </span>
                 </div>
+                {draft.limited && (
+                  <p
+                    className="text-caption text-foreground-subtle"
+                    data-testid="user-limited-note"
+                  >
+                    {t('users.userAccessModal.limitedDetail', { name: user.username })}
+                  </p>
+                )}
                 {catalogQuery.isError || roleQuery.isError ? (
                   <ErrorBox message={t('permissions.loadFailed')} />
                 ) : catalogQuery.data === undefined || roleQuery.data === undefined ? (
@@ -226,6 +234,7 @@ export function UserAccessModal({
                     catalog={catalogQuery.data.entries}
                     overrides={featureOverrides}
                     baseline={roleQuery.data.viewer}
+                    onlyGranted={draft.limited}
                     onChange={pickFeature}
                   />
                 )}

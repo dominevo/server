@@ -8,10 +8,20 @@
  *     permission tree. Every other item, including a feature the catalog no longer lists, is kept
  *     as it is, so a Save never drops what a person holds.
  *
+ *   - A person who holds `only-granted-features` is LIMITED: the item is written back by every
+ *     Save as a person, such a person may be saved with no device at all, and picking
+ *     Administrator is the one choice that says the limit is removed.
+ *
  * Switching mode keeps the picked ids. Pure: no React, no I/O, so every decision the modal makes
  * about what it will SAVE is pinned by a unit spec rather than by clicking.
  */
-import { accessOfUser, type GrantItem, type UserAccess, type UserScope } from '@dominevo/types'
+import {
+  accessOfUser,
+  grantsOnlyGrantedFeatures,
+  type GrantItem,
+  type UserAccess,
+  type UserScope,
+} from '@dominevo/types'
 
 import {
   withFeatureChoice as withItemChoice,
@@ -37,12 +47,16 @@ export interface RoleDraft {
   readonly featureItems: readonly GrantItem[]
   /** A non-admin nobody has given any grant yet. */
   readonly unconfigured: boolean
+  /** The stored person holds only the apps and functions granted to them by name. */
+  readonly limited: boolean
 }
 
 /** What a Save writes: the admin flag, then the access. */
 export interface RoleSaveRequest {
   readonly isAdmin: boolean
   readonly access: UserAccess
+  /** Present only when the operator's choice takes the limit away from a limited person. */
+  readonly limitRemoved?: true
 }
 
 /** Why a draft cannot be saved, or `null` when it can. */
@@ -61,12 +75,15 @@ export function draftFromUser(user: RoleSubject): RoleDraft {
   const pickedIds = uniqueIds(items.flatMap((i) => (i.kind === 'device' ? [i.deviceId] : [])))
   const featureItems = items.filter((i) => i.kind !== 'device' && i.kind !== 'all-devices')
   const all = items.some((i) => i.kind === 'all-devices')
+  const limited = grantsOnlyGrantedFeatures(items)
   return {
     role: user.isAdmin ? 'admin' : 'viewer',
-    mode: all || pickedIds.length === 0 ? 'all' : 'only',
+    // A limited person with no device item has no device: it is not read as "all devices".
+    mode: all || (pickedIds.length === 0 && !limited) ? 'all' : 'only',
     pickedIds,
     featureItems,
     unconfigured: !user.isAdmin && items.length === 0,
+    limited,
   }
 }
 
@@ -99,6 +116,8 @@ export function withPickedIds(draft: RoleDraft, ids: readonly number[]): RoleDra
 
 /** Why Save is refused for this draft, or `null`. */
 export function invalidReasonOf(draft: RoleDraft): RoleInvalidReason {
+  // A limited person may hold apps alone, with no device at all.
+  if (draft.limited) return null
   if (draft.role === 'viewer' && draft.mode === 'only' && draft.pickedIds.length === 0) {
     return 'no-allowed-device'
   }
@@ -108,7 +127,13 @@ export function invalidReasonOf(draft: RoleDraft): RoleInvalidReason {
 /** What Save writes, or `null` when the draft is not saveable. */
 export function saveRequestOf(draft: RoleDraft): RoleSaveRequest | null {
   if (invalidReasonOf(draft) !== null) return null
-  if (draft.role === 'admin') return { isAdmin: true, access: { kind: 'admin' } }
+  if (draft.role === 'admin') {
+    return {
+      isAdmin: true,
+      access: { kind: 'admin' },
+      ...(draft.limited ? { limitRemoved: true as const } : {}),
+    }
+  }
   const devices: GrantItem[] =
     draft.mode === 'all'
       ? [{ kind: 'all-devices' }]

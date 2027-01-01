@@ -189,4 +189,70 @@ describe('a person limited to the apps granted by name', () => {
       items: [{ kind: 'all-devices' }, { kind: 'only-granted-features' }],
     })
   })
+
+  it('reads the limit, and a person without the item is not limited', () => {
+    expect(draftFromUser({ isAdmin: false, scopes }).limited).toBe(true)
+    expect(
+      draftFromUser({
+        isAdmin: false,
+        scopes: [{ type: 'grants', items: [{ kind: 'all-devices' }] }],
+      }).limited,
+    ).toBe(false)
+  })
+
+  it('a Save as a person never says the limit is removed', () => {
+    expect(saveRequestOf(draftFromUser({ isAdmin: false, scopes }))?.limitRemoved).toBeUndefined()
+  })
+
+  it('picking Administrator says the limit is removed, and only for a limited person', () => {
+    expect(saveRequestOf(withRole(draftFromUser({ isAdmin: false, scopes }), 'admin'))).toEqual({
+      isAdmin: true,
+      access: { kind: 'admin' },
+      limitRemoved: true,
+    })
+    const plain = draftFromUser({
+      isAdmin: false,
+      scopes: [{ type: 'grants', items: [{ kind: 'all-devices' }] }],
+    })
+    expect(saveRequestOf(withRole(plain, 'admin'))).toEqual({
+      isAdmin: true,
+      access: { kind: 'admin' },
+    })
+  })
+})
+
+describe('a limited person with no device at all', () => {
+  const mediaOnly = [
+    {
+      type: 'grants' as const,
+      items: [
+        { kind: 'only-granted-features' as const },
+        { kind: 'feature' as const, featureId: 'app:media', effect: 'grant' as const },
+      ],
+    },
+  ]
+
+  it('reads as "only these devices" with none picked, and is not unconfigured', () => {
+    const d = draftFromUser({ isAdmin: false, scopes: mediaOnly })
+    expect(d.mode).toBe('only')
+    expect(d.pickedIds).toEqual([])
+    expect(d.unconfigured).toBe(false)
+  })
+
+  it('can be saved, and the Save gives no device', () => {
+    const d = draftFromUser({ isAdmin: false, scopes: mediaOnly })
+    expect(invalidReasonOf(d)).toBeNull()
+    expect(saveRequestOf(d)?.access).toEqual({ kind: 'grants', items: mediaOnly[0]?.items })
+  })
+
+  it('a person without the limit still needs a device in "only these devices"', () => {
+    const d = withMode(
+      draftFromUser({
+        isAdmin: false,
+        scopes: [{ type: 'grants', items: [{ kind: 'all-devices' }] }],
+      }),
+      'only',
+    )
+    expect(invalidReasonOf(d)).toBe('no-allowed-device')
+  })
 })

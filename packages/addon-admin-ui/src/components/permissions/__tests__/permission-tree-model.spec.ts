@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { FeatureCatalogEntry, GrantItem } from '@dominevo/types'
 import {
+  buildGroups,
   featureItemsOf,
+  isOn,
   overridesOfItems,
   shownChangedCount,
   withChoice,
@@ -44,6 +46,38 @@ describe('permission-tree-model', () => {
       'gone.addon': 'revoke',
       'analytics.faces': 'grant',
       'media.library': 'grant',
+    })
+  })
+
+  describe('a person limited to what is granted by name', () => {
+    const entry = (id: string, kind: 'app-root' | 'feature'): FeatureCatalogEntry => ({
+      kind,
+      id,
+      app: 'media',
+      addonId: 'media-library',
+      label: { key: 'k', fallback: id },
+      defaultRoles: ['admin', 'viewer'],
+    })
+    const catalog = [entry('app:media', 'app-root'), entry('media.library', 'feature')]
+    const roleGrants = { 'media.library': 'grant' } as const
+
+    it('a row nobody touched is off, whatever the role or the declaration gives', () => {
+      const [group] = buildGroups(catalog, roleGrants, true)
+      expect(group?.root?.defaultOn).toBe(false)
+      expect(group?.features.map((row) => row.defaultOn)).toEqual([false])
+      expect(group?.root !== null && group?.root !== undefined && isOn(group.root, {})).toBe(false)
+    })
+
+    it('a row granted by name is on', () => {
+      const [group] = buildGroups(catalog, roleGrants, true)
+      const root = group?.root
+      expect(root !== null && root !== undefined && isOn(root, { 'app:media': 'grant' })).toBe(true)
+    })
+
+    it('without the limit the same rows follow the role and the declaration', () => {
+      const [group] = buildGroups(catalog, roleGrants)
+      expect(group?.root?.defaultOn).toBe(true)
+      expect(group?.features.map((row) => row.defaultOn)).toEqual([true])
     })
   })
 })
