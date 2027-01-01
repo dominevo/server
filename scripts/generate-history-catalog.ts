@@ -13,6 +13,7 @@
 import * as path from 'node:path'
 import { writeIfChanged } from './codegen-write.ts'
 import { DeviceType } from '../packages/types/src/device/device-type.js'
+import { enumerateSchemaFields } from '../packages/types/src/device/schema-fields.js'
 import { enumValuesOf, loadHistoryCaps } from './lib/cap-history.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
@@ -51,7 +52,18 @@ async function main(): Promise<void> {
       Object.entries(c.history.fields).map(([field, spec]) => {
         const values =
           spec.kind === 'enum' && state !== undefined ? enumValuesOf(state, field) : undefined
-        return [field, values === undefined ? spec : { ...spec, values }]
+        const quantity =
+          state === undefined
+            ? undefined
+            : enumerateSchemaFields(state).find((f) => f.path === field)?.quantity
+        return [
+          field,
+          {
+            ...spec,
+            ...(values === undefined ? {} : { values }),
+            ...(quantity === undefined ? {} : { quantity }),
+          },
+        ]
       }),
     )
     return Object.keys(fields).length === 0 ? [] : [{ cap: c.capName, fields }]

@@ -17,6 +17,9 @@ import {
 } from '../history-helpers.js'
 
 const ZONE = 'Europe/Rome'
+const NUMBER = { cap: 'numeric-sensor', path: 'value' }
+const ENERGY = { cap: 'power-meter', path: 'energy' }
+const TEMPERATURE = { cap: 'temperature-sensor', path: 'temperature' }
 
 function logger(): { readonly sink: IScopedLogger; readonly lines: string[] } {
   const lines: string[] = []
@@ -111,7 +114,9 @@ describe('history helpers', () => {
         query: ask,
         retention: async () => DEFAULT_HISTORY_RETENTION,
         sourceDeviceId: () => 7,
-        blocks: () => [{ blockId: 'meter', deviceId: 40, helper: integral('daily') }],
+        blocks: () => [
+          { blockId: 'meter', deviceId: 40, helper: integral('daily'), output: ENERGY },
+        ],
         publish: (_id, writes) => {
           published.push([...writes])
         },
@@ -143,7 +148,7 @@ describe('history helpers', () => {
       retention: async () => DEFAULT_HISTORY_RETENTION,
       sourceDeviceId: () => 7,
       blocks: (): readonly HistoryBlockView[] => [
-        { blockId: 'meter', deviceId: 40, helper: integral('daily') },
+        { blockId: 'meter', deviceId: 40, helper: integral('daily'), output: ENERGY },
       ],
       publish: (_id, writes) => {
         published.push([...writes])
@@ -171,11 +176,17 @@ describe('history helpers', () => {
       retention: async () => ({ rawMs: week, fiveMinuteMs: week, hourMs: week, dayMs: week }),
       sourceDeviceId: () => 7,
       blocks: () => [
-        { blockId: 'wide', deviceId: 40, helper: statistic({ kind: 'rolling', span: '7d' }) },
+        {
+          blockId: 'wide',
+          deviceId: 40,
+          helper: statistic({ kind: 'rolling', span: '7d' }),
+          output: NUMBER,
+        },
         {
           blockId: 'today',
           deviceId: 41,
           helper: statistic({ kind: 'calendar', period: 'today' }),
+          output: NUMBER,
         },
       ],
       publish: () => undefined,
@@ -198,7 +209,12 @@ describe('history helpers', () => {
       retention: async () => DEFAULT_HISTORY_RETENTION,
       sourceDeviceId: () => 7,
       blocks: () => [
-        { blockId: 'hour', deviceId: 40, helper: statistic({ kind: 'rolling', span: '1h' }) },
+        {
+          blockId: 'hour',
+          deviceId: 40,
+          helper: statistic({ kind: 'rolling', span: '1h' }),
+          output: NUMBER,
+        },
       ],
       publish: () => undefined,
       timer: arm,
@@ -264,9 +280,14 @@ describe('history helpers', () => {
         stamped.push({ blockId, quantity })
       },
       blocks: () => [
-        { blockId: 'stat', deviceId: 40, helper: statistic({ kind: 'rolling', span: '1h' }) },
-        { blockId: 'kwh', deviceId: 41, helper: integral('daily') },
-        { blockId: 'total', deviceId: 42, helper: meter },
+        {
+          blockId: 'stat',
+          deviceId: 40,
+          helper: statistic({ kind: 'rolling', span: '1h' }),
+          output: NUMBER,
+        },
+        { blockId: 'kwh', deviceId: 41, helper: integral('daily'), output: ENERGY },
+        { blockId: 'total', deviceId: 42, helper: meter, output: { cap: 'meter', path: 'value' } },
       ],
       publish: () => undefined,
       timer: new Arm(),
@@ -318,7 +339,7 @@ describe('derivative helper', () => {
       adoptQuantity: async (blockId) => {
         stamped.push(blockId)
       },
-      blocks: () => [{ blockId: 'rate', deviceId: 40, helper: derivative }],
+      blocks: () => [{ blockId: 'rate', deviceId: 40, helper: derivative, output: NUMBER }],
       publish: (_id, writes) => {
         published.push([...writes])
       },
@@ -347,6 +368,75 @@ describe('derivative helper', () => {
     const { stamped, settle } = run([point(0, 10), point(HOUR_MS - 1, 70)], null)
     await settle()
     expect(stamped).toEqual([])
+  })
+})
+
+describe('the quantity of a statistic (planning#1804)', () => {
+  async function run(
+    stat: StatisticHelperSpec['stat'],
+    output: { readonly cap: string; readonly path: string },
+  ) {
+    const now = Date.parse('2026-10-26T12:00:00Z')
+    const published: SeriesWrite[][] = []
+    const adopted: string[] = []
+    const helper: StatisticHelperSpec = {
+      kind: 'statistic',
+      stat,
+      window: { kind: 'rolling', span: '24h' },
+      source: {
+        source: { addonId: 'demo', stableId: 'station' },
+        cap: 'weather-station',
+        fieldPath: 'temperature',
+      },
+    }
+    const helpers = new HistoryHelpers({
+      now: () => now,
+      timeZone: ZONE,
+      logger: logger().sink,
+      query: async (input) => ({
+        resolution: input.resolution,
+        truncated: false,
+        series: [
+          {
+            scope: '',
+            before: { t: input.from - 1, value: 20, state: null },
+            derivedFrom: null,
+            points: [point(input.from + HOUR_MS, 22)],
+          },
+        ],
+      }),
+      retention: async () => DEFAULT_HISTORY_RETENTION,
+      sourceDeviceId: () => 7,
+      // A station measures many things, so its DEVICE has no quantity.
+      sourceQuantity: async () => null,
+      adoptQuantity: async (_blockId, quantity) => {
+        adopted.push(quantity)
+      },
+      blocks: () => [{ blockId: 'outside', deviceId: 40, helper, output }],
+      publish: (_id, writes) => {
+        published.push([...writes])
+      },
+      timer: new Arm(),
+    })
+    helpers.start()
+    await flush()
+    return { adopted, written: published[0]?.map((write) => `${write.cap}.${write.path}`) }
+  }
+
+  it('takes it from the source field and writes the block output', async () => {
+    const { adopted, written } = await run('max', TEMPERATURE)
+    expect(adopted).toEqual(['temperature'])
+    expect(written).toContain('temperature-sensor.temperature')
+  })
+
+  it('a block still stored as a number keeps being written', async () => {
+    const { written } = await run('max', NUMBER)
+    expect(written).toContain('numeric-sensor.value')
+  })
+
+  it('a count is a count', async () => {
+    const { adopted } = await run('count', NUMBER)
+    expect(adopted).toEqual(['count'])
   })
 })
 

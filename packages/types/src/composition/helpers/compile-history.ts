@@ -7,7 +7,8 @@ import { historyFieldsFor } from '../../generated/history-catalog.js'
 import type { CompositionFieldSource, CompositionSeriesSource } from '../composition.js'
 import type { CompositionProblem } from '../composition-report.js'
 import { problem } from '../plan-result.js'
-import type { SeriesKind } from './history-math.js'
+import type { ReadingQuantity } from '../../units/quantity.js'
+import type { SeriesKind, StatisticStat } from './history-math.js'
 import {
   DEFAULT_HISTORY_RETENTION,
   type HistoryRetention,
@@ -58,6 +59,53 @@ const PER_SYMBOL: Readonly<Record<DerivativeHelperSpec['per'], string>> = {
 export function derivativeUnitLabel(spec: DerivativeHelperSpec): string | null {
   const unit = historyFieldsFor(spec.source.cap)[spec.source.fieldPath]?.unit
   return unit === undefined ? null : `${unit}/${PER_SYMBOL[spec.per]}`
+}
+
+/** The stats that answer one of the readings themselves, so they keep what it is. */
+const LEVEL_STATS: ReadonlySet<StatisticStat> = new Set(['min', 'max', 'mean'])
+
+export interface StatisticOutput {
+  readonly role: DeviceRole
+  readonly cap: string
+  readonly field: string
+}
+
+const NUMBER_OUTPUT: StatisticOutput = {
+  role: DeviceRole.NumericSensor,
+  cap: 'numeric-sensor',
+  field: 'value',
+}
+
+const TYPED_OUTPUTS: Partial<Readonly<Record<ReadingQuantity, StatisticOutput>>> = {
+  temperature: {
+    role: DeviceRole.TemperatureSensor,
+    cap: 'temperature-sensor',
+    field: 'temperature',
+  },
+  humidity: { role: DeviceRole.HumiditySensor, cap: 'humidity-sensor', field: 'humidity' },
+}
+
+function declaredSeriesQuantity(member: HelperMember): ReadingQuantity | null {
+  const quantity = historyFieldsFor(member.cap)[member.fieldPath]?.quantity
+  return quantity === undefined || quantity === 'device' ? null : quantity
+}
+
+/** The device a statistic is: a temperature or a humidity sensor, else a number. */
+export function statisticOutput(spec: StatisticHelperSpec): StatisticOutput {
+  const quantity = declaredSeriesQuantity(spec.source)
+  if (quantity === null || !LEVEL_STATS.has(spec.stat)) return NUMBER_OUTPUT
+  return TYPED_OUTPUTS[quantity] ?? NUMBER_OUTPUT
+}
+
+/**
+ * The quantity the source FIELD gives the output (planning#1804). Null leaves
+ * it to the source device (`SourceInfo.quantity`). A count is a count, and a
+ * change is a difference, which is not a reading of the field's quantity.
+ */
+export function statisticQuantity(spec: StatisticHelperSpec): ReadingQuantity | null {
+  if (spec.stat === 'count') return 'count'
+  if (spec.stat === 'change') return null
+  return declaredSeriesQuantity(spec.source)
 }
 
 export function declaredSeriesKind(member: HelperMember): SeriesKind | 'enum' | null {
@@ -127,9 +175,7 @@ export function statisticDraft(
   return {
     problems,
     draft: draft({
-      role: DeviceRole.NumericSensor,
-      cap: 'numeric-sensor',
-      field: 'value',
+      ...statisticOutput(spec),
       empty: 'null',
       spec,
       member: spec.source,

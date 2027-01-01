@@ -74,6 +74,7 @@ function makeDeps(o: FakeOpts): DeviceSearchDeps {
             ),
           ]),
         )),
+    storedQuantities: async () => new Map(),
     integrationLabels: async () =>
       new Map([
         ['hue', 'Philips Hue'],

@@ -62,6 +62,14 @@ export interface DeviceSearchDeps {
     deviceIds: readonly number[],
     caps: readonly string[],
   ) => Promise<Readonly<Record<string, Readonly<Record<string, unknown>>>>>
+  /**
+   * The stored quantity of each device that has one (`SourceInfo.quantity`,
+   * D944): what a field marked `device` measures. Asked only for the devices
+   * returned with such a field.
+   */
+  readonly storedQuantities: (
+    deviceIds: readonly number[],
+  ) => Promise<ReadonlyMap<number, DeviceValueOption['quantity']>>
   /** The area tree; the one source descendants are computed from (`areaIncludes`). */
   readonly listAreas: () => Promise<readonly Area[]>
   /** Integration id → display name. */
@@ -458,6 +466,30 @@ async function resolveIds(
   }
 }
 
+async function deviceQuantities(
+  deps: DeviceSearchDeps,
+  candidates: readonly Candidate[],
+): Promise<ReadonlyMap<number, DeviceValueOption['quantity']>> {
+  const ids = candidates
+    .filter(
+      (c) =>
+        c.compatible &&
+        c.matchedCaps.some((cap) =>
+          deps.fieldsOf(cap)?.fields.some((f) => f.quantity === 'device'),
+        ),
+    )
+    .map((c) => c.device.id)
+  if (ids.length === 0) return new Map()
+  try {
+    return await deps.storedQuantities(ids)
+  } catch (err: unknown) {
+    deps.logger.warn('deviceManager.search: device quantities unreadable — left out', {
+      meta: { error: errMsg(err), devices: ids.length },
+    })
+    return new Map()
+  }
+}
+
 /**
  * Build the wire items for a set of candidates, reading live status once for
  * the whole set. A failed read is `reading: null` on that value — the device
@@ -484,6 +516,7 @@ async function withValues(
       })
     }
   }
+  const stored = await deviceQuantities(deps, unique)
   return unique.map((c): DeviceSearchItem => {
     const values: DeviceValueOption[] = []
     for (const cap of c.compatible ? c.matchedCaps : []) {
@@ -492,13 +525,15 @@ async function withValues(
       const capStatus = status[String(c.device.id)]?.[cap]
       for (const f of fields.fields) {
         if (f.item === true) continue
+        // `device` is the cap saying "ask the device": answered here, never passed on.
+        const quantity = f.quantity === 'device' ? stored.get(c.device.id) : f.quantity
         values.push({
           cap,
           path: f.path,
           label: labelOfPath(f.path),
           reading: readAtPath(capStatus, f.path),
           unit: null,
-          ...(f.quantity !== undefined ? { quantity: f.quantity } : {}),
+          ...(quantity !== undefined ? { quantity } : {}),
         })
       }
     }

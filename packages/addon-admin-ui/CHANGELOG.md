@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Fixed
+
+- The page of a temperature or humidity statistic helper shows its reading
 
 ## [0.1.235] - 2027-01-01
 

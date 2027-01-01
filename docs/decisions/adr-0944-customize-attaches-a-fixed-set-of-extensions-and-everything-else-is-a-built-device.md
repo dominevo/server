@@ -142,3 +142,18 @@ an offline member, never read as 0. The selector request carries `fieldChoice`:
 binds), `operator` where the operator picks the field (occupancy). Save-time
 checks are unchanged: the compiled features must be the spec's, and one quantity
 across members (`currentTemp` declares `temperature`).
+
+## Addendum (planning#1804): a statistic of a temperature or a humidity is that sensor
+
+The quantity of a statistic comes from the source FIELD (the cap schema's
+`readingMeta`, projected onto the history catalog), and from the source device
+only when the field leaves it open. Min, max and mean of a temperature build a
+`temperature-sensor`, of a humidity a `humidity-sensor`. A count is a count and
+a change is a difference, so both stay a `numeric-sensor`.
+
+A helper saved as a number is rewritten in place after start: the same block,
+device, name and room. References name a device and no owner can move one of
+its fields, so a helper that anything else refers to is not rewritten, and one
+whose reference owners have not all answered waits. Rejected: serving the old
+field beside the new one, which keeps every reference but leaves one device
+showing the same reading twice for good.

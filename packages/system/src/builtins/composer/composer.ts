@@ -65,7 +65,6 @@ import {
   type FanOutCall,
   type FieldClaim,
   featuresOfBoundCaps,
-  type HistoryHelperSpec,
   type HistoryRetention,
   type IScopedLogger,
   isHistoryHelper,
@@ -137,7 +136,12 @@ import {
 } from './existing-target.js'
 import { type ForwardBlock, ForwardCommands, type ForwardCommandsDeps } from './forward-commands.js'
 import type { ClaimEvent } from './held-claims.js'
-import { type HistoryBlockView, HistoryHelpers, type HistoryQuery } from './history-helpers.js'
+import {
+  type HistoryBlockView,
+  HistoryHelpers,
+  type HistoryOutput,
+  type HistoryQuery,
+} from './history-helpers.js'
 import type { InputValuePort } from './input-device.js'
 import { adoptMathQuantities } from './math-quantity.js'
 import {
@@ -302,7 +306,7 @@ export class Composer {
   private readonly actuators: ActuatorGroups | null
   private readonly forwards: ForwardCommands | null
   private readonly history: HistoryHelpers | null
-  private historySpecs: ReadonlyMap<string, HistoryHelperSpec> = new Map()
+  private historySpecs: ReadonlyMap<string, HistorySpec> = new Map()
   /** The rows the composer owns, read ONCE before its first withdrawal decision. */
   private readonly rowSeed: ConfirmedSeed<PersistedComposedRow>
   /**
@@ -581,12 +585,12 @@ export class Composer {
 
   private historyBlocks(): readonly HistoryBlockView[] {
     const blocks: HistoryBlockView[] = []
-    for (const [blockId, helper] of this.historySpecs) {
+    for (const [blockId, spec] of this.historySpecs) {
       const entry = this.live.get(blockId)
       if (entry === undefined) continue
       const deviceId = this.deviceIdOf(entry)
       if (deviceId === null) continue
-      blocks.push({ blockId, deviceId, helper })
+      blocks.push({ blockId, deviceId, ...spec })
     }
     return blocks
   }
@@ -1301,12 +1305,27 @@ export class Composer {
   }
 }
 
-function historySpecsOf(blocks: readonly ComposerBlock[]): ReadonlyMap<string, HistoryHelperSpec> {
-  const specs = new Map<string, HistoryHelperSpec>()
+type HistorySpec = Pick<HistoryBlockView, 'helper' | 'output'>
+
+function historyOutputOf(composition: ComposerBlock['composition']): HistoryOutput | null {
+  for (const stored of composition.features) {
+    const feature = compositionActiveFeature(stored)
+    if (feature === null || feature.kind !== 'fields') continue
+    const value = Object.entries(feature.fields).find(
+      ([, source]) => source.kind === 'series' && source.publish === 'value',
+    )
+    if (value !== undefined) return { cap: feature.cap, path: value[0] }
+  }
+  return null
+}
+
+function historySpecsOf(blocks: readonly ComposerBlock[]): ReadonlyMap<string, HistorySpec> {
+  const specs = new Map<string, HistorySpec>()
   for (const block of blocks) {
     const helper = block.composition.helper
     if (helper === undefined || !isHistoryHelper(helper)) continue
-    specs.set(block.id, helper)
+    const output = historyOutputOf(block.composition)
+    if (output !== null) specs.set(block.id, { helper, output })
   }
   return specs
 }

@@ -94,6 +94,7 @@ export function placeholderDeclaration(stableId: string): DeviceDeclaration {
 export interface PersistedComposedRow {
   readonly id: number
   readonly stableId: string
+  readonly role?: string | null
 }
 
 const WITHDRAWAL_CONFIRMATIONS = 2

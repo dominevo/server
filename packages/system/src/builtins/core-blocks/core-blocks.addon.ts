@@ -9,6 +9,11 @@
  * Blocks run on the hub.
  */
 
+import {
+  armHelperReadingUpgrade,
+  HelperReadingUpgrade,
+  keepsDeviceReferences,
+} from './helper-reading-upgrade.js'
 import { randomUUID } from 'node:crypto'
 import * as path from 'node:path'
 import {
@@ -245,6 +250,8 @@ export class CoreBlocksAddon extends BaseAddon {
   /** The instance record the shared integration keeps (name only); built with the records. */
   private blocksInstances: ReturnType<typeof buildBlocksInstances> | null = null
 
+  private stopHelperUpgrade: (() => void) | null = null
+
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const settingsStore = this.ctx.api?.settingsStore
     if (!settingsStore) {
@@ -359,6 +366,7 @@ export class CoreBlocksAddon extends BaseAddon {
     this.supervisor?.start(CONVERGE_INTERVAL_MS, reexpanded)
     this.armLinkContributions()
     const removalHook = this.armDeviceRemoval()
+    this.stopHelperUpgrade = this.armHelperUpgrade()
 
     for (const block of this.requireStore().list()) void this.warnLegacyCustomizeShape(block)
 
@@ -1026,7 +1034,33 @@ export class CoreBlocksAddon extends BaseAddon {
     ]
   }
 
+  /** Number helpers whose source is a temperature or a humidity (planning#1804). Hub only. */
+  private armHelperUpgrade(): (() => void) | null {
+    const api = this.ctx.api
+    if (api === undefined || this.supervisor === null) return null
+    const logger = this.ctx.logger.child('helper-reading')
+    const upgrade = new HelperReadingUpgrade({
+      blocks: () => (this.store?.isLoaded() === true ? this.store.list() : []),
+      deviceIdOf: (ref) => this.deviceIdOfRef(ref),
+      deviceUse: (deviceId) => api.deviceManager.getDeviceUse.query({ deviceId }),
+      referenceOwners: async () =>
+        (await api.addons.list.query())
+          .filter((addon) => keepsDeviceReferences(addon.manifest.capabilities))
+          .map((addon) => addon.manifest.id),
+      save: (block, composition) =>
+        this.blockSaves.run(block.id, async () => {
+          this.refuseStaleBlock('update', block.id, block.updatedAt, undefined)
+          await this.requireStore().updateComposition(block.id, { composition })
+          await this.supervisor?.converge()
+        }),
+      logger,
+    })
+    return armHelperReadingUpgrade(upgrade, logger)
+  }
+
   protected async onShutdown(): Promise<void> {
+    this.stopHelperUpgrade?.()
+    this.stopHelperUpgrade = null
     this.ctx.kernel?.capabilityRegistry?.setDeviceCallRedirect(null)
     this.remoteRuntime?.remote.shutdown()
     this.remoteRuntime = null

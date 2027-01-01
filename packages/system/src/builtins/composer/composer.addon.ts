@@ -165,7 +165,11 @@ export class ComposerAddon extends BaseAddon<Record<string, never>> {
       tracker,
       lookupCap,
       readPersisted: async () =>
-        (await listOwnDevices()).map((r) => ({ id: r.id, stableId: r.stableId })),
+        (await api.deviceManager.listAll.query({ addonId: COMPOSER_ADDON_ID })).map((r) => ({
+          id: r.id,
+          stableId: r.stableId,
+          role: r.role ?? null,
+        })),
       declare: async (integrationId, declarations) => {
         const result = await declareOwnRows(declared, integrationId, declarations)
         const handles = new Map<string, ComposedDeviceHandle>()

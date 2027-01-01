@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The stream broker answers an administrator with the live-protocol connections open now and the last that ended, and runs a test of one camera on a good line or one that loses 1, 3 or 5 % of its packets.
 - A settings button's confirmation question can be translated
 
+### Fixed
+
+- A min, max or mean helper over a temperature or a humidity is now a temperature or humidity sensor, also when its source is a device with many values
+
 ## [0.1.207] - 2027-01-01
 
 ### Changed

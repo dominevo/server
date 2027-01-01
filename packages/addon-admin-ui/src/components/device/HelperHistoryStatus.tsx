@@ -2,7 +2,7 @@
  * A statistic or integral on its device page: the reading history wrote,
  * and how many intervals were left out because history had a gap (D944).
  */
-import { derivativeUnitLabel, type HistoryHelperSpec } from '@dominevo/types'
+import { derivativeUnitLabel, type HistoryHelperSpec, statisticOutput } from '@dominevo/types'
 import { ErrorBox, SECTION_BODY, SectionCard, StatCard } from '@dominevo/ui-library'
 import { BarChart3 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -57,6 +57,17 @@ function valueText(helper: HistoryHelperSpec, value: number): string {
   return unit === null ? String(value) : `${value} ${unit}`
 }
 
+const NUMBER_OUTPUT = { cap: 'numeric-sensor', field: 'value' }
+
+/** Where the value is held; a statistic saved before its typed output is still a number. */
+function outputsOf(helper: HistoryHelperSpec): readonly { cap: string; field: string }[] {
+  if (helper.kind === 'statistic') return [statisticOutput(helper), NUMBER_OUTPUT]
+  if (helper.kind === 'derivative') return [NUMBER_OUTPUT]
+  return helper.output === 'energy'
+    ? [{ cap: 'power-meter', field: 'energy' }]
+    : [{ cap: 'meter', field: 'value' }]
+}
+
 function readingOf(
   snapshot: SnapshotRead,
   helper: HistoryHelperSpec,
@@ -66,13 +77,9 @@ function readingOf(
   | { readonly kind: 'number'; readonly value: number } {
   if (snapshot.kind === 'pending') return { kind: 'pending' }
   if (snapshot.kind !== 'answered') return { kind: 'empty' }
-  const output =
-    helper.kind === 'statistic' || helper.kind === 'derivative'
-      ? { cap: 'numeric-sensor', field: 'value' }
-      : helper.output === 'energy'
-        ? { cap: 'power-meter', field: 'energy' }
-        : { cap: 'meter', field: 'value' }
-  const value = snapshot.caps[output.cap]?.[output.field]
+  const value = outputsOf(helper)
+    .map((output) => snapshot.caps[output.cap]?.[output.field])
+    .find((read) => read !== undefined)
   return typeof value === 'number' && Number.isFinite(value)
     ? { kind: 'number', value }
     : { kind: 'empty' }

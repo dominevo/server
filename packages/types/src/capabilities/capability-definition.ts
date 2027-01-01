@@ -14,6 +14,7 @@
 
 import { z } from 'zod'
 import { type DeviceRole, DeviceType } from '../device/device-type.js'
+import type { ReadingQuantity } from '../units/quantity.js'
 import type { CommandOriginRequestOptions } from '../cap-call-context.js'
 import type { ConfigUISchemaWithValues } from '../interfaces/config-ui.js'
 import type { ExtensionSlotDescriptor } from '../device-extension/slot-descriptor.js'
@@ -758,6 +759,11 @@ export interface CapabilityHistoryField {
    * changes what a stored ordinal means.
    */
   readonly values?: readonly string[]
+  /**
+   * The quantity of the field, from its `readingMeta`. WRITTEN BY CODEGEN, like
+   * `values`, so a reader of the catalog answers what the cap schema answers.
+   */
+  readonly quantity?: ReadingQuantity
   /**
    * Path of a SIBLING field: while it is set (not `undefined`, not `null`), the
    * slice is not a reading of this field and nothing is captured. An

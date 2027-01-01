@@ -1188,6 +1188,16 @@ gap is not filled with zero: the statistic writes null, and the integral
 holds its last total and counts the gap on `group-status.excluded`. The
 source has to declare history; the selector says so when it does not.
 
+The quantity of a statistic comes from the source field, and from the source
+device only when the field leaves it open. The min, max or mean of a
+temperature is a `temperature-sensor`, of a humidity a `humidity-sensor`; any
+other quantity, a count and a change are a `numeric-sensor`. A helper saved as
+a number before that is rewritten in place after start, keeping device, name
+and room, unless something refers to its device: a reference cannot be moved to
+another field, so that helper keeps its number and the log names the holders.
+The series recorded under `numeric-sensor.value` stays in history under the
+same device; the new readings start their own.
+
 ## Personal devices reported by the app
 
 The viewer app registers the phone or tablet it runs on as a device of type `DeviceType.PersonalDevice`. The provider is the addon `provider-personal-devices`: it runs on the hub, is forked, and is not grouped with other addons. The app reaches it only through the singleton capability `personal-device-app` on the hub. Every method runs with the caller's own session; no secret and no token is carried. The methods are `register`, `listMine`, `adopt`, `report` and `unregister`.

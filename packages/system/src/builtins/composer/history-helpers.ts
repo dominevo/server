@@ -34,6 +34,7 @@ import {
   type SeriesPoint,
   type SeriesRead,
   statisticCadenceMs,
+  statisticQuantity,
   type CompositionSourceRef,
 } from '@dominevo/types'
 import { capSeriesKey } from '../device-history/capture/capture-engine.js'
@@ -56,10 +57,21 @@ export interface SeriesWrite {
   readonly value: number | null
 }
 
+/** Where the block's STORED composition takes the history value. */
+export interface HistoryOutput {
+  readonly cap: string
+  readonly path: string
+}
+
 export interface HistoryBlockView {
   readonly blockId: string
   readonly deviceId: number
   readonly helper: HistoryHelperSpec
+  /**
+   * Read from the composition, never derived from the helper: a block saved
+   * before its template changed cap keeps being written where it serves.
+   */
+  readonly output: HistoryOutput
 }
 
 export interface HistoryHelperPorts {
@@ -70,8 +82,8 @@ export interface HistoryHelperPorts {
   readonly retention: () => Promise<HistoryRetention>
   readonly sourceDeviceId: (ref: CompositionSourceRef) => number | null
   /**
-   * The source device's `SourceInfo.quantity`, when the output is a statistic
-   * or a meter (D944). Absent in tests that predate the copy: the number is
+   * The source device's `SourceInfo.quantity`, when the output is a meter or a
+   * statistic whose source field names no quantity (D944). Absent in tests that predate the copy: the number is
    * still published, and the chart has no unit.
    */
   readonly sourceQuantity?: (deviceId: number) => Promise<ReadingQuantity | null>
@@ -227,7 +239,7 @@ export class HistoryHelpers {
     }
     if (answer.excluded > 0 && answer.reason !== null) this.note(block, answer.reason)
     else this.noted.delete(block.blockId)
-    this.ports.publish(block.blockId, writesFor(helper, answer))
+    this.ports.publish(block.blockId, writesFor(block.output, answer))
   }
 
   private async adoptSourceQuantity(
@@ -238,9 +250,10 @@ export class HistoryHelpers {
     const read = this.ports.sourceQuantity
     const adopt = this.ports.adoptQuantity
     if (read === undefined || adopt === undefined) return
-    let quantity: ReadingQuantity | null
+    let quantity: ReadingQuantity | null =
+      block.helper.kind === 'statistic' ? statisticQuantity(block.helper) : null
     try {
-      quantity = await read(sourceDeviceId)
+      quantity ??= await read(sourceDeviceId)
     } catch (err: unknown) {
       this.ports.logger.warn('the source quantity could not be read — the chart has no unit', {
         tags: { deviceId: block.deviceId },
@@ -317,13 +330,7 @@ function cadenceFloor(blocks: readonly HistoryBlockView[]): number {
   return ms
 }
 
-function writesFor(helper: HistoryHelperSpec, answer: HistoryValue): readonly SeriesWrite[] {
-  const output =
-    helper.kind !== 'integral'
-      ? { cap: 'numeric-sensor', path: 'value' }
-      : helper.output === 'energy'
-        ? { cap: 'power-meter', path: 'energy' }
-        : { cap: 'meter', path: 'value' }
+function writesFor(output: HistoryOutput, answer: HistoryValue): readonly SeriesWrite[] {
   const total = answer.included + answer.excluded
   return [
     { cap: output.cap, path: output.path, value: answer.value },

@@ -7,10 +7,11 @@
  * is dropped only where values are derived (`fieldsOf`) and where status is read
  * (`readStatus`, which makes no read at all when only wrapper caps remain).
  */
-import type { DeviceBindingEntry, ICapabilityRegistry } from '@dominevo/types'
+import type { CapabilityDefinition, DeviceBindingEntry, ICapabilityRegistry } from '@dominevo/types'
 import { deviceKindNames, SUPPORTED_LOCALES } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { DeviceSearchDeps, SearchCapFields } from './device-search.js'
+import { wireableEntryForDef } from './device-aggregation.js'
 
 export interface SearchCapSourcesDeps {
   /** The cap's kind, `null` when the registry does not know the cap. */
@@ -80,4 +81,17 @@ export function shippedKindNames(): DeviceSearchDeps['kindNames'] {
     known.set(key, names)
     return names
   }
+}
+
+/**
+ * The wireable fields of a cap as the picker lists them. A clock the cap
+ * declares (`volatileStateFields`: when the slice was read or changed) is a
+ * value a link may follow, never one a person picks.
+ */
+export function searchFieldsOf(capName: string, def: CapabilityDefinition): SearchCapFields | null {
+  const entry = wireableEntryForDef(capName, def)
+  if (entry === null) return null
+  const clocks = new Set(def.volatileStateFields)
+  const fields = entry.fields.filter((f) => f.item === true || !clocks.has(f.path))
+  return fields.length === 0 ? null : { ...entry, fields }
 }

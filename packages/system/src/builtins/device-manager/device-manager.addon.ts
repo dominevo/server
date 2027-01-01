@@ -75,7 +75,6 @@ import {
   listWrappersForCap,
   updateDeviceField,
   updateDeviceFieldsBatch,
-  wireableEntryForDef,
 } from './device-aggregation.js'
 import { mergeAggregates } from './device-aggregation-merge.js'
 import * as aliasActions from './device-alias-actions.js'
@@ -129,7 +128,12 @@ import {
 import { describeOwnLinks, repointDeviceReferences } from './device-repoint.js'
 import { DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
 import { searchDevices } from './device-search.js'
-import { makeSearchCapSources, registryCapKind, shippedKindNames } from './device-search-sources.js'
+import {
+  makeSearchCapSources,
+  registryCapKind,
+  searchFieldsOf,
+  shippedKindNames,
+} from './device-search-sources.js'
 import {
   readWrapperActivation,
   setWrapperActive,
@@ -740,7 +744,7 @@ export class DeviceManagerAddon extends BaseAddon {
       bindingsBatch: (deviceIds) => getBindingsBatch(this.bindingsDeps, { deviceIds }),
       wireableEntry: (cap) => {
         const def = registry?.getDefinition(cap)
-        return def ? wireableEntryForDef(cap, def) : null
+        return def ? searchFieldsOf(cap, def) : null
       },
       readStatus: (deviceIds, caps) =>
         getDeviceStatusAggregateBatch(this.aggregationDeps, { deviceIds, caps }),
@@ -751,6 +755,19 @@ export class DeviceManagerAddon extends BaseAddon {
         boundCaps: sources.boundCaps,
         fieldsOf: sources.fieldsOf,
         readStatus: sources.readStatus,
+        // The slim rows carry no `sourceInfo`, so the named devices are listed in full.
+        storedQuantities: async (deviceIds) => {
+          const rows = await queries.listAll(pctx, {
+            projection: 'full',
+            deviceIds: [...deviceIds],
+          })
+          return new Map(
+            rows.flatMap((row) => {
+              const quantity = row.sourceInfo?.quantity
+              return quantity === undefined ? [] : [[row.id, quantity] as const]
+            }),
+          )
+        },
         listAreas: () => areaActions.listAreas(pctx),
         integrationLabels: async () => {
           const api = this.ctx.api
