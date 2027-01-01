@@ -193,6 +193,25 @@ describe('the episode Resume would continue', () => {
   })
 })
 
+describe("the phone's second row of buttons", () => {
+  const begun = {
+    'mediaLibrary.listEpisodes': [
+      episode(1, 4, { progress: { ...watched, positionMs: 1_200_000, watched: false } }),
+    ],
+  }
+  afterEach(() => {
+    windowSize.fontScale = 1
+  })
+
+  it('with large text "Start over" is its glyph, and still has its name', async () => {
+    windowSize.fontScale = 1.4
+    const view = mount(begun)
+    const button = await view.findByTestId('media-from-start')
+    expect(button.textContent).not.toContain('Start over')
+    expect(button.getAttribute('aria-label')).toBe('Start over')
+  })
+})
+
 describe('the order of the page', () => {
   it.each([390, 1440])('at %i wide the cast comes after the episodes', async (width) => {
     if (width > 1000) Platform.OS = 'web'

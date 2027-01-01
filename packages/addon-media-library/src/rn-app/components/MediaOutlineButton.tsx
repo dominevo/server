@@ -104,5 +104,5 @@ const styles = StyleSheet.create({
   tight: { paddingHorizontal: SPACING.md },
   grow: { flex: 1 },
   disabled: { opacity: 0.45 },
-  text: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
+  text: { flexShrink: 1, fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
 })

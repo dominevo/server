@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An administrator can move a film or a series to another library folder, also on another disk: originals are removed only after every file is copied and checked.
 - Media: an administrator can move a series or a film to another library folder, or point it at a folder that already has the files, with a preview first, progress while it runs, and a notification on their phone when it ends
 
+### Fixed
+
+- Series page: no more empty space between the buttons and the video details on a phone
+
 ## [0.1.73] - 2027-01-01
 
 ### Changed

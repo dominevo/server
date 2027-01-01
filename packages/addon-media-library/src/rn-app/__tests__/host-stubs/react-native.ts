@@ -329,16 +329,18 @@ export const StyleSheet = {
 }
 
 /** The window the specs run in: a phone unless a spec widens it (and puts it back). */
-export const windowSize = { width: 390, height: 844 }
+export const windowSize = { width: 390, height: 844, fontScale: 1 }
 
 export const useWindowDimensions = (): {
   width: number
   height: number
   scale: number
+  fontScale: number
 } => ({
   width: windowSize.width,
   height: windowSize.height,
   scale: 3,
+  fontScale: windowSize.fontScale,
 })
 export const Dimensions = {
   get: () => ({ width: 390, height: 844, scale: 3 }),

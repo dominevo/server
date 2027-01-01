@@ -1,9 +1,10 @@
 /**
  * MediaSeriesActions — what a series page offers under its hero: Play (or Resume), "From the
  * beginning", My list and the page's one menu. A phone gives Play the row's width and draws the
- * others in one row under it, the menu at its end; the row wraps when it holds more than the width,
- * and on the narrowest phones "From the beginning" is its glyph alone. "Play on" stays in the
- * phone's bar. A computer has the room, so it draws the movie page's one wrapping row.
+ * others in one row under it, the menu at its end; that row never wraps, because a wrapping row whose
+ * cells grow kept the height of a second line it did not draw. Where the words have no room (a narrow
+ * phone, large text) "From the beginning" is its glyph alone. "Play on" stays in the phone's bar. A
+ * computer has the room, so it draws the movie page's one wrapping row.
  */
 import React from 'react'
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
@@ -42,8 +43,8 @@ export function MediaSeriesActions({
 }: MediaSeriesActionsProps): React.JSX.Element {
   const t = useMediaT()
   const { colors } = useKitTheme()
-  const { width } = useWindowDimensions()
-  const narrow = !computer && width < NARROW_WIDTH
+  const { width, fontScale } = useWindowDimensions()
+  const narrow = !computer && width / fontScale < NARROW_WIDTH
   const fromStart =
     onFromStart !== null ? (
       <MediaOutlineButton
@@ -112,25 +113,20 @@ export function MediaSeriesActions({
       {button}
     </View>
   )
-  // The menu never wraps onto a line of its own: it goes with the button before it.
-  const last = secondary.at(-1)
   return (
     <>
       {play !== null ? <View style={styles.row}>{play}</View> : null}
       {secondary.length > 0 || menu !== null ? (
-        <View style={styles.rowWide} testID="media-series-secondary">
-          {secondary.slice(0, -1).map(cell)}
-          <View style={[styles.row, styles.share]}>
-            {last === undefined ? null : cell(last)}
-            {menu}
-          </View>
+        <View style={styles.row} testID="media-series-secondary">
+          {secondary.map(cell)}
+          {menu}
         </View>
       ) : null}
     </>
   )
 }
 
-/** Below this width the phone's row has no room for every word. */
+/** Below this width, at the normal text size, the phone's row has no room for every word. */
 const NARROW_WIDTH = 360
 
 const styles = StyleSheet.create({
@@ -145,7 +141,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: SPACING.md },
   rowWide: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
   main: { flex: 1 },
-  share: { flexGrow: 1 },
+  share: { flexGrow: 1, flexShrink: 1 },
   mainWide: { paddingHorizontal: SPACING['3xl'] },
   ctaText: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.bold },
 })
