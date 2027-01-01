@@ -411,6 +411,17 @@ jobs:
         env:
           NODE_OPTIONS: "--max-old-space-size=8192"
 
+      # The application's own key travels inside the built addon, never in the
+      # repository. Before the comparison below, so it sees the package as it
+      # will be published. The secret is given to this step alone.
+      - name: Write the application keys into the built packages
+        if: steps.detect.outputs.packages != ''
+        env:
+          PUBLISH_PACKAGES: ${{ steps.detect.outputs.packages }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+          OPENSUBTITLES_APP_KEY: ${{ secrets.OPENSUBTITLES_APP_KEY }}
+        run: node scripts/ci/write-app-keys.mjs
+
       # ── Stable and beta builds of the native apps ─────────────────
       # What was just built becomes the beta of each tracked app; the stable build
       # comes back from npm, checked by digest (app-tracks.json, D1304). Before the

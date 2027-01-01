@@ -17,6 +17,7 @@ import {
   subtitleErrorCode,
 } from '../media-online-subtitles.js'
 import { fakeHost } from './host-stubs/fake-host.js'
+import { Linking } from './host-stubs/react-native.js'
 import { mountScreen } from './mount.js'
 
 afterEach(cleanup)
@@ -38,14 +39,15 @@ const saved = {
   label: 'Heat.it',
   path: '/subs/heat.it.srt',
 }
-const quota = { configured: true, remaining: 17, resetAt: null }
+const quota = { configured: true, account: 'set', remaining: 17, resetAt: null }
 
 function mountSheet(
   hub: Record<string, unknown>,
   handlers: {
-    onPicked?: (s: unknown) => void
+    onPicked?: (s: unknown, stay: boolean) => void
     onOpenSettings?: () => void
   } = {},
+  isAdmin = false,
 ) {
   return mountScreen(
     createElement(MediaOnlineSubtitleSheet, {
@@ -56,6 +58,9 @@ function mountSheet(
       onClose: () => undefined,
     }),
     hub,
+    (host) => {
+      host.isAdmin = isAdmin
+    },
   )
 }
 
@@ -124,55 +129,32 @@ describe('MediaOnlineSubtitleSheet', () => {
       { onPicked },
     )
     fireEvent.click(await view.findByText('Heat.BluRay'))
-    await waitFor(() => expect(onPicked).toHaveBeenCalledWith(saved))
+    await waitFor(() => expect(onPicked).toHaveBeenCalledWith(saved, false))
     expect(fakeHost.mutations).toContainEqual({
       method: 'fetchSubtitle',
       input: { itemId: 'm1', fileId: 7, language: 'it' },
     })
   })
 
-  it('names not-configured, and an administrator is taken to the settings', async () => {
-    const onOpenSettings = vi.fn()
-    const view = mountScreen(
-      createElement(MediaOnlineSubtitleSheet, {
-        itemId: 'm1',
-        language: 'it',
-        onPicked: () => undefined,
-        onOpenSettings,
-        onClose: () => undefined,
-      }),
+  it('a build without the key says so, and sends nobody to the settings', async () => {
+    const view = mountSheet(
       {
         'mediaLibrary.searchSubtitles': () => {
-          throw new Error('not-configured: set the API key, username and password')
+          throw new Error('not-configured: this build has no key for the service')
         },
         'mediaLibrary.subtitleQuota': {
           configured: false,
+          account: 'none',
           remaining: null,
           resetAt: null,
         },
       },
-      (host) => {
-        host.isAdmin = true
-      },
+      {},
+      true,
     )
-    await view.findByText(/Media > Settings/)
-    fireEvent.click(view.getByText('Open settings'))
-    expect(onOpenSettings).toHaveBeenCalledTimes(1)
-  })
-
-  it('offers no settings action to someone who cannot change them', async () => {
-    const view = mountSheet({
-      'mediaLibrary.searchSubtitles': () => {
-        throw new Error('not-configured: set the API key')
-      },
-      'mediaLibrary.subtitleQuota': {
-        configured: false,
-        remaining: null,
-        resetAt: null,
-      },
-    })
-    await view.findByText(/administrator adds the OpenSubtitles account/)
+    await view.findByText(/not available in this installation/)
     expect(view.queryByText('Open settings')).toBeNull()
+    expect(view.queryByText('Sign in for more')).toBeNull()
   })
 
   it('says the daily limit is used when a download is refused for it', async () => {
@@ -180,6 +162,7 @@ describe('MediaOnlineSubtitleSheet', () => {
       'mediaLibrary.searchSubtitles': [row(7, 'Heat.BluRay', 500)],
       'mediaLibrary.subtitleQuota': {
         configured: true,
+        account: 'set',
         remaining: 0,
         resetAt: null,
       },
@@ -211,7 +194,8 @@ describe('the typed refusals', () => {
     expect(new Set(keys).size).toBe(codes.length)
     expect(describeSubtitleError('rate-limited', false).action).toBe('retry')
     expect(describeSubtitleError('quota-exhausted', true).action).toBe('none')
-    expect(describeSubtitleError('not-configured', false).action).toBe('none')
+    expect(describeSubtitleError('not-configured', true).action).toBe('none')
+    expect(describeSubtitleError('rejected', true).action).toBe('settings')
     expect(subtitleErrorCode(new Error('tRPC: rejected: login refused (HTTP 401)'))).toBe(
       'rejected',
     )
@@ -228,4 +212,150 @@ describe('the typed refusals', () => {
     expect(formatCount(1200)).toBe('1.2k')
     expect(formatCount(3000)).toBe('3k')
   })
+})
+
+const anonymous = { configured: true, account: 'none', remaining: 3, resetAt: null }
+const refused = { configured: true, account: 'refused', remaining: 4, resetAt: null }
+
+describe('without an account', () => {
+  it('says how many of the 5 are left, and offers an administrator to sign in', async () => {
+    const onOpenSettings = vi.fn()
+    const view = mountSheet(
+      { 'mediaLibrary.searchSubtitles': [], 'mediaLibrary.subtitleQuota': anonymous },
+      { onOpenSettings },
+      true,
+    )
+    expect((await view.findByTestId('media-online-quota')).textContent).toBe(
+      '3 of 5 downloads left today',
+    )
+    fireEvent.click(view.getByText('Sign in for more'))
+    expect(onOpenSettings).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers no sign-in to someone who cannot change the settings, nor with an account', async () => {
+    const view = mountSheet({
+      'mediaLibrary.searchSubtitles': [],
+      'mediaLibrary.subtitleQuota': anonymous,
+    })
+    await view.findByTestId('media-online-quota')
+    expect(view.queryByText('Sign in for more')).toBeNull()
+    cleanup()
+    const signed = mountSheet(
+      { 'mediaLibrary.searchSubtitles': [], 'mediaLibrary.subtitleQuota': quota },
+      {},
+      true,
+    )
+    await signed.findByTestId('media-online-quota')
+    expect(signed.queryByText('Sign in for more')).toBeNull()
+  })
+})
+
+describe('a refused account', () => {
+  it('is said as such, with the settings for an administrator', async () => {
+    const onOpenSettings = vi.fn()
+    const view = mountSheet(
+      { 'mediaLibrary.searchSubtitles': [], 'mediaLibrary.subtitleQuota': refused },
+      { onOpenSettings },
+      true,
+    )
+    await view.findByText(/account was refused.*not the e-mail address/)
+    expect(view.getByTestId('media-online-quota').textContent).toBe('4 of 5 downloads left today')
+    fireEvent.click(view.getByText('Open settings'))
+    expect(onOpenSettings).toHaveBeenCalledTimes(1)
+  })
+
+  it('found out by a download keeps the sheet open on the notice', async () => {
+    const onPicked = vi.fn()
+    let answer = { ...quota }
+    const view = mountSheet(
+      {
+        'mediaLibrary.searchSubtitles': [row(7, 'Heat.BluRay', 500)],
+        'mediaLibrary.subtitleQuota': () => answer,
+        'mediaLibrary.fetchSubtitle': () => {
+          answer = { ...refused }
+          return saved
+        },
+      },
+      { onPicked },
+    )
+    await view.findByTestId('media-online-quota')
+    fireEvent.click(await view.findByText('Heat.BluRay'))
+    await waitFor(() => expect(onPicked).toHaveBeenCalledWith(saved, true))
+    await view.findByText(/account was refused/)
+  })
+})
+
+describe('the language of the search', () => {
+  const languages = (container: HTMLElement): string[] =>
+    [...container.querySelectorAll('[data-select="Language"] button')]
+      .slice(1)
+      .map((button) => button.textContent ?? '')
+
+  it("is the person's, first and marked in the list", async () => {
+    const view = mountSheet({
+      'mediaLibrary.searchSubtitles': [],
+      'mediaLibrary.subtitleQuota': quota,
+    })
+    const select = view.container.querySelector('[data-select="Language"]')
+    expect(select?.getAttribute('data-value')).toBe('it')
+    expect(languages(view.container)[0]).toBe('ItalianYour language')
+    expect(languages(view.container)).toContain('English')
+    expect(languages(view.container).filter((label) => label.startsWith('Italian'))).toHaveLength(1)
+  })
+
+  it('searches again in the one picked, stores nothing, and downloads in the row language', async () => {
+    const onPicked = vi.fn()
+    const view = mountSheet(
+      {
+        'mediaLibrary.searchSubtitles': (input: unknown) =>
+          JSON.stringify(input).includes('"fr"')
+            ? [{ ...row(8, 'Heat.French', 3), language: 'fr' }]
+            : [],
+        'mediaLibrary.subtitleQuota': quota,
+        'mediaLibrary.fetchSubtitle': saved,
+      },
+      { onPicked },
+    )
+    await view.findByText(/No Italian subtitles found/)
+    fireEvent.click(view.getByText('French'))
+    fireEvent.click(await view.findByText('Heat.French'))
+    await waitFor(() => expect(onPicked).toHaveBeenCalled())
+    expect(fakeHost.mutations.map((mutation) => mutation.method)).toEqual(['fetchSubtitle'])
+    expect(fakeHost.mutations[0]?.input).toEqual({ itemId: 'm1', fileId: 8, language: 'fr' })
+  })
+
+  it('stays usable while the search is unanswered and after it failed', async () => {
+    const pending = mountSheet({
+      'mediaLibrary.searchSubtitles': () => new Promise(() => undefined),
+      'mediaLibrary.subtitleQuota': quota,
+    })
+    expect(pending.getByTestId('media-online-pending')).toBeTruthy()
+    expect(pending.getByText('French')).toBeTruthy()
+    cleanup()
+    const failed = mountSheet({
+      'mediaLibrary.searchSubtitles': () => {
+        throw new Error('upstream: failed')
+      },
+      'mediaLibrary.subtitleQuota': quota,
+    })
+    await failed.findByText(/did not answer/)
+    expect(failed.getByText('French')).toBeTruthy()
+  })
+})
+
+describe('the credit', () => {
+  for (const [state, search] of [
+    ['results', [row(1, 'Heat.BluRay', 1)]],
+    ['no result', []],
+  ] as const) {
+    it(`is shown with its link with ${state}`, async () => {
+      Linking.opened.length = 0
+      const view = mountSheet({
+        'mediaLibrary.searchSubtitles': search,
+        'mediaLibrary.subtitleQuota': quota,
+      })
+      fireEvent.click(view.getByText('Subtitles provided by OpenSubtitles.com'))
+      expect(Linking.opened).toEqual(['https://opensubtitles.com'])
+    })
+  }
 })

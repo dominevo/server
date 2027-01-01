@@ -400,21 +400,27 @@ export const ToggleRow = (p: {
     createElement('small', null, p.description),
     p.detail,
   )
-export const SelectRow = (p: {
+export const SelectRow = <T extends string | number>(p: {
   readonly label: string
+  readonly value?: T
   readonly onPress?: () => void
-  readonly options?: readonly { readonly value: number; readonly label: string }[]
-  readonly onChange?: (value: number) => void
+  readonly options?: readonly {
+    readonly value: T
+    readonly label: string
+    readonly detail?: string
+  }[]
+  readonly onChange?: (value: T) => void
 }): ReturnType<typeof createElement> =>
   createElement(
     'div',
-    null,
+    { 'data-select': p.label, 'data-value': p.value },
     createElement('button', { type: 'button', onClick: p.onPress }, p.label),
     (p.options ?? []).map((option) =>
       createElement(
         'button',
         { key: option.value, type: 'button', onClick: () => p.onChange?.(option.value) },
         option.label,
+        option.detail === undefined ? null : createElement('small', null, option.detail),
       ),
     ),
   )

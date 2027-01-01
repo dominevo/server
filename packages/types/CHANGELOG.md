@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - media-library gains the methods for the files of a title, its bin and history, for administrators only.
+- The online subtitle allowance also says whether an account is set or was refused.
 
 ## [0.1.203] - 2026-12-31
 

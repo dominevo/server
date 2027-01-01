@@ -290,8 +290,13 @@ export type SubtitleSearchResult = z.infer<typeof SubtitleSearchResultSchema>
  * unknown (nothing downloaded since the server started): unknown is never zero.
  */
 export const SubtitleQuotaSchema = z.object({
-  /** Whether the API key, username and password are all set. */
+  /** Whether this build carries the service's key: `false` means no search and no download. */
   configured: z.boolean(),
+  /**
+   * The operator's own account: `none` (downloads go without login), `set`, or `refused` by the
+   * service (downloads go without login until the username or password change).
+   */
+  account: z.enum(['none', 'set', 'refused']),
   remaining: z.number().int().nonnegative().nullable(),
   /** Epoch ms of the next reset (UTC midnight), when the answer named one. */
   resetAt: z.number().int().nonnegative().nullable(),

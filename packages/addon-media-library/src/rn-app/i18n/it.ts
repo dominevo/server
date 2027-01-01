@@ -472,10 +472,17 @@ export const IT: MediaCatalog = {
     'media.player.onlineHearingImpaired': 'NU',
     'media.player.onlineDownloading': 'Download...',
     'media.player.onlineOpenSettings': 'Apri impostazioni',
+    'media.player.onlineLanguage': 'Lingua',
+    'media.player.onlineYourLanguage': 'La tua lingua',
+    'media.player.onlineQuotaAnonymous': '{{remaining}} download su {{total}} rimasti oggi',
+    'media.player.onlineSignInForMore': 'Accedi per averne di più',
+    'media.player.onlineCredit': 'Sottotitoli forniti da OpenSubtitles.com',
+    'media.player.onlineRefused':
+      "L'account dei sottotitoli online è stato rifiutato, quindi i download continuano senza accesso (5 al giorno). Usa il nome utente di opensubtitles.com, non l'indirizzo e-mail. Un amministratore può cambiarlo in Media > Impostazioni.",
     'media.player.onlineErr.notConfigured':
-      "I sottotitoli online non sono configurati. Un amministratore aggiunge l'account OpenSubtitles in Media > Impostazioni.",
+      'I sottotitoli online non sono disponibili in questa installazione.',
     'media.player.onlineErr.rejected':
-      "L'account dei sottotitoli online è stato rifiutato. Un amministratore può controllarlo in Media > Impostazioni.",
+      "L'account dei sottotitoli online è stato rifiutato. Usa il nome utente di opensubtitles.com, non l'indirizzo e-mail. Un amministratore può cambiarlo in Media > Impostazioni.",
     'media.player.onlineErr.quotaExhausted':
       'Il limite giornaliero di download è esaurito. Riprova dopo il ripristino.',
     'media.player.onlineErr.rateLimited':

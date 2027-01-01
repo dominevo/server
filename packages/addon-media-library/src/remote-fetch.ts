@@ -66,6 +66,19 @@ export class RateLimitedError extends Error {
   }
 }
 
+/** A refused answer whose body the caller asked for (`readErrorBody`). The message keeps the `HTTP <status>` wording. */
+export class HttpStatusError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: string,
+  ) {
+    super(`HTTP ${status}`)
+    this.name = 'HttpStatusError'
+  }
+}
+
+const MAX_ERROR_BODY_BYTES = 4096
+
 /** `Retry-After` as milliseconds: delta-seconds or an HTTP date; `null` when absent or unreadable. */
 export function retryAfterMsOf(value: string | null, now: number = Date.now()): number | null {
   if (value === null || value.trim() === '') return null
@@ -85,6 +98,8 @@ export interface RemoteFetchInit {
   readonly headers?: Readonly<Record<string, string>>
   /** A POST with this body (a login, a GraphQL query); sent to the starting origin only, never replayed after a redirect. */
   readonly body?: string
+  /** Keep the start of a refused answer's body on the error (`HttpStatusError`). */
+  readonly readErrorBody?: boolean
 }
 
 /** A remote body. An image fetch carries no credential; an API call may pass headers in `init`. */
@@ -124,7 +139,11 @@ export function createRemoteFetch(deps: RemoteFetchDeps = {}): RemoteFetch {
       if (response.status === 429) {
         throw new RateLimitedError(retryAfterMsOf(response.headers.get('retry-after')))
       }
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      if (!response.ok) {
+        if (init?.readErrorBody !== true) throw new Error(`HTTP ${response.status}`)
+        const body = await readCapped(response, MAX_ERROR_BODY_BYTES).catch(() => Buffer.alloc(0))
+        throw new HttpStatusError(response.status, body.toString('utf8'))
+      }
       return readCapped(response, MAX_IMAGE_BYTES)
     }
     throw new Error('too many redirects')

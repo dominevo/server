@@ -1,8 +1,19 @@
 import { open } from 'node:fs/promises'
 import type { IScopedLogger } from '@dominevo/types'
-import { RateLimitedError, type RemoteFetch } from './remote-fetch.js'
+import { HttpStatusError, RateLimitedError, type RemoteFetch } from './remote-fetch.js'
 
-const API = 'https://api.opensubtitles.com/api/v1'
+const DEFAULT_HOST = 'api.opensubtitles.com'
+const DEFAULT_API = `https://${DEFAULT_HOST}/api/v1`
+/** The only hosts a login answer may send later requests to. */
+const LOGIN_HOSTS: readonly string[] = [DEFAULT_HOST, 'vip-api.opensubtitles.com']
+const TOKEN_LIFE_MS = 86_400_000
+const LOGIN_SPACING_MS = 1_000
+/** The service's limits on `/login`, beside one a second. */
+const LOGIN_WINDOWS = [
+  { ms: 60_000, most: 10 },
+  { ms: 3_600_000, most: 30 },
+] as const
+const LOG_MESSAGE_CHARS = 160
 const HASH_CHUNK = 65_536
 const DAY_MS = 86_400_000
 
@@ -27,11 +38,13 @@ export class OpenSubtitlesError extends Error {
   }
 }
 
-export interface OpenSubtitlesCredentials {
-  readonly apiKey: string
+export interface OpenSubtitlesAccount {
   readonly username: string
   readonly password: string
 }
+
+/** `refused`: the service refused this username and password; they are not sent again until they change. */
+export type OpenSubtitlesAccountState = 'none' | 'set' | 'refused'
 
 /**
  * What the last download answer said about the day's allowance; `resetAt` is epoch ms, `null` when the answer named none.
@@ -73,17 +86,30 @@ export interface OpenSubtitlesClient {
   download(fileId: number): Promise<DownloadedSubtitle>
   /** From the last download answer in this process; `null` before any (unknown, never 0). */
   quota(): OpenSubtitlesQuota | null
+  /** What is known of the account as it is set now. Never logs in. */
+  accountState(): Promise<OpenSubtitlesAccountState>
 }
 
 export interface OpenSubtitlesDeps {
   readonly fetch: RemoteFetch
-  /** `null` when the operator has not set the key, the username and the password. */
-  readonly credentials: () => Promise<OpenSubtitlesCredentials | null>
+  /** The application's key, delivered with the build; `null` in a build without one. */
+  readonly apiKey: string | null
+  /** The operator's own account; `null` unless both username and password are set. */
+  readonly account: () => Promise<OpenSubtitlesAccount | null>
   /** The addon's package version, for the `Dominevo v<version>` user agent. */
   readonly version: string
   readonly logger: IScopedLogger
   readonly now: () => number
+  readonly sleep?: (ms: number) => Promise<void>
 }
+
+const realSleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+
+const identityOf = (account: OpenSubtitlesAccount): string =>
+  JSON.stringify([account.username, account.password])
 
 /**
  * The OpenSubtitles moviehash: the file size plus every little-endian 64-bit word of the first and the
@@ -156,9 +182,37 @@ export function packageVersionOf(manifest: string): string {
   }
 }
 
+/** The host a login answer names, if it is one of the service's two; else the default. */
+function loginHost(baseUrl: string): string {
+  const named = baseUrl.replace(/^https:\/\//i, '').replace(/\/.*$/, '')
+  return LOGIN_HOSTS.includes(named) ? named : DEFAULT_HOST
+}
+
+/** The service's own sentence about a refusal: secrets removed first, then cut. */
+function refusalMessage(body: string, secrets: readonly string[]): string {
+  let message = str(parseJson(Buffer.from(body))['message'])
+  for (const secret of secrets) {
+    if (secret === '') continue
+    const literal = secret.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    message = message.replace(new RegExp(literal, 'gi'), '[removed]')
+  }
+  return message.slice(0, LOG_MESSAGE_CHARS)
+}
+
 export function createOpenSubtitlesClient(deps: OpenSubtitlesDeps): OpenSubtitlesClient {
-  let token: string | null = null
+  const sleep = deps.sleep ?? realSleep
+  let session: { identity: string; token: string; host: string; at: number } | null = null
   let quota: OpenSubtitlesQuota | null = null
+  /** Whose allowance `quota` is: an account's identity, or '' without login. */
+  let quotaOwner = ''
+  let refused: string | null = null
+  let loginTimes: readonly number[] = []
+  let pendingLogin: { identity: string; token: Promise<string> } | null = null
+
+  const live = (): typeof session =>
+    session !== null && deps.now() - session.at < TOKEN_LIFE_MS ? session : null
+
+  const api = (): string => `https://${live()?.host ?? DEFAULT_HOST}/api/v1`
 
   const headers = (apiKey: string, bearer?: string): Record<string, string> => ({
     'Api-Key': apiKey,
@@ -168,19 +222,37 @@ export function createOpenSubtitlesClient(deps: OpenSubtitlesDeps): OpenSubtitle
     ...(bearer === undefined ? {} : { Authorization: `Bearer ${bearer}` }),
   })
 
-  const credentials = async (): Promise<OpenSubtitlesCredentials> => {
-    const found = await deps.credentials()
-    if (found === null || found.apiKey === '' || found.username === '' || found.password === '') {
-      throw new OpenSubtitlesError('not-configured', 'set the API key, username and password')
+  const requireKey = (): string => {
+    if (deps.apiKey === null) {
+      throw new OpenSubtitlesError('not-configured', 'this build has no key for the service')
     }
-    return found
+    return deps.apiKey
   }
 
-  /** One call; a failure becomes a typed error that names the status and nothing the remote echoed. */
+  /** The account as set now; a session or an allowance of another one is forgotten. */
+  const currentAccount = async (): Promise<{
+    account: OpenSubtitlesAccount | null
+    state: OpenSubtitlesAccountState
+  }> => {
+    const account = await deps.account()
+    const identity = account === null ? '' : identityOf(account)
+    if (session !== null && session.identity !== identity) session = null
+    const state = account === null ? 'none' : refused === identity ? 'refused' : 'set'
+    if (quota !== null && quotaOwner !== (state === 'set' ? identity : '')) quota = null
+    return { account, state }
+  }
+
+  /**
+   * One call; a failure becomes a typed error that names the status and nothing the remote echoed.
+   * `refusedBy` are the statuses that refuse a credential of this call; `secrets`, when given, lets the
+   * log keep the service's own message with those removed.
+   */
   const call = async (
     what: string,
     url: string,
     init: Parameters<RemoteFetch>[1],
+    refusedBy: readonly number[] = [],
+    secrets?: readonly string[],
   ): Promise<Buffer> => {
     try {
       return await deps.fetch(url, init)
@@ -193,9 +265,15 @@ export function createOpenSubtitlesClient(deps: OpenSubtitlesDeps): OpenSubtitle
       }
       const status = statusOf(error)
       deps.logger.warn('opensubtitles request failed', {
-        meta: { what, status },
+        meta: {
+          what,
+          status,
+          ...(error instanceof HttpStatusError && secrets !== undefined
+            ? { message: refusalMessage(error.body, secrets) }
+            : {}),
+        },
       })
-      if (status === 401 || status === 403)
+      if (status !== null && refusedBy.includes(status))
         throw new OpenSubtitlesError('rejected', `${what}: refused (HTTP ${status})`)
       if (status === 404) throw new OpenSubtitlesError('not-found', `${what}: not found`)
       if (status === 406)
@@ -207,39 +285,140 @@ export function createOpenSubtitlesClient(deps: OpenSubtitlesDeps): OpenSubtitle
     }
   }
 
-  const login = async (creds: OpenSubtitlesCredentials): Promise<string> => {
-    const body = await call('login', `${API}/login`, {
-      headers: headers(creds.apiKey),
-      body: JSON.stringify({
-        username: creds.username,
-        password: creds.password,
-      }),
-    })
-    const next = str(parseJson(body)['token'])
-    if (next === '') throw new OpenSubtitlesError('rejected', 'login answered no token')
-    token = next
-    return next
+  /** Waits out the one-a-second spacing and refuses past the longer limits. */
+  const takeLoginSlot = async (): Promise<void> => {
+    const now = deps.now()
+    const longest = Math.max(...LOGIN_WINDOWS.map((window) => window.ms))
+    loginTimes = loginTimes.filter((at) => now - at < longest)
+    for (const window of LOGIN_WINDOWS) {
+      const inside = loginTimes.filter((at) => now - at < window.ms)
+      const oldest = inside[0]
+      if (inside.length >= window.most && oldest !== undefined) {
+        deps.logger.warn('opensubtitles login held back by its limit', {
+          meta: { windowMs: window.ms, attempts: inside.length },
+        })
+        throw new OpenSubtitlesError('rate-limited', 'too many logins', oldest + window.ms - now)
+      }
+    }
+    const last = loginTimes.at(-1)
+    const wait = last === undefined ? 0 : last + LOGIN_SPACING_MS - now
+    if (wait > 0) await sleep(wait)
+    loginTimes = [...loginTimes, deps.now()]
   }
 
-  const authorised = async (
-    creds: OpenSubtitlesCredentials,
-    run: (bearer: string) => Promise<Buffer>,
-  ): Promise<Buffer> => {
+  /** A refusal here is final for this username and password: they are remembered and not sent again. */
+  const sendLogin = async (apiKey: string, account: OpenSubtitlesAccount): Promise<string> => {
+    const identity = identityOf(account)
+    if (refused === identity) throw new OpenSubtitlesError('rejected', 'login: refused before')
+    await takeLoginSlot()
+    let answer: Buffer
     try {
-      return await run(token ?? (await login(creds)))
+      answer = await call(
+        'login',
+        `${DEFAULT_API}/login`,
+        {
+          headers: headers(apiKey),
+          body: JSON.stringify({ username: account.username, password: account.password }),
+          readErrorBody: true,
+        },
+        [400, 401, 403],
+        [account.username, account.password, apiKey],
+      )
+    } catch (error) {
+      if (error instanceof OpenSubtitlesError && error.code === 'rejected') refused = identity
+      throw error
+    }
+    const info = parseJson(answer)
+    const token = str(info['token'])
+    if (token === '') throw new OpenSubtitlesError('upstream', 'login answered no token')
+    session = { identity, token, host: loginHost(str(info['base_url'])), at: deps.now() }
+    return token
+  }
+
+  /** The live token, else one login shared by whoever asks while it runs. */
+  const tokenFor = (apiKey: string, account: OpenSubtitlesAccount): Promise<string> => {
+    const identity = identityOf(account)
+    const held = live()
+    if (held !== null && held.identity === identity) return Promise.resolve(held.token)
+    if (pendingLogin?.identity === identity) return pendingLogin.token
+    const token = sendLogin(apiKey, account).finally(() => {
+      pendingLogin = null
+    })
+    pendingLogin = { identity, token }
+    return token
+  }
+
+  /** `bearer` absent: without login, with the key alone. */
+  const requestDownload = (apiKey: string, fileId: number, bearer?: string): Promise<Buffer> =>
+    call(
+      'download',
+      `${bearer === undefined ? DEFAULT_API : api()}/download`,
+      {
+        headers: headers(apiKey, bearer),
+        body: JSON.stringify({ file_id: fileId, sub_format: 'srt' }),
+      },
+      bearer === undefined ? [] : [401, 403],
+    )
+
+  /** Only a token refused on `/download` renews the login, once; `/login`'s own refusal is thrown as is. */
+  const asAccount = async (
+    apiKey: string,
+    account: OpenSubtitlesAccount,
+    fileId: number,
+  ): Promise<Buffer> => {
+    const token = await tokenFor(apiKey, account)
+    try {
+      return await requestDownload(apiKey, fileId, token)
     } catch (error) {
       if (!(error instanceof OpenSubtitlesError) || error.code !== 'rejected') throw error
-      token = null
+      session = null
       deps.logger.info('opensubtitles token refreshed after a refusal')
-      return run(await login(creds))
+      return requestDownload(apiKey, fileId, await tokenFor(apiKey, account))
+    }
+  }
+
+  /** One spend of `owner`'s allowance; a used-up one is remembered as zero for them. */
+  const spendAs = async (
+    owner: string,
+    run: () => Promise<Buffer>,
+  ): Promise<{ answer: Buffer; owner: string }> => {
+    try {
+      return { answer: await run(), owner }
+    } catch (error) {
+      if (error instanceof OpenSubtitlesError && error.code === 'quota-exhausted') {
+        quota = { remaining: 0, resetAt: nextUtcMidnight(deps.now()) }
+        quotaOwner = owner
+      }
+      throw error
+    }
+  }
+
+  /** As the account when there is one the service accepts, else without login. */
+  const spend = async (
+    apiKey: string,
+    fileId: number,
+  ): Promise<{ answer: Buffer; owner: string }> => {
+    const anonymously = () => spendAs('', () => requestDownload(apiKey, fileId))
+    const { account, state } = await currentAccount()
+    if (account === null || state === 'refused') return anonymously()
+    const owner = identityOf(account)
+    try {
+      return await spendAs(owner, () => asAccount(apiKey, account, fileId))
+    } catch (error) {
+      // A login refused just now: the person is not stuck, the download goes on without it.
+      if (refused !== owner) throw error
+      deps.logger.info('opensubtitles account refused: downloading without login')
+      return anonymously()
     }
   }
 
   return {
     quota: () => quota,
 
+    accountState: async () => (await currentAccount()).state,
+
     async search(query) {
-      const creds = await credentials()
+      const apiKey = requireKey()
       const params = new Map<string, string>([
         ['languages', query.language.trim().toLowerCase()],
         ['type', query.kind],
@@ -257,8 +436,8 @@ export function createOpenSubtitlesClient(deps: OpenSubtitlesDeps): OpenSubtitle
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
         .join('&')
-      const body = await call('search', `${API}/subtitles?${search}`, {
-        headers: headers(creds.apiKey),
+      const body = await call('search', `${api()}/subtitles?${search}`, {
+        headers: headers(apiKey),
       })
       const data = parseJson(body)['data']
       const results: SubtitleSearchResult[] = []
@@ -283,27 +462,14 @@ export function createOpenSubtitlesClient(deps: OpenSubtitlesDeps): OpenSubtitle
     },
 
     async download(fileId) {
-      const creds = await credentials()
-      let answer: Buffer
-      try {
-        answer = await authorised(creds, (bearer) =>
-          call('download', `${API}/download`, {
-            headers: headers(creds.apiKey, bearer),
-            body: JSON.stringify({ file_id: fileId, sub_format: 'srt' }),
-          }),
-        )
-      } catch (error) {
-        if (error instanceof OpenSubtitlesError && error.code === 'quota-exhausted') {
-          quota = { remaining: 0, resetAt: nextUtcMidnight(deps.now()) }
-        }
-        throw error
-      }
+      const { answer, owner } = await spend(requireKey(), fileId)
       const info = parseJson(answer)
       const link = str(info['link'])
       if (link === '') throw new OpenSubtitlesError('not-found', 'the download answered no link')
       const remaining = num(info['remaining'])
       const reset = Date.parse(str(info['reset_time_utc']))
       if (remaining !== null) {
+        quotaOwner = owner
         quota = {
           remaining,
           resetAt: Number.isNaN(reset) ? nextUtcMidnight(deps.now()) : reset,

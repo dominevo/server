@@ -468,10 +468,17 @@ export const EN: MediaCatalog = {
     'media.player.onlineHearingImpaired': 'HI',
     'media.player.onlineDownloading': 'Downloading...',
     'media.player.onlineOpenSettings': 'Open settings',
+    'media.player.onlineLanguage': 'Language',
+    'media.player.onlineYourLanguage': 'Your language',
+    'media.player.onlineQuotaAnonymous': '{{remaining}} of {{total}} downloads left today',
+    'media.player.onlineSignInForMore': 'Sign in for more',
+    'media.player.onlineCredit': 'Subtitles provided by OpenSubtitles.com',
+    'media.player.onlineRefused':
+      'The online subtitle account was refused, so downloads go on without login (5 a day). Use the username from opensubtitles.com, not the e-mail address. An administrator can change it in Media > Settings.',
     'media.player.onlineErr.notConfigured':
-      'Online subtitles are not set up. An administrator adds the OpenSubtitles account in Media > Settings.',
+      'Online subtitles are not available in this installation.',
     'media.player.onlineErr.rejected':
-      'The online subtitle account was refused. An administrator can check it in Media > Settings.',
+      'The online subtitle account was refused. Use the username from opensubtitles.com, not the e-mail address. An administrator can change it in Media > Settings.',
     'media.player.onlineErr.quotaExhausted':
       'The daily download limit is used up. Try again after it resets.',
     'media.player.onlineErr.rateLimited':

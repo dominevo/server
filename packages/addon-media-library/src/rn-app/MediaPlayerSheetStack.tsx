@@ -117,9 +117,9 @@ export function MediaPlayerSheetStack(props: MediaPlayerSheetStackProps): React.
         <MediaOnlineSubtitleSheet
           itemId={props.itemId}
           language={props.onlineLanguage}
-          onPicked={(sub) => {
+          onPicked={(sub, stay) => {
             props.onExternal(sub.id, sub.language ?? null)
-            close()
+            if (!stay) close()
           }}
           onOpenSettings={() => {
             close()

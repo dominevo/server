@@ -17,9 +17,16 @@ export interface OnlineSubtitle {
   readonly hashMatch: boolean
 }
 
+/** The operator's own account: downloads go without login unless it is `set`. */
+export type OnlineAccountState = 'none' | 'set' | 'refused'
+
+/** The downloads a day the service gives without login. */
+export const ANONYMOUS_DAILY_DOWNLOADS = 5
+
 /** The allowance as the hub last heard it; `null` fields are unknown, never zero. */
 export interface OnlineQuota {
   readonly configured: boolean
+  readonly account: OnlineAccountState
   readonly remaining: number | null
   readonly resetAt: number | null
 }
@@ -63,9 +70,16 @@ export function parseOnlineResults(raw: unknown): readonly OnlineSubtitle[] {
 }
 
 export function parseOnlineQuota(raw: unknown): OnlineQuota {
-  if (!isRecord(raw) || typeof raw.configured !== 'boolean') throw new Error('unreadable quota')
+  if (
+    !isRecord(raw) ||
+    typeof raw.configured !== 'boolean' ||
+    (raw.account !== 'none' && raw.account !== 'set' && raw.account !== 'refused')
+  ) {
+    throw new Error('unreadable quota')
+  }
   return {
     configured: raw.configured,
+    account: raw.account,
     remaining: typeof raw.remaining === 'number' ? raw.remaining : null,
     resetAt: typeof raw.resetAt === 'number' ? raw.resetAt : null,
   }
@@ -162,11 +176,9 @@ export function describeSubtitleError(
   isAdmin: boolean,
 ): SubtitleErrorView {
   switch (code) {
+    // The key travels with the build: no setting changes this.
     case 'not-configured':
-      return {
-        messageKey: 'media.player.onlineErr.notConfigured',
-        action: isAdmin ? 'settings' : 'none',
-      }
+      return { messageKey: 'media.player.onlineErr.notConfigured', action: 'none' }
     case 'rejected':
       return {
         messageKey: 'media.player.onlineErr.rejected',

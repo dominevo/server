@@ -7,6 +7,7 @@ import { subtitlePathOf } from './library-store.js'
 import {
   hashFile,
   OpenSubtitlesError,
+  type OpenSubtitlesAccountState,
   type OpenSubtitlesClient,
   type OpenSubtitlesQuota,
   type SubtitleSearchResult,
@@ -74,8 +75,8 @@ export interface SubtitleServiceDeps {
   readonly lookup: (userId: string | null, itemId: string) => Promise<SubtitleLookup | null>
   readonly client: OpenSubtitlesClient
   readonly store: OnlineSubtitleStore
-  /** Whether the key, username and password are all set. */
-  readonly configured: () => Promise<boolean>
+  /** Whether this build carries the application's key. */
+  readonly configured: boolean
   readonly logger: IScopedLogger
   readonly hash?: (path: string) => Promise<string | null>
 }
@@ -94,6 +95,7 @@ export interface SubtitleService {
   ): Promise<ExternalSubtitle>
   quota(): Promise<{
     readonly configured: boolean
+    readonly account: OpenSubtitlesAccountState
     readonly remaining: number | null
     readonly resetAt: number | null
   }>
@@ -192,7 +194,9 @@ export function createSubtitleService(deps: SubtitleServiceDeps): SubtitleServic
     },
 
     async quota() {
-      return { configured: await deps.configured(), ...asQuota(deps.client.quota()) }
+      // The state first: it forgets an allowance heard under another account.
+      const account = await deps.client.accountState()
+      return { configured: deps.configured, account, ...asQuota(deps.client.quota()) }
     },
   }
 }

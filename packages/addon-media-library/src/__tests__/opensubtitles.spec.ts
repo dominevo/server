@@ -3,13 +3,13 @@ import {
   OpenSubtitlesError,
   createOpenSubtitlesClient,
   openSubtitlesHash,
-  type OpenSubtitlesCredentials,
+  type OpenSubtitlesAccount,
 } from '../opensubtitles.js'
-import { RateLimitedError, type RemoteFetchInit } from '../remote-fetch.js'
+import { HttpStatusError, RateLimitedError, type RemoteFetchInit } from '../remote-fetch.js'
 import { recordingLogger } from './helpers.js'
 
-const CREDENTIALS: OpenSubtitlesCredentials = {
-  apiKey: 'KEY-abc-123',
+const KEY = 'KEY-abc-123'
+const ACCOUNT: OpenSubtitlesAccount = {
   username: 'ann-os',
   password: 'hunter2-pass',
 }
@@ -34,7 +34,9 @@ function rig(answer: (call: Call, index: number) => Buffer) {
   const logger = recordingLogger()
   const client = createOpenSubtitlesClient({
     fetch,
-    credentials: async () => CREDENTIALS,
+    apiKey: KEY,
+    account: async () => ACCOUNT,
+    sleep: async () => undefined,
     version: '1.2.3',
     logger,
     now: () => Date.UTC(2026, 11, 5, 10, 0, 0),
@@ -253,24 +255,6 @@ describe('download and quota', () => {
     })
   })
 
-  it('a missing credential is not-configured and nothing is requested', async () => {
-    const calls: string[] = []
-    const client = createOpenSubtitlesClient({
-      fetch: async (url) => {
-        calls.push(url)
-        return Buffer.alloc(0)
-      },
-      credentials: async () => null,
-      version: '1.0.0',
-      logger: recordingLogger(),
-      now: () => 0,
-    })
-    await expect(client.download(1)).rejects.toMatchObject({
-      code: 'not-configured',
-    })
-    expect(calls).toEqual([])
-  })
-
   it('no secret reaches a log line, even when a request fails', async () => {
     const lines: string[] = []
     const capture = (message: string, extras?: unknown): void => {
@@ -291,7 +275,9 @@ describe('download and quota', () => {
           `HTTP 500 for ${url} with KEY-abc-123 and hunter2-pass and JWT-SECRET-TOKEN`,
         )
       },
-      credentials: async () => CREDENTIALS,
+      apiKey: KEY,
+      account: async () => ACCOUNT,
+      sleep: async () => undefined,
       version: '1.0.0',
       logger,
       now: () => 0,
@@ -312,5 +298,236 @@ describe('download and quota', () => {
     expect(lines.length).toBeGreaterThan(0)
     for (const secret of ['KEY-abc-123', 'hunter2-pass', 'ann-os', 'JWT-SECRET-TOKEN'])
       expect(all).not.toContain(secret)
+  })
+})
+
+const QUERY = {
+  kind: 'movie',
+  tmdbId: 1,
+  imdbId: null,
+  seasonNumber: null,
+  episodeNumber: null,
+  language: 'en',
+  moviehash: null,
+} as const
+
+const SRT = '1\n00:00:01,000 --> 00:00:02,000\nHello\n'
+
+interface WorldOptions {
+  readonly key?: string | null
+  readonly account?: OpenSubtitlesAccount | null
+  readonly login?: () => Buffer
+  readonly download?: (call: Call) => Buffer
+}
+
+/** A fake service with a clock that `sleep` advances: what was sent, where and when. */
+function world(options: WorldOptions = {}) {
+  const calls: (Call & { readonly at: number })[] = []
+  const state = {
+    now: Date.UTC(2026, 11, 5, 10, 0, 0),
+    account: options.account === undefined ? ACCOUNT : options.account,
+  }
+  const logger = recordingLogger()
+  const client = createOpenSubtitlesClient({
+    apiKey: options.key === undefined ? KEY : options.key,
+    account: async () => state.account,
+    sleep: async (ms) => {
+      state.now += ms
+    },
+    fetch: async (url, init) => {
+      const call = { url, init, at: state.now }
+      calls.push(call)
+      if (url.endsWith('/login')) return options.login?.() ?? json({ token: 'JWT-1' })
+      if (url.endsWith('/download')) {
+        return (
+          options.download?.(call) ??
+          json({ link: 'https://dl.opensubtitles.com/f.srt', remaining: 4 })
+        )
+      }
+      if (url.includes('/subtitles?')) return json({ data: [] })
+      return Buffer.from(SRT)
+    },
+    version: '1.0.0',
+    logger,
+    now: () => state.now,
+  })
+  const to = (end: string) => calls.filter((call) => call.url.endsWith(end))
+  return { calls, client, logger, state, to }
+}
+
+const refusal =
+  (status: number, message = 'Error, invalid username/password') =>
+  (): Buffer => {
+    throw new HttpStatusError(status, JSON.stringify({ message, status }))
+  }
+
+describe('the key and the account', () => {
+  it('without a key nothing is requested and both calls say not-configured', async () => {
+    const { client, calls } = world({ key: null })
+    await expect(client.search(QUERY)).rejects.toMatchObject({ code: 'not-configured' })
+    await expect(client.download(1)).rejects.toMatchObject({ code: 'not-configured' })
+    expect(calls).toEqual([])
+  })
+
+  it('without an account the search and the download go with the key alone', async () => {
+    const { client, to } = world({ account: null })
+    await client.search(QUERY)
+    expect((await client.download(1)).content).toContain('Hello')
+    expect(to('/login')).toHaveLength(0)
+    const [download] = to('/download')
+    expect(download?.init?.headers?.['Api-Key']).toBe(KEY)
+    expect(download?.init?.headers?.['Authorization']).toBeUndefined()
+    expect(await client.accountState()).toBe('none')
+  })
+
+  for (const status of [400, 401]) {
+    it(`a ${status} at login refuses the account: the download goes on without it, and it is never sent again`, async () => {
+      const { client, to, state } = world({ login: refusal(status) })
+      expect((await client.download(1)).content).toContain('Hello')
+      state.now += 60_000
+      await client.download(2)
+      expect(to('/login')).toHaveLength(1)
+      expect(to('/download')).toHaveLength(2)
+      expect(to('/download')[0]?.init?.headers?.['Authorization']).toBeUndefined()
+      expect(await client.accountState()).toBe('refused')
+    })
+  }
+
+  it('a changed password is sent again', async () => {
+    let refused = true
+    const { client, to, state } = world({
+      login: () => (refused ? refusal(400)() : json({ token: 'JWT-2' })),
+    })
+    await client.download(1)
+    refused = false
+    state.account = { username: 'ann-os', password: 'another' }
+    expect(await client.accountState()).toBe('set')
+    await client.download(2)
+    expect(to('/login')).toHaveLength(2)
+    expect(to('/download').at(-1)?.init?.headers?.['Authorization']).toBe('Bearer JWT-2')
+  })
+
+  it('when the download without login fails too, its own reason is the answer', async () => {
+    const { client } = world({
+      login: refusal(401),
+      download: () => {
+        throw new HttpStatusError(406, '')
+      },
+    })
+    await expect(client.download(1)).rejects.toMatchObject({ code: 'quota-exhausted' })
+  })
+
+  it('two downloads at once log in once', async () => {
+    const { client, to } = world()
+    await Promise.all([client.download(1), client.download(2)])
+    expect(to('/login')).toHaveLength(1)
+  })
+
+  it('a token lives 24 hours', async () => {
+    const { client, to, state } = world()
+    await client.download(1)
+    state.now += 23 * 3_600_000
+    await client.download(2)
+    expect(to('/login')).toHaveLength(1)
+    state.now += 2 * 3_600_000
+    await client.download(3)
+    expect(to('/login')).toHaveLength(2)
+  })
+
+  it('logins are at least a second apart', async () => {
+    const { client, to, state } = world()
+    await client.download(1)
+    state.account = { username: 'bob', password: 'x' }
+    await client.download(2)
+    const [first, second] = to('/login')
+    expect((second?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(1000)
+  })
+
+  for (const [limit, gap] of [
+    [10, 1_000],
+    [30, 61_000],
+  ] as const) {
+    it(`stops at ${limit} logins inside the window and says rate-limited`, async () => {
+      const { client, to, state } = world({
+        login: () => {
+          throw new HttpStatusError(500, '')
+        },
+      })
+      for (let at = 0; at < limit; at += 1) {
+        await expect(client.download(at)).rejects.toMatchObject({ code: 'upstream' })
+        state.now += gap
+      }
+      await expect(client.download(99)).rejects.toMatchObject({ code: 'rate-limited' })
+      expect(to('/login')).toHaveLength(limit)
+    })
+  }
+
+  for (const [answered, host] of [
+    ['vip-api.opensubtitles.com', 'vip-api.opensubtitles.com'],
+    ['api.opensubtitles.com', 'api.opensubtitles.com'],
+    ['evil.example.com', 'api.opensubtitles.com'],
+    ['vip-api.opensubtitles.com.evil.example.com', 'api.opensubtitles.com'],
+  ] as const) {
+    it(`after a login answering ${answered}, requests go to ${host}`, async () => {
+      const { client, to } = world({ login: () => json({ token: 'T', base_url: answered }) })
+      await client.download(1)
+      await client.search(QUERY)
+      expect(new URL(to('/login')[0]?.url ?? '').host).toBe('api.opensubtitles.com')
+      expect(new URL(to('/download')[0]?.url ?? '').host).toBe(host)
+      const searched = to('').find((call) => call.url.includes('/subtitles?'))
+      expect(new URL(searched?.url ?? '').host).toBe(host)
+    })
+  }
+
+  it('the refusal log keeps the status and the message, cut, without the username or password', async () => {
+    const { client, logger } = world({
+      login: refusal(400, `bad ANN-OS hunter2-pass ${'x'.repeat(500)}`),
+    })
+    await client.download(1)
+    const line = logger.lines.find((entry) => entry.message === 'opensubtitles request failed')
+    expect(line?.meta?.['status']).toBe(400)
+    const message = String(line?.meta?.['message'])
+    expect(message.startsWith('bad ')).toBe(true)
+    expect(message.length).toBeLessThanOrEqual(160)
+    const all = JSON.stringify(logger.lines).toLowerCase()
+    expect(all).not.toContain('ann-os')
+    expect(all).not.toContain('hunter2-pass')
+  })
+
+  it('the allowance heard under one account is not shown for another', async () => {
+    const { client, state } = world({ account: null })
+    await client.download(1)
+    expect(client.quota()?.remaining).toBe(4)
+    state.account = ACCOUNT
+    await client.accountState()
+    expect(client.quota()).toBeNull()
+  })
+})
+
+describe('what renews a login', () => {
+  it('a refused login is final: one request to /login, and its own reason, not the limit that a second would hit', async () => {
+    let logins = 0
+    const { client, to } = world({
+      login: () => {
+        logins += 1
+        if (logins > 1) throw new RateLimitedError(1000)
+        return refusal(401)()
+      },
+    })
+    expect((await client.download(1)).content).toContain('Hello')
+    await client.download(2)
+    expect(to('/login')).toHaveLength(1)
+    expect(await client.accountState()).toBe('refused')
+  })
+
+  it('a token refused on /download renews the login once, not twice', async () => {
+    const { client, to } = world({
+      download: () => {
+        throw new HttpStatusError(401, '')
+      },
+    })
+    await expect(client.download(1)).rejects.toMatchObject({ code: 'rejected' })
+    expect(to('/login')).toHaveLength(2)
+    expect(to('/download')).toHaveLength(2)
   })
 })

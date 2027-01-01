@@ -106,7 +106,14 @@ declare module 'react-native' {
 
   export interface AccessibilityProps {
     readonly accessible?: boolean
-    readonly accessibilityRole?: 'button' | 'header' | 'tab' | 'adjustable' | 'image' | 'checkbox'
+    readonly accessibilityRole?:
+      | 'button'
+      | 'header'
+      | 'tab'
+      | 'adjustable'
+      | 'image'
+      | 'checkbox'
+      | 'link'
     readonly accessibilityLabel?: string
     readonly accessibilityState?: {
       readonly selected?: boolean

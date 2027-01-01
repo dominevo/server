@@ -66,6 +66,7 @@ import { LINK_PLANE_PREFIX } from './playback-link.js'
 import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
 import { forPerson } from './plane-access.js'
 import { createSubtitlePlaneHandler } from './subtitle-plane.js'
+import { readOpenSubtitlesKey } from './app-keys.js'
 import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
 import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
 import { MarkerStore } from './marker-store.js'
@@ -135,7 +136,7 @@ import {
   resolvePlex,
   movieRootsOf,
   resolveSources,
-  resolveOpenSubtitles,
+  resolveOpenSubtitlesAccount,
   resolveStreaming,
 } from './settings.js'
 
@@ -519,17 +520,23 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
 
     const subtitleStore = new OnlineSubtitleStore(join(ctx.dataDir, ONLINE_SUBTITLES_DIR))
     store.attachOnlineSubtitles(subtitleStore)
+    // Read once: the key belongs to the build, not to the settings.
+    const subtitlesKey = readOpenSubtitlesKey(
+      join(__dirname, '..', 'dist', 'app-keys.json'),
+      logger,
+    )
     const subtitles = createSubtitleService({
       lookup: (userId, itemId) => store.subtitleLookup(userId, itemId),
       client: createOpenSubtitlesClient({
         fetch: httpRemoteFetch,
-        credentials: async () => resolveOpenSubtitles(await this.readSettings()),
+        apiKey: subtitlesKey,
+        account: async () => resolveOpenSubtitlesAccount(await this.readSettings()),
         version: packageVersionOf(readFileSync(join(__dirname, '..', 'package.json'), 'utf8')),
         logger,
         now: () => Date.now(),
       }),
       store: subtitleStore,
-      configured: async () => resolveOpenSubtitles(await this.readSettings()) !== null,
+      configured: subtitlesKey !== null,
       logger,
     })
 

@@ -4547,7 +4547,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1148`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1153`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4586,7 +4586,7 @@
 | setSeriesLanguage | `mediaLibrary.setSeriesLanguage` | mutation | protected | `{ seriesId: string; audioLanguage?: string \| null; subtitleMode?: "off" \| "language" \| null; subtitleLanguage?: string \| null }` | `MediaSeriesLanguageSchema` |
 | searchSubtitles | `mediaLibrary.searchSubtitles` | query | protected | `{ itemId: string; language: string }` | `({ id: string; fileId: number; language: string; release: string; hearingImpaired: boolean; downloadCount: number; hashMatch: boolean })[]` |
 | fetchSubtitle | `mediaLibrary.fetchSubtitle` | mutation | protected | `{ itemId: string; fileId: number; language?: string }` | `ExternalSubtitleSchema` |
-| subtitleQuota | `mediaLibrary.subtitleQuota` | query | protected | `{}` | `{ configured: boolean; remaining: number \| null; resetAt: number \| null }` |
+| subtitleQuota | `mediaLibrary.subtitleQuota` | query | protected | `{}` | `{ configured: boolean; account: "none" \| "set" \| "refused"; remaining: number \| null; resetAt: number \| null }` |
 | getAgeLimit | `mediaLibrary.getAgeLimit` | query | protected | `{}` | `{ maxAge: 0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null; showUnrated: boolean }` |
 | listAgeLimits | `mediaLibrary.listAgeLimits` | query | admin | `{}` | `MediaAgeLimitsSchema` |
 | setAgeLimit | `mediaLibrary.setAgeLimit` | mutation | admin | `{ userId: string; maxAge?: 0 \| 6 \| 12 \| 14 \| 16 \| 18 \| null; showUnrated?: boolean }` | `MediaPersonAgeLimitSchema` |

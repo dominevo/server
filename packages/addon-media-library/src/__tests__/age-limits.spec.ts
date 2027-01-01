@@ -220,9 +220,10 @@ describe('an age limit holds wherever the library is read', () => {
             return { content: '1\n00:00:01,000 --> 00:00:02,000\nhello\n' }
           },
           quota: () => null,
+          accountState: async () => 'none',
         },
         store: new OnlineSubtitleStore(join(real.dir, 'subtitles')),
-        configured: async () => true,
+        configured: true,
         logger,
         hash: async () => null,
       }),

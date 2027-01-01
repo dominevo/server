@@ -175,12 +175,9 @@ export const MediaLibrarySettingsSchema = z.object({
   plexPathFrom: z.string().default(''),
   plexPathTo: z.string().default(''),
   plexUserMap: z.string().default(''),
-  /** OpenSubtitles (opensubtitles.com): the consumer's API key and the account whose daily downloads are spent. All three live in the keychain. */
-  opensubtitlesApiKey: z.string().meta({ secret: true }).default(''),
+  /** The operator's own opensubtitles.com account, optional: its daily downloads replace the 5 without login. Both live in the keychain. */
   opensubtitlesUsername: z.string().meta({ secret: true }).default(''),
   opensubtitlesPassword: z.string().meta({ secret: true }).default(''),
-  /** Languages offered first when searching subtitles, as ISO 639-1 codes separated by commas. */
-  subtitleLanguages: z.string().default(''),
   /** The region "where to watch" asks for (ISO 3166-1 alpha-2); empty derives it from the language. */
   streamingRegion: z.string().default(''),
   /** The TMDB watch-provider ids of the services the operator subscribes to, as text. */
@@ -298,18 +295,18 @@ export function resolveSources(settings: MediaLibrarySettings): ResolvedSources 
   }
 }
 
-export interface OpenSubtitlesSettings {
-  readonly apiKey: string
+export interface OpenSubtitlesAccountSettings {
   readonly username: string
   readonly password: string
 }
 
-/** OpenSubtitles is configured only when the key, the username and the password are all set; a half-filled one is off. */
-export function resolveOpenSubtitles(settings: MediaLibrarySettings): OpenSubtitlesSettings | null {
-  const apiKey = settings.opensubtitlesApiKey.trim()
+/** The operator's own account counts only when both fields are set; else downloads go without login. */
+export function resolveOpenSubtitlesAccount(
+  settings: MediaLibrarySettings,
+): OpenSubtitlesAccountSettings | null {
   const username = settings.opensubtitlesUsername.trim()
   const password = settings.opensubtitlesPassword
-  return apiKey === '' || username === '' || password === '' ? null : { apiKey, username, password }
+  return username === '' || password === '' ? null : { username, password }
 }
 
 export interface PlexImportSettings {
@@ -722,25 +719,18 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
       id: 'subtitles',
       title: 'Online subtitles',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.title',
+      description:
+        'Subtitles provided by OpenSubtitles.com (https://opensubtitles.com). Downloads work without an account, 5 a day; your own free account raises them to 20. Set both the username and the password, or neither.',
+      descriptionKey: 'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.description',
       fields: [
-        {
-          type: 'password',
-          key: 'opensubtitlesApiKey',
-          label: 'OpenSubtitles API key',
-          labelKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesApiKey.label',
-          description:
-            'From opensubtitles.com, Consumers: create an API consumer and copy its key. Stored in the keychain. A free account allows about 20 downloads a day.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesApiKey.description',
-        },
         {
           type: 'password',
           key: 'opensubtitlesUsername',
           label: 'OpenSubtitles username',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesUsername.label',
-          description: 'The account whose daily downloads are used. Stored in the keychain.',
+          description:
+            'Your username on opensubtitles.com, not your e-mail address. Optional. Stored in the keychain.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesUsername.description',
         },
@@ -750,20 +740,9 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           label: 'OpenSubtitles password',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.label',
-          description: 'Stored in the keychain.',
+          description: 'Optional. Stored in the keychain.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.description',
-        },
-        {
-          type: 'text',
-          key: 'subtitleLanguages',
-          label: 'Preferred subtitle languages',
-          labelKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.label',
-          description:
-            'Two-letter codes separated by commas, for example en,it. Offered first when searching online. Optional.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.subtitleLanguages.description',
         },
       ],
     },

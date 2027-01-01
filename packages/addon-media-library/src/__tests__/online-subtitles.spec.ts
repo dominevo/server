@@ -20,6 +20,7 @@ function fakeClient(quota: { value: OpenSubtitlesQuota | null }) {
   const searched: unknown[] = []
   const client: OpenSubtitlesClient = {
     quota: () => quota.value,
+    accountState: async () => 'none',
     search: async (query) => {
       searched.push(query)
       return []
@@ -58,7 +59,7 @@ describe('online subtitles', () => {
       lookup: (userId, id) => store.subtitleLookup(userId, id),
       client,
       store: online,
-      configured: async () => true,
+      configured: true,
       logger,
       hash: async () => 'abcdef0123456789',
     })
@@ -91,10 +92,16 @@ describe('online subtitles', () => {
 
   it('the quota is unknown before a download and read from its answer after', async () => {
     const { service } = await rig()
-    expect(await service.quota()).toEqual({ configured: true, remaining: null, resetAt: null })
+    expect(await service.quota()).toEqual({
+      configured: true,
+      account: 'none',
+      remaining: null,
+      resetAt: null,
+    })
     await service.fetch('ann', ITEM, 1)
     expect(await service.quota()).toEqual({
       configured: true,
+      account: 'none',
       remaining: 19,
       resetAt: 1_800_000_000_000,
     })
@@ -136,7 +143,7 @@ describe('online subtitles', () => {
       lookup: (userId, id) => store.subtitleLookup(userId, id),
       client,
       store: online,
-      configured: async () => true,
+      configured: true,
       logger: log,
       hash: async () => null,
     })
@@ -174,6 +181,7 @@ describe('online subtitles', () => {
     const log = wideLogger()
     const client: OpenSubtitlesClient = {
       quota: () => null,
+      accountState: async () => 'none',
       search: async () => [],
       download: async () => ({ content: 'this is not a subtitle' }),
     }
@@ -195,6 +203,7 @@ describe('online subtitles', () => {
     let downloads = 0
     const client: OpenSubtitlesClient = {
       quota: () => null,
+      accountState: async () => 'none',
       search: async () => [],
       download: async () => {
         downloads += 1
@@ -212,7 +221,7 @@ describe('online subtitles', () => {
       }),
       client,
       store: new OnlineSubtitleStore(dir),
-      configured: async () => true,
+      configured: true,
       logger: log,
     })
     await expect(service.fetch('ann', 'x', 1)).rejects.toMatchObject({ code: 'not-found' })
@@ -235,7 +244,7 @@ describe('online subtitles', () => {
     for (const sidecar of listed) expect(sidecar.filePath.startsWith(dir)).toBe(true)
   })
 
-  it('fetch with no credentials is not-configured (the real client, nothing requested)', async () => {
+  it('a build without the key is not-configured (the real client, nothing requested)', async () => {
     const store = await storeWithItem()
     const online = new OnlineSubtitleStore(dir)
     const requested: string[] = []
@@ -244,7 +253,8 @@ describe('online subtitles', () => {
         requested.push(url)
         return Buffer.alloc(0)
       },
-      credentials: async () => null,
+      apiKey: null,
+      account: async () => null,
       version: '1',
       logger: wideLogger(),
       now: () => 0,
