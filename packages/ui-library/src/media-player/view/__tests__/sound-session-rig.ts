@@ -1,8 +1,8 @@
 /** A session without pictures against a hub that is a script and a browser without a decoder. */
 import type { MediaFeature, PageMessage } from '@dominevo/types/media-protocol'
 import { type Mock, vi } from 'vitest'
-import { type FakeHub, type FakeSocket, fakeHub } from '../../connection/__tests__/fake-hub'
 import { HubLink } from '../../connection'
+import { type FakeHub, type FakeSocket, fakeHub } from '../../connection/__tests__/fake-hub'
 import { fakeScreen } from '../../sink/__tests__/fake-media'
 import { type FakeSpeaker, fakeSpeaker } from '../../sink/__tests__/fake-speaker'
 import { FakeMicrophone, TalkHub, type TalkTimes } from '../../talk/__tests__/talk-rig'
@@ -11,7 +11,14 @@ import { flush, HUB, type Open, served } from './view-rig'
 
 export const FRAME_MS = 64
 const STEP_MS = 16
-const FEATURES: readonly MediaFeature[] = ['auto', 'sound', 'recorded', 'talk', 'sound-only']
+const FEATURES: readonly MediaFeature[] = [
+  'auto',
+  'sound',
+  'recorded',
+  'talk',
+  'sound-only',
+  'sound-clock',
+]
 
 export interface SoundRigOptions {
   readonly features?: readonly MediaFeature[]
@@ -42,6 +49,8 @@ export interface SoundRig {
   /** The hub does not answer an `open` until `answersHeld`. */
   holdsBack: boolean
   readonly answersHeld: () => void
+  /** Sockets that answer no ping and carry nothing, and stay open. */
+  readonly deaf: Set<FakeSocket>
 }
 
 export function soundRig(options: SoundRigOptions = {}): SoundRig {
@@ -62,6 +71,7 @@ export function soundRig(options: SoundRigOptions = {}): SoundRig {
     if (on) socket.soundConfig(stream)
   }
   const hub = fakeHub((message: PageMessage, socket) => {
+    if (deaf.has(socket)) return
     if (message.t === 'hello') {
       socket.say({ t: 'welcome', limits: { streams: 8 }, features: [...features] })
     }
@@ -80,6 +90,7 @@ export function soundRig(options: SoundRigOptions = {}): SoundRig {
     else answers()
   })
   const held: (() => void)[] = []
+  const deaf = new Set<FakeSocket>()
   const link = new HubLink(
     {
       mintTicket: async () => ({ ok: true, ticket: 't' }),
@@ -119,6 +130,7 @@ export function soundRig(options: SoundRigOptions = {}): SoundRig {
     events,
     isQuiet: false,
     holdsBack: false,
+    deaf,
     answersHeld: () => {
       for (const answers of held.splice(0)) answers()
     },
@@ -127,7 +139,8 @@ export function soundRig(options: SoundRigOptions = {}): SoundRig {
       for (let passed = 0; passed < ms; passed += STEP_MS) {
         const isDue = Math.floor(heardMs / FRAME_MS) !== Math.floor((heardMs - STEP_MS) / FRAME_MS)
         for (const [socket, streams] of sent) {
-          if (!isDue || made.isQuiet || socket.closedWith !== null) continue
+          const isDeaf = deaf.has(socket)
+          if (!isDue || made.isQuiet || isDeaf || socket.closedWith !== null) continue
           for (const stream of streams) {
             socket.sound(stream, Math.floor(heardMs / FRAME_MS) * FRAME_MS)
           }

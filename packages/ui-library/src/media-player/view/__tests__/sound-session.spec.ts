@@ -8,6 +8,7 @@
  * stream -> "talks"; the sound not closed -> "closing".
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SOUND_IDLE_CLOSE_MS } from '../../connection'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
 import { soundRig } from './sound-session-rig'
 import { flush, weak } from './view-rig'
@@ -512,6 +513,146 @@ describe('on a page with a connection for sound alone', () => {
     await rig.goesOn(5_000)
     expect(soundOpens(rig)).toEqual([1, 1])
     expect(rig.hub.sockets[0]?.said('close')).toHaveLength(0)
+    expect(rig.events.trouble).not.toHaveBeenCalled()
+  })
+
+  /** The element runs fast: a sound that is steered is slowed, one that is not plays on as it is. */
+  const isSteered = async (rig: ReturnType<typeof soundRig>): Promise<boolean> => {
+    rig.speaker.speed = 1.1
+    const rates: number[] = []
+    for (let step = 0; step < 50; step += 1) {
+      await rig.goesOn(100)
+      rates.push(rig.speaker.audio.playbackRate)
+    }
+    return rates.some((rate) => rate < 1)
+  }
+
+  it('keeps steering the old sound when a talk is pressed while it moves', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    rig.holdsBack = true
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(500)
+    rig.session.talk.start()
+    await rig.goesOn(500)
+    rig.holdsBack = false
+    rig.answersHeld()
+    await rig.goesOn(1_000)
+    expect(rig.hub.sockets[0]?.said('close')).toHaveLength(0)
+    expect(await isSteered(rig)).toBe(true)
+  })
+
+  it('keeps steering the old sound when the stream it moves to fails', async () => {
+    const rig = soundRig({
+      isMuted: false,
+      onOpen: ({ stream }, socket) => {
+        if (socket !== rig.hub.sockets[1]) return false
+        const refusal = { command: 'open', reason: 'source-unavailable', fallback: false } as const
+        socket.say({ t: 'refused', stream, ...refusal })
+        return true
+      },
+    })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(1_000)
+    expect(soundOpens(rig)).toEqual([1, 1])
+    expect(await isSteered(rig)).toBe(true)
+  })
+
+  it.each([
+    [
+      'the hub refuses this person',
+      { t: 'refused', command: 'open', reason: 'scope', fallback: false },
+    ],
+    ['the hub ends the stream', { t: 'ended', reason: 'closed', fallback: false }],
+  ] as const)('reports nothing open from a move after %s', async (_name, word) => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    rig.holdsBack = true
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(500)
+    expect(rig.hub.sockets).toHaveLength(2)
+    const told = rig.states().length
+    rig.hub.sockets[0]?.say({ ...word, stream: 1 })
+    rig.answersHeld()
+    await flush()
+    expect(rig.hub.sockets[1]?.said('close')).toHaveLength(1)
+    expect(rig.states().slice(told)).not.toContain('open')
+  })
+
+  it('finds a connection for sound that answers nothing when a person asks again', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(1_000)
+    const [, forSound] = rig.hub.sockets
+    if (forSound === undefined) throw new Error('no connection for sound')
+    rig.deaf.add(forSound)
+    rig.session.reconnect()
+    await rig.goesOn(2_500)
+    expect(forSound.closedWith).not.toBeNull()
+    expect(rig.session.isSounding).toBe(true)
+  })
+
+  it('lets the connection for sound go a while after it is muted, and takes it again', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(1_000)
+    rig.session.setMuted(true)
+    await rig.goesOn(SOUND_IDLE_CLOSE_MS - 2_000)
+    expect(rig.hub.sockets[1]?.closedWith).toBeNull()
+    await rig.goesOn(4_000)
+    expect(rig.hub.sockets[1]?.closedWith).not.toBeNull()
+    expect(rig.hub.sockets[0]?.closedWith).toBeNull()
+    rig.session.setMuted(false)
+    await rig.goesOn(2_000)
+    expect(rig.hub.sockets).toHaveLength(3)
+    expect(rig.hub.sockets[2]?.said('open')).toHaveLength(1)
+    expect(rig.session.isSounding).toBe(true)
+    expect(rig.events.trouble).not.toHaveBeenCalled()
+  })
+
+  it('keeps a running talk on its connection through a long mute', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(1_000)
+    rig.session.talk.start()
+    await rig.goesOn(500)
+    rig.session.setMuted(true)
+    await rig.goesOn(SOUND_IDLE_CLOSE_MS + 5_000)
+    expect(rig.hub.sockets[1]?.closedWith).toBeNull()
+    expect(rig.hub.sockets[1]?.said('close')).toHaveLength(0)
+    rig.session.talk.stop()
+    await rig.goesOn(2_000)
+    expect(rig.hub.sockets[1]?.closedWith).not.toBeNull()
+  })
+
+  it('closes only its stream when the hub is full for it on the connection for sound', async () => {
+    const rig = soundRig({
+      isMuted: false,
+      onOpen: ({ stream }, socket) => {
+        if (socket !== rig.hub.sockets[1]) return false
+        const refusal = { command: 'open', reason: 'busy', fallback: false } as const
+        socket.say({ t: 'refused', stream, ...refusal })
+        return true
+      },
+    })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(2_000)
+    expect(soundOpens(rig)).toEqual([1, 1])
+    expect(rig.hub.sockets[1]?.said('close')).toHaveLength(1)
+    expect(rig.hub.sockets[1]?.closedWith).toBeNull()
+    expect(rig.session.isSounding).toBe(true)
     expect(rig.events.trouble).not.toHaveBeenCalled()
   })
 

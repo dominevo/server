@@ -9,11 +9,11 @@ import {
 } from '@dominevo/types/media-protocol'
 import type { MediaConnection, MediaStreamHandle, StreamMessage } from '../connection'
 import type { PicturePart, SoundClock } from '../sink'
-import type { LiveClock } from './view-stream'
 import type { TalkSaid, TalkStream, TalkWord } from '../talk'
 import { heardOf, type SoundWord } from './sound-news'
-import { type StreamFailure, WAITING_MAX_MS, type WaitingFor } from './view-stream'
 import type { ViewSound } from './view-sound'
+import type { LiveClock } from './view-stream'
+import { type StreamFailure, WAITING_MAX_MS, type WaitingFor } from './view-stream'
 import type { OpenIntent } from './wake-pass'
 
 /**
@@ -57,7 +57,8 @@ export class SoundStream implements TalkStream {
   canTalk = false
   soundWord: SoundWord = { isThere: null, isSent: null, reason: null }
   isOver = false
-  private readonly part: PicturePart
+  /** Where its frames are placed. */
+  readonly part: PicturePart
   private isSoundAsked = false
   private handle: MediaStreamHandle | null = null
   /** The one whose sound is taken. `null`: the hub named none yet. */

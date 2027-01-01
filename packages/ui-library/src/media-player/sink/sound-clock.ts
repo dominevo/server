@@ -39,12 +39,23 @@ export class SoundClock {
 
   /** Another stream: its frames have a place of their own. */
   begins(): PicturePart {
+    const part = this.another()
+    this.follows(part)
+    return part
+  }
+
+  /** The place of a stream that is tried: the clock stays with the one it follows. */
+  another(): PicturePart {
     this.count += 1
-    this.part = { feed: this.count }
+    return { feed: this.count }
+  }
+
+  /** From here on the clock is that of this stream. */
+  follows(part: PicturePart): void {
+    this.part = part
     this.arrivals = []
     this.position = null
     this.heldMs = 0
-    return this.part
   }
 
   /** A frame of the stream is here. */

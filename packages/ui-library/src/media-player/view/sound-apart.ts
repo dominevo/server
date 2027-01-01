@@ -11,7 +11,9 @@
  *
  * The stream of the pictures carries the sound until the other one has joined it, and carries it
  * again before the other one is let go; when the other one ends or stops bringing sound, at once. A
- * talk that goes over this stream keeps it until it is over, whatever becomes of the sound. Whatever
+ * talk that goes over this stream keeps it until it is over, whatever becomes of the sound: a stream
+ * that brings none while one talks is judged again after. A stream given up releases this view's hold
+ * only; the connection is closed only when it answers no probe. Whatever
  * keeps the sound from its own connection is said to nobody.
  */
 import type { AudioConfig, MediaQuality } from '@dominevo/types/media-protocol'
@@ -24,6 +26,7 @@ import {
 } from '../connection'
 import type { PicturePart } from '../sink'
 import type { TalkStream, TalkWord } from '../talk'
+import { signOfLifeWithin } from './sign-of-life'
 import { SoundStream } from './sound-stream'
 import type { ViewSound } from './view-sound'
 import type { LiveClock, StreamFailure } from './view-stream'
@@ -109,6 +112,8 @@ export class SoundApart {
   private isCarrying = false
   private isChecking = false
   private talksHere = false
+  /** No sound came while one talked over this stream, and none since. */
+  private hasStalled = false
   /** The sound is being given back: the stream with the pictures is asked, and has until then. */
   private backBy: number | null = null
   private config: AudioConfig | null = null
@@ -189,6 +194,7 @@ export class SoundApart {
   /** A talk ended: the next one goes where the sound is, and a stream kept for it may go. */
   talkEnded(): void {
     if (this.isOver) return
+    if (this.hasStalled) return this.stalled()
     if (this.hasGivenUp) return this.leaves()
     this.fit()
   }
@@ -233,6 +239,7 @@ export class SoundApart {
     const connection = await hold.acquire()
     if (opening !== this.opening || this.hold !== hold) return
     if (connection === null) return this.leavesNow()
+    hold.probe(connection, signOfLifeWithin(connection.roundTripMs))
     const stream: SoundStream = new SoundStream({
       connection,
       sound: {
@@ -271,6 +278,8 @@ export class SoundApart {
     if (stream !== this.stream) return
     // The talk on it is over with it.
     this.talksHere = false
+    // No answer to its `open`: the connection may be dead. Busy closes this stream and no more.
+    if (failure.kind === 'late') this.hold?.probe(stream.connection)
     if (failure.kind !== 'lost') return this.givesUp()
     // The link knows when another one may be made.
     this.hold?.lost(stream.connection)
@@ -293,8 +302,23 @@ export class SoundApart {
     const arrived = pictureAt()
     // The whole line stands: the pictures stand too, and their sound with them.
     if (arrived === null || at - arrived > PICTURES_RUN_MS) return
-    this.talksHere = false
-    this.hold?.lost(stream.connection)
+    this.stalled()
+  }
+
+  /**
+   * The stream brings no sound although pictures arrive. Under a running talk only the sound goes
+   * back; else the stream goes, and the connection only if it does not answer.
+   */
+  private stalled(): void {
+    const { stream } = this
+    if (this.talksHere && this.input.isTalking()) {
+      this.hasStalled = true
+      // What it brought before is nothing to take over with.
+      this.apart = []
+      this.matchUntil = null
+      return this.standsBy()
+    }
+    if (stream !== null) this.hold?.probe(stream.connection)
     this.hasGivenUp = true
     this.leavesNow()
   }
@@ -311,12 +335,15 @@ export class SoundApart {
     if (this.backBy !== null) return
     this.backBy = this.input.now() + SOUND_BACK_MAX_MS
     this.isChecking = false
+    // A talk that begins now goes over the stream with the pictures.
+    this.talksHere = false
     this.input.changed()
   }
 
   /** It was on its way back, and belongs here after all. */
   private stays(): void {
     this.backBy = null
+    this.movesTalk()
     this.input.changed()
   }
 
@@ -340,6 +367,7 @@ export class SoundApart {
     this.isCarrying = false
     this.isChecking = false
     this.talksHere = false
+    this.hasStalled = false
     this.backBy = null
     this.config = null
     this.introduced = new WeakSet()
@@ -377,7 +405,8 @@ export class SoundApart {
   private movesTalk(): void {
     if (this.input.isTalking()) return
     const { stream } = this
-    const talksHere = this.isCarrying && stream?.isOpened === true && stream.canTalk
+    const isStaying = this.isCarrying && this.backBy === null
+    const talksHere = isStaying && stream?.isOpened === true && stream.canTalk
     if (talksHere === this.talksHere) return
     this.talksHere = talksHere
     this.input.changed()
@@ -430,6 +459,7 @@ export class SoundApart {
     this.apart = [...kept, frame]
     const now = this.input.now()
     this.heardAt = now
+    this.hasStalled = false
     this.matchUntil ??= now + SOUND_MATCH_MAX_MS
     const same = this.beside.filter((other) => isSame(other.payload, payload))
     const [only] = same

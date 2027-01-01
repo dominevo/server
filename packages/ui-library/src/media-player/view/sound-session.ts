@@ -3,20 +3,26 @@
  * that something else draws. It has a stream of its own on the connection of the page (`open` with
  * `pictures: false`), and gets it back as a view does when the stream or the connection lets it down.
  * Where the page has a connection for sound alone, and somebody listens, the stream is on that one:
- * it moves there, and back, by opening the new stream before it closes the old one.
+ * it moves there, and back, by opening the new stream before it closes the old one. Muted for as long
+ * as an unused connection lasts, it moves back and lets that one go.
  *
  * The sound comes out of an element of this page, so the browser's echo cancelling hears it as it hears
  * the sound of a view. `sounding` tells the moment it really does: who plays the same camera elsewhere
  * silences that then, and lets it be heard again when told `false`.
  */
 import type { MediaQuality } from '@dominevo/types/media-protocol'
-import type { HubLink, MediaConnection, SoundHold } from '../connection'
-import { findMediaSource, type MediaSourceChoice, SoundClock } from '../sink'
+import {
+  type HubLink,
+  type MediaConnection,
+  SOUND_IDLE_CLOSE_MS,
+  type SoundHold,
+} from '../connection'
+import { findMediaSource, type MediaSourceChoice, type PicturePart, SoundClock } from '../sink'
 import { type TalkCommands, type TalkNews, type TalkOptions, ViewTalk } from '../talk'
 import { afterRefusal } from './after-refusal'
 import { Appointments } from './appointments'
 import { type Failure, failureOf, isDenied, isQuietEnd } from './reasons'
-import { asksForSignOfLife } from './sign-of-life'
+import { asksForSignOfLife, signOfLifeWithin } from './sign-of-life'
 import type { SoundNews } from './sound-news'
 import { SoundStream } from './sound-stream'
 import { type Trouble, TroubleLog, type TryingAgain } from './trouble-log'
@@ -117,6 +123,10 @@ export class SoundSession {
   private own: MediaConnection | null = null
   /** The hub refused this camera there: not again before the page moves or a person asks. */
   private isOwnOut = false
+  /** Runs while the session is muted. */
+  private muteTimer: ReturnType<typeof setTimeout> | null = null
+  /** Muted for so long that it needs no connection of its own. */
+  private hasIdled = false
   private stream: SoundStream | null = null
   /** The stream is being moved to the other connection; its new one, once there is a connection. */
   private move: Move | null = null
@@ -218,6 +228,7 @@ export class SoundSession {
       return
     }
     this.sound.setMuted(isMuted)
+    this.timesMute(isMuted)
     this.fitsRoute()
   }
 
@@ -274,6 +285,7 @@ export class SoundSession {
     this.stopMoving()
     this.stopRouting()
     this.plan.close()
+    this.timesMute(false)
     this.attaching?.abort()
     this.dropsMove()
     this.unknown.close()
@@ -288,16 +300,33 @@ export class SoundSession {
     return isListening && !this.isOwnOut && this.input.link.sound.isWanted
   }
 
+  private timesMute(isMuted: boolean): void {
+    if (!isMuted) {
+      if (this.muteTimer !== null) clearTimeout(this.muteTimer)
+      this.muteTimer = null
+      this.hasIdled = false
+      return
+    }
+    if (this.isOver || this.muteTimer !== null || this.hasIdled) return
+    this.muteTimer = setTimeout(() => {
+      this.muteTimer = null
+      this.hasIdled = true
+      // A page that is away opens nothing; its connections are closed with it.
+      if (!this.plan.isHidden) this.fitsRoute()
+    }, SOUND_IDLE_CLOSE_MS)
+  }
+
   /**
    * The stream is on the other connection than it belongs on: it moves, unless one talks. Once on the
-   * connection for sound it stays while the page has that one: a mute opens no stream.
+   * connection for sound it stays while the page has that one, and through a mute that is short.
    */
   private fitsRoute(): void {
     const { stream } = this
     if (!this.hasStarted || this.isOver || stream === null || !stream.isOpened) return
     if (this.voice.isOn || this.move !== null) return
     const isOnOwn = this.own !== null && stream.connection === this.own
-    const belongsOnOwn = isOnOwn ? this.input.link.sound.isWanted : this.wantsOwn
+    const staysOnOwn = this.input.link.sound.isWanted && !this.hasIdled
+    const belongsOnOwn = isOnOwn ? staysOnOwn : this.wantsOwn
     if (isOnOwn !== belongsOnOwn) void this.moves(belongsOnOwn)
   }
 
@@ -311,6 +340,7 @@ export class SoundSession {
     if (toOwn) {
       this.hold ??= link.sound.hold()
       connection = await this.hold.acquire(signal)
+      if (connection !== null) this.probes(connection)
     } else {
       const taken = await link.acquire({ signal })
       connection =
@@ -318,7 +348,7 @@ export class SoundSession {
     }
     if (this.move !== move) return
     if (connection === null || this.voice.isOn) return this.dropsMove()
-    const stream = this.streamOn(connection)
+    const stream = this.streamOn(connection, true)
     move.stream = stream
     stream.open()
   }
@@ -331,6 +361,7 @@ export class SoundSession {
     this.move = null
     this.stream = stream
     if (move.toOwn) this.own = stream.connection
+    this.clock.follows(stream.part)
     this.opened(stream)
     old?.close()
     if (!move.toOwn) this.releases()
@@ -345,15 +376,27 @@ export class SoundSession {
     const { stream } = move
     stream?.close()
     if (!move.toOwn) return
-    if (stream !== null && failure !== null) {
-      if (isOfConnection(failure)) this.hold?.lost(stream.connection)
-      else this.isOwnOut = true
-    }
+    if (stream !== null && failure !== null) this.leavesOwn(stream.connection, failure)
     this.releases()
   }
 
+  /**
+   * A stream on the connection for sound failed. Only an end of the connection is said to its link;
+   * else this session stays off it, and one that did not answer is asked whether it lives.
+   */
+  private leavesOwn(connection: MediaConnection, failure: StreamFailure): void {
+    if (failure.kind === 'lost') return this.hold?.lost(connection)
+    this.isOwnOut = true
+    if (failure.kind === 'late') this.hold?.probe(connection)
+  }
+
+  /** As the connection of the page at a tap: one that does not answer is given up. */
+  private probes(connection: MediaConnection): void {
+    this.hold?.probe(connection, signOfLifeWithin(connection.roundTripMs))
+  }
+
   private releases(): void {
-    this.hold?.release()
+    this.hold?.release(this.hasIdled)
     this.hold = null
     this.own = null
   }
@@ -366,6 +409,7 @@ export class SoundSession {
     }
     this.hold ??= this.input.link.sound.hold()
     this.own = await this.hold.acquire(signal)
+    if (this.own !== null) this.probes(this.own)
     return this.own
   }
 
@@ -446,11 +490,17 @@ export class SoundSession {
     stream.open()
   }
 
-  private streamOn(connection: MediaConnection): SoundStream {
+  /** @param isTried beside the one the session has: the clock stays with that until it takes over. */
+  private streamOn(connection: MediaConnection, isTried = false): SoundStream {
+    const { clock } = this
+    const tried = {
+      begins: () => clock.another(),
+      arrived: (part: PicturePart, timeMs: number) => clock.arrived(part, timeMs),
+    }
     const stream: SoundStream = new SoundStream({
       connection,
       sound: this.sound,
-      clock: this.clock,
+      clock: isTried ? tried : clock,
       talk: this.voice.isAsked && connection.features.includes('talk'),
       camera: this.input.camera,
       profile: this.input.quality ?? 'low',
@@ -503,9 +553,11 @@ export class SoundSession {
     const { attempt } = this
     this.closeStream()
     if (attempt !== this.attempt) return
-    if (stream.connection === this.own && isOfConnection(failure)) {
-      // The link hears of it, and does not give that connection again for a while.
-      this.hold?.lost(stream.connection)
+    const wasOnOwn = stream.connection === this.own
+    // A stream that was being tried comes to nothing with the one it was to replace.
+    this.dropsMove()
+    if (wasOnOwn && isOfConnection(failure)) {
+      this.leavesOwn(stream.connection, failure)
       this.releases()
       // The connection of the page carries it again, and nobody is told.
       if (!this.plan.isHidden) return void this.attach()
@@ -555,6 +607,7 @@ export class SoundSession {
     if (this.isOver) return
     const { attempt } = this
     this.plan.stopAsking()
+    this.dropsMove()
     this.closeStream()
     if (attempt !== this.attempt) return
     // A page in the background tries again when it is back.
@@ -572,7 +625,9 @@ export class SoundSession {
   private ends(reason: string, isFinal: boolean): void {
     const { attempt } = this
     this.trouble.excused()
+    this.dropsMove()
     this.closeStream()
+    this.releases()
     this.sound.silence()
     if (attempt === this.attempt) this.input.events.state({ state: 'error', reason, isFinal })
   }

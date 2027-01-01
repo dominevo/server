@@ -2,13 +2,17 @@
  * The second connection of a page to its hub, for sound alone. Sound that shares a connection with
  * pictures waits behind them whenever a packet of theirs is sent again; on a connection of its own it
  * does not. It is made only where that was seen to happen, again and again, and somebody listens; it
- * is the only one of its kind on the page, and it is let go a while after the last listener.
+ * is the only one of its kind on the page, and it is let go a while after the last listener. One
+ * that answers no probe is closed: at once where the page asks, as after sleep. Nothing else closes
+ * it for who is still on it.
  *
- * A hub that does not offer streams without pictures, an address it cannot be made at, and an address
+ * A hub that does not offer streams without pictures or does not say where it places sound
+ * (`sound-clock`: an older one would count this connection as any other), an address it cannot be made at, and an address
  * where it brought the sound no sooner, leave the sound where it is for as long as the page lives. One
  * that is not made, or ends, is not asked for again before sound is seen to be late once more, a while
  * later. Nothing is tried by itself, and nobody is told.
  */
+import { ALIVE_ANSWER_MS } from './alive'
 import type { Acquired, HubLink, HubWord } from './hub-link'
 import type { MediaConnection } from './media-connection'
 
@@ -28,9 +32,12 @@ export const SOUND_DIALS_MAX = 3
 export interface SoundHold {
   /** `null`: there is none for now, and the sound stays on the connection of the page. */
   acquire(signal?: AbortSignal): Promise<MediaConnection | null>
-  /** It ended under a stream that was on it, or stopped bringing what it carries. */
+  /** It ended under a stream that was on it. */
   lost(connection: MediaConnection): void
-  release(): void
+  /** Something on it went quiet, or may have: it is closed only if it answers nothing. */
+  probe(connection: MediaConnection, withinMs?: number): void
+  /** @param hasIdled whoever releases has waited as long as an unused connection does. */
+  release(hasIdled?: boolean): void
 }
 
 export interface SoundLinkInput {
@@ -53,6 +60,10 @@ const isForGood = (taken: Acquired): boolean => {
 export class SoundLink {
   private made: HubLink | null = null
   private readonly holds = new Set<SoundHold>()
+  /** Those that were given the connection, and have not let it go. */
+  private readonly on = new Set<SoundHold>()
+  /** The one attempt all who ask meanwhile wait for. */
+  private dialling: Promise<MediaConnection | null> | null = null
   private readonly told = new Set<() => void>()
   /** When sound was seen to arrive late, the newest last. */
   private signs: readonly number[] = []
@@ -74,7 +85,10 @@ export class SoundLink {
   /** Sound that is asked for now belongs on the connection for sound. */
   get isWanted(): boolean {
     if (!this.isWeak || this.lostAt !== null || this.out.has(this.input.address())) return false
-    return this.input.hubWord()?.features.includes('sound-only') === true
+    // Somebody is still on the one to the old address: it is not closed under them.
+    if (this.movesTo !== null && this.on.size > 0) return false
+    const features = this.input.hubWord()?.features
+    return features?.includes('sound-only') === true && features.includes('sound-clock')
   }
 
   /** A view heard its sound arrive after its moment. Once says little: a few times in a row do. */
@@ -109,11 +123,8 @@ export class SoundLink {
     const hold: SoundHold = {
       acquire: (signal) => this.acquire(hold, signal),
       lost: (connection) => this.lost(connection),
-      release: () => {
-        if (!this.holds.delete(hold) || this.holds.size > 0) return
-        if (this.movesTo === null) this.idles()
-        else this.follows()
-      },
+      probe: (connection, withinMs) => this.probe(connection, withinMs),
+      release: (hasIdled) => this.release(hold, hasIdled === true),
     }
     this.holds.add(hold)
     this.stopIdling()
@@ -130,12 +141,19 @@ export class SoundLink {
     this.signs = []
     this.lostAt = null
     this.dialsFailed = 0
+    this.dialling = null
     this.tells()
-    if (this.holds.size === 0) this.follows()
+    if (this.on.size === 0) this.follows()
+  }
+
+  /** The page is back, or its network, or a person asks. */
+  tryNow(): void {
+    if (this.connection !== null) this.probe(this.connection)
   }
 
   close(): void {
     this.stopIdling()
+    this.on.clear()
     this.lets()
     this.made?.close()
   }
@@ -150,17 +168,27 @@ export class SoundLink {
   }
 
   private async acquire(hold: SoundHold, signal?: AbortSignal): Promise<MediaConnection | null> {
+    this.on.delete(hold)
     if (!this.isWanted || !this.holds.has(hold)) return null
     this.follows()
+    this.dialling ??= this.dials()
+    const connection = await this.dialling
+    // Whoever asked is gone.
+    if (signal?.aborted === true || !this.holds.has(hold)) return null
+    if (connection !== null) this.on.add(hold)
+    return connection
+  }
+
+  /** One attempt, and what it says of the hub counts once. */
+  private async dials(): Promise<MediaConnection | null> {
     this.made ??= this.input.makeLink()
     const address = this.input.address()
-    const taken = await this.made.acquire({
-      atOnce: true,
-      ...(signal === undefined ? {} : { signal }),
-    })
-    // Whoever asked is gone, or the page is elsewhere: that says nothing of the hub.
-    if (signal?.aborted === true || !this.holds.has(hold)) return null
+    const taken = await this.made.acquire({ atOnce: true })
+    // The page is elsewhere: that says nothing of the hub, and `moved` forgot this attempt.
     if (address !== this.input.address() || this.movesTo !== null) return null
+    this.dialling = null
+    // Nobody waits any more: neither does that.
+    if (this.holds.size === 0) return null
     if (taken.ok && !isForGood(taken)) {
       this.dialsFailed = 0
       this.connection = taken.connection
@@ -168,6 +196,29 @@ export class SoundLink {
     }
     this.notMade(address, isForGood(taken))
     return null
+  }
+
+  private release(hold: SoundHold, hasIdled: boolean): void {
+    if (!this.holds.delete(hold)) return
+    const wasOn = this.on.delete(hold)
+    if (this.movesTo !== null && this.on.size === 0) {
+      this.follows()
+      // Those who waited for the old one to be left ask anew.
+      if (wasOn) this.tells()
+      return
+    }
+    if (this.holds.size > 0) return
+    if (hasIdled) this.closes()
+    else this.idles()
+  }
+
+  private probe(connection: MediaConnection, withinMs = ALIVE_ANSWER_MS): void {
+    if (connection !== this.connection || !connection.isOpen) return
+    const askedAt = this.input.now()
+    connection.ping()
+    setTimeout(() => {
+      if (connection.isOpen && connection.heardAt < askedAt) this.lost(connection)
+    }, withinMs)
   }
 
   /** @param forGood no other attempt at this address changes it. */
@@ -183,8 +234,10 @@ export class SoundLink {
   private lost(connection: MediaConnection): void {
     if (this.let.has(connection) || connection !== this.connection) return
     this.connection = null
+    this.on.clear()
+    // Said first: who hears the end under its stream must not be given another one.
+    if (this.movesTo === null) this.lostAt = this.input.now()
     this.made?.giveUp(connection)
-    this.lostAt = this.input.now()
     this.tells()
   }
 
@@ -197,10 +250,14 @@ export class SoundLink {
     this.stopIdling()
     this.idleTimer = setTimeout(() => {
       this.idleTimer = null
-      if (this.holds.size > 0) return
-      this.lets()
-      this.made?.close()
+      if (this.holds.size === 0) this.closes()
     }, SOUND_IDLE_CLOSE_MS)
+  }
+
+  private closes(): void {
+    this.stopIdling()
+    this.lets()
+    this.made?.close()
   }
 
   private stopIdling(): void {

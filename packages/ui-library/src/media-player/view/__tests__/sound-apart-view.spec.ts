@@ -2,9 +2,9 @@
 import type { MediaFeature } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
-import { accepts, delivers, flush, type Open, rig, type RigOptions, served, weak } from './view-rig'
+import { accepts, delivers, flush, type Open, type RigOptions, rig, served, weak } from './view-rig'
 
-const FEATURES: readonly MediaFeature[] = ['sound', 'recorded', 'talk', 'sound-only']
+const FEATURES: readonly MediaFeature[] = ['sound', 'recorded', 'talk', 'sound-only', 'sound-clock']
 
 /** A camera with sound: a stream with pictures, or one without. */
 const onOpen = (open: Open, socket: FakeSocket): void => {

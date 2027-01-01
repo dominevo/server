@@ -3,6 +3,7 @@
  * views, so the next camera finds it open. A view asks for it, and is told why it cannot have it.
  */
 import { MEDIA_CHANNEL_OPEN_MAX_MS, type MediaFeature } from '@dominevo/types/media-protocol'
+import { ALIVE_ANSWER_MS } from './alive'
 import type { CarrierKind, ConnectionPurpose, DialCarrier } from './carrier'
 import { type ConnectionEnd, MediaConnection } from './media-connection'
 import { RetryPace, STEADY_MS } from './retry-pace'
@@ -96,8 +97,6 @@ const CONNECT_MAX_MS_BY: Readonly<Record<CarrierKind, number>> = {
 }
 /** Long enough to look at another app and come back, short enough to cost no battery. */
 export const HIDDEN_CLOSE_MS = 20_000
-/** A page that comes back asks whether the hub is still there, and waits this long. */
-export const ALIVE_ANSWER_MS = 1_000
 /** A switch is moved by a person: no use in asking after it every second. */
 export const SWITCHED_OFF_LEAST_MS = 30_000
 
@@ -213,6 +212,7 @@ export class HubLink {
 
   /** The network is back, or a person asks: no pause, and it starts from the beginning. */
   tryNow(): void {
+    this.soundLink?.tryNow()
     this.pace.reset()
     this.notBefore = 0
     this.endPause()

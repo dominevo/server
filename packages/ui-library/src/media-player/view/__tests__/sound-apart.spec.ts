@@ -20,6 +20,7 @@ import {
   SOUND_IDLE_CLOSE_MS,
 } from '../../connection'
 import { AAC_16K, type FakeSocket, fakeHub } from '../../connection/__tests__/fake-hub'
+import { ALIVE_ANSWER_MS } from '../../connection/alive'
 import type { PictureMoment, PicturePart } from '../../sink'
 import { fakeScreen } from '../../sink/__tests__/fake-media'
 import { fakeSpeaker } from '../../sink/__tests__/fake-speaker'
@@ -40,7 +41,7 @@ const OTHER = 'https://other.example'
 
 const FRAME_MS = 64
 const STEP_MS = 16
-const FEATURES: readonly MediaFeature[] = ['sound', 'talk', 'sound-only']
+const FEATURES: readonly MediaFeature[] = ['sound', 'talk', 'sound-only', 'sound-clock']
 /** The run of the pictures: its time 500 was taken at this moment. */
 const PICTURES = { atMs: 10_000, ptsBase: 500 }
 /** The camera is heard from that moment on, frame after frame. */
@@ -67,6 +68,10 @@ interface State {
   picturesArrive: boolean
   /** The connection for sound brings nothing. */
   soundStalls: boolean
+  /** These answer no ping and carry nothing, and stay open. */
+  readonly deaf: Set<FakeSocket>
+  /** These streams without pictures are sent no more sound; their connection answers. */
+  readonly mute: Set<FakeSocket>
   /** The stream of the camera that is shown. */
   profile: MediaQuality
   clocks: readonly LiveClock[]
@@ -95,6 +100,7 @@ function rig(options: RigOptions = {}) {
   const listening = new Map<FakeSocket, { readonly stream: number; readonly zeroMs: number }>()
   let wallMs = PICTURES.atMs
   const hub = fakeHub((message: PageMessage, socket) => {
+    if (made.deaf.has(socket)) return
     if (message.t === 'hello') {
       socket.say({ t: 'welcome', limits: { streams: 8 }, features: [...features] })
     }
@@ -140,6 +146,8 @@ function rig(options: RigOptions = {}) {
     isTalking: false,
     picturesArrive: true,
     soundStalls: false,
+    deaf: new Set(),
+    mute: new Set(),
     profile: 'low',
     clocks: [
       {
@@ -211,7 +219,8 @@ function rig(options: RigOptions = {}) {
       for (; heardAtOf(sent + 1) <= wallMs + 250; sent += 1) {
         if (picturesSend) apart.ofPictures.frame(part, placeOf(sent) + made.stepMs, marked(sent))
         for (const [socket, { stream, zeroMs }] of listening) {
-          if (socket.closedWith !== null || made.soundStalls) continue
+          const isSilent = made.soundStalls || made.deaf.has(socket) || made.mute.has(socket)
+          if (socket.closedWith !== null || isSilent) continue
           const header = { kind: 'audio-frame', epoch: 1, run: 1, stream } as const
           const payload = marked(sent, otherEncoding ? 1 : 0)
           socket.media({ ...header, timeMs: heardAtOf(sent) - zeroMs }, payload)
@@ -652,7 +661,8 @@ describe('a connection for sound that lets the page down', () => {
     await view.goesOn(SOUND_STALL_MS + 600)
     expect(view.apart.carries).toBe(false)
     expect(view.asks).toEqual([true, false, true])
-    expect(view.link.sound.isWanted).toBe(false)
+    // The connection answers: it is not taken from the others on the page.
+    expect(view.link.sound.isWanted).toBe(true)
     await view.goesOn(2_000)
     expect(view.speaker.hears()).not.toBeNull()
     expect(view.news.map(({ state }) => state)).not.toContain('failed')
@@ -805,5 +815,155 @@ describe('a hub that does not say where it places sound', () => {
     await view.goesOn(SOUND_CHECK_EVERY_MS + 1_000)
     for (const { mark, timeMs } of view.given.slice(-10)) expect(timeMs).toBe(placeOf(mark))
     expect(isGapless(view.given)).toBe(true)
+  })
+})
+
+describe('a stream of sound that stops while its connection answers', () => {
+  const apart = async (options: RigOptions = {}) => {
+    const view = rig(options)
+    await view.begins()
+    await view.weak()
+    await view.goesOn(3_000)
+    const [socket] = view.soundSockets()
+    if (socket === undefined) throw new Error('no connection for sound')
+    return { view, socket }
+  }
+
+  it('is given back by its view alone: the connection stays for the others on the page', async () => {
+    const { view, socket } = await apart()
+    const other = view.link.sound.hold()
+    const shared = await other.acquire()
+    view.state.mute.add(socket)
+    await view.goesOn(SOUND_STALL_MS + ALIVE_ANSWER_MS + 600)
+    expect(view.apart.carries).toBe(false)
+    expect(socket.said('close')).toHaveLength(1)
+    expect(socket.closedWith).toBeNull()
+    expect(shared?.isOpen).toBe(true)
+  })
+
+  it('closes a connection that answers no probe', async () => {
+    const { view, socket } = await apart()
+    view.state.deaf.add(socket)
+    await view.goesOn(SOUND_STALL_MS + ALIVE_ANSWER_MS + 600)
+    expect(socket.closedWith).not.toBeNull()
+    expect(view.link.sound.isWanted).toBe(false)
+    expect(view.apart.carries).toBe(false)
+  })
+
+  it('never ends a running talk: only the sound goes back, and it is judged after the talk', async () => {
+    const { view, socket } = await apart()
+    const stream = view.apart.talkStream
+    expect(stream).not.toBeNull()
+    view.state.isTalking = true
+    view.state.mute.add(socket)
+    await view.goesOn(SOUND_STALL_MS * 3)
+    expect(view.apart.talkStream).toBe(stream)
+    expect(view.apart.carries).toBe(false)
+    expect(view.asks).toEqual([true, false, true])
+    expect(socket.said('close')).toHaveLength(0)
+    expect(socket.closedWith).toBeNull()
+    view.state.isTalking = false
+    view.apart.talkEnded()
+    await view.goesOn(500)
+    expect(view.apart.talkStream).toBeNull()
+    expect(socket.said('close')).toHaveLength(1)
+    expect(socket.closedWith).toBeNull()
+  })
+
+  it('takes the sound again where it is back before the talk ends', async () => {
+    const { view, socket } = await apart()
+    view.state.isTalking = true
+    view.state.mute.add(socket)
+    await view.goesOn(SOUND_STALL_MS * 2)
+    view.state.mute.delete(socket)
+    await view.goesOn(2_000)
+    expect(view.apart.carries).toBe(true)
+    view.state.isTalking = false
+    view.apart.talkEnded()
+    await view.goesOn(500)
+    expect(view.apart.talkStream).not.toBeNull()
+    expect(socket.said('close')).toHaveLength(0)
+  })
+})
+
+describe('while the sound is handed back', () => {
+  it('starts a new talk on the connection with the pictures', async () => {
+    const view = rig()
+    await view.begins()
+    await view.weak()
+    await view.goesOn(3_000)
+    expect(view.apart.talkStream).not.toBeNull()
+    view.link.moveTo(OTHER)
+    // Still carried over the connection for sound, and no talk starts there.
+    expect(view.apart.carries).toBe(true)
+    expect(view.apart.talkStream).toBeNull()
+  })
+})
+
+describe('a hub that does not say where it places sound', () => {
+  it('is asked for no second connection: it would count it as any other', async () => {
+    const view = rig({ features: ['sound', 'talk', 'sound-only'] })
+    await view.begins()
+    await view.weak()
+    await view.goesOn(5_000)
+    expect(view.dials()).toBe(1)
+    expect(view.link.sound.isWanted).toBe(false)
+  })
+})
+
+describe('the connection for sound as the others find it', () => {
+  const held = async (view: ReturnType<typeof rig>) => {
+    await view.link.acquire()
+    await view.weak()
+    const hold = view.link.sound.hold()
+    const connection = await hold.acquire()
+    if (connection === null) throw new Error('no connection for sound')
+    const socket = view.hub.sockets.at(-1)
+    if (socket === undefined) throw new Error('no socket')
+    return { hold, connection, socket }
+  }
+
+  it.each([
+    'tryNow',
+    'visible',
+  ] as const)('is probed at once on %s, as the one of the page is', async (named) => {
+    const view = rig()
+    const { connection, socket } = await held(view)
+    await view.goesOn(100)
+    view.state.deaf.add(socket)
+    view.link[named]()
+    await view.goesOn(ALIVE_ANSWER_MS + 100)
+    expect(connection.isOpen).toBe(false)
+    expect(view.link.sound.isWanted).toBe(false)
+  })
+
+  it('counts one failed dial once, however many wait for it', async () => {
+    const view = rig({ failsDials: [2] })
+    await view.link.acquire()
+    await view.weak()
+    const holds = Array.from({ length: SOUND_DIALS_MAX }, () => view.link.sound.hold())
+    const taken = await Promise.all(holds.map((hold) => hold.acquire()))
+    expect(taken).toEqual(holds.map(() => null))
+    await view.goesOn(SOUND_AGAIN_MS)
+    await view.weak()
+    expect(view.link.sound.isWanted).toBe(true)
+    expect(await holds[0]?.acquire()).not.toBeNull()
+  })
+
+  it('is not closed under a talk on it when another view asks after the page moved', async () => {
+    const view = rig()
+    const { hold, connection } = await held(view)
+    view.link.moveTo(OTHER)
+    await view.link.acquire()
+    await view.weak()
+    const other = view.link.sound.hold()
+    await other.acquire()
+    await view.goesOn(500)
+    expect(connection.isOpen).toBe(true)
+    // Let go by who was on it: the new address is asked then.
+    hold.release()
+    const next = await other.acquire()
+    expect(connection.isOpen).toBe(false)
+    expect(next?.isOpen).toBe(true)
   })
 })
