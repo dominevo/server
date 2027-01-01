@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**274 capabilities · 2114 methods.**
+**274 capabilities · 2116 methods.**
 
 ## Method index
 
@@ -1892,6 +1892,8 @@
 | `streamBroker.produceEventMedia` | mutation | admin | stream-broker |
 | `streamBroker.fetchEventMedia` | mutation | admin | stream-broker |
 | `streamBroker.getLiveProtocolDefault` | query | admin | stream-broker |
+| `streamBroker.listLiveProtocolSessions` | query | admin | stream-broker |
+| `streamBroker.runLiveProtocolTest` | mutation | admin | stream-broker |
 | `streamBroker.listAllCameraStreams` | query | protected | stream-broker |
 | `streamBroker.listAllProfileSlots` | query | protected | stream-broker |
 | `streamBroker.getBrokerStats` | query | protected | stream-broker |
@@ -6465,7 +6467,7 @@
 
 ### `stream-broker` → `streamBroker.*`
 
-- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:581`
+- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:586`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** exposesDeviceSettings
 - **Provider interface:** `IStreamBrokerProvider`
@@ -6486,6 +6488,8 @@
 | produceEventMedia | `streamBroker.produceEventMedia` | mutation | admin | `{ deviceId: number; profile?: CamProfileSchema; aroundMs: number; preSeconds?: number = 4; postSeconds?: number = 6; kinds?: EventMediaKindSchema[] = ["mp4"]; gifMaxWidth?: number = 640; gifFps?: number = 12; gifSpeed?: number = 4; speed?: number = 4 }` | `EventMediaProductionSchema` |
 | fetchEventMedia | `streamBroker.fetchEventMedia` | mutation | admin | `{ handle: string }` | `{ base64: string; mime: string; bytes: number } \| null` |
 | getLiveProtocolDefault | `streamBroker.getLiveProtocolDefault` | query | admin | `void` | `{ liveProtocolDefault: "hub" \| "webrtc" }` |
+| listLiveProtocolSessions | `streamBroker.listLiveProtocolSessions` | query | admin | `void` | `{ served: boolean; observedAt: number; open: ({ connectionId: string; carrier: "web-socket" \| "data-channel"; place: "app" \| "live-view"; soundAlone: boolean; test: boolean; userId: string; username: string \| null; openedAt: number; endedAt: number \| null; endReason: string \| null; roundTripMs: number \| null; waitingBytes: number \| null; unconfirmedBytes: number \| null; streams: ({ stream: number; deviceId: number; shows: string \| null; served: string \| null; codecPath: string \| null; reduced: string \| null; codec: string \| null; width: number \| null; height: number \| null; sound: boolean \| null; runs: number; openMs: number \| null; firstPictureMs: number \| null; pictures: number \| null; leftOut: number \| null; stoodStill: number \| null; stoodStillLongestMs: number \| null; stoodStillReason: string \| null; unconfirmedMs: number \| null; unconfirmedMaxMs: number \| null; pageBufferMs: number \| null; soundFrames: number \| null; soundShed: number \| null; ended: { reason: string; detail: string \| null } \| null })[] })[]; ended: ({ connectionId: string; carrier: "web-socket" \| "data-channel"; place: "app" \| "live-view"; soundAlone: boolean; test: boolean; userId: string; username: string \| null; openedAt: number; endedAt: number \| null; endReason: string \| null; roundTripMs: number \| null; waitingBytes: number \| null; unconfirmedBytes: number \| null; streams: ({ stream: number; deviceId: number; shows: string \| null; served: string \| null; codecPath: string \| null; reduced: string \| null; codec: string \| null; width: number \| null; height: number \| null; sound: boolean \| null; runs: number; openMs: number \| null; firstPictureMs: number \| null; pictures: number \| null; leftOut: number \| null; stoodStill: number \| null; stoodStillLongestMs: number \| null; stoodStillReason: string \| null; unconfirmedMs: number \| null; unconfirmedMaxMs: number \| null; pageBufferMs: number \| null; soundFrames: number \| null; soundShed: number \| null; ended: { reason: string; detail: string \| null } \| null })[] })[] }` |
+| runLiveProtocolTest | `streamBroker.runLiveProtocolTest` | mutation | admin | `{ deviceId: number; profile?: "low" \| "mid" \| "high" \| "auto"; line?: "good" \| "loss-1" \| "loss-3" \| "loss-5"; audio?: boolean; durationS?: number }` | `{ ok: true; report: { scenario: { watch: "live-low" \| "live-mid" \| "live-high" \| "live-auto" \| "sound"; audio: boolean; durationMs: number; line: { kind: "as-is" } \| { kind: "slow"; kbps: number; roundTripMs: number } \| { kind: "lossy"; lossPercent: number; roundTripMs: number; kbps?: number } \| { kind: "hole"; afterMs: number; holeMs: number; roundTripMs: number } \| { kind: "dropping"; fromKbps: number; toKbps: number; afterMs: number; roundTripMs: number } }; followedMs: number; receiving: { openedMs: number \| null; firstPictureMs: number \| null; pictures: number; catchUp: number; keyframes: number; runs: number; pictureKbps: number \| null; leftOut: number; stoodStill: number \| null; stoodStillLongestMs: number \| null; pictureLateness: { medianMs: number; p95Ms: number; maxMs: number } \| null; soundFrames: number; soundHoles: number \| null; soundMissingMs: number \| null; soundLateness: { medianMs: number; p95Ms: number; maxMs: number } \| null; steps: ({ atMs: number; served: string \| null; reduced: string \| null; why: string \| null })[]; ended: string \| null }; hub: { carrier: "web-socket" \| "data-channel"; deviceId: number; stream: number; reason: string; detail: string \| null; openMs: number \| null; stoodStill?: number; stoodStillLongestMs?: number; stoodStillReason?: string \| null; unconfirmedMs?: number; sound?: { sent: number; shed: number; shedBy: Record<string, number> } } \| null; timeline: ({ atMs: number; side: "hub" \| "receiving" \| "line"; what: string; detail: string \| null })[] } } \| { ok: false; reason: "busy" \| "not-served" }` |
 | listAllCameraStreams | `streamBroker.listAllCameraStreams` | query | protected | `void` | `CameraStreamSchema[]` |
 | listAllProfileSlots | `streamBroker.listAllProfileSlots` | query | protected | `void` | `ProfileSlotSchema[]` |
 | getBrokerStats | `streamBroker.getBrokerStats` | query | protected | `{ brokerId: string }` | `BrokerStatsSchema` |

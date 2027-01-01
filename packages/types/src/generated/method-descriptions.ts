@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2098 of 2114 methods.
+ * Coverage: 2100 of 2116 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1882,6 +1882,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "streamBroker.listAllProfileSlots": "List every camera profile slot and the stream assigned to it.",
   "streamBroker.listClients": "List the clients currently attached to one stream broker, per channel.",
   "streamBroker.listDeviceConsumers": "Every live consumer of one camera across ALL the brokers that serve it: profile slots, derived brokers, egress legs, plus the watch live-image sessions and the talk lease. Read off the live session maps (no stored list). Audio subscribers are included; the audio plane is a consumer too.",
+  "streamBroker.listLiveProtocolSessions": "The connections of the live protocol on this node: the open ones as they are now, and the last that ended, with their streams. Read from memory; a node restart forgets the ended ones.",
   "streamBroker.listRecentWebrtcConnectFailures": "The WebRTC sessions that ended without connecting in the last minutes, newest first, each with its cause and client position. Bounded (the hub keeps the last few minutes and a fixed count), so an empty list means \"none recently\", not \"never\". While the provider's WebRTC server is not running the call throws instead of answering an empty list, so an unread state never looks like an all-clear. role: 'baseline' is deliberate: the same exposure class as getLiveViewerCounts (a camera id and a closed cause, no address, no client identity). It covers the sessions THIS provider serves. The answer to \"why does live view not play from outside my LAN\".",
   "streamBroker.offerHlsRelay": "Asks the node that holds a camera's source to repackage its video as low-latency HLS (video copied, not re-encoded) and offer it to the hub, so a camera on another node plays from the hub like a local one. As with offerJpegRelay, a refusal is the reply and says why.",
   "streamBroker.offerJpegRelay": "The node that holds a camera's source cuts its JPEG picture and OFFERS it to the hub as a node stream, so a watch of an agent-owned camera pulls small frames, never the video. The node acquires the picture first — a refusal (a sleeping battery camera, no source, the ffmpeg budget) is the reply, named — and the offer is opened by the hub's own broker through ctx.nodeStreams.open. Frames are length-prefixed JPEGs, the latest only; a frame the link has not drained is dropped, never queued.",
@@ -1897,6 +1898,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "streamBroker.reportStreamSignal": "A device reporting that one of ITS OWN signals just fired.",
   "streamBroker.restartProfile": "Restart the broker pipeline behind one camera profile.",
   "streamBroker.retractCameraStream": "Remove a previously published camera stream from a camera.",
+  "streamBroker.runLiveProtocolTest": "One test of the live protocol against a camera: a real stream on a connection of the hub's own, over the line that is named, followed from both ends, and the report of it. One at a time. It takes no place of a viewer, opens no talk, wakes no camera that sleeps, and ends by itself.",
   "streamBroker.setDeviceAudioMute": "Mute or unmute the audio of a camera on every broker serving it.",
   "streamBroker.setPreBufferDuration": "Set how many seconds of recent packets a broker keeps for late-joining consumers.",
   "streamBroker.setRtspEnabled": "Turn the RTSP re-stream of one broker on or off.",

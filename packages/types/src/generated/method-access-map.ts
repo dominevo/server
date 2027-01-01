@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2114 method paths across 274 capabilities.
+ * Coverage: 2116 method paths across 274 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1919,6 +1919,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'streamBroker.listAllProfileSlots': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'streamBroker.listClients': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
   'streamBroker.listDeviceConsumers': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,
+  'streamBroker.listLiveProtocolSessions': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'streamBroker.listRecentWebrtcConnectFailures': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null, adminGate: false } as const,
   'streamBroker.offerHlsRelay': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'streamBroker.offerJpegRelay': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
@@ -1934,6 +1935,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'streamBroker.reportStreamSignal': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: false } as const,
   'streamBroker.restartProfile': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'streamBroker.retractCameraStream': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'streamBroker.runLiveProtocolTest': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'streamBroker.setDeviceAudioMute': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'streamBroker.setPreBufferDuration': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'streamBroker.setRtspEnabled': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
