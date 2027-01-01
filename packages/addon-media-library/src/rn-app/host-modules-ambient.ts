@@ -289,6 +289,13 @@ declare module 'react-native' {
     readonly create: <T extends Readonly<Record<string, ViewStyle | TextStyle>>>(styles: T) => T
   }
   export const Platform: { readonly OS: string }
+  /** Android's hardware Back: the latest listener is asked first, and `true` keeps the rest out. */
+  export const BackHandler: {
+    readonly addEventListener: (
+      event: 'hardwareBackPress',
+      listener: () => boolean,
+    ) => { readonly remove: () => void }
+  }
   /** Opens a URL in the platform's handler (the browser, or the installed app that claims it). */
   export const Linking: { readonly openURL: (url: string) => Promise<void> }
   export const AppState: {
@@ -436,6 +443,8 @@ declare module 'react-native-video' {
     readonly muted?: boolean
     readonly selectedAudioTrack?: SelectedTrack
     readonly selectedTextTrack?: SelectedTrack
+    /** How the player's own captions look. Android only. */
+    readonly subtitleStyle?: { readonly fontSize?: number } | undefined
     readonly allowsExternalPlayback?: boolean
     readonly enterPictureInPictureOnLeave?: boolean
     readonly progressUpdateInterval?: number

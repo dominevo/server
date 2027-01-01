@@ -31,6 +31,11 @@ describe('parseVtt', () => {
     ])
   })
 
+  it('leaves a name that is no entity as it was written', () => {
+    const [cue] = parseVtt('WEBVTT\n\n00:01.000 --> 00:02.000\n&constructor; &toString;')
+    expect(text(cue!)).toEqual(['&constructor; &toString;'])
+  })
+
   it('reads the entities, and takes an encoded tag for text', () => {
     const [cue] = parseVtt(
       'WEBVTT\n\n00:01.000 --> 00:02.000\nTom &amp; Anna &lt;i&gt; &nbsp;&#39;&#x21;',

@@ -79,8 +79,12 @@ export function usePlayerSubtitles(input: PlayerSubtitlesInput): PlayerSubtitles
   const ours = source !== null && !failed && !inPicture && !elsewhere
   const { file, text, textTracks, streams } = input
   const chosen = file !== null || text !== null
+  // A rendition of the hub's stream is one of the file's TEXT streams: never pictures.
   const drawing: SubtitleDrawing =
-    file === null && text !== null && isPictureTrack(streams, textTracks, text)
+    file === null &&
+    text !== null &&
+    input.streamUrl === null &&
+    isPictureTrack(streams, textTracks, text)
       ? 'pictures'
       : chosen && (source === null || failed)
         ? 'device'

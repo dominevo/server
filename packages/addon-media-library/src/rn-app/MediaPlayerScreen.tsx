@@ -78,6 +78,7 @@ import { MediaSubtitleOverlay } from './MediaSubtitleOverlay.js'
 import { sidePanelWidth } from './MediaPlayerSidePanel.js'
 import { usePlayerSubtitles } from './use-player-subtitles.js'
 import { useSubtitleLook } from './use-subtitle-look.js'
+import { playerSubtitleStyle } from './media-subtitle-look.js'
 import { useTrickplay } from './use-trickplay.js'
 import {
   autoplayDue,
@@ -774,6 +775,8 @@ export function MediaPlayerScreen({
           // A stream carries the one sound track it was asked for.
           selectedAudioTrack={audioSelection(onStream ? null : audio)}
           selectedTextTrack={subtitles.selectedTextTrack}
+          // where the phone draws the captions itself, the person's size still applies
+          subtitleStyle={playerSubtitleStyle(Platform.OS, subtitleLook.look.size)}
           onAudioTracks={onAudioTracks}
           onTextTracks={onTextTracks}
           allowsExternalPlayback
@@ -805,22 +808,24 @@ export function MediaPlayerScreen({
         />
       ) : null}
 
-      <MediaSubtitleOverlay
-        cues={subtitles.cues}
-        positionMs={positionMs}
-        running={!paused && !ended && !waiting}
-        speed={speed}
-        look={subtitleLook.look}
-        window={{ width: windowWidth, height: windowHeight }}
-        video={
-          videoStream?.width != null && videoStream.height != null
-            ? { width: videoStream.width, height: videoStream.height }
-            : null
-        }
-        insets={insets}
-        panelWidth={panelWidth}
-        reserved={sheet === 'subtitle' && panelWidth === 0 ? sheetHeight : 0}
-      />
+      {sentToTv ? null : (
+        <MediaSubtitleOverlay
+          cues={subtitles.cues}
+          positionMs={positionMs}
+          running={!paused && !ended && !waiting}
+          speed={speed}
+          look={subtitleLook.look}
+          window={{ width: windowWidth, height: windowHeight }}
+          video={
+            videoStream?.width != null && videoStream.height != null
+              ? { width: videoStream.width, height: videoStream.height }
+              : null
+          }
+          insets={insets}
+          panelWidth={panelWidth}
+          reserved={sheet === 'subtitle' && panelWidth === 0 ? sheetHeight : 0}
+        />
+      )}
 
       <View
         accessibilityLabel={t('media.player.toggleControls')}

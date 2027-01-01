@@ -20,9 +20,18 @@ import {
   stepSubtitleDelay,
   type ExternalSubtitle,
 } from './media-subtitles.js'
-import { SPACING, TABULAR, TYPOGRAPHY } from './media-tokens.js'
+import { RADIUS, SPACING, TABULAR, TYPOGRAPHY } from './media-tokens.js'
 import { formatClock } from './media-progress.js'
-import { Icon, MenuRow, PickerSheet, useKitLanguage, useKitTheme } from '@dominevo/viewer-kit'
+import {
+  Icon,
+  MenuRow,
+  PickerSheet,
+  SheetHeader,
+  SheetModal,
+  useKitLanguage,
+  useKitTheme,
+} from '@dominevo/viewer-kit'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SheetCloseButton } from './components/SheetCloseButton.js'
 import {
   MediaSubtitleShortStyle,
@@ -71,9 +80,36 @@ function SubtitleFrame({
       {children}
     </MediaPlayerSidePanel>
   ) : (
-    <SheetFrame title={title} testID={testID} onClose={onClose}>
+    <ClearSheet title={title} testID={testID} onClose={onClose}>
       {children}
-    </SheetFrame>
+    </ClearSheet>
+  )
+}
+
+/** A sheet that does not dim the film: the subtitles' look is judged on it while it is chosen. */
+function ClearSheet({ title, testID, onClose, children }: SheetFrameProps): React.JSX.Element {
+  const t = useMediaT()
+  const { colors } = useKitTheme()
+  const insets = useSafeAreaInsets()
+  return (
+    <SheetModal
+      visible
+      onClose={onClose}
+      scrimColor="transparent"
+      backdropLabel={t('media.common.close')}
+      dialogLabel={title}
+      testID={testID}
+      sheetStyle={[
+        styles.clearSheet,
+        { backgroundColor: colors.backgroundElevated, paddingBottom: insets.bottom + SPACING.md },
+      ]}
+    >
+      {/* the kit's header row takes its margins from the card */}
+      <View style={styles.clearHeader}>
+        <SheetHeader title={title} onClose={onClose} closeLabel={t('media.common.close')} />
+      </View>
+      {children}
+    </SheetModal>
   )
 }
 
@@ -372,6 +408,12 @@ export function MediaChaptersSheet({
 }
 
 const styles = StyleSheet.create({
+  clearHeader: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.md,
+  },
+  clearSheet: { maxHeight: '92%', borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl },
   fill: { flex: 1 },
   list: { paddingBottom: SPACING.lg },
   heading: {

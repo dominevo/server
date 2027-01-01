@@ -49,6 +49,14 @@ export const DEFAULT_PLAYBACK_PREFS: PlaybackPrefsValues = {
   subtitleLook: DEFAULT_SUBTITLE_LOOK,
 }
 
+/**
+ * The hub's answer. `subtitleLook` ABSENT: a hub that does not know looks, so the look stays on
+ * this device; `null`: the person never chose one.
+ */
+export type HubPlaybackPrefs = Omit<MediaPlaybackPrefs, 'subtitleLook'> & {
+  readonly subtitleLook?: SubtitleLook | null
+}
+
 function isWire(v: unknown): v is Readonly<Record<string, unknown>> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
@@ -56,7 +64,7 @@ const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null)
 const text = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 
 /** What the hub answered; `null` when it is not an answer at all (a hub without the method answers nothing). */
-export function parsePlaybackPrefs(raw: unknown): MediaPlaybackPrefs | null {
+export function parsePlaybackPrefs(raw: unknown): HubPlaybackPrefs | null {
   if (!isWire(raw)) return null
   return {
     autoplayNext: bool(raw.autoplayNext),
@@ -68,7 +76,9 @@ export function parsePlaybackPrefs(raw: unknown): MediaPlaybackPrefs | null {
     introSkip: INTRO_SKIP_MODES.find((mode) => mode === raw.introSkip) ?? null,
     audioLanguage: text(raw.audioLanguage),
     subtitleLanguage: text(raw.subtitleLanguage),
-    subtitleLook: parseSubtitleLook(raw.subtitleLook),
+    ...(raw.subtitleLook === undefined
+      ? {}
+      : { subtitleLook: parseSubtitleLook(raw.subtitleLook) }),
   }
 }
 
@@ -86,7 +96,10 @@ export function devicePlaybackPrefs(prefs: MediaPrefs, userId: string | null): P
 }
 
 /** The hub's values, with the default where the person never chose. */
-export function hubPlaybackPrefs(hub: MediaPlaybackPrefs): PlaybackPrefsValues {
+export function hubPlaybackPrefs(
+  hub: HubPlaybackPrefs,
+  deviceLook: SubtitleLook = DEFAULT_SUBTITLE_LOOK,
+): PlaybackPrefsValues {
   const after = STILL_WATCHING_OPTIONS.find((n) => n === hub.stillWatchingAfter)
   return {
     autoplayNext: hub.autoplayNext ?? DEFAULT_PLAYBACK_PREFS.autoplayNext,
@@ -95,7 +108,10 @@ export function hubPlaybackPrefs(hub: MediaPlaybackPrefs): PlaybackPrefsValues {
     introSkip: hub.introSkip ?? DEFAULT_PLAYBACK_PREFS.introSkip,
     audioLanguage: hub.audioLanguage ?? DEFAULT_PLAYBACK_PREFS.audioLanguage,
     subtitleLanguage: hub.subtitleLanguage ?? DEFAULT_PLAYBACK_PREFS.subtitleLanguage,
-    subtitleLook: hub.subtitleLook ?? DEFAULT_PLAYBACK_PREFS.subtitleLook,
+    subtitleLook:
+      hub.subtitleLook === undefined
+        ? deviceLook
+        : (hub.subtitleLook ?? DEFAULT_PLAYBACK_PREFS.subtitleLook),
   }
 }
 
@@ -107,7 +123,7 @@ export function hubPlaybackPrefs(hub: MediaPlaybackPrefs): PlaybackPrefsValues {
  */
 export function handoverValues(
   device: PlaybackPrefsValues,
-  hub: MediaPlaybackPrefs,
+  hub: HubPlaybackPrefs,
 ): MediaPlaybackPrefsPatch {
   const d = DEFAULT_PLAYBACK_PREFS
   return {
@@ -129,14 +145,34 @@ export function handoverValues(
     ...(hub.subtitleLanguage === null && device.subtitleLanguage !== d.subtitleLanguage
       ? { subtitleLanguage: device.subtitleLanguage }
       : {}),
-    ...(hub.subtitleLook === null && !isSameLook(device.subtitleLook, d.subtitleLook)
-      ? { subtitleLook: device.subtitleLook }
-      : {}),
   }
 }
 
+/**
+ * The look this device keeps (the Small / Large from before the looks, read into one), handed over
+ * apart from the rest. Only to a hub that knows looks and holds none for the person.
+ */
+export function handoverLook(
+  device: PlaybackPrefsValues,
+  hub: HubPlaybackPrefs,
+): MediaPlaybackPrefsPatch {
+  return hub.subtitleLook === null && !isSameLook(device.subtitleLook, DEFAULT_SUBTITLE_LOOK)
+    ? { subtitleLook: device.subtitleLook }
+    : {}
+}
+
+/** `patch` without what this hub cannot keep. */
+export function sendableValues(
+  patch: MediaPlaybackPrefsPatch,
+  hub: HubPlaybackPrefs,
+): MediaPlaybackPrefsPatch {
+  if (hub.subtitleLook !== undefined) return patch
+  const { subtitleLook: _kept, ...rest } = patch
+  return rest
+}
+
 /** The fields the hub HOLDS a usable value for: what this device copies, leaving its own value where the hub holds none. */
-export function hubHeldValues(hub: MediaPlaybackPrefs): MediaPlaybackPrefsPatch {
+export function hubHeldValues(hub: HubPlaybackPrefs): MediaPlaybackPrefsPatch {
   const after = STILL_WATCHING_OPTIONS.find((n) => n === hub.stillWatchingAfter)
   return {
     ...(hub.autoplayNext !== null ? { autoplayNext: hub.autoplayNext } : {}),
@@ -145,7 +181,7 @@ export function hubHeldValues(hub: MediaPlaybackPrefs): MediaPlaybackPrefsPatch 
     ...(hub.introSkip !== null ? { introSkip: hub.introSkip } : {}),
     ...(hub.audioLanguage !== null ? { audioLanguage: hub.audioLanguage } : {}),
     ...(hub.subtitleLanguage !== null ? { subtitleLanguage: hub.subtitleLanguage } : {}),
-    ...(hub.subtitleLook !== null ? { subtitleLook: hub.subtitleLook } : {}),
+    ...(hub.subtitleLook ? { subtitleLook: hub.subtitleLook } : {}),
   }
 }
 
@@ -156,7 +192,7 @@ export function hubHeldValues(hub: MediaPlaybackPrefs): MediaPlaybackPrefsPatch 
  */
 export function shownValues(
   patch: MediaPlaybackPrefsPatch,
-  hub: MediaPlaybackPrefs,
+  hub: HubPlaybackPrefs,
 ): MediaPlaybackPrefsPatch {
   const shown = hubPlaybackPrefs(hub)
   return {
@@ -173,12 +209,12 @@ export function shownValues(
 }
 
 /** One field after a write of `patch` failed: back to `before` only if it still shows what that write put. */
-function fieldAfterRefusal<K extends keyof MediaPlaybackPrefs>(
+function fieldAfterRefusal<K extends keyof HubPlaybackPrefs>(
   field: K,
-  current: MediaPlaybackPrefs,
+  current: HubPlaybackPrefs,
   patch: MediaPlaybackPrefsPatch,
-  before: MediaPlaybackPrefs,
-): MediaPlaybackPrefs[K] {
+  before: HubPlaybackPrefs,
+): HubPlaybackPrefs[K] {
   return patch[field] !== undefined && current[field] === patch[field]
     ? before[field]
     : current[field]
@@ -189,10 +225,10 @@ function fieldAfterRefusal<K extends keyof MediaPlaybackPrefs>(
  * they were, and only where a later change has not replaced them. Everything else stays.
  */
 export function afterRefusedWrite(
-  current: MediaPlaybackPrefs,
+  current: HubPlaybackPrefs,
   patch: MediaPlaybackPrefsPatch,
-  before: MediaPlaybackPrefs,
-): MediaPlaybackPrefs {
+  before: HubPlaybackPrefs,
+): HubPlaybackPrefs {
   return {
     autoplayNext: fieldAfterRefusal('autoplayNext', current, patch, before),
     stillWatching: fieldAfterRefusal('stillWatching', current, patch, before),
@@ -204,12 +240,12 @@ export function afterRefusedWrite(
   }
 }
 
-function fieldAnswered<K extends keyof MediaPlaybackPrefs>(
+function fieldAnswered<K extends keyof HubPlaybackPrefs>(
   field: K,
-  current: MediaPlaybackPrefs,
+  current: HubPlaybackPrefs,
   patch: MediaPlaybackPrefsPatch,
-  answered: MediaPlaybackPrefs,
-): MediaPlaybackPrefs[K] {
+  answered: HubPlaybackPrefs,
+): HubPlaybackPrefs[K] {
   return patch[field] !== undefined ? answered[field] : current[field]
 }
 
@@ -218,10 +254,10 @@ function fieldAnswered<K extends keyof MediaPlaybackPrefs>(
  * the fields that write named, and what is shown now for the rest (the other write's value).
  */
 export function afterAnsweredWrite(
-  current: MediaPlaybackPrefs,
+  current: HubPlaybackPrefs,
   patch: MediaPlaybackPrefsPatch,
-  answered: MediaPlaybackPrefs,
-): MediaPlaybackPrefs {
+  answered: HubPlaybackPrefs,
+): HubPlaybackPrefs {
   return {
     autoplayNext: fieldAnswered('autoplayNext', current, patch, answered),
     stillWatching: fieldAnswered('stillWatching', current, patch, answered),

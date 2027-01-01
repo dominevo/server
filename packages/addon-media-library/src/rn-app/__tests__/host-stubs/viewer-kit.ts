@@ -225,7 +225,22 @@ export const Section = (p: Kids & { readonly title?: string }): ReturnType<typeo
 export const SheetHeader = (p: {
   readonly title?: string
   readonly actions?: ReactNode
-}): ReturnType<typeof createElement> => createElement('h2', null, p.title, p.actions)
+  readonly onClose?: () => void
+  readonly closeLabel?: string
+}): ReturnType<typeof createElement> =>
+  createElement(
+    'h2',
+    null,
+    p.title,
+    p.actions,
+    p.onClose === undefined
+      ? null
+      : createElement('button', {
+          type: 'button',
+          'aria-label': p.closeLabel,
+          onClick: p.onClose,
+        }),
+  )
 
 /** The icon button of a sheet header (host API 24). Absent by default, like an older viewer; a spec sets it. */
 export let SheetIconButton: typeof KitSheetIconButton | undefined
@@ -250,13 +265,21 @@ function KitSheetIconButton(p: {
 }
 /** The card says the style it was given, so a spec can refuse a height of its own. */
 export const SheetModal = (
-  p: Kids & { readonly visible?: boolean; readonly sheetStyle?: unknown },
+  p: Kids & {
+    readonly visible?: boolean
+    readonly sheetStyle?: unknown
+    readonly scrimColor?: string
+  },
 ): ReturnType<typeof createElement> | null =>
   p.visible === false
     ? null
     : createElement(
         'div',
-        { 'data-testid': p.testID, 'data-sheet-style': JSON.stringify(p.sheetStyle ?? null) },
+        {
+          'data-testid': p.testID,
+          'data-sheet-style': JSON.stringify(p.sheetStyle ?? null),
+          'data-scrim': p.scrimColor,
+        },
         p.children,
       )
 export const PickerSheet = (

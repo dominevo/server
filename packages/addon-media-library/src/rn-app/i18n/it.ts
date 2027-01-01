@@ -483,6 +483,8 @@ export const IT: MediaCatalog = {
     'media.subtitles.pictures':
       'Questi sottotitoli sono immagini: il loro aspetto non si può cambiare.',
     'media.subtitles.deviceDrawn': 'Questa traccia la disegna il dispositivo, con il suo stile.',
+    'media.subtitles.deviceDrawnSize':
+      'Questa traccia la disegna il dispositivo: vale solo la dimensione.',
     'media.player.chapters': 'Capitoli',
     'media.player.chapterNumber': 'Capitolo {{number}}',
     'media.player.subtitleFile': 'File',

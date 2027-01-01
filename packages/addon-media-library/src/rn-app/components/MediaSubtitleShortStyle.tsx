@@ -4,7 +4,7 @@
  * controls that would change nothing.
  */
 import React from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import { MenuRow, Section, useKitTheme, Icon } from '@dominevo/viewer-kit'
 import { MediaSlider } from './MediaSlider.js'
 import { MediaSubtitlePresets } from './MediaSubtitlePresets.js'
@@ -37,7 +37,14 @@ export function MediaSubtitleShortStyle({
           testID={`media-subtitle-drawn-by-${drawing}`}
           style={[styles.note, { color: colors.foregroundMuted }]}
         >
-          {t(drawing === 'pictures' ? 'media.subtitles.pictures' : 'media.subtitles.deviceDrawn')}
+          {t(
+            drawing === 'pictures'
+              ? 'media.subtitles.pictures'
+              : // an Android phone takes the size for its own captions, and nothing else
+                Platform.OS === 'android'
+                ? 'media.subtitles.deviceDrawnSize'
+                : 'media.subtitles.deviceDrawn',
+          )}
         </Text>
       )}
       <Section title={t('media.subtitles.style')}>

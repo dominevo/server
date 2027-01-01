@@ -36,7 +36,8 @@ const ENTITIES: Readonly<Record<string, string>> = {
 }
 
 function entity(whole: string, name: string): string {
-  if (!name.startsWith('#')) return ENTITIES[name] ?? whole
+  if (!name.startsWith('#'))
+    return Object.hasOwn(ENTITIES, name) ? (ENTITIES[name] ?? whole) : whole
   const hex = name[1] === 'x' || name[1] === 'X'
   const code = Number.parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10)
   return code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole

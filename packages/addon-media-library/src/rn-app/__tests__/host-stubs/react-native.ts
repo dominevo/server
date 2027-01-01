@@ -7,6 +7,23 @@ import { fakeHost, type PanConfig } from './fake-host.js'
 
 export const Platform = { OS: 'ios' as string }
 
+/** Android's hardware Back: the latest listener is asked first, and `true` keeps the rest out. */
+export const backListeners: (() => boolean)[] = []
+export const BackHandler = {
+  addEventListener: (
+    _event: 'hardwareBackPress',
+    listener: () => boolean,
+  ): { readonly remove: () => void } => {
+    backListeners.push(listener)
+    return {
+      remove: () => {
+        const at = backListeners.indexOf(listener)
+        if (at >= 0) backListeners.splice(at, 1)
+      },
+    }
+  },
+}
+
 interface BoxProps {
   readonly children?: ReactNode
   readonly testID?: string

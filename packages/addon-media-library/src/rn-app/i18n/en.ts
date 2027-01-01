@@ -478,6 +478,8 @@ export const EN: MediaCatalog = {
     'media.subtitles.sample2': 'back so soon.',
     'media.subtitles.pictures': 'These subtitles are pictures: their look cannot be changed.',
     'media.subtitles.deviceDrawn': 'This track is drawn by your device, in its own look.',
+    'media.subtitles.deviceDrawnSize':
+      'This track is drawn by your device: only the size applies to it.',
     'media.player.chapters': 'Chapters',
     'media.player.chapterNumber': 'Chapter {{number}}',
     'media.player.subtitleFile': 'File',

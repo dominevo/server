@@ -21,6 +21,7 @@ import { loadDeviceId, resetDeviceIdForTests, usePlaybackDeviceId } from '../use
 import {
   HANDOVER_FLAG,
   HANDOVER_NAMESPACE,
+  LOOK_HANDOVER_FLAG,
   playbackPrefsKey,
   resetUnsentPlaybackPrefsForTests,
   usePlaybackPrefs,
@@ -39,6 +40,7 @@ function wrapper({ children }: { children: ReactNode }): ReactNode {
   return createElement(QueryClientProvider, { client }, children)
 }
 
+/** A hub from before the looks: its answer has no `subtitleLook` at all. */
 const NO_PREFS = {
   autoplayNext: null,
   stillWatching: null,
@@ -47,6 +49,11 @@ const NO_PREFS = {
   audioLanguage: null,
   subtitleLanguage: null,
 }
+const NO_LOOK = { ...NO_PREFS, subtitleLook: null }
+const lookFlag = `${HANDOVER_NAMESPACE}/${LOOK_HANDOVER_FLAG}`
+const oldSize = (): Promise<void> =>
+  AsyncStorage.setItem('viewer-media-prefs-v1', JSON.stringify({ subtitleSize: 'large' }))
+const LARGE = { ...DEFAULT_MEDIA_PREFS.subtitleLook, size: 135 }
 const ME = { 'auth.me': { id: 'u1' } }
 const mutationsOf = (method: string) => fakeHost.mutations.filter((m) => m.method === method)
 const flagKey = `${HANDOVER_NAMESPACE}/${HANDOVER_FLAG}`
@@ -437,6 +444,38 @@ describe("the person's playback preferences", () => {
     })
     await waitFor(() => expect(second.result.current.values.subtitleLanguage).toBe('en'))
     expect(second.result.current.source).toBe('hub')
+  })
+
+  it('a hub that does not know looks: the look stays on this device and is not marked handed over', async () => {
+    await oldSize()
+    Object.assign(fakeHost.hub, ME, { 'mediaLibrary.getPlaybackPrefs': NO_PREFS })
+    const { result } = renderHook(() => usePlaybackPrefs(), { wrapper })
+    await waitFor(() => expect(fakeHost.kitStorage.has(flagKey)).toBe(true))
+    expect(result.current.source).toBe('hub')
+    expect(result.current.values.subtitleLook).toEqual(LARGE)
+    act(() => result.current.set({ subtitleLook: { ...LARGE, colour: 'cyan' } }))
+    await waitFor(() => expect(result.current.values.subtitleLook.colour).toBe('cyan'))
+    expect(useMediaPrefsStore.getState().subtitleLook.colour).toBe('cyan')
+    expect(fakeHost.mutations).toEqual([])
+    expect(fakeHost.kitStorage.has(lookFlag)).toBe(false)
+  })
+
+  it('the old size is handed over by itself, also where the rest already was', async () => {
+    await oldSize()
+    await AsyncStorage.setItem(
+      'viewer-media-prefs-v1',
+      JSON.stringify({ subtitleSize: 'large', subtitleLanguage: 'en' }),
+    )
+    Object.assign(fakeHost.hub, ME, {
+      'mediaLibrary.getPlaybackPrefs': NO_LOOK,
+      'mediaLibrary.setPlaybackPrefs': { ...NO_LOOK, subtitleLook: LARGE },
+    })
+    fakeHost.kitStorage.set(flagKey, '1')
+    renderHook(() => usePlaybackPrefs(), { wrapper })
+    await waitFor(() => expect(fakeHost.kitStorage.has(lookFlag)).toBe(true))
+    expect(mutationsOf('setPlaybackPrefs')).toEqual([
+      { method: 'setPlaybackPrefs', input: { values: { subtitleLook: LARGE }, onlyUnset: true } },
+    ])
   })
 
   it('a hub without the methods: this device keeps them, as before, and nothing is sent', async () => {

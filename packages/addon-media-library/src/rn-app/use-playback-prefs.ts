@@ -10,21 +10,25 @@
  *   the hub answers a read.
  * - The first time, the device hands the person's old device values to the hub, only where the hub
  *   holds nothing (`onlyUnset`). It is its own step: a hub that refuses it changes nothing on
- *   screen, and it is tried again at the next open.
+ *   screen, and it is tried again at the next open. The subtitle look is handed over apart, under
+ *   its own flag, to a hub that knows looks; against one that does not, the look stays here.
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCapClient, useKitStorage } from '@dominevo/viewer-kit'
-import type { MediaPlaybackPrefs, MediaPlaybackPrefsPatch } from '@dominevo/types'
+import type { MediaPlaybackPrefsPatch } from '@dominevo/types'
 import {
   afterAnsweredWrite,
   afterRefusedWrite,
   devicePlaybackPrefs,
+  handoverLook,
   handoverValues,
   hubHeldValues,
   hubPlaybackPrefs,
   parsePlaybackPrefs,
+  sendableValues,
   shownValues,
+  type HubPlaybackPrefs,
   type PlaybackPrefsValues,
 } from './media-playback-prefs.js'
 import { useMediaPrefsStore } from './media-prefs-store.js'
@@ -42,7 +46,8 @@ export function playbackPrefsKey(userId: string | null): readonly unknown[] {
 }
 const HANDOVER_KEY = [...MEDIA_KEY, 'playbackPrefsHandover'] as const
 export const HANDOVER_NAMESPACE = 'media'
-export const HANDOVER_FLAG = 'playback-prefs-handed-over-2'
+export const HANDOVER_FLAG = 'playback-prefs-handed-over'
+export const LOOK_HANDOVER_FLAG = 'subtitle-look-handed-over'
 
 /**
  * Where the values come from: the hub; this device because the hub has no such methods
@@ -61,7 +66,7 @@ export interface PlaybackPrefsHandle {
 }
 
 /** `null`: the hub has no such methods. */
-type HubPrefs = MediaPlaybackPrefs | null
+type HubPrefs = HubPlaybackPrefs | null
 
 interface UnsentChange {
   /** Who made it; it is sent only for the same person. */
@@ -107,15 +112,16 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
       while (known !== null && unsent !== null && unsent.userId === userId) {
         const { patch } = unsent
         unsent = null
+        const values = sendableValues(patch, known)
+        if (Object.keys(values).length === 0) continue
         try {
           known =
-            parsePlaybackPrefs(
-              await client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values: patch }),
-            ) ?? known
+            parsePlaybackPrefs(await client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values })) ??
+            known
         } catch {
           // the hub answers reads and refused this write: its values are shown, the device's copy
           // goes back to them (also where the hub holds nothing), and the person is told
-          useMediaPrefsStore.getState().setPlayback(shownValues(patch, known), userId)
+          useMediaPrefsStore.getState().setPlayback(shownValues(values, known), userId)
           refused.current()
         }
       }
@@ -138,34 +144,40 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
   }, [held, deviceReady, setPlayback, userId])
 
   // The hand-over: once per person and device, apart from the read, so its failure hides nothing.
+  const knowsLook = held !== null && held.subtitleLook !== undefined
   useQuery({
-    queryKey: [...HANDOVER_KEY, userId],
+    queryKey: [...HANDOVER_KEY, userId, knowsLook],
     enabled: held !== null && userId !== null && deviceReady && storage.ready,
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
     queryFn: async (): Promise<true> => {
-      if ((await storage.getItem(HANDOVER_FLAG)) !== null) return true
-      const known = queryClient.getQueryData<HubPrefs>(prefsKey) ?? null
-      if (known === null) throw new Error('playback preferences not known')
-      const values = handoverValues(
-        devicePlaybackPrefs(useMediaPrefsStore.getState(), userId),
-        known,
-      )
-      if (Object.keys(values).length > 0) {
-        const after = parsePlaybackPrefs(
-          await client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values, onlyUnset: true }),
-        )
-        // not answered: the flag stays unset and the next open asks again
-        if (after === null) throw new Error('playback preferences hand-over not answered')
-        queryClient.setQueryData<HubPrefs>(prefsKey, after)
+      const mine = devicePlaybackPrefs(useMediaPrefsStore.getState(), userId)
+      const handOver = async (
+        flag: string,
+        valuesFor: (known: HubPlaybackPrefs) => MediaPlaybackPrefsPatch,
+      ): Promise<void> => {
+        if ((await storage.getItem(flag)) !== null) return
+        const known = queryClient.getQueryData<HubPrefs>(prefsKey) ?? null
+        if (known === null) throw new Error('playback preferences not known')
+        const values = valuesFor(known)
+        if (Object.keys(values).length > 0) {
+          const after = parsePlaybackPrefs(
+            await client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values, onlyUnset: true }),
+          )
+          // not answered: the flag stays unset and the next open asks again
+          if (after === null) throw new Error('playback preferences hand-over not answered')
+          queryClient.setQueryData<HubPrefs>(prefsKey, after)
+        }
+        await storage.setItem(flag, String(Date.now()))
       }
-      await storage.setItem(HANDOVER_FLAG, String(Date.now()))
+      await handOver(HANDOVER_FLAG, (known) => handoverValues(mine, known))
+      if (knowsLook) await handOver(LOOK_HANDOVER_FLAG, (known) => handoverLook(mine, known))
       return true
     },
   })
 
   const values = useMemo(
-    () => (held === null ? deviceValues : hubPlaybackPrefs(held)),
+    () => (held === null ? deviceValues : hubPlaybackPrefs(held, deviceValues.subtitleLook)),
     [held, deviceValues],
   )
 
@@ -192,10 +204,15 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
         if (queryClient.getQueryState(prefsKey)?.fetchStatus === 'idle') void refetch()
         return
       }
+      // what this hub cannot keep lives on this device
+      const sent = sendableValues(patch, before)
+      if (before.subtitleLook === undefined && patch.subtitleLook !== undefined)
+        useMediaPrefsStore.getState().setPlayback({ subtitleLook: patch.subtitleLook }, userId)
+      if (Object.keys(sent).length === 0) return
       // shown at once; a refusal puts back only what this change touched
       writing += 1
-      queryClient.setQueryData<HubPrefs>(prefsKey, { ...before, ...patch })
-      client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values: patch }).then(
+      queryClient.setQueryData<HubPrefs>(prefsKey, { ...before, ...sent })
+      client.mutate(MEDIA_CAP, 'setPlaybackPrefs', { values: sent }).then(
         (raw) => {
           writing -= 1
           const answered = parsePlaybackPrefs(raw)
@@ -203,7 +220,7 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
           queryClient.setQueryData<HubPrefs>(prefsKey, (current) =>
             current === null || current === undefined || writing === 0
               ? answered
-              : afterAnsweredWrite(current, patch, answered),
+              : afterAnsweredWrite(current, sent, answered),
           )
         },
         () => {
@@ -211,12 +228,12 @@ export function usePlaybackPrefs(): PlaybackPrefsHandle {
           queryClient.setQueryData<HubPrefs>(prefsKey, (current) =>
             current === null || current === undefined
               ? current
-              : afterRefusedWrite(current, patch, before),
+              : afterRefusedWrite(current, sent, before),
           )
           // the device copied the refused value while it was shown: back to what is shown now
           const shown = queryClient.getQueryData<HubPrefs>(prefsKey)
           if (shown !== null && shown !== undefined)
-            useMediaPrefsStore.getState().setPlayback(shownValues(patch, shown), userId)
+            useMediaPrefsStore.getState().setPlayback(shownValues(sent, shown), userId)
           refused.current()
         },
       )

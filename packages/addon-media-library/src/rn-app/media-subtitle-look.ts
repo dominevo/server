@@ -112,3 +112,11 @@ export function legacySubtitleLook(size: unknown): SubtitleLook | null {
   if (size === 'large') return { ...DEFAULT_SUBTITLE_LOOK, size: 135 }
   return null
 }
+
+/** What the phone's own captions take of a look: its size (18 at 100 %). Android only. */
+export function playerSubtitleStyle(
+  platform: string,
+  sizePercent: number,
+): { readonly fontSize: number } | undefined {
+  return platform === 'android' ? { fontSize: Math.round((18 * sizePercent) / 100) } : undefined
+}

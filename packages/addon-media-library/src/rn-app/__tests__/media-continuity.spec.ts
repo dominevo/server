@@ -19,7 +19,9 @@ import { audioPickToRemember, chooseSeriesTracks, subtitlePickToRemember } from 
 import {
   DEFAULT_PLAYBACK_PREFS,
   devicePlaybackPrefs,
+  handoverLook,
   handoverValues,
+  hubHeldValues,
   hubPlaybackPrefs,
   NO_SERIES_LANGUAGE,
   parsePlaybackPrefs,
@@ -132,7 +134,12 @@ describe('"Paused on <device>"', () => {
 describe("the person's playback preferences on the hub", () => {
   it('reads what the hub holds; a field never chosen takes the default; no answer is not an answer', () => {
     expect(parsePlaybackPrefs(null)).toBeNull()
-    const hub = parsePlaybackPrefs({ autoplayNext: false, audioLanguage: '', introSkip: 'auto' })
+    const hub = parsePlaybackPrefs({
+      autoplayNext: false,
+      audioLanguage: '',
+      introSkip: 'auto',
+      subtitleLook: null,
+    })
     expect(hub).toEqual({
       autoplayNext: false,
       stillWatching: null,
@@ -149,6 +156,21 @@ describe("the person's playback preferences on the hub", () => {
     })
   })
 
+  it('tells a look never chosen from a hub that does not know looks', () => {
+    expect(parsePlaybackPrefs({ subtitleLook: null })?.subtitleLook).toBeNull()
+    const older = parsePlaybackPrefs({ audioLanguage: 'it' })
+    expect(older?.subtitleLook).toBeUndefined()
+    const mine = { ...DEFAULT_MEDIA_PREFS.subtitleLook, size: 135 }
+    // this device's look plays, and nothing of it is handed over to a hub that cannot keep it
+    expect(older === null ? null : hubPlaybackPrefs(older, mine).subtitleLook).toEqual(mine)
+    expect(
+      older === null
+        ? null
+        : handoverLook({ ...DEFAULT_PLAYBACK_PREFS, subtitleLook: mine }, older),
+    ).toEqual({})
+    expect(older === null ? null : hubHeldValues(older)).not.toHaveProperty('subtitleLook')
+  })
+
   it('hands over only what the person changed on this device', () => {
     const untouched = devicePlaybackPrefs(DEFAULT_MEDIA_PREFS, 'u1')
     expect(untouched).toEqual(DEFAULT_PLAYBACK_PREFS)
@@ -162,11 +184,17 @@ describe("the person's playback preferences on the hub", () => {
       subtitleLook: null,
     }
     expect(handoverValues(untouched, HOLDS_NOTHING)).toEqual({})
-    // a size kept before the looks is one of the things the person changed
+    // a size kept before the looks is handed over on its own, under its own flag
     const large = { ...DEFAULT_MEDIA_PREFS.subtitleLook, size: 135 }
-    expect(handoverValues({ ...untouched, subtitleLook: large }, HOLDS_NOTHING)).toEqual({
+    expect(handoverValues({ ...untouched, subtitleLook: large }, HOLDS_NOTHING)).toEqual({})
+    expect(handoverLook({ ...untouched, subtitleLook: large }, HOLDS_NOTHING)).toEqual({
       subtitleLook: large,
     })
+    expect(handoverLook(untouched, HOLDS_NOTHING)).toEqual({})
+    const held = { ...large, size: 80 }
+    expect(
+      handoverLook({ ...untouched, subtitleLook: large }, { ...HOLDS_NOTHING, subtitleLook: held }),
+    ).toEqual({})
     const changed = devicePlaybackPrefs(
       {
         ...DEFAULT_MEDIA_PREFS,
