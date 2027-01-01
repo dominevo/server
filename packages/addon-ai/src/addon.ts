@@ -104,6 +104,8 @@ export class AiAddon extends BaseAddon<AiConfig> {
           id: 'chats',
           title: 'Persistent chats',
           titleKey: 'ai:aiAddon.clusterSettings.s_chats.title',
+          // Also drawn in the Chat app, for an administrator (D1350).
+          app: 'chat',
           fields: [
             this.field({
               type: 'number',

@@ -2,10 +2,11 @@
 /**
  * Scoped settings are declared by a capability the addon provides, in ONE scope (D986).
  *
- * An addon declares its settings through three hooks on `BaseAddon`, each answering for ONE
+ * An addon declares its settings through four hooks on `BaseAddon`, each answering for ONE
  * capability name (`cap`):
  *
  *   clusterSettingsSchema(cap)  deviceDefaultsSchema(cap)  nodeSettingsSchema(cap)
+ *   personSettingsSchema(cap)   (D1350: the values are each person's, stored with the users)
  *
  * The rows land in `addon-settings` as `<addonId>.<field>` (cluster and fleet default) or
  * `<addonId>.<field>@<nodeId>` (node). That shape is why three things must hold, and each is a
@@ -32,6 +33,14 @@
  *    left out resolves its node keys from the bare key and builds its secret tree without the
  *    scoped schemas at boot.
  *
+ * 5. **A person schema holds no secret.** A `password` field in `personSettingsSchema` is a
+ *    finding: a person's row is plain values the hub checks against the schema, not the keychain.
+ * 6. **A section's `app` is an app the same package declares.** `app: '<id>'` in a file that
+ *    builds a settings schema (it names `ConfigUISchema` or a settings hook) must be the `id` of
+ *    an `AppDeclaration` of the same package, written as a string literal or as a `const` of the
+ *    package that holds one. A section that names another addon's app is never served, and one
+ *    that names no app at all is drawn nowhere a person can reach.
+ *
  * Usage: npx tsx scripts/check-scoped-settings-declared.ts
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -44,10 +53,11 @@ const SCOPE_OF_HOOK: Readonly<Record<string, string>> = {
   clusterSettingsSchema: 'cluster',
   deviceDefaultsSchema: 'device-defaults',
   nodeSettingsSchema: 'node',
+  personSettingsSchema: 'person',
 }
 
 const HOOK_RE =
-  /\b(clusterSettingsSchema|deviceDefaultsSchema|nodeSettingsSchema)\s*\(\s*(\w+)\s*(?::\s*[\w<>|'" ]+)?\)\s*(?::\s*[^{;=]+)?\{/g
+  /\b(clusterSettingsSchema|deviceDefaultsSchema|nodeSettingsSchema|personSettingsSchema)\s*\(\s*(\w+)\s*(?::\s*[\w<>|'" ]+)?\)\s*(?::\s*[^{;=]+)?\{/g
 
 export interface ScopedSource {
   readonly rel: string
@@ -104,6 +114,8 @@ interface HookDeclaration {
   readonly scope: string
   readonly caps: readonly string[]
   readonly keys: readonly string[]
+  /** The `type: '...'` literals the hook reaches: the field types it declares. */
+  readonly fieldTypes: readonly string[]
   readonly declaresNothing: boolean
 }
 
@@ -118,7 +130,13 @@ function declarationsIn(content: string): HookDeclaration[] {
     const body = block(clean, open)
     const inner = body.slice(1, -1).trim()
     if (/^return\s+null\s*;?$/.test(inner)) {
-      out.push({ scope: SCOPE_OF_HOOK[hook] ?? hook, caps: [], keys: [], declaresNothing: true })
+      out.push({
+        scope: SCOPE_OF_HOOK[hook] ?? hook,
+        caps: [],
+        keys: [],
+        fieldTypes: [],
+        declaresNothing: true,
+      })
       continue
     }
     const caps = new Set<string>([
@@ -136,6 +154,7 @@ function declarationsIn(content: string): HookDeclaration[] {
       scope: SCOPE_OF_HOOK[hook] ?? hook,
       caps: [...caps],
       keys: [...keys],
+      fieldTypes: [...new Set(literalsOf(reachable, /\btype\s*:\s*['"]([^'"]+)['"]/g))],
       declaresNothing: false,
     })
   }
@@ -220,6 +239,13 @@ export function findScopedSettingsFindings(
           })
         }
       }
+      if (decl.scope === 'person' && decl.fieldTypes.includes('password')) {
+        findings.push({
+          file: rel,
+          message:
+            'the person settings schema declares a password field: a person schema holds no secret',
+        })
+      }
       for (const key of decl.keys) {
         if (key.includes('@')) {
           findings.push({
@@ -236,9 +262,113 @@ export function findScopedSettingsFindings(
       if (scopes.size > 1) {
         findings.push({
           file: rel,
-          message: `the key "${key}" is declared in more than one scope (${[...scopes].join(', ')}): the scopes of one addon share the id <addonId>.<field> and must be disjoint`,
+          message: `the key "${key}" is declared in more than one scope (${[...scopes].join(', ')}): the scopes of one addon must be disjoint (the home scopes share the id <addonId>.<field>, and a person key is one value per person)`,
         })
       }
+    }
+  }
+  return findings
+}
+
+// ── a section's `app` ────────────────────────────────────────────────
+
+/** One `app:` of a settings schema file, resolved to the app id it names (`null`: not resolvable). */
+export interface AppFlag {
+  readonly file: string
+  readonly app: string | null
+  /** The text after `app:`, as written. */
+  readonly written: string
+}
+
+const STRING_CONST_RE =
+  /\bconst\s+(\w+)\s*(?::\s*string\s*)?=\s*['"]([^'"]+)['"]\s*(?:as\s+const\s*)?;?\s*$/gm
+// `app: true` / `app: false` is a table of section keys, not a section.
+const APP_FLAG_RE =
+  /^\s*app\s*:\s*(?:['"]([^'"]+)['"]|(?!(?:true|false)\b)([A-Za-z_]\w*))\s*,?\s*$/gm
+const APP_ID_RE = /\bid\s*:\s*(?:['"]([^'"]+)['"]|([A-Za-z_]\w*))/g
+const SCHEMA_FILE_RE =
+  /\bConfigUISchema\b|\b(?:cluster|node|person)SettingsSchema\b|\bdeviceDefaultsSchema\b/
+
+function byPackage(files: readonly ScopedSource[]): ReadonlyMap<string, ScopedSource[]> {
+  const out = new Map<string, ScopedSource[]>()
+  for (const file of files) {
+    const pkg = packageOf(file.rel)
+    if (pkg === null) continue
+    out.set(pkg, [...(out.get(pkg) ?? []), file])
+  }
+  return out
+}
+
+/** The string constants a package declares, by name (`const X = 'literal'`). */
+function stringConstants(files: readonly ScopedSource[]): ReadonlyMap<string, string> {
+  const out = new Map<string, string>()
+  for (const { content } of files) {
+    for (const match of withoutComments(content).matchAll(STRING_CONST_RE)) {
+      out.set(match[1] ?? '', match[2] ?? '')
+    }
+  }
+  return out
+}
+
+/** Every `app:` a settings schema file of these sources writes, resolved against its package's constants. */
+export function appFlagsIn(files: readonly ScopedSource[]): AppFlag[] {
+  const out: AppFlag[] = []
+  for (const sources of byPackage(files).values()) {
+    const constants = stringConstants(sources)
+    for (const { rel, content } of sources) {
+      if (!SCHEMA_FILE_RE.test(content)) continue
+      for (const match of withoutComments(content).matchAll(APP_FLAG_RE)) {
+        const literal = match[1]
+        const ident = match[2] ?? ''
+        out.push({
+          file: rel,
+          app: literal ?? constants.get(ident) ?? null,
+          written: literal ?? ident,
+        })
+      }
+    }
+  }
+  return out
+}
+
+/** The app ids each package declares: the `id` of every object in a file that names `AppDeclaration`. */
+export function declaredAppsIn(
+  files: readonly ScopedSource[],
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const out = new Map<string, ReadonlySet<string>>()
+  for (const [pkg, sources] of byPackage(files)) {
+    const constants = stringConstants(sources)
+    const ids = new Set<string>()
+    for (const { content } of sources) {
+      if (!/\bAppDeclaration\b/.test(content)) continue
+      for (const match of withoutComments(content).matchAll(APP_ID_RE)) {
+        const id = match[1] ?? constants.get(match[2] ?? '')
+        if (id !== undefined) ids.add(id)
+      }
+    }
+    out.set(pkg, ids)
+  }
+  return out
+}
+
+/** Rule 6: every `app` of a settings schema names an app its own package declares. */
+export function findAppFlagFindings(files: readonly ScopedSource[]): ScopedFinding[] {
+  const declared = declaredAppsIn(files)
+  const findings: ScopedFinding[] = []
+  for (const flag of appFlagsIn(files)) {
+    if (flag.app === null) {
+      findings.push({
+        file: flag.file,
+        message: `the section app "${flag.written}" is not a string literal nor a string const of this package: the app it names cannot be checked`,
+      })
+      continue
+    }
+    const apps = declared.get(packageOf(flag.file) ?? '') ?? new Set<string>()
+    if (!apps.has(flag.app)) {
+      findings.push({
+        file: flag.file,
+        message: `the section app "${flag.app}" is not an app this package declares (declared: [${[...apps].join(', ')}])`,
+      })
     }
   }
   return findings
@@ -294,11 +424,17 @@ export function capsOfManifest(raw: unknown): Set<string> {
   return caps
 }
 
-function main(): void {
+/** Every runtime source of every package, with the capabilities each manifest provides. */
+export interface RepositorySources {
+  readonly sources: readonly ScopedSource[]
+  readonly manifestCaps: ReadonlyMap<string, ReadonlySet<string>>
+}
+
+export function readRepositorySources(root: string = ROOT): RepositorySources {
   const manifestCaps = new Map<string, ReadonlySet<string>>()
   const sources: ScopedSource[] = []
-  for (const pkg of readdirSync(path.join(ROOT, 'packages'))) {
-    const dir = path.join(ROOT, 'packages', pkg)
+  for (const pkg of readdirSync(path.join(root, 'packages'))) {
+    const dir = path.join(root, 'packages', pkg)
     try {
       manifestCaps.set(
         `packages/${pkg}`,
@@ -311,20 +447,28 @@ function main(): void {
     walk(path.join(dir, 'src'), paths)
     for (const p of paths) {
       sources.push({
-        rel: path.relative(ROOT, p).split(path.sep).join('/'),
+        rel: path.relative(root, p).split(path.sep).join('/'),
         content: readFileSync(p, 'utf-8'),
       })
     }
   }
-  const findings = findScopedSettingsFindings(sources, manifestCaps)
+  return { sources, manifestCaps }
+}
+
+function main(): void {
+  const { sources, manifestCaps } = readRepositorySources()
+  const findings = [
+    ...findScopedSettingsFindings(sources, manifestCaps),
+    ...findAppFlagFindings(sources),
+  ]
   if (findings.length === 0) {
     console.log(
-      `check-scoped-settings-declared: ${sources.length} runtime files, every scoped schema is declared by a provided capability, keys disjoint and without "@"`,
+      `check-scoped-settings-declared: ${sources.length} runtime files, every scoped schema is declared by a provided capability, keys disjoint and without "@", every section app declared by its package`,
     )
     return
   }
   console.error(
-    'check-scoped-settings-declared: a scoped settings declaration is malformed (D986):',
+    'check-scoped-settings-declared: a scoped settings declaration is malformed (D986, D1350):',
   )
   for (const f of findings) console.error(`  ${f.file}: ${f.message}`)
   process.exit(1)

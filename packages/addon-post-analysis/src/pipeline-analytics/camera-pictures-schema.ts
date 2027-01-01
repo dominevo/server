@@ -5,6 +5,7 @@ import {
   LINKED_CAMERAS_DEFAULT_KEY,
   LIVE_CAMERAS_MAX_KEY,
 } from '../notification-center/camera-pictures-settings.js'
+import { NOTIFICATIONS_APP_ID } from '../app-source.js'
 
 const KEYS = 'post-analysis:generalSections.s_camera-pictures'
 
@@ -15,6 +16,8 @@ export function buildCameraPicturesClusterSchema(): ConfigUISchema {
         id: 'camera-pictures',
         title: 'Devices linked to several cameras',
         titleKey: `${KEYS}.title`,
+        // Also drawn in the Notifications app, for an administrator (D1350).
+        app: NOTIFICATIONS_APP_ID,
         description:
           'What a notification shows when its device is linked to several cameras, or several cameras saw the alarm.',
         descriptionKey: `${KEYS}.description`,
