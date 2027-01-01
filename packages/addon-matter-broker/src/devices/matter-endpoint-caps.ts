@@ -29,6 +29,10 @@ import {
   type InferNativeProvider,
   type IDeviceRuntimeState,
   type PowerMeterStatus,
+  type AmbientLightSensorStatus,
+  type HumiditySensorStatus,
+  type PressureSensorStatus,
+  type TemperatureSensorStatus,
 } from '@dominevo/types'
 import { seedLevel } from '../matter-change-stamp.js'
 import { MatterClusterId } from '../matter-cluster-mapping.js'
@@ -382,7 +386,7 @@ export class MatterCapRegistrar {
   }
 
   registerTemperatureSensor(): void {
-    const COLD = { temperature: 0, lastFetchedAt: 0 }
+    const COLD: TemperatureSensorStatus = { temperature: null, lastFetchedAt: 0 }
     const provider: InferNativeProvider<typeof temperatureSensorCapability> = {
       getStatus: async () =>
         this.runtimeState.getCapState<typeof COLD>('temperature-sensor') ?? COLD,
@@ -392,7 +396,7 @@ export class MatterCapRegistrar {
   }
 
   registerHumiditySensor(): void {
-    const COLD = { humidity: 0, lastFetchedAt: 0 }
+    const COLD: HumiditySensorStatus = { humidity: null, lastFetchedAt: 0 }
     const provider: InferNativeProvider<typeof humiditySensorCapability> = {
       getStatus: async () => this.runtimeState.getCapState<typeof COLD>('humidity-sensor') ?? COLD,
     }
@@ -401,7 +405,7 @@ export class MatterCapRegistrar {
   }
 
   registerPressureSensor(): void {
-    const COLD = { pressure: 0, lastFetchedAt: 0 }
+    const COLD: PressureSensorStatus = { pressure: null, lastFetchedAt: 0 }
     const provider: InferNativeProvider<typeof pressureSensorCapability> = {
       getStatus: async () => this.runtimeState.getCapState<typeof COLD>('pressure-sensor') ?? COLD,
     }
@@ -410,7 +414,7 @@ export class MatterCapRegistrar {
   }
 
   registerAmbientLightSensor(): void {
-    const COLD = { illuminance: 0, lastFetchedAt: 0 }
+    const COLD: AmbientLightSensorStatus = { illuminance: null, lastFetchedAt: 0 }
     const provider: InferNativeProvider<typeof ambientLightSensorCapability> = {
       getStatus: async () =>
         this.runtimeState.getCapState<typeof COLD>('ambient-light-sensor') ?? COLD,

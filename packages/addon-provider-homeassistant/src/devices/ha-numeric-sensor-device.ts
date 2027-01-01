@@ -102,7 +102,8 @@ export class HaNumericSensorDevice extends HaBaseChildDevice {
     // Cold-start slice with `lastFetchedAt: 0` so consumers see the
     // documented "no push received yet" sentinel.
     // unit/precision are absent at cold-start (not yet received from HA).
-    this.runtimeState.setCapState(this.capName, this.buildSlice(0, 0, undefined))
+    // No value either: a 0 here was recorded as a reading (planning#1803).
+    this.runtimeState.setCapState(this.capName, { [this.valueKey]: null, lastFetchedAt: 0 })
   }
 
   protected override handleStatePush(state: HaEntityState): void {
@@ -189,7 +190,7 @@ export class HaNumericSensorDevice extends HaBaseChildDevice {
   private registerCap(name: SupportedCapName): void {
     switch (name) {
       case 'temperature-sensor': {
-        const COLD_START: TemperatureSensorStatus = { temperature: 0, lastFetchedAt: 0 }
+        const COLD_START: TemperatureSensorStatus = { temperature: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof temperatureSensorCapability> = {
           getStatus: async () => this.readSlice<TemperatureSensorStatus>(COLD_START),
         }
@@ -197,7 +198,7 @@ export class HaNumericSensorDevice extends HaBaseChildDevice {
         return
       }
       case 'humidity-sensor': {
-        const COLD_START: HumiditySensorStatus = { humidity: 0, lastFetchedAt: 0 }
+        const COLD_START: HumiditySensorStatus = { humidity: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof humiditySensorCapability> = {
           getStatus: async () => this.readSlice<HumiditySensorStatus>(COLD_START),
         }
@@ -205,7 +206,7 @@ export class HaNumericSensorDevice extends HaBaseChildDevice {
         return
       }
       case 'ambient-light-sensor': {
-        const COLD_START: AmbientLightSensorStatus = { illuminance: 0, lastFetchedAt: 0 }
+        const COLD_START: AmbientLightSensorStatus = { illuminance: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof ambientLightSensorCapability> = {
           getStatus: async () => this.readSlice<AmbientLightSensorStatus>(COLD_START),
         }
@@ -213,7 +214,7 @@ export class HaNumericSensorDevice extends HaBaseChildDevice {
         return
       }
       case 'pressure-sensor': {
-        const COLD_START: PressureSensorStatus = { pressure: 0, lastFetchedAt: 0 }
+        const COLD_START: PressureSensorStatus = { pressure: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof pressureSensorCapability> = {
           getStatus: async () => this.readSlice<PressureSensorStatus>(COLD_START),
         }
@@ -221,7 +222,7 @@ export class HaNumericSensorDevice extends HaBaseChildDevice {
         return
       }
       case 'numeric-sensor': {
-        const COLD_START: NumericSensorStatus = { value: 0, lastFetchedAt: 0 }
+        const COLD_START: NumericSensorStatus = { value: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof numericSensorCapability> = {
           getStatus: async () => this.readSlice<NumericSensorStatus>(COLD_START),
         }

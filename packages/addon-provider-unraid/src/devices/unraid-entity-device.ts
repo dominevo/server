@@ -62,8 +62,8 @@ export type UnraidEntityConfig = z.infer<typeof unraidEntitySchema>
 
 const EVENT_TYPE_NOTIFICATION_CREATED = 'notification_created'
 
-const COLD_NUMERIC: NumericSensorStatus = { value: 0, lastFetchedAt: 0 }
-const COLD_TEMPERATURE: TemperatureSensorStatus = { temperature: 0, lastFetchedAt: 0 }
+const COLD_NUMERIC: NumericSensorStatus = { value: null, lastFetchedAt: 0 }
+const COLD_TEMPERATURE: TemperatureSensorStatus = { temperature: null, lastFetchedAt: 0 }
 const COLD_ENUM: EnumSensorStatus = { value: '', lastFetchedAt: 0 }
 const COLD_BINARY: BinaryStatus = { on: false, lastChangedAt: 0 }
 const COLD_SWITCH: SwitchStatus = { on: false, lastChangedAt: 0 }

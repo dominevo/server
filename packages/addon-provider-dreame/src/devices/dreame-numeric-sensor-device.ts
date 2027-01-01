@@ -78,7 +78,7 @@ export class DreameNumericSensorDevice extends DreameChildDevice {
     const provider: InferNativeProvider<typeof numericSensorCapability> = {
       getStatus: async () =>
         this.runtimeState.getCapState<NumericSensorStatus>(CAP_NAME) ?? {
-          value: 0,
+          value: null,
           lastFetchedAt: 0,
         },
     }

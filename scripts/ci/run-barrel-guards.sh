@@ -7,7 +7,8 @@
 #   source  no bare '@dominevo/types' VALUE import reachable from the
 #           addon-runner / addon-utils, and the generated device-local-state
 #           cap-name table imports no schema (D1074); the app icons shipped with
-#           @dominevo/develop equal the apps' own (D1299) (pure source scans, ~1 s)
+#           @dominevo/develop equal the apps' own (D1299); no sensor publishes a
+#           placeholder 0 as a reading (pure source scans, ~1 s)
 #   dist    the BUILT addon-runner and addon-utils carry no schema barrel
 #           (reads packages/system/dist: build it first, ~2 s), and the built
 #           types root and /addon share one copy of each process-wide state module
@@ -25,6 +26,8 @@ if [[ "$MODE" == "source" || "$MODE" == "all" ]]; then
   npx tsx scripts/check-device-local-state-schema-free.ts || RC=1
   echo "guards: the shipped app icons are the ones the apps serve (D1299)"
   npx tsx scripts/check-family-icon-copies.ts || RC=1
+  echo "guards: a sensor that has read nothing says null, not 0 (planning#1803)"
+  npx tsx scripts/check-no-placeholder-reading.ts || RC=1
 fi
 if [[ "$MODE" == "dist" || "$MODE" == "all" ]]; then
   echo "guards: runner dist is barrel-free (D28)"

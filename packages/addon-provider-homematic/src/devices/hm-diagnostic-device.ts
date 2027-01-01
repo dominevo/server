@@ -34,9 +34,9 @@ export const hmDiagnosticSchema = hmChildSchema.extend({
 export type HmDiagnosticConfig = z.infer<typeof hmDiagnosticSchema>
 
 /** Cold-start slices keyed by cap. */
-const COLD_NUMERIC: NumericSensorStatus = { value: 0, lastFetchedAt: 0 }
+const COLD_NUMERIC: NumericSensorStatus = { value: null, lastFetchedAt: 0 }
 const COLD_BINARY: BinaryStatus = { on: false, lastChangedAt: 0 }
-const COLD_TEMP: TemperatureSensorStatus = { temperature: 0, lastFetchedAt: 0 }
+const COLD_TEMP: TemperatureSensorStatus = { temperature: null, lastFetchedAt: 0 }
 
 /**
  * One Homematic MAINTENANCE-derived diagnostic accessory child — operating

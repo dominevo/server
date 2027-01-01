@@ -20,7 +20,7 @@ const TEMP_CAP = 'temperature-sensor'
 const BATTERY_CAP = 'battery'
 const VALVE_CAP = 'heating-valve'
 
-const TEMP_COLD: TemperatureSensorStatus = { temperature: 0, lastFetchedAt: 0 }
+const TEMP_COLD: TemperatureSensorStatus = { temperature: null, lastFetchedAt: 0 }
 const BATTERY_COLD: BatteryStatus = {
   level: null,
   charging: 'unknown',

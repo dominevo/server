@@ -27,7 +27,7 @@ const HUMIDITY_CAP = humiditySensorCapability.name
 const BINARY_CAP = binaryCapability.name
 
 const AQ_COLD_START: AirQualitySensorStatus = { lastFetchedAt: 0 }
-const FILTER_COLD_START: NumericSensorStatus = { value: 0, lastFetchedAt: 0 }
+const FILTER_COLD_START: NumericSensorStatus = { value: null, lastFetchedAt: 0 }
 const HUMIDITY_COLD_START: HumiditySensorStatus = { humidity: null, lastFetchedAt: 0 }
 
 /**

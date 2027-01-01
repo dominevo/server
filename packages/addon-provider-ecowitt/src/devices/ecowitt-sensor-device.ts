@@ -12,6 +12,10 @@ import {
   type ReadingQuantity,
   pressureSensorCapability,
   temperatureSensorCapability,
+  type HumiditySensorStatus,
+  type NumericSensorStatus,
+  type PressureSensorStatus,
+  type TemperatureSensorStatus,
 } from '@dominevo/types'
 import { z } from 'zod'
 import { EcowittBattery } from '../ecowitt-battery.js'
@@ -152,7 +156,7 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
   private registerSensorCap(): void {
     switch (this.capName) {
       case 'temperature-sensor': {
-        const COLD = { temperature: 0, lastFetchedAt: 0 }
+        const COLD: TemperatureSensorStatus = { temperature: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof temperatureSensorCapability> = {
           getStatus: async () => this.readSlice(COLD),
         }
@@ -161,7 +165,7 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
         return
       }
       case 'humidity-sensor': {
-        const COLD = { humidity: 0, lastFetchedAt: 0 }
+        const COLD: HumiditySensorStatus = { humidity: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof humiditySensorCapability> = {
           getStatus: async () => this.readSlice(COLD),
         }
@@ -170,7 +174,7 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
         return
       }
       case 'pressure-sensor': {
-        const COLD = { pressure: 0, lastFetchedAt: 0 }
+        const COLD: PressureSensorStatus = { pressure: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof pressureSensorCapability> = {
           getStatus: async () => this.readSlice(COLD),
         }
@@ -179,7 +183,7 @@ export class EcowittSensorDevice extends BaseDevice<typeof ecowittSensorSchema> 
         return
       }
       case 'numeric-sensor': {
-        const COLD = { value: 0, lastFetchedAt: 0 }
+        const COLD: NumericSensorStatus = { value: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof numericSensorCapability> = {
           getStatus: async () => this.readSlice(COLD),
         }

@@ -63,7 +63,7 @@ export function resolveSensorBinding(
  * demands, and it is NEVER written to the runtime slice — a sensor with no value is
  * offline and has no slice, so nothing reads the placeholder as a measurement.
  */
-const NEVER_NUMERIC: NumericSensorStatus = { value: 0, lastFetchedAt: 0 }
+const NEVER_NUMERIC: NumericSensorStatus = { value: null, lastFetchedAt: 0 }
 const NEVER_POWER: PowerMeterStatus = { lastFetchedAt: 0 }
 const NEVER_ENUM: EnumSensorStatus = { value: '', lastFetchedAt: 0 }
 const NEVER_BINARY: BinaryStatus = { on: false, lastChangedAt: 0 }

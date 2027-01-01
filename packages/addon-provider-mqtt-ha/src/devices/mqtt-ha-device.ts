@@ -834,11 +834,11 @@ export class MqttHaDevice extends BaseDevice<typeof mqttHaDeviceSchema> {
           {
             getStatus: async () =>
               this.getCapSlice(numericSensorCapability) ?? {
-                value: 0,
+                value: null,
                 lastFetchedAt: 0,
               },
           },
-          { value: 0, lastFetchedAt: 0 },
+          { value: null, lastFetchedAt: 0 },
         )
       case 'climate-control':
         return this.registerClimate()

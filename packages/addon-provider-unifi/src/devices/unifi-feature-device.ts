@@ -18,6 +18,8 @@ import {
   type SwitchStatus,
   switchCapability,
   temperatureSensorCapability,
+  type NumericSensorStatus,
+  type TemperatureSensorStatus,
 } from '@dominevo/types'
 import {
   type UnifiButtonAction,
@@ -551,7 +553,7 @@ export class UnifiFeatureDevice extends BaseDevice<typeof unifiFeatureSchema> {
     if (this.metric === undefined) return
     switch (capForMetric(this.metric)) {
       case 'temperature-sensor': {
-        const COLD = { temperature: 0, lastFetchedAt: 0 }
+        const COLD: TemperatureSensorStatus = { temperature: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof temperatureSensorCapability> = {
           getStatus: async () =>
             this.runtimeState.getCapState<typeof COLD>('temperature-sensor') ?? COLD,
@@ -570,7 +572,7 @@ export class UnifiFeatureDevice extends BaseDevice<typeof unifiFeatureSchema> {
         return
       }
       case 'numeric-sensor': {
-        const COLD = { value: 0, lastFetchedAt: 0 }
+        const COLD: NumericSensorStatus = { value: null, lastFetchedAt: 0 }
         const provider: InferNativeProvider<typeof numericSensorCapability> = {
           getStatus: async () =>
             this.runtimeState.getCapState<typeof COLD>('numeric-sensor') ?? COLD,

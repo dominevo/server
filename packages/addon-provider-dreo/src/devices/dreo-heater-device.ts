@@ -12,7 +12,7 @@ const SWITCH_CAP = 'switch'
 const TEMP_CAP = 'temperature-sensor'
 
 const SWITCH_COLD_START: SwitchStatus = { on: false, lastChangedAt: 0 }
-const TEMP_COLD_START: TemperatureSensorStatus = { temperature: 0, lastFetchedAt: 0 }
+const TEMP_COLD_START: TemperatureSensorStatus = { temperature: null, lastFetchedAt: 0 }
 
 /**
  * Dreo heater device. Registers `switch` (power) + `temperature-sensor` (the

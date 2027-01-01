@@ -17,6 +17,8 @@ import {
   type DeviceFeature,
   type InferNativeProvider,
   type LockControlStatus,
+  type HumiditySensorStatus,
+  type TemperatureSensorStatus,
 } from '@dominevo/types'
 import { alexaAccounts, alexaCommands } from '../alexa-gateway.js'
 import type { AlexaCap } from '../alexa-domain-mapping.js'
@@ -344,7 +346,7 @@ export class AlexaDevice extends BaseDevice<typeof alexaDeviceSchema> {
   }
 
   private registerTemperatureSensor(): void {
-    const COLD = { temperature: 0, lastFetchedAt: 0 }
+    const COLD: TemperatureSensorStatus = { temperature: null, lastFetchedAt: 0 }
     const provider: InferNativeProvider<typeof temperatureSensorCapability> = {
       getStatus: async () => {
         const cached = this.runtimeState.getCapState<typeof COLD>('temperature-sensor') ?? COLD
@@ -359,7 +361,7 @@ export class AlexaDevice extends BaseDevice<typeof alexaDeviceSchema> {
   }
 
   private registerHumiditySensor(): void {
-    const COLD = { humidity: 0, lastFetchedAt: 0 }
+    const COLD: HumiditySensorStatus = { humidity: null, lastFetchedAt: 0 }
     const provider: InferNativeProvider<typeof humiditySensorCapability> = {
       getStatus: async () => {
         const cached = this.runtimeState.getCapState<typeof COLD>('humidity-sensor') ?? COLD
