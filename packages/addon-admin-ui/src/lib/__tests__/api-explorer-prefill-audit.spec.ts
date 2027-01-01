@@ -101,6 +101,11 @@ const REFINED: ReadonlySet<string> = new Set([
   'notification-answers.deliver',
   // At least one ref and a non-empty id are named; the seed names neither.
   'notification-send.keepContent',
+  // The id of an offline copy is a pattern; an empty string does not pass it.
+  'media-library.openOfflineCopy',
+  'media-library.dropOfflineCopy',
+  'media-transcode.makeOffline',
+  'media-transcode.removeOffline',
 ])
 
 interface AuditResult {
