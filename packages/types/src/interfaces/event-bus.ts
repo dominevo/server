@@ -1843,7 +1843,7 @@ export interface EventCatalog {
    * can filter by `kind` + `sessionId` to correlate events from one job.
    */
   /** Wake-up only: the list of the person's copies is the truth. */
-  'media.offline-copy-changed': { readonly copyId: string }
+  'media.offline-copy-changed': Readonly<Record<string, never>>
 
   'model-convert.progress': {
     kind: 'model-convert'

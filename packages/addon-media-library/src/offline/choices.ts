@@ -23,11 +23,7 @@ export interface OfflineFilm {
 
 /** `video: null`: the file is taken as it is. */
 export type OfflineVideo =
-  | {
-      readonly ok: true
-      readonly video: MediaOfflinePlan['video']
-      readonly videoStream: number
-    }
+  | { readonly ok: true; readonly video: MediaOfflinePlan['video'] }
   | { readonly ok: false; readonly reason: MediaOfflineUnavailable | 'unknown-track' }
 
 export interface OfferedSubtitle extends MediaOfflineSubtitle {
@@ -60,13 +56,11 @@ export function offlineVideo(
     }
   }
   const copy = decisions.find((decision) => decision.rung === 'copy')
-  const picture = film.streams.find((stream) => stream.kind === 'video')
-  if (copy === undefined) return { ok: true, video: null, videoStream: picture?.index ?? 0 }
+  if (copy === undefined) return { ok: true, video: null }
 
   const tracks = wanted.length === 0 ? (copy.audio === null ? [] : [copy.audio.stream]) : wanted
   return {
     ok: true,
-    videoStream: copy.video.stream,
     video: {
       stream: copy.video.stream,
       codec: copy.video.codec,
@@ -104,6 +98,7 @@ export function offeredSubtitles(
     name,
     language,
     forced,
+    mustPrepare: source.kind === 'embedded',
     source:
       source.kind === 'embedded'
         ? { kind: 'track', stream: source.stream, format: source.format }

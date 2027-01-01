@@ -1393,7 +1393,8 @@ export const mediaLibraryCapability = {
     checkOfflineCopies: method(
       z.object({ copyIds: z.array(MediaOfflineCopyIdSchema).max(500) }),
       z.array(MediaOfflineVerdictSchema).readonly(),
-      { caller: 'required' },
+      // Not the Media feature: a person who lost it is still told to remove what they hold.
+      { caller: 'required', role: 'baseline' },
     ),
     /**
      * The file of a film as one person may see it NOW, for the hub's own converter, which asks again

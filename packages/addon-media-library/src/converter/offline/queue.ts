@@ -51,13 +51,22 @@ export class OfflineQueue {
   private active: Active | null = null
   private timer: NodeJS.Timeout | null = null
   private down = false
+  private starting: Promise<void> | null = null
 
   constructor(private readonly deps: QueueDeps) {}
 
   /** Reads what the last run left, once; a failed read is tried again at the next call. */
-  async start(): Promise<void> {
-    if (this.timer !== null || this.down) return
-    for (const record of await loadJobs(this.deps.dir)) this.jobs.set(record.jobId, record)
+  start(): Promise<void> {
+    if (this.timer !== null || this.down) return Promise.resolve()
+    this.starting ??= this.load().finally(() => {
+      this.starting = null
+    })
+    return this.starting
+  }
+
+  private async load(): Promise<void> {
+    for (const record of await loadJobs(this.deps.dir, this.deps.logger))
+      this.jobs.set(record.jobId, record)
     this.timer = setInterval(() => void this.tick(), QUEUE_TICK_MS)
     this.timer.unref()
   }
@@ -71,8 +80,9 @@ export class OfflineQueue {
   async make(input: MakeInput): Promise<MakeResult> {
     const held = this.jobs.get(input.jobId)
     if (held !== undefined && held.status !== 'failed') {
-      // Who asked last is who the source is asked about: an earlier one may have lost the title.
-      if (held.userId !== input.userId) await this.put({ ...held, userId: input.userId })
+      // The library says who holds it now: they are who the source is asked about.
+      if (held.userIds.join() !== input.userIds.join())
+        await this.put({ ...held, userIds: input.userIds })
       return { ok: true }
     }
     if (!this.deps.enabled()) return { ok: false, reason: 'conversion-off' }
@@ -157,7 +167,8 @@ export class OfflineQueue {
     const usedBytes = [...this.jobs.values()]
       .flatMap((job) => job.made)
       .reduce((sum, file) => sum + file.size, 0)
-    const run = runJob(this.deps, record, usedBytes)
+    const holders = (): readonly string[] => this.jobs.get(record.jobId)?.userIds ?? record.userIds
+    const run = runJob(this.deps, record, usedBytes, holders)
     const done = run.result
       .then((result) => this.finish(record.jobId, result))
       .catch((error: unknown) => {
@@ -184,7 +195,10 @@ export class OfflineQueue {
     const tags = { itemId: record.itemId, copyId: jobId }
     if (result.kind === 'failed') {
       await dropOutputs(this.deps.dir, jobId)
-      await this.put({ ...record, status: 'failed', reason: result.reason, made: [] })
+      // Removed while its files were deleted: writing it down would bring it back.
+      const current = this.jobs.get(jobId)
+      if (current === undefined) return
+      await this.put({ ...current, status: 'failed', reason: result.reason, made: [] })
       this.deps.logger.info('offline copy failed', { tags, meta: { reason: result.reason } })
     } else {
       await this.put({

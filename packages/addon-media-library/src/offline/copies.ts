@@ -17,8 +17,9 @@ import {
   type OfflineFilm,
   offlineVideo,
 } from './choices.js'
-import { codeOf, needsMaking, type OfflineContext, standingsOf } from './context.js'
-import { expireCopy } from './lifecycle.js'
+import { codeOf, holderIds, needsMaking, type OfflineContext, standingsOf } from './context.js'
+import { releaseHolder } from './lifecycle.js'
+import { makeRoomForClient, overPersonLimit } from './limits.js'
 import type { CopyRow } from './repo.js'
 
 export type OfflineCopies = Pick<
@@ -66,14 +67,34 @@ async function filesOf(ctx: OfflineContext, userId: string, itemId: string) {
   }
 }
 
+/** One ask of a person at a time: two at once cannot both take the last place. */
+function byPerson() {
+  const turns = new Map<string, Promise<unknown>>()
+  return <T>(userId: string, work: () => Promise<T>): Promise<T> => {
+    const run = (turns.get(userId) ?? Promise.resolve()).then(work)
+    turns.set(
+      userId,
+      run.catch(() => undefined),
+    )
+    return run
+  }
+}
+
 export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
-  return {
+  const inTurn = byPerson()
+  const methods: OfflineCopies = {
     offlineOptions: async ({ itemId, player, caller }) => {
       const found = await filmOf(ctx, caller.userId, itemId)
       if (found === null) return null
       const decided = offlineVideo(found.film, player, [])
       const subtitles = offeredSubtitles(found.film, await filesOf(ctx, caller.userId, itemId)).map(
-        ({ id, name, language, forced }) => ({ id, name, language, forced }),
+        ({ id, name, language, forced, mustPrepare }) => ({
+          id,
+          name,
+          language,
+          forced,
+          mustPrepare,
+        }),
       )
       const base = { audioTracks: audioTracksOf(found.film), subtitles }
       if (!decided.ok) {
@@ -121,7 +142,6 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
 
       const plan: MediaOfflinePlan = {
         video: decided.video,
-        videoStream: decided.videoStream,
         subtitles: picked.flatMap(({ source }) =>
           source.kind === 'track' ? [{ stream: source.stream, format: source.format }] : [],
         ),
@@ -136,9 +156,13 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
         subtitles: chosen,
         ...found.version,
       })
+      if (await overPersonLimit(ctx, userId, id, plan, found.version.size))
+        return refused('person-limit')
+      await makeRoomForClient(ctx, userId, clientId)
       if (needsMaking(plan)) {
         try {
-          const made = await ctx.converter.make({ jobId: id, itemId, userId, plan })
+          const userIds = [...new Set([...(await holderIds(ctx, id)), userId])]
+          const made = await ctx.converter.make({ jobId: id, itemId, userIds, plan })
           if (!made.ok) return refused('conversion-off')
         } catch (error) {
           ctx.logger.warn('offline copy: the converter does not take it', {
@@ -171,7 +195,7 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
         tags: { ...tags, copyId: id },
         meta: { choice, video: plan.video === null ? 'as-it-is' : 'copy' },
       })
-      ctx.announce(id)
+      ctx.announce()
       return { ok: true, copyId: id }
     },
 
@@ -186,7 +210,7 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
         if (copy === null || copy.state === 'expired') continue
         if ((await ctx.refusal(userId, copy.itemId, copy.parentId)) === null) copies.push(copy)
       }
-      const standings = await standingsOf(ctx, userId, copies)
+      const standings = await standingsOf(ctx, copies)
       return standings.map(
         ({ copy, state, percent }): MediaOfflineCopy => ({
           copyId: copy.id,
@@ -206,17 +230,13 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
         (row) => row.userId === userId && row.clientId === clientId && row.droppedAt === null,
       )
       if (mine === undefined) return { dropped: false }
-      await ctx.repo.putHolder({ ...mine, droppedAt: ctx.now() })
-      await ctx.repo.dropTickets({ copyId, userId, clientId })
-      const copy = await ctx.repo.copy(copyId)
-      const others = holders.some((row) => row !== mine && row.droppedAt === null)
-      if (copy !== null && copy.state !== 'expired' && !others)
-        await expireCopy(ctx, copy, 'dropped')
+      await releaseHolder(ctx, mine)
       return { dropped: true }
     },
 
     checkOfflineCopies: async ({ copyIds, caller }) => {
       const { userId } = caller
+      const entitled = await ctx.mayUseMedia(userId)
       const verdicts: MediaOfflineVerdict[] = []
       for (const copyId of copyIds) {
         const copy = await ctx.repo.copy(copyId)
@@ -226,7 +246,17 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
           continue
         }
         const holders = await ctx.repo.holdersOf(copyId)
-        if (!holders.some((row) => row.userId === userId)) {
+        const mine = holders.some((row) => row.userId === userId)
+        if (!entitled) {
+          // Their own copies go; of any other id nothing is said.
+          verdicts.push(
+            mine
+              ? { copyId, verdict: 'remove', reason: 'no-longer-allowed' }
+              : { copyId, verdict: 'keep' },
+          )
+          continue
+        }
+        if (!mine) {
           verdicts.push({ copyId, verdict: 'remove', reason: 'signed-out-elsewhere' })
           continue
         }
@@ -243,5 +273,10 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
       }
       return verdicts
     },
+  }
+  return {
+    ...methods,
+    prepareOfflineCopy: (input) =>
+      inTurn(input.caller.userId, () => methods.prepareOfflineCopy(input)),
   }
 }

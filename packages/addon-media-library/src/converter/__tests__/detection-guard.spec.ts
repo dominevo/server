@@ -24,6 +24,7 @@ describe('conversions give way to detection', () => {
   let away: boolean
   let reads: number
   let running: number
+  let background: boolean
   let enabled: boolean
   let stopped: Readonly<Record<string, unknown>>[]
   let logger: RecordingLogger
@@ -35,6 +36,7 @@ describe('conversions give way to detection', () => {
     away = false
     reads = 0
     running = 0
+    background = false
     enabled = true
     stopped = []
     logger = recordingLogger()
@@ -45,6 +47,7 @@ describe('conversions give way to detection', () => {
         return [...counters.values()]
       },
       running: () => running,
+      backgroundWorking: () => background,
       enabled: () => enabled,
       stopNewest: (detail) => {
         stopped.push(detail)
@@ -109,6 +112,21 @@ describe('conversions give way to detection', () => {
     expect(logger.lines).toMatchObject([
       { level: 'warn', message: expect.stringContaining('new conversions wait') },
     ])
+  })
+
+  it('slowness while only background work runs holds that work, not the films', async () => {
+    await look({ 1: {} }, 3)
+    running = 1
+    background = true
+    await look({ 1: {} })
+    await look({ 1: { ms: 80 } }, 3)
+    expect(guard.holding).toBe(false)
+    expect(guard.holdingBackground).toBe(true)
+    expect(stopped).toEqual([])
+    running = 0
+    background = false
+    await look({ 1: {} }, 4)
+    expect(guard.holdingBackground).toBe(false)
   })
 
   it('more cameras make each other wait: that is no film’s fault', async () => {

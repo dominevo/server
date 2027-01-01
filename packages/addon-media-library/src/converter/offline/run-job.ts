@@ -46,31 +46,40 @@ export interface RunningJob {
 
 const failed = (reason: MediaOfflineFailure): JobResult => ({ kind: 'failed', reason })
 
-export function runJob(deps: RunJobDeps, record: JobRecord, usedBytes: number): RunningJob {
+export function runJob(
+  deps: RunJobDeps,
+  record: JobRecord,
+  usedBytes: number,
+  holders: () => readonly string[],
+): RunningJob {
   let making: Making | null = null
   let cancelled = false
   const tags = { itemId: record.itemId, copyId: record.jobId }
   const { plan } = record
   const folder = jobFolder(deps.dir, record.jobId)
 
-  /** The film now, when it is still the one the plan was made from. */
+  /** The film now, when someone who holds the copy may have it and it did not change. */
   const film = async (): Promise<{ readonly path: string } | JobResult> => {
-    let source: MediaConversionSource
-    try {
-      source = await deps.source({ itemId: record.itemId, userId: record.userId })
-    } catch (error) {
-      deps.logger.info('offline copy waits: the library does not answer', {
-        tags,
-        // The code alone: the words of a disk carry the full path.
-        meta: { code: error instanceof Error ? error.name : 'unknown' },
-      })
-      return { kind: 'later' }
+    let refusal: MediaOfflineFailure = 'source-gone'
+    for (const userId of holders()) {
+      let source: MediaConversionSource
+      try {
+        source = await deps.source({ itemId: record.itemId, userId })
+      } catch (error) {
+        deps.logger.info('offline copy waits: the library does not answer', {
+          tags,
+          // The code alone: the words of a disk carry the full path.
+          meta: { code: error instanceof Error ? error.name : 'unknown' },
+        })
+        return { kind: 'later' }
+      }
+      if (source.state === 'visible')
+        return source.size === plan.size && source.mtimeMs === plan.mtimeMs
+          ? { path: source.path }
+          : failed('source-changed')
+      if (source.state === 'hidden') refusal = 'not-allowed'
     }
-    if (source.state !== 'visible')
-      return failed(source.state === 'hidden' ? 'not-allowed' : 'source-gone')
-    return source.size === plan.size && source.mtimeMs === plan.mtimeMs
-      ? { path: source.path }
-      : failed('source-changed')
+    return failed(refusal)
   }
 
   const roomFor = async (): Promise<MediaOfflineFailure | null> => {

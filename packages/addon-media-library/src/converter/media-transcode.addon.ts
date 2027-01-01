@@ -65,6 +65,7 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   private sessions: StreamSessions | null = null
   private guard: DetectionGuard | null = null
   private offline: OfflineQueue | null = null
+  private offlineFault: string | null = null
   /** Held in memory: a start does not wait for the settings. */
   private settings: ConversionSettings = ConversionSettingsSchema.parse({})
   private places: Places = { hubId: '', dataDir: '', chosen: [] }
@@ -161,8 +162,25 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
 
   private async readyQueue(): Promise<OfflineQueue> {
     await this.readySessions()
+    await this.startOffline()
     if (this.offline === null) throw new Error('the converter is not ready')
+    if (this.offlineFault !== null)
+      throw new Error(`offline copies are unavailable (${this.offlineFault})`)
     return this.offline
+  }
+
+  /** On its own: offline copies that cannot start never cost the films being watched. */
+  private async startOffline(): Promise<void> {
+    try {
+      await this.offline?.start()
+      this.offlineFault = null
+    } catch (error) {
+      const reason =
+        error instanceof Error && 'code' in error ? String(error.code) : 'unreadable-queue'
+      if (this.offlineFault === null)
+        this.ctx.logger.error('offline copies are unavailable', { meta: { reason } })
+      this.offlineFault = reason
+    }
   }
 
   /** One preparation at a time: a second caller waits for the one in flight. */
@@ -188,8 +206,7 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
         await this.emptyFolders()
         this.openSessions(ffmpegPath)
       }
-      step = 'folders'
-      await this.offline?.start()
+      await this.startOffline()
       step = 'stream-plane'
       await this.servePlane()
       if (this.fault !== null) logger.info('media-transcode is ready again')
@@ -222,6 +239,8 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
       read: () => this.detectionLoad(),
       // A file being made loads the node as a stream does: it is never read as the normal.
       running: () => sessions.running + (offline.working ? 1 : 0),
+      // The offline child alone loading the node: it is held, and no film waits for that.
+      backgroundWorking: () => offline.working && sessions.running === 0,
       enabled: () => this.settings.enabled,
       stopNewest: (detail) => sessions.stopNewest(detail),
       logger,
@@ -253,8 +272,8 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
       make: createMaker({ ffmpegPath }),
       space: readDiskSpace,
       enabled: () => this.settings.enabled,
-      mustWait: () => sessions.running > 0 || guard.holding,
-      announce: (copyId) => this.announceCopy(copyId),
+      mustWait: () => sessions.running > 0 || guard.holdingBackground,
+      announce: () => this.announceCopy(),
       logger,
       now,
     })
@@ -264,13 +283,13 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
     guard.start()
   }
 
-  private announceCopy(copyId: string): void {
+  private announceCopy(): void {
     this.ctx.eventBus.emit({
       id: randomUUID(),
       timestamp: new Date(),
       source: { type: 'addon', id: this.ctx.id },
       category: EventCategory.MediaOfflineCopyChanged,
-      data: { copyId },
+      data: {},
     })
   }
 

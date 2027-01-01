@@ -23,12 +23,17 @@ only what the player is about to read. A session's credential cannot be handed t
 - The converter makes the files, one at a time per node, and the library decides who may have them. The queue, the
   progress and the made files are the converter's, on its own disk with its own limit; who holds a copy is the
   library's.
-- The address of a file carries a ticket for that one file, person and device, good for 24 hours, kept only as its
-  hash. The right to Media, the hidden titles and the age limit are judged again on every request and while a body is
-  sent.
-- A copy is identified by title, choice, tracks and the bytes of the source, so the same ask is the same copy. Its
-  files go when every phone that asked has dropped it, or after 3 days; the record of who held it stays, so a phone
-  can still ask whether to keep what it has.
+- The address of a file is a bearer credential: whoever holds it can fetch that one file until it expires, for up to
+  24 hours. The request that uses it carries no identity. The person and device it was issued to are a record of it:
+  the hub keeps the ticket's hash with them, withdraws it when they drop the copy, and judges that person's right to
+  Media, hidden titles and age limit on every request and while a body is sent.
+- A copy is identified by title, choice, tracks and the bytes of the source. People who ask for the same one share one
+  made file, which is made while at least one of its holders may have the title. Each holds it through their own
+  addresses.
+- A person holds at most 25 copies and 25 GiB of made files, one copy always being allowed, on at most 10 devices.
+- The files of a copy go when every device that asked has dropped it, after 3 days, or when the source changed. The
+  record of who held it stays, so a phone can still ask whether to keep what it has. That one question is answered to
+  a signed-in person without the Media right too.
 
 Not chosen: a signed address with the expiry inside it, as playback links have. It cannot be withdrawn for one copy or
 one device. Not chosen: making the file in the library's process. The limits on conversions and the guard of the
@@ -37,11 +42,11 @@ cameras are the converter's.
 ## Consequences
 
 A hub restart keeps tickets and the queue; a file half made starts again. A request already sent ends within the
-recheck interval when the title is taken away. A ticket is bound to the person and device it was issued to: the request
-that uses it carries no identity, so the ticket itself is what is checked. Smaller, encoded copies fit the same shapes
-(`choice`) and are not offered yet.
+recheck interval when the title is taken away or its ticket expires. Smaller, encoded copies fit the same shapes
+(`choice`) and are not offered.
 
 ## Enforcement
 
-`offline-copies.spec.ts` (addresses, tags, ranges, access on every request, no ticket in a log line),
-`offline-queue.spec.ts` (one at a time, restart, waiting, nothing half made is ready).
+`offline-copies.spec.ts` and `offline-limits.spec.ts` (addresses, ranges, access on every request and during a body,
+what is stored, limits), `offline-queue.spec.ts` (one at a time, restart, waiting, shared holders, removal),
+`media-transcode.addon.spec.ts` (films are unaffected by the offline half), `offline-argv.spec.ts` (the made file).

@@ -77,6 +77,7 @@ import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.j
 import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
 import { MarkerStore } from './marker-store.js'
 import { createMediaOffline, OFFLINE_PLANE_PREFIX } from './offline/index.js'
+import { codeOf } from './offline/context.js'
 import { createAudioMarkerDetector } from './markers.js'
 import { createFfmpegAudioReader, createFfmpegVideoReader } from './markers-ffmpeg.js'
 import { createVideoCreditsDetector } from './markers-video.js'
@@ -846,6 +847,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       logger,
     })
     const offline = createMediaOffline({
+      mayUseMedia,
       db,
       logger,
       now: () => Date.now(),
@@ -876,30 +878,29 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         jobs: (input) => ctx.api.mediaTranscode.offlineJobs.query(input),
         remove: (input) => ctx.api.mediaTranscode.removeOffline.mutate(input),
       },
-      announce: (copyId) =>
+      announce: () =>
         ctx.eventBus.emit({
           id: randomUUID(),
           timestamp: new Date(),
           source: { type: 'addon', id: ctx.id },
           category: EventCategory.MediaOfflineCopyChanged,
-          data: { copyId },
+          data: {},
         }),
       dir: join(ctx.dataDir, OFFLINE_PACKAGES_DIR),
     })
-    // PUBLIC on purpose: a ticket for one file, person and device is the authority, so a download
+    // PUBLIC on purpose: the ticket in the address is a bearer credential for one file, so a download
     // under way in the phone's own service needs no session (D1346).
     await ctx.dataPlane?.serve({
       prefix: OFFLINE_PLANE_PREFIX,
       access: 'public',
       handler: offline.plane({
-        mayUseMedia,
         onSending: (itemId) => activity.hold(itemId),
       }),
     })
     const sweepOffline = (): void => {
       offline.sweep().catch((error: unknown) => {
         logger.warn('offline copies that are over were not deleted', {
-          meta: { error: String(error) },
+          meta: { code: codeOf(error) },
         })
       })
     }

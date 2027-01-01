@@ -84,6 +84,10 @@ export class OfflineRepo {
     return this.holdersWhere({ userId, clientId })
   }
 
+  heldByPerson(userId: string): Promise<HolderRow[]> {
+    return this.holdersWhere({ userId })
+  }
+
   async putHolder(row: HolderRow): Promise<void> {
     await this.db.upsertMany(OFFLINE_HOLDERS, ['copyId', 'userId', 'clientId'], [row])
   }

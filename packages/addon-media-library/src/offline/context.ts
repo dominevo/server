@@ -1,4 +1,6 @@
 /** What the offline half of the library needs, and the one judgement of a copy's state. */
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import type {
   IScopedLogger,
   MediaOfflineCopy,
@@ -20,7 +22,8 @@ export interface OfflineConverter {
   readonly make: (input: {
     readonly jobId: string
     readonly itemId: string
-    readonly userId: string
+    /** Everyone who holds the copy: it is made while one of them may have it. */
+    readonly userIds: string[]
     readonly plan: MediaOfflinePlan
   }) => Promise<{ readonly ok: true } | { readonly ok: false; readonly reason: 'conversion-off' }>
   readonly jobs: (input: { readonly jobIds: string[] }) => Promise<readonly MediaOfflineJob[]>
@@ -55,13 +58,17 @@ export interface OfflineDeps {
   ) => Promise<{ readonly positionMs: number; readonly updatedAt: number } | null>
   readonly serverLanguage: () => string
   readonly converter: OfflineConverter
-  readonly announce: (copyId: string) => void
+  readonly announce: () => void
+  /** An enabled account that holds the Media right; throws when that cannot be read. */
+  readonly mayUseMedia: (userId: string) => Promise<boolean>
   /** Where the small files of the packages are kept. */
   readonly dir: string
 }
 
 export interface OfflineContext extends OfflineDeps {
   readonly repo: OfflineRepo
+  /** The tickets a body is being sent for now, and how many bodies each. */
+  readonly sending: Map<string, number>
 }
 
 /** Whether the converter has to make anything for this plan. */
@@ -72,6 +79,27 @@ export const needsMaking = (plan: MediaOfflinePlan): boolean =>
 export const codeOf = (error: unknown): string => {
   if (!(error instanceof Error)) return 'unknown'
   return 'code' in error && typeof error.code === 'string' ? error.code : error.name
+}
+
+/** The accounts that hold a copy and have not dropped it. */
+export async function holderIds(ctx: OfflineContext, copyId: string): Promise<string[]> {
+  const holders = await ctx.repo.holdersOf(copyId)
+  return [...new Set(holders.filter((row) => row.droppedAt === null).map((row) => row.userId))]
+}
+
+/** The files of a copy, here and at the converter. */
+export async function deleteFiles(ctx: OfflineContext, copy: CopyRow): Promise<void> {
+  const tags = { itemId: copy.itemId, copyId: copy.id }
+  try {
+    await rm(join(ctx.dir, copy.id), { recursive: true, force: true })
+    if (needsMaking(copy.plan)) await ctx.converter.remove({ jobId: copy.id })
+  } catch (error) {
+    // The converter deletes a job nobody removed by itself, later.
+    ctx.logger.warn('offline copy: its files could not all be deleted', {
+      tags,
+      meta: { code: codeOf(error) },
+    })
+  }
 }
 
 export interface CopyStanding {
@@ -93,7 +121,8 @@ export async function failCopy(
     tags: { itemId: copy.itemId, copyId: copy.id },
     meta: { reason: failure },
   })
-  ctx.announce(copy.id)
+  await deleteFiles(ctx, copy)
+  ctx.announce()
   return failed
 }
 
@@ -106,11 +135,10 @@ const waiting = (copy: CopyRow): CopyStanding => ({
 
 /**
  * Where each copy stands now. The converter holds the progress of what it makes; a job it does not
- * know any more is asked for again, in the name of `userId`.
+ * know any more is asked for again, in the name of everyone who holds it.
  */
 export async function standingsOf(
   ctx: OfflineContext,
-  userId: string,
   copies: readonly CopyRow[],
 ): Promise<CopyStanding[]> {
   const asked = copies.filter((copy) => copy.state === 'open' && needsMaking(copy.plan))
@@ -133,7 +161,7 @@ export async function standingsOf(
       if (jobs === null) return waiting(copy)
       const job = jobs.get(copy.id)
       if (job === undefined) {
-        await makeAgain(ctx, userId, copy)
+        await askAgain(ctx, copy)
         return waiting(copy)
       }
       if (job.state === 'failed') {
@@ -149,15 +177,13 @@ export async function standingsOf(
   )
 }
 
-async function makeAgain(ctx: OfflineContext, userId: string, copy: CopyRow): Promise<void> {
+/** Ask the converter for a copy, naming everyone who holds it now. */
+export async function askAgain(ctx: OfflineContext, copy: CopyRow): Promise<void> {
   const tags = { itemId: copy.itemId, copyId: copy.id }
   try {
-    await ctx.converter.make({
-      jobId: copy.id,
-      itemId: copy.itemId,
-      userId,
-      plan: copy.plan,
-    })
+    const userIds = await holderIds(ctx, copy.id)
+    if (userIds.length === 0) return
+    await ctx.converter.make({ jobId: copy.id, itemId: copy.itemId, userIds, plan: copy.plan })
     ctx.logger.info('offline copy asked of the converter again', { tags })
   } catch (error) {
     ctx.logger.warn('offline copy could not be asked of the converter', {

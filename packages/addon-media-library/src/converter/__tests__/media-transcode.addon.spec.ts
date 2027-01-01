@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
   chmodSync,
@@ -341,6 +342,95 @@ describe('the addon', () => {
       expect(await provider.start(START)).toMatchObject({ ok: false })
     } finally {
       if (alive(pid)) process.kill(pid, 'SIGKILL')
+    }
+  })
+
+  const COPY: Parameters<IMediaTranscodeProvider['makeOffline']>[0] = {
+    jobId: 'a'.repeat(32),
+    itemId: 'm',
+    userIds: ['ann'],
+    plan: {
+      video: { stream: 0, codec: 'h264', audio: [] },
+      subtitles: [],
+      durationSec: 12,
+      size: 5,
+      mtimeMs: 1,
+    },
+  }
+  /** A child that stays; the one making an offline copy says its pid. */
+  const offlineChildSaysItsPid = (): (() => number | null) => {
+    const pidFile = join(root, 'offline-pid')
+    world.ffmpegPath = join(root, 'ffmpeg.sh')
+    writeFileSync(
+      world.ffmpegPath,
+      `#!/bin/sh\ncase "$*" in */offline/*) echo $$ > '${pidFile}';; esac\nexec sleep 60\n`,
+    )
+    chmodSync(world.ffmpegPath, 0o755)
+    return () => {
+      const text = existsSync(pidFile) ? readFileSync(pidFile, 'utf8').trim() : ''
+      return text === '' ? null : Number(text)
+    }
+  }
+  const stopped = (pid: number): boolean =>
+    execFileSync('ps', ['-o', 'state=', '-p', String(pid)], { encoding: 'utf8' }).startsWith('T')
+
+  it('converts films when the offline copies cannot start, and says why they are unavailable', async () => {
+    childThatStays()
+    writeFileSync(join(dataDir, 'offline'), 'not a folder')
+    const { provider, logger } = await boot()
+    expect(await provider.start(START)).toMatchObject({ ok: true })
+    await expect(provider.makeOffline(COPY)).rejects.toThrow('offline copies are unavailable')
+    expect(logger.lines.filter((line) => line.level === 'error').map((line) => line.meta)).toEqual(
+      expect.arrayContaining([{ reason: expect.any(String) }]),
+    )
+  })
+
+  it('skips and says a job folder it cannot read', async () => {
+    childThatStays()
+    const odd = join(dataDir, 'offline', 'b'.repeat(32))
+    mkdirSync(join(odd, 'job.json'), { recursive: true })
+    const { provider, logger } = await boot()
+    expect(await provider.offlineJobs({ jobIds: ['b'.repeat(32)] })).toEqual([])
+    expect(existsSync(odd)).toBe(true)
+    expect(logger.lines.some((line) => line.message.includes('skipped'))).toBe(true)
+  })
+
+  it('makes no offline copy while a film is watched', async () => {
+    const pid = offlineChildSaysItsPid()
+    const { provider } = await boot()
+    const film = await provider.start(START)
+    if (!film.ok) throw new Error('refused')
+    await provider.makeOffline(COPY)
+    await new Promise((resolve) => setTimeout(resolve, 2_500))
+    expect(pid()).toBeNull()
+    await provider.close({ streamId: film.streamId, userId: 'ann' })
+    await until(() => pid() !== null, 'the copy starts when the film ends')
+  })
+
+  it('holds the offline child when detection is slow, and refuses no film for it', async () => {
+    const pid = offlineChildSaysItsPid()
+    let inferenceMs = 50
+    const inference = { answered: 0, answeredMs: 0, unanswered: 0, shed: 0, superseded: 0 }
+    world.detection = async () => {
+      inference.answered += 50
+      inference.answeredMs += 50 * inferenceMs
+      return [{ deviceId: 7, phase: 'active', droppedFrames: 0, inference: { ...inference } }]
+    }
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      const { provider } = await boot()
+      await vi.advanceTimersByTimeAsync(READ_EVERY_MS)
+      await provider.makeOffline(COPY)
+      await vi.advanceTimersByTimeAsync(2_000)
+      await until(() => pid() !== null, 'the copy is being made')
+      await vi.advanceTimersByTimeAsync(READ_EVERY_MS)
+      inferenceMs = 90
+      for (let i = 0; i < IN_A_ROW; i += 1) await vi.advanceTimersByTimeAsync(READ_EVERY_MS)
+      await vi.advanceTimersByTimeAsync(2_000)
+      await until(() => stopped(pid() ?? 0), 'the offline child is held')
+      expect(await provider.start(START)).toMatchObject({ ok: true })
+    } finally {
+      vi.useRealTimers()
     }
   })
 

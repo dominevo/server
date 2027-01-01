@@ -35,7 +35,7 @@ const film = (container: string, ...rest: LibraryStream[]) => ({
 describe('what a phone takes offline', () => {
   it('takes a file the phone plays as it is', () => {
     const decided = offlineVideo(film('mp4', stream(1, 'audio', 'aac')), 'ios', [])
-    expect(decided).toEqual({ ok: true, video: null, videoStream: 0 })
+    expect(decided).toEqual({ ok: true, video: null })
   })
 
   it('copies the picture into an MP4 when only the container stands in the way', () => {

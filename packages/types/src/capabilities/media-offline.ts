@@ -42,6 +42,8 @@ export const MediaOfflineSubtitleSchema = z.object({
   name: NonEmptyString,
   language: z.string().nullable(),
   forced: z.boolean(),
+  /** Choosing it makes the copy one that has to be prepared: a track inside the film. */
+  mustPrepare: z.boolean(),
 })
 export type MediaOfflineSubtitle = z.infer<typeof MediaOfflineSubtitleSchema>
 
@@ -64,6 +66,8 @@ export const MEDIA_OFFLINE_REFUSALS = [
   'unknown-track',
   'conversion-off',
   'converter-unavailable',
+  /** This person holds as many copies, or as many made bytes, as one may. */
+  'person-limit',
 ] as const
 export const MediaOfflineRefusalSchema = z.enum(MEDIA_OFFLINE_REFUSALS)
 export type MediaOfflineRefusal = z.infer<typeof MediaOfflineRefusalSchema>
@@ -168,8 +172,6 @@ export const MediaOfflinePlanSchema = z.object({
         .max(16),
     })
     .nullable(),
-  /** The picture of the film, which ends the read of the subtitles. */
-  videoStream: NonNegativeInt,
   /** The text subtitles inside the film to write beside it. */
   subtitles: z.array(z.object({ stream: NonNegativeInt, format: z.enum(['ass', 'srt']) })).max(32),
   /** `null` when the probe could not read it. */

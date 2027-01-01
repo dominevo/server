@@ -3,22 +3,34 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { MediaConversionSource, MediaOfflinePlan, OfflineCopyJob } from '@dominevo/types'
 import { buildOfflineCopyArgv } from '@dominevo/types'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { recordingLogger } from '../../__tests__/helpers.js'
 import type { MakeOutcome, Maker } from '../offline/maker.js'
 import { OfflineQueue, type QueueDeps } from '../offline/queue.js'
+
+/** Holds the deletion of a failed job's files until the spec lets it go. */
+const gate = vi.hoisted((): { wait: (() => Promise<void>) | null } => ({ wait: null }))
+vi.mock('../offline/job-files.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../offline/job-files.js')>()
+  return {
+    ...real,
+    dropOutputs: async (dir: string, jobId: string) => {
+      await gate.wait?.()
+      return real.dropOutputs(dir, jobId)
+    },
+  }
+})
 
 const A = 'a'.repeat(32)
 const B = 'b'.repeat(32)
 const PLAN: MediaOfflinePlan = {
   video: { stream: 0, codec: 'h264', audio: [{ stream: 1, convert: true, language: 'eng' }] },
-  videoStream: 0,
   subtitles: [{ stream: 2, format: 'srt' }],
   durationSec: 100,
   size: 1000,
   mtimeMs: 5,
 }
-const ask = (jobId: string) => ({ jobId, itemId: 'm1', userId: 'ann', plan: PLAN })
+const ask = (jobId: string, userIds = ['ann']) => ({ jobId, itemId: 'm1', userIds, plan: PLAN })
 
 interface Child {
   readonly job: OfflineCopyJob
@@ -36,6 +48,8 @@ let enabled: boolean
 let source: MediaConversionSource
 let queue: OfflineQueue
 let announced: string[]
+/** The accounts the title is hidden from. */
+let hidden: Set<string>
 
 const make: Maker = (job) => {
   let settle: (outcome: MakeOutcome) => void = () => {}
@@ -81,7 +95,7 @@ const make: Maker = (job) => {
 
 const deps = (more: Partial<QueueDeps> = {}): QueueDeps => ({
   dir,
-  source: async () => source,
+  source: async ({ userId }) => (hidden.has(userId) ? { state: 'hidden' as const } : source),
   make,
   space: async () => ({ freeBytes: 1e12, totalBytes: 2e12 }),
   logger: recordingLogger(),
@@ -103,6 +117,8 @@ describe('the queue of offline copies', () => {
     dir = mkdtempSync(join(tmpdir(), 'dominevo-offline-queue-'))
     children = []
     announced = []
+    hidden = new Set()
+    gate.wait = null
     clock = 1_000
     wait = false
     enabled = true
@@ -218,6 +234,42 @@ describe('the queue of offline copies', () => {
     expect(await queue.remove(B)).toBe(true)
     expect(children[1]?.killed).toBe(true)
     expect(existsSync(join(dir, B))).toBe(false)
+  })
+
+  it('judges a shared job against everyone who holds it', async () => {
+    hidden = new Set(['ann'])
+    await queue.make(ask(A, ['ann']))
+    await queue.make(ask(A, ['ann', 'bob']))
+    await queue.tick()
+    await until(() => children.length === 1)
+    children[0]?.end()
+    await until(() => stateOf(A)?.state === 'ready')
+    hidden = new Set(['ann', 'bob'])
+    await queue.make(ask(B, ['ann', 'bob']))
+    await queue.tick()
+    await until(() => stateOf(B)?.state === 'failed')
+    expect(stateOf(B)?.reason).toBe('not-allowed')
+  })
+
+  it('does not bring back a job removed while its failure was being written', async () => {
+    let release = (): void => {}
+    let entered = false
+    gate.wait = () => {
+      entered = true
+      return new Promise<void>((resolve) => {
+        release = resolve
+      })
+    }
+    await queue.make(ask(A))
+    await queue.tick()
+    await until(() => children.length === 1)
+    children[0]?.end({ ok: false, exitCode: 1 })
+    await until(() => entered)
+    const removed = queue.remove(A)
+    release()
+    await removed
+    expect(queue.states([A])).toEqual([])
+    expect(existsSync(join(dir, A))).toBe(false)
   })
 
   it('queues nothing new while conversion is switched off', async () => {

@@ -13,8 +13,6 @@ import type { TicketRow } from './repo.js'
 
 export interface OfflinePlaneDeps {
   readonly ctx: OfflineContext
-  /** An enabled account that holds the Media right; throws when that cannot be read. */
-  readonly mayUseMedia: (userId: string) => Promise<boolean>
   /** A body of this item is being sent; the answer is called when it ends. */
   readonly onSending?: (itemId: string) => () => void
   readonly recheckMs?: number
@@ -34,7 +32,7 @@ export function createOfflinePlaneHandler(deps: OfflinePlaneDeps): PlaneHandler 
   const recheckMs = deps.recheckMs ?? DEFAULT_RECHECK_MS
 
   const allowed = async (ticket: TicketRow, parentId: string | null): Promise<boolean> =>
-    (await deps.mayUseMedia(ticket.userId)) &&
+    (await ctx.mayUseMedia(ticket.userId)) &&
     (await ctx.refusal(ticket.userId, ticket.itemId, parentId)) === null
 
   const serve: PlaneHandler = async (req, res) => {
@@ -110,12 +108,20 @@ export function createOfflinePlaneHandler(deps: OfflinePlaneDeps): PlaneHandler 
       return
     }
     const sentAll = deps.onSending?.(ticket.itemId)
+    ctx.sending.set(ticket.id, (ctx.sending.get(ticket.id) ?? 0) + 1)
     const { exit, sent } = await pump(path, start, end, res, stallMs, {
       everyMs: recheckMs,
-      // A dropped copy and a withdrawn ticket stop a download under way too.
+      // A dropped copy, a withdrawn ticket and an expired one stop a download under way too.
       hidden: async () =>
-        (await ctx.repo.ticket(ticket.id)) === null || !(await allowed(ticket, copy.parentId)),
-    }).finally(() => sentAll?.())
+        (await ctx.repo.ticket(ticket.id)) === null ||
+        ticket.expiresAt <= ctx.now() ||
+        !(await allowed(ticket, copy.parentId)),
+    }).finally(() => {
+      const left = (ctx.sending.get(ticket.id) ?? 1) - 1
+      if (left > 0) ctx.sending.set(ticket.id, left)
+      else ctx.sending.delete(ticket.id)
+      sentAll?.()
+    })
     const line = { tags, meta: { status, fileId: ticket.fileId, start, end, sent, exit } }
     if (exit === 'finished') ctx.logger.debug('offline file served', line)
     else ctx.logger.info(`offline file ended early: ${exit}`, line)

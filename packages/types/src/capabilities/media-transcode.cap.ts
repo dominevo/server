@@ -192,7 +192,7 @@ export const mediaTranscodeCapability = {
       z.object({
         jobId: MediaOfflineCopyIdSchema,
         itemId: NonEmptyString,
-        userId: NonEmptyString,
+        userIds: z.array(NonEmptyString).min(1),
         plan: MediaOfflinePlanSchema,
       }),
       z.discriminatedUnion('ok', [

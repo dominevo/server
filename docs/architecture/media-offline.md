@@ -28,6 +28,18 @@ Live conversion is another thing: [media-conversion.md](./media-conversion.md).
 | The addresses | `offline/plane.ts` |
 | Dropped, expired, swept hourly | `offline/lifecycle.ts` |
 
+## Limits of one person
+
+At most 25 copies and 25 GiB of made files across their devices, one copy always allowed (`offline/limits.ts`); past
+it the answer is `person-limit`. At most 10 devices: the one unused longest gives way.
+
+## Addresses
+
+The address of a file is a bearer credential for that one file ([D1346](../decisions/adr-1346-a-film-taken-offline-is-one-finished-file-behind-a-ticket-of-its-own.md)).
+Opening a copy again gives new addresses and keeps those a body is being sent for, up to 8 a file and device.
+
+## The methods
+
 The methods are on `mediaLibrary`: `offlineOptions`, `prepareOfflineCopy`, `listOfflineCopies`, `openOfflineCopy`,
 `dropOfflineCopy`, `checkOfflineCopies`. The event `media.offline-copy-changed` names a copy and nothing else; the list
 is the truth.
@@ -37,29 +49,25 @@ is the truth.
 Only `original` is offered: the file as it is when the phone plays it, else an MP4 whose picture is copied and whose
 sound is copied, or converted to AAC, as the live conversion decides. Its size is exact for the file as it is, and an
 estimate for one that has to be made. A file nobody probed, or one that only a new picture would serve, offers nothing
-and says why. Text subtitles become one WebVTT each; picture subtitles are not offered.
+and says why. Text subtitles become one WebVTT each. A subtitle inside the film says `mustPrepare`: choosing it makes
+the converter read the film, whatever the film itself needs.
 
 ## The queue
 
 One job at a time on a node, in the order asked. It waits, and the running child is stopped where it is, while a film
-holds a conversion slot or the detection guard holds new films back. While a child runs, the guard counts it as a
-conversion. Switching conversion off refuses new files to make; a file taken as it is needs none. The queue is on disk
-in the converter's data folder (`offline/<copyId>/`): a restart finds finished files ready and starts half-made ones
-again. All copies together may take 50 GB, and no file is started that would leave less than 10 % of the disk free.
+holds a conversion slot or the detection guard holds new films back. When detection is slow and only the offline child
+loads the node, the guard holds that child and no film is refused for it. A job is made while one of its holders may
+have the title. Switching conversion off refuses new files to make. The queue is on disk in the converter's data folder
+(`offline/<copyId>/`): a restart finds finished files ready and starts half-made ones again. A job folder that cannot
+be read is left and logged; a queue that cannot start makes offline copies unavailable and changes nothing for films.
 
 ## Access
 
 `checkOfflineCopies` answers, for each copy a phone holds: `keep`, or `remove` with `no-longer-allowed`, `age-limit`,
-or `signed-out-elsewhere` (the person asking never asked for that copy). A title that left the library, and an id the
-hub does not know, are `keep`.
+or `signed-out-elsewhere` (the person asking never asked for that copy). It is not part of the Media feature: a person
+who lost that right is told `remove` for their own copies and `keep` for every other id. A title that left the library,
+and an id the hub does not know, are `keep`.
 
 An address answers `403` when its ticket is unknown or past its day, `404` when the person may not have the title or
-the file is gone, `412` when the source changed (the copy is then `failed (source-changed)`), `503` when what the person
-may see cannot be read.
-
-## Limits
-
-- On Windows the child cannot be stopped where it is: a running file is finished, and the next one waits.
-- The limit of 50 GB and the folder are not settings.
-- A person who lost the Media right cannot call `checkOfflineCopies`; their addresses answer `404`.
-- The subtitle files beside a film are read when the copy is opened, not when it is made.
+the file is gone, `412` when the source changed (the copy is then `failed (source-changed)` and its made files are
+deleted), `503` when what the person may see cannot be read.

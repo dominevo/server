@@ -2,6 +2,7 @@
 import type { PlaneHandler } from '../plane-access.js'
 import { createOfflineCopies, type OfflineCopies } from './copies.js'
 import type { OfflineContext, OfflineDeps } from './context.js'
+import { answered } from './errors.js'
 import { sweepCopies } from './lifecycle.js'
 import { createOfflineOpener } from './open.js'
 import { createOfflinePlaneHandler, type OfflinePlaneDeps } from './plane.js'
@@ -17,9 +18,20 @@ export interface MediaOffline {
 }
 
 export function createMediaOffline(deps: OfflineDeps): MediaOffline {
-  const ctx: OfflineContext = { ...deps, repo: new OfflineRepo(deps.db, deps.logger) }
+  const ctx: OfflineContext = {
+    ...deps,
+    repo: new OfflineRepo(deps.db, deps.logger),
+    sending: new Map(),
+  }
+  const copies = createOfflineCopies(ctx)
+  const opener = createOfflineOpener(ctx)
   return {
-    provider: { ...createOfflineCopies(ctx), ...createOfflineOpener(ctx) },
+    provider: {
+      ...copies,
+      prepareOfflineCopy: (input) => answered(ctx, () => copies.prepareOfflineCopy(input)),
+      dropOfflineCopy: (input) => answered(ctx, () => copies.dropOfflineCopy(input)),
+      openOfflineCopy: (input) => answered(ctx, () => opener.openOfflineCopy(input)),
+    },
     plane: (plane) => createOfflinePlaneHandler({ ...plane, ctx }),
     sweep: () => sweepCopies(ctx),
   }

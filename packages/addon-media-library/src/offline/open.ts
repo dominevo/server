@@ -17,13 +17,15 @@ import { HUB_PLANE_BASE } from '../library-store.js'
 import { offeredSubtitles } from './choices.js'
 import { COPY_KEPT_MS, failCopy, type OfflineContext, standingsOf } from './context.js'
 import { filmOf } from './copies.js'
-import type { CopyRow } from './repo.js'
+import type { CopyRow, TicketRow } from './repo.js'
 
 export const OFFLINE_PLANE_PREFIX = 'offline'
 /** How long the address of a file works. */
 export const TICKET_MS = 24 * 60 * 60_000
-/** Addresses of one file that work at once: a download under way keeps the one it has. */
-const TICKETS_KEPT = 3
+/** Addresses of one file and device kept while no body is sent for them. */
+const TICKETS_IDLE_KEPT = 3
+/** And in all: past this the oldest goes, in use or not. */
+const TICKETS_MAX = 8
 
 export const ticketHash = (ticket: string): string =>
   createHash('sha256').update(ticket).digest('hex')
@@ -89,13 +91,24 @@ async function detailsOf(
   return Buffer.from(JSON.stringify(details), 'utf8')
 }
 
+/** Of the earlier addresses of one file, those a new one pushes out. */
+function pushedOut(ctx: OfflineContext, earlier: readonly TicketRow[]): TicketRow[] {
+  const newest = earlier.toSorted((a, b) => b.createdAt - a.createdAt)
+  const idle = newest.filter((row) => !ctx.sending.has(row.id))
+  const spare = new Set(idle.slice(0, TICKETS_IDLE_KEPT - 1))
+  const kept = new Set(
+    newest.filter((row) => ctx.sending.has(row.id) || spare.has(row)).slice(0, TICKETS_MAX - 1),
+  )
+  return newest.filter((row) => !kept.has(row))
+}
+
 export function createOfflineOpener(
   ctx: OfflineContext,
 ): Pick<IMediaLibraryProvider, 'openOfflineCopy'> {
   return {
     openOfflineCopy: async ({ copyId, clientId, language, caller }) => {
       const { userId } = caller
-      const held = (await ctx.repo.holdersOf(copyId)).some(
+      const held = (await ctx.repo.holdersOf(copyId)).find(
         (row) => row.userId === userId && row.clientId === clientId && row.droppedAt === null,
       )
       const copy = held ? await ctx.repo.copy(copyId) : null
@@ -107,7 +120,7 @@ export function createOfflineOpener(
         await failCopy(ctx, copy, 'source-changed')
         return null
       }
-      const [standing] = await standingsOf(ctx, userId, [copy])
+      const [standing] = await standingsOf(ctx, [copy])
       if (standing === undefined || standing.state !== 'ready') return null
       const { job } = standing
 
@@ -193,6 +206,8 @@ export function createOfflineOpener(
       })
 
       const now = ctx.now()
+      // This device used its copies now.
+      if (held !== undefined) await ctx.repo.putHolder({ ...held, askedAt: now })
       // Never longer than the copy itself is kept.
       const keptUntil = Math.max(copy.readyAt ?? now, copy.askedAt) + COPY_KEPT_MS
       const expiresAt = Math.min(now + TICKET_MS, keptUntil)
@@ -219,11 +234,11 @@ export function createOfflineOpener(
           createdAt: now,
           expiresAt,
         })
-        const old = earlier
-          .filter((row) => row.fileId === fileId)
-          .toSorted((a, b) => b.createdAt - a.createdAt)
-          .slice(TICKETS_KEPT - 1)
-        for (const row of old) await ctx.repo.dropTickets({ id: row.id })
+        for (const row of pushedOut(
+          ctx,
+          earlier.filter((row) => row.fileId === fileId),
+        ))
+          await ctx.repo.dropTickets({ id: row.id })
         answered.push({
           fileId,
           kind,

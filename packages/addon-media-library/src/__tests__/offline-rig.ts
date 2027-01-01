@@ -1,5 +1,5 @@
 /** A library with real files, the real store over real SQLite, and the offline plane on a socket. */
-import { mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, realpathSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { join } from 'node:path'
 import type { MediaOfflineJob, MediaOfflinePlan } from '@dominevo/types'
@@ -51,16 +51,33 @@ export interface OfflineRig {
   readonly offline: MediaOffline
   readonly converter: FakeConverter
   readonly logger: RecordingLogger
-  readonly announced: string[]
+  /** What each change event was given. */
+  readonly announced: unknown[][]
+  readonly db: RealDb['db']
   readonly clock: { now: number }
   /** Accounts that hold the Media right no more. */
   readonly without: Set<string>
   /** The title leaves the library. */
   forget(itemId: string): Promise<void>
+  /** Another film of `sizeBytes`, in the same container. */
+  addFilm(itemId: string, sizeBytes: number): Promise<void>
+  /** Run once the subtitle files of a film are listed, inside each ask. */
+  hold: () => Promise<void>
   close(): Promise<void>
 }
 
-export async function offlineRig(container: 'mp4' | 'mkv' = 'mp4'): Promise<OfflineRig> {
+export interface RigOptions {
+  /** The bytes of the film; a large one stays in flight while its reader waits. */
+  readonly body?: Buffer
+  /** A text subtitle inside the film. */
+  readonly embedded?: boolean
+}
+
+export async function offlineRig(
+  container: 'mp4' | 'mkv' = 'mp4',
+  options: RigOptions = {},
+): Promise<OfflineRig> {
+  const body = options.body ?? BODY
   const real: RealDb = await openRealDb()
   const logger = recordingLogger()
   const clock = { now: NOW }
@@ -74,7 +91,7 @@ export async function offlineRig(container: 'mp4' | 'mkv' = 'mp4'): Promise<Offl
   const root = join(realpathSync(real.dir), 'library')
   mkdirSync(root)
   const film = join(root, `film.${container}`)
-  writeFileSync(film, BODY)
+  writeFileSync(film, body)
   writeFileSync(join(root, 'film.en.srt'), '1\n00:00:01,000 --> 00:00:02,000\nhello\n')
   await real.db.upsertMany(
     ITEMS,
@@ -87,13 +104,18 @@ export async function offlineRig(container: 'mp4' | 'mkv' = 'mp4'): Promise<Offl
     [
       {
         path: film,
-        sizeBytes: BODY.length,
+        sizeBytes: body.length,
         mtimeMs: Math.trunc(statSync(film).mtimeMs),
         probedAt: 1,
         probeOk: true,
         container,
         durationMs: 60_000,
-        streams: [stream(0, 'video', 'h264'), stream(1, 'audio', 'aac'), stream(2, 'audio', 'dts')],
+        streams: [
+          stream(0, 'video', 'h264'),
+          stream(1, 'audio', 'aac'),
+          stream(2, 'audio', 'dts'),
+          ...(options.embedded === true ? [stream(3, 'subtitle', 'subrip')] : []),
+        ],
         chapters: [],
         probeError: null,
       },
@@ -108,22 +130,23 @@ export async function offlineRig(container: 'mp4' | 'mkv' = 'mp4'): Promise<Offl
     finish(jobId) {
       mkdirSync(join(made, jobId), { recursive: true })
       const path = join(made, jobId, 'video.mp4')
-      const body = Buffer.alloc(500, 3)
-      writeFileSync(path, body)
+      const bytes = Buffer.alloc(500, 3)
+      writeFileSync(path, bytes)
       converter.jobs.set(jobId, {
         jobId,
         state: 'ready',
         percent: null,
         reason: null,
         readyAt: clock.now,
-        video: { path, size: body.length },
+        video: { path, size: bytes.length },
         subtitles: [],
       })
-      return body
+      return bytes
     },
   }
   const without = new Set<string>()
-  const announced: string[] = []
+  const announced: unknown[][] = []
+  const waits: { hold: () => Promise<void> } = { hold: async () => undefined }
   const roots = async (): Promise<readonly string[]> => [root]
   const offline = createMediaOffline({
     db: real.db,
@@ -134,11 +157,16 @@ export async function offlineRig(container: 'mp4' | 'mkv' = 'mp4'): Promise<Offl
     refusal: (userId, itemId, parentId) => store.whyHeldRefused(userId, itemId, parentId),
     servable: async (path) => resolveServable(path, await roots()),
     stat: fileVersionOf,
-    subtitleFiles: async (userId, itemId) =>
-      servableSubtitleFiles(await store.subtitleSidecars(userId, itemId), await roots()),
+    subtitleFiles: async (userId, itemId) => {
+      const listed = await store.subtitleSidecars(userId, itemId)
+      const found = await servableSubtitleFiles(listed, await roots())
+      await waits.hold()
+      return found
+    },
     cover: async () => ({ bytes: Buffer.from([1, 2, 3]), contentType: 'image/jpeg' }),
     resume: async () => ({ positionMs: 5_000, updatedAt: NOW }),
     serverLanguage: () => 'en',
+    mayUseMedia: async (userId) => !without.has(userId),
     converter: {
       make: async ({ jobId, plan }) => {
         converter.asked.push({ jobId, plan })
@@ -158,15 +186,13 @@ export async function offlineRig(container: 'mp4' | 'mkv' = 'mp4'): Promise<Offl
       remove: async ({ jobId }) => {
         converter.removed.push(jobId)
         converter.jobs.delete(jobId)
+        rmSync(join(made, jobId), { recursive: true, force: true })
       },
     },
-    announce: (copyId) => announced.push(copyId),
+    announce: (...said: unknown[]) => announced.push(said),
     dir: join(realpathSync(real.dir), 'packages'),
   })
-  const handler = offline.plane({
-    mayUseMedia: async (userId) => !without.has(userId),
-    recheckMs: 10,
-  })
+  const handler = offline.plane({ recheckMs: 10 })
   const server: Server = createServer((req, res) => void handler(req, res))
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   const address = server.address()
@@ -182,8 +208,44 @@ export async function offlineRig(container: 'mp4' | 'mkv' = 'mp4'): Promise<Offl
     announced,
     clock,
     without,
+    db: real.db,
+    get hold() {
+      return waits.hold
+    },
+    set hold(next) {
+      waits.hold = next
+    },
     forget: async (itemId) => {
       await real.db.deleteWhere(ITEMS, { where: { id: itemId } })
+    },
+    addFilm: async (itemId, sizeBytes) => {
+      const path = join(root, `${itemId}.${container}`)
+      writeFileSync(path, '')
+      // Sparse: the length is real, the disk is not used.
+      truncateSync(path, sizeBytes)
+      await real.db.upsertMany(
+        ITEMS,
+        ['id'],
+        [asDb(itemRow({ id: itemId, kind: 'movie', title: itemId, filePath: path }))],
+      )
+      await real.db.upsertMany(
+        FILES,
+        ['path'],
+        [
+          {
+            path,
+            sizeBytes,
+            mtimeMs: Math.trunc(statSync(path).mtimeMs),
+            probedAt: 1,
+            probeOk: true,
+            container,
+            durationMs: 60_000,
+            streams: [stream(0, 'video', 'h264'), stream(1, 'audio', 'aac')],
+            chapters: [],
+            probeError: null,
+          },
+        ],
+      )
     },
     close: async () => {
       server.closeAllConnections()

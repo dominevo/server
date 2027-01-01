@@ -1,8 +1,27 @@
 /** The end of a copy: dropped by everybody who asked for it, or kept long enough. */
-import { rm } from 'node:fs/promises'
-import { join } from 'node:path'
-import { codeOf, COPY_KEPT_MS, needsMaking, type OfflineContext, standingsOf } from './context.js'
-import type { CopyRow } from './repo.js'
+import {
+  askAgain,
+  COPY_KEPT_MS,
+  deleteFiles,
+  needsMaking,
+  type OfflineContext,
+  standingsOf,
+} from './context.js'
+import type { CopyRow, HolderRow } from './repo.js'
+
+/** One device lets a copy go; the copy goes with the last one. */
+export async function releaseHolder(ctx: OfflineContext, holder: HolderRow): Promise<void> {
+  const { copyId, userId, clientId } = holder
+  await ctx.repo.putHolder({ ...holder, droppedAt: ctx.now() })
+  await ctx.repo.dropTickets({ copyId, userId, clientId })
+  const copy = await ctx.repo.copy(copyId)
+  if (copy === null || copy.state === 'expired') return
+  const others = (await ctx.repo.holdersOf(copyId)).some((row) => row.droppedAt === null)
+  if (!others) await expireCopy(ctx, copy, 'dropped')
+  // Still being made: the converter is told who holds it now.
+  else if (copy.state === 'open' && copy.readyAt === null && needsMaking(copy.plan))
+    await askAgain(ctx, copy)
+}
 
 /** Its files and addresses go; who held it is remembered. */
 export async function expireCopy(
@@ -15,20 +34,9 @@ export async function expireCopy(
   await ctx.repo.dropTickets({ copyId: copy.id })
   for (const holder of await ctx.repo.holdersOf(copy.id))
     if (holder.droppedAt === null) await ctx.repo.putHolder({ ...holder, droppedAt: ctx.now() })
-  await rm(join(ctx.dir, copy.id), { recursive: true, force: true })
-  if (needsMaking(copy.plan)) {
-    try {
-      await ctx.converter.remove({ jobId: copy.id })
-    } catch (error) {
-      // The converter deletes a job nobody removed by itself, later.
-      ctx.logger.warn('offline copy: the converter could not be told to delete it', {
-        tags,
-        meta: { code: codeOf(error) },
-      })
-    }
-  }
+  await deleteFiles(ctx, copy)
   ctx.logger.info('offline copy gone', { tags, meta: { why } })
-  ctx.announce(copy.id)
+  ctx.announce()
 }
 
 /** What is over goes. Run at start and every hour. */
@@ -42,7 +50,7 @@ export async function sweepCopies(ctx: OfflineContext): Promise<void> {
       continue
     }
     // Asked here, so a copy nobody looked at is known to be ready.
-    const [standing] = await standingsOf(ctx, holder.userId, [copy])
+    const [standing] = await standingsOf(ctx, [copy])
     if (standing === undefined) continue
     const current = standing.copy
     if (standing.state !== 'ready' && standing.state !== 'failed') continue
