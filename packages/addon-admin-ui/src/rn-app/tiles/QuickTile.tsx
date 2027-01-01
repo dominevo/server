@@ -6,7 +6,12 @@
 import { Icon } from '@dominevo/viewer-kit'
 import type { ReactElement, ReactNode } from 'react'
 import { Pressable, Text, useWindowDimensions, View } from 'react-native'
-import { drawsKeys, type QuickForm, type QuickKeySet, type Rocker } from '../map/quick-keys'
+import {
+  drawsKeys,
+  type QuickForm,
+  type QuickKeySet,
+  type Rocker,
+} from '../../dashboards/model/quick-keys'
 import { BaseTile, type BaseTileData } from './BaseTile'
 import { useTileLook } from './look'
 import { openerActions, TitleRow, TOUCH } from './parts'

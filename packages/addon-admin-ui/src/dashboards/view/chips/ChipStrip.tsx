@@ -15,6 +15,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  Button,
   IconButton,
 } from '@dominevo/ui-library'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -63,8 +64,9 @@ function ChipButton(props: ChipButtonProps): ReactNode {
   const lift = (): void => clearTimeout(timer.current)
   useEffect(() => lift, [])
   return (
-    <button
+    <Button
       type="button"
+      variant="unstyled"
       data-testid={`chip-${id}`}
       data-alert={face.alert}
       aria-label={[face.title, face.value, does].join(', ')}
@@ -93,7 +95,7 @@ function ChipButton(props: ChipButtonProps): ReactNode {
       }}
     >
       <ChipPill face={face} mark={mark} busy={busy === true} stale={stale} />
-    </button>
+    </Button>
   )
 }
 
@@ -190,13 +192,14 @@ function PeopleChip({ chip, household, people, stale }: PeopleChipProps): ReactN
               <ul className="flex flex-col gap-1">
                 {seen.seen.map((one) => (
                   <li key={one.key}>
-                    <button
+                    <Button
                       type="button"
+                      variant="unstyled"
                       className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-semibold text-foreground hover:bg-surface-hover"
                       onClick={() => open(one)}
                     >
                       {one.name}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

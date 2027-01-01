@@ -68,7 +68,12 @@ export function useStyleDraft(options: StyleDraftOptions): StyleDraft {
   const sizes = drawn && style !== null ? scaleOf(drawn, tile, style)?.sizes : undefined
   const readsHistory = useReadsHistory(callerId, deviceId, tile, subject)
   const offered =
-    subject && offeredStyles(subject, { readsHistory, readsCard: isAdmin && canBeCard(widget) })
+    subject &&
+    offeredStyles(subject, {
+      readsHistory,
+      readsCard: isAdmin && canBeCard(widget),
+      hasRemote: tile?.remote === true,
+    })
   return {
     // The one it has stays among them, also for who would not be offered it.
     choices: subject && [

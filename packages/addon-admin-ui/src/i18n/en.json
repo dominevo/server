@@ -17444,7 +17444,8 @@
         "control": "Control",
         "chart": "Chart",
         "image": "Image",
-        "full": "Complete"
+        "full": "Complete",
+        "remote": "Remote"
       },
       "about": {
         "now": "Stays as it is, with the look and the size it has today.",
@@ -17459,7 +17460,8 @@
         "weatherSimple": "The weather now.",
         "roomSimple": "How the room is. A tap opens its devices.",
         "lampsSimple": "How many are on. A tap opens them one by one.",
-        "full": "The whole card of the device, on the page."
+        "full": "The whole card of the device, on the page.",
+        "remote": "The keys of its remote that fit the size: power, volume, channels, the arrows."
       },
       "becomes": "From <strong>{{from}}</strong> it becomes <strong>{{to}}</strong>, the nearest size of this style.",
       "dragCorner": "For the size, drag a corner on the page.",
@@ -17496,6 +17498,23 @@
       "back": "Back to the first chips",
       "notRun": "Not run",
       "running": "running"
+    },
+    "remoteKeys": {
+      "power": "Power",
+      "volume": "VOL",
+      "channel": "CH",
+      "volumeUp": "Volume up",
+      "volumeDown": "Volume down",
+      "channelUp": "Channel up",
+      "channelDown": "Channel down",
+      "up": "Up",
+      "down": "Down",
+      "left": "Left",
+      "right": "Right",
+      "ok": "OK",
+      "home": "Home",
+      "refused": "The remote did not send this key.",
+      "unknown": "This key may not have been sent."
     }
   },
   "apps": {

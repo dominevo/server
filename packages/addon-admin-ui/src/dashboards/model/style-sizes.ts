@@ -19,6 +19,7 @@ const DRAWN_STYLES = [
   'chart',
   'image',
   'full',
+  'remote',
 ] as const satisfies readonly DashboardWidgetStyle[]
 export type DrawnStyle = (typeof DRAWN_STYLES)[number]
 
@@ -92,6 +93,12 @@ const SIMPLE: StyleScale = {
 const DIMMED: StyleScale = {
   sizes: [size(1, 1), size(2, 1), size(4, 1), size(2, 2), size(2, 3), size(4, 2)],
   start: size(2, 3),
+}
+
+/** The keys of its remote, by the room there is: none in one cell, the arrows in four by two. */
+const REMOTE: StyleScale = {
+  sizes: [size(1, 1), size(2, 1), size(4, 1), size(2, 2), size(4, 2)],
+  start: size(4, 1),
 }
 
 /** What has nothing to command. */
@@ -213,6 +220,7 @@ export function stylesOf(subject: StyleSubject): readonly DrawnStyle[] {
   return [
     'simple',
     ...(isWatched(subject) ? [] : ['control' as const]),
+    ...(subject === 'player' ? ['remote' as const] : []),
     ...(isCharted(subject) ? ['chart' as const] : []),
     ...(isPictured(subject) ? ['image' as const] : []),
     ...(WITHOUT_CARD.has(subject) ? [] : ['full' as const]),
@@ -224,6 +232,8 @@ export interface StyleOffer {
   readonly readsHistory: boolean
   /** The hub gives what is on the card of a device to this person. */
   readonly readsCard: boolean
+  /** The device has a remote this person may use. */
+  readonly hasRemote: boolean
 }
 
 /** Their chart is the line of a day. The others are drawn from what is so now. */
@@ -237,10 +247,11 @@ export const chartsHistory = (subject: StyleSubject): boolean =>
 /** The styles one person can choose for a device: none that would only say it is not for them. */
 export const offeredStyles = (
   subject: StyleSubject,
-  { readsHistory, readsCard }: StyleOffer,
+  { readsHistory, readsCard, hasRemote }: StyleOffer,
 ): readonly DrawnStyle[] =>
   stylesOf(subject).filter((style) => {
     if (style === 'full') return readsCard
+    if (style === 'remote') return hasRemote
     return style !== 'chart' || !chartsHistory(subject) || readsHistory
   })
 
@@ -260,6 +271,8 @@ export const firstOf = (subject: StyleSubject, offered: readonly DrawnStyle[]): 
 export function fittingStyle(subject: StyleSubject, style: DrawnStyle): DrawnStyle {
   const styles = stylesOf(subject)
   if (styles.includes(style)) return style
+  // The keys of a remote are of a player: any other device has no style.
+  if (style === 'remote') return 'simple'
   return styles.includes('control') ? 'control' : 'simple'
 }
 
@@ -275,6 +288,7 @@ export function scaleOf(
 ): StyleScale | null {
   const drawn = fittingStyle(subject, style)
   if (drawn === 'full') return null
+  if (drawn === 'remote') return REMOTE
   if (drawn === 'chart' && isCharted(subject)) return CHART[subject]
   if (drawn === 'image' && isPictured(subject)) return IMAGE[subject]
   if (drawn === 'simple' || isWatched(subject)) return SIMPLE
@@ -321,6 +335,7 @@ const ALL: Readonly<Record<DrawnStyle, readonly GridSize[]>> = {
   chart: allOf(Object.values(CHART)),
   image: COVER.sizes,
   full: CARD_SIZES,
+  remote: REMOTE.sizes,
 }
 
 /**

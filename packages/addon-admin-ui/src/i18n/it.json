@@ -17466,7 +17466,8 @@
         "control": "Comando",
         "chart": "Grafico",
         "image": "Immagine",
-        "full": "Completa"
+        "full": "Completa",
+        "remote": "Telecomando"
       },
       "about": {
         "now": "Resta com'è, con l'aspetto e la misura di oggi.",
@@ -17481,7 +17482,8 @@
         "weatherSimple": "Il tempo adesso.",
         "roomSimple": "Com'è la stanza. Toccandola si aprono i suoi dispositivi.",
         "lampsSimple": "Quante sono accese. Toccando si aprono una per una.",
-        "full": "La scheda intera del dispositivo, sulla pagina."
+        "full": "La scheda intera del dispositivo, sulla pagina.",
+        "remote": "I tasti del telecomando che stanno nella dimensione: accensione, volume, canali, frecce."
       },
       "becomes": "Da <strong>{{from}}</strong> diventa <strong>{{to}}</strong>, la misura più vicina di questo stile.",
       "dragCorner": "Per la misura trascina un angolo sulla pagina.",
@@ -17518,6 +17520,23 @@
       "back": "Torna ai primi chip",
       "notRun": "Non eseguito",
       "running": "in corso"
+    },
+    "remoteKeys": {
+      "power": "Accensione",
+      "volume": "VOL",
+      "channel": "CH",
+      "volumeUp": "Volume su",
+      "volumeDown": "Volume giù",
+      "channelUp": "Canale su",
+      "channelDown": "Canale giù",
+      "up": "Su",
+      "down": "Giù",
+      "left": "Sinistra",
+      "right": "Destra",
+      "ok": "OK",
+      "home": "Home",
+      "refused": "Il telecomando non ha inviato questo tasto.",
+      "unknown": "Questo tasto potrebbe non essere stato inviato."
     }
   },
   "apps": {

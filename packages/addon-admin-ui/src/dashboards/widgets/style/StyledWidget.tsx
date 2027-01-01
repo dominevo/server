@@ -42,6 +42,7 @@ import { EnergyForm } from './EnergyForm'
 import { PictureForm } from './PictureForm'
 import { PlayerForm } from './PlayerForm'
 import { Header } from './parts'
+import { RemoteForm } from './RemoteForm'
 import { RoomForm } from './RoomForm'
 import { RoomLightsForm } from './RoomLightsForm'
 import { SimpleTile } from './SimpleTile'
@@ -69,6 +70,8 @@ interface FormProps extends ControlProps {
   readonly subject: StyleSubject
   /** With its picture, and not only its controls. */
   readonly picture: boolean
+  /** In the remote style: what is drawn where its size or its device has no key. */
+  readonly remote?: ReactNode
 }
 
 /** One cell: the icon of what it is and the word for it, on the colour of its state. */
@@ -119,7 +122,8 @@ function SceneStrip(props: ControlProps): ReactNode {
 }
 
 function ControlForm(props: FormProps): ReactNode {
-  const { subject, size, picture } = props
+  const { subject, size, picture, remote } = props
+  if (remote !== undefined) return <RemoteForm {...props} fallback={remote} />
   if (size.w === 1) return <CellForm {...props} />
   if (picture) return <PictureForm {...props} />
   switch (subject) {
@@ -157,10 +161,11 @@ interface StyledTileProps {
 interface ControlTileProps extends StyledTileProps {
   readonly subject: StyleSubject
   readonly picture?: boolean
+  readonly remote?: ReactNode
 }
 
 function ControlTile(props: ControlTileProps): ReactNode {
-  const { deviceId, tile, title, look, size, subject, picture = false } = props
+  const { deviceId, tile, title, look, size, subject, picture = false, remote } = props
   const { t, i18n } = useTranslation()
   const commands = useTileCommands(deviceId, tile)
   const unknown = subject !== 'scene' && tile.state === 'unknown'
@@ -179,6 +184,7 @@ function ControlTile(props: ControlTileProps): ReactNode {
       // What an unknown one offers is buttons, and not the form of what it is.
       subject={unknown ? 'buttons' : subject}
       picture={picture}
+      {...(remote !== undefined && { remote })}
       deviceId={deviceId}
       tile={tile}
       commands={commands}
@@ -273,6 +279,11 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
     )
   }
   if (style === 'simple') return simple
+  if (style === 'remote') {
+    // The keys are of a remote this device has, and of one that is there.
+    if (tile.remote !== true || tile.state === 'offline') return simple
+    return <ControlTile {...props} subject="player" remote={simple} />
+  }
   if (style === 'chart' && size.w > 1 && tile.state !== 'offline') {
     return (
       <ChartForm

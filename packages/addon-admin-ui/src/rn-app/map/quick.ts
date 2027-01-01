@@ -7,7 +7,7 @@ import { canHaveStyle } from '../../dashboards/model/style-sizes'
 import type { QuickWords } from '../tiles/QuickTile'
 import type { MapContext } from './context'
 import type { Drawn } from './drawn'
-import { quickFormOf, quickKeySet } from './quick-keys'
+import { KEY_WORDS, quickFormOf, quickKeySet } from '../../dashboards/model/quick-keys'
 import { iconOf, lineOf, nameOf, tileState, toneOfTile } from './state'
 
 /** A widget set to this style, of a player that has a remote this person may use. */
@@ -17,27 +17,9 @@ export const isQuick = ({ widget }: Pick<MapContext, 'widget'>, tile: DeviceTile
   tile.remote === true &&
   !onlyLooked(tile)
 
-const WORD_KEYS = {
-  volume: 'volume',
-  channel: 'channel',
-  power: 'power',
-  power_on: 'power',
-  power_off: 'power',
-  volume_up: 'volumeUp',
-  volume_down: 'volumeDown',
-  channel_up: 'channelUp',
-  channel_down: 'channelDown',
-  up: 'up',
-  down: 'down',
-  left: 'left',
-  right: 'right',
-  ok: 'ok',
-  home: 'home',
-} as const
-
 function wordsOf({ text }: MapContext): QuickWords {
   return Object.fromEntries(
-    Object.entries(WORD_KEYS).map(([role, key]) => [role, text(`dashboardsApp.quick.${key}`)]),
+    Object.entries(KEY_WORDS).map(([role, key]) => [role, text(`dashboardsApp.quick.${key}`)]),
   )
 }
 

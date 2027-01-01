@@ -36,6 +36,7 @@ describe('the sizes of a style', () => {
     ['alarm', 'control', 5, '2x3 4x2 4x3', '4x2'],
     ['alarm', 'control', 6, '2x3 4x2 4x3', '4x2'],
     ['player', 'control', null, '2x1 4x1 2x2 4x2', '4x1'],
+    ['player', 'remote', null, '1x1 2x1 4x1 2x2 4x2', '4x1'],
     ['climate', 'chart', null, '2x1 4x1 2x2 4x2 6x2 6x3', '4x2'],
     ['reading', 'chart', null, '2x1 4x1 2x2 4x2 6x2 6x3', '4x2'],
     ['battery', 'chart', null, '2x1 4x1 2x2', '2x2'],
@@ -82,14 +83,14 @@ describe('the styles of a device', () => {
       expect(stylesOf(subject)).toContain('chart')
       expect(firstOf(subject, stylesOf(subject))).toBe(starts[subject])
       expect(scaleOf(subject, 'chart', null)).toEqual(scaleOf('reading', 'chart', null))
-      expect(offeredStyles(subject, { readsHistory: false, readsCard: true })).not.toContain(
-        'chart',
-      )
+      expect(
+        offeredStyles(subject, { readsHistory: false, readsCard: true, hasRemote: false }),
+      ).not.toContain('chart')
     }
   })
 
   it('start with the picture where that is what there is to see', () => {
-    expect(stylesOf('player')).toEqual(['simple', 'control', 'image', 'full'])
+    expect(stylesOf('player')).toEqual(['simple', 'control', 'remote', 'image', 'full'])
     expect(firstOf('player', stylesOf('player'))).toBe('control')
     expect(stylesOf('camera')).toEqual(['simple', 'chart', 'image'])
     expect(stylesOf('playing')).toEqual(['simple', 'image', 'full'])
@@ -100,7 +101,7 @@ describe('the styles of a device', () => {
 
   it('offer the line of a day only to who may read it; the bar of a battery is for everybody', () => {
     const forPerson = (subject: StyleSubject) =>
-      offeredStyles(subject, { readsHistory: false, readsCard: false })
+      offeredStyles(subject, { readsHistory: false, readsCard: false, hasRemote: false })
     expect(forPerson('reading')).toEqual(['simple'])
     expect(firstOf('reading', forPerson('reading'))).toBe('simple')
     expect(forPerson('climate')).toEqual(['simple', 'control'])
@@ -108,16 +109,30 @@ describe('the styles of a device', () => {
     // What is so now is no history.
     expect(forPerson('energy')).toEqual(['simple', 'chart'])
     expect(forPerson('weather')).toEqual(['simple', 'chart'])
-    expect(offeredStyles('climate', { readsHistory: true, readsCard: true })).toEqual(
-      stylesOf('climate'),
-    )
+    expect(
+      offeredStyles('climate', { readsHistory: true, readsCard: true, hasRemote: false }),
+    ).toEqual(stylesOf('climate'))
     // Drawn the same for everybody: who may not read it is told so.
     expect(fittingStyle('reading', 'chart')).toBe('chart')
   })
 
+  it('offer the keys of a remote only for a player that has one, and to no other device', () => {
+    const offered = (hasRemote: boolean) =>
+      offeredStyles('player', { readsHistory: true, readsCard: false, hasRemote })
+    expect(offered(true)).toEqual(['simple', 'control', 'remote', 'image'])
+    expect(offered(false)).toEqual(['simple', 'control', 'image'])
+    expect(fittingStyle('player', 'remote')).toBe('remote')
+    // Any other device set to it is drawn as one without a style, and never first in it.
+    for (const subject of ['light', 'playing', 'reading', 'lock'] as const) {
+      expect(stylesOf(subject)).not.toContain('remote')
+      expect(fittingStyle(subject, 'remote')).toBe('simple')
+    }
+    expect(firstOf('player', offered(true))).toBe('control')
+  })
+
   it('offer the whole card only to who may read what is on it, and draw it the same for everybody', () => {
     const offered = (readsCard: boolean) =>
-      offeredStyles('light', { readsHistory: true, readsCard })
+      offeredStyles('light', { readsHistory: true, readsCard, hasRemote: false })
     expect(offered(true)).toEqual(['simple', 'control', 'full'])
     expect(offered(false)).toEqual(['simple', 'control'])
     expect(fittingStyle('light', 'full')).toBe('full')

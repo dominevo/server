@@ -1,6 +1,6 @@
 /** Which keys a remote-style tile draws: by its size, and only those the layout of the device has. */
 import { describe, expect, it } from 'vitest'
-import { drawsKeys, quickFormOf, quickKeySet, repeats } from '../map/quick-keys'
+import { drawsKeys, quickFormOf, quickKeySet, repeats } from '../../dashboards/model/quick-keys'
 
 const ALL = new Set([
   'power',

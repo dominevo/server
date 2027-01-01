@@ -2,7 +2,7 @@
  * The keys a remote-style tile draws: a set by the room it has, of which only those the layout of the
  * device has and the device answers. Pure.
  */
-import type { GridSize } from '../../dashboards/model/layout'
+import type { GridSize } from './layout'
 
 /** What a tile has room for, from no key to the arrows. */
 export type QuickForm = 'none' | 'power' | 'row' | 'rockers' | 'pad'
@@ -77,3 +77,22 @@ export const drawsKeys = ({ power, home, volume, channel, arrows }: QuickKeySet)
   [power, home, volume.up, volume.down, channel.up, channel.down, arrows[0]].some(
     (key) => key !== undefined,
   )
+
+/** The word of a key and of a rocker, under the words of the keys of each app. */
+export const KEY_WORDS = {
+  volume: 'volume',
+  channel: 'channel',
+  power: 'power',
+  power_on: 'power',
+  power_off: 'power',
+  volume_up: 'volumeUp',
+  volume_down: 'volumeDown',
+  channel_up: 'channelUp',
+  channel_down: 'channelDown',
+  up: 'up',
+  down: 'down',
+  left: 'left',
+  right: 'right',
+  ok: 'ok',
+  home: 'home',
+} as const

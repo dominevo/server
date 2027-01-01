@@ -107,7 +107,9 @@ export function AddDeviceDialog(props: AddDeviceDialogProps): ReactNode {
 
   const subject = tile && chosenSubjectOf(widget, tile)
   const readsHistory = useReadsHistory(callerId, deviceId, tile, subject)
-  const styles = subject && offeredStyles(subject, { readsHistory, readsCard: isAdmin })
+  const styles =
+    subject &&
+    offeredStyles(subject, { readsHistory, readsCard: isAdmin, hasRemote: tile.remote === true })
   // A style chosen for one device stays for the next one, where that has it.
   const style = styles && (styles.find((one) => one === picked) ?? firstOf(subject, styles))
   const drawn = tile && style ? widgetInStyle(widget, tile, style) : null
