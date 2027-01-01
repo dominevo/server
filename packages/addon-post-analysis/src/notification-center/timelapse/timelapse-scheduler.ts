@@ -269,6 +269,9 @@ export class TimelapseScheduler {
    * double-launch the same pair. Renders themselves are started together —
    * awaiting them one-by-one made camera B wait for camera A's ffmpeg
    * (live: 1441 until 08:39, 101 until 08:46, both windows closed at 07:00).
+   * Only the EXPORT of each render waits for the one before it: the renderer
+   * takes a turn for it (D1348), because three exports at once starved the
+   * disk the databases write to.
    * A later tick that meets a pair already in `inFlight` counts it and
    * moves on, so a 30-minute render does not make the producer go deaf.
    */

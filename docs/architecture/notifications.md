@@ -5057,6 +5057,17 @@ no store and no target. The renderer collects the facts, `timelapse-delivery.ts`
 - **A body the rule's author wrote** is shown as it is with the drawing under it; when it says the
   counts itself (`detections`, `detectionSummary`, `count_*`) the figures are left out.
 
+### Time-lapse exports run one at a time ([D1348](../decisions/adr-1348-scheduled-time-lapse-exports-run-one-at-a-time.md), planning#1742)
+
+Windows that close together are rendered together up to the export: the reads of each render
+run at once, then each takes a TURN to order its export and wait for its file
+(`timelapse/export-turn.ts`). One export runs at a time; three at once had taken the disk the
+databases share from 0.5 ms to 10-32 ms per write. An export that fails or times out frees the
+next turn, a render's 30 minute limit starts with its turn, and at most 16 renders wait: one
+more is refused (`export-queue-full`, `timelapse export not ordered: too many wait for their
+turn`) and its window is asked again at the next tick. A render that waited says so:
+`timelapse export waited for its turn` (`waitedMs`, `ahead`), `tags: { deviceId }`.
+
 ### Oversized timelapse exports shrink on read (2026-10-04)
 
 A dense overnight window routinely lands at 80–200 MB. Artifact publish and

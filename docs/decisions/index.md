@@ -4,7 +4,7 @@
 
 # Decisions
 
-1302 architecture decision records. One file per decision, never
+1303 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1317,6 +1317,7 @@ that rots.
 | D1344 | [A silence through a notifier group is the presser's own](adr-1344-a-silence-through-a-notifier-group-is-the-pressers-own.md) | ✅ accepted | 2027-01-01 |
 | D1345 | [The hub tests its live protocol from inside](adr-1345-the-hub-tests-its-live-protocol-from-inside.md) | ✅ accepted | 2027-01-01 |
 | D1346 | [A film taken offline is one finished set of files, each behind a ticket of its own](adr-1346-a-film-taken-offline-is-one-finished-file-behind-a-ticket-of-its-own.md) | ✅ accepted | 2027-01-01 |
+| D1348 | [Time-lapse exports run one at a time, in a bounded line](adr-1348-scheduled-time-lapse-exports-run-one-at-a-time.md) | ✅ accepted | 2027-01-01 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

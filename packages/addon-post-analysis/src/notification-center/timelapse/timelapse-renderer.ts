@@ -21,7 +21,6 @@
  * answer it.
  */
 
-import { PRUNE_WINDOW_DEFAULT_DAYS } from '../prune-windows.js'
 import type {
   ExportDense,
   ExportRecord,
@@ -30,6 +29,7 @@ import type {
 } from '@dominevo/types'
 import { CamProfileSchema, errMsg } from '@dominevo/types'
 import { hourText } from '../hour-text.js'
+import { PRUNE_WINDOW_DEFAULT_DAYS } from '../prune-windows.js'
 import type { TimelapseArtifactSet } from './artifact-publish.js'
 import { resolveDenseCadence } from './dense-cadence.js'
 import {
@@ -38,8 +38,9 @@ import {
   type TimelapseTrackInterval,
 } from './dense-ranges.js'
 import { countDetections, type DetectionCounts } from './detection-counts.js'
-import { type DetectionMoment, detectionMoments } from './detection-moments.js'
 import { mergeDetectionIntervals, type TimelapseDetectionEvent } from './detection-intervals.js'
+import { type DetectionMoment, detectionMoments } from './detection-moments.js'
+import { createExportTurns, ExportTurnFullError, type ExportTurns } from './export-turn.js'
 import {
   COVERAGE_COMPLETE_SLACK_MS,
   type FootageCoverage,
@@ -230,6 +231,8 @@ export interface TimelapseRenderPorts {
   readonly readExportBytes?: (input: { readonly exportId: string }) => Promise<TimelapseExportFile>
   readonly pollMs?: number
   readonly timeoutMs?: number
+  /** How many renders may wait for their export's turn. Default {@link TIMELAPSE_EXPORT_MAX_WAITING}. */
+  readonly maxWaitingExports?: number
 }
 
 /** The slice of `ExportBytes` the pacing check reads. */
@@ -322,7 +325,12 @@ export interface TimelapseRenderOutcome {
   readonly fileBytes: number | null
 }
 
-export type TimelapseRenderFailure = 'no-footage' | 'export-failed' | 'export-timeout'
+export type TimelapseRenderFailure =
+  | 'no-footage'
+  | 'export-failed'
+  | 'export-timeout'
+  /** Too many renders already wait for their export's turn: the window stays owed (D1348). */
+  | 'export-queue-full'
 
 export class TimelapseRenderError extends Error {
   readonly reason: TimelapseRenderFailure
@@ -481,10 +489,16 @@ function isAdoptable(record: ExportRecord, nowMs: number): boolean {
 export class TimelapseRenderer {
   private readonly pollMs: number
   private readonly timeoutMs: number
+  /** One export at a time, for every render of this renderer (D1348). */
+  private readonly turns: ExportTurns
 
   constructor(private readonly ports: TimelapseRenderPorts) {
     this.pollMs = ports.pollMs ?? RENDER_POLL_MS
     this.timeoutMs = ports.timeoutMs ?? RENDER_TIMEOUT_MS
+    this.turns = createExportTurns({
+      now: ports.now,
+      ...(ports.maxWaitingExports !== undefined ? { maxWaiting: ports.maxWaitingExports } : {}),
+    })
   }
 
   async render(request: TimelapseRenderRequest): Promise<TimelapseRenderOutcome> {
@@ -632,63 +646,67 @@ export class TimelapseRenderer {
     // 3. Hand it to the engine that already knows how to render footage —
     //    unless the engine is already rendering exactly this, in which case
     //    JOIN it rather than ordering the same ten hours a second time.
-    const adopted = await this.findAdoptable(
-      {
-        deviceId,
-        profile: chosen.profile,
-        fromMs: window.startMs,
-        toMs: window.endMs,
-      },
-      { everyMs, outputFps: request.framerate },
-      dense,
-      tags,
-    )
-    const queued =
-      adopted ??
-      (await this.ports.createExport({
-        deviceId,
-        profile: chosen.profile,
-        fromMs: window.startMs,
-        toMs: window.endMs,
-        options: {
-          includeAudio: false,
-          maxLifeMs: await this.ports.exportLifeMs(),
-          deleteAfterDownload: false,
-          title: `${request.ruleName} ${hourText(window.startMs, request.timezone)}→${hourText(window.endMs, request.timezone)}`,
-          timelapse: {
+    //    ONE export at a time (D1348): the order and the wait for its file are
+    //    a turn; an export that fails or times out frees the next one.
+    const finished = await this.inExportTurn(request, async () => {
+      const adopted = await this.findAdoptable(
+        {
+          deviceId,
+          profile: chosen.profile,
+          fromMs: window.startMs,
+          toMs: window.endMs,
+        },
+        { everyMs, outputFps: request.framerate },
+        dense,
+        tags,
+      )
+      const queued =
+        adopted ??
+        (await this.ports.createExport({
+          deviceId,
+          profile: chosen.profile,
+          fromMs: window.startMs,
+          toMs: window.endMs,
+          options: {
+            includeAudio: false,
+            maxLifeMs: await this.ports.exportLifeMs(),
+            deleteAfterDownload: false,
+            title: `${request.ruleName} ${hourText(window.startMs, request.timezone)}→${hourText(window.endMs, request.timezone)}`,
+            timelapse: {
+              everyMs,
+              outputFps: request.framerate,
+              ...(dense !== undefined ? { dense } : {}),
+            },
+          },
+        }))
+      this.ports.logger.info(
+        adopted === null ? 'timelapse export queued' : 'timelapse export adopted',
+        {
+          tags,
+          meta: {
+            ruleId: request.ruleId,
+            exportId: queued.id,
+            profile: chosen.profile,
             everyMs,
-            outputFps: request.framerate,
-            ...(dense !== undefined ? { dense } : {}),
+            denseEveryMs: dense?.everyMs ?? null,
+            denseSource: cadence.source,
+            denseDwellApplied: cadence.dwellApplied,
+            denseRanges: plan.ranges.length,
+            // The three numbers that make an empty dense plan diagnosable in one
+            // line: how many the STORE held, how many rows the EVENTS held, and
+            // how many subjects the merge made of them. `denseTracks=0
+            // denseEvents=2 denseSubjects=1` is the whole 101 story.
+            denseTracks: tracks.length,
+            denseEvents: events.length,
+            denseSubjects: subjects.length,
+            coveragePct: chosen.coverage.percent,
+            ...(adopted !== null ? { adoptedState: adopted.state } : {}),
           },
         },
-      }))
-    this.ports.logger.info(
-      adopted === null ? 'timelapse export queued' : 'timelapse export adopted',
-      {
-        tags,
-        meta: {
-          ruleId: request.ruleId,
-          exportId: queued.id,
-          profile: chosen.profile,
-          everyMs,
-          denseEveryMs: dense?.everyMs ?? null,
-          denseSource: cadence.source,
-          denseDwellApplied: cadence.dwellApplied,
-          denseRanges: plan.ranges.length,
-          // The three numbers that make an empty dense plan diagnosable in one
-          // line: how many the STORE held, how many rows the EVENTS held, and
-          // how many subjects the merge made of them. `denseTracks=0
-          // denseEvents=2 denseSubjects=1` is the whole 101 story.
-          denseTracks: tracks.length,
-          denseEvents: events.length,
-          denseSubjects: subjects.length,
-          coveragePct: chosen.coverage.percent,
-          ...(adopted !== null ? { adoptedState: adopted.state } : {}),
-        },
-      },
-    )
+      )
 
-    const finished = await this.awaitReady(queued, tags)
+      return this.awaitReady(queued, tags)
+    })
 
     // 4. Two links, two audiences: one a notifier BACKEND can fetch (public,
     //    an attachment) and one the RECIPIENT opens (session-gated, a
@@ -736,6 +754,35 @@ export class TimelapseRenderer {
       preview: published.preview,
       downloadUrl: downloadUrl ?? null,
       fileBytes: finished.fileBytes,
+    }
+  }
+
+  /**
+   * `work` when the exports asked before it have ended. A render that waited says so; one that
+   * finds the line full is refused with its own reason, and its window stays owed.
+   */
+  private async inExportTurn(
+    request: TimelapseRenderRequest,
+    work: () => Promise<ExportRecord>,
+  ): Promise<ExportRecord> {
+    const tags = { deviceId: request.deviceId }
+    try {
+      return await this.turns.run((start) => {
+        if (start.ahead > 0) {
+          this.ports.logger.info('timelapse export waited for its turn', {
+            tags,
+            meta: { ruleId: request.ruleId, waitedMs: start.waitedMs, ahead: start.ahead },
+          })
+        }
+        return work()
+      })
+    } catch (err) {
+      if (!(err instanceof ExportTurnFullError)) throw err
+      this.ports.logger.warn('timelapse export not ordered: too many wait for their turn', {
+        tags,
+        meta: { ruleId: request.ruleId, waiting: err.waiting },
+      })
+      throw new TimelapseRenderError('export-queue-full', err.message)
     }
   }
 
