@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.58] - 2027-01-01
+
 ### Changed
 
 - Live protocol: a connection a page makes for sound alone has places of its own and never takes the place of one with pictures; its sound takes no second place of a camera and is not counted as a second viewer; live picture streams say where sound is placed on them

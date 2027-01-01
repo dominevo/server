@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.278] - 2027-01-01
+
 ### Changed
 
 - An administrator can list a hub's live-protocol connections and run a short live-protocol test

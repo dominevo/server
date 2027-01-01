@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.134] - 2027-01-01
+
 ### Changed
 
 - New support MCP tools: live_protocol_check, live_protocol_sessions and live_protocol_test (administrators, with confirmation).

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.208] - 2027-01-01
+
 ### Changed
 
 - Live protocol: a hub says where it places sound on a live picture stream (`clock`, feature `sound-clock`), and a connection made for sound alone is named in its address (`?sound=1`)

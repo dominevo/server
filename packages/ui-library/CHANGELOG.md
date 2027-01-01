@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.155] - 2027-01-01
+
 ### Changed
 
 - Live sound on a weak line: the second connection for sound is asked for only after repeated late sound, is given back when it does not help, keeps a talk that is on it, and is placed by the hub's own clock
