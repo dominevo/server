@@ -2,10 +2,12 @@
  * MediaSettingsScreen — the Media settings. Everybody has two tabs, You and Notifications, and an
  * administrator also Library, Services and People. A viewer that cannot draw the notifications has no
  * such tab, and tabs are drawn only when there is more than one. A tab that was opened stays mounted
- * behind the others: a change that was not saved is still there, with its Save / Discard.
+ * behind the others: a change not saved in a tab is still there, with its Save / Discard.
  *
  * On a viewer with host API 38 the Library and Services tabs are rows that each open a page, and
  * coming back finds the tab that was left. An older viewer draws the addon's forms in those tabs.
+ * Leaving a pushed page with an unsaved order of the sources, or a source's switch or key, asks first.
+ * The pages the kit's form draws do not ask: the kit does not say that its form has a draft.
  *
  * "You" holds the signed-in PERSON's playback preferences, which the hub keeps: they follow the
  * person to every device, how the subtitles look included (on its own page). Each applies at once
@@ -96,7 +98,7 @@ export function MediaSettingsBody(): React.JSX.Element {
   return HAS_ADMIN_KIT ? <GatedSettings /> : <YourSettings />
 }
 
-/** One tab of the Media settings, as the kit takes it in `settings.tabs` from host API 39. */
+/** One tab of the Media settings. */
 export interface MediaSettingsTabEntry {
   readonly id: MediaSettingsTab
   /** Already translated. */
@@ -105,8 +107,7 @@ export interface MediaSettingsTabEntry {
 }
 
 /**
- * The tabs of the Media settings, declared once: those this person is offered. `settings.render`
- * draws them below; the same list is what a host at API 39 takes as `settings.tabs`.
+ * The tabs of the Media settings, declared once: those this person is offered.
  * Needs a viewer with the administration pieces (`HAS_ADMIN_KIT`).
  */
 export function useMediaSettingsTabs(): readonly MediaSettingsTabEntry[] {

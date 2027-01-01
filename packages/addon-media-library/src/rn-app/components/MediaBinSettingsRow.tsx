@@ -1,4 +1,4 @@
-/** The way to the bin, in the Library part of the settings: it says how much it holds. */
+/** The way to the bin, in the Library part of the settings: a row that says how much it holds. */
 import React from 'react'
 import { Section } from '@dominevo/viewer-kit'
 import { formatBytes } from '../media-files.js'
@@ -22,25 +22,22 @@ export function MediaBinRow({ last = false }: { readonly last?: boolean }): Reac
   const t = useMediaT()
   const locale = useMediaLanguage()
   const nav = useMediaNav()
-  const bin = useBinList()
-  const data = bin.data
+  const { data, isError } = useBinList()
+  // its state at the end, like its neighbours; nothing while the hub has not said
+  const state =
+    data === undefined
+      ? isError
+        ? t('media.files.bin.loadFailed')
+        : ''
+      : data.entries.length === 0
+        ? t('media.settings.binEmpty')
+        : `${t('media.files.bin.entries', { count: data.entries.length })} · ${formatBytes(data.totalBytes, locale)}`
   return (
     <MediaValueRow
       testID="media-settings-bin"
-      icon="trash-2"
       label={t('media.files.bin.title')}
-      line={
-        data === undefined
-          ? bin.isError
-            ? t('media.files.bin.loadFailed')
-            : null
-          : data.entries.length === 0
-            ? t('media.files.bin.isEmpty')
-            : t('media.files.bin.entries', { count: data.entries.length })
-      }
-      value={
-        data === undefined || data.entries.length === 0 ? '' : formatBytes(data.totalBytes, locale)
-      }
+      line={null}
+      value={state}
       onPress={() => nav.open(MEDIA_BIN)}
       last={last}
     />

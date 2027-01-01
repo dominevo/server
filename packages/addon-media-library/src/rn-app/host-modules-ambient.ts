@@ -529,6 +529,11 @@ declare module '@react-navigation/native' {
   }
   export const NavigationContainer: ComponentType<NavigationContainerProps>
   export function useIsFocused(): boolean
+  /** Holds the removal of this screen while `enabled`; the callback gets the action it held. */
+  export function usePreventRemove(
+    enabled: boolean,
+    callback: (event: { readonly data: { readonly action: unknown } }) => void,
+  ): void
   /** The navigation object of a screen, typed by the caller's own route map. */
   export function useNavigation<TNavigation>(): TNavigation
 }

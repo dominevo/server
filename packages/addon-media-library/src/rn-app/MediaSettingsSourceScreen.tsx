@@ -1,7 +1,7 @@
 /**
  * MediaSettingsSourceScreen — one source of a title's details: whether it is used, its key where it
  * needs one, and where that key is had. The stored key is never read here: the field says whether one
- * is set and takes a new one, or its removal. A draft until Save.
+ * is set and takes a new one, or its removal. A draft until Save, and leaving with one asks first.
  */
 import React, { useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
@@ -19,7 +19,7 @@ import {
 } from '@dominevo/viewer-kit'
 import { MediaErrorState } from './MediaErrorState.js'
 import { MediaSettingsPage } from './MediaSettingsPageScreen.js'
-import { sourceName } from './MediaSettingsSourcesScreen.js'
+import { saveFailure, sourceName } from './MediaSettingsSourcesScreen.js'
 import { SOURCE_GUIDES } from './media-settings-guides.js'
 import {
   isSecretSet,
@@ -28,6 +28,7 @@ import {
   type ProviderRow,
 } from './media-settings-model.js'
 import { SPACING } from './media-tokens.js'
+import { useLeaveGuard } from './use-leave-guard.js'
 import { useMediaSettings, useSaveProviders } from './use-media-settings.js'
 import { useMediaT } from './use-media-t.js'
 
@@ -44,22 +45,61 @@ export function MediaSettingsSourceScreen({
   return <LoadedSource source={source} />
 }
 
+/** The draft of the page: kept here, so it outlives a read that fails under it. */
 function LoadedSource({ source }: { readonly source: string }): React.JSX.Element {
   const t = useMediaT()
+  const notice = useNotice()
   const settings = useMediaSettings()
-  const rows = parseProviderRows(settings.data?.['metadataProviders'])
-  const row = rows?.find((held) => held.id === source)
+  const { save, saving } = useSaveProviders()
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [change, setChange] = useState<SecretChange>(KEEP_SECRET)
+  const row = parseProviderRows(settings.values?.['metadataProviders'])?.find(
+    (held) => held.id === source,
+  )
+  const dirty =
+    change.kind !== 'keep' || (enabled !== null && row !== undefined && enabled !== row.enabled)
+  useLeaveGuard(dirty)
+  const discard = (): void => {
+    setEnabled(null)
+    setChange(KEEP_SECRET)
+  }
+  const submit = async (): Promise<void> => {
+    // only what was changed here: the rest is taken as it is stored at the moment of the save
+    const patch = {
+      ...(enabled === null || enabled === row?.enabled ? {} : { enabled }),
+      ...keyPatch(change),
+    }
+    try {
+      await save((current) => replaceProvider(current, source, patch))
+      discard()
+    } catch (error) {
+      notice({ title: t('media.settings.saveFailed'), ...saveFailure(t, error) })
+    }
+  }
   return (
     <MediaSettingsPage
       title={row === undefined ? t('media.settings.page.sources') : sourceName(t, row)}
     >
-      {rows !== null && row !== undefined ? (
-        <Source rows={rows} row={row} />
-      ) : settings.isError || settings.data !== undefined ? (
-        <MediaErrorState
-          title={t('media.settings.loadFailedPage')}
-          onRetry={() => void settings.refetch()}
-        />
+      {row !== undefined ? (
+        <View style={styles.body}>
+          <Source
+            row={row}
+            used={enabled ?? row.enabled}
+            onUsed={setEnabled}
+            change={change}
+            onChange={setChange}
+          />
+          {dirty && SaveDiscardBar !== undefined ? (
+            <SaveDiscardBar
+              message={t('media.settings.unsaved')}
+              onSave={() => void submit()}
+              onDiscard={discard}
+              saving={saving}
+            />
+          ) : null}
+        </View>
+      ) : settings.failed || settings.values !== undefined ? (
+        <MediaErrorState title={t('media.settings.loadFailedPage')} onRetry={settings.retry} />
       ) : (
         <View style={styles.pending}>
           <SkeletonBox />
@@ -69,50 +109,29 @@ function LoadedSource({ source }: { readonly source: string }): React.JSX.Elemen
   )
 }
 
-interface SourceProps {
-  readonly rows: readonly ProviderRow[]
-  readonly row: ProviderRow
-}
-
-/** What the change of a key writes: nothing changed keeps what was served. */
+/** What the change of a key writes: nothing changed keeps what is stored. */
 function keyPatch(change: SecretChange): { readonly apiKey?: unknown } {
   if (change.kind === 'keep') return {}
   return { apiKey: change.kind === 'set' ? change.value : { $secretClear: true } }
 }
 
-function Source({ rows, row }: SourceProps): React.JSX.Element {
+interface SourceProps {
+  /** As served: `row.apiKey` is the stored key's view, for the field that shows it. */
+  readonly row: ProviderRow
+  readonly used: boolean
+  readonly onUsed: (used: boolean) => void
+  readonly change: SecretChange
+  readonly onChange: (change: SecretChange) => void
+}
+
+function Source({ row, used, onUsed, change, onChange }: SourceProps): React.JSX.Element {
   const t = useMediaT()
   const notice = useNotice()
-  const { save, saving } = useSaveProviders()
-  const [enabled, setEnabled] = useState<boolean | null>(null)
-  const [change, setChange] = useState<SecretChange>(KEEP_SECRET)
   const guide = SOURCE_GUIDES[row.id]
-  const used = enabled ?? row.enabled
-  const dirty = used !== row.enabled || change.kind !== 'keep'
-  const discard = (): void => {
-    setEnabled(null)
-    setChange(KEEP_SECRET)
-  }
-  const submit = async (): Promise<void> => {
-    try {
-      await save(replaceProvider(rows, row.id, { enabled: used, ...keyPatch(change) }))
-      discard()
-    } catch (error) {
-      notice({
-        title: t('media.settings.saveFailed'),
-        ...(error instanceof Error ? { message: error.message } : {}),
-      })
-    }
-  }
   return (
-    <View style={styles.body}>
+    <>
       <Section>
-        <ToggleRow
-          label={t('media.settings.useSource')}
-          value={used}
-          onValueChange={setEnabled}
-          last
-        />
+        <ToggleRow label={t('media.settings.useSource')} value={used} onValueChange={onUsed} last />
       </Section>
       {guide === undefined || SecretField === undefined ? null : (
         <>
@@ -123,7 +142,7 @@ function Source({ rows, row }: SourceProps): React.JSX.Element {
                 label={t(guide.keyKey)}
                 isSet={isSecretSet(row.apiKey)}
                 change={change}
-                onChange={setChange}
+                onChange={onChange}
               />
             </View>
           </Section>
@@ -142,15 +161,7 @@ function Source({ rows, row }: SourceProps): React.JSX.Element {
           )}
         </>
       )}
-      {dirty && SaveDiscardBar !== undefined ? (
-        <SaveDiscardBar
-          message={t('media.settings.unsaved')}
-          onSave={() => void submit()}
-          onDiscard={discard}
-          saving={saving}
-        />
-      ) : null}
-    </View>
+    </>
   )
 }
 

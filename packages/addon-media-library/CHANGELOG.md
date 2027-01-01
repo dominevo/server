@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Series page: no more empty space between the buttons and the video details on a phone
 - Audio and subtitle tracks are named in the app's language on the phone too, a downloaded subtitle says where it comes from, and files with several tracks in one language get their track names first
 - Media settings: the Library and Services tabs are now rows that open a page each, with the sources of the details ordered by dragging and the import of followed series and movies run separately.
+- Media settings: true state for online subtitles, errors with retry, a question before unsaved sources are lost, and saves that no longer overwrite newer changes
 
 ## [0.1.73] - 2027-01-01
 

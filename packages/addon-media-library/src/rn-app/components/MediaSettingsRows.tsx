@@ -1,12 +1,13 @@
 /**
  * MediaSettingsRows — what the Library and Services tabs hold on a viewer that draws the settings as
- * pages: one row per page with what is stored now at its end. A value that is not known yet, or could
- * not be read, is left empty: the row still opens its page.
+ * pages: one row per page with what is stored now at its end. A value that is not known is left empty
+ * and the row still opens its page; a read that failed says so above the rows, with a retry.
  */
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Section, useKitTheme } from '@dominevo/viewer-kit'
 import type { Translate } from '../i18n/index.js'
+import { MediaErrorState } from '../MediaErrorState.js'
 import { MEDIA_SETTINGS_SOURCES, settingsPagePath } from '../media-routes.js'
 import {
   analysisWindow,
@@ -19,8 +20,8 @@ import {
   type SettingsPageId,
   type SettingsValues,
 } from '../media-settings-model.js'
-import { useMediaSettings } from '../use-media-settings.js'
-import { useMediaLanguage } from '../use-media.js'
+import { useMediaSettings, type MediaSettingsRead } from '../use-media-settings.js'
+import { useMediaLanguage, useOnlineQuota } from '../use-media.js'
 import { useMediaNav } from '../use-media-nav.js'
 import { useMediaT } from '../use-media-t.js'
 import { MediaBinRow } from './MediaBinSettingsRow.js'
@@ -88,47 +89,68 @@ function watchText(t: Translate, values: SettingsValues, language: string): stri
   return code === '' ? t('media.settings.automatic') : regionName(code, language)
 }
 
+function ReadFailed({ settings }: { readonly settings: MediaSettingsRead }): React.JSX.Element {
+  const t = useMediaT()
+  return settings.failed ? (
+    <MediaErrorState title={t('media.settings.loadFailedPage')} onRetry={settings.retry} />
+  ) : (
+    <></>
+  )
+}
+
+/** Whether this build can search for subtitles online; empty while the hub has not said. */
+function useOnlineSubtitlesText(t: Translate): string {
+  const quota = useOnlineQuota()
+  if (quota.isError || quota.data === undefined) return ''
+  return t(quota.data.configured ? 'media.settings.state.on' : 'media.settings.state.unavailable')
+}
+
 export function MediaLibraryRows(): React.JSX.Element {
   const t = useMediaT()
   const language = useMediaLanguage()
-  const { data } = useMediaSettings()
+  const settings = useMediaSettings()
+  const subtitles = useOnlineSubtitlesText(t)
+  const { values: stored } = settings
   const say = (text: (values: SettingsValues) => string): string =>
-    data === undefined ? '' : text(data)
+    stored === undefined ? '' : text(stored)
   return (
-    <Section title={t('media.settings.tabLibrary')}>
-      <PageRow
-        id="folders"
-        path={settingsPagePath('folders')}
-        label={t('media.settings.page.folders')}
-        value={say((values) => String(folderCount(values)))}
-      />
-      <MediaBinRow />
-      <PageRow
-        id="analysis"
-        path={settingsPagePath('analysis')}
-        label={t('media.settings.page.analysis')}
-        value={say((values) => windowText(t, values))}
-      />
-      <PageRow
-        id="sources"
-        path={MEDIA_SETTINGS_SOURCES}
-        label={t('media.settings.page.sources')}
-        value={say((values) => sourcesText(t, values))}
-      />
-      <PageRow
-        id="subtitles"
-        path={settingsPagePath('subtitles')}
-        label={t('media.player.onlineTitle')}
-        value={say(() => t('media.settings.state.on'))}
-      />
-      <PageRow
-        id="watch"
-        path={settingsPagePath('watch')}
-        label={t('media.settings.page.watch')}
-        value={say((values) => watchText(t, values, language))}
-        last
-      />
-    </Section>
+    <>
+      <ReadFailed settings={settings} />
+      <Section title={t('media.settings.tabLibrary')}>
+        <PageRow
+          id="folders"
+          path={settingsPagePath('folders')}
+          label={t('media.settings.page.folders')}
+          value={say((values) => String(folderCount(values)))}
+        />
+        <MediaBinRow />
+        <PageRow
+          id="analysis"
+          path={settingsPagePath('analysis')}
+          label={t('media.settings.page.analysis')}
+          value={say((values) => windowText(t, values))}
+        />
+        <PageRow
+          id="sources"
+          path={MEDIA_SETTINGS_SOURCES}
+          label={t('media.settings.page.sources')}
+          value={say((values) => sourcesText(t, values))}
+        />
+        <PageRow
+          id="subtitles"
+          path={settingsPagePath('subtitles')}
+          label={t('media.player.onlineTitle')}
+          value={subtitles}
+        />
+        <PageRow
+          id="watch"
+          path={settingsPagePath('watch')}
+          label={t('media.settings.page.watch')}
+          value={say((values) => watchText(t, values, language))}
+          last
+        />
+      </Section>
+    </>
   )
 }
 
@@ -151,25 +173,29 @@ function StateDot({ state }: { readonly state: ServiceState | null }): React.JSX
 export function MediaServiceRows(): React.JSX.Element {
   const t = useMediaT()
   const nav = useMediaNav()
-  const { data } = useMediaSettings()
+  const settings = useMediaSettings()
+  const { values } = settings
   return (
-    <Section title={t('media.settings.connected')}>
-      {SERVICES.map(({ id, page }, index) => {
-        const state = data === undefined ? null : serviceState(data, id)
-        return (
-          <MediaValueRow
-            key={id}
-            testID={`media-settings-${page}`}
-            label={t(`media.settings.page.${page}`)}
-            line={null}
-            value={state === null ? '' : t(STATE_LABEL[state])}
-            leading={<StateDot state={state} />}
-            onPress={() => nav.open(settingsPagePath(page))}
-            last={index === SERVICES.length - 1}
-          />
-        )
-      })}
-    </Section>
+    <>
+      <ReadFailed settings={settings} />
+      <Section title={t('media.settings.connected')}>
+        {SERVICES.map(({ id, page }, index) => {
+          const state = values === undefined ? null : serviceState(values, id)
+          return (
+            <MediaValueRow
+              key={id}
+              testID={`media-settings-${page}`}
+              label={t(`media.settings.page.${page}`)}
+              line={null}
+              value={state === null ? '' : t(STATE_LABEL[state])}
+              leading={<StateDot state={state} />}
+              onPress={() => nav.open(settingsPagePath(page))}
+              last={index === SERVICES.length - 1}
+            />
+          )
+        })}
+      </Section>
+    </>
   )
 }
 

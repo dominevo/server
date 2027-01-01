@@ -49,6 +49,8 @@ export interface FakeHost {
   immersive: boolean
   navCalls: NavCall[]
   hostBack: (() => boolean) | null
+  /** Set while a screen holds its own removal: call it with the action that would remove it. */
+  removalGuard: ((action: unknown) => void) | null
   confirms: { title: string }[]
   /** What the last question said under its title. */
   confirmMessage: string | null
@@ -105,6 +107,7 @@ export function freshHost(): FakeHost {
     immersive: false,
     navCalls: [],
     hostBack: null,
+    removalGuard: null,
     confirms: [],
     confirmMessage: null,
     confirmAnswer: true,
