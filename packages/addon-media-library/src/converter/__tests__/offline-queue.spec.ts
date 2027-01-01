@@ -237,6 +237,14 @@ describe('the queue of offline copies', () => {
     await queue.tick()
     await until(() => children.length === 1)
     expect(children[0]?.job.video).toMatchObject({ rendition: '480p', tonemap: true })
+    // Each sound track kept adds its own 1.6 MB: five of them pass the limit the picture alone fits.
+    const sounds = [1, 2, 3, 4, 5].map((stream) => ({ stream, convert: true, language: null }))
+    await queue.remove(B)
+    await queue.make({ ...ask(B), plan: { ...small, video: { ...small.video, audio: sounds } } })
+    await queue.tick()
+    await until(() => stateOf(B)?.state === 'failed')
+    expect(stateOf(B)?.reason).toBe('too-large')
+    expect(children).toHaveLength(1)
     // Its 720p is 50 MB: more than this limit.
     await queue.remove(B)
     await queue.make({

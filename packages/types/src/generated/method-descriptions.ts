@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2111 of 2127 methods.
+ * Coverage: 2112 of 2128 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1035,6 +1035,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaPlayerCommands.getCommands": "The command map of a media player: its overrides, sources and power style.",
   "mediaPlayerCommands.setCommands": "Save the command map of a media player.",
   "mediaTranscode.close": "End a stream and delete what it wrote. For the media library's own use.",
+  "mediaTranscode.limits": "How many smaller pictures this hub makes at once. The library asks before it offers one: 0 offers none. For the media library's own use.",
   "mediaTranscode.makeOffline": "Queue the files of an offline copy; asked again for the same job it changes nothing but a failed one, which is tried again. For the media library's own use.",
   "mediaTranscode.offlineJobs": "Where each job stands; one this converter does not hold is left out.",
   "mediaTranscode.removeOffline": "Stop a job and delete its files. For the media library's own use.",

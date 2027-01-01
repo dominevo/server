@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import type { MediaTranscodePlan } from '@dominevo/types'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Conversion } from '../conversion.js'
+import { RENDITION_THREADS } from '@dominevo/types'
 import { type FilmPiece, filmArgs, KEYFRAMES_NAMED, readFilm } from '../runner.js'
 import { SegmentStore } from '../segment-store.js'
 import {
@@ -51,11 +52,36 @@ describe('the words of a smaller picture', () => {
     expect(valueOf(args, '-profile:v')).toBe('high')
     expect(valueOf(args, '-pix_fmt')).toBe('yuv420p')
     expect(valueOf(args, '-maxrate')).toBe('1872k')
-    expect(valueOf(args, '-vf')).toMatch(/^scale='min\(854,iw\)':'min\(480,ih\)':.*format=yuv420p$/)
+    expect(valueOf(args, '-vf')).toMatch(/scale='min\(854,iw\)':'min\(480,ih\)':.*format=yuv420p$/)
     expect(valueOf(args, '-vf')).not.toContain('tonemap')
     expect(valueOf(args, '-c:a')).toBe('aac')
     expect(valueOf(args, '-b:a')).toBe('128k')
     expect(valueOf(args, '-ac')).toBe('2')
+  })
+
+  it('the decoder, the filters and the encoder each have their own few threads', () => {
+    const args = filmArgs({ path: '/films/a.mkv', plan, seekSec: null })
+    const input = args.indexOf('-i')
+    const named = args.flatMap((word, at) => (word === '-threads' ? [at] : []))
+    const { decode, filter, encode } = RENDITION_THREADS.watched
+    // Before the file it is the decoder's, after it the encoder's.
+    expect(named.map((at) => [at < input, args[at + 1]])).toEqual([
+      [true, String(decode)],
+      [false, String(encode)],
+    ])
+    expect(valueOf(args, '-filter_threads')).toBe(String(filter))
+    // A copied picture decodes and filters nothing.
+    const { rendition: _, ...copied } = plan
+    const copy = filmArgs({ path: '/films/a.mkv', plan: copied, seekSec: null })
+    expect(copy.filter((word) => word === '-threads')).toHaveLength(1)
+    expect(copy).not.toContain('-filter_threads')
+  })
+
+  it('only pictures the film marks as interlaced are deinterlaced, before anything else', () => {
+    const args = filmArgs({ path: '/films/a.mkv', plan, seekSec: null })
+    expect(valueOf(args, '-vf')).toMatch(
+      /^bwdif=mode=send_frame:parity=auto:deint=interlaced,scale=/,
+    )
   })
 
   it('a keyframe where each LATER segment starts: a time already passed costs one more each', () => {
@@ -83,6 +109,52 @@ describe('the words of a smaller picture', () => {
     })
     expect(valueOf(args, '-force_key_frames')?.split(',')).toHaveLength(KEYFRAMES_NAMED)
     expect(valueOf(args, '-force_key_frames')?.length).toBeLessThan(120_000)
+  })
+})
+
+describe('an interlaced film, with the real ffmpeg', REAL_FFMPEG, () => {
+  /** Fifty moving pictures a second: woven two by two they are twenty-five interlaced ones. */
+  const MOVING = 'testsrc2=size=854x480:rate=50:duration=6,scroll=horizontal=0.01'
+  let dir: string
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'convert-interlaced-'))
+  })
+  afterAll(() => rmSync(dir, { recursive: true, force: true }))
+
+  it('each picture made is one moment of the film, not two woven together', async () => {
+    const path = join(dir, 'interlaced.mkv')
+    ffmpeg([
+      ...['-f', 'lavfi', '-i', `${MOVING},interlace`],
+      // The encoder marks every picture as interlaced: that mark is what the filter reads.
+      ...['-c:v', 'libx264', '-preset', 'ultrafast', '-flags', '+ilme+ildct', '-top', '1'],
+      ...['-g', '50', path],
+    ])
+    const plan = {
+      ...{ videoStream: 0, videoCodec: 'h264' as const, audioStream: null, convertSound: false },
+      ...{ rendition: '360p' as const, segmentStartsSec: [0] },
+    }
+    const made: Uint8Array[] = []
+    for await (const piece of readFilm(
+      { ffmpegPath: FFMPEG },
+      { path, plan, seekSec: null },
+      never,
+    ))
+      made.push(piece.bytes)
+    const out = join(dir, 'made.mp4')
+    writeFileSync(out, Buffer.concat(made))
+    // What a deinterlaced picture is: every other picture of the moving film, in the same box.
+    const moment = `${MOVING},select='not(mod(n\\,2))',setpts=N/25/TB,scale=640:360,format=yuv420p`
+    const said = spawnSync(
+      FFMPEG,
+      [
+        ...['-hide_banner', '-i', out, '-f', 'lavfi', '-i', moment],
+        ...['-lavfi', '[0:v]setpts=N/25/TB[made];[made][1:v]psnr', '-f', 'null', '-'],
+      ],
+      { encoding: 'utf8' },
+    ).stderr
+    const likeness = Number(/average:([\d.]+)/.exec(said)?.[1])
+    // Measured: woven pictures scaled as they are come to 24 dB of it, deinterlaced ones to 36.
+    expect(likeness).toBeGreaterThan(30)
   })
 })
 

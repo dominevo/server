@@ -247,6 +247,28 @@ describe('offline copies of a film that has to be made', () => {
     expect((await list()).find((copy) => copy.copyId === light)).toMatchObject({ state: 'ready' })
   })
 
+  it('a hub that makes no smaller picture offers no smaller copy, and refuses one asked for anyway', async () => {
+    rig.converter.maxEncodes = 0
+    const options = await provider().offlineOptions({ itemId: FILM, player: 'ios', caller: ANN })
+    expect(options?.choices.map((option) => option.choice)).toEqual(['original'])
+    for (const choice of ['good', 'light'] as const)
+      expect(await provider().prepareOfflineCopy({ ...ASK, choice, caller: ANN })).toEqual({
+        ok: false,
+        reason: 'not-offered',
+      })
+    expect(rig.converter.asked).toEqual([])
+    expect(await list()).toEqual([])
+  })
+
+  it('a limit the converter does not say is not "none": the smaller copies stay offered', async () => {
+    rig.converter.maxEncodes = 'unreadable'
+    const options = await provider().offlineOptions({ itemId: FILM, player: 'ios', caller: ANN })
+    expect(options?.choices.map((option) => option.choice)).toEqual(['original', 'good', 'light'])
+    expect(
+      await provider().prepareOfflineCopy({ ...ASK, choice: 'light', caller: ANN }),
+    ).toMatchObject({ ok: true })
+  })
+
   it('a smaller copy of a film the phone plays as it is has to be made too', async () => {
     await rig.close()
     rig = await offlineRig('mp4')

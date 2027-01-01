@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1968 shared schemas.**
+**1969 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7441,6 +7441,10 @@ Enum: `"possible" \| "not-needed" \| "unavailable"`
 - `seasons`: `({ seasonNumber: number \| null; bytes: number; files: MediaTitleFileSchema[] })[]`
 - `extras`: `{ count: number; bytes: number }`
 - `keepDays`: `number`
+
+### `MediaTranscodeLimitsSchema`
+
+- `maxEncodes`: `number`
 
 ### `MediaTranscodePlanSchema`
 

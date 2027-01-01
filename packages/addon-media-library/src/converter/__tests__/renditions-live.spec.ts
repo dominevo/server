@@ -151,7 +151,7 @@ describe('smaller pictures of films being watched', () => {
     gives = 2
     const entry = entryOf(await start('ann'))
     expect(await entry.conversion.segment(0, stay)).toBe('ready')
-    // Ten seconds of film in less than the time it plays: nothing is wrong.
+    // The child gives no picture more: until that has lasted the whole stretch, nothing is judged.
     clock += SLOW_AFTER_MS - 1
     await sessions.tick()
     expect(lines('conversion ended')).toEqual([])

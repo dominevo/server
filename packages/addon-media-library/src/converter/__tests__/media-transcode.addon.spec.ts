@@ -229,6 +229,15 @@ describe('the addon', () => {
     chmodSync(world.ffmpegPath, 0o755)
   }
 
+  it('says how many smaller pictures it makes at once: never more than it converts, and none at 0', async () => {
+    const { provider } = await boot()
+    expect(await provider.limits({})).toEqual({ maxEncodes: 2 })
+    await addon?.updateScopedSettings('cluster', SETTINGS_CAP, { maxConversions: 1 })
+    expect(await provider.limits({})).toEqual({ maxEncodes: 1 })
+    await addon?.updateScopedSettings('cluster', SETTINGS_CAP, { maxEncodes: 0 })
+    expect(await provider.limits({})).toEqual({ maxEncodes: 0 })
+  })
+
   it('takes two conversions at once unless told otherwise, and refuses a number it cannot follow', async () => {
     childThatStays()
     const { provider } = await boot()

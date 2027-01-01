@@ -163,6 +163,13 @@ export const MediaTranscodeStartResultSchema = z.discriminatedUnion('ok', [
 ])
 export type MediaTranscodeStartResult = z.infer<typeof MediaTranscodeStartResultSchema>
 
+/** What this hub makes at once, for what the library offers. */
+export const MediaTranscodeLimitsSchema = z.object({
+  /** Smaller pictures made at once; `0`: this hub makes none, and none is offered. */
+  maxEncodes: NonNegativeInt,
+})
+export type MediaTranscodeLimits = z.infer<typeof MediaTranscodeLimitsSchema>
+
 const SessionOfInputSchema = z.object({ streamId: NonEmptyString, userId: NonEmptyString })
 
 export const mediaTranscodeCapability = {
@@ -199,6 +206,11 @@ export const mediaTranscodeCapability = {
       auth: 'admin',
       role: 'admin',
     }),
+    /**
+     * How many smaller pictures this hub makes at once. The library asks before it offers one:
+     * `0` offers none. For the media library's own use.
+     */
+    limits: method(z.object({}), MediaTranscodeLimitsSchema, { auth: 'admin', role: 'admin' }),
     /**
      * Queue the files of an offline copy; asked again for the same job it changes nothing but a
      * failed one, which is tried again. For the media library's own use.

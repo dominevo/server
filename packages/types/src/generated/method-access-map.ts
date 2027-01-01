@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2127 method paths across 274 capabilities.
+ * Coverage: 2128 method paths across 274 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1070,6 +1070,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaPlayerCommands.getCommands': { capName: "media-player-commands", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaPlayerCommands.setCommands': { capName: "media-player-commands", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'mediaTranscode.close': { capName: "media-transcode", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaTranscode.limits': { capName: "media-transcode", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaTranscode.makeOffline': { capName: "media-transcode", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'mediaTranscode.offlineJobs': { capName: "media-transcode", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaTranscode.removeOffline': { capName: "media-transcode", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,

@@ -39,6 +39,8 @@ export interface FakeConverter {
   readonly jobs: Map<string, MediaOfflineJob>
   readonly asked: { readonly jobId: string; readonly plan: MediaOfflinePlan }[]
   readonly removed: string[]
+  /** Smaller pictures the converter makes at once; `unreadable`: it does not say. */
+  maxEncodes: number | 'unreadable'
   /** Finish a job: writes the made video. */
   finish(jobId: string): Buffer
 }
@@ -127,6 +129,7 @@ export async function offlineRig(
     jobs: new Map(),
     asked: [],
     removed: [],
+    maxEncodes: 2,
     finish(jobId) {
       mkdirSync(join(made, jobId), { recursive: true })
       const path = join(made, jobId, 'video.mp4')
@@ -183,6 +186,10 @@ export async function offlineRig(
         return { ok: true }
       },
       jobs: async ({ jobIds }) => jobIds.flatMap((id) => converter.jobs.get(id) ?? []),
+      limits: async () => {
+        if (converter.maxEncodes === 'unreadable') throw new Error('no provider')
+        return { maxEncodes: converter.maxEncodes }
+      },
       remove: async ({ jobId }) => {
         converter.removed.push(jobId)
         converter.jobs.delete(jobId)

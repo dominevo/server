@@ -1324,7 +1324,8 @@ export const mediaLibraryCapability = {
      *
      * `quality`: a smaller picture (`720p`, `480p`, `360p`) is made by the hub, never larger than
      * the film: one the film is not larger than is answered as `original`. `automatic` is the film
-     * itself unless `bandwidthKbps` says the line does not carry it (`pickAutomaticQuality`, D1347).
+     * itself unless `bandwidthKbps` says the line does not carry it (`pickAutomaticQuality`, D1347);
+     * a smaller picture it chose that cannot be had now is answered as the film itself, not refused.
      */
     openStream: method(
       z.object({

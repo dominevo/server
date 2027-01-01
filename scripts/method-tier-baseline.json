@@ -981,6 +981,7 @@
   "mediaPlayerCommands.getCommands": "admin",
   "mediaPlayerCommands.setCommands": "admin",
   "mediaTranscode.close": "admin",
+  "mediaTranscode.limits": "admin",
   "mediaTranscode.makeOffline": "admin",
   "mediaTranscode.offlineJobs": "admin",
   "mediaTranscode.removeOffline": "admin",

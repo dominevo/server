@@ -38,9 +38,15 @@ export const OFFLINE_RENDITIONS: Readonly<
   Record<Exclude<MediaOfflineChoice, 'original'>, MediaRenditionId>
 > = { good: '720p', light: '480p' }
 
-/** The smaller copies this film offers: only those it is larger than. */
-export function reducedChoices(film: OfflineFilm): Exclude<MediaOfflineChoice, 'original'>[] {
-  const offered = renditionsOf(film)
+/**
+ * The smaller copies this film offers: only those it is larger than, and none on a hub that makes
+ * no smaller picture.
+ */
+export function reducedChoices(
+  film: OfflineFilm,
+  makesSmaller = true,
+): Exclude<MediaOfflineChoice, 'original'>[] {
+  const offered = makesSmaller ? renditionsOf(film) : []
   return (['good', 'light'] as const).filter((choice) =>
     offered.includes(OFFLINE_RENDITIONS[choice]),
   )

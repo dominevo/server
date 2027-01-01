@@ -136,6 +136,14 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
         this.stopped ? SHUT_DOWN : (await this.readySessions()).start(input),
       renew: async (input) => this.sessions?.renew(input) ?? NO_STREAM,
       close: async (input) => this.sessions?.close(input) ?? NO_STREAM,
+      limits: async () => {
+        // Never a preparation: a film that plays as it is must not wait for a converter that is
+        // not ready. Once it was prepared, the settings are the ones held here.
+        if (this.sessions === null) throw new Error('the converter is not ready')
+        const { maxEncodes, maxConversions } = this.settings
+        // A smaller picture is one of the conversions: never more of them than those.
+        return { maxEncodes: Math.min(maxEncodes, maxConversions) }
+      },
       makeOffline: async (input) => (await this.readyQueue()).make(input),
       offlineJobs: async ({ jobIds }) => (await this.readyQueue()).states(jobIds),
       removeOffline: async ({ jobId }) => ({

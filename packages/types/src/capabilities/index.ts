@@ -4633,6 +4633,7 @@ export type {
   MediaConversionSlots,
   MediaStreamEndReason,
   MediaStreamState,
+  MediaTranscodeLimits,
   MediaTranscodePlan,
   MediaTranscodeRefusal,
   MediaTranscodeStartResult,
@@ -4643,6 +4644,7 @@ export {
   MEDIA_TRANSCODE_REFUSALS,
   MediaConversionSlotsSchema,
   MediaStreamStateSchema,
+  MediaTranscodeLimitsSchema,
   MediaTranscodePlanSchema,
   mediaTranscodeCapability,
 } from './media-transcode.cap.js'

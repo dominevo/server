@@ -87,11 +87,15 @@ export function runJob(
     if (plan.video === null) return null
     const limitBytes = deps.limitBytes ?? OFFLINE_LIMIT_BYTES
     const { rendition } = plan.video
-    // A smaller picture takes at most what its rendition says; of unknown length, the film's size.
+    // A smaller picture takes at most what its rendition says, with every sound track the copy
+    // keeps; of unknown length, the film's size.
     const expectedBytes =
       rendition === undefined || plan.durationSec === null
         ? plan.size
-        : Math.min(plan.size, mediaRenditionBytes(rendition, plan.durationSec))
+        : Math.min(
+            plan.size,
+            mediaRenditionBytes(rendition, plan.durationSec, plan.video.audio.length),
+          )
     if (expectedBytes > limitBytes) return 'too-large'
     const question = { usedBytes, expectedBytes, space: await deps.space(folder) }
     return diskRefusalOf(question, limitBytes)

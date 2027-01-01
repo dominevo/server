@@ -7,6 +7,7 @@ import type {
   MediaOfflineFailure,
   MediaOfflineJob,
   MediaOfflinePlan,
+  MediaTranscodeLimits,
 } from '@dominevo/types'
 import type { LibraryDb } from '../db.js'
 import type { PlayableFile } from '../library-store.js'
@@ -28,6 +29,24 @@ export interface OfflineConverter {
   }) => Promise<{ readonly ok: true } | { readonly ok: false; readonly reason: 'conversion-off' }>
   readonly jobs: (input: { readonly jobIds: string[] }) => Promise<readonly MediaOfflineJob[]>
   readonly remove: (input: { readonly jobId: string }) => Promise<unknown>
+  /** What the converter makes at once; it throws when the converter does not answer. */
+  readonly limits: () => Promise<MediaTranscodeLimits>
+}
+
+/**
+ * Whether this hub makes smaller pictures at all. A converter that does not say is not one that
+ * makes none: the copies stay offered, and asking for one meets the converter's own answer.
+ */
+export async function makesSmaller(ctx: OfflineDeps, itemId: string): Promise<boolean> {
+  try {
+    return (await ctx.converter.limits()).maxEncodes > 0
+  } catch (error) {
+    ctx.logger.warn('offline copies: what the converter makes at once could not be read', {
+      tags: { itemId },
+      meta: { code: codeOf(error) },
+    })
+    return true
+  }
 }
 
 export interface OfflineDeps {

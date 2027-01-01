@@ -102,14 +102,16 @@ export function renditionsOf(file: StreamRequest['file']): MediaRenditionId[] {
 
 /**
  * What a title can be watched as on this player, best first, with what each takes of the line.
- * `bytesPerSec`: the file's own rate, `null` when its length is not known.
+ * `bytesPerSec`: the file's own rate, `null` when its length is not known. `makesSmaller`: whether
+ * this hub makes smaller pictures at all; one that makes none offers none.
  */
 export function qualityOffers(
   request: Omit<StreamRequest, 'quality'>,
   bytesPerSec: number | null,
+  makesSmaller = true,
 ): MediaQualityOffer[] {
   const asItIs = decideStream({ ...request, quality: 'original' })
-  const offered = renditionsOf(request.file)
+  const offered = makesSmaller ? renditionsOf(request.file) : []
   return [
     ...(asItIs.rung === 'refused'
       ? []

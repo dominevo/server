@@ -11,8 +11,20 @@ import type { FfmpegAudioEncodePlan, FfmpegVideoEncodePlan } from './invocation.
  */
 export type RenditionUse = 'watched' | 'copy'
 
-/** Threads of the encoder: measured, more than four adds nothing to a picture this small. */
-export const RENDITION_THREADS: Readonly<Record<RenditionUse, number>> = { watched: 4, copy: 2 }
+/** The threads one child may take: each pool is its own, and none is left to the core count. */
+export interface RenditionThreads {
+  /** Of the decoder: left alone it takes a thread a core, up to sixteen, for one film. */
+  readonly decode: number
+  /** Of the filters' own pool, which the other two numbers do not bound. */
+  readonly filter: number
+  /** Of the encoder: measured, more than four adds nothing to a picture this small. */
+  readonly encode: number
+}
+
+export const RENDITION_THREADS: Readonly<Record<RenditionUse, RenditionThreads>> = {
+  watched: { decode: 4, filter: 4, encode: 4 },
+  copy: { decode: 2, filter: 2, encode: 2 },
+}
 
 /** The encoder of a rendition. The filter is `renditionFilter`: the plan carries no scale. */
 export function renditionVideoPlan(
@@ -53,12 +65,21 @@ const TONEMAP_CHAIN =
   'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv'
 
 /**
- * Fit inside the box, never enlarge, even sides; then HDR to SDR when the source is HDR (on the
- * small picture: four times cheaper than before the scale); then eight bits.
+ * A picture the film marks as interlaced is deinterlaced, one picture for one; any other passes
+ * untouched, so a progressive film pays nothing. A film that is interlaced and does not say so is
+ * not seen.
+ */
+const DEINTERLACE = 'bwdif=mode=send_frame:parity=auto:deint=interlaced'
+
+/**
+ * Deinterlace what is marked so; fit inside the box, never enlarge, even sides; then HDR to SDR
+ * when the source is HDR (on the small picture: four times cheaper than before the scale); then
+ * eight bits.
  */
 export function renditionFilter(rendition: MediaRendition, tonemap: boolean): string {
   const { width, height } = rendition
   return [
+    DEINTERLACE,
     `scale='min(${String(width)},iw)':'min(${String(height)},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`,
     ...(tonemap ? [TONEMAP_CHAIN] : []),
     `format=${MEDIA_RENDITION_PICTURE.pixelFormat}`,

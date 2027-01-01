@@ -298,6 +298,14 @@ describe('a smaller picture', () => {
     ])
   })
 
+  it('a hub that makes no smaller picture offers the film alone', () => {
+    expect(qualityOffers({ player: 'ios', file: sized(fullHd) }, 4_500_000, false)).toEqual([
+      { quality: 'original', kbps: 36_000 },
+    ])
+    const file = film('mkv', 'vp9', 'opus', fullHd)
+    expect(qualityOffers({ player: 'ios', file }, 1000, false)).toEqual([])
+  })
+
   it('a film the player cannot be given as it is still offers its smaller sizes', () => {
     const file = film('mkv', 'vp9', 'opus', fullHd)
     expect(qualityOffers({ player: 'ios', file }, 1000).map((offer) => offer.quality)).toEqual([

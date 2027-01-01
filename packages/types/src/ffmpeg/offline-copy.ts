@@ -49,9 +49,19 @@ function pictureOutput(video: OfflineVideo): string[] {
     ...map,
     ...filter,
     ...buildVideoArgs(renditionVideoPlan(rendition, 'copy'), filter),
-    ...['-threads', String(RENDITION_THREADS.copy)],
+    ...['-threads', String(RENDITION_THREADS.copy.encode)],
   ]
 }
+
+/** Before the file: the decoder's threads, only when a picture is decoded at all. */
+const decodeWords = (job: OfflineCopyJob): string[] =>
+  job.video?.rendition === undefined ? [] : ['-threads', String(RENDITION_THREADS.copy.decode)]
+
+/** After the file: the filters' own pool, which `-threads` does not bound. */
+const filterWords = (job: OfflineCopyJob): string[] =>
+  job.video?.rendition === undefined
+    ? []
+    : ['-filter_threads', String(RENDITION_THREADS.copy.filter)]
 
 function videoOutput(video: OfflineVideo): string[] {
   const reduced = video.rendition === undefined ? null : mediaRenditionOf(video.rendition)
@@ -89,7 +99,9 @@ export function buildOfflineCopyArgv(job: OfflineCopyJob): string[] {
     ...['-loglevel', 'error', '-nostdin', '-nostats', '-y', '-progress', 'pipe:1'],
     // A file can name others, and addresses, for ffmpeg to open: only files, whatever it says.
     ...['-protocol_whitelist', 'file'],
+    ...decodeWords(job),
     ...['-i', job.path],
+    ...filterWords(job),
     ...(job.video === null ? [] : videoOutput(job.video)),
     ...job.subtitles.flatMap((track) => [
       ...['-map', `0:${String(track.stream)}`],

@@ -843,6 +843,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         start: (input) => ctx.api.mediaTranscode.start.mutate(input),
         renew: (input) => ctx.api.mediaTranscode.renew.mutate(input),
         close: (input) => ctx.api.mediaTranscode.close.mutate(input),
+        limits: () => ctx.api.mediaTranscode.limits.query({}),
       },
       logger,
     })
@@ -877,6 +878,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         make: (input) => ctx.api.mediaTranscode.makeOffline.mutate(input),
         jobs: (input) => ctx.api.mediaTranscode.offlineJobs.query(input),
         remove: (input) => ctx.api.mediaTranscode.removeOffline.mutate(input),
+        limits: () => ctx.api.mediaTranscode.limits.query({}),
       },
       announce: () =>
         ctx.eventBus.emit({

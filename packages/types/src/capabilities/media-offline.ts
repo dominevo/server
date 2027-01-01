@@ -21,7 +21,10 @@ export const MediaOfflineCopyIdSchema = z.string().regex(/^[a-f0-9]{32}$/)
 
 export const MediaOfflineOptionSchema = z.object({
   choice: MediaOfflineChoiceSchema,
-  /** `null` when it is not known. */
+  /**
+   * `null` when it is not known. Of a smaller copy: with the one sound track a copy has when none
+   * is chosen; every track chosen beyond it adds its own rate (`mediaRenditionBytes`).
+   */
   sizeBytes: NonNegativeInt.nullable(),
   /** The size is a guess, not the size of a file that exists. */
   sizeEstimated: z.boolean(),

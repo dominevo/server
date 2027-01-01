@@ -11,9 +11,16 @@ import {
 
 describe('the renditions of a film', () => {
   it('weigh what the approved drawing says: 1.8 GB, 900 MB and 450 MB an hour', () => {
-    const anHour = MEDIA_RENDITIONS.map(({ id }) => mediaRenditionBytes(id, 3600))
+    const anHour = MEDIA_RENDITIONS.map(({ id }) => mediaRenditionBytes(id, 3600, 1))
     expect(anHour).toEqual([1_800_000_000, 900_000_000, 450_000_000])
     expect(MEDIA_RENDITIONS.map(mediaRenditionKbps)).toEqual([4000, 2000, 1000])
+  })
+
+  it('every sound track kept weighs its own rate, and a film without sound weighs none', () => {
+    // 128 kilobits a second for an hour: 57.6 MB a track.
+    expect(mediaRenditionBytes('720p', 3600, 3)).toBe(1_800_000_000 + 2 * 57_600_000)
+    expect(mediaRenditionBytes('720p', 3600, 0)).toBe(1_800_000_000 - 57_600_000)
+    expect(mediaRenditionBytes('360p', 3600, 2)).toBe(450_000_000 + 43_200_000)
   })
 
   it('are never larger than the film, nor the film itself', () => {
@@ -75,16 +82,49 @@ describe('the quality Automatic watches at', () => {
     expect(pick(7000, '480p', AUTOMATIC_UP_DWELL_MS)).toBe('720p')
   })
 
-  it('a film whose own rate is not known is not taken on a measured line', () => {
+  describe('a film whose own rate is not known', () => {
+    // Not known is not "too heavy": at home the hub would make a smaller picture of a film the
+    // line carries many times over. It is the film itself, unless the line does not even carry
+    // the best smaller picture, by the same margins as every other step.
     const unknown: MediaQualityOffer[] = [{ quality: 'original', kbps: null }, ...offers.slice(1)]
-    expect(
-      pickAutomaticQuality({
-        offers: unknown,
-        measuredKbps: 90_000,
-        current: null,
-        sinceChangeMs: null,
-      }),
-    ).toBe('720p')
+    const pickUnknown = (
+      measuredKbps: number,
+      current: MediaQualityOffer['quality'] | null = null,
+      sinceChangeMs: number | null = null,
+    ) => pickAutomaticQuality({ offers: unknown, measuredKbps, current, sinceChangeMs })
+
+    it('starts as the film itself on a line that carries the best smaller picture', () => {
+      expect(pickUnknown(90_000)).toBe('original')
+      expect(pickUnknown(6000)).toBe('original')
+    })
+
+    it('starts smaller on a line that does not', () => {
+      expect(pickUnknown(5999)).toBe('480p')
+      expect(pickUnknown(300)).toBe('360p')
+    })
+
+    it('is left only when the line no longer carries the best smaller picture', () => {
+      expect(pickUnknown(4600, 'original', 1000)).toBe('original')
+      expect(pickUnknown(4599, 'original', 1000)).toBe('480p')
+    })
+
+    it('is gone back to after a while, on a line that carries the best smaller picture', () => {
+      expect(pickUnknown(6000, '720p', AUTOMATIC_UP_DWELL_MS)).toBe('original')
+      expect(pickUnknown(5999, '720p', AUTOMATIC_UP_DWELL_MS)).toBe('720p')
+      expect(pickUnknown(6000, '720p', AUTOMATIC_UP_DWELL_MS - 1)).toBe('720p')
+    })
+
+    it('is the film itself on any line when nothing smaller is offered', () => {
+      const alone: MediaQualityOffer[] = [{ quality: 'original', kbps: null }]
+      expect(
+        pickAutomaticQuality({
+          offers: alone,
+          measuredKbps: 1,
+          current: null,
+          sinceChangeMs: null,
+        }),
+      ).toBe('original')
+    })
   })
 
   it('keeps what is being watched when it is measured no more', () => {

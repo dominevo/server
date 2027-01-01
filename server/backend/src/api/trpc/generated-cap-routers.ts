@@ -12049,6 +12049,15 @@ export function createCapRouter_mediaTranscode(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.close(methodInput as any)
       }),
+    limits: adminProcedure
+      .input(mediaTranscodeCapability.methods.limits.input.loose())
+      .output(mediaTranscodeCapability.methods.limits.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-transcode', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.limits(methodInput as any)
+      }),
     makeOffline: adminProcedure
       .input(mediaTranscodeCapability.methods.makeOffline.input.loose())
       .output(mediaTranscodeCapability.methods.makeOffline.output)

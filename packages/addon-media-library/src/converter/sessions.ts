@@ -40,12 +40,16 @@ const TICK_MS = 5_000
 /** The kernel kills this addon and its children two seconds after it asked it to end. */
 export const SHUTDOWN_MS = 1_500
 /**
- * A smaller picture that is made slower than the film plays is stopped and says so (`too-slow`),
- * once the child has worked this long: the player would only stall, again and again.
+ * A smaller picture that is made slower than the film plays is stopped and says so (`too-slow`):
+ * the player would only stall, again and again. Judged on the child's latest work of this long,
+ * picture by picture (`pace.ts`): not on its whole life, and not on what a seek threw away.
  */
 export const SLOW_AFTER_MS = 30_000
-/** Film the child may be behind its own work: the segment it has not finished yet. */
-const SLOW_SLACK_SEC = 10
+/**
+ * Film the child may be short of its work in that stretch and still not be slow: a hard scene, a
+ * busy moment of the hub. Five seconds in thirty: under about 0.83 times the film's pace it ends.
+ */
+export const SLOW_SLACK_SEC = 5
 /** How many ended streams are remembered, to tell their app why. */
 const ENDED_KEPT = 64
 
@@ -393,6 +397,7 @@ export class StreamSessions {
       now: deps.now,
       settleMs: deps.settleMs,
       holdMs: deps.holdMs,
+      paceStretchMs: SLOW_AFTER_MS,
     })
     const subtitles = new SubtitleRenditions({
       tracks: plan.subtitles ?? [],
@@ -433,10 +438,10 @@ export class StreamSessions {
     return wait === 'encoder-busy' ? this.encodersFull() : null
   }
 
-  /** A smaller picture made slower than the film plays, for long enough to be sure. */
+  /** A smaller picture made slower than the film plays, over its latest work. */
   private tooSlow(entry: LiveSession): boolean {
     if (!this.encodes(entry) || entry.session.state !== 'running') return false
-    const { filmSec, workedMs } = entry.conversion.produced
+    const { filmSec, workedMs } = entry.conversion.recent
     return workedMs >= SLOW_AFTER_MS && (filmSec + SLOW_SLACK_SEC) * 1000 < workedMs
   }
 
@@ -479,6 +484,12 @@ export class StreamSessions {
   ): Promise<void> {
     const { session, conversion, subtitles } = entry
     if (!this.live.delete(session.token)) return Promise.resolve()
+    // Read before the child is stopped: what it was ended for, not what is left after.
+    const { filmSec: recentFilmSec, workedMs: recentMs } = conversion.recent
+    const recent =
+      reason === 'too-slow'
+        ? { recentSpeed: Math.round((recentFilmSec * 10_000) / recentMs) / 10, recentMs }
+        : {}
     session.state = 'ended'
     this.ended.set(session.streamId, { userId: session.input.userId, reason })
     const [oldest] = this.ended.keys()
@@ -498,7 +509,7 @@ export class StreamSessions {
         })
       }
       const { filmSec, speed } = conversion.produced
-      const line = { tags: session.tags, meta: { reason, filmSec, speed, ...detail } }
+      const line = { tags: session.tags, meta: { reason, filmSec, speed, ...recent, ...detail } }
       if (['converter-failed', 'format-changed', 'detection-busy', 'too-slow'].includes(reason))
         this.deps.logger.warn('conversion ended', line)
       else this.deps.logger.info('conversion ended', line)

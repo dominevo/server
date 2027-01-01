@@ -230,7 +230,7 @@ Singleton or collection providers, addressed without a device.
 | `media-cast` | 6 | — | — | — | — | `media-library` |
 | `media-library` | 83 | — | — | — | — | `media-library` |
 | `media-player-commands` | 3 | — | — | — | — | `core-blocks` |
-| `media-transcode` | 6 | — | — | — | ✓ | `media-transcode` |
+| `media-transcode` | 7 | — | — | — | ✓ | `media-transcode` |
 | `mesh-network` | 6 | — | — | — | — | `tailscale-client` |
 | `metrics-provider` | 11 | — | — | — | — | `metrics-native` |
 | `migrations` | 13 | — | — | — | ✓ | `sqlite-settings` |

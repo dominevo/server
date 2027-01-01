@@ -104,5 +104,10 @@ describe('a smaller offline copy made by the real ffmpeg', () => {
     expect(argv(false)).not.toContain('tonemap')
     expect(argv(false)).toContain('-maxrate 3872k')
     expect(argv(false)).not.toContain('-c:v copy')
+    // The decoder's threads before the file, then the filters' and the encoder's: each bounded.
+    expect(argv(false)).toMatch(
+      /-threads \d+ -i \/films\/a\.mkv .*-filter_threads \d+ .*-threads \d+ /,
+    )
+    expect(argv(false)).toContain('-vf bwdif=mode=send_frame:parity=auto:deint=interlaced,scale=')
   })
 })

@@ -12,13 +12,23 @@ import {
   type MediaStreamCause,
   type MediaStreamQuality,
   type MediaStreamRefusal,
+  type MediaTranscodeLimits,
   type MediaTranscodePlan,
+  type MediaTranscodeStartResult,
   pickAutomaticQuality,
 } from '@dominevo/types'
 import { groupSegments, type KeyframeIndex, type KeyframeIndexResult } from './keyframe-index.js'
 import type { PlayableFile } from './library-store.js'
 import { streamsOf } from './rows.js'
-import { decideStream, deliveredQuality, qualityOffers } from './stream-decision.js'
+import {
+  type CopyPlan,
+  decideStream,
+  deliveredQuality,
+  type EncodePlan,
+  qualityOffers,
+  renditionsOf,
+  type StreamDecision,
+} from './stream-decision.js'
 import { type SubtitleFile, streamSubtitles } from './stream-subtitles.js'
 
 /** A segment is at least this long: short enough to seek, long enough not to flood the hub. */
@@ -73,9 +83,31 @@ export interface StreamDeps {
     readonly start: Call<'start'>
     readonly renew: Call<'renew'>
     readonly close: Call<'close'>
+    /** What the converter makes at once; it throws when the converter does not answer. */
+    readonly limits: () => Promise<MediaTranscodeLimits>
   }
   readonly logger: IScopedLogger
 }
+
+/** A stream that began at the converter, or why it did not. */
+type Begun =
+  | {
+      readonly ok: true
+      readonly started: Extract<MediaTranscodeStartResult, { ok: true }>
+      readonly soundConverted: boolean
+      readonly subtitles: ReturnType<typeof streamSubtitles>
+    }
+  | {
+      readonly ok: false
+      readonly reason: MediaStreamRefusal
+      readonly detail: Readonly<Record<string, unknown>>
+      readonly slots: MediaConversionSlots | null
+    }
+
+/** What was decided for a quality, and how the converter took it when it had to make something. */
+type Attempt =
+  | { readonly made: true; readonly decision: CopyPlan | EncodePlan; readonly begun: Begun }
+  | { readonly made: false; readonly decision: Exclude<StreamDecision, CopyPlan | EncodePlan> }
 
 const errorCode = (error: unknown): string => {
   if (!(error instanceof Error)) return 'unknown'
@@ -139,6 +171,22 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
     }
   }
 
+  /**
+   * Whether this hub makes smaller pictures at all. A converter that does not say is not one that
+   * makes none: the offers stay, and asking for one meets the converter's own answer.
+   */
+  const makesSmaller = async (itemId: string): Promise<boolean> => {
+    try {
+      return (await deps.transcode.limits()).maxEncodes > 0
+    } catch (error) {
+      logger.warn('what the converter makes at once could not be read', {
+        tags: { itemId },
+        meta: { code: errorCode(error) },
+      })
+      return true
+    }
+  }
+
   return {
     openStream: async (input) => {
       const { itemId, clientId, player, audioStream, failed, caller } = input
@@ -177,6 +225,8 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
         row.durationMs === null || row.durationMs <= 0
           ? null
           : version.size / (row.durationMs / 1000),
+        // Asked only of a film that has a smaller picture to offer.
+        renditionsOf(film.file).length === 0 || (await makesSmaller(itemId)),
       )
       const asked = input.quality ?? 'automatic'
       // Automatic with a measured line: the one rule the app follows while it plays (D1347).
@@ -189,56 +239,94 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
               sinceChangeMs: null,
             })
           : asked
-      const decision = decideStream({ ...film, quality })
-      if (decision.rung === 'original') return { delivery: 'original', qualities }
-      if (decision.rung === 'refused') return refused(decision.reason, decision.cause)
-
-      const { cause, video, audio } = decision
-      // Beside a smaller picture the sound is always made again.
-      const soundConverted =
-        decision.rung === 'encode' ? decision.audio !== null : (decision.audio?.convert ?? false)
-      const index = await indexOf(path, version)
-      if (!index.ok)
-        return refused(
-          index.reason === 'unreadable' ? 'file-unreadable' : 'no-keyframe-index',
-          cause,
-          { index: index.reason },
-        )
-      const durationSec =
-        index.index.durationSec ?? (row.durationMs === null ? null : row.durationMs / 1000)
-      if (durationSec === null) return refused('no-keyframe-index', cause, { index: 'no-length' })
-
       const streams = streamsOf(row)
-      const subtitles = streamSubtitles(streams, (await filesOf(caller.userId, itemId)) ?? [])
 
-      let started: Awaited<ReturnType<StreamDeps['transcode']['start']>>
-      try {
-        started = await deps.transcode.start({
-          itemId,
-          userId: caller.userId,
-          clientId,
-          plan: {
-            videoStream: video.stream,
-            videoCodec: decision.rung === 'encode' ? 'h264' : decision.video.codec,
-            ...(decision.rung === 'encode' ? { rendition: decision.rendition } : {}),
-            audioStream: audio?.stream ?? null,
-            convertSound: soundConverted,
-            segmentStartsSec: [...groupSegments(index.index.timesSec, durationSec, SEGMENT_SEC)],
-            durationSec,
-            startSec: Math.min((input.positionMs ?? 0) / 1000, durationSec),
-            size: version.size,
-            mtimeMs: version.mtimeMs,
-            cause,
-            ...pictureFacts(streams.find((stream) => stream.index === video.stream)),
-            ...(subtitles.length === 0 ? {} : { subtitles }),
+      /** `started`, or why not: what the film cannot be read for, or what the converter said. */
+      const begin = async (decision: CopyPlan | EncodePlan): Promise<Begun> => {
+        const { cause, video, audio } = decision
+        // Beside a smaller picture the sound is always made again.
+        const soundConverted =
+          decision.rung === 'encode' ? decision.audio !== null : (decision.audio?.convert ?? false)
+        const index = await indexOf(path, version)
+        if (!index.ok)
+          return {
+            ok: false,
+            reason: index.reason === 'unreadable' ? 'file-unreadable' : 'no-keyframe-index',
+            detail: { index: index.reason },
+            slots: null,
+          }
+        const durationSec =
+          index.index.durationSec ?? (row.durationMs === null ? null : row.durationMs / 1000)
+        if (durationSec === null)
+          return {
+            ...{ ok: false, reason: 'no-keyframe-index' },
+            ...{ detail: { index: 'no-length' }, slots: null },
+          }
+        const subtitles = streamSubtitles(streams, (await filesOf(caller.userId, itemId)) ?? [])
+        try {
+          const started = await deps.transcode.start({
+            itemId,
+            userId: caller.userId,
+            clientId,
+            plan: {
+              videoStream: video.stream,
+              videoCodec: decision.rung === 'encode' ? 'h264' : decision.video.codec,
+              ...(decision.rung === 'encode' ? { rendition: decision.rendition } : {}),
+              audioStream: audio?.stream ?? null,
+              convertSound: soundConverted,
+              segmentStartsSec: [...groupSegments(index.index.timesSec, durationSec, SEGMENT_SEC)],
+              durationSec,
+              startSec: Math.min((input.positionMs ?? 0) / 1000, durationSec),
+              size: version.size,
+              mtimeMs: version.mtimeMs,
+              cause,
+              ...pictureFacts(streams.find((stream) => stream.index === video.stream)),
+              ...(subtitles.length === 0 ? {} : { subtitles }),
+            },
+          })
+          if (!started.ok)
+            return { ok: false, reason: started.reason, detail: {}, slots: started.slots }
+          return { ok: true, started, soundConverted, subtitles }
+        } catch (error) {
+          return {
+            ...{ ok: false, reason: 'converter-unavailable', slots: null },
+            detail: { error: error instanceof Error ? error.message : String(error) },
+          }
+        }
+      }
+
+      const attempt = async (of: MediaStreamQuality): Promise<Attempt> => {
+        const decision = decideStream({ ...film, quality: of })
+        return decision.rung === 'copy' || decision.rung === 'encode'
+          ? { made: true, decision, begun: await begin(decision) }
+          : { made: false, decision }
+      }
+      let tried = await attempt(quality)
+      // Automatic chose the smaller picture, not the person: when it cannot be had the film is not
+      // refused for it. Decided again for the film itself, which stands or falls on its own.
+      if (
+        asked === 'automatic' &&
+        tried.made &&
+        tried.decision.rung === 'encode' &&
+        !tried.begun.ok
+      ) {
+        logger.info('automatic: no smaller picture, decided again', {
+          tags,
+          meta: {
+            ...{ reason: tried.begun.reason, quality: tried.decision.rendition, player },
+            ...tried.begun.detail,
           },
         })
-      } catch (error) {
-        return refused('converter-unavailable', cause, {
-          error: error instanceof Error ? error.message : String(error),
-        })
+        tried = await attempt('original')
       }
-      if (!started.ok) return refused(started.reason, cause, {}, started.slots)
+      if (!tried.made)
+        return tried.decision.rung === 'original'
+          ? { delivery: 'original', qualities }
+          : refused(tried.decision.reason, tried.decision.cause)
+      const { decision, begun } = tried
+      const { cause, audio } = decision
+      if (!begun.ok) return refused(begun.reason, cause, begun.detail, begun.slots)
+      const { started, soundConverted, subtitles } = begun
       logger.info('film opened as a stream', {
         tags: { ...tags, sessionId: started.streamId },
         meta: { cause, player, soundConverted, quality: deliveredQuality(decision) },

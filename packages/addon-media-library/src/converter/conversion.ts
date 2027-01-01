@@ -12,6 +12,7 @@ import {
   type MediaStreamEndReason,
   type MediaTranscodePlan,
 } from '@dominevo/types'
+import { Pace, type RecentPace } from './pace.js'
 import { ConverterFailed, type FilmJob, type FilmPiece } from './runner.js'
 import type { SegmentStore } from './segment-store.js'
 
@@ -55,8 +56,14 @@ export interface ConversionDeps {
   readonly now: () => number
   readonly settleMs?: number
   readonly holdMs?: number
+  /** How much of the latest work the pace is read on (`recent`). */
+  readonly paceStretchMs?: number
 }
 
+/** The latest work a pace is read on, when the stream says no other. */
+export const PACE_STRETCH_MS = 30_000
+
+/** The whole life of a conversion, for the log. */
 export interface ConversionProduced {
   readonly filmSec: number
   /** Seconds of film a second of work, one decimal; `null` before any work. */
@@ -111,12 +118,17 @@ export class Conversion {
   private readonly openedAt: number
   private firstSegmentLogged = false
   private readonly speed = { filmSec: 0, wallMs: 0 }
-  /** Since when the child has worked without its work being counted; `null`: no child. */
+  /**
+   * Since when the child has worked without its work being counted; `null`: no child, or one that
+   * waits for its player.
+   */
   private workMark: number | null = null
+  private readonly pace: Pace
 
   constructor(private readonly deps: ConversionDeps) {
     this.playhead = this.segmentAt(deps.plan.startSec)
     this.openedAt = deps.now()
+    this.pace = new Pace(deps.paceStretchMs ?? PACE_STRETCH_MS)
   }
 
   /** Copy from where the player starts, before it asks. */
@@ -124,11 +136,21 @@ export class Conversion {
     this.moveTo(this.playhead)
   }
 
+  /** How long a child has worked in all, its waits for the player left out. */
+  private get workedMs(): number {
+    const running = this.workMark === null ? 0 : this.deps.now() - this.workMark
+    return this.speed.wallMs + Math.max(0, running)
+  }
+
+  /** The film made in the latest work: what "slower than the film plays" is judged on. */
+  get recent(): RecentPace {
+    return this.pace.recent(this.workedMs)
+  }
+
   /** `workedMs`: how long a child worked for `filmSec`, its waits for the player left out. */
   get produced(): ConversionProduced {
     const { filmSec } = this.speed
-    const wallMs =
-      this.speed.wallMs + (this.workMark === null ? 0 : this.deps.now() - this.workMark)
+    const wallMs = this.workedMs
     return {
       filmSec: Math.round(filmSec),
       speed: wallMs > 0 ? Math.round((filmSec * 10_000) / wallMs) / 10 : null,
@@ -287,16 +309,18 @@ export class Conversion {
 
   private async follow(run: Run, from: number): Promise<void> {
     this.workMark = this.deps.now()
+    this.pace.started(this.workedMs)
     const room = async (index: number): Promise<void> => {
+      // The wait for the player is not the child's work: nothing is counted while it lasts.
       this.countWork()
+      this.workMark = null
       while (
         !run.abort.signal.aborted &&
         index > this.playhead + 1 &&
         this.start(index) - this.start(this.playhead) > AHEAD_SEC
       )
         await this.changed(null, run.abort.signal)
-      // The wait for the player is not the child's work.
-      if (this.workMark !== null) this.workMark = this.deps.now()
+      this.workMark = this.deps.now()
     }
     try {
       if (this.deps.plan.rendition !== undefined)
@@ -320,6 +344,7 @@ export class Conversion {
       })
       this.countWork()
       this.workMark = null
+      this.pace.stopped()
       // A child that reached the end of the film is not "coming" any more.
       if (this.run === run && !run.abort.signal.aborted) {
         this.run = null
@@ -346,6 +371,7 @@ export class Conversion {
         continue
       }
       const { time } = piece
+      if (time !== null) this.pace.picture(this.workedMs, time.startSec)
       if (time?.key === true) {
         if (writing === null) {
           if (from === 0 || Math.abs(time.startSec - this.start(from)) <= SAME_TIME_SEC) {

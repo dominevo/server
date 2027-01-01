@@ -48,8 +48,11 @@ interface World {
   index: KeyframeIndexResult
   mayUse: boolean
   subtitleFiles: SubtitleFile[] | 'unreadable'
-  transcoder: 'up' | 'down' | 'busy' | 'encoders'
+  transcoder: 'up' | 'down' | 'busy' | 'encoders' | 'off'
+  /** Smaller pictures the converter makes at once. */
+  maxEncodes: number | 'unreadable'
   indexReads: number
+  limitReads: number
   starts: { itemId: string; userId: string; clientId: string; plan: MediaTranscodePlan }[]
 }
 
@@ -63,7 +66,14 @@ describe('media streams', () => {
     world = {
       ...{ file: fileOf('mkv', 'h264', 'dts'), servable: '/real/a.mkv', mayUse: true },
       subtitleFiles: [],
-      ...{ stat: { size: 1000, mtimeMs: 7 }, transcoder: 'up', indexReads: 0, starts: [] },
+      maxEncodes: 2,
+      ...{
+        stat: { size: 1000, mtimeMs: 7 },
+        transcoder: 'up',
+        indexReads: 0,
+        limitReads: 0,
+        starts: [],
+      },
       index: { ok: true, index: { timesSec: [0, 3, 7, 14], durationSec: 21, bytesRead: 1 } },
     }
     const deps: StreamDeps = {
@@ -89,7 +99,10 @@ describe('media streams', () => {
           if (world.transcoder === 'down') throw new Error('no provider')
           if (world.transcoder === 'busy')
             return { ok: false, reason: 'converter-busy', slots: SLOTS }
-          if (world.transcoder === 'encoders')
+          if (world.transcoder === 'off')
+            return { ok: false, reason: 'conversion-off', slots: null }
+          // Every encoder is taken: a film whose picture is copied still starts.
+          if (world.transcoder === 'encoders' && input.plan.rendition !== undefined)
             return { ok: false, reason: 'encoder-busy', slots: SLOTS }
           return {
             ok: true,
@@ -104,6 +117,11 @@ describe('media streams', () => {
           waitingFor: null,
         }),
         close: async () => ({ state: 'ended', endReason: 'closed', waitingFor: null }),
+        limits: async () => {
+          world.limitReads += 1
+          if (world.maxEncodes === 'unreadable') throw new Error('no provider')
+          return { maxEncodes: world.maxEncodes }
+        },
       },
     }
     streams = createMediaStreams(deps)
@@ -117,6 +135,8 @@ describe('media streams', () => {
     expect(await open()).toMatchObject({ delivery: 'original' })
     expect(world.starts).toEqual([])
     expect(world.indexReads).toBe(0)
+    // Nor is the converter asked what it makes, of a film with no smaller picture to offer.
+    expect(world.limitReads).toBe(0)
   })
 
   describe('a smaller picture (D1347)', () => {
@@ -199,6 +219,98 @@ describe('media streams', () => {
       expect(await open({ quality: '360p' })).toEqual({
         ...{ delivery: 'refused', reason: 'encoder-busy', cause: 'quality' },
         slots: SLOTS,
+      })
+    })
+
+    describe('automatic, when the smaller picture it chose cannot be had', () => {
+      /** 8000 kilobits a second: a line of 7000 is given its 720p. */
+      const heavy = (container = 'mp4', audio = 'aac'): PlayableFile => {
+        const film = large(container, audio)
+        return { ...film, row: { ...film.row, durationMs: 1 } }
+      }
+      const slow = { bandwidthKbps: 7000 }
+      const made = () => world.starts.map((start) => start.plan.rendition ?? 'copy')
+      const fallbacks = () =>
+        logger.lines.filter(
+          (line) => line.message === 'automatic: no smaller picture, decided again',
+        )
+
+      it.each([
+        ['every encoder is taken', 'encoders', 'encoder-busy'],
+        ['conversion is off', 'off', 'conversion-off'],
+        ['the converter does not answer', 'down', 'converter-unavailable'],
+      ] as const)('%s: the film itself, and the log says why', async (_, transcoder, reason) => {
+        world.file = heavy()
+        world.transcoder = transcoder
+        expect(await open(slow)).toMatchObject({ delivery: 'original' })
+        expect(made()).toEqual(['720p'])
+        expect(fallbacks()).toMatchObject([
+          { tags: { itemId: 'm' }, meta: { reason, quality: '720p', player: 'ios' } },
+        ])
+      })
+
+      it('every encoder is taken: a film that needs its sound made is copied instead', async () => {
+        world.file = heavy('mkv', 'dts')
+        world.transcoder = 'encoders'
+        expect(await open(slow)).toMatchObject({
+          ...{ delivery: 'stream', quality: 'original', cause: 'container' },
+        })
+        expect(made()).toEqual(['720p', 'copy'])
+      })
+
+      it('the copy it falls back to is refused on its own merits', async () => {
+        world.file = heavy('mkv', 'dts')
+        world.transcoder = 'off'
+        expect(await open(slow)).toMatchObject({
+          ...{ delivery: 'refused', reason: 'conversion-off', cause: 'container' },
+        })
+        world.transcoder = 'down'
+        expect(await open(slow)).toMatchObject({
+          ...{ delivery: 'refused', reason: 'converter-unavailable', cause: 'container' },
+        })
+        expect(made()).toEqual(['720p', 'copy', '720p', 'copy'])
+      })
+
+      it('a film whose keyframes cannot be read is the film itself too', async () => {
+        world.file = heavy()
+        world.index = { ok: false, reason: 'unreadable' }
+        expect(await open(slow)).toMatchObject({ delivery: 'original' })
+        expect(fallbacks()).toMatchObject([{ meta: { reason: 'file-unreadable' } }])
+      })
+
+      it.each([
+        'encoders',
+        'off',
+        'down',
+      ] as const)('a quality the person named keeps its refusal (%s)', async (transcoder) => {
+        world.file = heavy()
+        world.transcoder = transcoder
+        expect(await open({ quality: '720p', ...slow })).toMatchObject({
+          ...{ delivery: 'refused', cause: 'quality' },
+        })
+        expect(made()).toEqual(['720p'])
+        expect(fallbacks()).toEqual([])
+      })
+    })
+
+    describe('a hub that makes no smaller picture', () => {
+      it('offers none, and automatic is the film itself on any line', async () => {
+        world.file = large()
+        world.maxEncodes = 0
+        expect(await open({ bandwidthKbps: 1 })).toEqual({
+          delivery: 'original',
+          qualities: [{ quality: 'original', kbps: 1 }],
+        })
+        expect(world.starts).toEqual([])
+      })
+
+      it('a limit that cannot be read is not "none": the offers stay, and the log says so', async () => {
+        world.file = large()
+        world.maxEncodes = 'unreadable'
+        expect(await open()).toEqual({ delivery: 'original', qualities: OFFERS })
+        expect(
+          logger.lines.filter((line) => line.message.includes('could not be read')),
+        ).toMatchObject([{ level: 'warn', tags: { itemId: 'm' } }])
       })
     })
   })

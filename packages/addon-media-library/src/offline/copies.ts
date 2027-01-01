@@ -20,7 +20,14 @@ import {
   OFFLINE_RENDITIONS,
   reducedChoices,
 } from './choices.js'
-import { codeOf, holderIds, needsMaking, type OfflineContext, standingsOf } from './context.js'
+import {
+  codeOf,
+  holderIds,
+  makesSmaller,
+  needsMaking,
+  type OfflineContext,
+  standingsOf,
+} from './context.js'
 import { releaseHolder } from './lifecycle.js'
 import { makeRoomForClient, overPersonLimit } from './limits.js'
 import type { CopyRow } from './repo.js'
@@ -100,13 +107,16 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
         }),
       )
       const base = { audioTracks: audioTracksOf(found.film), subtitles }
-      // A smaller copy is made by the hub: its size is the most its rendition takes.
-      const reduced = reducedChoices(found.film).map((choice) => ({
+      // A smaller copy is made by the hub: its size is the most its rendition takes, with the one
+      // sound track a copy has when none is chosen. Each track chosen beyond it adds its own rate.
+      const sounds = Math.min(1, base.audioTracks.length)
+      const smaller = await makesSmaller(ctx, itemId)
+      const reduced = reducedChoices(found.film, smaller).map((choice) => ({
         choice,
         sizeBytes:
           found.durationSec === null
             ? null
-            : mediaRenditionBytes(OFFLINE_RENDITIONS[choice], found.durationSec),
+            : mediaRenditionBytes(OFFLINE_RENDITIONS[choice], found.durationSec, sounds),
         sizeEstimated: true,
         mustPrepare: true,
       }))
@@ -146,6 +156,8 @@ export function createOfflineCopies(ctx: OfflineContext): OfflineCopies {
       const found = await filmOf(ctx, userId, itemId)
       const item = found === null ? undefined : await ctx.item(userId, itemId)
       if (found === null || item === undefined) return null
+      // A hub that makes no smaller picture offered none: one asked for anyway is not offered.
+      if (choice !== 'original' && !(await makesSmaller(ctx, itemId))) return refused('not-offered')
       const decided = offlineVideo(found.film, player, audioTracks, choice)
       if (!decided.ok)
         return refused(decided.reason === 'unknown-track' ? 'unknown-track' : 'not-offered')

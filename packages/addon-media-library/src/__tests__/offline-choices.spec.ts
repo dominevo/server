@@ -116,6 +116,8 @@ describe('a smaller copy (good is 720p, light is 480p)', () => {
     expect(reducedChoices(large())).toEqual(['good', 'light'])
     expect(reducedChoices(large({ width: 1280, height: 720 }))).toEqual(['light'])
     expect(reducedChoices(large({ width: 720, height: 480 }))).toEqual([])
+    // A hub that makes no smaller picture offers none of any film.
+    expect(reducedChoices(large(), false)).toEqual([])
     expect(offlineVideo(large({ width: 1280, height: 720 }), 'ios', [], 'good')).toEqual({
       ok: false,
       reason: 'picture-conversion-needed',

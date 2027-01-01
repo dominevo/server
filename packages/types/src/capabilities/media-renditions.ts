@@ -49,9 +49,18 @@ export function mediaRenditionOf(id: MediaRenditionId): MediaRendition {
 export const mediaRenditionKbps = (rendition: MediaRendition): number =>
   rendition.videoKbps + rendition.audioKbps
 
-/** About how large a film of this length is in a rendition: its ceiling, so never an underestimate. */
-export function mediaRenditionBytes(id: MediaRenditionId, durationSec: number): number {
-  return Math.round((mediaRenditionKbps(mediaRenditionOf(id)) * 1000 * durationSec) / 8)
+/**
+ * About how large a film of this length is in a rendition, with `soundTracks` of its sounds kept:
+ * the picture's ceiling and each track's own rate, so never an underestimate. `0`: no sound.
+ */
+export function mediaRenditionBytes(
+  id: MediaRenditionId,
+  durationSec: number,
+  soundTracks: number,
+): number {
+  const { videoKbps, audioKbps } = mediaRenditionOf(id)
+  const kbps = videoKbps + audioKbps * Math.max(0, soundTracks)
+  return Math.round((kbps * 1000 * durationSec) / 8)
 }
 
 export interface MediaPictureSize {
@@ -109,6 +118,10 @@ export interface AutomaticQualityInput {
  *
  * - Nothing measured: what is being watched stays; at the start, the best offer (at home the film
  *   itself, which costs the hub nothing).
+ * - A film whose own rate is not known (`kbps: null`) is judged by the best smaller picture under
+ *   it: it is the film itself on a line that carries that one, and only on a line that does not
+ *   is a smaller picture made. Not known is not "too heavy": the hub must not encode what the
+ *   line would have carried. With nothing smaller offered it is the film itself on any line.
  * - Down at once, as far as needed, when the line carries less than `AUTOMATIC_KEEP_HEADROOM` times
  *   what is being watched.
  * - Up only with `AUTOMATIC_UP_HEADROOM`, and not within `AUTOMATIC_UP_DWELL_MS` of the last change.
@@ -124,8 +137,15 @@ export function pickAutomaticQuality(input: AutomaticQualityInput): MediaDeliver
   const held = at === -1 ? undefined : offers[at]
   if (measuredKbps === null) return held?.quality ?? best.quality
 
-  const carries = (offer: MediaQualityOffer, headroom: number): boolean =>
-    offer.kbps !== null && offer.kbps * headroom <= measuredKbps
+  /** What an offer takes of the line; of unknown rate, what the best known one under it takes. */
+  const needs = (offer: MediaQualityOffer): number | null =>
+    offer.kbps ??
+    offers.slice(offers.indexOf(offer) + 1).find((lower) => lower.kbps !== null)?.kbps ??
+    null
+  const carries = (offer: MediaQualityOffer, headroom: number): boolean => {
+    const kbps = needs(offer)
+    return kbps === null || kbps * headroom <= measuredKbps
+  }
   const bestCarried = (headroom: number, among: readonly MediaQualityOffer[]): MediaQualityOffer =>
     among.find((offer) => carries(offer, headroom)) ?? lowest
 

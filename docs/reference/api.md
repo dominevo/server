@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**274 capabilities · 2127 methods.**
+**274 capabilities · 2128 methods.**
 
 ## Method index
 
@@ -1055,6 +1055,7 @@
 | `mediaTranscode.start` | mutation | admin | media-transcode |
 | `mediaTranscode.renew` | mutation | admin | media-transcode |
 | `mediaTranscode.close` | mutation | admin | media-transcode |
+| `mediaTranscode.limits` | query | admin | media-transcode |
 | `mediaTranscode.makeOffline` | mutation | admin | media-transcode |
 | `mediaTranscode.offlineJobs` | query | admin | media-transcode |
 | `mediaTranscode.removeOffline` | mutation | admin | media-transcode |
@@ -4706,7 +4707,7 @@
 
 ### `media-transcode` → `mediaTranscode.*`
 
-- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:168`
+- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:175`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only`
 - **Archetypes:** internal
 - **Provider interface:** `IMediaTranscodeProvider`
@@ -4716,6 +4717,7 @@
 | start | `mediaTranscode.start` | mutation | admin | `{ itemId: string; userId: string; clientId: string; plan: MediaTranscodePlanSchema }` | `{ ok: true; streamId: string; url: string; renewEveryMs: number } \| { ok: false; reason: "conversion-off" \| "converter-busy" \| "encoder-busy" \| "detection-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; slots: MediaConversionSlotsSchema \| null }` |
 | renew | `mediaTranscode.renew` | mutation | admin | `{ streamId: string; userId: string }` | `MediaStreamStateSchema` |
 | close | `mediaTranscode.close` | mutation | admin | `{ streamId: string; userId: string }` | `MediaStreamStateSchema` |
+| limits | `mediaTranscode.limits` | query | admin | `{}` | `MediaTranscodeLimitsSchema` |
 | makeOffline | `mediaTranscode.makeOffline` | mutation | admin | `{ jobId: string; itemId: string; userIds: string[]; plan: MediaOfflinePlanSchema }` | `{ ok: true } \| { ok: false; reason: "conversion-off" }` |
 | offlineJobs | `mediaTranscode.offlineJobs` | query | admin | `{ jobIds: string[] }` | `({ jobId: string; state: "waiting" \| "preparing" \| "ready" \| "failed"; percent: number \| null; reason: MediaOfflineFailureSchema \| null; readyAt: number \| null; video: { path: string; size: number } \| null; subtitles: ({ stream: number; path: string })[] })[]` |
 | removeOffline | `mediaTranscode.removeOffline` | mutation | admin | `{ jobId: string }` | `{ removed: boolean }` |

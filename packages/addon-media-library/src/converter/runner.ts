@@ -106,7 +106,9 @@ export function filmArgs(job: FilmJob): string[] {
     input: {
       url: job.path,
       ...(job.seekSec === null ? {} : { startSec: job.seekSec }),
-      ...(rendition === null ? {} : { exactStart: true }),
+      ...(rendition === null
+        ? {}
+        : { exactStart: true, decodeThreadCount: RENDITION_THREADS.watched.decode }),
       // A file can name others, and addresses, for ffmpeg to open: only files, whatever it says.
       extraArgs: ['-protocol_whitelist', 'file'],
     },
@@ -130,7 +132,8 @@ export function filmArgs(job: FilmJob): string[] {
                 dropBeforeZero: true,
               }
             : { kind: 'copy', dropBeforeZero: true },
-    threadCount: rendition === null ? 2 : RENDITION_THREADS.watched,
+    threadCount: rendition === null ? 2 : RENDITION_THREADS.watched.encode,
+    ...(rendition === null ? {} : { filterThreadCount: RENDITION_THREADS.watched.filter }),
     outputArgs: [
       ...(rendition === null ? [] : renditionWords(job, rendition)),
       ...['-map_metadata', '-1', '-map_chapters', '-1'],
