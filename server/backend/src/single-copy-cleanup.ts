@@ -35,6 +35,7 @@
  * Pure planning + an injected filesystem, so the whole thing is testable
  * against a described layout rather than a real disk.
  */
+import { supersededReason } from '@dominevo/server/system'
 import { foldedLeftoverReason, isFoldedLeftover } from './folded-package.js'
 import { LEGACY_SYSTEM_PACKAGE_NAME } from './legacy-package-names.js'
 
@@ -46,6 +47,16 @@ export type CleanupKind =
   | 'addon-root-closure-copy'
   /** An `@dominevo/*` package folded into the closure: every id it declares is a builtin. */
   | 'folded-package-leftover'
+  /** A package whose addon ids another installed package of its scope declares, with more (D1342). */
+  | 'superseded-package'
+
+/** What a superseded package was replaced by, and for which addon ids. */
+export interface SupersededFacts {
+  /** The package that declares the ids now. */
+  readonly by: string
+  /** The addon ids that moved. */
+  readonly addonIds: readonly string[]
+}
 
 /** One redundant copy, as found on disk. */
 export interface CleanupCandidate {
@@ -54,6 +65,8 @@ export interface CleanupCandidate {
   /** Package name for an addon-root copy; `null` for a whole tree. */
   readonly pkg: string | null
   readonly version: string | null
+  /** Set for `superseded-package` only. */
+  readonly superseded?: SupersededFacts
 }
 
 /** A copy that was NOT removed, and the reason a reader needs. */
@@ -72,6 +85,12 @@ export interface CleanupInput {
   /** The effective `NODE_PATH` entries, after the launcher finished extending it. */
   readonly nodePathEntries: readonly string[]
   readonly candidates: readonly CleanupCandidate[]
+  /**
+   * The package THIS process serves an addon id from, `null` when it serves the
+   * id from nowhere. Absent when the caller cannot say: a superseded package is
+   * then kept, because nothing proves its replacement is the one running.
+   */
+  readonly servedBy?: (addonId: string) => string | null
 }
 
 export interface CleanupPlan {
@@ -146,7 +165,24 @@ function perCandidateRefusal(candidate: CleanupCandidate, input: CleanupInput): 
   if (onNodePath) {
     return 'still on NODE_PATH — a live resolution path, whatever the boot mode says'
   }
+  if (candidate.kind === 'superseded-package') return supersededRefusal(candidate, input)
   return null
+}
+
+/**
+ * A superseded package goes only once its replacement serves every id that
+ * moved. Until then its folder is what a failed update falls back to.
+ */
+function supersededRefusal(candidate: CleanupCandidate, input: CleanupInput): string | null {
+  const facts = candidate.superseded
+  if (facts === undefined) return 'superseded by an unnamed package — nothing proves a replacement'
+  const servedBy = input.servedBy
+  if (servedBy === undefined) {
+    return `this process cannot say which package serves ${facts.addonIds.join(', ')} — the replacement ${facts.by} is not proved to run`
+  }
+  const missing = facts.addonIds.filter((id) => servedBy(id) !== facts.by)
+  if (missing.length === 0) return null
+  return `${facts.by} does not serve ${missing.join(', ')} here yet — the package stays until it does`
 }
 
 /** Is `child` the same path as `parent`, or under it? Separator-aware. */
@@ -209,12 +245,9 @@ export async function executeSingleCopyCleanup(
     // Past this line the copy can no longer be resolved by anything, which is
     // the whole point; the bytes are a separate, best-effort concern.
     removed.push(candidate.path)
-    const why =
-      candidate.kind === 'folded-package-leftover' && candidate.pkg !== null
-        ? ` — ${foldedLeftoverReason(candidate.pkg)}`
-        : ''
+    const why = removalReason(candidate)
     log(`single-copy cleanup — removed ${candidate.path} (${label})${why}`)
-    if (candidate.kind === 'folded-package-leftover' && candidate.pkg !== null) {
+    if (dropsManifestRow(candidate) && candidate.pkg !== null) {
       try {
         await fs.dropManifestRow?.(candidate.pkg)
       } catch (err) {
@@ -228,6 +261,22 @@ export async function executeSingleCopyCleanup(
     }
   }
   return { removed, failed, refused: false }
+}
+
+/** A package that was installed as an addon has a row in `manifest.json`; a tree or a closure copy has none. */
+function dropsManifestRow(candidate: CleanupCandidate): boolean {
+  return candidate.kind === 'folded-package-leftover' || candidate.kind === 'superseded-package'
+}
+
+function removalReason(candidate: CleanupCandidate): string {
+  if (candidate.pkg === null) return ''
+  if (candidate.kind === 'folded-package-leftover') {
+    return ` — ${foldedLeftoverReason(candidate.pkg)}`
+  }
+  if (candidate.kind === 'superseded-package' && candidate.superseded !== undefined) {
+    return ` — ${supersededReason(candidate.pkg, candidate.superseded.by)}`
+  }
+  return ''
 }
 
 function errMsg(err: unknown): string {
@@ -367,6 +416,29 @@ export function discoverFoldedLeftovers(
     })
   }
   return found
+}
+
+/**
+ * Packages under the addon root whose addon ids another installed package of
+ * the same scope declares, with more (D1342). Derived from the manifests on
+ * disk, never a list. `superseded` is the rule's answer for that root.
+ */
+export function discoverSupersededPackages(
+  superseded: readonly {
+    readonly name: string
+    readonly dir: string
+    readonly by: string
+    readonly addonIds: readonly string[]
+  }[],
+  fs: DiscoveryFs,
+): readonly CleanupCandidate[] {
+  return superseded.map((pkg) => ({
+    kind: 'superseded-package',
+    path: pkg.dir,
+    pkg: pkg.name,
+    version: fs.readVersion(pkg.dir),
+    superseded: { by: pkg.by, addonIds: pkg.addonIds },
+  }))
 }
 
 function trimSlash(p: string): string {

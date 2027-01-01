@@ -736,6 +736,7 @@ async function startAgent(configPath?: string): Promise<void> {
       dataDir: config.dataDir,
       addonRoot: config.addonsDir,
       log: (line) => consoleLogger.info(line),
+      servedBy: (addonId) => loadedAddons.get(addonId)?.packageName ?? null,
     })
   }
 

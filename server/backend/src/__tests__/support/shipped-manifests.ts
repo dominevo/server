@@ -2,7 +2,7 @@
  * The addon manifests this repository ships, in the order the hub loads them: the framework's own
  * first. Specs that decide by placement read the real ones, so a changed manifest is seen here.
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AddonDeclaration } from '@dominevo/types'
@@ -16,6 +16,8 @@ interface AddonPackage {
 export function shippedManifests(): readonly AddonDeclaration[] {
   const addonPackages = readdirSync(PACKAGES)
     .filter((name) => name.startsWith('addon-'))
+    // A retired package can leave a folder of build output behind in a clone: it ships nothing.
+    .filter((name) => existsSync(join(PACKAGES, name, 'package.json')))
     .toSorted()
   return ['system', ...addonPackages].flatMap((name) => {
     const manifest: AddonPackage = JSON.parse(

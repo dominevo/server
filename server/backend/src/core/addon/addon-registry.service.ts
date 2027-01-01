@@ -19,6 +19,7 @@ import {
   AddonHealthMonitor,
   type AddonHealthSnapshot,
   AddonLoader,
+  readInstalledPackages,
   AddonRouteRegistry,
   type AddonSettingsView,
   UnsupportedAddonTracker,
@@ -2540,6 +2541,42 @@ export class AddonRegistryService {
         this.emitAddonLifecycleEvent('addon.updated', id, payload)
       }
     }
+  }
+
+  /**
+   * The package this node SERVES an addon id from: the entry is registered and
+   * its start was carried out. `null` for an id nobody serves here. The sweep of
+   * a superseded package reads it to prove the replacement is in place (D1342).
+   */
+  servingPackageOf(addonId: string): string | null {
+    const entry = this.addonEntries.get(addonId)
+    return entry !== undefined && entry.initialized ? entry.packageName : null
+  }
+
+  /**
+   * After a package changed on disk (update, rollback): when the addon ids it
+   * declares there are not the ids registered from it, run the full disk
+   * reconcile. That evicts an entry whose own package no longer declares it (or
+   * is superseded, D1342) and loads an entry the package gained. A package whose
+   * id set did not move costs one manifest read.
+   */
+  async adoptPackageEntryChanges(packageName: string): Promise<boolean> {
+    const dataDir = path.resolve(process.env.DOMINEVO_DATA ?? 'dominevo-data')
+    const addonsDir = process.env.DOMINEVO_ADDONS_DIR ?? path.resolve(dataDir, 'addons')
+    const declared = readInstalledPackages(addonsDir).find((pkg) => pkg.name === packageName)
+    if (declared === undefined) return false
+    const registered = new Set(this.listAddonIdsForPackage(packageName))
+    // A package nothing is registered from is a first install: its own path loads it.
+    if (registered.size === 0) return false
+    const same =
+      declared.addonIds.length === registered.size &&
+      declared.addonIds.every((id) => registered.has(id))
+    if (same) return false
+    this.logger.info('Package entries changed on disk: reconciling the registry', {
+      meta: { packageName, declared: declared.addonIds, registered: [...registered] },
+    })
+    await this.loadNewAddons()
+    return true
   }
 
   /** Addon ids this node has loaded from `packageName`. */

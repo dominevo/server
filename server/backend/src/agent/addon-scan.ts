@@ -37,6 +37,7 @@ import * as path from 'node:path'
 import type { AddonDeclaration } from '@dominevo/types'
 import { readPackageManifestAddons, type GroupCandidate } from './agent-group-runner.js'
 import { isDeployableToAgent, isIsolatedBuiltin } from '@dominevo/types'
+import { readSupersededPackages, supersededReason } from '@dominevo/server/system'
 import { foldedLeftoverReason, isFoldedLeftover, readPackageAddonIds } from '../folded-package.js'
 import { LEGACY_SYSTEM_PACKAGE_NAME } from '../legacy-package-names.js'
 
@@ -52,8 +53,9 @@ function isDir(p: string): boolean {
 }
 
 /**
- * The folded-leftover rule for a scan: a package whose addon ids are all
- * closure builtins is skipped, and the skip is logged by name and reason.
+ * The leftover rules for a scan, with the line each skip is logged by: a
+ * package whose addon ids are all closure builtins, and a package whose addon
+ * ids another installed package of its scope declares, with more (D1342).
  */
 export interface FoldedScanRule {
   readonly builtinIds: ReadonlySet<string>
@@ -91,6 +93,21 @@ export function resolveAddonPackageDirs(
     folded.onSkip(packageName, foldedLeftoverReason(packageName))
     return true
   }
+  // Same rule as `AddonLoader.loadFromDirectory`: this scan hands single
+  // directories to the loader, so the rule has to be applied here.
+  const superseded = new Map(
+    folded === undefined
+      ? []
+      : readSupersededPackages(addonsDir)
+          .filter((pkg) => !skip.has(pkg.name) && !skip.has(pkg.by))
+          .map((pkg) => [path.resolve(pkg.dir), pkg]),
+  )
+  const isSuperseded = (dir: string): boolean => {
+    const pkg = superseded.get(path.resolve(dir))
+    if (pkg === undefined) return false
+    folded?.onSkip(pkg.name, supersededReason(pkg.name, pkg.by))
+    return true
+  }
 
   for (const name of fs.readdirSync(addonsDir)) {
     const full = path.join(addonsDir, name)
@@ -101,6 +118,7 @@ export function resolveAddonPackageDirs(
         if (skip.has(`${name}/${sub}`)) continue
         if (isDir(subFull) && fs.existsSync(path.join(subFull, 'package.json'))) {
           if (isFolded(`${name}/${sub}`, subFull)) continue
+          if (isSuperseded(subFull)) continue
           dirs.push(subFull)
         }
       }

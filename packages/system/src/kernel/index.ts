@@ -38,6 +38,19 @@ export {
 export type { AddonInstallSource, AddonManifestEntry, AddonManifestFile } from './addon-manifest.js'
 export { AddonManifest } from './addon-manifest.js'
 export type {
+  InstalledPackageDir,
+  InstalledPackageIds,
+  SupersededPackageDir,
+} from './superseded-package.js'
+export {
+  SUPERSEDED_PACKAGE_CODE,
+  readInstalledPackages,
+  readSupersededPackages,
+  supersededBy,
+  supersededPackages,
+  supersededReason,
+} from './superseded-package.js'
+export type {
   AddonDirCandidate,
   QuarantinedEntry,
   ResidueQuarantineResult,

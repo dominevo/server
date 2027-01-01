@@ -9,6 +9,11 @@ import type {
 } from '@dominevo/types'
 import { asJsonObject, parseJsonUnknown, validateAddonDataFolders } from '@dominevo/types'
 import { reservedRunnerRefusal } from '@dominevo/types/addon'
+import {
+  SUPERSEDED_PACKAGE_CODE,
+  readSupersededPackages,
+  supersededReason,
+} from './superseded-package.js'
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -264,6 +269,24 @@ export class AddonLoader {
     if (!fs.existsSync(addonsDir)) return
     const skip = new Set(skipPackages)
 
+    // A package whose addons moved into another installed package is not loaded
+    // (D1342): which of the two a scan meets first is the file system's choice,
+    // and the first owner of an id would otherwise keep it.
+    const superseded = new Set<string>()
+    for (const pkg of readSupersededPackages(addonsDir)) {
+      if (skip.has(pkg.name) || skip.has(pkg.by)) continue
+      superseded.add(path.resolve(pkg.dir))
+      this.logger.warn(`Skipped package ${supersededReason(pkg.name, pkg.by)}`, {
+        meta: {
+          code: SUPERSEDED_PACKAGE_CODE,
+          skippedPackage: pkg.name,
+          skippedDir: pkg.dir,
+          supersededBy: pkg.by,
+          addonIds: pkg.addonIds,
+        },
+      })
+    }
+
     const entries = fs.readdirSync(addonsDir, { withFileTypes: true })
     for (const entry of entries) {
       if (!isDirectoryEntry(entry, addonsDir)) continue
@@ -275,6 +298,7 @@ export class AddonLoader {
         for (const scopeEntry of scopeEntries) {
           if (!isDirectoryEntry(scopeEntry, scopeDir)) continue
           if (skip.has(`${entry.name}/${scopeEntry.name}`)) continue
+          if (superseded.has(path.resolve(scopeDir, scopeEntry.name))) continue
           await this.tryLoadAddon(path.join(scopeDir, scopeEntry.name))
         }
         continue

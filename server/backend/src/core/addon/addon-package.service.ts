@@ -57,6 +57,9 @@ import {
   isFirstPartyPackage,
   judgePackageName,
   readDeclaredAddonIds,
+  readInstalledPackages,
+  supersededBy,
+  supersededReason,
   unscopedName,
 } from '@dominevo/server/system'
 import {
@@ -65,6 +68,7 @@ import {
   isFoldedLeftover,
   readClosureBuiltinIds,
 } from '../../folded-package.js'
+import { runSupersededPackageSweep } from '../../single-copy-cleanup-runner.js'
 import { admitPackageDeclaring, declaresAddons } from './addon-package-admission.js'
 import {
   computeDistBuildId,
@@ -1219,6 +1223,21 @@ export class AddonPackageService {
           meta: { name, restarted: result.restarted },
         })
         if (backupDir != null) await this.installer!.clearBackup(name)
+        // The new version is up. A package it superseded is removed now, not at the
+        // next boot: the sweep proves per addon id that this package serves it.
+        const swept = await runSupersededPackageSweep({
+          dataDir: this.resolveDataDir(),
+          addonRoot: this.resolveAddonsDir(),
+          log: (line) => this.logger.info(line),
+          servedBy: (addonId) => this.addonRegistry.servingPackageOf(addonId),
+        })
+        if (swept.removed.length > 0) {
+          await this.reloadPackages().catch((err: unknown) => {
+            this.logger.warn('Package list not reloaded after a superseded package was removed', {
+              meta: { name, error: errMsg(err) },
+            })
+          })
+        }
         return null
       }
       if (result.kind === 'unsettled') {
@@ -2393,6 +2412,15 @@ export class AddonPackageService {
       })
       this.addonRegistry.refreshPackageVersion(name, version)
     }
+    // A version that gained or lost an addon entry: the registry follows the disk
+    // before anything is restarted, so the restart covers the ids of THIS version.
+    try {
+      await this.addonRegistry.adoptPackageEntryChanges(name)
+    } catch (error: unknown) {
+      this.logger.warn('Entries of the package could not be reconciled with the disk', {
+        meta: { name, error: errMsg(error) },
+      })
+    }
   }
 
   /**
@@ -2547,9 +2575,25 @@ export class AddonPackageService {
         { meta: { name, closureDir } },
       )
     }
-    if (!isFoldedLeftover(name, addonIds, closureIds)) return null
+    if (!isFoldedLeftover(name, addonIds, closureIds)) return this.supersededRefusal(name, addonIds)
     const reason = foldedLeftoverReason(name)
     this.logger.warn(`Package refused: ${reason}`, { meta: { name } })
+    return `Refused: ${reason}; nothing was installed`
+  }
+
+  /**
+   * A package whose every addon id an installed package of its scope declares,
+   * with more, must not be installed or updated either (D1342): the loader
+   * would skip it and the next sweep would remove it.
+   */
+  private supersededRefusal(name: string, addonIds: readonly string[]): string | null {
+    const installed = readInstalledPackages(this.resolveAddonsDir()).filter(
+      (pkg) => pkg.name !== name,
+    )
+    const by = supersededBy({ name, addonIds }, installed)
+    if (by === null) return null
+    const reason = supersededReason(name, by)
+    this.logger.warn(`Package refused: ${reason}`, { meta: { name, supersededBy: by } })
     return `Refused: ${reason}; nothing was installed`
   }
 

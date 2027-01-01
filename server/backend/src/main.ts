@@ -2426,6 +2426,7 @@ async function bootstrap() {
     dataDir: dataPath,
     addonRoot: process.env['DOMINEVO_ADDONS_DIR'] ?? path.join(dataPath, 'addons'),
     log: (line) => logger.info(line),
+    servedBy: (addonId) => addonRegistry.servingPackageOf(addonId),
   })
 }
 

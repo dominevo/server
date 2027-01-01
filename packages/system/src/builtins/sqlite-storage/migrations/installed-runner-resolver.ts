@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { resolveRunnerId } from '@dominevo/types'
 import { z } from 'zod'
+import { readSupersededPackages } from '../../../kernel/superseded-package.js'
 
 /**
  * The runner an addon runs in, for a process that has no kernel resolver.
@@ -30,7 +31,16 @@ const ManifestSchema = z.object({
 
 type Declaration = Parameters<typeof resolveRunnerId>[0]
 
+/**
+ * Every installed package directory, without a package another one supersedes (D1342): that one
+ * is not loaded, so its manifest says nothing about the runner an addon id lives in.
+ */
 function packageDirs(addonsDir: string): readonly string[] {
+  const superseded = new Set(readSupersededPackages(addonsDir).map((pkg) => path.resolve(pkg.dir)))
+  return scannedDirs(addonsDir).filter((dir) => !superseded.has(path.resolve(dir)))
+}
+
+function scannedDirs(addonsDir: string): readonly string[] {
   const dirs: string[] = []
   try {
     for (const entry of readdirSync(addonsDir, { withFileTypes: true })) {

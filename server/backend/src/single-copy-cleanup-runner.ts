@@ -16,17 +16,18 @@
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { AddonManifest } from '@dominevo/server/system'
+import { AddonManifest, readSupersededPackages } from '@dominevo/server/system'
 import {
   listScopedPackageDirs,
   readClosureBuiltinIds,
   readPackageAddonIds,
 } from './folded-package.js'
 import { resolveBuiltinsDir } from './core/addon/package-dir-utils.js'
-import type { CleanupResult } from './single-copy-cleanup.js'
+import type { CleanupCandidate, CleanupResult } from './single-copy-cleanup.js'
 import {
   discoverFoldedLeftovers,
   discoverRedundantCopies,
+  discoverSupersededPackages,
   executeSingleCopyCleanup,
   formatCleanupPlan,
   isCleanupEnabled,
@@ -39,6 +40,11 @@ export interface CleanupRunnerOptions {
   readonly addonRoot: string
   /** One line per event. The caller decides whether that is a logger or console. */
   readonly log: (line: string) => void
+  /**
+   * The package this process serves an addon id from (`null`: from nowhere).
+   * Without it a superseded package is reported and kept (D1342).
+   */
+  readonly servedBy?: (addonId: string) => string | null
 }
 
 const EMPTY_RESULT: CleanupResult = { removed: [], failed: [], refused: true }
@@ -50,42 +56,70 @@ const EMPTY_RESULT: CleanupResult = { removed: [], failed: [], refused: true }
  * from both sides in a test.
  */
 export async function runSingleCopyCleanup(opts: CleanupRunnerOptions): Promise<CleanupResult> {
+  return sweep(opts, () => [...redundantAndFolded(opts), ...supersededCandidates(opts)])
+}
+
+/**
+ * The same sweep, for superseded packages alone. Run after an update whose new
+ * runner came up: the package that took the ids over is then in place, and the
+ * one it replaced need not wait for the next boot. Same gates, same report.
+ */
+export async function runSupersededPackageSweep(
+  opts: CleanupRunnerOptions,
+): Promise<CleanupResult> {
+  return sweep(opts, () => supersededCandidates(opts))
+}
+
+function supersededCandidates(opts: CleanupRunnerOptions): readonly CleanupCandidate[] {
+  return discoverSupersededPackages(readSupersededPackages(opts.addonRoot), {
+    exists: (p) => fs.existsSync(p),
+    readVersion: (dir) => readVersion(dir),
+  })
+}
+
+function redundantAndFolded(opts: CleanupRunnerOptions): readonly CleanupCandidate[] {
+  const closureBuiltinIds = readClosureBuiltinIds(resolveBuiltinsDir())
+  const folded = discoverFoldedLeftovers(
+    { addonRoot: opts.addonRoot, closureBuiltinIds },
+    {
+      exists: (p) => fs.existsSync(p),
+      readVersion: (dir) => readVersion(dir),
+      listScopedPackages: (root) => listScopedPackageDirs(root),
+      readAddonIds: (dir) => readPackageAddonIds(dir),
+    },
+  )
+  const redundant = discoverRedundantCopies(
+    {
+      dataDir: opts.dataDir,
+      addonRoot: opts.addonRoot,
+      closureProvides: (pkg) => {
+        try {
+          require.resolve(`${pkg}/package.json`)
+          return true
+        } catch {
+          return false
+        }
+      },
+    },
+    {
+      exists: (p) => fs.existsSync(p),
+      readVersion: (dir) => readVersion(dir),
+    },
+  )
+
+  return [...redundant, ...folded]
+}
+
+async function sweep(
+  opts: CleanupRunnerOptions,
+  discover: () => readonly CleanupCandidate[],
+): Promise<CleanupResult> {
   try {
     if (!isCleanupEnabled(process.env)) {
       opts.log('single-copy cleanup disabled by DOMINEVO_SINGLE_COPY_CLEANUP — nothing removed')
       return EMPTY_RESULT
     }
-
-    const closureBuiltinIds = readClosureBuiltinIds(resolveBuiltinsDir())
-    const folded = discoverFoldedLeftovers(
-      { addonRoot: opts.addonRoot, closureBuiltinIds },
-      {
-        exists: (p) => fs.existsSync(p),
-        readVersion: (dir) => readVersion(dir),
-        listScopedPackages: (root) => listScopedPackageDirs(root),
-        readAddonIds: (dir) => readPackageAddonIds(dir),
-      },
-    )
-    const redundant = discoverRedundantCopies(
-      {
-        dataDir: opts.dataDir,
-        addonRoot: opts.addonRoot,
-        closureProvides: (pkg) => {
-          try {
-            require.resolve(`${pkg}/package.json`)
-            return true
-          } catch {
-            return false
-          }
-        },
-      },
-      {
-        exists: (p) => fs.existsSync(p),
-        readVersion: (dir) => readVersion(dir),
-      },
-    )
-
-    const candidates = [...redundant, ...folded]
+    const candidates = discover()
     const plan = planSingleCopyCleanup({
       activeRoot: process.env['DOMINEVO_SERVER_ACTIVE_ROOT'] ?? null,
       closureResolvedFrom: resolveSystemPath(),
@@ -95,6 +129,7 @@ export async function runSingleCopyCleanup(opts: CleanupRunnerOptions): Promise<
         .map((entry) => entry.trim())
         .filter((entry) => entry.length > 0),
       candidates,
+      ...(opts.servedBy !== undefined ? { servedBy: opts.servedBy } : {}),
     })
 
     for (const line of formatCleanupPlan(plan)) opts.log(line)
