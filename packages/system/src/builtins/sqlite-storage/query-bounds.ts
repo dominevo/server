@@ -35,8 +35,11 @@
  *
  * **Why the cap is never silent.** A truncated read that looks like a complete
  * one is worse than the OOM: it turns "the hub died" into "the retention sweep
- * quietly stopped deleting". Every cap hit is logged at WARN naming the
- * collection and the bound, and the caller is expected to page.
+ * quietly stopped deleting". A cap hit is logged at WARN naming the collection,
+ * the limit that was asked and the rows given, once per collection and asked
+ * limit until restart, and the caller is expected to page (`walkKeyRange`).
+ * An ask above the ceiling is cut, not refused: the answer a reader gets is
+ * the one it got before, and the line names the reader to move.
  */
 
 /**
@@ -77,8 +80,7 @@ export const SETTINGS_QUERY_DEFAULT_ROW_CAP = 2_000
  * The default cap can be opted out of; this one cannot, because the failure it
  * prevents is an OOM and there is no result set worth taking the process down
  * for. A caller needing more than 20 000 rows is describing a stream, not a
- * query, and must page (`limit` + `offset`) — every bulk consumer in the repo
- * already does. At the measured 11.5 KB/row of `tracks`, 20 000 rows is
+ * query, and must page over a key range (`walkKeyRange`). At the measured 11.5 KB/row of `tracks`, 20 000 rows is
  * ~230 MB: ruinous to serve, but survivable, which is the right place for a
  * ceiling whose only job is to stop the process dying.
  */

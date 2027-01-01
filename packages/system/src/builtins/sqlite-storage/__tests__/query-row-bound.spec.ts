@@ -195,6 +195,35 @@ describe('SqliteSettingsBackend.query row bound', () => {
     expect(new Set(seen).size).toBe(250)
   })
 
+  it('says a cut answer once per collection and asked limit, with the rows it gave', async () => {
+    const warnings: CapturedLog[] = []
+    const backend = await openBackendWith(SETTINGS_QUERY_HARD_ROW_CAP + 17, warnings)
+    const cuts = (): CapturedLog[] => warnings.filter((w) => w.message.includes('row cap'))
+
+    await backend.query({ collection: COLLECTION })
+    await backend.query({ collection: COLLECTION })
+    await backend.query({ collection: COLLECTION, filter: { where: { deviceId: 101 } } })
+    expect(cuts()).toHaveLength(1)
+    expect(cuts()[0]?.meta).toMatchObject({
+      collection: COLLECTION,
+      requestedLimit: null,
+      rowsGiven: SETTINGS_QUERY_DEFAULT_ROW_CAP,
+    })
+
+    // Another asked limit on the same collection is another reader: said again, once.
+    const asked = SETTINGS_QUERY_HARD_ROW_CAP + 5_000
+    const first = await backend.query({ collection: COLLECTION, filter: { limit: asked } })
+    await backend.query({ collection: COLLECTION, filter: { limit: asked } })
+    expect(first).toHaveLength(SETTINGS_QUERY_HARD_ROW_CAP)
+    expect(cuts()).toHaveLength(2)
+    expect(cuts()[1]?.meta).toMatchObject({
+      collection: COLLECTION,
+      requestedLimit: asked,
+      rowsGiven: SETTINGS_QUERY_HARD_ROW_CAP,
+      boundSource: 'hard-cap',
+    })
+  })
+
   it('applies the hard cap even to an explicit limit', async () => {
     const warnings: CapturedLog[] = []
     const backend = await openBackendWith(20, warnings)

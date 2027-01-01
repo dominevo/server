@@ -283,3 +283,14 @@ touched). Deletion re-checks the verdict and names the operator.
 - **The guard sees the new files.** `scripts/check-sqlite-files-not-opened-by-fs.ts`
   matches by suffix and identifier (`events.db`, `historyDbPath`), and the worker
   reaches the driver only through the backend class — it is not a connection file.
+- **One query answers a bounded number of rows, and cuts without an error.**
+  No `limit` means 2 000 rows, and a `limit` above 20 000 is served 20 000
+  (`query-bounds.ts`). A cut answer is logged at WARN
+  (`settings-store query truncated by a defensive row cap`, with the limit
+  asked and the rows given), once per collection and asked limit until the
+  process restarts. A reader that needs the whole set pages over a key range
+  with `walkKeyRange` (`@dominevo/types`): the cursor is the last key a page
+  reached, read again whole, and the end is an empty page, never a short one.
+  Only its `complete` means every row was read. The recorder's hour ledger and
+  the device-history reads use it; a `ctx.records` kind pages with the engine's
+  own cursor, at most `RECORD_QUERY_MAX` rows per query.

@@ -8,7 +8,7 @@
  * Every read states a `limit` — the door's default row bound is 2 000 and an
  * unstated one would silently truncate (D58's cousin).
  */
-import type { DeviceHistoryKind } from '@dominevo/types'
+import { type DeviceHistoryKind, walkKeyRange } from '@dominevo/types'
 import type { RawPoint, RollupRow } from '../rollup/rollup-math.js'
 import { rollupIsLegacy, scaledMagnitude } from './series-scale.js'
 import type { RollupTier } from '../time/bucket-time.js'
@@ -73,6 +73,25 @@ export type StoredTier = 'raw' | RollupTier
 
 /** Rows per `upsertMany` call: bounds one transaction on the history thread. */
 const WRITE_CHUNK = 1_000
+
+/**
+ * Rows one read query asks the door for. A larger ask is read in pages: the
+ * door's own ceiling is four times this, and it cuts without an error.
+ */
+const READ_PAGE_ROWS = 5_000
+
+/** What the door's `query` answers with. */
+type StoredRow = Awaited<ReturnType<HistoryDoor['query']['query']>>[number]
+
+/** One series' rows of a table, in a window of its order column. */
+interface OrderedRead {
+  readonly collection: string
+  readonly order: 'ts' | 'bucket_start'
+  readonly seriesId: number
+  readonly from: number
+  readonly toInclusive: number
+  readonly direction: 'asc' | 'desc'
+}
 /** Operations per `transact`. */
 const TRANSACT_CHUNK = 200
 /** Rows per read page. */
@@ -356,7 +375,7 @@ export class HistoryStore {
     }
   }
 
-  /** Points of a series in `[from, toInclusive]`, ascending, at most `limit`. */
+  /** Points of a series in `[from, toInclusive]`, in `direction`, at most `limit`. */
   async readRaw(
     seriesId: number,
     from: number,
@@ -364,17 +383,60 @@ export class HistoryStore {
     limit: number,
     direction: 'asc' | 'desc' = 'asc',
   ): Promise<readonly RawPoint[]> {
-    const rows = await this.door.query.query({
-      namespace: HISTORY_NAMESPACE,
-      collection: COLLECTIONS.raw,
-      filter: {
-        where: { series_id: seriesId },
-        whereBetween: { ts: [from, toInclusive] },
-        orderBy: { field: 'ts', direction },
-        limit,
-      },
+    const rows = await this.readOrdered(
+      { collection: COLLECTIONS.raw, order: 'ts', seriesId, from, toInclusive, direction },
+      limit,
+    )
+    return rows.map((data) => ({ ts: readNumber(data, 'ts'), value: readNumber(data, 'value') }))
+  }
+
+  /**
+   * One series' rows of a table in a window, ordered, at most `limit`.
+   *
+   * The door answers a bounded number of rows per query and cuts a larger ask
+   * without an error, so an ask above {@link READ_PAGE_ROWS} is read in pages
+   * over the order column (`walkKeyRange`): a reader that asks for one row
+   * more than it can use, to learn whether there was more, is then told the
+   * truth. A series holds one row per value of its order column, so the walk
+   * cuts no key.
+   */
+  private async readOrdered(read: OrderedRead, limit: number): Promise<readonly RowData[]> {
+    const page = (low: number, high: number, rows: number): Promise<readonly StoredRow[]> =>
+      this.door.query.query({
+        namespace: HISTORY_NAMESPACE,
+        collection: read.collection,
+        filter: {
+          where: { series_id: read.seriesId },
+          whereBetween: { [read.order]: [low, high] },
+          orderBy: { field: read.order, direction: read.direction },
+          limit: rows,
+        },
+      })
+    if (limit <= READ_PAGE_ROWS) {
+      return (await page(read.from, read.toInclusive, limit)).map((row) => row.data)
+    }
+    const out: RowData[] = []
+    const walk = await walkKeyRange<StoredRow>({
+      direction: read.direction,
+      pageSize: READ_PAGE_ROWS,
+      maxRows: limit,
+      readPage: ({ bound, limit: rows }) =>
+        bound === null
+          ? page(read.from, read.toInclusive, rows)
+          : read.direction === 'desc'
+            ? page(read.from, Math.min(read.toInclusive, bound), rows)
+            : page(Math.max(read.from, bound), read.toInclusive, rows),
+      keyOf: (row) => readNumber(row.data, read.order),
+      idOf: (row) => String(readNumber(row.data, read.order)),
+      onRecord: (row) => out.push(row.data),
     })
-    return rows.map((r) => ({ ts: readNumber(r.data, 'ts'), value: readNumber(r.data, 'value') }))
+    if (walk.end === 'failed') throw walk.error
+    if (walk.end === 'range-ignored') {
+      throw new Error(
+        `device-history: ${read.collection} did not bound a page by ${read.order}, so the read of series ${String(read.seriesId)} cannot be completed`,
+      )
+    }
+    return out
   }
 
   /** The newest raw point strictly before `ts`, if any. */
@@ -404,17 +466,18 @@ export class HistoryStore {
     limit: number,
     direction: 'asc' | 'desc' = 'asc',
   ): Promise<readonly RollupRow[]> {
-    const rows = await this.door.query.query({
-      namespace: HISTORY_NAMESPACE,
-      collection: rollupCollectionOf(tier),
-      filter: {
-        where: { series_id: seriesId },
-        whereBetween: { bucket_start: [from, toInclusive] },
-        orderBy: { field: 'bucket_start', direction },
-        limit,
+    const rows = await this.readOrdered(
+      {
+        collection: rollupCollectionOf(tier),
+        order: 'bucket_start',
+        seriesId,
+        from,
+        toInclusive,
+        direction,
       },
-    })
-    return rows.map((r) => parseRollup(r.data))
+      limit,
+    )
+    return rows.map((data) => parseRollup(data))
   }
 
   /** The newest rollup row of `tier` strictly before `bucketStart`, if any. */

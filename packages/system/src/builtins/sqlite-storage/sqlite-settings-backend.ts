@@ -43,7 +43,7 @@ import {
   isSafeIdentifier,
 } from './reserved-collections.js'
 import { aggregateFunction, defaultLiteral } from './sql-text.js'
-import { isImposedBound, resolveRowBound } from './query-bounds.js'
+import { isImposedBound, type ResolvedRowBound, resolveRowBound } from './query-bounds.js'
 import type { SqliteOpLabel } from './query-profiler.js'
 import { SqliteOpProfiler } from './query-profiler.js'
 import {
@@ -420,6 +420,9 @@ export class SqliteSettingsBackend implements ISettingsBackend {
    * avoid replacing.
    */
   private readonly logger: IScopedLogger | undefined
+
+  /** Cut answers already said, as collection + asked limit — see {@link sayCutAnswer}. */
+  private readonly cutAnswersSaid = new Set<string>()
 
   /**
    * Per-statement timing. Absent only where the backend is constructed without
@@ -1454,24 +1457,7 @@ export class SqliteSettingsBackend implements ISettingsBackend {
     const truncated = fetched.length > bound.limit
     const rows = truncated ? fetched.slice(0, bound.limit) : fetched
     if (truncated && isImposedBound(bound.source)) {
-      /**
-       * WARN, not debug: the caller believes it read the whole collection and
-       * is about to act on that belief. A retention sweep that sees 5 000 of
-       * 40 000 rows deletes 5 000 and reports success.
-       */
-      this.logger?.warn('settings-store query truncated by a defensive row cap', {
-        ...deviceTagOf(filter),
-        meta: {
-          collection: table,
-          rowCap: bound.limit,
-          boundSource: bound.source,
-          requestedLimit: filter?.limit ?? null,
-          hasWhere: filter?.where !== undefined,
-          hasWhereIn: filter?.whereIn !== undefined,
-          hasWhereBetween: filter?.whereBetween !== undefined,
-          remedy: 'page with limit + offset, or narrow the filter',
-        },
-      })
+      this.sayCutAnswer(table, filter, bound, rows.length)
     }
     return rows.map((r) => {
       const id = composite
@@ -1862,6 +1848,44 @@ export class SqliteSettingsBackend implements ISettingsBackend {
     } catch {
       return []
     }
+  }
+
+  /**
+   * Say that an answer was cut by a bound the caller did not ask for.
+   *
+   * WARN, not debug: the caller believes it read the whole collection and is
+   * about to act on that belief. A retention sweep that sees 5 000 of 40 000
+   * rows deletes 5 000 and reports success.
+   *
+   * Once per collection and asked limit until the process restarts: a reader
+   * on a timer asks the same question all day, and the line that names it is
+   * worth reading once, not once per call. A reader that asks with another
+   * limit is another reader and is named too.
+   */
+  private sayCutAnswer(
+    table: string,
+    filter: QueryFilter | undefined,
+    bound: ResolvedRowBound,
+    rowsGiven: number,
+  ): void {
+    const said = `${table}\u0000${String(filter?.limit ?? null)}`
+    if (this.cutAnswersSaid.has(said)) return
+    this.cutAnswersSaid.add(said)
+    this.logger?.warn('settings-store query truncated by a defensive row cap', {
+      ...deviceTagOf(filter),
+      meta: {
+        collection: table,
+        requestedLimit: filter?.limit ?? null,
+        rowsGiven,
+        rowCap: bound.limit,
+        boundSource: bound.source,
+        hasWhere: filter?.where !== undefined,
+        hasWhereIn: filter?.whereIn !== undefined,
+        hasWhereBetween: filter?.whereBetween !== undefined,
+        remedy: 'page over a key range, or narrow the filter',
+        repeats: 'said once per collection and asked limit until restart',
+      },
+    })
   }
 
   /**
