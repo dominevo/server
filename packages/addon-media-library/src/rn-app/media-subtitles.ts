@@ -5,7 +5,12 @@
  */
 import type { MediaItemDetail } from './media-model.js'
 import { SelectedTrackType } from 'react-native-video'
-import { normalizeLanguage, trackLabel, type TrackSelection } from './media-tracks.js'
+import {
+  normalizeLanguage,
+  trackLabels,
+  type TrackSelection,
+  type TrackWords,
+} from './media-tracks.js'
 
 /** One external subtitle file of an item. */
 export type ExternalSubtitle = MediaItemDetail['externalSubtitles'][number]
@@ -72,20 +77,22 @@ export function externalSelection(id: string): TrackSelection {
   return { type: SelectedTrackType.TITLE, value: externalTrackTitle(id) }
 }
 
-/** "Italiano · Forced"-style label: the language and the file's own label. */
-export function externalLabel(
-  subtitle: ExternalSubtitle,
+/** The names of the subtitle files of a list: language and the file's own label, told apart. */
+export function externalNames(
+  subtitles: readonly ExternalSubtitle[],
   locale: string,
-  fallback: (n: number) => string,
-): string {
-  return trackLabel(
-    {
-      index: 0,
+  words: TrackWords,
+): readonly string[] {
+  return trackLabels(
+    subtitles.map((subtitle, index) => ({
+      index,
       title: subtitle.label,
       language: subtitle.language ?? undefined,
-    },
+      forced: subtitle.forced,
+      format: subtitle.format.toUpperCase(),
+    })),
     locale,
-    fallback,
+    words,
   )
 }
 

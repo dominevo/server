@@ -15,6 +15,7 @@ import type {
 } from '@dominevo/types'
 import { groupSegments, type KeyframeIndex, type KeyframeIndexResult } from './keyframe-index.js'
 import type { PlayableFile } from './library-store.js'
+import { streamsOf } from './rows.js'
 import { decideStream } from './stream-decision.js'
 import { type SubtitleFile, streamSubtitles } from './stream-subtitles.js'
 
@@ -164,7 +165,7 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
 
       const { row } = catalogued
       const decision = decideStream({
-        file: { container: row.container, probed: row.probeOk, streams: row.streams },
+        file: { container: row.container, probed: row.probeOk, streams: streamsOf(row) },
         player,
         quality: input.quality ?? 'automatic',
         audioStream,
@@ -185,7 +186,8 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
         index.index.durationSec ?? (row.durationMs === null ? null : row.durationMs / 1000)
       if (durationSec === null) return refused('no-keyframe-index', cause, { index: 'no-length' })
 
-      const subtitles = streamSubtitles(row.streams, (await filesOf(caller.userId, itemId)) ?? [])
+      const streams = streamsOf(row)
+      const subtitles = streamSubtitles(streams, (await filesOf(caller.userId, itemId)) ?? [])
 
       let started: Awaited<ReturnType<StreamDeps['transcode']['start']>>
       try {
@@ -204,7 +206,7 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
             size: version.size,
             mtimeMs: version.mtimeMs,
             cause,
-            ...pictureFacts(row.streams.find((stream) => stream.index === video.stream)),
+            ...pictureFacts(streams.find((stream) => stream.index === video.stream)),
             ...(subtitles.length === 0 ? {} : { subtitles }),
           },
         })
@@ -233,6 +235,10 @@ export function createMediaStreams(deps: StreamDeps): MediaStreams {
                 name,
                 fileId: source.kind === 'file' ? source.id : null,
                 forced,
+                title:
+                  source.kind === 'embedded'
+                    ? (streams.find((stream) => stream.index === source.stream)?.title ?? null)
+                    : null,
               })),
             }),
       }

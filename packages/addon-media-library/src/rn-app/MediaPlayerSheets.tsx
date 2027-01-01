@@ -7,10 +7,16 @@
 import React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SUBTITLE_SIZES, type SubtitleSize } from './media-prefs-store.js'
-import { SPEED_OPTIONS, speedLabel, trackLabel, type PlayerTrack } from './media-tracks.js'
+import {
+  SPEED_OPTIONS,
+  speedLabel,
+  trackLabels,
+  trackWords,
+  type PlayerTrack,
+} from './media-tracks.js'
 import { chapterName, type PlayerChapter } from './media-chapters.js'
 import {
-  externalLabel,
+  externalNames,
   formatSubtitleDelay,
   stepSubtitleDelay,
   type ExternalSubtitle,
@@ -166,7 +172,9 @@ export function MediaSubtitleSheet({
   const t = useMediaT()
   const language = useKitLanguage().resolved
   const { colors } = useKitTheme()
-  const numbered = (n: number): string => t('media.player.trackNumber', { number: n })
+  const words = trackWords(t)
+  const textNames = trackLabels(textTracks, language, words)
+  const fileNames = externalNames(externalSubtitles, language, words)
   const mark = (on: boolean): React.ReactNode =>
     on ? <Icon name="check" size={18} color={colors.primary} /> : null
   const heading = (label: string): React.JSX.Element => (
@@ -198,10 +206,10 @@ export function MediaSubtitleSheet({
                 onClose()
               }}
             />
-            {textTracks.map((track) => (
+            {textTracks.map((track, at) => (
               <MenuRow
                 key={`t${track.index}`}
-                label={trackLabel(track, language, numbered)}
+                label={textNames[at] ?? ''}
                 selected={externalId === null && text === track.index}
                 trailing={mark(externalId === null && text === track.index)}
                 onPress={() => {
@@ -210,10 +218,10 @@ export function MediaSubtitleSheet({
                 }}
               />
             ))}
-            {externalSubtitles.map((sub) => (
+            {externalSubtitles.map((sub, at) => (
               <MenuRow
                 key={`e${sub.id}`}
-                label={`${externalLabel(sub, language, numbered)} · ${t('media.player.subtitleFile')}`}
+                label={`${fileNames[at] ?? ''} · ${t('media.player.subtitleFile')}`}
                 selected={externalId === sub.id}
                 trailing={mark(externalId === sub.id)}
                 onPress={() => {

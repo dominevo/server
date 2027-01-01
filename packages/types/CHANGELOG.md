@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub can remember the key of an app's author: apps.listApps gives the accepted key, and an administrator can list, accept or forget one
 - The key of an app's author is judged over all the builds of its package; a signed build with no accepted key known reads unknown, and apps.listApps says authorUnavailable when the hub cannot read its memory
 - The online subtitle allowance also says whether an account is set or was refused.
+- A library stream now carries its own title and whether it is for the hearing impaired
 
 ## [0.1.204] - 2027-01-01
 

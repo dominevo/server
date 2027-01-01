@@ -8,6 +8,7 @@ import { TranslationMapSchema } from './metadata.js'
 import {
   MediaMatchSourceSchema,
   LibraryStreamSchema,
+  type LibraryStream,
   MediaAgeStepSchema,
   MediaChapterSchema,
   MediaItemKindSchema,
@@ -138,6 +139,12 @@ export const AgeLimitRowSchema = z.object({
   setAt: z.number().int(),
 })
 
+/** A stream as it is stored: a row probed before titles were read has neither of the two. */
+const StoredStreamSchema = LibraryStreamSchema.extend({
+  title: z.string().nullable().optional(),
+  isHearingImpaired: z.boolean().optional(),
+})
+
 /** One probed (or not yet probed) file, keyed by path. */
 export const FileRowSchema = z.object({
   path: z.string(),
@@ -147,12 +154,26 @@ export const FileRowSchema = z.object({
   probeOk: z.boolean(),
   container: z.string().nullable(),
   durationMs: z.number().int().nullable(),
-  streams: z.array(LibraryStreamSchema),
+  streams: z.array(StoredStreamSchema),
   /** Absent on a row probed before chapters were read: the next scan probes it again. */
   chapters: z.array(MediaChapterSchema).nullish(),
   probeError: z.string().nullable(),
 })
 export type FileRow = z.infer<typeof FileRowSchema>
+
+/** The streams of a stored file as everything outside the table reads them. */
+export function streamsOf(row: Pick<FileRow, 'streams'>): LibraryStream[] {
+  return row.streams.map((stream) => ({
+    ...stream,
+    title: stream.title ?? null,
+    isHearingImpaired: stream.isHearingImpaired ?? false,
+  }))
+}
+
+/** True for a file probed before the titles of its tracks were read. */
+export function lacksTrackTitles(row: Pick<FileRow, 'streams'>): boolean {
+  return row.streams.some((stream) => stream.title === undefined)
+}
 
 /**
  * An identity pinned onto an item from outside the catalogue sources: `plex` (an import) or `manual`

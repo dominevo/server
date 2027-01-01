@@ -23,6 +23,8 @@ const track = (index: number, codec: string, more: Partial<LibraryStream> = {}):
   height: null,
   isDefault: false,
   isForced: false,
+  title: null,
+  isHearingImpaired: false,
   ...more,
 })
 
@@ -94,6 +96,28 @@ describe('the subtitle renditions of a stream', () => {
     expect(made.map((one) => one.language)).toEqual([
       ...['en', 'en', 'it', 'de', 'pt', null, null, null],
       'en',
+    ])
+  })
+
+  it("names a track with the title the file gives it, safe inside the playlist's quotes", () => {
+    const made = streamSubtitles(
+      [
+        track(2, 'ass', { language: 'chi', title: 'chs[AAA]' }),
+        track(3, 'subrip', { language: 'chi', title: 'chs[BBB]' }),
+        track(4, 'subrip', { language: 'chi', title: 'chs[BBB]' }),
+        track(5, 'subrip', { language: 'chi', title: ' a "quoted",\r\nbroken\u2028title ' }),
+        track(6, 'subrip', { title: 'x'.repeat(300), isForced: true }),
+        track(7, 'subrip', { language: 'chi', title: '"\n' }),
+      ],
+      [],
+    )
+    expect(made.map((entry) => entry.name)).toEqual([
+      'Chinese · chs[AAA]',
+      'Chinese · chs[BBB]',
+      'Chinese · chs[BBB] 2',
+      'Chinese · a quoted, broken title',
+      `Subtitles · ${'x'.repeat(60)} (forced)`,
+      'Chinese',
     ])
   })
 

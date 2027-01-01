@@ -3,6 +3,7 @@
  * given one, the hub's answers read at the boundary, the file's sound tracks (a stream carries one
  * of them), its subtitle renditions as the player lists them, what to do about a stream that is no longer converting, and the words for a refusal.
  */
+import { storedTrack } from './media-start-tracks.js'
 import type {
   MediaConversionSlots,
   MediaStreamPlayer,
@@ -34,6 +35,8 @@ export interface StreamSubtitle {
   /** The external subtitle of the item it is; `null` for a track inside the film. */
   readonly fileId: string | null
   readonly forced: boolean
+  /** The track's own title in the film; absent from a hub that does not say it. */
+  readonly title?: string | undefined
 }
 
 export interface SubtitleWords {
@@ -57,7 +60,7 @@ export function streamTextTracks(
       rendition.forced ? words.forced : null,
       rendition.fileId === null ? null : words.file,
     ].filter((mark) => mark !== null)
-    return { ...track, title: marks.length === 0 ? undefined : marks.join(' · ') }
+    return { ...track, title: rendition.title, marks, forced: rendition.forced }
   })
 }
 
@@ -137,9 +140,16 @@ function parseSubtitles(raw: unknown): readonly StreamSubtitle[] {
   if (!Array.isArray(raw)) return []
   return raw.flatMap((entry: unknown) => {
     if (!isRecord(entry)) return []
-    const { name, fileId, forced } = entry
+    const { name, fileId, forced, title } = entry
     if (typeof name !== 'string' || typeof forced !== 'boolean') return []
-    return [{ name, forced, fileId: typeof fileId === 'string' ? fileId : null }]
+    return [
+      {
+        name,
+        forced,
+        fileId: typeof fileId === 'string' ? fileId : null,
+        ...(typeof title === 'string' ? { title } : {}),
+      },
+    ]
   })
 }
 
@@ -219,9 +229,8 @@ export function fileSoundOf(file: MediaItemDetail['file'] | undefined): FileSoun
   const first = sounds.find((s) => s.isDefault) ?? sounds[0]
   return {
     tracks: sounds.map((sound, index) => ({
-      index,
+      ...storedTrack(sound, index),
       selected: sound === first,
-      ...(sound.language === null ? {} : { language: sound.language }),
     })),
     fileIndexOf: (n) => sounds[n]?.index ?? null,
     first: first?.index ?? null,

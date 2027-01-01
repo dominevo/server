@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { SelectedTrackType } from 'react-native-video'
 import {
   clampSubtitleDelay,
-  externalLabel,
+  externalNames,
   externalSelection,
   externalSubtitlePath,
   externalTextTrack,
@@ -61,11 +61,20 @@ describe('external track', () => {
       value: 'dominevo-ext:s1',
     })
   })
-  it('labels with the language and the file label', () => {
-    expect(externalLabel(sub, 'en', (n) => `Track ${n}`)).toBe('Italian')
-    expect(externalLabel({ ...sub, label: 'SDH', language: null }, 'en', (n) => `Track ${n}`)).toBe(
-      'SDH',
-    )
+  it('names the files of a list by language and label, and tells two alike apart', () => {
+    const words = {
+      numbered: (n: number) => `Track ${n}`,
+      forced: 'Forced',
+      hearingImpaired: 'Hearing impaired',
+      chineseSimplified: 'Chinese (simplified)',
+      chineseTraditional: 'Chinese (traditional)',
+    }
+    expect(externalNames([sub], 'en', words)).toEqual(['Italian'])
+    expect(externalNames([{ ...sub, label: 'SDH', language: null }], 'en', words)).toEqual(['SDH'])
+    expect(externalNames([sub, { ...sub, id: 's2', forced: true }], 'en', words)).toEqual([
+      'Italian',
+      'Italian · Forced',
+    ])
   })
 })
 

@@ -77,3 +77,65 @@ describe('parseFfmpegReport', () => {
     expect(none).toEqual({ container: null, durationMs: null, streams: [], chapters: [] })
   })
 })
+
+// Three tracks of one language told apart only by their own titles, then the fonts they use.
+const TITLED = `Input #0, matroska,webm, from '/mnt/tv/b.mkv':
+  Metadata:
+    title           : The container's own title
+  Duration: 00:24:00.00, start: 0.000000, bitrate: 2000 kb/s
+  Chapters:
+    Chapter #0:0: start 0.000000, end 90.000000
+      Metadata:
+        title           : A chapter
+  Stream #0:0: Video: h264 (High), yuv420p, 1920x1080 (default)
+    Metadata:
+      title           : The picture's title
+  Stream #0:1(jpn): Audio: aac (LC), 48000 Hz, stereo, fltp (default)
+    Metadata:
+      title           : Stereo mix
+      BPS             : 128000
+  Stream #0:2(chi): Subtitle: ass (default)
+    Metadata:
+      title           : chs[AAA]
+  Stream #0:3(chi): Subtitle: subrip
+    Metadata:
+      title           : chs[BBB]
+  Stream #0:4(chi): Subtitle: subrip (hearing impaired)
+    Metadata:
+      title           : cht[BBB]
+  Stream #0:5(eng): Subtitle: subrip (forced)
+  Stream #0:6: Attachment: ttf
+    Metadata:
+      filename        : font.ttf
+      title           : A font
+  Stream #0:7: Attachment: otf
+    Metadata:
+      title           : Another font
+At least one output file must be specified`
+
+describe("a stream's own title", () => {
+  const { streams, chapters } = parseFfmpegReport(TITLED)
+
+  it('is read for sound and subtitle tracks; the picture, fonts, chapters and container give none', () => {
+    expect(streams.map((stream) => [stream.index, stream.title])).toEqual([
+      [0, null],
+      [1, 'Stereo mix'],
+      [2, 'chs[AAA]'],
+      [3, 'chs[BBB]'],
+      [4, 'cht[BBB]'],
+      [5, null],
+    ])
+    expect(chapters[0]?.title).toBe('A chapter')
+  })
+
+  it('says which tracks are for the hearing impaired', () => {
+    expect(streams.map((stream) => stream.isHearingImpaired)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+    ])
+  })
+})

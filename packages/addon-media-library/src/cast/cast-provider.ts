@@ -1,4 +1,5 @@
 import { type AddonApi, type IMediaCastProvider, MediaPlayerStatusSchema } from '@dominevo/types'
+import { streamsOf } from '../rows.js'
 import type { LibraryStore } from '../library-store.js'
 import { mintPlaybackLinksFor, type PlaybackLinkSigner } from '../playback-link.js'
 import type {
@@ -88,7 +89,7 @@ export function createCastSource(
             : {
                 container: row.container,
                 durationMs: row.durationMs,
-                streams: row.streams,
+                streams: streamsOf(row),
                 chapters: row.chapters ?? [],
               },
       }

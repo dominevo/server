@@ -9,6 +9,8 @@ import { create } from 'zustand'
 import type { MediaItemDetail } from '@dominevo/types'
 import { normalizeLanguage, type PlayerTrack, type TrackChoice } from './media-tracks.js'
 
+type StoredStream = NonNullable<MediaItemDetail['file']>['streams'][number]
+
 /** The `nth` (0 first) track of a language; `null` is "says no language". */
 export interface TrackRef {
   readonly language: string | null
@@ -37,6 +39,28 @@ const PICTURE_SUBTITLES: ReadonlySet<string> = new Set([
   'xsub',
 ])
 
+// What a person calls the format, where the codec's own name says something else.
+const FORMAT_NAMES: Readonly<Record<string, string>> = {
+  subrip: 'SRT',
+  mov_text: 'SRT',
+  ssa: 'ASS',
+  webvtt: 'VTT',
+  hdmv_pgs_subtitle: 'PGS',
+}
+
+/** One stream of the file as a track of a list, numbered `index`. */
+export function storedTrack(stream: StoredStream, index: number): PlayerTrack {
+  return {
+    index,
+    language: stream.language ?? undefined,
+    selected: stream.isDefault,
+    title: stream.title ?? undefined,
+    forced: stream.isForced,
+    hearingImpaired: stream.isHearingImpaired,
+    format: FORMAT_NAMES[stream.codec.toLowerCase()] ?? stream.codec.toUpperCase(),
+  }
+}
+
 /** The tracks of a stored file as the player would list them; `[]` while the file is not read. */
 export function storedTracks(
   file: MediaItemDetail['file'],
@@ -46,11 +70,7 @@ export function storedTracks(
   return file.streams
     .filter((stream) => stream.kind === kind)
     .filter((stream) => kind === 'audio' || !PICTURE_SUBTITLES.has(stream.codec.toLowerCase()))
-    .map((stream, index) => ({
-      index,
-      language: stream.language ?? undefined,
-      selected: stream.isDefault,
-    }))
+    .map(storedTrack)
 }
 
 export function trackRef(tracks: readonly PlayerTrack[], index: number): TrackRef | null {

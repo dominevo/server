@@ -37,6 +37,7 @@ import {
   type StoredBlock,
   COLLECTIONS,
   FILES,
+  streamsOf,
   FileRowSchema,
   ITEMS,
   type FileRow,
@@ -1704,7 +1705,7 @@ function toFileInfo(file: FileRow): LibraryFileInfo {
     container: file.container,
     sizeBytes: file.sizeBytes,
     durationMs: file.durationMs,
-    streams: file.streams,
+    streams: streamsOf(file),
     probed: file.probeOk,
   }
 }

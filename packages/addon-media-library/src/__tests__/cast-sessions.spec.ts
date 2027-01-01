@@ -50,6 +50,8 @@ function stream(
     height: kind === 'video' ? 1080 : null,
     isDefault: false,
     isForced: false,
+    title: null,
+    isHearingImpaired: false,
     ...over,
   }
 }

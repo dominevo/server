@@ -7,8 +7,8 @@
 import React from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SPACING, TYPOGRAPHY } from './media-tokens.js'
-import { externalLabel, type ExternalSubtitle } from './media-subtitles.js'
-import { trackLabel, type PlayerTrack } from './media-tracks.js'
+import { externalNames, type ExternalSubtitle } from './media-subtitles.js'
+import { trackLabels, trackWords, type PlayerTrack } from './media-tracks.js'
 import { Icon, MenuRow, PickerSheet, useKitLanguage, useKitTheme } from '@dominevo/viewer-kit'
 import { SheetCloseButton } from './components/SheetCloseButton.js'
 import { useMediaT } from './use-media-t.js'
@@ -47,7 +47,10 @@ export function MediaTrackSheet({
   const t = useMediaT()
   const language = useKitLanguage().resolved
   const { colors } = useKitTheme()
-  const numbered = (n: number): string => t('media.player.trackNumber', { number: n })
+  const words = trackWords(t)
+  const audioNames = trackLabels(audioTracks, language, words)
+  const textNames = trackLabels(textTracks, language, words)
+  const fileNames = externalNames(externalSubtitles, language, words)
   const mark = (on: boolean): React.ReactNode =>
     on ? <Icon name="check" size={18} color={colors.primary} /> : null
   const heading = (label: string): React.JSX.Element => (
@@ -65,10 +68,10 @@ export function MediaTrackSheet({
         {audioTracks.length > 0 ? (
           <View>
             {heading(t('media.player.audio'))}
-            {audioTracks.map((track) => (
+            {audioTracks.map((track, at) => (
               <MenuRow
                 key={`a${track.index}`}
-                label={trackLabel(track, language, numbered)}
+                label={audioNames[at] ?? ''}
                 selected={audio === track.index}
                 trailing={mark(audio === track.index)}
                 onPress={() => onAudio(track.index)}
@@ -85,19 +88,19 @@ export function MediaTrackSheet({
               trailing={mark(text === null && !externalActive)}
               onPress={() => onText(null)}
             />
-            {textTracks.map((track) => (
+            {textTracks.map((track, at) => (
               <MenuRow
                 key={`t${track.index}`}
-                label={trackLabel(track, language, numbered)}
+                label={textNames[at] ?? ''}
                 selected={!externalActive && text === track.index}
                 trailing={mark(!externalActive && text === track.index)}
                 onPress={() => onText(track.index)}
               />
             ))}
-            {externalSubtitles.map((file) => (
+            {externalSubtitles.map((file, at) => (
               <MenuRow
                 key={`e${file.id}`}
-                label={`${externalLabel(file, language, numbered)} · ${t('media.player.subtitleFile')}`}
+                label={`${fileNames[at] ?? ''} · ${t('media.player.subtitleFile')}`}
                 selected={externalId === file.id}
                 trailing={mark(externalId === file.id)}
                 onPress={() => onExternal?.(file.id, file.language)}

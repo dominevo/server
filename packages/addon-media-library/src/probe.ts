@@ -58,7 +58,10 @@ const STREAM_LINE =
   /^\s*Stream #\d+:(\d+)(?:\[[^\]]*\])?(?:\(([^)]*)\))?[^:]*: (Video|Audio|Subtitle): (.*)$/
 
 const CHAPTER_LINE = /^\s*Chapter #\d+:\d+: start ([\d.]+), end ([\d.]+)/
-const CHAPTER_TITLE = /^\s+title\s*:\s*(.*)$/
+/** A `title` line of the metadata block under a chapter or a stream. */
+const TITLE_LINE = /^\s+title\s*:\s*(.*)$/
+/** Any stream line, attachments and data included: the metadata after it is its own. */
+const ANY_STREAM_LINE = /^\s*Stream #/
 
 /** Parse the report `ffmpeg -i <file>` prints on stderr. A report that is not one yields no streams and no duration. */
 export function parseFfmpegReport(report: string): ProbeResult {
@@ -69,6 +72,8 @@ export function parseFfmpegReport(report: string): ProbeResult {
   const chapters: MediaChapter[] = []
   let doviSeenFor: number | null = null
   let inChapters = false
+  /** The sound or subtitle stream whose metadata block is being read. */
+  let titleFor: number | null = null
 
   for (const line of lines) {
     const input = /^Input #\d+, ([^,]+(?:,[^,]+)*), from /.exec(line)
@@ -87,7 +92,14 @@ export function parseFfmpegReport(report: string): ProbeResult {
         chapters.push({ startSec, endSec, title: null })
       continue
     }
-    const titled = CHAPTER_TITLE.exec(line)
+    const titled = TITLE_LINE.exec(line)
+    const described = titleFor === null ? undefined : streams[titleFor]
+    if (titled?.[1] !== undefined && titleFor !== null && described !== undefined) {
+      const title = titled[1].trim()
+      if (title !== '' && described.title === null) streams[titleFor] = { ...described, title }
+      continue
+    }
+    if (ANY_STREAM_LINE.test(line)) titleFor = null
     const last = chapters[chapters.length - 1]
     if (titled?.[1] !== undefined && last !== undefined && last.title === null && inChapters) {
       if (titled[1].trim() !== '')
@@ -132,7 +144,10 @@ export function parseFfmpegReport(report: string): ProbeResult {
       height: size?.[2] !== undefined ? Number(size[2]) : null,
       isDefault: /\(default\)/.test(rest),
       isForced: /\(forced\)/.test(rest),
+      title: null,
+      isHearingImpaired: /\(hearing impaired\)/.test(rest),
     })
+    if (kind !== 'video') titleFor = streams.length - 1
   }
   if (doviSeenFor !== null) {
     const target = streams[doviSeenFor]

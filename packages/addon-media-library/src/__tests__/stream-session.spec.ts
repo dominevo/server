@@ -21,7 +21,15 @@ const ANN = { userId: 'ann', isAdmin: false }
 
 const streamOf = (index: number, kind: LibraryStream['kind'], codec: string): LibraryStream => ({
   ...{ index, kind, codec, profile: null, language: null, channels: null, bitDepth: null },
-  ...{ hdr: null, width: null, height: null, isDefault: false, isForced: false },
+  ...{
+    hdr: null,
+    width: null,
+    height: null,
+    isDefault: false,
+    isForced: false,
+    title: null,
+    isHearingImpaired: false,
+  },
 })
 
 const fileOf = (container: string, video: string, audio: string): PlayableFile => ({
@@ -224,6 +232,26 @@ describe('media streams', () => {
       ])
       // The plan and the log carry no path of a subtitle.
       expect(JSON.stringify([world.starts, logger.lines])).not.toContain('secret-folder')
+    })
+
+    it('tell the app the title the file gives a track, and name it with it for the player', async () => {
+      withTracks()
+      const row = world.file?.row
+      if (row === undefined) throw new Error('no file')
+      world.file = {
+        path: PATH,
+        row: {
+          ...row,
+          streams: [{ ...streamOf(3, 'subtitle', 'ass'), title: 'chs[AAA]' }, ...row.streams],
+        },
+      }
+      expect(await open()).toMatchObject({
+        subtitles: [
+          { name: 'Subtitles · chs[AAA]', title: 'chs[AAA]' },
+          { name: 'Subtitles', title: null },
+          { name: 'Italian (file)', title: null },
+        ],
+      })
     })
 
     it('a file list that cannot be read costs the files, not the film', async () => {

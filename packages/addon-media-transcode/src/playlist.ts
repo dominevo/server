@@ -62,7 +62,8 @@ export function buildFilmPlaylist(startsSec: readonly number[], durationSec: num
 
 /**
  * The picture and its subtitle renditions. None is a default: the app chooses, as the person asked.
- * The names are the library's own words for a track, never the file's.
+ * The names come from the library, which strips from a file's own title what a quoted attribute
+ * cannot carry.
  */
 export function buildMasterPlaylist(
   subtitles: readonly MediaTranscodeSubtitle[],

@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opening the settings from the player pauses the episode, and the online subtitles button goes straight to their account
 - Administrators can see the files of a film or a series, move them to a bin with a set number of days, restore them or empty it, and read who did what.
 - Media app: an administrator can see a title's files, move them to a bin with a preview, restore them, empty the bin and read the history.
+- Online subtitles need no API key any more: search works out of the box and downloads work without an account, 5 a day; your own free account raises them to 20.
+- The online subtitle search has a language picker, starting with your own language, and shows the credit to OpenSubtitles.com.
+- A refused subtitle account is said as such and no longer blocks downloads; it is not tried again until the username or password change.
+- Media app: sliding a finger on the letter index now shows each letter large and moves the list to it
+- Audio and subtitle tracks of the same language are now told apart by their own title, Chinese script, flags or format
 
 ## [0.1.70] - 2026-12-31
 

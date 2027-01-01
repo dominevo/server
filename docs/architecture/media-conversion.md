@@ -70,6 +70,20 @@ The player library reports no text track in a browser, so no rendition is listed
 files beside a film are loaded beside the stream instead, as for direct play, with their delay; the
 tracks inside the film cannot be chosen there.
 
+## The names of tracks
+
+The probe reads the `title` in the metadata block of each sound and subtitle stream (never an
+attachment's, the container's or a chapter's) and whether it is marked for the hearing impaired.
+A file probed before that is served with no title and probed again by the scanner, 50 files per
+scan, the one asked longest ago first, so a library catches up over its scans. The app names a list
+of tracks together (`trackLabels`): language and title; on a Chinese track `chs` / `zh-hans` / `sc`
+and `cht` / `zh-hant` / `tc` read "Chinese (simplified)" / "(traditional)", keeping the rest of the
+title only when two would read the same. What still reads the same is told apart by the forced and
+hearing-impaired flags, then the format, then a number. On a stream the hub answers each rendition's
+title beside its name. A track direct play reports is named from what the player itself says. The
+choice a series remembers is still a language, and a pick on a title's page a language and which
+track of it.
+
 ## Subtitles
 
 With at least one text subtitle `index.m3u8` is a master: one `EXT-X-MEDIA:TYPE=SUBTITLES` for each
@@ -78,7 +92,9 @@ one `EXT-X-STREAM-INF` for the picture (`video.m3u8`). That line states `BANDWID
 read: `RESOLUTION`, and `VIDEO-RANGE` (`PQ` for HDR10, `HLG`, `SDR` for eight bits with no transfer
 named). `CODECS` and `FRAME-RATE` are not stated: the probe keeps neither the codec level nor an
 exact frame rate, and a guess could keep a player from a film it can play. Without one it is the film's own playlist, as
-before. Each has a name of its own (`Italian`, `Italian (forced)`, `Italian (file)`, `Italian 2`), its
+before. Each has a name of its own (`Italian`, `Italian (forced)`, `Italian (file)`, `Italian 2`; a
+track inside the film that has a title of its own carries it, `Chinese · chs[AAA]`, with quotes, line
+breaks and anything past 60 characters taken out), its
 language, `FORCED` where the track is forced, and no default. The language is the language subtag of
 what the file says (`en` for `en-sdh`); a tag that names none leaves the track without one. Picture subtitles (PGS, VobSub) are not
 text and are not in it.

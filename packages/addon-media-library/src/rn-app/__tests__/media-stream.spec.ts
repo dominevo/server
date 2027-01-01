@@ -69,6 +69,28 @@ describe('the answer of openStream', () => {
   })
 })
 
+describe('the titles of the renditions', () => {
+  it('are read from the answer; an older hub sends none', () => {
+    const answer = parseStreamAnswer({
+      delivery: 'stream',
+      streamId: 's',
+      url: 'https://hub/s/index.m3u8',
+      renewEveryMs: 1,
+      cause: { kind: 'container', value: 'mkv' },
+      soundConverted: false,
+      audioStream: null,
+      subtitles: [
+        { name: 'Chinese · chs[AAA]', fileId: null, forced: false, title: 'chs[AAA]' },
+        { name: 'Italian', fileId: null, forced: false },
+      ],
+    })
+    expect(answer?.delivery === 'stream' ? answer.subtitles.map((s) => s.title) : []).toEqual([
+      'chs[AAA]',
+      undefined,
+    ])
+  })
+})
+
 describe('the subtitle renditions of a stream', () => {
   const renditions = [
     { name: 'Italian', fileId: null, forced: false },
@@ -79,14 +101,24 @@ describe('the subtitle renditions of a stream', () => {
 
   it('are labelled by language, with what the language does not say', () => {
     const words = { forced: 'Forced', file: 'File' }
-    expect(streamTextTracks(reported, renditions, words).map((track) => track.title)).toEqual([
-      undefined,
-      'Forced',
-      'Forced · File',
+    expect(streamTextTracks(reported, renditions, words).map((track) => track.marks)).toEqual([
+      [],
+      ['Forced'],
+      ['Forced', 'File'],
     ])
     expect(streamTextTracks([{ index: 0, title: 'Other' }], renditions, words)[0]?.title).toBe(
       'Other',
     )
+  })
+
+  it("keep the title the file gives a track, not the hub's name for the rendition", () => {
+    const titled = [{ name: 'Chinese · chs[AAA]', fileId: null, forced: false, title: 'chs[AAA]' }]
+    const made = streamTextTracks(
+      [{ index: 0, title: 'Chinese · chs[AAA]', language: 'zh' }],
+      titled,
+      { forced: 'Forced', file: 'File' },
+    )
+    expect(made[0]?.title).toBe('chs[AAA]')
   })
 
   it('say which number a file has, and which file a number is', () => {

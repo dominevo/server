@@ -38,6 +38,8 @@ function stream(
     height: null,
     isDefault: false,
     isForced: false,
+    title: null,
+    isHearingImpaired: false,
     ...extra,
   }
 }
@@ -181,7 +183,9 @@ describe('decideCastDelivery', () => {
   })
 
   it('an unknown hdr (null) is not refused on a receiver without HDR', () => {
-    expect(decideCastDelivery(probe('mp4', 'hevc', 1080, 'aac'), { ...GOOGLE_TV, hdr: false })).toMatchObject({
+    expect(
+      decideCastDelivery(probe('mp4', 'hevc', 1080, 'aac'), { ...GOOGLE_TV, hdr: false }),
+    ).toMatchObject({
       kind: 'direct',
     })
   })

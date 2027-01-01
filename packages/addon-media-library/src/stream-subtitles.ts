@@ -42,7 +42,24 @@ export async function servableSubtitleFiles(
   return found.filter((file) => file !== null)
 }
 
+/** A longer title than this is a menu nobody can read. */
+const TITLE_MAX_LENGTH = 60
+
+/**
+ * A file's title as a rendition name may carry it: the name goes inside a quoted attribute of the
+ * playlist, so no quote and no line break.
+ */
+function safeTitle(title: string | null): string {
+  return (title ?? '')
+    .replace(/["\\]/g, '')
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, ' ')
+    .trim()
+    .slice(0, TITLE_MAX_LENGTH)
+    .trim()
+}
+
 interface Wanted {
+  readonly title: string | null
   readonly language: string | null
   readonly forced: boolean
   readonly source: MediaTranscodeSubtitle['source']
@@ -73,6 +90,7 @@ export function streamSubtitles(
     if (format === undefined) return []
     return [
       {
+        title: stream.title,
         language: languageTag(stream.language),
         forced: stream.isForced,
         source: { kind: 'embedded' as const, stream: stream.index, format },
@@ -80,16 +98,18 @@ export function streamSubtitles(
     ]
   })
   const beside: Wanted[] = files.map((file) => ({
+    title: null,
     language: languageTag(file.language),
     forced: file.forced,
     source: { kind: 'file', id: file.id },
   }))
 
   const taken = new Set<string>()
-  return [...inside, ...beside].slice(0, MAX_SUBTITLE_RENDITIONS).map((wanted) => {
+  return [...inside, ...beside].slice(0, MAX_SUBTITLE_RENDITIONS).map(({ title, ...wanted }) => {
     const marks = [wanted.forced ? 'forced' : null, wanted.source.kind === 'file' ? 'file' : null]
     const marked = marks.filter((mark) => mark !== null).join(', ')
-    const base = `${readableName(wanted.language)}${marked === '' ? '' : ` (${marked})`}`
+    const own = safeTitle(title)
+    const base = `${readableName(wanted.language)}${own === '' ? '' : ` · ${own}`}${marked === '' ? '' : ` (${marked})`}`
     let name = base
     for (let n = 2; taken.has(name); n += 1) name = `${base} ${String(n)}`
     taken.add(name)

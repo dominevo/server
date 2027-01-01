@@ -26,6 +26,8 @@ const stream = (
   height: null,
   isDefault: false,
   isForced: false,
+  title: null,
+  isHearingImpaired: false,
   ...over,
 })
 const file = (streams: readonly Stream[], probed = true): File => ({

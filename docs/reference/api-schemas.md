@@ -6041,6 +6041,8 @@ Enum: `"idle" \| "mowing" \| "paused" \| "docked" \| "error"`
 - `height`: `number \| null`
 - `isDefault`: `boolean`
 - `isForced`: `boolean`
+- `title`: `string \| null`
+- `isHearingImpaired`: `boolean`
 
 ### `LinkDevicesInputSchema`
 
@@ -7262,7 +7264,7 @@ Enum: `"possible" \| "not-needed" \| "unavailable"`
 ### `MediaStreamOpenResultSchema`
 
 - `{ delivery: "original" }`
-- `{ delivery: "stream"; streamId: string; url: string; renewEveryMs: number; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed"; soundConverted: boolean; audioStream: number \| null; subtitles?: ({ name: string; fileId: string \| null; forced: boolean })[] }`
+- `{ delivery: "stream"; streamId: string; url: string; renewEveryMs: number; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed"; soundConverted: boolean; audioStream: number \| null; subtitles?: ({ name: string; fileId: string \| null; forced: boolean; title?: string \| null })[] }`
 - `{ delivery: "refused"; reason: "picture-conversion-needed" \| "not-probed" \| "no-keyframe-index" \| "file-unreadable" \| "unknown-audio-track" \| "converter-unavailable" \| "conversion-off" \| "converter-busy" \| "detection-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed" \| null; slots: MediaConversionSlotsSchema \| null }`
 
 ### `MediaStreamStateSchema`

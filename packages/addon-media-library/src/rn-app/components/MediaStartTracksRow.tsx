@@ -7,8 +7,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Icon, haptics, useKitLanguage, useKitTheme } from '@dominevo/viewer-kit'
 import type { MediaItemDetail } from '@dominevo/types'
 import { MediaTrackSheet } from '../MediaTrackSheet.js'
-import { externalLabel } from '../media-subtitles.js'
-import { trackLabel } from '../media-tracks.js'
+import { externalNames } from '../media-subtitles.js'
+import { trackLabels, trackWords } from '../media-tracks.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from '../media-tokens.js'
 import { useMediaT } from '../use-media-t.js'
 import { useStartTracks } from '../use-start-tracks.js'
@@ -30,16 +30,28 @@ export function MediaStartTracksRow({
   const tracks = useStartTracks(detail)
   if (!tracks.offered) return null
   const { choice, audioTracks, textTracks, externalSubtitles } = tracks
-  const numbered = (n: number): string => t('media.player.trackNumber', { number: n })
-  const audio = audioTracks.find((track) => track.index === choice?.audio)
-  const text = textTracks.find((track) => track.index === choice?.text)
-  const external = externalSubtitles.find((file) => file.id === choice?.externalId)
+  const words = trackWords(t)
+  /** The name of the chosen entry of a list, as the sheet names it. */
+  const chosen = <T,>(list: readonly T[], names: readonly string[], on: (entry: T) => boolean) =>
+    names[list.findIndex(on)]
+  const audio = chosen(
+    audioTracks,
+    trackLabels(audioTracks, locale, words),
+    (track) => track.index === choice?.audio,
+  )
+  const external = chosen(
+    externalSubtitles,
+    externalNames(externalSubtitles, locale, words),
+    (file) => file.id === choice?.externalId,
+  )
   const subtitles =
-    external !== undefined
-      ? externalLabel(external, locale, numbered)
-      : text !== undefined
-        ? trackLabel(text, locale, numbered)
-        : null
+    external ??
+    chosen(
+      textTracks,
+      trackLabels(textTracks, locale, words),
+      (track) => track.index === choice?.text,
+    ) ??
+    null
   const withAudio = audioTracks.length > 0
   const title = t(withAudio ? 'media.player.tracks' : 'media.player.subtitles')
   const subtitleLine =
@@ -49,7 +61,7 @@ export function MediaStartTracksRow({
         ? t('media.start.subtitlesOn', { name: subtitles })
         : subtitles
   const value = [
-    ...(audio !== undefined ? [trackLabel(audio, locale, numbered)] : []),
+    ...(audio !== undefined ? [audio] : []),
     ...(textTracks.length + externalSubtitles.length > 0 ? [subtitleLine] : []),
   ].join(' · ')
   return (

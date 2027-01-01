@@ -5,6 +5,7 @@
  */
 import { SelectedTrackType } from 'react-native-video'
 import type { MediaSeriesLanguage } from '@dominevo/types'
+import type { Translate } from './i18n/index.js'
 
 /** One embedded track as the player reports it on load. */
 export interface PlayerTrack {
@@ -12,6 +13,12 @@ export interface PlayerTrack {
   readonly title?: string | undefined
   readonly language?: string | undefined
   readonly selected?: boolean | undefined
+  /** Said with the name every time (a forced or file rendition of a stream). */
+  readonly marks?: readonly string[] | undefined
+  /** Said only when two tracks would read the same, as the format is. */
+  readonly forced?: boolean | undefined
+  readonly hearingImpaired?: boolean | undefined
+  readonly format?: string | undefined
 }
 
 /** The tracks the player starts on: `null` audio is the system default, `null` text is off. */
@@ -98,6 +105,111 @@ export function trackLabel(
   if (language === null) return title.length > 0 ? title : fallback(track.index + 1)
   if (title.length === 0 || title.toLowerCase() === language.toLowerCase()) return language
   return `${language} · ${title}`
+}
+
+/** The words a list of tracks is named with. */
+export interface TrackWords {
+  readonly numbered: (n: number) => string
+  readonly forced: string
+  readonly hearingImpaired: string
+  readonly chineseSimplified: string
+  readonly chineseTraditional: string
+}
+
+export function trackWords(t: Translate): TrackWords {
+  return {
+    numbered: (n) => t('media.player.trackNumber', { number: n }),
+    forced: t('media.player.subtitleForced'),
+    hearingImpaired: t('media.player.subtitleHearingImpaired'),
+    chineseSimplified: t('media.player.chineseSimplified'),
+    chineseTraditional: t('media.player.chineseTraditional'),
+  }
+}
+
+// The marks release names put on a Chinese track for the script it is written in.
+const CHINESE_VARIANTS = [
+  { word: 'chineseSimplified', mark: /(?<![a-z])(?:chs|zh[-_ ]?hans|sc)(?![a-z])/i },
+  { word: 'chineseTraditional', mark: /(?<![a-z])(?:cht|zh[-_ ]?hant|tc)(?![a-z])/i },
+] as const
+
+/** What is left of a title once its variant mark is taken out: the source that made the track. */
+function sourceName(title: string, mark: RegExp): string {
+  return title
+    .replace(mark, ' ')
+    .replace(/[[\](){}]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s·|,;:&+/._-]+|[\s·|,;:&+/._-]+$/g, '')
+}
+
+interface NamedTrack {
+  readonly track: PlayerTrack
+  readonly name: string
+  /** Added only when another track reads the same. */
+  readonly source: string
+}
+
+function namedTrack(track: PlayerTrack, locale: string, words: TrackWords): NamedTrack {
+  const title = track.title?.trim() ?? ''
+  const variant =
+    normalizeLanguage(track.language) === 'zh'
+      ? CHINESE_VARIANTS.find(({ mark }) => mark.test(title))
+      : undefined
+  const name =
+    variant === undefined ? trackLabel(track, locale, words.numbered) : words[variant.word]
+  return { track, name, source: variant === undefined ? '' : sourceName(title, variant.mark) }
+}
+
+/** The places of the names that more than one entry has. */
+function repeated(names: readonly string[]): ReadonlySet<string> {
+  return new Set(names.filter((name, at) => names.indexOf(name) !== at))
+}
+
+/** Appends `more` to every name that another shares, only where it tells some of them apart. */
+function tellApart(names: readonly string[], more: readonly string[]): readonly string[] {
+  const shared = repeated(names)
+  return names.map((name, at) => {
+    const own = more[at] ?? ''
+    if (!shared.has(name) || own === '') return name
+    const differs = more.some((other, i) => names[i] === name && other !== own)
+    return differs ? `${name} · ${own}` : name
+  })
+}
+
+/**
+ * The names of a list of tracks, in its order: a language and a title (or the Chinese script it
+ * marks), with its marks. Two that would read the same are told apart by their source, then the
+ * forced and hearing-impaired flags, then the format, then a number.
+ */
+export function trackLabels(
+  tracks: readonly PlayerTrack[],
+  locale: string,
+  words: TrackWords,
+): readonly string[] {
+  const named = tracks.map((track) => namedTrack(track, locale, words))
+  const marked = named.map(({ track, name }) => [name, ...(track.marks ?? [])].join(' · '))
+  const sourced = tellApart(
+    marked,
+    named.map(({ source }) => source),
+  )
+  const flagged = tellApart(
+    sourced,
+    tracks.map((track) =>
+      [
+        track.forced === true ? words.forced : null,
+        track.hearingImpaired === true ? words.hearingImpaired : null,
+      ]
+        .filter((flag) => flag !== null && !(track.marks ?? []).includes(flag))
+        .join(' · '),
+    ),
+  )
+  const formatted = tellApart(
+    flagged,
+    tracks.map((track) => track.format ?? ''),
+  )
+  return formatted.map((name, at) => {
+    const before = formatted.slice(0, at).filter((other) => other === name).length
+    return before === 0 ? name : `${name} ${String(before + 1)}`
+  })
 }
 
 function findByLanguage(tracks: readonly PlayerTrack[], language: string): PlayerTrack | undefined {

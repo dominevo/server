@@ -27,6 +27,7 @@ import { createLocalReader, type LocalReader } from './sidecars.js'
 import type { FileProber } from './probe.js'
 import {
   FILES,
+  lacksTrackTitles,
   FileRowSchema,
   ITEMS,
   ItemRowSchema,
@@ -59,6 +60,8 @@ export interface ScanDeps {
   /** `null` when the file cannot be stat'ed. */
   readonly stat: (path: string) => Promise<FileStat | null>
   readonly probe: FileProber
+  /** Files probed again per scan for their track titles; the default is the scanner's own. */
+  readonly titleReprobesPerScan?: number
   readonly now: () => number
   /** Told, once the items are stored, which ids this scan INSERTED (no row before): the new ones, whatever date the source gives them. */
   readonly onInserted?: (ids: readonly string[]) => void
@@ -148,6 +151,12 @@ export function onlineProviders(
 export const MATCH_FLUSH_EVERY = 20
 
 /** A failed probe is retried after this long, or at once when the file changes. */
+/**
+ * How many files probed before track titles were read one scan probes again: a library catches up
+ * over its scans, never all at once.
+ */
+const TITLE_REPROBES_PER_SCAN = 50
+
 export const PROBE_RETRY_MS = 6 * 60 * 60 * 1000
 
 export const ARR_SERIES = 'arr-series'
@@ -657,6 +666,17 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   // Files: ONE probe per changed file, keyed by path + size + mtime.
   const fileWrites: DbData[] = []
   let chaptersReprobed = 0
+  // Rows without track titles, the one asked longest ago first: a file that keeps failing goes to
+  // the back and the others still have their turn.
+  const untitled = [...filePaths.keys()]
+    .flatMap((path) => {
+      const row = knownFiles.get(path)
+      return row?.probeOk === true && row.chapters != null && lacksTrackTitles(row) ? [row] : []
+    })
+    .sort((a, b) => a.probedAt - b.probedAt)
+  const titleTurn = new Set(
+    untitled.slice(0, deps.titleReprobesPerScan ?? TITLE_REPROBES_PER_SCAN).map((row) => row.path),
+  )
   for (const [path, id] of filePaths) {
     const stat = await deps.stat(path)
     if (stat === null) {
@@ -673,8 +693,10 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
     // A row probed before chapters were read has none stored: it is probed again once.
     const chaptersKnown = known?.chapters != null
     const chaptersOnly = unchanged && known.probeOk && !chaptersKnown
+    const titlesOnly = unchanged && titleTurn.has(path)
     if (
       unchanged &&
+      !titlesOnly &&
       ((known.probeOk && chaptersKnown) ||
         (!known.probeOk && deps.now() - known.probedAt < PROBE_RETRY_MS))
     ) {
@@ -699,6 +721,16 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
       outcome.probed += 1
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
+      if (titlesOnly) {
+        // The row is good except for its titles: keep it, and move it to the back of the queue.
+        logger.warn('track titles probe failed: the earlier probe result is kept', {
+          tags: { itemId: id },
+          meta: { path, reason: 'titles-probe-failed', error: message },
+        })
+        fileWrites.push({ ...known, probedAt: deps.now() })
+        outcome.skipped += 1
+        continue
+      }
       if (chaptersOnly) {
         // The row is good except for its chapters: keep it, and ask again on the next scan.
         logger.warn('chapters probe failed: the earlier probe result is kept', {
@@ -740,6 +772,11 @@ export async function scanLibrary(deps: ScanDeps, sources: ResolvedSources): Pro
   if (chaptersReprobed > 0)
     logger.info('files probed again only to read their chapters', {
       meta: { count: chaptersReprobed },
+    })
+
+  if (titleTurn.size > 0)
+    logger.info('files probed again to read their track titles', {
+      meta: { count: titleTurn.size, left: untitled.length - titleTurn.size },
     })
 
   // Prune: only a source that answered, and only what this scan did not see.

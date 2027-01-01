@@ -63,6 +63,9 @@ export const LibraryStreamSchema = z.object({
   height: z.number().int().positive().nullable(),
   isDefault: z.boolean(),
   isForced: z.boolean(),
+  /** The track's own title in the file (sound and subtitles); `null` when it says none. */
+  title: z.string().nullable(),
+  isHearingImpaired: z.boolean(),
 })
 export type LibraryStream = z.infer<typeof LibraryStreamSchema>
 
@@ -1059,10 +1062,17 @@ export const MediaStreamOpenResultSchema = z.discriminatedUnion('delivery', [
     /**
      * The subtitle renditions of the playlist, by the name the player reports; absent when it has
      * none. `fileId` is the external subtitle of the item a rendition is, `null` for a track inside
-     * the film.
+     * the film. `title` is the track's own title in the film, `null` or absent when it says none.
      */
     subtitles: z
-      .array(z.object({ name: z.string(), fileId: z.string().nullable(), forced: z.boolean() }))
+      .array(
+        z.object({
+          name: z.string(),
+          fileId: z.string().nullable(),
+          forced: z.boolean(),
+          title: z.string().nullable().optional(),
+        }),
+      )
       .optional(),
   }),
   z.object({

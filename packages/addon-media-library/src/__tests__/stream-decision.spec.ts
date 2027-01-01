@@ -22,6 +22,8 @@ const stream = (
   height: null,
   isDefault: false,
   isForced: false,
+  title: null,
+  isHearingImpaired: false,
   ...more,
 })
 

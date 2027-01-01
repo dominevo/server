@@ -126,6 +126,8 @@ export function scanRig(
         height: 1080,
         isDefault: true,
         isForced: false,
+        title: null,
+        isHearingImpaired: false,
       },
     ],
     chapters: [
