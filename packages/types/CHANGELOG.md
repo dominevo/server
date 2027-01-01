@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.210] - 2027-01-01
+
 ### Added
 
 - New media library methods and an event to take a film offline

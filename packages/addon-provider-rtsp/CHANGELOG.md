@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2027-01-01
+
 ### Changed
 
 - No change for the operator: the package's tests name the framework they load

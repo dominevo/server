@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.238] - 2027-01-01
+
 ### Changed
 
 - Dashboards app: the sheet of a group lists the devices in it, each with its own switch and a way into its own sheet

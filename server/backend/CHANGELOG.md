@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.280] - 2027-01-01
+
 ### Changed
 
 - Carries the offline copies of Media and the temperature and humidity helpers
