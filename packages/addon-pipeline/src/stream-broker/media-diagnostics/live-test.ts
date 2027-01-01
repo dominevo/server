@@ -107,8 +107,8 @@ export function runLiveTest(input: LiveTestInput): Promise<LiveTestReport> {
     link.say({ t: 'ack', stream: STREAM, seq: header.seq, bufferMs: 0 })
   })
   link.say(openOf(scenario, camera, accept))
-  return new Promise((resolve) => {
-    clock.after(scenario.durationMs, () => {
+  return new Promise((resolve, reject) => {
+    const finish = (): LiveTestReport => {
       const followedMs = since()
       const receiving = meter.report(followedMs)
       if (receiving.ended === null) link.say({ t: 'close', stream: STREAM })
@@ -116,7 +116,15 @@ export function runLiveTest(input: LiveTestInput): Promise<LiveTestReport> {
       const hub = input.hubSide?.() ?? null
       const ended: readonly LiveTimelineEvent[] =
         hub === null ? [] : [{ atMs: followedMs, side: 'hub', what: 'ended', detail: hub.reason }]
-      resolve({ scenario, followedMs, receiving, hub, timeline: [...meter.timeline, ...ended] })
+      return { scenario, followedMs, receiving, hub, timeline: [...meter.timeline, ...ended] }
+    }
+    clock.after(scenario.durationMs, () => {
+      // a failure here has to reach the caller, who gives the test's place back
+      try {
+        resolve(finish())
+      } catch (err) {
+        reject(err)
+      }
     })
   })
 }

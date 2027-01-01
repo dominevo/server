@@ -33,7 +33,7 @@ run inside the hub.
   hub.
 - **A test is not a viewer.** It is kept outside the map of people's connections and takes no place of a camera, so it
   can never be the reason a person is refused. It has one stream, live of the asked camera only; a recording, a clip and
-  talk are not offered to it. Every opening is forced to `glance`, so a camera whose stream is built on demand is not
+  talk are not offered to it. Every opening is forced to `glance`, so a sleeping battery camera is not
   woken. It ends with its scenario (at most `LIVE_TEST_MAX_S`) and with the plane.
 - **What is listed is facts of the protocol and no more.** The carrier stands for the kind of address; the account that
   opened a connection is named; no ticket, token or network address is in the answer. Ended connections are kept in

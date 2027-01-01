@@ -252,7 +252,9 @@ function requestOf(args: LiveTestRequest): LiveTestRequest {
 export function reportSummary(report: LiveTestReport): { readonly [key: string]: unknown } {
   const { receiving, hub, scenario } = report
   const problems = [
-    receiving.openedMs === null ? 'the hub never answered the open' : null,
+    receiving.openedMs === null && receiving.ended === null
+      ? 'the hub never answered the open'
+      : null,
     receiving.ended === null ? null : `the stream ended by itself: ${receiving.ended}`,
     receiving.openedMs !== null && receiving.firstPictureMs === null && scenario.watch !== 'sound'
       ? 'no picture arrived'

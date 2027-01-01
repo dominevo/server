@@ -19,6 +19,7 @@ import type { MediaConnections } from '../media-socket/media-connections.js'
 import { type LiveTestLink, runLiveTest, saysOver } from './live-test.js'
 import { LoopCarrier } from './loop-carrier.js'
 import { shapeCarrier } from './shaped-line.js'
+import { withoutAddresses } from './without-addresses.js'
 
 /** There and back on the lines that lose packets: a connection from outside the home. */
 const LOSSY_ROUND_TRIP_MS = 40
@@ -67,7 +68,10 @@ export async function runHubTest(
   const shaped = shapeCarrier(loop, scenario.line, clock, random)
   const asked = {
     camera: request.deviceId,
-    onStreamEnded: (facts: LiveHubSide) => void ended.push(facts),
+    onStreamEnded: (facts: LiveHubSide) => {
+      const detail = facts.detail === null ? null : withoutAddresses(facts.detail)
+      ended.push({ ...facts, detail })
+    },
   }
   const started = connections.startTest(ticket, asked, shaped.carrier)
   if (started === null) return { ok: false, reason: 'busy' }

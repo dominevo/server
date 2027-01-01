@@ -15,6 +15,7 @@ import {
   type LiveTestResult,
 } from '@dominevo/types'
 import type { MediaCarrierKind, SessionSnapshot, StreamSaid } from '../media-session/index.js'
+import { withoutAddresses } from './without-addresses.js'
 
 /** Who a connection is, as the book shows it. */
 export interface BookedConnection {
@@ -120,7 +121,12 @@ export class SessionBook {
     const entry = this.open.get(connectionId)
     if (entry === undefined) return
     const { stream, deviceId, reason, detail } = facts
-    const named = { stream, deviceId, shows: null, ended: { reason, detail } }
+    const named = {
+      stream,
+      deviceId,
+      shows: null,
+      ended: { reason, detail: detail === null ? null : withoutAddresses(detail) },
+    }
     const ended = streamOf(named, saidIn(facts), facts)
     const endedStreams = [...entry.endedStreams, ended].slice(-LIVE_SESSION_STREAMS_MAX)
     this.open.set(connectionId, { ...entry, endedStreams })

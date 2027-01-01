@@ -245,6 +245,15 @@ describe('live_protocol_test', () => {
     expect(writes(hub.calls)).toEqual([])
   })
 
+  it('a camera that refuses says why, and not that the hub did not answer', async () => {
+    const refused = report({ openedMs: null, firstPictureMs: null, ended: 'battery-asleep' })
+    const hub = gatedHub(answers({ [TEST]: { ok: true, report: refused } }))
+    const token = dryRunOf(await liveProtocolTest(hub.ctx, ARGS, undefined)).token
+    const done = JSON.stringify(await liveProtocolTest(hub.ctx, ARGS, token))
+    expect(done).toContain('battery-asleep')
+    expect(done).not.toContain('never answered')
+  })
+
   it('the confirm runs it once and gives a short report with a verdict', async () => {
     const hub = gatedHub(answers())
     const token = dryRunOf(await liveProtocolTest(hub.ctx, ARGS, undefined)).token
