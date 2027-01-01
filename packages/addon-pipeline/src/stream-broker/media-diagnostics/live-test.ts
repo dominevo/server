@@ -14,6 +14,7 @@ import {
   ReceivingMeter,
 } from '@dominevo/types'
 import type { SessionClock } from '../media-session/session-clock.js'
+import type { ShapedCarrier } from './shaped-line.js'
 
 const STREAM = 1
 /** When a picture is confirmed, as a page does it. */
@@ -32,6 +33,20 @@ export interface LiveTestLink {
   say(message: PageMessage): void
   /** Every message of the hub from now on. @returns stops it. */
   listen(heard: (message: string | Uint8Array) => void): () => void
+}
+
+/**
+ * What the test's page says, over a line that is shaped: its `ack` takes the way back of that line, as
+ * on a real one, and the rest is heard at once.
+ */
+export function saysOver(
+  shaped: Pick<ShapedCarrier, 'acked'>,
+  hear: (message: PageMessage) => void,
+): LiveTestLink['say'] {
+  return (message) => {
+    if (message.t === 'ack') shaped.acked(() => hear(message))
+    else hear(message)
+  }
 }
 
 export interface LiveTestInput {

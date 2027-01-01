@@ -5,6 +5,7 @@
  * Disarm (each was run): the session not told to tell -> "the hub's side"; the carrier not shaped ->
  * "a slow line", "a hole"; confirmations not delayed -> "as late as the way back"; the hole not held ->
  * "nothing passes"; `pictures: false` left out -> "sound alone".
+ * The page's `ack` handed over at once -> "the way back of the line" (run).
  */
 import {
   encodeMediaText,
@@ -21,7 +22,7 @@ import { OPEN_GATE, SessionRig } from '../../media-session/__tests__/fixtures/se
 import { LOW, SyntheticCamera } from '../../media-session/__tests__/fixtures/synthetic-camera.js'
 import { MediaSession } from '../../media-session/media-session.js'
 import { NotRewrittenLog } from '../../media-session/not-rewritten-log.js'
-import { type LiveTestLink, openOf, runLiveTest } from '../live-test.js'
+import { type LiveTestLink, openOf, runLiveTest, saysOver } from '../live-test.js'
 import { ShapedLine, shapeCarrier } from '../shaped-line.js'
 
 const CAMERA = 101
@@ -66,11 +67,7 @@ class TestHub {
     real.onConfirmed = (total) => shaped.confirmed(total, (all) => session.confirmed(all))
     session.receiveText('{"t":"hello","caps":[]}')
     const link: LiveTestLink = {
-      say: (message) => {
-        const hands = (): void => session.receiveText(encodeMediaText(message))
-        if (message.t === 'ack') shaped.acked(hands)
-        else hands()
-      },
+      say: saysOver(shaped, (message) => session.receiveText(encodeMediaText(message))),
       listen: (heard) => {
         real.onArrived = heard
         return () => {
@@ -151,6 +148,18 @@ describe('a test of the live protocol', () => {
     expect((await slow).report.receiving.pictureLateness?.p95Ms ?? 0).toBeGreaterThan(200)
     expect((await other).report.receiving).toMatchObject({ stoodStill: 0, leftOut: 0 })
     expect((await other).report.receiving.pictureLateness?.p95Ms).toBeLessThan(20)
+  })
+
+  it("sends the page's acknowledgement the way back of the line, and the rest at once", () => {
+    const clock = new FakeClock()
+    const real = new WebSocketModel(clock, FAST)
+    const shaped = shapeCarrier(real, { kind: 'slow', kbps: 800, roundTripMs: 200 }, clock)
+    const heard: string[] = []
+    const say = saysOver(shaped, ({ t }) => void heard.push(`${t} at ${String(clock.now())}`))
+    say({ t: 'ack', stream: 1, seq: 7, bufferMs: 0 })
+    say({ t: 'close', stream: 1 })
+    clock.advance(100)
+    expect(heard).toEqual(['close at 0', 'ack at 100'])
   })
 
   it('asks for the sound alone without pictures', () => {
