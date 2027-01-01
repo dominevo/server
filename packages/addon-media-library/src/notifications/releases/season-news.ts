@@ -46,14 +46,19 @@ export function seasonsAfter(
   const openings = openingsOf(numberedElsewhere ? [] : parts)
   const numbering = numberedElsewhere ? { elsewhere: true } : {}
   const listed = new Map(announced.map((entry) => [entry.season, entry.date]))
-  const memory = new Map(before?.seasons?.map((entry) => [entry.season, entry]) ?? [])
+  // One memory for each numbering: a series read the other way for a while tells nothing again.
+  const keyOf = (season: number, elsewhere: boolean): string => `${String(elsewhere)}:${season}`
+  const memory = new Map(
+    before?.seasons?.map((entry) => [keyOf(entry.season, entry.elsewhere === true), entry]) ?? [],
+  )
   const isBaseline = before?.seasons === undefined
   const changes: SeasonChange[] = []
   for (const season of new Set([...listed.keys(), ...openings.keys()])) {
     const said = listed.get(season) ?? null
     const opening = openings.get(season) ?? null
-    const held = memory.get(season)
-    // A day of the other numbering is not compared, nor kept.
+    const key = keyOf(season, numberedElsewhere)
+    const held = memory.get(key) ?? memory.get(keyOf(season, !numberedElsewhere))
+    // A day of the other numbering is not compared, nor taken over.
     const isSame = held !== undefined && (held.elsewhere === true) === numberedElsewhere
     const heldDate = isSame ? held.date : null
     const day = isDay(said) ? said : opening
@@ -65,13 +70,13 @@ export function seasonsAfter(
       held?.seasonLevel === true &&
       listed.has(season)
     if (isWithdrawn && held.missing !== true) {
-      memory.set(season, { ...held, missing: true })
+      memory.set(key, { ...held, missing: true })
       continue
     }
     const date = day ?? (isWithdrawn ? null : heldDate)
     const seasonLevel =
       day === null ? date !== null && held?.seasonLevel === true : opening === null
-    memory.set(season, {
+    memory.set(key, {
       season,
       date,
       seasonLevel,

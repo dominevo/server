@@ -243,6 +243,25 @@ describe('a followed series', () => {
     expect(said()).toHaveLength(1)
   })
 
+  it('read in the other numbering for a day, says nothing again when it is back', async () => {
+    const dated = (): Promise<void> => reads([{ season: 2, date: '2027-03-14' }])
+    await noon(0, () => reads([]))
+    await noon(1, dated)
+    await evening(1)
+    await noon(2, () => w.answers(1, NAME, AIRED, { announced: [], numberedElsewhere: true }))
+    await evening(2)
+    await noon(3, () =>
+      w.answers(1, NAME, AIRED, {
+        announced: [{ season: 2, date: null }],
+        numberedElsewhere: true,
+      }),
+    )
+    await evening(3)
+    await noon(4, dated)
+    await evening(4)
+    expect(said()).toEqual(['Season 2 announced | North Harbour · from March 14, 2027'])
+  })
+
   it('the news do not repeat a season announced with a day whose first episode has none', async () => {
     await w.save('news', 'ann')
     await noon(0, () => reads([]))
