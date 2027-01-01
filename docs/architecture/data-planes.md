@@ -817,6 +817,31 @@ says `sound-only`; `open` with `pictures: false` on a live start. Without the fi
   element moves, and when it has not for a second; a hub without the feature is named `sound-only-unserved`. It waits
   12 s for `opened`, and comes back after a failure with the pauses of a view.
 
+**The sound of a page on a connection of its own** (`packages/ui-library/src/media-player/connection/sound-link.ts`,
+`view/sound-apart.ts`, planning#1368). On one connection a lost packet of a picture holds back the sound behind it. A
+page therefore may hold ONE more connection to the same hub, for sound alone (`HubLink.sound`), and the hub needs
+nothing new for it: it is an ordinary connection, counted in `connectionsPerPerson`, carrying streams without pictures.
+
+- **Only on a line seen to be weak.** It is wanted once a view of the page saw its sound arrive late (the sink asked
+  its picture to wait, or left out sound that was over at its picture), while somebody listens and `welcome.features`
+  says `sound-only`. A good line keeps one connection: there the sound is 4-5 ms behind on one socket. Talk alone
+  never opens it. It closes 30 s after its last stream, and is remembered as wanted until the page moves to another
+  address.
+- **Every sounding view of the page and `SoundSession` share it**, and so does the talk of a view, which moves there
+  only while nobody talks.
+- **Refused, lost, or not offered: the one connection, silently.** A refusal (the person's limit: HTTP 429) ends it
+  for this address; a loss ends it until sound is late again at least 60 s later. No timer, no retry loop, no message
+  to the person.
+- **The sound moves without a hole.** The picture stream carries it until the stream without pictures delivers, and
+  only then is told `setAudio` off. Where that sound belongs on the picture's time is read from the SAME frame
+  arriving on both connections (two pairs that agree within 2 ms; the two `run` clocks after 1.5 s without one), so
+  it stays with its picture and never ahead of it. The hub's picture clock steps with the camera's, so the place is
+  read again every 5 minutes, for at most 5 s of sound on both.
+- **A picture that stands, a recording, a camera no longer live:** the sound stops or returns to the picture stream,
+  as on one connection.
+- **On the hub** both streams of one camera share its camera session and its one sound tap
+  (`media-socket/__tests__/sound-beside-pictures.spec.ts`).
+
 **A test of the protocol** (`media-diagnostics/live-test.ts`, planning#1792). `runLiveTest` opens one real stream on a
 connection of its own, follows it for the length of its scenario and gives a `LiveTestReport`
 (`packages/types/src/media-protocol/live-test-report.ts`): the receiving side from `ReceivingMeter` (opening, pictures,

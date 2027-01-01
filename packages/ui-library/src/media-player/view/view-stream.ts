@@ -21,7 +21,7 @@ import type {
   StreamCommand,
   StreamMessage,
 } from '../connection'
-import type { DecoderAnswers, LiveSink, PictureFeed } from '../sink'
+import type { DecoderAnswers, LiveSink, PictureFeed, PicturePart } from '../sink'
 import type { TalkSaid, TalkStream, TalkWord } from '../talk'
 import { heardOf, type SoundWord } from './sound-news'
 import type { ViewStart } from './timeline-news'
@@ -103,6 +103,13 @@ export interface ViewStreamInput {
   readonly now: () => number
 }
 
+/** The clock of a live run: the moment of one of its times is `atMs + (time - ptsBase)`. */
+export interface LiveClock {
+  readonly part: PicturePart
+  readonly atMs: number
+  readonly ptsBase: number
+}
+
 interface Run {
   readonly number: number
   readonly source: RunMessage['source']
@@ -168,6 +175,13 @@ export class ViewStream implements TimelineStream, TalkStream {
 
   get startsRecorded(): boolean {
     return this.start.kind !== 'live'
+  }
+
+  /** Of the live pictures it shows at their own speed. `null`: it shows none such now. */
+  get liveClock(): LiveClock | null {
+    const { run } = this
+    if (run === null || run.source !== 'live' || run.rate !== SOUND_RATE) return null
+    return { part: this.feed.part, atMs: run.atMs, ptsBase: run.ptsBase }
   }
 
   open(): void {

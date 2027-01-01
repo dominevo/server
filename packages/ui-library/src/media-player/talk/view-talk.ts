@@ -45,6 +45,11 @@ export class ViewTalk implements TalkCommands {
     return this.input.options !== undefined
   }
 
+  /** A talk is on, or on its way: its stream is not changed under it. */
+  get isOn(): boolean {
+    return this.current !== null
+  }
+
   /** The view starts. */
   begin(): void {
     this.hasBegun = true

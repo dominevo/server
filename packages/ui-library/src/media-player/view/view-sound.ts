@@ -36,6 +36,8 @@ export interface ViewSoundInput {
   readonly pictureNow: () => PictureMoment | null
   /** The sound comes so much too late for the picture. `null`: it does not matter any more. */
   readonly holdPicture: (ms: number | null) => void
+  /** The sound arrives after its pictures, steadily or at times: the line carries them badly together. */
+  readonly arrivesLate?: () => void
   /** Sound is wanted, or not any more: the streams of the view tell the hub. */
   readonly changed: () => void
   readonly tell: (news: SoundNews) => void
@@ -226,7 +228,11 @@ export class ViewSound {
       {
         heard: (isHeard) => this.onHeard(isHeard),
         blocked: (isBlocked) => this.onBlocked(isBlocked),
-        late: (ms) => this.input.holdPicture(ms),
+        late: (ms) => {
+          this.input.holdPicture(ms)
+          this.input.arrivesLate?.()
+        },
+        overdue: () => this.input.arrivesLate?.(),
         failed: (detail) => this.onFailed(detail),
       },
       now,

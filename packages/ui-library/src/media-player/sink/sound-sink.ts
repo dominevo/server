@@ -55,6 +55,8 @@ export interface SoundSinkEvents {
   blocked(isBlocked: boolean): void
   /** It arrives too late for the picture on the screen, by so much. Said until that is better. */
   late(ms: number): void
+  /** A frame arrived after its moment, and was left out. */
+  overdue?(): void
   /** This sink is over. */
   failed(detail: string): void
 }
@@ -140,7 +142,13 @@ export class SoundSink {
     const frame = this.frames.take(part, timeMs, payload)
     if (before !== undefined && frame !== null && isHoleBetween(before, frame)) this.stalls.holed()
     // Another one waits until its picture is on the screen.
-    if (frame !== null && frame.series === this.run.series && !this.isPast(frame)) this.add(frame)
+    if (frame === null) return
+    if (this.isPast(frame)) {
+      // Before the sound of this picture was heard it is what a start leaves behind, not lateness.
+      if (this.hasBegun && this.startedOn === frame.part) this.events.overdue?.()
+      return
+    }
+    if (frame.series === this.run.series) this.add(frame)
   }
 
   /**

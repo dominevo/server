@@ -4,7 +4,11 @@
  * and for a picture that stands are of a live one; a recording has `timeline`. It hands over to the
  * other transport for what is missing here, never for a failure. It draws nothing.
  */
-import type { MediaFeature, MediaQuality } from '@dominevo/types/media-protocol'
+import {
+  type MediaFeature,
+  type MediaQuality,
+  MediaQualitySchema,
+} from '@dominevo/types/media-protocol'
 import type { MediaConnection } from '../connection'
 import { DecoderAnswers, findMediaSource, type MediaSourceChoice } from '../sink'
 import { type TalkCommands, ViewTalk } from '../talk'
@@ -25,9 +29,10 @@ import { StandStill } from './stand-still'
 import { StreamBeside } from './stream-beside'
 import { StreamFaults } from './stream-faults'
 import { TroubleLog, type TryingAgain } from './trouble-log'
-import { type OpenedPicture, ViewStream, type WaitingFor } from './view-stream'
+import { type LiveClock, type OpenedPicture, ViewStream, type WaitingFor } from './view-stream'
 import { UnknownCamera } from './unknown-camera'
 import { ViewScreen } from './view-screen'
+import { SoundApart } from './sound-apart'
 import { ViewSound } from './view-sound'
 import type { LentSound, OnSoundTrack, SoundNotLent, SoundTrackOutlook } from './sound-track-news'
 import { ViewTimeline } from './view-timeline'
@@ -61,6 +66,7 @@ export class LiveSession {
   private readonly wake: WakePass
   private readonly sound: ViewSound
   private readonly voice: ViewTalk
+  private readonly apart: SoundApart
   private hasStarted = false
   /** Nothing is tried until a person asks. */
   private hasEnded = false
@@ -129,10 +135,10 @@ export class LiveSession {
       ...(input.makeSoundContext === undefined ? {} : { makeContext: input.makeSoundContext }),
       pictureNow: () => this.screen.sink?.moment ?? null,
       holdPicture: (ms) => this.screen.sink?.waitsForSound(ms),
+      arrivesLate: () => input.link.sound.weakSeen(),
       changed: () => {
-        this.main?.fitsSound()
-        this.beside.now?.stream.fitsSound()
-        this.clips.current?.stream?.fitsSound()
+        this.apart.fit()
+        this.fitsSound()
       },
       tell: (news) => input.events.sound(news),
       sinceStart: () => this.since(),
@@ -144,11 +150,30 @@ export class LiveSession {
       camera: input.camera,
       options: input.talk,
       isServed: () => this.hubServes('talk'),
-      stream: () => this.main,
+      stream: () => this.apart.talkStream ?? this.main,
       isLive: () => this.time.isLive && !this.clips.isShown,
       isClip: () => this.clips.isShown,
       now: this.now,
-      tell: (news) => input.events.talk(news),
+      tell: (news) => {
+        input.events.talk(news)
+        if (!this.voice.isOn) this.apart.talkEnded()
+      },
+    })
+    this.apart = new SoundApart({
+      link: input.link.sound,
+      camera: input.camera,
+      sound: this.sound,
+      talks: this.voice.isAsked,
+      pictures: () => this.liveClocks(),
+      isLive: () => this.showsCameraLive(),
+      profile: () => this.soundProfile(),
+      isTalking: () => this.voice.isOn,
+      changed: () => {
+        this.fitsSound()
+        this.voice.fits()
+      },
+      talk: (stream, word) => this.voice.heard(stream, word),
+      now: this.now,
     })
     this.clips = this.clipsOfView()
     if (start.kind === 'clip') this.clips.startsWith(start)
@@ -226,8 +251,33 @@ export class LiveSession {
     if (this.input.isAsked !== false) this.wake.asked()
     this.sound.begin()
     this.voice.begin()
+    this.apart.begin()
     if (this.clips.starts(this.input.isAsked !== false)) return
     void this.attach(true)
+  }
+
+  /** Each stream of the view asks the hub for its sound, or not any more. */
+  private fitsSound(): void {
+    this.main?.fitsSound()
+    this.beside.now?.stream.fitsSound()
+    this.clips.current?.stream?.fitsSound()
+  }
+
+  private showsCameraLive(): boolean {
+    const isRunning = this.hasStarted && !this.isOver && !this.hasEnded
+    return isRunning && this.main !== null && this.time.isLive && !this.clips.isShown
+  }
+
+  /** Of the streams that show the camera live, the one on the screen first. */
+  private liveClocks(): readonly LiveClock[] {
+    const streams = [this.main, this.beside.now?.stream ?? null]
+    return streams.flatMap((stream) => (stream?.liveClock == null ? [] : [stream.liveClock]))
+  }
+
+  /** The stream of the camera that is shown, by the name the hub serves it under. */
+  private soundProfile(): MediaQuality {
+    const served = MediaQualitySchema.safeParse(this.main?.picture?.served)
+    return served.success ? served.data : (this.main?.liveProfile ?? this.profile)
   }
 
   private faultsOfView(): StreamFaults {
@@ -457,6 +507,7 @@ export class LiveSession {
     this.attempt += 1
     // First: it says why it ends, and gives the microphone back.
     this.voice.close()
+    this.apart.close()
     this.clips.close()
     this.time.close()
     this.sound.close()
@@ -480,12 +531,14 @@ export class LiveSession {
     // First: the page may go to another moment when it hears of its talk, and not on this stream.
     this.time.lost()
     this.voice.fits()
+    this.apart.fit()
     main?.close()
   }
 
   private shows(stream: ViewStream | null): void {
     this.main = stream
     this.voice.fits()
+    this.apart.fit()
   }
 
   private leave(reason: HandOverReason, detail: string | null = null): void {
@@ -543,6 +596,7 @@ export class LiveSession {
     const { attempt } = this
     this.hasEnded = true
     this.trouble.excused()
+    this.apart.fit()
     this.sound.silence()
     if (attempt === this.attempt) this.time.cannotOpen(reason)
     if (attempt === this.attempt) this.input.events.state({ state: 'error', reason, isFinal })
@@ -572,6 +626,7 @@ export class LiveSession {
 
   private leavesLive(): void {
     this.voice.fits()
+    this.apart.fit()
     const { main } = this
     if (main === null) return
     this.plan.stopAsking()
@@ -586,6 +641,7 @@ export class LiveSession {
     if (main?.isShown !== true) return
     this.wake.satisfied()
     this.voice.fits()
+    this.apart.fit()
     const isLost = this.wanted.isLostOn(main, this.profile)
     if (isLost) this.profile = main.profile
     this.climb.from(main)
@@ -654,7 +710,7 @@ export class LiveSession {
       connection,
       sink,
       answers,
-      sound: this.sound,
+      sound: this.apart.ofPictures,
       talk: this.voice.isAsked && connection.features.includes('talk'),
       camera: input.camera,
       profile,
@@ -669,7 +725,10 @@ export class LiveSession {
           this.voice.fits()
         },
         waiting: (waitedFor) => this.onWaiting(stream, waitedFor),
-        served: (picture) => this.onServed(stream, picture),
+        served: (picture) => {
+          this.onServed(stream, picture)
+          this.apart.fit()
+        },
         sound: () => {
           if (stream === this.main) this.sound.hubSaid(stream.soundWord)
         },

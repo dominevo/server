@@ -378,3 +378,59 @@ describe('closing', () => {
     expect(rig.opens()).toHaveLength(1)
   })
 })
+
+describe('on a page with a connection for sound alone', () => {
+  const soundOpens = (rig: ReturnType<typeof soundRig>) =>
+    rig.hub.sockets.map((socket) => socket.said('open').length)
+
+  it('has its stream there once sound was seen to arrive late, and is back without a word when it ends', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    expect(soundOpens(rig)).toEqual([1])
+    rig.link.sound.weakSeen()
+    await rig.goesOn(1_000)
+    expect(soundOpens(rig)).toEqual([1, 1])
+    expect(rig.hub.sockets[0]?.said('close')).toHaveLength(1)
+    expect(rig.hub.sockets[1]?.said('open')[0]).toMatchObject({ pictures: false, audio: true })
+    await rig.goesOn(1_000)
+    expect(rig.session.isSounding).toBe(true)
+    const told = rig.states().length
+    rig.hub.sockets[1]?.drop(1006)
+    await rig.goesOn(2_000)
+    // The connection of the page carries it again, and it is not made anew by itself.
+    expect(soundOpens(rig)).toEqual([2, 1])
+    expect(rig.hub.sockets).toHaveLength(2)
+    expect(rig.session.isSounding).toBe(true)
+    expect(rig.events.trouble).not.toHaveBeenCalled()
+    expect(rig.states().slice(told)).toEqual(['open'])
+  })
+
+  it('stays on the connection of the page while it is muted, and moves with the first sound', async () => {
+    const rig = soundRig()
+    rig.session.start()
+    await rig.goesOn(500)
+    rig.link.sound.weakSeen()
+    await rig.goesOn(1_000)
+    expect(rig.hub.sockets).toHaveLength(1)
+    rig.session.setMuted(false)
+    await rig.goesOn(1_000)
+    expect(soundOpens(rig)).toEqual([1, 1])
+    // Muted again, it needs it no longer.
+    rig.session.setMuted(true)
+    await rig.goesOn(1_000)
+    expect(soundOpens(rig)).toEqual([2, 1])
+    expect(rig.hub.sockets[1]?.said('close')).toHaveLength(1)
+  })
+
+  it('is not moved under a person who talks', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(500)
+    rig.session.talk.start()
+    await rig.goesOn(500)
+    rig.link.sound.weakSeen()
+    await rig.goesOn(1_000)
+    expect(rig.hub.sockets).toHaveLength(1)
+  })
+})

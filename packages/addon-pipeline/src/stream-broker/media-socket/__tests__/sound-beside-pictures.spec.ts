@@ -1,0 +1,108 @@
+/**
+ * The sound of a camera on a second connection of the same page, beside the stream with its pictures
+ * on the first (planning#1368): what the two share on the hub, that the clocks of their runs name the
+ * same moment for the same frame, and what the limit of a person does to the second connection.
+ */
+import type { PageMessage } from '@dominevo/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SoundFrame } from '../../camera-sound/sound-frame.js'
+import { openLive } from '../../media-session/__tests__/fixtures/session-rig.js'
+import { configOf, SOUND_FRAME_MS } from '../../media-session/__tests__/fixtures/synthetic-sound.js'
+import { type MediaClient, SocketRig } from './fixtures/socket-rig.js'
+
+const CAMERA = 101
+
+type Open = Extract<PageMessage, { t: 'open' }>
+const withPictures: Open = { ...openLive(1, CAMERA), audio: true }
+const withoutPictures: Open = { ...openLive(1, CAMERA), audio: true, pictures: false }
+
+const frame = (heardAtMs: number, number: number): SoundFrame => ({
+  data: new Uint8Array(250).fill(number & 0xff),
+  config: configOf(16_000),
+  heardAtMs,
+  durationMs: SOUND_FRAME_MS,
+})
+
+const framesOf = (client: MediaClient) =>
+  client.page.sound(1).filter(({ header }) => header.kind === 'audio-frame')
+
+/** When the frames of a client were heard, by the clock its run was opened with. */
+const momentsOf = (client: MediaClient): ReadonlyMap<number, number> => {
+  const [run] = client.page.said('run')
+  if (run === undefined) throw new Error('no run')
+  return new Map(
+    framesOf(client).map(({ header, payload }) => [
+      payload[0] ?? -1,
+      run.atMs + (header.timeMs - run.ptsBase),
+    ]),
+  )
+}
+
+describe('the sound of a camera on a second connection of the page', () => {
+  let rig: SocketRig
+  let heardAt = 0
+
+  beforeEach(async () => {
+    heardAt = 0
+    rig = await new SocketRig('web-socket').start()
+    rig.sounds.available.add('low')
+  })
+  afterEach(async () => {
+    await rig.stop()
+    vi.useRealTimers()
+  })
+
+  const watching = async (): Promise<MediaClient> => {
+    const client = await rig.dial()
+    client.page.say(withPictures)
+    await vi.waitFor(() => expect(client.page.units(1).length).toBeGreaterThan(0))
+    await vi.waitFor(() => expect(rig.sounds.listeners.size).toBe(1))
+    return client
+  }
+
+  const hears = async (clients: readonly MediaClient[], count: number): Promise<void> => {
+    const before = clients.map((client) => framesOf(client).length)
+    for (let n = 0; n < count; n += 1) {
+      heardAt = Math.max(heardAt + SOUND_FRAME_MS, performance.now())
+      rig.sounds.gives(frame(heardAt, n + 1))
+    }
+    await vi.waitFor(() => {
+      clients.forEach((client, at) =>
+        expect(framesOf(client).length).toBeGreaterThanOrEqual((before[at] ?? 0) + count),
+      )
+    })
+  }
+
+  it('is of the camera session of the pictures, and names the same moment for the same frame', async () => {
+    const pictures = await watching()
+    const sound = await rig.dial()
+    sound.page.say(withoutPictures)
+    await vi.waitFor(() => expect(sound.page.said('opened')).toHaveLength(1))
+    await vi.waitFor(() => expect(rig.sounds.listeners.size).toBe(2))
+    // One camera is dialled, and both listen to the sound of the stream that is shown.
+    expect(rig.cameras).toHaveLength(1)
+    expect(rig.sounds.streams).toEqual(['low', 'low'])
+    await hears([pictures, sound], 5)
+    const beside = momentsOf(pictures)
+    const apart = momentsOf(sound)
+    const both = [...apart.keys()].filter((mark) => beside.has(mark))
+    expect(both.length).toBeGreaterThanOrEqual(5)
+    for (const mark of both) {
+      expect(Math.abs((apart.get(mark) ?? 0) - (beside.get(mark) ?? 0))).toBeLessThanOrEqual(3)
+    }
+    // The second stream closes: the pictures keep their camera and their sound.
+    sound.page.say({ t: 'close', stream: 1 })
+    await vi.waitFor(() => expect(rig.sounds.listeners.size).toBe(1))
+    await hears([pictures], 2)
+    expect(pictures.closed).toBeNull()
+  })
+
+  it('counts as any connection of the person: at the limit it is refused, and the first goes on', async () => {
+    rig.settings = { ...rig.settings, connectionsPerPerson: 1 }
+    const pictures = await watching()
+    expect(await rig.refused()).toEqual({ status: 429, body: '{"reason":"busy"}' })
+    expect(pictures.closed).toBeNull()
+    await hears([pictures], 3)
+    expect(rig.sounds.listeners.size).toBe(1)
+  })
+})

@@ -27,3 +27,4 @@ export {
   type StreamMessage,
 } from './media-connection'
 export { RetryPace, STEADY_MS } from './retry-pace'
+export { SOUND_AGAIN_MS, SOUND_IDLE_CLOSE_MS, type SoundHold, type SoundLink } from './sound-link'

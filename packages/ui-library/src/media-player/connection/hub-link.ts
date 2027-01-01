@@ -6,6 +6,7 @@ import { MEDIA_CHANNEL_OPEN_MAX_MS, type MediaFeature } from '@dominevo/types/me
 import type { CarrierKind, DialCarrier } from './carrier'
 import { type ConnectionEnd, MediaConnection } from './media-connection'
 import { RetryPace, STEADY_MS } from './retry-pace'
+import { SoundLink } from './sound-link'
 
 /**
  * `switched-off`: the hub said that its operator switched this protocol off. `forbidden`: this person
@@ -132,6 +133,7 @@ export class HubLink {
   private closeTimer: ReturnType<typeof setTimeout> | null = null
   private readonly movedTold = new Set<() => void>()
   private readonly now: () => number
+  private soundLink: SoundLink | null = null
 
   constructor(
     private readonly deps: HubLinkDeps,
@@ -140,6 +142,23 @@ export class HubLink {
     this.hubUrl = hubUrl
     this.now = deps.now ?? ((): number => performance.now())
     this.pace = new RetryPace(deps.random)
+  }
+
+  /**
+   * The connection for sound alone, beside this one. It belongs to this link and goes where it goes:
+   * to another address, and closed with it, as for a page that stays hidden.
+   */
+  get sound(): SoundLink {
+    this.soundLink ??= new SoundLink({
+      makeLink: () => {
+        const { mintTicket, dialerOf, random } = this.deps
+        const own = { mintTicket, dialerOf, now: this.now }
+        return new HubLink(random === undefined ? own : { ...own, random }, this.hubUrl)
+      },
+      hubWord: () => this.wordNow,
+      now: this.now,
+    })
+    return this.soundLink
   }
 
   /** What keeps any view at this address from this protocol. */
@@ -209,6 +228,7 @@ export class HubLink {
     if (hubUrl === this.hubUrl) return
     this.hubUrl = hubUrl
     this.wordNow = null
+    this.soundLink?.moved(hubUrl)
     this.hasFailed = false
     this.pace.reset()
     this.notBefore = 0
@@ -252,6 +272,7 @@ export class HubLink {
 
   close(): void {
     this.stopClosing()
+    this.soundLink?.close()
     const old = this.current
     this.current = null
     old?.connection?.close()

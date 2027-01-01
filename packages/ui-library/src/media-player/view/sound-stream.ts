@@ -9,6 +9,7 @@ import {
 } from '@dominevo/types/media-protocol'
 import type { MediaConnection, MediaStreamHandle, StreamMessage } from '../connection'
 import type { PicturePart, SoundClock } from '../sink'
+import type { LiveClock } from './view-stream'
 import type { TalkSaid, TalkStream, TalkWord } from '../talk'
 import { heardOf, type SoundWord } from './sound-news'
 import { type StreamFailure, WAITING_MAX_MS, type WaitingFor } from './view-stream'
@@ -36,7 +37,7 @@ export interface SoundStreamEvents {
 export interface SoundStreamInput {
   readonly connection: MediaConnection
   readonly sound: Pick<ViewSound, 'isAsked' | 'config' | 'frame'>
-  readonly clock: SoundClock
+  readonly clock: Pick<SoundClock, 'begins' | 'arrived'>
   /** The page can talk, and the hub is asked whether the camera can. */
   readonly talk: boolean
   readonly camera: number
@@ -61,6 +62,7 @@ export class SoundStream implements TalkStream {
   private handle: MediaStreamHandle | null = null
   /** The one whose sound is taken. `null`: the hub named none yet. */
   private run: number | null = null
+  private clock: Omit<LiveClock, 'part'> | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
 
   constructor(private readonly input: SoundStreamInput) {
@@ -71,6 +73,15 @@ export class SoundStream implements TalkStream {
 
   get isOpened(): boolean {
     return this.openedAt !== null
+  }
+
+  get profile(): MediaQuality {
+    return this.input.profile
+  }
+
+  /** Of its run. `null`: the hub named none yet. */
+  get liveClock(): LiveClock | null {
+    return this.clock === null ? null : { part: this.part, ...this.clock }
   }
 
   open(): void {
@@ -150,6 +161,7 @@ export class SoundStream implements TalkStream {
       }
       case 'run':
         this.run = message.run
+        this.clock = { atMs: message.atMs, ptsBase: message.ptsBase }
         return
       case 'audio':
         this.hears(heardOf(this.soundWord, message))

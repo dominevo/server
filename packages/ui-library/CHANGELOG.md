@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Hooks for the files of a film or series and their bin.
+- The media player has a session for the sound of a camera and the talk through it without its picture, for a page beside a picture drawn elsewhere.
+- Live sound after a connection that stood still: what is too old is left out and the sound goes on from now, instead of a burst of old sound
+- Live sound on a weak line: a page moves its sound (and talk) to a second connection of its own when it is seen to arrive late, so lost picture data no longer holds it back; on a good line nothing changes
 
 ## [0.1.150] - 2026-12-31
 

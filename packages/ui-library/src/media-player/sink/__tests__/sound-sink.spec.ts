@@ -64,7 +64,13 @@ function room(options: RoomOptions = {}): Room {
   const choice = { ...fakeScreen(canPlay).choice, api }
   const speaker = fakeSpeaker()
   speaker.needsTouch = needsTouch
-  const events = { heard: vi.fn(), blocked: vi.fn(), late: vi.fn(), failed: vi.fn() }
+  const events = {
+    heard: vi.fn(),
+    blocked: vi.fn(),
+    late: vi.fn(),
+    overdue: vi.fn(),
+    failed: vi.fn(),
+  }
   const samples = (1024 * 1000) / config.sampleRate
   let sent = 0
   const made: Room = {
@@ -467,6 +473,8 @@ describe.each<Api>(['managed', 'plain'])('sound that arrives after a hole (%s so
     const { made, lateHeard } = await afterHole(LATE_FRAMES)
     // The first of them follows what was heard before the hole, and was due there.
     expect(lateHeard.slice(1)).toEqual([])
+    // Its owner hears that sound arrived after its moment.
+    expect(made.events.overdue).toHaveBeenCalled()
     expect(Math.abs(made.offMs())).toBeLessThan(110)
   })
 
@@ -537,6 +545,7 @@ describe.each<Api>(['managed', 'plain'])('sound that is late all the time (%s so
     expect(line.mostBehindMs).toBeLessThan(110)
     expect(line.mostAheadMs).toBeLessThan(AHEAD_MOST_MS)
     expect(line.restarts).toBe(0)
+    expect(line.made.events.overdue).not.toHaveBeenCalled()
     expect(line.made.events.failed).not.toHaveBeenCalled()
   })
 
