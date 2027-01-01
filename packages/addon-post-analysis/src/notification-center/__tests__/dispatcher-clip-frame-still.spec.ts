@@ -4,16 +4,19 @@
  * A hub that is behind recycles the frame before the capture reads it: the stored still never
  * lands, the poll spends its bound, and the first push left with no picture although the clip of
  * the same moment existed. The still wait now cuts ONE frame of that clip at the trigger instant
- * while it is still polling, and ships it when the stored frame has not landed by the bound.
+ * while it is still polling, and ships it when the stored frame has not landed by the end of the
+ * wait.
  *
  * Pinned here: the clip frame goes with the first push, a stored frame that lands in time still
- * wins, the wait stays bounded when the clip never answers, and the decision is named on one line.
+ * wins, the message never leaves later than it did before the cut existed (`OLD_*`: the times the
+ * wait took then), one cut serves every row of a moment, a camera that keeps no clip is not asked,
+ * and the decision is named on one line.
  */
 
 import type { IScopedLogger, MediaFile } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeTestMediaFile } from '../../__tests__/support/media-file.js'
-import { NC_CLIP_FRAME_AFTER_MS, NC_CLIP_FRAME_GRACE_MS } from '../clip-frame-still.js'
+import { NC_CLIP_FRAME_AFTER_MS } from '../clip-frame-still.js'
 import {
   NC_STILL_WAIT_MS,
   NcDispatcher,
@@ -25,6 +28,15 @@ import type { NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
 const T0 = 1_787_331_449_282
 const CAMERA = 101
 const DECISION = 'still source decided — the event frame did not land'
+
+/** When the message left before the cut existed: the bound, and not a millisecond more. */
+const OLD_BOUND_MS = NC_STILL_WAIT_MS
+/** A capture that had already ended with no picture: no wait at all. */
+const OLD_ENDED_ON_ENTRY_MS = 0
+/** A capture that ends during the first poll: the moment it ended. */
+const CAPTURE_ENDS_AFTER_MS = 300
+/** A linked camera being woken: until the wake gives up. */
+const WAKE_GIVES_UP_AFTER_MS = 12_000
 
 interface LoggedLine {
   readonly level: string
@@ -64,6 +76,7 @@ function mediaFile(kind: MediaFile['kind'], timestamp: number): MediaFile {
 
 const TARGETS: readonly NcTargetRef[] = [
   { id: 'tgt-1', addonId: 'notifiers', name: 'A phone', kind: 'zentik', enabled: true },
+  { id: 'tgt-2', addonId: 'notifiers', name: 'Another phone', kind: 'zentik', enabled: true },
 ]
 
 function makeEntry(
@@ -192,15 +205,24 @@ function makeHarness(
   return { dispatcher, sends, lines, clock, clipAsks }
 }
 
-const firstImage = (h: Harness): string | undefined => {
-  const image = (h.sends[0]?.notification.attachments ?? []).find((a) => a.mediaType === 'image')
+const imageOf = (send: NcSendInput | undefined): string | undefined => {
+  const image = (send?.notification.attachments ?? []).find((a) => a.mediaType === 'image')
   return image?.bytes === undefined ? undefined : Buffer.from(image.bytes).toString()
 }
+
+const firstImage = (h: Harness): string | undefined => imageOf(h.sends[0])
+
+/** A row about a live track with no stored event yet: what the capture's end is asked of. */
+const trackOnly = (): NcOutboxEntry =>
+  makeEntry({
+    subject: { deviceId: CAMERA, trackId: 'trk-1', className: 'person', zones: [], timestamp: T0 },
+  })
 
 const decisions = (h: Harness): readonly LoggedLine[] =>
   h.lines.filter((line) => line.message === DECISION)
 
 const clipHolds: PastStill = async () => ({ base64: b64('clip-frame'), contentType: 'image/jpeg' })
+const clipNeverAnswers: PastStill = () => new Promise(() => undefined)
 
 describe('NcDispatcher — a frame of the clip when the event frame is not held', () => {
   it('ships a frame of the clip with the first push when no stored frame lands', async () => {
@@ -213,6 +235,7 @@ describe('NcDispatcher — a frame of the clip when the event frame is not held'
     expect(h.clipAsks[0]).toMatchObject({ deviceId: CAMERA, atMs: T0 })
     expect(h.clipAsks[0]?.askedAtMs).toBeGreaterThanOrEqual(NC_CLIP_FRAME_AFTER_MS)
     expect(h.clipAsks[0]?.askedAtMs).toBeLessThan(NC_STILL_WAIT_MS)
+    expect(h.clock.elapsed()).toBe(OLD_BOUND_MS)
     const line = decisions(h)
     expect(line).toHaveLength(1)
     expect(line[0]?.tags).toEqual({ deviceId: CAMERA })
@@ -270,14 +293,90 @@ describe('NcDispatcher — a frame of the clip when the event frame is not held'
     })
   })
 
-  it('a clip that never answers does not hold the message past the bound', async () => {
-    const h = makeHarness(() => new Promise(() => undefined))
+  it('a clip that never answers leaves the message at the old bound', async () => {
+    const h = makeHarness(clipNeverAnswers)
     await h.dispatcher.deliver(makeEntry())
     expect(h.sends).toHaveLength(1)
     expect(firstImage(h)).toBeUndefined()
-    expect(h.clock.elapsed()).toBeLessThanOrEqual(NC_STILL_WAIT_MS + NC_CLIP_FRAME_GRACE_MS)
+    expect(h.clock.elapsed()).toBe(OLD_BOUND_MS)
     expect(decisions(h)[0]?.tags).toEqual({ deviceId: CAMERA })
-    expect(decisions(h)[0]?.meta).toMatchObject({ source: 'none', clip: 'clip-timeout' })
+    expect(decisions(h)[0]?.meta).toMatchObject({ source: 'none', clip: 'clip-pending' })
+  })
+
+  it('a cut that answers just after the bound is not waited for', async () => {
+    const clock = makeClock()
+    const h = makeHarness(
+      async () => {
+        await clock.sleep(NC_STILL_WAIT_MS - NC_CLIP_FRAME_AFTER_MS + 200)
+        return { base64: b64('clip-frame'), contentType: 'image/jpeg' }
+      },
+      {},
+      clock,
+    )
+    await h.dispatcher.deliver(makeEntry())
+    expect(firstImage(h)).toBeUndefined()
+    expect(h.clock.elapsed()).toBe(OLD_BOUND_MS)
+  })
+
+  it('a capture that had ended with no picture ships at once, and starts no cut', async () => {
+    const h = makeHarness(clipNeverAnswers, { stillSettled: () => true })
+    await h.dispatcher.deliver(trackOnly())
+    expect(h.sends).toHaveLength(1)
+    expect(h.clock.elapsed()).toBe(OLD_ENDED_ON_ENTRY_MS)
+    expect(h.clipAsks).toHaveLength(0)
+    expect(decisions(h)[0]?.meta).toMatchObject({ source: 'none', clip: 'clip-not-started' })
+  })
+
+  it('a capture that ends on the first poll ships then, and starts no cut', async () => {
+    const clock = makeClock()
+    const h = makeHarness(
+      clipNeverAnswers,
+      { stillLanding: () => clock.sleep(CAPTURE_ENDS_AFTER_MS) },
+      clock,
+    )
+    await h.dispatcher.deliver(trackOnly())
+    expect(h.sends).toHaveLength(1)
+    expect(h.clock.elapsed()).toBe(CAPTURE_ENDS_AFTER_MS)
+    expect(h.clipAsks).toHaveLength(0)
+  })
+
+  it('a linked camera being woken: the message leaves when the wake gives up, clip or not', async () => {
+    const wake: Partial<DispatcherDeps> = { stillDeadline: () => T0 + WAKE_GIVES_UP_AFTER_MS }
+    const pending = makeHarness(clipNeverAnswers, wake)
+    await pending.dispatcher.deliver(makeEntry())
+    expect(pending.clock.elapsed()).toBe(WAKE_GIVES_UP_AFTER_MS)
+    expect(firstImage(pending)).toBeUndefined()
+    // The cut that answered inside that time is the gain: same instant, with a picture.
+    const held = makeHarness(clipHolds, wake)
+    await held.dispatcher.deliver(makeEntry())
+    expect(held.clock.elapsed()).toBe(WAKE_GIVES_UP_AFTER_MS)
+    expect(firstImage(held)).toBe('clip-frame')
+  })
+
+  it('a camera whose rules keep no clip is not asked, and one line says so', async () => {
+    const h = makeHarness(clipHolds, { ringRetentionSecFor: () => 0 })
+    await h.dispatcher.deliver(makeEntry())
+    expect(h.clipAsks).toHaveLength(0)
+    expect(firstImage(h)).toBeUndefined()
+    expect(h.clock.elapsed()).toBe(OLD_BOUND_MS)
+    expect(decisions(h)).toHaveLength(1)
+    expect(decisions(h)[0]?.meta).toMatchObject({ source: 'none', clip: 'no-clip-held' })
+  })
+
+  it('the rows of one moment share one cut, at the same time or one after the other', async () => {
+    const second = makeEntry({}, { id: 'rule-1:trk-1:tgt-2', targetId: 'tgt-2' })
+    const together = makeHarness(clipHolds)
+    await Promise.all([
+      together.dispatcher.deliver(makeEntry()),
+      together.dispatcher.deliver(second),
+    ])
+    expect(together.clipAsks).toHaveLength(1)
+    expect(together.sends.map(imageOf)).toEqual(['clip-frame', 'clip-frame'])
+    const inTurn = makeHarness(clipHolds)
+    await inTurn.dispatcher.deliver(makeEntry())
+    await inTurn.dispatcher.deliver(second)
+    expect(inTurn.clipAsks).toHaveLength(1)
+    expect(inTurn.sends.map(imageOf)).toEqual(['clip-frame', 'clip-frame'])
   })
 
   it('an empty answer of the clip is a miss with its own name', async () => {
@@ -291,6 +390,7 @@ describe('NcDispatcher — a frame of the clip when the event frame is not held'
     const h = makeHarness(null)
     await h.dispatcher.deliver(makeEntry())
     expect(decisions(h)[0]?.meta).toMatchObject({ source: 'none', clip: 'no-clip-source' })
+    expect(h.clock.elapsed()).toBe(OLD_BOUND_MS)
   })
 
   it('a rule that is not immediate, and a record that is no camera event, ask the clip nothing', async () => {

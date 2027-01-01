@@ -209,10 +209,9 @@ import {
 import { nextUnstoredMediaId } from './unstored-media-id.js'
 import {
   NC_CLIP_FRAME_AFTER_MS,
-  NC_CLIP_FRAME_GRACE_MS,
-  type NcClipFrameJob,
+  NcClipFrameCuts,
+  type NcClipFrameMissReason,
   type NcClipFrameOutcome,
-  startClipFrame,
 } from './clip-frame-still.js'
 import {
   isRaiseRow,
@@ -1514,6 +1513,12 @@ function canStillGainMedia(entry: NcOutboxEntry): boolean {
 /** Where a still came from when the event's own frame did not land in the bounded wait. */
 type NcStillFallbackSource = 'clip-frame' | 'later-frame' | 'none'
 
+/** One row's look at the cut of its moment. `cut` stays null until the cut has answered. */
+interface NcClipFrameWatch {
+  readonly startedAt: number
+  cut: NcClipFrameOutcome | null
+}
+
 /**
  * A frame of the clip can stand for this row's still: an immediate rule about a live camera track
  * that asked for a picture. A delivered parcel has its own cut, at its own instant (D1000).
@@ -1582,6 +1587,9 @@ export class NcDispatcher {
   /** One ring frame per parcel delivery, whatever the targets and retries (planning#1480). */
   private readonly parcelRingStills = new Map<string, ParcelRingState>()
 
+  /** The clip frames cut for stills, one per camera and moment (planning#1809). Null: no source. */
+  private readonly clipFrames: NcClipFrameCuts | null
+
   private readonly recipientPicturesHost: NcRecipientPicturesHost
 
   constructor(private readonly deps: NcDispatcherDeps) {
@@ -1591,6 +1599,10 @@ export class NcDispatcher {
       resolveTarget: (id) => this.resolveTarget(id),
     }
     this.now = deps.now ?? ((): number => Date.now())
+    this.clipFrames =
+      deps.getPastStill === undefined
+        ? null
+        : new NcClipFrameCuts({ source: deps.getPastStill, now: this.now })
     this.sleep =
       deps.sleep ??
       ((ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)))
@@ -5537,11 +5549,18 @@ export class NcDispatcher {
     // The capture this row waits on ended: one more look, then nothing else can land (D1334).
     let captureEnded = false
     // A frame of the clip at the trigger instant, cut while the poll goes on (planning#1809).
+    // It never adds to the wait: a cut that has not answered when the poll ends is left.
     const wantsClip = clipFrameApplies(entry)
-    let clip: NcClipFrameJob | null = null
+    const clipRefused = wantsClip ? this.clipFrameRefusal(subject.deviceId) : null
+    let clip: NcClipFrameWatch | null = null
     while (waitedMs < waitBoundMs && !captureEnded && !ended()) {
-      if (wantsClip && clip === null && waitedMs >= NC_CLIP_FRAME_AFTER_MS) {
-        clip = this.startClipFrameOf(entry)
+      if (
+        wantsClip &&
+        clipRefused === null &&
+        clip === null &&
+        waitedMs >= NC_CLIP_FRAME_AFTER_MS
+      ) {
+        clip = this.watchClipFrame(entry)
       }
       const landing =
         subject.eventId === undefined && subject.trackId !== undefined
@@ -5572,16 +5591,14 @@ export class NcDispatcher {
         return { still, waitedMs }
       }
     }
-    // The stored frame of the moment did not land: the clip's frame of that moment comes before
-    // any stored frame of a later one.
-    let cut: NcClipFrameOutcome | null = null
-    if (wantsClip) {
-      cut = await (clip ?? this.startClipFrameOf(entry)).within(
-        startedAt + waitBoundMs + NC_CLIP_FRAME_GRACE_MS,
-      )
-      const fromClip = cut.ok ? await this.stillOfClipFrame(entry, cut.base64) : null
+    // The stored frame of the moment did not land: the clip's frame of that moment, when the cut
+    // has answered, comes before any stored frame of a later one. It is drawn only now: the
+    // picture of a record is drawn once, and a stored frame that landed had to be the one.
+    const answered = clip?.cut ?? null
+    if (answered !== null && answered.ok) {
+      const fromClip = await this.stillOfClipFrame(entry, answered.base64)
       if (fromClip !== null) {
-        this.noteStillSource(entry, 'clip-frame', cut, waitedMs)
+        this.noteStillSource(entry, 'clip-frame', answered, waitedMs)
         return { still: fromClip, waitedMs }
       }
     }
@@ -5590,19 +5607,35 @@ export class NcDispatcher {
     // for — this is the one branch that ships a picture of a different moment,
     // and it is never silent.
     const later = await this.resolveAttachment(entry, 'any')
-    if (cut !== null) {
+    if (wantsClip) {
+      const cut: NcClipFrameOutcome = answered ?? {
+        ok: false,
+        reason: clipRefused ?? (clip === null ? 'clip-not-started' : 'clip-pending'),
+        tookMs: clip === null ? 0 : Math.max(0, this.now() - clip.startedAt),
+      }
       this.noteStillSource(entry, later === null ? 'none' : 'later-frame', cut, waitedMs)
     }
     return { still: later, waitedMs }
   }
 
-  private startClipFrameOf(entry: NcOutboxEntry): NcClipFrameJob {
+  /** Why this camera's clip is not asked at all, or null when it may be. */
+  private clipFrameRefusal(deviceId: number): NcClipFrameMissReason | null {
+    if (this.clipFrames === null) return 'no-clip-source'
+    // Nothing is kept for a camera whose rules attach no clip: the cut would only be refused.
+    return this.ringRetentionSec(deviceId) > 0 ? null : 'no-clip-held'
+  }
+
+  /**
+   * The cut every row of this moment shares, watched for this row. Nothing awaits it: the still
+   * wait reads `cut` when its poll ends.
+   */
+  private watchClipFrame(entry: NcOutboxEntry): NcClipFrameWatch {
     const subject = entry.payload.subject
-    return startClipFrame(
-      { source: this.deps.getPastStill, now: this.now, sleep: this.sleep },
-      subject.deviceId,
-      subject.timestamp,
-    )
+    const watch: NcClipFrameWatch = { startedAt: this.now(), cut: null }
+    void this.clipFrames?.cutOf(subject.deviceId, subject.timestamp).then((cut) => {
+      watch.cut = cut
+    })
+    return watch
   }
 
   /** The clip's frame rendered as the row's picture; null when it cannot be drawn. */
