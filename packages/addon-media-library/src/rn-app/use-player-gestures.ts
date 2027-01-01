@@ -171,6 +171,8 @@ export function usePlayerGestures({
             volume: !onBar && volumeSwipeAvailable(),
             brightness: latest.current.brightness.enabled,
           })
+          // A swipe is recognised before the press stops being a tap: from here it is no hold.
+          if (swiping !== null) dropHoldTimer()
           if (swiping === 'brightness') latest.current.brightness.begin()
           if (swiping === 'volume') {
             if (hideTimer.current !== null) clearTimeout(hideTimer.current)
@@ -190,6 +192,11 @@ export function usePlayerGestures({
       },
       onPanResponderRelease: (_e, g) => {
         dropHoldTimer()
+        // Whatever else the finger was, the volume bar it showed goes after it.
+        if (swiping === 'volume') {
+          if (hideTimer.current !== null) clearTimeout(hideTimer.current)
+          hideTimer.current = setTimeout(() => setVolume(null), VOLUME_HINT_MS)
+        }
         if (holding) {
           holding = false
           latest.current.hold?.release(true)
@@ -199,11 +206,7 @@ export function usePlayerGestures({
           latest.current.brightness.end()
           return
         }
-        if (swiping === 'volume') {
-          if (hideTimer.current !== null) clearTimeout(hideTimer.current)
-          hideTimer.current = setTimeout(() => setVolume(null), VOLUME_HINT_MS)
-          return
-        }
+        if (swiping === 'volume') return
         if (!onBar && Math.abs(g.dx) < TAP_SLOP_PX && Math.abs(g.dy) < TAP_SLOP_PX) {
           tappedAt.current = { x: startX, y: startY }
           resolver.tap(startX, size.current.width)

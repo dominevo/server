@@ -4,7 +4,7 @@
  * with three lines of the description, in an upright one.
  */
 import React, { useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { SPACING, TYPOGRAPHY } from './media-tokens.js'
 import { OVERVIEW_LINE_HEIGHT, overviewLines, type PlayerHeading } from './media-player-facts.js'
@@ -45,7 +45,10 @@ export interface MediaPlayerInfoProps extends MediaPlayerTitleProps {
   readonly overview: string | null
   /** What a touch opens, said aloud. */
   readonly openLabel: string
-  /** A screen reader opens everything known about the title; a finger does through the picture's touch layer. */
+  /**
+   * Opens everything known about the title, for who does not touch the picture: a screen reader's
+   * activation and a keyboard's Enter. A finger opens it through the picture's touch layer.
+   */
   readonly onOpen: () => void
 }
 
@@ -75,12 +78,14 @@ export function MediaPlayerInfo({
       onLayout={(e) => setRoom(e.nativeEvent.layout.height)}
       testID="media-player-info"
     >
-      <View
-        accessible
+      {/* A button a screen reader and a keyboard can press: in a browser that is a press, on a
+          phone the activate action. No finger reaches it, so nothing is opened twice. */}
+      <Pressable
         accessibilityRole="button"
         accessibilityLabel={openLabel}
         accessibilityActions={ACTIVATE}
         onAccessibilityAction={onOpen}
+        onPress={onOpen}
         style={styles.body}
       >
         <View onLayout={(e) => setNames(e.nativeEvent.layout.height)}>
@@ -95,7 +100,7 @@ export function MediaPlayerInfo({
             {overview}
           </Text>
         )}
-      </View>
+      </Pressable>
     </View>
   )
 }

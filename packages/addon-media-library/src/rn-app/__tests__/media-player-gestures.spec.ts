@@ -247,3 +247,13 @@ describe('the end a hold stops short of', () => {
     expect(holdPlace(now, null)).toEqual(now)
   })
 })
+
+describe('what a hold says it moved', () => {
+  it('is signed by the way it went, and nothing moved has no sign', async () => {
+    const { holdAmount } = await import('../media-player-gestures.js')
+    expect(holdAmount(321_000, 361_000)).toEqual({ sign: '+', seconds: 40 })
+    expect(holdAmount(321_000, 301_000)).toEqual({ sign: '-', seconds: 20 })
+    expect(holdAmount(0, 0)).toEqual({ sign: '', seconds: 0 })
+    expect(holdAmount(995_000, 995_000)).toEqual({ sign: '', seconds: 0 })
+  })
+})

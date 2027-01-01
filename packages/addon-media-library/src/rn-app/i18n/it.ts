@@ -646,6 +646,7 @@ export const IT: MediaCatalog = {
     'media.player.details.video': 'Dettagli del video',
     'media.player.nextShort': 'Prossimo',
     'media.player.holdHint': 'Tieni premuto: 10 secondi di film ogni secondo',
+    'media.player.holdAmount': '{{sign}}{{seconds}} s',
     'media.player.episodeNumber': 'Episodio {{number}}',
     'media.player.queuePlace': '{{season}} · {{at}} di {{total}}',
     'media.player.queuePlaying': 'In riproduzione',

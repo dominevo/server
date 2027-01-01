@@ -10,6 +10,7 @@ import { DOUBLE_TAP_MS, HOLD_DELAY_MS } from '../media-player-gestures.js'
 import { usePlayerGestures } from '../use-player-gestures.js'
 import { usePlayerHold, type PlayerHold } from '../use-player-hold.js'
 import { fakeHost, resetFakeHost } from './host-stubs/fake-host.js'
+import { appStateListeners } from './host-stubs/react-native.js'
 
 const LENGTH = 1_440_000
 
@@ -18,18 +19,25 @@ interface ProbeOptions {
   readonly startMs?: number
   /** Nothing can be sought yet. */
   readonly unloaded?: boolean
+  /** The owner's word; yes unless a spec says no. */
+  readonly allowed?: boolean
+  /** The title that plays. */
+  readonly owner?: string
 }
 
 interface Seen {
   hold: PlayerHold | null
   sought: number[]
+  /** Every hold that ended, and whether the film was sent somewhere. */
+  ended: boolean[]
   taps: number
   seeks: number
   volume: number | null
 }
 
-function mount(options: ProbeOptions = {}) {
-  const seen: Seen = { hold: null, sought: [], taps: 0, seeks: 0, volume: null }
+function mount(first: ProbeOptions = {}) {
+  let options = first
+  const seen: Seen = { hold: null, sought: [], ended: [], taps: 0, seeks: 0, volume: null }
   const Probe = () => {
     const hold = usePlayerHold({
       place: () =>
@@ -37,6 +45,9 @@ function mount(options: ProbeOptions = {}) {
           ? null
           : { positionMs: options.startMs ?? 321_000, durationMs: LENGTH },
       onRelease: (ms) => seen.sought.push(ms),
+      allowed: options.allowed ?? true,
+      owner: options.owner ?? 'e1',
+      onEnded: (sought) => seen.ended.push(sought),
     })
     const g = usePlayerGestures({
       enabled: true,
@@ -64,10 +75,19 @@ function mount(options: ProbeOptions = {}) {
       ref: () => g.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } }),
     })
   }
-  render(createElement(Probe))
+  const view = render(createElement(Probe))
   const pan = fakeHost.panResponders.at(-1)
   return {
     seen,
+    /** The owner changes its mind, or another title plays. */
+    now: (next: ProbeOptions) =>
+      act(() => {
+        options = { ...options, ...next }
+        view.rerender(createElement(Probe))
+      }),
+    again: () => act(() => view.rerender(createElement(Probe))),
+    /** Lets an answer that was asked for (the device volume) arrive. */
+    settle: () => act(async () => undefined),
     down: (x: number, y = 200) =>
       act(() => pan?.onPanResponderGrant?.({ nativeEvent: { locationX: x, locationY: y } })),
     move: (dx: number, dy: number) => act(() => pan?.onPanResponderMove?.({}, { dx, dy })),
@@ -175,5 +195,97 @@ describe('a finger held on a side of the picture', () => {
     expect(finger.seen.hold).toBeNull()
     finger.up()
     expect(finger.seen.sought).toEqual([])
+  })
+
+  it('a swipe recognised before the tap slop is no hold, and its bar goes after the finger', async () => {
+    const finger = mount()
+    finger.down(380)
+    finger.move(0, -9)
+    await finger.settle()
+    finger.move(0, -9.5)
+    expect(finger.seen.volume).not.toBeNull()
+    finger.wait(HOLD_DELAY_MS * 2)
+    expect(finger.seen.hold).toBeNull()
+    finger.up()
+    finger.wait(2_000)
+    expect(finger.seen.volume).toBeNull()
+    expect(finger.seen.sought).toEqual([])
+  })
+})
+
+describe('the owner of a hold', () => {
+  beforeEach(() => {
+    resetFakeHost()
+    appStateListeners.clear()
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+  const held = (options: ProbeOptions = {}) => {
+    const finger = mount(options)
+    finger.down(330)
+    finger.wait(HOLD_DELAY_MS + 2_000)
+    expect(finger.seen.hold).not.toBeNull()
+    return finger
+  }
+  const over = (finger: ReturnType<typeof mount>): void => {
+    expect(finger.seen.hold).toBeNull()
+    expect(finger.seen.sought).toEqual([])
+    expect(finger.seen.ended).toEqual([false])
+    expect(vi.getTimerCount()).toBe(0)
+    // the finger leaves afterwards: nothing is sought then either
+    finger.up()
+    expect(finger.seen.sought).toEqual([])
+    expect(finger.seen.ended).toEqual([false])
+  }
+
+  it('says when a hold ended, and whether the film was sent somewhere', () => {
+    const finger = held()
+    finger.up()
+    expect(finger.seen.ended).toEqual([true])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('ends it where the film is when it says no (a refusal, a lock, a wide window)', () => {
+    const finger = held()
+    finger.now({ allowed: false })
+    over(finger)
+  })
+
+  it('starts none while it says no', () => {
+    const finger = mount({ allowed: false })
+    finger.down(330)
+    finger.wait(HOLD_DELAY_MS * 2)
+    expect(finger.seen.hold).toBeNull()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('ends it when another title plays', () => {
+    const finger = held()
+    finger.now({ owner: 'e2' })
+    over(finger)
+  })
+
+  it('ends it when another page covers the player', () => {
+    const finger = held()
+    fakeHost.focused = false
+    finger.again()
+    over(finger)
+  })
+
+  it('ends it when the app goes out of sight', () => {
+    const finger = held()
+    act(() => {
+      for (const tell of appStateListeners) tell('background')
+    })
+    over(finger)
+  })
+
+  it('leaves no clock behind when the player goes away', () => {
+    held()
+    cleanup()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

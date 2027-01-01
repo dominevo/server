@@ -406,6 +406,40 @@ export function MediaPlayerScreen({
     [nextEpisode, ended, itemId, flush, nav, writer, handOverSleep, forgetHeadphones],
   )
 
+  // The file ended under a finger that holds back: its end waits for the finger.
+  const [endWaits, setEndWaits] = useState(false)
+  const endWaiting = useRef(false)
+  const watchedToEnd = progress.finished
+  const settleEnd = useCallback((): void => {
+    setEnded(true)
+    showControls()
+    // A file that ended without having run was not watched.
+    if (latest.current.arrived) watchedToEnd()
+  }, [latest, watchedToEnd, showControls])
+  // A held finger moves a target; the film is sought once, when the finger leaves. While it is
+  // held nothing starts the next title, and the player ends the hold when there is nothing to hold.
+  const hold = usePlayerHold({
+    place: () =>
+      ended || !wait.picture.isLoaded()
+        ? null
+        : holdPlace(latest.current, nextEpisode !== null && autoplayNext ? credits : null),
+    onRelease: (ms) => {
+      haptics.tap()
+      seekTo(ms)
+    },
+    allowed: refusal === null && !locked && !wide && !sentToTv && !ended,
+    owner: itemId,
+    onEnded: (sought) => {
+      if (!endWaiting.current) return
+      endWaiting.current = false
+      setEndWaits(false)
+      // Gone back, the film goes on from there; a finger that went nowhere leaves the file ended.
+      if (!sought) settleEnd()
+    },
+  })
+  const heldNow = hold.current
+  const endHold = hold.release
+
   const auto = usePlayerAutoplay({
     ended,
     positionMs,
@@ -417,6 +451,7 @@ export function MediaPlayerScreen({
     stillWatching,
     stillWatchingAfter,
     sleep,
+    suspended: hold.hold !== null,
     autoplayed,
     handled: endHandled,
     goNext,
@@ -437,7 +472,7 @@ export function MediaPlayerScreen({
   )
 
   const { onAudioTracks, onTextTracks } = tracks
-  const { loaded: lengthKnown, startsAt, finished } = progress
+  const { loaded: lengthKnown, startsAt } = progress
   const givenStartMs = source?.startPosition ?? 0
   const onLoad = useCallback(
     (data: OnLoadData): void => {
@@ -493,11 +528,15 @@ export function MediaPlayerScreen({
   )
 
   const onEnd = useCallback((): void => {
-    setEnded(true)
-    showControls()
-    // A file that ended without having run was not watched.
-    if (latest.current.arrived) finished()
-  }, [latest, finished, showControls])
+    if (heldNow()?.direction === -1) {
+      endWaiting.current = true
+      setEndWaits(true)
+      return
+    }
+    // Forward there is nowhere left to go: the hold is over, with nothing sought.
+    endHold(false)
+    settleEnd()
+  }, [heldNow, endHold, settleEnd])
 
   // Inside the intro: nothing, the button, or one jump by itself (the device's setting).
   const introNow = introAction({
@@ -516,7 +555,7 @@ export function MediaPlayerScreen({
   // "Skip credits" on a film: it is over, as if the file had ended.
   const finish = (): void => {
     haptics.tap()
-    finished()
+    watchedToEnd()
     nav.back()
   }
 
@@ -604,18 +643,6 @@ export function MediaPlayerScreen({
   const { shown, dock, rows, band, texts, foot } = face
   const actionState = face.state
 
-  // A held finger moves a target; the film is sought once, when the finger leaves.
-  const hold = usePlayerHold({
-    place: () =>
-      ended || !picture.isLoaded()
-        ? null
-        : holdPlace(latest.current, nextEpisode !== null && autoplayNext ? credits : null),
-    onRelease: (ms) => {
-      haptics.tap()
-      seekTo(ms)
-    },
-  })
-
   const gestures = usePlayerGestures({
     enabled: !locked,
     // With a pointer the controls follow its moves, so a click is play / pause. On a touch screen
@@ -643,6 +670,8 @@ export function MediaPlayerScreen({
     const retry = (): void => {
       if (!positionKnown) void saved.refetch()
       if (refusal === 'position-unknown') return
+      // The picture comes back with its controls, whatever was on it when it failed.
+      showControls()
       setGaveUp(null)
       setFellBackId(null)
       stream.reset()
@@ -748,7 +777,8 @@ export function MediaPlayerScreen({
         source={source}
         band={band}
         window={{ width: windowWidth, height: windowHeight }}
-        paused={paused || ended}
+        // A file that ended under a held finger stands still until the finger says where to go.
+        paused={paused || ended || endWaits}
         speed={speed}
         // A stream carries the one sound track it was asked for.
         audio={onStream ? null : audio}

@@ -27,6 +27,8 @@ export interface PlayerAutoplayOptions {
   readonly stillWatching: boolean
   readonly stillWatchingAfter: number
   readonly sleep: SleepTimer
+  /** A finger is held on the picture: nothing starts by itself under it, and nothing counts down. */
+  readonly suspended: boolean
   /** Episodes that started by themselves in a row, this one included. */
   readonly autoplayed: MutableRefObject<number | null>
   /** Set once the end of this episode was dealt with; a replay clears it. */
@@ -54,6 +56,7 @@ export function usePlayerAutoplay({
   stillWatching,
   stillWatchingAfter,
   sleep,
+  suspended,
   autoplayed,
   handled,
   goNext,
@@ -62,6 +65,7 @@ export function usePlayerAutoplay({
   const t = useMediaT()
   const confirm = useConfirm()
   useEffect(() => {
+    if (suspended) return
     const due = ended || autoplayDue(positionMs, durationMs, credits)
     if (!due || !hasNext || !enabled || dismissed || handled.current) return
     // "Stop at the end of this episode": the next one does not start by itself.
@@ -102,6 +106,7 @@ export function usePlayerAutoplay({
     t,
     touched,
     sleep,
+    suspended,
     autoplayed,
     handled,
   ])
@@ -109,6 +114,8 @@ export function usePlayerAutoplay({
     card: nextCardVisible({ positionMs, durationMs, ended, hasNext, dismissed, credits }),
     // "Stop at the end of this episode": nothing counts down to the next one.
     seconds:
-      enabled && !sleepStopsAtEnd(sleep) ? countdownSeconds(positionMs, durationMs, credits) : null,
+      enabled && !suspended && !sleepStopsAtEnd(sleep)
+        ? countdownSeconds(positionMs, durationMs, credits)
+        : null,
   }
 }

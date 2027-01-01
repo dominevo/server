@@ -257,6 +257,21 @@ export function holdSeconds(startMs: number, targetMs: number): number {
   return Math.round((targetMs - startMs) / 1000)
 }
 
+/** The way a hold went; none when it went nowhere. */
+export type HoldSign = '+' | '-' | ''
+
+export interface HoldAmount {
+  readonly sign: HoldSign
+  /** Never negative: the sign says the way. */
+  readonly seconds: number
+}
+
+/** What the hint of a hold says: the way and the seconds. A hold that moved nothing has no way. */
+export function holdAmount(startMs: number, targetMs: number): HoldAmount {
+  const seconds = holdSeconds(startMs, targetMs)
+  return { sign: seconds > 0 ? '+' : seconds < 0 ? '-' : '', seconds: Math.abs(seconds) }
+}
+
 /**
  * The end a hold stops short of: the file's, or the start of its credits where the next episode
  * starts by itself over them. Holding forward must never be what starts the next one.
@@ -266,11 +281,19 @@ export function holdEnd(durationMs: number, creditsStartMs: number | null): numb
   return Math.min(durationMs, Math.max(0, creditsStartMs))
 }
 
+/** Where the film is, and how long it is (0 while unknown). */
+export interface SeekablePlace {
+  readonly positionMs: number
+  readonly durationMs: number
+}
+
+/** Where the credits of a file start. */
+export interface CreditsStart {
+  readonly startSec: number
+}
+
 /** Where a hold starts, and the end it stops short of; the credits only where the next episode starts over them. */
-export function holdPlace(
-  now: { readonly positionMs: number; readonly durationMs: number },
-  credits: { readonly startSec: number } | null,
-): { readonly positionMs: number; readonly durationMs: number } {
+export function holdPlace(now: SeekablePlace, credits: CreditsStart | null): SeekablePlace {
   return {
     positionMs: now.positionMs,
     durationMs: holdEnd(now.durationMs, credits === null ? null : credits.startSec * 1000),
