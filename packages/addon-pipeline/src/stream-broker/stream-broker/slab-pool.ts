@@ -138,7 +138,7 @@ export function releasePackets(bufs: readonly Uint8Array[]): void {
 /**
  * A consumer's own hold on the last `limit` packets it forwarded.
  *
- * werift keeps the last RTP_HISTORY_SIZE (4096) packets of each sender for NACK
+ * werift keeps the last `NACK_HISTORY_PACKETS` (4096) packets of each sender for NACK
  * retransmission, and those packets' payloads are views of the broker's slabs.
  * The session mirrors that window here: each forwarded packet is held, and
  * the one falling out of the window is released, so a retransmit asked for

@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { RtpHeader, SrtpSession } from 'werift'
 
 /**
- * SRTP protection is the bytes on the wire. `patches/werift+0.22.9.patch`
+ * SRTP protection is the bytes on the wire. `patches/werift+0.29.5.patch`
  * (D868) makes werift write header, ciphertext and tag into one arena slice
  * instead of allocating a header and concatenating three buffers; the digests
  * below were recorded from the UNPATCHED werift@0.22.9, with the same keys and
- * sequence, so a patch that moved one byte fails here.
+ * sequence, and the unpatched werift@0.29.5 gives the same ones: a patch, or a
+ * version, that moved one byte fails here.
  *
  * The fixture covers rollover (sequence 65000 -> wrap), a timestamp wrap, one-
  * byte header extensions, a CSRC, the marker bit, and payload sizes 1..1380.

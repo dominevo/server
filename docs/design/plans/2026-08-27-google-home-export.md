@@ -224,8 +224,9 @@ cross it — they are born and die inside the broker's process.
 
 Three reasons why a new peer in the addon would be wrong, besides D9:
 
-- werift here is **provided by the host and patched** (`patches/werift+0.22.9.patch`, the
-  candidate leak under `forceTurn`). It is resolved only via
+- werift here is **provided by the host and patched** (`patches/werift+0.29.5.patch`; the
+  candidate leak under `forceTurn` was a patch of ours when this was written and is the library's own
+  gathering since 0.29.5). It is resolved only via
   `DOMINEVO_FRAMEWORK_DIR` with the loader `Function('m','return import(m)')` in
   `session.ts:59`. A normal `import('werift')` **fails**.
 - The two repacketizers (`h264-repacketizer.ts`, `h265-repacketizer.ts`) are

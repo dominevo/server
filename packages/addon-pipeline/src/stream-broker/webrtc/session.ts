@@ -121,8 +121,7 @@ import { ADAPTIVE_DELIVERY_CONFIG } from './adaptive-config.js'
 import type { PliReading } from '../recorded/recorded-feeder.js'
 import { RembWatch } from './climb-capacity.js'
 import { InboundStunProbe } from './inbound-stun-probe.js'
-import { guardPeer, type PeerGuard } from './peer-identity/guard-peer.js'
-import type { PeerRefusal } from './peer-identity/handshake-gate.js'
+import { guardPeer, type PeerGuard, type PeerRefusal } from './peer-identity/guard-peer.js'
 import {
   EgressDiagnostics,
   NackResendTotals,
@@ -132,8 +131,10 @@ import {
 } from './egress-diagnostics.js'
 
 import {
+  NACK_HISTORY_PACKETS,
   NackResendGovernor,
   governNackResends,
+  keptForNack,
   senderHistoryHolds,
   type NackDecision,
 } from './nack-resend-governor.js'
@@ -149,8 +150,8 @@ const NACK_LIMIT_LOG_INTERVAL_MS = 10_000
 /** A REMB unchanged this long is no estimate (`RembWatch`). */
 const REMB_STALE_MS = 30_000
 
-/** werift's NACK history depth (patched RTP_HISTORY_SIZE, `patches/werift+0.22.9.patch`). */
-const SOURCE_RTP_HOLD_PACKETS = 4096
+/** As many as werift keeps for a NACK: it pins the payloads it is given that long (D868). */
+const SOURCE_RTP_HOLD_PACKETS = NACK_HISTORY_PACKETS
 import {
   H264EgressFramer,
   type AcquireTranscodeEgress,
@@ -180,10 +181,10 @@ export function bindWerift(module: WeriftModule): void {
 
 export async function loadWerift(): Promise<WeriftModule> {
   if (_werift) return _werift
-  // werift carries patches/werift+0.22.9.patch: under iceTransportPolicy:'relay' it emits a
-  // relay-only SDP (forceTurn candidate-leak fix) so remote/NAT viewers don't nominate a dead
-  // host candidate, and RTP_HISTORY_SIZE goes 128 → 4096 so a late NACK can still be served.
-  // See docs/superpowers/specs/2026-05-25-werift-turn-nat-fix-design.md.
+  // werift carries patches/werift+0.29.5.patch: the SRTP output arena (D868) and nothing else.
+  // What an earlier patch also did is the library's own now: under iceTransportPolicy:'relay' it
+  // gathers relay candidates only, and how many sent packets a sender keeps for a NACK is an
+  // option of the peer connection (`NACK_HISTORY_PACKETS`, in `buildPcOptions`).
   //
   // WHERE that patch comes from is the part this comment used to get wrong. It said the copy in
   // the closure was "the patched copy". It was not: `patch-package` runs on the repo root's
@@ -197,7 +198,7 @@ export async function loadWerift(): Promise<WeriftModule> {
   //
   // werift stays a HOST-PROVIDED, SHARED dep (pipeline + reolink + hikvision) resolved out of the
   // framework node_modules (DOMINEVO_FRAMEWORK_DIR → NODE_PATH) so the installer's closure-dedupe
-  // (D343) links all three at ONE 5.3 MB copy rather than bundling three. A bare ESM `import('werift')`
+  // (D343) links all three at ONE copy rather than bundling three. A bare ESM `import('werift')`
   // FAILS here because ESM `import()` does NOT consult NODE_PATH — only CJS resolution does. So we
   // resolve the absolute path via `createRequire().resolve` (which honours NODE_PATH → the shared
   // framework werift) and then dynamic-import that path.
@@ -288,12 +289,11 @@ export function dtlsWaitAbortReason(
  * overlay addresses — IPv4 in 100.64.0.0/10 (CGNAT) and IPv6 in
  * fd7a::/16 (ULA). Loopback/internal interfaces are skipped.
  *
- * werift gathers ICE candidates from its own socket binds and (in
- * 0.22.9) skips point-to-point `utun` interfaces, so a Tailscale host
- * candidate is never offered by default. Feeding the detected
- * address(es) into `pcOptions.iceAdditionalHostAddresses` makes werift
- * advertise them explicitly, so a remote Tailscale viewer can form a
- * direct host↔host pair (native H.264, no relay, no re-encode).
+ * Feeding the detected address(es) into
+ * `pcOptions.iceAdditionalHostAddresses` makes werift advertise them
+ * explicitly, whatever it gathers from the interfaces on its own, so a
+ * remote Tailscale viewer can form a direct host↔host pair (native
+ * H.264, no relay, no re-encode).
  *
  * The address is detected dynamically — never hardcoded — so it follows
  * the host's actual Tailscale assignment.
@@ -1584,10 +1584,8 @@ export class AdaptiveSession {
     // per entry, so array-shaped `entry.urls` expands into N entries that
     // share the same credentials.
     // ICE servers — STUN/TURN. werift's `setLocalDescription` blocks on
-    // `gatherCandidates()` until every STUN/TURN server responds or hits the
-    // per-server gather timeout — which the werift patch caps short (see
-    // patches/werift+0.22.9.patch) so a slow/unreachable server can't stall
-    // startup. We keep the full set so a mobile viewer (iOS Safari does NOT
+    // `gatherCandidates()` until every STUN/TURN server responds or the
+    // library's own gather timeout ends. We keep the full set so a mobile viewer (iOS Safari does NOT
     // offer a Tailscale candidate → no direct path) can use a TURN relay.
     const iceServers: WeriftIceServer[] = []
     for (const entry of this.iceConfig?.iceServers ?? []) {
@@ -1696,6 +1694,9 @@ export class AdaptiveSession {
         video: [{ uri: 'urn:ietf:params:rtp-hdrext:sdes:mid' }],
         audio: [{ uri: 'urn:ietf:params:rtp-hdrext:sdes:mid' }],
       },
+      // The library keeps 128 sent packets per sender unless it is told otherwise:
+      // less than one 4K keyframe, so a NACK for its start would find nothing.
+      retransmissionHistory: { maxPackets: NACK_HISTORY_PACKETS },
     }
     if (iceServers.length > 0) pcOptions.iceServers = iceServers
     if (this.forceRelayOnly) pcOptions.iceTransportPolicy = 'relay'
@@ -2534,12 +2535,12 @@ export class AdaptiveSession {
    * What this session pins outside the heap, by backing store: werift's NACK
    * history (video + audio, one tally so a slab shared by both counts once) and
    * the paced replay queue. Probe / lifecycle-line time only — it walks
-   * ≤ 2 × RTP_HISTORY_SIZE slots and the replay tail, never per packet.
+   * ≤ 2 × NACK_HISTORY_PACKETS packets and the replay tail, never per packet.
    */
   readMemTotals(): SessionOwnMemReading {
     const cache = new BackingTally()
-    tallyRtpCache(cache, this.videoSender?.rtpCache)
-    tallyRtpCache(cache, this.audioSender?.rtpCache)
+    tallyRtpCache(cache, keptForNack(this.videoSender))
+    tallyRtpCache(cache, keptForNack(this.audioSender))
     const replay = new BackingTally()
     this.activeRtpReplay?.forEachQueued((pkt) => replay.add(pkt))
     return { rtpCache: cache.totals(), rtpReplay: replay.totals() }
@@ -2868,7 +2869,7 @@ export class AdaptiveSession {
     }
 
     // werift's NACK history keeps these packets' payloads (views of the broker's
-    // packet slabs) for RTP_HISTORY_SIZE packets: hold them as long (D868).
+    // packet slabs) for NACK_HISTORY_PACKETS packets: hold them as long (D868).
     this.sourceRtpHold.hold(rtpData)
 
     if (this.sourceVideoSsrc === null) {

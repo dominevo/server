@@ -21,8 +21,6 @@ export interface IceProtocol {
 }
 
 export interface IceConnection {
-  /** The stack asks a public server for our address when nobody named one. */
-  stunServer: unknown
   readonly localUsername: string
   readonly localPassword: string
   /** The password of every name this connection had, by name: an ICE restart takes a new one. */
@@ -33,45 +31,23 @@ export interface IceConnection {
   ensureProtocol: (protocol: IceProtocol) => void
 }
 
-export interface HandshakeMessage {
-  readonly msg_type: number
-  readonly fragment: Buffer
-  serialize(): Buffer
+/** Why the stack ended a handshake: its `RTCError`, as far as it is read here. */
+export interface HandshakeFailure {
+  readonly error?: { readonly errorDetail?: unknown; readonly sentAlert?: unknown }
 }
 
-export interface HandshakeRandom {
-  serialize(): Buffer
-}
-
-export interface DtlsSocket {
-  readonly options: { certificateRequest?: boolean }
-  readonly cipher: {
-    readonly localRandom: HandshakeRandom
-    readonly remoteRandom?: HandshakeRandom
-  }
-  /** Both sides' messages of this handshake, in the order of the protocol. */
-  readonly dtls: { readonly sortedHandshakeCache: readonly HandshakeMessage[] }
-  readonly onData: WeriftEvent<[data: Buffer]>
-  onHandleHandshakes: (messages: readonly HandshakeMessage[]) => Promise<void>
-}
-
-export interface FingerprintLine {
-  readonly algorithm: string
-  readonly value: string
-}
+export type HandshakeFailureListener = (failure: HandshakeFailure) => void
 
 export interface DtlsTransport {
-  readonly role: string
-  readonly dtls?: DtlsSocket
   readonly iceTransport: { readonly connection: IceConnection }
-  /** Of the other side's description: the lines of the session and of the media. */
-  readonly remoteParameters?: { readonly fingerprints: readonly FingerprintLine[] }
   dataReceiver: (data: Buffer) => void
   readonly onStateChange: { subscribe(listener: (state: string) => void): unknown }
+  /** `error` is said once, for a handshake that the stack ended. */
+  addEventListener: (type: 'error', listener: HandshakeFailureListener) => void
 }
 
 export interface TransportFactory {
-  createTransport: () => unknown
+  createTransport: (...args: readonly unknown[]) => unknown
 }
 
 type Fields = Readonly<Record<string, unknown>>
@@ -82,7 +58,6 @@ const isEvent = (value: unknown): boolean => isObject(value) && typeof value.exe
 
 const isIceConnection = (value: unknown): value is IceConnection =>
   isObject(value) &&
-  'stunServer' in value &&
   typeof value.localUsername === 'string' &&
   typeof value.localPassword === 'string' &&
   isObject(value.userHistory) &&
@@ -91,8 +66,8 @@ const isIceConnection = (value: unknown): value is IceConnection =>
 
 export const isDtlsTransport = (value: unknown): value is DtlsTransport =>
   isObject(value) &&
-  typeof value.role === 'string' &&
   typeof value.dataReceiver === 'function' &&
+  typeof value.addEventListener === 'function' &&
   isObject(value.onStateChange) &&
   typeof value.onStateChange.subscribe === 'function' &&
   isObject(value.iceTransport) &&
@@ -100,15 +75,6 @@ export const isDtlsTransport = (value: unknown): value is DtlsTransport =>
 
 export const isIceProtocol = (value: unknown): value is IceProtocol =>
   isObject(value) && isEvent(value.onRequestReceived)
-
-export const isDtlsSocket = (value: unknown): value is DtlsSocket =>
-  isObject(value) &&
-  isObject(value.options) &&
-  isObject(value.cipher) &&
-  isObject(value.dtls) &&
-  Array.isArray(value.dtls.sortedHandshakeCache) &&
-  isEvent(value.onData) &&
-  typeof value.onHandleHandshakes === 'function'
 
 const isTransportFactory = (value: unknown): value is TransportFactory =>
   isObject(value) && typeof value.createTransport === 'function'

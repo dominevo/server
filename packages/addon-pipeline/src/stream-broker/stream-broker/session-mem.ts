@@ -97,19 +97,18 @@ export interface SessionOwnMemReading {
   readonly rtpReplay: BackingTotals
 }
 
-/** Shape of a werift sender's NACK history slot we read: the payload only. */
+/** Shape of a packet in a werift sender's NACK history, as we read it: the payload only. */
 export interface RtpCacheSlot {
   readonly payload: Uint8Array
 }
 
-/** Add every populated slot of a sender's `rtpCache` (≤ RTP_HISTORY_SIZE). */
+/** Add every packet a sender keeps for a NACK (at most its history depth). */
 export function tallyRtpCache(
   tally: BackingTally,
-  cache: readonly (RtpCacheSlot | undefined)[] | undefined,
+  cache: Iterable<RtpCacheSlot | undefined> | undefined,
 ): void {
   if (cache === undefined) return
-  for (let i = 0; i < cache.length; i++) {
-    const slot = cache[i]
+  for (const slot of cache) {
     if (slot !== undefined) tally.add(slot.payload)
   }
 }

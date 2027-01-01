@@ -471,8 +471,9 @@ The provider is `WebrtcSessionProvider` in
 `packages/addon-pipeline/src/stream-broker/device-scoped-providers.ts`, over
 `BrokerWebrtcServer` in
 `packages/addon-pipeline/src/stream-broker/webrtc/broker-webrtc-server.ts`.
-Stack is **werift `^0.22.9`** (`package.json:110`) plus the local relay-only fix
-in `patches/werift+0.22.9.patch`.
+Stack is **werift**, pinned in `package.json` (0.22.9 with a local relay-only fix when this was
+written; 0.29.5 since 2027-01-01, where relay-only gathering is the library's own and
+`patches/werift+0.29.5.patch` carries the SRTP output arena only).
 
 **The single best-fitting artifact in the repo:** the `nonTrickle` option on
 `handleOffer` (`packages/types/src/capabilities/webrtc-session.cap.ts:194`). It

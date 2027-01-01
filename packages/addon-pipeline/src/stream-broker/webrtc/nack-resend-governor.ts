@@ -1,15 +1,15 @@
 /**
  * Decides which packets of a generic NACK are worth sending again (planning#1346).
  *
- * werift re-sends every listed packet still in its 4096-slot history, each time it
- * is listed. A receiver that is losing packets lists everything it still misses,
+ * werift re-sends every listed packet still in its history, each time it is
+ * listed. A receiver that is losing packets lists everything it still misses,
  * ten times a second, so on a congested path the answer to loss was more than ten
  * times the live rate, and the session never recovered.
  *
  * The library keeps doing the re-sending: `governNackResends` only shortens the list
  * it is given, so there is one re-send path and it lives in this addon's bundle.
  */
-import type { WeriftRtcpPacket, WeriftRtpSender } from './werift-types.js'
+import type { WeriftRtcpPacket, WeriftRtpPacket, WeriftRtpSender } from './werift-types.js'
 
 /**
  * A packet asked for again sooner than this was asked for before the previous copy
@@ -27,8 +27,12 @@ export const NACK_RESEND_MAX_PER_PACKET = 4
 export const NACK_BUDGET_PER_LIVE_PACKET = 0.25
 /** Re-sends available at once: one whole keyframe (110 to 136 packets) and a little more. */
 export const NACK_BUDGET_BURST = 150
-/** werift's history depth (`RTP_HISTORY_SIZE`, patched): slot = sequence number modulo this. */
-const HISTORY_PACKETS = 4096
+/**
+ * How many sent packets of a sender the library keeps for a NACK. Its own default is
+ * 128, a quarter of a second of a 4K keyframe burst; the peer connection is made with
+ * this (`retransmissionHistory`), so a late NACK can still be served.
+ */
+export const NACK_HISTORY_PACKETS = 4096
 
 export interface NackSuppressed {
   /** Asked for again before the previous copy could arrive. */
@@ -99,7 +103,7 @@ export class NackResendGovernor {
     this.latestSeq = seq
     // The number is new again, and the one that just left the history is forgotten.
     this.attempts.delete(seq)
-    this.attempts.delete((seq - HISTORY_PACKETS) & 0xffff)
+    this.attempts.delete((seq - NACK_HISTORY_PACKETS) & 0xffff)
     if (packet.live) {
       this.tokens = Math.min(NACK_BUDGET_BURST, this.tokens + NACK_BUDGET_PER_LIVE_PACKET)
     }
@@ -184,10 +188,19 @@ export class NackResendGovernor {
  * charged while nothing goes out.
  */
 export function senderHistoryHolds(sender: WeriftRtpSender, seq: number): boolean {
-  const history = sender.rtpCache
+  const history = sender.retransmissionHistory
   // Not exposed by this werift: leave the verdict to the library's own lookup.
   if (history === undefined) return true
-  return history[seq % HISTORY_PACKETS]?.header.sequenceNumber === seq
+  return history.peek(seq) !== undefined
+}
+
+/** Every packet the library keeps of this sender, for the memory probe. Empty when it shows none. */
+export function* keptForNack(
+  sender: WeriftRtpSender | null | undefined,
+): Generator<WeriftRtpPacket> {
+  const entries = sender?.retransmissionHistory?.entries
+  if (!(entries instanceof Map)) return
+  for (const entry of entries.values()) yield entry.packet
 }
 
 const RTCP_TRANSPORT_FEEDBACK = 205
@@ -205,19 +218,19 @@ export function governNackResends(
 ): boolean {
   const handle = sender.handleRtcpPacket
   if (handle === undefined) return false
-  sender.handleRtcpPacket = (packet: WeriftRtcpPacket): void => {
+  sender.handleRtcpPacket = (packet: WeriftRtcpPacket, ...rest: readonly unknown[]): void => {
     const { feedback } = packet
     if (
       packet.type !== RTCP_TRANSPORT_FEEDBACK ||
       feedback?.count !== FMT_GENERIC_NACK ||
       feedback.lost === undefined
     ) {
-      handle.call(sender, packet)
+      handle.call(sender, packet, ...rest)
       return
     }
     const decision = governor.decide(feedback.lost)
     onDecision(decision)
-    handle.call(sender, { ...packet, feedback: { ...feedback, lost: decision.granted } })
+    handle.call(sender, { ...packet, feedback: { ...feedback, lost: decision.granted } }, ...rest)
   }
   return true
 }

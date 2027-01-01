@@ -130,7 +130,7 @@
   },
   "peerDependencies": {
     "@dominevo/types": "*",
-    "werift": "0.22.9",
+    "werift": "0.29.5",
     "zod": "^4.3.6"
   },
   "peerDependenciesMeta": {

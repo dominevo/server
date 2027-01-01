@@ -201,9 +201,9 @@ export function enrichInputWithUserAgent<
  * validated to deliver media. It was originally disabled on 2026-05-26 after a
  * connected relay session produced a black picture — ICE/DTLS completed but no
  * decodable media was forwarded over the relay (a MEDIA-FORWARD reliability
- * bug, not a signalling one). The later werift+0.22.9 patch
- * (`patches/werift+0.22.9.patch`) fixed a DIFFERENT bug — a host/srflx
- * candidate LEAK in the forced-relay SDP — and does nothing for relay
+ * bug, not a signalling one). Relay-only gathering — a patch of ours on
+ * werift 0.22.9, the library's own since 0.29.5 — fixed a DIFFERENT bug, a
+ * host/srflx candidate LEAK in the forced-relay SDP, and does nothing for relay
  * media-forward, so the connected-but-black regression remains unproven-fixed.
  *
  * And until 2026-09-12 that patch was not even RUNNING on a live node: it is
@@ -323,8 +323,9 @@ export function enrichHintsWithClientClass<
  *
  *     Why gated: the forced-relay MEDIA-FORWARD path was disabled on
  *     2026-05-26 because a connected relay session delivered NO decodable
- *     media (ICE/DTLS up, picture black). The werift+0.22.9 patch
- *     (`patches/werift+0.22.9.patch`) fixed a DIFFERENT bug — the forced-relay
+ *     media (ICE/DTLS up, picture black). Relay-only gathering (a patch
+ *     of ours once, the library's own since werift 0.29.5) fixed a
+ *     DIFFERENT bug — the forced-relay
  *     SDP host/srflx candidate LEAK — and does NOT address relay
  *     media-forward, so the connected-but-black regression is still unproven-
  *     fixed. The flag lets the operator re-enable remote→relay only after

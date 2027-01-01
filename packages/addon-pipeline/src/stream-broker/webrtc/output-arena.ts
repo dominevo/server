@@ -5,7 +5,7 @@
  * `Buffer.from([...])` and `Buffer.concat` below 4 KiB are served from Node's
  * shared 8 KiB pool: one ~1.2 KB fragment per pool slab share, interleaved
  * with every other short-lived pooled buffer in the process. werift keeps the
- * last RTP_HISTORY_SIZE (4096) outputs of a sender for NACK, so each pinned
+ * last `NACK_HISTORY_PACKETS` (4096) outputs of a sender for NACK, so each pinned
  * the shared slab it came from and everything beside it. Here every output is
  * a dense view of an arena that holds nothing else.
  *

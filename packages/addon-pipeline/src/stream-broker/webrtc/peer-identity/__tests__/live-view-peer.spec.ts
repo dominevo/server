@@ -166,7 +166,7 @@ describe('anybody else never gets a picture', () => {
         dtls.cipher.localCert = Buffer.alloc(0)
       },
     })
-    await refused(client, 'no certificate')
+    await refused(client, 'a handshake that is not valid')
   })
 })
 

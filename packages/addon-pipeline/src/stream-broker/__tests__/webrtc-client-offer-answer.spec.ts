@@ -4,11 +4,10 @@
  * A browser doing client-offer passthrough creates the SDP offer with
  * `recvonly` audio+video transceivers; the server (`AdaptiveSession.
  * handleOffer`) must answer `sendonly` on each. The regression this guards:
- * without forcing the transceiver direction, werift answers `inactive` and
- * marks both m-lines rejected (port 0), which empties the `a=group:BUNDLE`
- * line. werift-to-werift tolerates that, but Chrome/iOS rejects the answer
- * with "A BUNDLE group contains a MID='' matching no m= section" and the
- * session never connects — exactly the iPhone failure observed live.
+ * without forcing the transceiver direction, werift answers `inactive` on
+ * both m-lines, so the session connects and the browser is sent nothing.
+ * The answer itself stays one a browser takes: the library keeps an
+ * `inactive` m-line in the BUNDLE group with its port.
  *
  * `session.ts` loads werift through a `Function('m','return import(m)')`
  * shim (to dodge bundler static analysis), which the vitest module runner
@@ -147,14 +146,15 @@ describe('client-offer answer SDP (werift)', () => {
     expect(s.directions).not.toContain('inactive')
   }, 15_000)
 
-  it('BUG (contrast): without setDirection the answer rejects both m-lines and empties BUNDLE', async () => {
+  it('BUG (contrast): without setDirection the answer is inactive on both m-lines', async () => {
     const offerSdp = await buildBrowserOfferSdp()
     const answer = await buildServerAnswerSdp(offerSdp, { forceSendonly: false })
     const s = parseAnswer(answer)
 
-    // This is the malformed answer Chrome/iOS rejects: empty BUNDLE + port-0 m-lines.
-    expect(s.bundleTokens.length).toBe(0)
-    expect(s.ports.every((p) => p === 0)).toBe(true)
-    expect(s.directions).toContain('inactive')
+    // Nothing would be sent: this is what the direction is forced for.
+    expect(s.directions).toEqual(['inactive', 'inactive'])
+    // The group still names both m-lines, so a browser takes the answer.
+    expect(new Set(s.bundleTokens)).toEqual(new Set(s.mids))
+    expect(s.ports.every((p) => p !== 0)).toBe(true)
   }, 15_000)
 })

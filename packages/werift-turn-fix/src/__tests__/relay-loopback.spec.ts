@@ -24,7 +24,7 @@ async function relayMediaCount(wrtc: typeof import('werift')): Promise<number> {
   return received
 }
 
-describe('relay-only media (the werift TURN bug)', () => {
+describe('relay-only media', () => {
   it('upstream werift forwards media over a TURN relay', async () => {
     const wrtc = await import('werift')
     const count = await relayMediaCount(wrtc)
@@ -33,7 +33,7 @@ describe('relay-only media (the werift TURN bug)', () => {
 
   it('koush fork forwards media over a TURN relay (oracle)', async () => {
     // Documented test-boundary cast: @koush/werift 0.17's published types differ from
-    // upstream 0.22's, but the runtime media API the helper uses is compatible.
+    // upstream's, but the runtime media API the helper uses is compatible.
     const wrtc = (await import('@koush/werift')) as unknown as typeof import('werift')
     const count = await relayMediaCount(wrtc)
     expect(count).toBeGreaterThan(10) // koush is the known-good oracle for the relay path

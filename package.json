@@ -154,7 +154,7 @@
   "dependencies": {
     "msgpack5": "^6.0.2",
     "sharp": "^0.35.2",
-    "werift": "0.22.9"
+    "werift": "0.29.5"
   },
   "overrides": {
     "node-gyp": "^10.0.0"

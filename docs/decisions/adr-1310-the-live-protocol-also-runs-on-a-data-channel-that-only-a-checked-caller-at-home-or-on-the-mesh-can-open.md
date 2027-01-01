@@ -80,3 +80,21 @@ closed; after 3 s it is cut.
 in `media-channel/__tests__/channel-door.spec.ts`, with `.local` names only and with no address, and
 the way in is in `media-channel-door.spec.ts`. `check-viewer-planes-device-gated` fails when the door
 no longer asks who the caller is, no longer admits or no longer follows.
+
+## Amended 2027-01-01: on werift 0.29.5
+
+The door is the same; where three of its parts live changed with the library.
+
+- **The certificate and the key** of point 4 are checked by the library inside the handshake, in either
+  role. `webrtc/peer-identity` still filters the connectivity checks, and is told when the library ended
+  a handshake: the door then closes with `not the client of the offer`, as before.
+- **The bounds on what a client leaves here in parts** are read from the receiver of the one SCTP
+  association the connection has. The library can start an association again; the bounds and the
+  numbers of the packets belong to the first one, so that ends the connection
+  (`the association started again`).
+- **Nobody on the internet is asked for the hub's address** by an option of the peer connection
+  (`iceUseDefaultStunServer: false`), where it was a field set on the stack before.
+
+The library now refuses to SEND a message over the size the other side named. The bound on what a client
+sends is still the door's own: a client is not held to that size by anything but the hub.
+

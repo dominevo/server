@@ -9,7 +9,7 @@
  * BUNDLED at build time. `moleculer` is (into `@dominevo/server/system/dist`), so its
  * patch travels inside a published tarball and needs nothing here. `werift` is
  * not, on purpose: three addons resolve it at runtime from the closure so the
- * installer's dedupe (D343) links them all at ONE 5.3 MB copy, and that copy
+ * installer's dedupe (D343) links them all at ONE copy, and that copy
  * arrives from npm unpatched. Production ran it unpatched from the day the
  * patch was written until 2026-09-12.
  *

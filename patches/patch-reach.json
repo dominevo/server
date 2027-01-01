@@ -56,18 +56,15 @@
       ]
     },
     {
-      "patch": "werift+0.22.9.patch",
+      "patch": "werift+0.29.5.patch",
       "package": "werift",
-      "version": "0.22.9",
+      "version": "0.29.5",
       "reach": "closure-postinstall",
       "markers": {
-        "lib/ice/src/ice.js": ["dominevo: relay-only SDP under forceTurn"],
         "lib/index.mjs": [
-          "dominevo: relay-only SDP under forceTurn",
-          "RTP_HISTORY_SIZE = 4096",
-          "dominevo: D868 — SRTP output arena"
+          "dominevo: D868 — SRTP output arena",
+          "dominevo: D868 — header, ciphertext and tag in ONE arena slice"
         ],
-        "lib/webrtc/src/media/rtpSender.js": ["RTP_HISTORY_SIZE = 4096"],
         "lib/rtp/src/rtp/rtp.js": ["dominevo: D868 — SRTP output arena"],
         "lib/rtp/src/srtp/cipher/ctr.js": [
           "dominevo: D868 — header, ciphertext and tag in ONE arena slice"
@@ -77,6 +74,7 @@
         ]
       },
       "declaredBy": [
+        "server/backend",
         "packages/addon-pipeline",
         "packages/addon-provider-reolink",
         "packages/addon-provider-hikvision"
@@ -102,9 +100,19 @@
         "still refused by `findUnappliedClosurePatches` before it can be swapped in.",
         "",
         "The version is EXACT, in this file and in all three declaring packages.",
-        "A caret would let npm resolve 0.22.10 into the closure, the patch would",
-        "not apply, and the only honest outcome of that is a refused update — so",
-        "the range that could cause it is not allowed to exist."
+        "A caret would let npm resolve a later release into the closure, the patch",
+        "would not apply, and the only honest outcome of that is a refused update",
+        "— so the range that could cause it is not allowed to exist.",
+        "",
+        "What the patch carries at 0.29.5 is the SRTP output arena (D868) and",
+        "nothing else. The two other things the 0.22.9 patch did are no longer",
+        "patches: the library itself gathers only relay candidates under",
+        "`iceTransportPolicy: 'relay'` (`packages/werift-turn-fix` proves it on the",
+        "published package), and the depth of the NACK history is the",
+        "`retransmissionHistory` option the addons pass when they make a peer",
+        "connection. Both main entries are patched, the CommonJS files and the",
+        "ESM bundle `lib/index.mjs`; the `nonstandard` and `polyfill` bundles are",
+        "not loaded by anything here and are left as published."
       ]
     },
     {

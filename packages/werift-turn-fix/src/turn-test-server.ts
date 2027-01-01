@@ -40,6 +40,12 @@ export async function startTurnServer(): Promise<TurnTestServer> {
     debugLevel: 'OFF',
   })
 
+  // This server signs every answer but the one to ChannelBind. A client that takes no unsigned
+  // answer (RFC 8656 §9.2) would ask again for ever: it is signed here, as a relay in use signs it.
+  server.prependListener('channel_bind', (_request, reply) =>
+    reply.addAttribute('message-integrity'),
+  )
+
   server.start()
 
   return {

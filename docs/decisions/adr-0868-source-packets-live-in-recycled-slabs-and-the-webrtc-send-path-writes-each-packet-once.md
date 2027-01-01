@@ -8,7 +8,7 @@ applies-to:
   - packages/addon-pipeline/src/stream-broker/stream-broker/slab-pool.ts
   - packages/addon-pipeline/src/stream-broker/stream-broker/owned-buffer.ts
   - packages/addon-pipeline/src/stream-broker/webrtc/output-arena.ts
-  - patches/werift+0.22.9.patch
+  - patches/werift+0.29.5.patch
 ---
 
 ## Context
@@ -58,7 +58,8 @@ calls `holdPacket`. The ring caps keep charging payload bytes
 diagnostic `BackingTally` sums the distinct ArrayBuffers (`pinnedBackingBytes`),
 so a slab pinned by one packet still shows as a whole slab.
 
-**C. The WebRTC send path writes each packet once.** `patches/werift+0.22.9.patch`
+**C. The WebRTC send path writes each packet once.** The werift patch (`patches/werift+0.29.5.patch`
+since the amendment below)
 makes the SRTP ciphers serialize the RTP header straight into their output and
 write header, ciphertext and tag into one slice of a 256 KiB arena (no
 `Buffer.alloc`, no `Buffer.concat`); `H264Repacketizer` builds each fragment,
@@ -150,3 +151,18 @@ hold), `reader-packets-on-slabs.spec.ts` (the real RFC 4571 reader),
 recorded from the code before this change: the wire is byte-identical, and the
 patched SRTP path makes no `Buffer.alloc` / `Buffer.concat`), and
 `scripts/check-patches-reach-production.ts` for the patch markers.
+
+## Amended 2027-01-01: the patch on werift 0.29.5
+
+werift is pinned at 0.29.5 and the patch is `patches/werift+0.29.5.patch`. It carries C and nothing
+else: `lib/rtp/src/rtp/rtp.js`, the two ciphers and the ESM bundle. The 4096 packets a sender keeps
+for a NACK are no longer a patched constant: they are the `retransmissionHistory.maxPackets` option
+every peer connection of a session is made with (`NACK_HISTORY_PACKETS`), and
+`session-nack-history.spec.ts` reads the depth from the senders of a real session.
+
+Measured again on both versions, published against patched, 1.2 KB packets through
+`SrtpSession.encrypt`, 30 s per cipher on a shared build machine: JS-level `Buffer` calls per packet
+GCM 2.00 -> 0.005 and CTR 4.00 -> 2.005 on 0.22.9 and on 0.29.5 alike (what is left in GCM is one
+256 KiB arena per 200 packets); CPU per packet GCM 5.9 -> 5.1 us on 0.22.9 and 6.4 -> 4.6 us on
+0.29.5, CTR 7.4 -> 6.9 us and 6.3 -> 6.3 us. The digests of `srtp-output-golden.spec.ts`, recorded
+from the published 0.22.9, hold on 0.29.5 with and without the patch.

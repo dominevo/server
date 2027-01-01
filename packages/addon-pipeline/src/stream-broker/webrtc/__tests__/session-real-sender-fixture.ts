@@ -11,6 +11,7 @@ import {
   RtpPacket,
 } from 'werift'
 import * as werift from 'werift'
+import { NACK_HISTORY_PACKETS } from '../nack-resend-governor'
 import { AdaptiveSession, bindWerift } from '../session'
 import type { BrokerConsumerKind } from '@dominevo/types'
 import type { AdaptiveSessionOptions } from '../session'
@@ -108,7 +109,9 @@ export function makeRealSenderSession(
 
   const wire: WirePacket[] = []
   const seen = new Set<number>()
-  const sender = new RTCRtpSender('video')
+  const sender = new RTCRtpSender('video', {
+    retransmissionHistory: { maxPackets: NACK_HISTORY_PACKETS },
+  })
   sender.codec = new RTCRtpCodecParameters({
     mimeType: 'video/H264',
     clockRate: 90_000,

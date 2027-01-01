@@ -27,8 +27,18 @@ declare module 'node-turn' {
     debugLevel?: 'ALL' | 'TRACE' | 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | 'FATAL' | 'OFF'
   }
 
+  /** The answer the server is about to send to one request. */
+  export interface TurnReply {
+    /** Signs the answer with the key of the user who asked. */
+    addAttribute(name: 'message-integrity'): void
+  }
+
+  export type ChannelBindListener = (request: unknown, reply: TurnReply) => void
+
   export default class TurnServer {
     constructor(options?: TurnServerOptions)
+    /** Runs before the server's own handler of a ChannelBind request. */
+    prependListener(event: 'channel_bind', listener: ChannelBindListener): this
     /** Bind the listening socket and start processing STUN/TURN messages. Synchronous. */
     start(): void
     /** Release all allocations and close the listening socket. Synchronous. */

@@ -13,7 +13,12 @@ import { type ChannelOffer, describeChannelOffer } from './channel-offer.js'
 import { ClientSources } from './client-sources.js'
 import { PARTS_MAX_BYTES, PARTS_MAX_COUNT, STREAMS_MAX } from './limits.js'
 import type { ChannelEvents, ReliableChannel } from './reliable-channel.js'
-import { type PeerInternals, peerInternalsOf, type SctpAssociation } from './werift-internals.js'
+import {
+  type PeerInternals,
+  peerInternalsOf,
+  type SctpReceiver,
+  type SctpSocket,
+} from './werift-internals.js'
 
 export interface AnswerChannelInput {
   readonly werift: WeriftModule
@@ -34,11 +39,13 @@ export interface AnsweredChannel {
 const isAfter = (a: number, b: number): boolean => ((a - b) | 0) > 0
 
 /** What a client left here in parts, against what an honest one can. */
-function holdsTooMuch(sctp: SctpAssociation): boolean {
-  if (sctp.advertisedRwnd < 0 || sctp.sackMisOrdered.size > PARTS_MAX_COUNT) return true
-  const streams = Object.values(sctp.inboundStreams)
-  if (streams.length > STREAMS_MAX) return true
-  return streams.some((stream) => stream.reassembly.length > PARTS_MAX_COUNT)
+function holdsTooMuch(receiver: SctpReceiver): boolean {
+  if (receiver.advertisedRwnd < 0 || receiver.sackMisOrdered.size > PARTS_MAX_COUNT) return true
+  if (receiver.inboundStreams.size > STREAMS_MAX) return true
+  for (const stream of receiver.inboundStreams.values()) {
+    if (stream.reassembly.length > PARTS_MAX_COUNT) return true
+  }
+  return false
 }
 
 const hostsOf = (sdp: string): readonly string[] =>
@@ -52,8 +59,8 @@ function isOurs(channel: WeriftDataChannel): boolean {
   return (
     channel.label === MEDIA_SUBPROTOCOL &&
     channel.ordered === true &&
-    channel.maxRetransmits === undefined &&
-    channel.maxPacketLifeTime === undefined
+    channel.maxRetransmits === null &&
+    channel.maxPacketLifeTime === null
   )
 }
 
@@ -67,6 +74,8 @@ class ChannelPeer {
   constructor(private readonly input: AnswerChannelInput) {
     this.peer = new input.werift.RTCPeerConnection({
       iceServers: [],
+      // Nobody on the internet is asked for our address.
+      iceUseDefaultStunServer: false,
       // Our own list, instead of every address the system has.
       iceUseIpv4: false,
       iceUseIpv6: false,
@@ -83,15 +92,21 @@ class ChannelPeer {
     const internals = peerInternalsOf(this.peer)
     if (internals === null) throw new Error('this WebRTC stack is not the one the door is made for')
     this.internals = internals
-    const { ice, sctp, dtls } = internals
-    ice.stunServer = undefined
-    sctp.advertisedRwnd = PARTS_MAX_BYTES
+    const { ice, sctp, dtls, transport } = internals
+    sctp.association.receiver.advertisedRwnd = PARTS_MAX_BYTES
     dtls.onStateChange.subscribe((state) => this.changed(state))
     dtls.dataReceiver = (data) => this.receive(sctp, data)
     const flushed = sctp.onSackReceived
-    sctp.onSackReceived = async () => {
+    sctp.onSackReceived = () => {
       this.events?.arrived()
-      await flushed()
+      return flushed()
+    }
+    // A new association has none of the bounds above, and numbers its packets anew.
+    const again = transport.createSctpAssociation.bind(transport)
+    transport.createSctpAssociation = () => {
+      again()
+      dtls.dataReceiver = () => {}
+      this.close('the association started again')
     }
     // Opens a socket on every address and waits for all of them.
     await this.peer.setLocalDescription(await this.peer.createAnswer())
@@ -132,17 +147,22 @@ class ChannelPeer {
   }
 
   private changed(state: string): void {
-    if (state === 'closed' || state === 'failed') this.close(`the connection is ${state}`)
+    if (state !== 'closed' && state !== 'failed') return
+    // The stack says why it ended a handshake right after it says that it failed: that word is first.
+    queueMicrotask(() => this.close(`the connection is ${state}`))
   }
 
-  private receive(sctp: SctpAssociation, data: Buffer): void {
+  private receive(sctp: SctpSocket, data: Buffer): void {
     if (this.over) return
     this.events?.heard()
-    sctp
-      .handleData(data)
-      .then(() => {
-        if (holdsTooMuch(sctp)) this.close('too much of it in parts')
-      })
+    const { receiver } = sctp.association
+    const bound = (): void => {
+      if (holdsTooMuch(receiver)) this.close('too much of it in parts')
+    }
+    const rest = sctp.handleData(data)
+    if (rest === undefined) return bound()
+    rest
+      .then(bound)
       .catch((err: unknown) => this.close(err instanceof Error ? err.message : String(err)))
   }
 
@@ -166,15 +186,16 @@ class ChannelPeer {
     })
   }
 
-  private channelOf(channel: WeriftDataChannel, sctp: SctpAssociation): ReliableChannel {
+  private channelOf(channel: WeriftDataChannel, sctp: SctpSocket): ReliableChannel {
+    const { outbound, sender } = sctp.association
     return {
       send: (message) => {
         if (this.over || channel.readyState.startsWith('clos'))
           throw new Error('the channel is closed')
         channel.send(typeof message === 'string' ? message : Buffer.from(message))
-        return (sctp.localTsn - 1) >>> 0
+        return (outbound.localTsn - 1) >>> 0
       },
-      has: (packet) => !isAfter(packet, sctp.lastSackedTsn),
+      has: (packet) => !isAfter(packet, sender.lastSackedTsn),
       end: () => channel.close(),
       destroy: () => {
         if (this.over) return

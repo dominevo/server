@@ -47,11 +47,11 @@ function makeClosure(opts: {
 const MANIFEST = {
   patches: [
     {
-      patch: 'werift+0.22.9.patch',
+      patch: 'werift+0.29.5.patch',
       package: 'werift',
-      version: '0.22.9',
+      version: '0.29.5',
       reach: 'closure-postinstall',
-      markers: { 'lib/index.mjs': ['RTP_HISTORY_SIZE = 4096'] },
+      markers: { 'lib/index.mjs': ['dominevo: D868 — SRTP output arena'] },
     },
     {
       patch: 'moleculer+0.15.0.patch',
@@ -66,17 +66,17 @@ describe('findUnappliedClosurePatches', () => {
   it('names the marker that did not land, with its file', () => {
     const closure = makeClosure({
       manifest: MANIFEST,
-      weriftIndex: 'var RTP_HISTORY_SIZE = 128;\n',
+      weriftIndex: 'var rtpFixedHeaderSize = 12;\n',
     })
     expect(findUnappliedClosurePatches(closure.dir)).toEqual([
-      'werift/lib/index.mjs: RTP_HISTORY_SIZE = 4096',
+      'werift/lib/index.mjs: dominevo: D868 — SRTP output arena',
     ])
   })
 
   it('accepts a closure where the patch landed', () => {
     const closure = makeClosure({
       manifest: MANIFEST,
-      weriftIndex: 'var RTP_HISTORY_SIZE = 4096;\n',
+      weriftIndex: '// dominevo: D868 — SRTP output arena\n',
     })
     expect(findUnappliedClosurePatches(closure.dir)).toEqual([])
   })
@@ -88,14 +88,14 @@ describe('findUnappliedClosurePatches', () => {
     // loaded for `Errors` and never parses a frame).
     const closure = makeClosure({
       manifest: MANIFEST,
-      weriftIndex: 'var RTP_HISTORY_SIZE = 4096;\n',
+      weriftIndex: '// dominevo: D868 — SRTP output arena\n',
     })
     fs.mkdirSync(path.join(closure.dir, 'node_modules', 'moleculer'), { recursive: true })
     expect(findUnappliedClosurePatches(closure.dir)).toEqual([])
   })
 
   it('accepts a closure that carries no patch payload — a pre-D478 release', () => {
-    const closure = makeClosure({ weriftIndex: 'var RTP_HISTORY_SIZE = 128;\n' })
+    const closure = makeClosure({ weriftIndex: 'var rtpFixedHeaderSize = 12;\n' })
     expect(findUnappliedClosurePatches(closure.dir)).toEqual([])
   })
 
@@ -105,7 +105,7 @@ describe('findUnappliedClosurePatches', () => {
   })
 
   it('accepts a closure whose manifest is corrupt rather than refusing every update', () => {
-    const closure = makeClosure({ weriftIndex: 'var RTP_HISTORY_SIZE = 128;\n' })
+    const closure = makeClosure({ weriftIndex: 'var rtpFixedHeaderSize = 12;\n' })
     const payload = path.join(
       closure.dir,
       'node_modules',

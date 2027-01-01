@@ -49,7 +49,7 @@ afterEach(() => {
   for (const dir of made.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
 })
 
-/** Patched files only — `werift` is ~5 MB but the closure patch touches six. */
+/** Patched files only — `werift` is tens of MB and the closure patch touches four. */
 function copyPackagePatchScope(sourceRoot: string, destRoot: string, entry: PatchEntry): void {
   fs.mkdirSync(destRoot, { recursive: true })
   fs.copyFileSync(path.join(sourceRoot, 'package.json'), path.join(destRoot, 'package.json'))

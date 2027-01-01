@@ -1,50 +1,46 @@
 /**
- * What of a description and of a connectivity check counts (planning#1707).
+ * What of a connectivity check counts, and what an ended handshake says (planning#1707).
  *
- * Disarm: any hash of the list -> "a weaker hash"; no `hasIntegrity` -> "is not answered"; no
- * `userHistory` -> "the name before an ICE restart".
+ * Disarm: no `hasIntegrity` -> "is not answered"; no `userHistory` -> "the name before an ICE restart";
+ * every failure a refusal -> "says nothing about the peer".
  */
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { isCertificateOf } from '../fingerprint.js'
-import { guardPeer } from '../guard-peer.js'
-import type { DtlsTransport, IceProtocol } from '../werift-structures.js'
-import { hexOf, transportOf } from './fixtures/handshakes.js'
+import { guardPeer, type PeerRefusal, refusalOf } from '../guard-peer.js'
+import type {
+  DtlsTransport,
+  HandshakeFailure,
+  HandshakeFailureListener,
+  IceProtocol,
+} from '../werift-structures.js'
 
-describe('the certificate of a description', () => {
-  const certificate = Buffer.from('a certificate')
-  const line = (algorithm: string, hash: string, of = certificate) => ({
-    algorithm,
-    value: hexOf(of, hash),
-  })
-  const other = Buffer.from('another')
+interface FakeTransport {
+  readonly transport: DtlsTransport
+  fail(failure: HandshakeFailure): void
+}
 
-  it.each([
-    ['one line', [line('sha-256', 'sha256')], true],
-    [
-      'upper and lower case',
-      [{ algorithm: 'SHA-256', value: hexOf(certificate).toLowerCase() }],
-      true,
-    ],
-    [
-      'one of two certificates',
-      [line('sha-256', 'sha256', other), line('sha-256', 'sha256')],
-      true,
-    ],
-    ['only a longer hash', [line('sha-512', 'sha512')], true],
-    ['only an old hash', [line('sha-1', 'sha1')], true],
-    [
-      'a weaker hash that is right',
-      [line('sha-1', 'sha1'), line('sha-256', 'sha256', other)],
-      false,
-    ],
-    ['a hash that nobody knows', [{ algorithm: 'md2', value: '00' }], false],
-    ['another certificate', [line('sha-256', 'sha256', other)], false],
-    ['no line', [], false],
-  ])('%s', (_what, lines, expected) => {
-    expect(isCertificateOf(certificate, lines)).toBe(expected)
-  })
-})
+function fakeTransport(): FakeTransport {
+  const listeners: HandshakeFailureListener[] = []
+  return {
+    transport: {
+      dataReceiver: () => {},
+      onStateChange: { subscribe: () => {} },
+      addEventListener: (_type, listener) => void listeners.push(listener),
+      iceTransport: {
+        connection: {
+          localUsername: 'hub',
+          localPassword: 'password',
+          userHistory: { old: 'before' },
+          protocols: [],
+          ensureProtocol: () => {},
+        },
+      },
+    },
+    fail: (failure) => {
+      for (const listener of listeners) listener(failure)
+    },
+  }
+}
 
 const attribute = (type: number, value: Buffer): Buffer => {
   const head = Buffer.alloc(4)
@@ -64,13 +60,8 @@ function question(name: string, password: string | null): Buffer {
 
 describe('a connectivity check', () => {
   const ask = (data: Buffer): { readonly answered: number; readonly unsigned: number } => {
-    const base = transportOf('client', [])
-    const { connection } = base.iceTransport
-    const made: DtlsTransport = {
-      ...base,
-      iceTransport: { connection: { ...connection, userHistory: { old: 'before' } } },
-    }
-    const factory = { createTransport: (): unknown => made }
+    const { transport } = fakeTransport()
+    const factory = { createTransport: (): unknown => transport }
     const guard = guardPeer({ secureManager: factory }, () => {})
     factory.createTransport()
     let answered = 0
@@ -81,7 +72,7 @@ describe('a connectivity check', () => {
         },
       },
     }
-    made.iceTransport.connection.ensureProtocol(protocol)
+    transport.iceTransport.connection.ensureProtocol(protocol)
     // From anywhere: where it comes from is not a question here.
     protocol.onRequestReceived.execute({}, ['203.0.113.7', 50_000], data)
     return { answered, unsigned: guard.unsigned }
@@ -109,5 +100,46 @@ describe('a connectivity check', () => {
     const factory = { createTransport: (): unknown => ({}) }
     guardPeer({ secureManager: factory }, () => {})
     expect(() => factory.createTransport()).toThrow(/WebRTC stack/)
+  })
+})
+
+describe('a handshake that the stack ended', () => {
+  it.each<[string, HandshakeFailure, PeerRefusal]>([
+    [
+      'for a certificate that is not the description’s',
+      { error: { errorDetail: 'fingerprint-failure', sentAlert: null } },
+      'another certificate',
+    ],
+    [
+      'for a signature that is not the key’s',
+      { error: { errorDetail: 'dtls-failure', sentAlert: 51 } },
+      'no proof of the key',
+    ],
+    [
+      'for a message it could not read',
+      { error: { errorDetail: 'dtls-failure', sentAlert: 50 } },
+      'a handshake that is not valid',
+    ],
+  ])('%s is a refusal', (_what, failure, reason) => {
+    expect(refusalOf(failure)).toBe(reason)
+  })
+
+  it.each<[string, HandshakeFailure]>([
+    ['because the peer ended it', { error: { errorDetail: 'dtls-failure', sentAlert: null } }],
+    ['without a word of why', { error: { errorDetail: 'dtls-failure' } }],
+    ['with nothing said', {}],
+  ])('%s says nothing about the peer', (_what, failure) => {
+    expect(refusalOf(failure)).toBeNull()
+  })
+
+  it('reaches the one who guards the connection, once for each', () => {
+    const { transport, fail } = fakeTransport()
+    const factory = { createTransport: (): unknown => transport }
+    const reasons: PeerRefusal[] = []
+    guardPeer({ secureManager: factory }, (reason) => reasons.push(reason))
+    factory.createTransport()
+    fail({ error: { errorDetail: 'dtls-failure', sentAlert: null } })
+    fail({ error: { errorDetail: 'fingerprint-failure' } })
+    expect(reasons).toEqual(['another certificate'])
   })
 })

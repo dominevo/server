@@ -12,9 +12,9 @@
  *   - the real H.264 repacketizer (a GOP of FU-A, an oversized NAL and small
  *     NALs, MTU 1200), and
  *   - SRTP protection of 1.2 KB packets, for both ciphers, through werift's
- *     `SrtpSession.encrypt`: `--werift <dir of an unpacked werift@0.22.9
+ *     `SrtpSession.encrypt`: `--werift <dir of an unpacked werift
  *     tarball>` for the published code, nothing for the repo's patched copy
- *     (`patches/werift+0.22.9.patch`).
+ *     (`patches/werift+<version>.patch`).
  *
  * The cipher's own allocations (`createCipheriv`, `update`'s output,
  * `getAuthTag`) are native, unavoidable through Node's API, and identical in
@@ -83,7 +83,7 @@ const PACKETS = Number(argValue('packets', '100000'))
 // ---- repacketizer ----------------------------------------------------------
 
 const weriftRoot = argValue('werift', 'werift')
-const weriftLabel = weriftRoot === 'werift' ? 'repo werift, patched' : 'werift 0.22.9 as published'
+const weriftLabel = weriftRoot === 'werift' ? 'repo werift, patched' : 'werift as published'
 const weriftModule = require(weriftRoot) as typeof import('werift')
 const { RtpHeader, RtpPacket, SrtpSession } = weriftModule
 

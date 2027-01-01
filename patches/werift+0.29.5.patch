@@ -1,0 +1,182 @@
+diff --git a/node_modules/werift/lib/index.mjs b/node_modules/werift/lib/index.mjs
+index 671fd72..797693c 100644
+--- a/node_modules/werift/lib/index.mjs
++++ b/node_modules/werift/lib/index.mjs
+@@ -12938,6 +12938,20 @@ var ssrcOffset = 8;
+ var csrcOffset = 12;
+ var csrcSize = 4;
+ var rtpFixedHeaderSize = 12;
++// dominevo: D868 — SRTP output arena (see lib/rtp/src/rtp/rtp.js).
++var DOMINEVO_SRTP_ARENA_BYTES = 262144;
++var dominevoSrtpArena = Buffer.allocUnsafeSlow(0);
++var dominevoSrtpArenaOffset = 0;
++function dominevoSrtpOut(size) {
++  if (size > DOMINEVO_SRTP_ARENA_BYTES >> 2) return Buffer.allocUnsafeSlow(size);
++  if (dominevoSrtpArenaOffset + size > dominevoSrtpArena.length) {
++    dominevoSrtpArena = Buffer.allocUnsafeSlow(DOMINEVO_SRTP_ARENA_BYTES);
++    dominevoSrtpArenaOffset = 0;
++  }
++  const out = dominevoSrtpArena.subarray(dominevoSrtpArenaOffset, dominevoSrtpArenaOffset + size);
++  dominevoSrtpArenaOffset += size;
++  return out;
++}
+ function isPaddingOnlyRtpPacket(packet) {
+   return packet.header.padding === true && packet.payload.length === 0;
+ }
+@@ -13143,8 +13157,8 @@ var RtpHeader = class _RtpHeader {
+     }
+     return size;
+   }
+-  serialize(size) {
+-    const buf = Buffer.alloc(size);
++  serialize(size, into) {
++    const buf = into ? into.fill(0, 0, size) : Buffer.alloc(size);
+     let offset = 0;
+     if (this.extensions.length > 0) this.extension = true;
+     buf[offset++] = (this.version & 3) << 6 | (this.padding ? 32 : 0) | (this.extension ? 16 : 0) | this.csrc.length & 15;
+@@ -18824,11 +18838,15 @@ var CipherAesGcm = class extends CipherAesBase {
+     );
+   }
+   encryptRtp(header, payload, rolloverCounter) {
+-    const hdr = header.serialize(header.serializeSize);
++    // dominevo: D868 — header, ciphertext and tag in ONE arena slice (no serialize alloc, no concat).
++    const hdrSize = header.serializeSize;
++    const out = dominevoSrtpOut(hdrSize + payload.length + this.aeadAuthTagLen);
++    const hdr = header.serialize(hdrSize, out.subarray(0, hdrSize));
+     const iv = this.rtpIv(header.ssrc, header.sequenceNumber, rolloverCounter);
+     const sealed = this.aes.gcmSeal(this.srtpKey(), iv, hdr, payload);
+-    const dst = Buffer.concat([hdr, sealed.ciphertext, sealed.tag]);
+-    return dst;
++    sealed.ciphertext.copy(out, hdrSize);
++    sealed.tag.copy(out, hdrSize + sealed.ciphertext.length);
++    return out.subarray(0, hdrSize + sealed.ciphertext.length + sealed.tag.length);
+   }
+   decryptRtp(cipherText, rolloverCounter, header = parseSrtpRtpHeader(cipherText, this.aeadAuthTagLen)) {
+     const payload = this.openRtp(cipherText, rolloverCounter, header);
+@@ -18979,7 +18997,10 @@ var CipherAesCtr = class extends CipherAesBase {
+     this.srtcpSessionAuthTag = srtcpSessionAuthTag;
+   }
+   encryptRtp(header, payload, rolloverCounter) {
+-    const headerBuffer = header.serialize(header.serializeSize);
++    // dominevo: D868 — header, ciphertext and tag in ONE arena slice (no serialize alloc, no concat).
++    const hdrSize = header.serializeSize;
++    const out = dominevoSrtpOut(hdrSize + payload.length + this.authTagLength);
++    const headerBuffer = header.serialize(hdrSize, out.subarray(0, hdrSize));
+     const counter = this.rtpIv(
+       header.ssrc,
+       header.sequenceNumber,
+@@ -18991,7 +19012,9 @@ var CipherAesCtr = class extends CipherAesBase {
+       headerBuffer,
+       enc
+     );
+-    return Buffer.concat([headerBuffer, enc, authTag]);
++    enc.copy(out, hdrSize);
++    authTag.copy(out, hdrSize + enc.length);
++    return out.subarray(0, hdrSize + enc.length + authTag.length);
+   }
+   decryptRtp(cipherText, rolloverCounter, header = parseSrtpRtpHeader(cipherText, this.authTagLength)) {
+     const payload = this.openRtp(cipherText, rolloverCounter, header);
+diff --git a/node_modules/werift/lib/rtp/src/rtp/rtp.js b/node_modules/werift/lib/rtp/src/rtp/rtp.js
+index 1d71bbb..41bd426 100644
+--- a/node_modules/werift/lib/rtp/src/rtp/rtp.js
++++ b/node_modules/werift/lib/rtp/src/rtp/rtp.js
+@@ -43,6 +43,25 @@ const ssrcOffset = 8;
+ const csrcOffset = 12;
+ const csrcSize = 4;
+ const rtpFixedHeaderSize = 12;
++// dominevo: D868 — SRTP output arena. Every outgoing RTP packet used to cost a
++// Buffer.alloc for the header and a Buffer.concat for header + ciphertext + tag.
++// The packet now lands in a dense slice of a 256 KiB arena that is never reused
++// (a full arena is left to the GC and lives as long as the datagram in flight).
++const DOMINEVO_SRTP_ARENA_BYTES = 262144;
++let dominevoSrtpArena = Buffer.allocUnsafeSlow(0);
++let dominevoSrtpArenaOffset = 0;
++function dominevoSrtpOut(size) {
++    if (size > DOMINEVO_SRTP_ARENA_BYTES >> 2)
++        return Buffer.allocUnsafeSlow(size);
++    if (dominevoSrtpArenaOffset + size > dominevoSrtpArena.length) {
++        dominevoSrtpArena = Buffer.allocUnsafeSlow(DOMINEVO_SRTP_ARENA_BYTES);
++        dominevoSrtpArenaOffset = 0;
++    }
++    const out = dominevoSrtpArena.subarray(dominevoSrtpArenaOffset, dominevoSrtpArenaOffset + size);
++    dominevoSrtpArenaOffset += size;
++    return out;
++}
++exports.dominevoSrtpOut = dominevoSrtpOut;
+ /**
+  * True when the packet is RFC 3550 padding-only (no media octets).
+  *
+@@ -344,8 +363,9 @@ class RtpHeader {
+         }
+         return size;
+     }
+-    serialize(size) {
+-        const buf = Buffer.alloc(size);
++    serialize(size, into) {
++        // dominevo: D868 — SRTP writes the header straight into its output buffer.
++        const buf = into ? into.fill(0, 0, size) : Buffer.alloc(size);
+         let offset = 0;
+         if (this.extensions.length > 0)
+             this.extension = true;
+diff --git a/node_modules/werift/lib/rtp/src/srtp/cipher/ctr.js b/node_modules/werift/lib/rtp/src/srtp/cipher/ctr.js
+index 5f70f7a..c4e9bf5 100644
+--- a/node_modules/werift/lib/rtp/src/srtp/cipher/ctr.js
++++ b/node_modules/werift/lib/rtp/src/srtp/cipher/ctr.js
+@@ -5,6 +5,7 @@ exports.CipherAesCtr = void 0;
+ const crypto_1 = require("crypto");
+ const error_1 = require("../error");
+ const packet_1 = require("../packet");
++const rtp_1 = require("../../rtp/rtp");
+ const base_1 = require("./base");
+ class CipherAesCtr extends base_1.CipherAesBase {
+     constructor(srtpSessionKey, srtpSessionSalt, srtcpSessionKey, srtcpSessionSalt, srtpSessionAuthTag, srtcpSessionAuthTag, aes) {
+@@ -55,11 +56,16 @@ class CipherAesCtr extends base_1.CipherAesBase {
+         this.srtcpSessionAuthTag = srtcpSessionAuthTag;
+     }
+     encryptRtp(header, payload, rolloverCounter) {
+-        const headerBuffer = header.serialize(header.serializeSize);
++        // dominevo: D868 — header, ciphertext and tag in ONE arena slice (no serialize alloc, no concat).
++        const hdrSize = header.serializeSize;
++        const out = (0, rtp_1.dominevoSrtpOut)(hdrSize + payload.length + this.authTagLength);
++        const headerBuffer = header.serialize(hdrSize, out.subarray(0, hdrSize));
+         const counter = this.rtpIv(header.ssrc, header.sequenceNumber, rolloverCounter);
+         const enc = this.aes.ctr(this.srtpKey(), counter, payload);
+         const authTag = this.generateSrtpAuthTag(rolloverCounter, headerBuffer, enc);
+-        return Buffer.concat([headerBuffer, enc, authTag]);
++        enc.copy(out, hdrSize);
++        authTag.copy(out, hdrSize + enc.length);
++        return out.subarray(0, hdrSize + enc.length + authTag.length);
+     }
+     decryptRtp(cipherText, rolloverCounter, header = (0, packet_1.parseSrtpRtpHeader)(cipherText, this.authTagLength)) {
+         const payload = this.openRtp(cipherText, rolloverCounter, header);
+diff --git a/node_modules/werift/lib/rtp/src/srtp/cipher/gcm.js b/node_modules/werift/lib/rtp/src/srtp/cipher/gcm.js
+index 2772add..6df2263 100644
+--- a/node_modules/werift/lib/rtp/src/srtp/cipher/gcm.js
++++ b/node_modules/werift/lib/rtp/src/srtp/cipher/gcm.js
+@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.CipherAesGcm = void 0;
+ const error_1 = require("../error");
+ const packet_1 = require("../packet");
++const rtp_1 = require("../../rtp/rtp");
+ const base_1 = require("./base");
+ class CipherAesGcm extends base_1.CipherAesBase {
+     constructor(srtpSessionKey, srtpSessionSalt, srtcpSessionKey, srtcpSessionSalt, aes) {
+@@ -23,11 +24,15 @@ class CipherAesGcm extends base_1.CipherAesBase {
+         });
+     }
+     encryptRtp(header, payload, rolloverCounter) {
+-        const hdr = header.serialize(header.serializeSize);
++        // dominevo: D868 — header, ciphertext and tag in ONE arena slice (no serialize alloc, no concat).
++        const hdrSize = header.serializeSize;
++        const out = (0, rtp_1.dominevoSrtpOut)(hdrSize + payload.length + this.aeadAuthTagLen);
++        const hdr = header.serialize(hdrSize, out.subarray(0, hdrSize));
+         const iv = this.rtpIv(header.ssrc, header.sequenceNumber, rolloverCounter);
+         const sealed = this.aes.gcmSeal(this.srtpKey(), iv, hdr, payload);
+-        const dst = Buffer.concat([hdr, sealed.ciphertext, sealed.tag]);
+-        return dst;
++        sealed.ciphertext.copy(out, hdrSize);
++        sealed.tag.copy(out, hdrSize + sealed.ciphertext.length);
++        return out.subarray(0, hdrSize + sealed.ciphertext.length + sealed.tag.length);
+     }
+     decryptRtp(cipherText, rolloverCounter, header = (0, packet_1.parseSrtpRtpHeader)(cipherText, this.aeadAuthTagLen)) {
+         const payload = this.openRtp(cipherText, rolloverCounter, header);

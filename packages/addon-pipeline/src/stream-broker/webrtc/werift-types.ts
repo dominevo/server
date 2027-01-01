@@ -93,6 +93,17 @@ export interface WeriftRtcpPacket {
   readonly feedback?: { readonly count?: number; readonly lost?: readonly number[] }
 }
 
+/** One sent packet the library keeps for a NACK. */
+export interface WeriftRetransmissionEntry {
+  readonly packet: WeriftRtpPacket
+}
+
+export interface WeriftRetransmissionHistory {
+  /** The packet sent with this sequence number, when it is still kept. */
+  peek(seq: number): WeriftRtpPacket | undefined
+  readonly entries: ReadonlyMap<number, WeriftRetransmissionEntry>
+}
+
 export interface WeriftRtpSender {
   sendRtp(pkt: WeriftRtpPacket | Buffer): void
   /**
@@ -107,10 +118,11 @@ export interface WeriftRtpSender {
   ): void
   replaceTrack(track: WeriftMediaStreamTrack): Promise<void>
   /**
-   * werift's NACK history (`rtpCache`, `RTP_HISTORY_SIZE` slots, patched to
-   * 4096). Declared `private` upstream; the memory probe only READS it.
+   * werift's NACK history: the packets as sent, by sequence number, as deep as the
+   * peer connection's `retransmissionHistory` option says. Declared `private`
+   * upstream; the NACK governor and the memory probe only READ it.
    */
-  readonly rtpCache?: readonly (WeriftRtpPacket | undefined)[]
+  readonly retransmissionHistory?: WeriftRetransmissionHistory
   track: WeriftMediaStreamTrack | null
   /**
    * The DTLS transport carries the ICE transport, which holds the live
@@ -149,7 +161,7 @@ export interface WeriftRtpSender {
    * RTT, fires the events above and re-sends what a generic NACK lists.
    * `governNackResends` replaces it on the instance to shorten that list.
    */
-  handleRtcpPacket?: (rtcp: WeriftRtcpPacket) => void
+  handleRtcpPacket?: (rtcp: WeriftRtcpPacket, ...rest: readonly unknown[]) => void
   /**
    * The peer's own estimate of how much we may send it, in bits per second —
    * REMB (`goog-remb`), which werift parses and STORES on the sender.
@@ -233,6 +245,8 @@ export interface WeriftPcOptions {
     audio?: Array<{ uri: string }>
   }
   iceServers?: WeriftIceServer[]
+  /** `false`: with no server named, none on the internet is asked for our address. Default true. */
+  iceUseDefaultStunServer?: boolean
   icePortRange?: [number, number]
   iceAdditionalHostAddresses?: string[]
   /** Whether werift gathers IPv4 host candidates. Default true. */
@@ -246,6 +260,8 @@ export interface WeriftPcOptions {
    *  Used for client-offer (Alexa) sessions whose peer is always a cloud
    *  media server unreachable via host/srflx behind NAT. */
   iceTransportPolicy?: 'all' | 'relay'
+  /** How many sent packets each sender keeps for a NACK; the library's default is 128. */
+  retransmissionHistory?: { maxPackets?: number }
   /** Called per candidate pair werift evaluates; return false to skip it.
    *  Used for diagnostics (log which pairs are tried) and to ban/force
    *  candidate types. */
@@ -276,8 +292,9 @@ export interface WeriftDataChannel {
   label: string
   readyState: string
   readonly ordered?: boolean
-  readonly maxRetransmits?: number
-  readonly maxPacketLifeTime?: number
+  /** `null`: the channel gives up on no message. */
+  readonly maxRetransmits: number | null
+  readonly maxPacketLifeTime: number | null
   send(data: Buffer | string): void
   /** werift surfaces inbound data-channel payloads via `onMessage`
    *  (Event<[string | Buffer]>), NOT a `message` field. */

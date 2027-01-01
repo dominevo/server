@@ -5,18 +5,25 @@
  *  - A connectivity check is answered, and gives us an address, only when it is signed with the password
  *    that our description gave to the peer. Where it comes from does not matter here: a relay and a
  *    client far away are as good as one at home.
- *  - The handshake ends only with the peer of the description ({@link gateHandshake}).
+ *  - The handshake ends only with the peer of the description: it shows the certificate whose
+ *    fingerprint the description has, and signs this handshake with its key. The stack checks both in
+ *    either role, before anything is sent to the peer or taken from it; what is here is told when it
+ *    ended a handshake for that, and says why.
  */
-import { gateHandshake, type PeerRefusal } from './handshake-gate.js'
 import { hasIntegrity } from './stun-integrity.js'
 import {
   type DtlsTransport,
+  type HandshakeFailure,
   type IceConnection,
-  isDtlsSocket,
   isDtlsTransport,
   isIceProtocol,
   transportFactoryOf,
 } from './werift-structures.js'
+
+export type PeerRefusal =
+  | 'another certificate'
+  | 'no proof of the key'
+  | 'a handshake that is not valid'
 
 export interface PeerGuard {
   /** Connectivity checks that were not answered. */
@@ -24,6 +31,9 @@ export interface PeerGuard {
 }
 
 const NOT_OURS = 'this WebRTC stack is not the one the checks are made for'
+
+/** The alert of a signature that is not the key's (RFC 5246 §7.2: decrypt_error). */
+const ALERT_NO_PROOF = 51
 
 function passwordFor(ice: IceConnection, username: string): string | undefined {
   // `ours:theirs`. Theirs may not be known yet: a check can come before the description.
@@ -46,16 +56,23 @@ function guardIce(ice: IceConnection, unsigned: () => void): void {
   }
 }
 
-function guardDtls(transport: DtlsTransport, refused: (reason: PeerRefusal) => void): void {
-  transport.onStateChange.subscribe((state) => {
-    if (state !== 'connecting') return
-    // The stack says so just before it makes the socket, and reads nothing from it in between.
-    queueMicrotask(() => {
-      const { dtls } = transport
-      if (isDtlsSocket(dtls)) return gateHandshake(transport, dtls, refused)
-      transport.dataReceiver = () => {}
-      refused('a WebRTC stack that cannot be checked')
-    })
+/**
+ * Why we ended a handshake, or `null` when it was not us: an alert of the peer and a handshake that
+ * never finished say nothing about who the peer is.
+ */
+export function refusalOf({ error }: HandshakeFailure): PeerRefusal | null {
+  if (error === undefined) return null
+  if (error.errorDetail === 'fingerprint-failure') return 'another certificate'
+  if (typeof error.sentAlert !== 'number') return null
+  return error.sentAlert === ALERT_NO_PROOF
+    ? 'no proof of the key'
+    : 'a handshake that is not valid'
+}
+
+function watchHandshake(transport: DtlsTransport, refused: (reason: PeerRefusal) => void): void {
+  transport.addEventListener('error', (failure) => {
+    const reason = refusalOf(failure)
+    if (reason !== null) refused(reason)
   })
 }
 
@@ -69,13 +86,13 @@ export function guardPeer(peer: unknown, refused: (reason: PeerRefusal) => void)
   if (factory === null) throw new Error(NOT_OURS)
   let unsigned = 0
   const make = factory.createTransport.bind(factory)
-  factory.createTransport = () => {
-    const transport = make()
+  factory.createTransport = (...args) => {
+    const transport = make(...args)
     if (!isDtlsTransport(transport)) throw new Error(NOT_OURS)
     guardIce(transport.iceTransport.connection, () => {
       unsigned += 1
     })
-    guardDtls(transport, refused)
+    watchHandshake(transport, refused)
     return transport
   }
   return {

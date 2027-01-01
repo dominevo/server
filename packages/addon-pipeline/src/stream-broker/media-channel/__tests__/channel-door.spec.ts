@@ -3,7 +3,7 @@
  * names none is answered, the hub answers with its own addresses only, and what one person can make it
  * hold has an end. What both carriers must do is in `media-socket/__tests__/media-socket.spec.ts`.
  *
- * Disarm: the client's text given to the stack -> "names none" with `end-of-candidates`; `stunServer`
+ * Disarm: the client's text given to the stack -> "names none" with `end-of-candidates`; `iceUseDefaultStunServer`
  * left alone, or all addresses of the host -> "only its own addresses"; no `isBusy` -> "set-ups"; no
  * `guardPeer` -> "another certificate"; no open timer -> "not open in time"; no `isOurs` -> "is
  * not taken"; no `holdsTooMuch` -> "leaves parts"; no `res.once('close')` -> "the hub hangs up";

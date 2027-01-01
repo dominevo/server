@@ -1051,7 +1051,7 @@ instead of aliasing a newer packet. A consumer that keeps a packet past the tick
 it arrived in (a new queue, a snapshot it replays later) takes a hold; caps keep
 charging payload bytes and `BackingTally` the distinct slabs. The WebRTC send
 path builds each outgoing packet once: werift's SRTP ciphers write header +
-ciphertext + tag into one slice of an arena (`patches/werift+0.22.9.patch`) and
+ciphertext + tag into one slice of an arena (`patches/werift+0.29.5.patch`) and
 `H264Repacketizer` writes each fragment into an `OutputArena` slice; those
 arenas are never reused, so they need no protocol. `[broker-mem]` reports
 `slabs=<in service>/<free>` and `slabAllocs=<new ArrayBuffers since the last
@@ -1688,18 +1688,23 @@ it gets.
 | Certificate | Its fingerprint is in the peer's description. Lines of the session and of the media count, in upper or lower case. With several hashes the strongest one counts; with several lines of it, one must match |
 | Key | The peer signed this handshake with the key of that certificate, as the DTLS server or as the DTLS client. When the hub is the DTLS server it asks for the certificate |
 
-The handshake ends only after the last two, so before it nothing is sent to the peer and nothing it
-sends is read. A handshake is settled once: a second message of the same type is not part of it. A
-datagram that is lost is waited for, as the peer sends it again.
+The connectivity check is filtered here. The certificate and the key are checked by the library inside
+the handshake (werift 0.29.5), in either role, so before the handshake ends nothing is sent to the peer
+and nothing it sends is read; `guardPeer` is told when the library ended a handshake, and turns that
+into a reason: `another certificate`, `no proof of the key`, or `a handshake that is not valid` for any
+other handshake the hub itself ended. A handshake that the peer ended, or that never finished, is no
+refusal.
 
 A refusal closes the session with one line, `WebRTC peer refused — closing session` (device, session and
 reason; no descriptions, no fingerprints, no addresses). Checks that were not signed are counted, in one
 line when the session closes. Neither line appears for a client that merely cannot reach the hub: that
 one has `reportConnectFailure`.
 
-The checks use structures of werift that are not its public face; they are verified at run time, and a
-version without them connects nobody. Bumping werift means running
-`webrtc/peer-identity/__tests__/live-view-peer.spec.ts`, which is on the real stack.
+The filter and the listener use structures of werift that are not its public face; they are verified at
+run time, and a version without them connects nobody. Bumping werift means running
+`webrtc/peer-identity/__tests__/live-view-peer.spec.ts` and
+`media-channel/__tests__/channel-door.spec.ts`, which are on the real stack: they are what says that the
+library still refuses a peer that is not the one of the description.
 
 ## WebRTC gotchas
 

@@ -118,7 +118,7 @@
     "publish:npm": "npm publish --access public"
   },
   "dependencies": {
-    "werift": "0.22.9"
+    "werift": "0.29.5"
   },
   "peerDependencies": {
     "@dominevo/types": "*",

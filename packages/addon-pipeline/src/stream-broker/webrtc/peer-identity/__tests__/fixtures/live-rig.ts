@@ -4,7 +4,6 @@ import type { AdaptiveSessionOptions } from '../../../session.js'
 import { AdaptiveSession, bindWerift } from '../../../session.js'
 import { asLogger, type MediaFrame } from '../../../types.js'
 import type { WeriftModule } from '../../../werift-types.js'
-import { isDtlsTransport, transportFactoryOf } from '../../werift-structures.js'
 
 type PeerOptions = NonNullable<ConstructorParameters<typeof RTCPeerConnection>[0]>
 export type DtlsConnection = NonNullable<RTCDtlsTransport['dtls']>
@@ -15,18 +14,11 @@ class LocalPeer extends RTCPeerConnection {
     super({
       ...options,
       iceServers: options.iceTransportPolicy === 'relay' ? options.iceServers : [],
+      iceUseDefaultStunServer: false,
       iceUseIpv4: false,
       iceUseIpv6: false,
       iceAdditionalHostAddresses: ['127.0.0.1'],
     })
-    const factory = transportFactoryOf(this)
-    if (factory === null) throw new Error('this stack has other insides')
-    const make = factory.createTransport.bind(factory)
-    factory.createTransport = () => {
-      const transport = make()
-      if (isDtlsTransport(transport)) transport.iceTransport.connection.stunServer = undefined
-      return transport
-    }
   }
 }
 
@@ -62,10 +54,19 @@ async function* camera(): AsyncGenerator<MediaFrame, void, unknown> {
 export class LiveView {
   readonly lines: LogLine[] = []
   readonly commands: string[] = []
+  /** Every connection the session made, as it made it. */
+  readonly peers: RTCPeerConnection[] = []
   readonly session: AdaptiveSession
 
   constructor(options: Partial<AdaptiveSessionOptions> = {}) {
-    const module: unknown = { ...werift, RTCPeerConnection: LocalPeer }
+    const { peers } = this
+    class SessionPeer extends LocalPeer {
+      constructor(made: PeerOptions = {}) {
+        super(made)
+        peers.push(this)
+      }
+    }
+    const module: unknown = { ...werift, RTCPeerConnection: SessionPeer }
     if (!isWerift(module)) throw new Error('this is no WebRTC stack')
     bindWerift(module)
     const record = (

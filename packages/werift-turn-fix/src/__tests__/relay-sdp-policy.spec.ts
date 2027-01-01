@@ -46,17 +46,17 @@ describe('relay-only policy emits relay-only SDP candidates (werift forceTurn le
     turn = null
   })
 
-  it('patched upstream werift emits only relay candidates under iceTransportPolicy:relay', async () => {
+  it('upstream werift emits only relay candidates under iceTransportPolicy:relay', async () => {
     turn = await startTurnServer()
     const types = await relayOnlySdpTypes(await import('werift'), turn)
     expect(types.length).toBeGreaterThan(0) // a relay candidate WAS gathered
-    expect(types.every((t) => t === 'relay')).toBe(true) // NO host/srflx leak — RED pre-patch, GREEN post-patch
+    expect(types.every((t) => t === 'relay')).toBe(true) // NO host/srflx leak: the library's own gathering, which a patch of ours did before
   }, 30_000)
 
   it('koush fork emits only relay candidates (oracle)', async () => {
     turn = await startTurnServer()
     // Documented test-boundary cast: @koush/werift 0.17's published types differ from
-    // upstream 0.22's, but the runtime ICE/SDP API the helper uses is compatible.
+    // upstream's, but the runtime ICE/SDP API the helper uses is compatible.
     const types = await relayOnlySdpTypes(
       (await import('@koush/werift')) as unknown as typeof import('werift'),
       turn,

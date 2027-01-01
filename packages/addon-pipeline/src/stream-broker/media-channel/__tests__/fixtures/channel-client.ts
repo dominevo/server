@@ -29,7 +29,8 @@ export interface ChannelOptions {
 /** A browser's side of the connection, on the same real stack: one channel and an offer. */
 export class ChannelCaller {
   readonly channel: RTCDataChannel
-  private readonly peer = new RTCPeerConnection({ iceServers: [] })
+  // Nothing of a spec leaves the machine.
+  private readonly peer = new RTCPeerConnection({ iceServers: [], iceUseDefaultStunServer: false })
 
   constructor(private readonly options: ChannelOptions = {}) {
     this.channel = this.addChannel(options.label, options.channel)
@@ -46,8 +47,6 @@ export class ChannelCaller {
   }
 
   async offer(): Promise<string> {
-    // Nothing of a spec leaves the machine.
-    this.internals.ice.stunServer = undefined
     await this.peer.setLocalDescription(await this.peer.createOffer())
     const lines = (this.peer.localDescription?.sdp ?? '').split('\r\n')
     const named = lines.map((line) =>
@@ -60,6 +59,8 @@ export class ChannelCaller {
 
   async take(answer: string): Promise<void> {
     await this.peer.setRemoteDescription({ type: 'answer', sdp: answer })
+    // Not every client keeps to the size of a message that the hub named: the hub must.
+    Object.assign(this.internals.transport, { remoteMaxMessageSize: 0 })
   }
 
   /** The client's software goes deaf: it asks to be kept, and takes nothing. */

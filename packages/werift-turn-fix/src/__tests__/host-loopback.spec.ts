@@ -61,16 +61,16 @@ async function hostMediaCount(wrtc: typeof import('werift')): Promise<{
   return { count: received, senderCandidateTypes }
 }
 
-describe('host-path regression guard (patch must NOT break LAN / default policy)', () => {
-  it('patched upstream werift forwards media on the host path (policy:all, no TURN)', async () => {
+describe('host-path regression guard (relay-only gathering must NOT reach the default policy)', () => {
+  it('upstream werift forwards media on the host path (policy:all, no TURN)', async () => {
     const wrtc = await import('werift')
     const { count, senderCandidateTypes } = await hostMediaCount(wrtc)
 
     // Media MUST flow on the direct loopback host path.
     expect(count).toBeGreaterThan(10)
 
-    // The SDP MUST contain host candidates — proving the patch only strips
-    // candidates under forceTurn (relay policy), not under the default 'all' policy.
+    // The SDP MUST contain host candidates — the library leaves them out only
+    // under the relay policy, not under the default 'all' policy.
     expect(senderCandidateTypes).toContain('host')
   }, 30_000)
 })

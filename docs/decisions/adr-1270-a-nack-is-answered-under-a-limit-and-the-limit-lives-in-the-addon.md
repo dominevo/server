@@ -27,7 +27,7 @@ short, packets from before the newest keyframe are dropped and the newest go fir
 
 Rejected:
 
-- **The same rules inside `patches/werift+0.22.9.patch`.** That patch reaches a node only with the
+- **The same rules inside the werift patch (`patches/werift+0.29.5.patch` today).** That patch reaches a node only with the
   server closure (D478), while the counters and the keyframe positions live in the addon: an addon
   update on an older closure would show a limit that is not there.
 - **Our own re-send beside the library's.** The library's has no switch, so both would answer.

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Intercom runs on werift 0.29.5, the version the hub provides
+
 ## [0.1.16] - 2026-12-30
 
 ### Changed

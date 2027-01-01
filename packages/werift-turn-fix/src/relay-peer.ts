@@ -6,9 +6,8 @@
  * path, then exposes a minimal send / receive surface over a single VP8
  * track. The werift module is a PARAMETER (`typeof import('werift')`), never
  * a static import, so the SAME helper runs unchanged against:
- *   - upstream `werift@0.22.9` (the bug — media never reaches the receiver),
- *   - `@koush/werift` (the oracle fork that DOES relay), and
- *   - a later locally-patched werift.
+ *   - the pinned upstream `werift`, whose relay-only gathering is its own, and
+ *   - `@koush/werift` (the oracle fork that relays).
  *
  * This is the ONLY file in the package that touches werift's media API; the
  * acceptance spec stays declarative.
