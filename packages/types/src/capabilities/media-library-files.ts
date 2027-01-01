@@ -342,11 +342,14 @@ export type MediaMoveReason = z.infer<typeof MediaMoveReasonSchema>
 
 export const MediaMoveStatusSchema = z.object({
   operationId: NonEmptyString,
+  /** The caller started it, and is the one told when it ends. */
+  startedByYou: z.boolean(),
   itemId: z.string(),
   title: z.string(),
   state: z.enum(['running', 'done', 'stopped', 'failed', 'interrupted']),
   /** `null` once over. */
   step: z.enum(['copy', 'check', 'remove']).nullable(),
+  /** While copying and checking: files copied. In the last step and after: files moved. */
   filesDone: NonNegativeInt,
   filesTotal: NonNegativeInt,
   filesKept: NonNegativeInt,

@@ -50,7 +50,8 @@ export interface MoveRunner {
     target: Target,
     plan: MovePlan,
   ) => Promise<string | null>
-  readonly status: (moveId?: string) => Promise<MediaMoveStatus | null>
+  /** `userId`: who asks, so the answer says whether the move is theirs. */
+  readonly status: (userId: string, moveId?: string) => Promise<MediaMoveStatus | null>
   /** Stops a copy, or ends a last step that is not advancing. */
   readonly stop: (moveId: string) => Promise<boolean>
   /**
@@ -92,7 +93,8 @@ interface ScanHold {
 /** What became of one file in the last step; `pending` is tried again later. */
 type Finished = 'moved' | 'kept' | 'pending' | 'stopped'
 
-export function createMoveRunner(ctx: BinContext): MoveRunner {
+/** `ended`: a run is over, whatever became of it. */
+export function createMoveRunner(ctx: BinContext, ended: () => void = () => {}): MoveRunner {
   const { deps } = ctx
   const records = new MoveRecords(deps.db, ctx.invalid)
   let running: Running | null = null
@@ -159,7 +161,9 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     state: 'stopped' | 'failed' | 'interrupted',
     reason: MediaMoveReason,
   ): Promise<void> => {
-    await save(run, { state, reason })
+    // Stopped is the person's own Interrupt: they know.
+    const notice = state === 'stopped' ? 'none' : 'owed'
+    await save(run, { state, reason, notice, endedAt: deps.now() })
     await clearParts(ctx, records, run.move)
     deps.logger.info('move to another folder not done', {
       tags: { itemId: run.move.itemId },
@@ -422,7 +426,16 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
   ): Promise<void> => {
     const done = files.filter((file) => file.state === 'done')
     const kept = files.length - done.length
-    run.move = { ...run.move, state, reason, filesDone: done.length, filesKept: kept }
+    run.move = {
+      ...run.move,
+      state,
+      reason,
+      filesDone: done.length,
+      filesKept: kept,
+      // An administrator ended it by hand: they know.
+      notice: reason === 'ended' ? 'none' : 'owed',
+      endedAt: deps.now(),
+    }
     await records.put(run.move)
     await clearParts(ctx, records, run.move)
     const tally = new Tally()
@@ -603,6 +616,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
       .finally(() => {
         running = null
         claimed = false
+        ended()
       })
   }
 
@@ -629,11 +643,12 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
     }
   }
 
-  const statusOf = (move: MoveRow, run: Running | null): MediaMoveStatus => {
+  const statusOf = (move: MoveRow, run: Running | null, userId: string): MediaMoveStatus => {
     const elapsed = run?.copyStartedAt == null ? 0 : deps.now() - run.copyStartedAt
     const left = move.bytesTotal - move.bytesDone
     return {
       operationId: move.id,
+      startedByYou: move.userId === userId,
       itemId: move.itemId,
       title: move.title,
       state: move.state === 'copying' || move.state === 'finishing' ? 'running' : move.state,
@@ -705,6 +720,8 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
           ],
           rootDevice: await deps.relocation.deviceOf(target.root),
           keptFiles: [],
+          notice: 'none',
+          endedAt: null,
         }
         await records.open(
           move,
@@ -735,7 +752,7 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
       return run.move.id
     },
 
-    status: async (moveId) => {
+    status: async (userId, moveId) => {
       const run = running
       if (run !== null && (moveId === undefined || moveId === run.move.id)) {
         const files = await records.files(run.move.id)
@@ -744,15 +761,18 @@ export function createMoveRunner(ctx: BinContext): MoveRunner {
         return statusOf(
           {
             ...run.move,
-            filesDone: Math.max(count('done'), run.move.filesDone),
+            // Until the last step no file has moved yet: what is counted is the copies made.
+            filesDone:
+              run.step === 'remove' ? Math.max(count('done'), run.move.filesDone) : count('copied'),
             filesKept: Math.max(count('kept'), run.move.filesKept),
           },
           run,
+          userId,
         )
       }
       const moves = (await records.moves()).toSorted((a, b) => b.at - a.at)
       const move = moveId === undefined ? moves[0] : moves.find((row) => row.id === moveId)
-      return move === undefined ? null : statusOf(move, null)
+      return move === undefined ? null : statusOf(move, null, userId)
     },
 
     stop: async (moveId) => {

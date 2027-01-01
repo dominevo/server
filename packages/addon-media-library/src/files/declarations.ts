@@ -84,6 +84,8 @@ export const FILE_DECLARATIONS: readonly DbCollectionDeclaration[] = [
       { name: 'made', type: 'JSON' },
       int('rootDevice'),
       { name: 'keptFiles', type: 'JSON' },
+      text('notice'),
+      int('endedAt'),
     ],
   },
   {

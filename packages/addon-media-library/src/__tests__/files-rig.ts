@@ -7,6 +7,7 @@ import type { CapCaller, FollowEpisode, Followed } from '@dominevo/types'
 import { FileActivity } from '../files/activity.js'
 import { type BinDisk, binDisk, relocationDisk, type RelocationDisk } from '../files/disk.js'
 import type { BinDeps } from '../files/context.js'
+import type { EndedMove } from '../files/move-notice.js'
 import { createMediaFiles, type MediaFileService } from '../files/provider.js'
 import { walkFolder } from '../folder-walker.js'
 import { LibraryStore } from '../library-store.js'
@@ -57,6 +58,8 @@ export interface FilesRig {
   }
   readonly follows: { listed: Followed[]; episodes: FollowEpisode[] }
   readonly clock: { offset: number }
+  /** The notifications of ended moves the service asked for, and what the send door answers. */
+  readonly notices: { readonly told: EndedMove[]; answer: 'done' | 'later' }
   /** A file service over the same disk and store, as a restarted process would build it. */
   service(
     disk?: BinDisk,
@@ -118,6 +121,7 @@ export async function filesRig(): Promise<FilesRig> {
   ]
   const follows: FilesRig['follows'] = { listed: [], episodes: [] }
   const clock = { offset: 0 }
+  const notices: FilesRig['notices'] = { told: [], answer: 'done' }
   const holds = { taken: 0, released: 0 }
   const waiting: { run: () => Promise<void> } = { run: async () => {} }
 
@@ -208,6 +212,10 @@ export async function filesRig(): Promise<FilesRig> {
         },
       },
       users: async () => [{ id: 'admin', username: 'ada' }],
+      tellMoveEnded: async (ended) => {
+        notices.told.push(ended)
+        return notices.answer
+      },
     })
 
   const item: FilesRig['item'] = async (kind, episode) => {
@@ -291,6 +299,7 @@ export async function filesRig(): Promise<FilesRig> {
     settings,
     follows,
     clock,
+    notices,
     service,
     scanController: () => new ScanController(scanDeps([]), async () => sources(), logger),
     path,

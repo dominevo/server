@@ -9,6 +9,7 @@ import { account } from './account.js'
 import { BinContext, type BinDeps } from './context.js'
 import { isInBinOf } from './disk.js'
 import { createFolderMethods, type FolderMethods } from './folder-provider.js'
+import { createMoveNotices, type TellMoveEnded } from './move-notice.js'
 import { createMoveMethods, type MoveMethods } from './move-provider.js'
 import { createMoveRunner } from './move-run.js'
 import { type FollowsOfTitle, followOf, refetchedOf, type TitleFollows } from './follows.js'
@@ -55,6 +56,8 @@ export interface MediaFilesDeps extends BinDeps {
   readonly follows: TitleFollows
   readonly users: () => Promise<readonly DominevoUserRef[]>
   readonly setKeepDays: (days: number) => Promise<void>
+  /** Raises the notification of a move that ended. */
+  readonly tellMoveEnded: TellMoveEnded
 }
 
 /** The administrator in person, or a refusal. */
@@ -77,8 +80,10 @@ export interface MediaFileService {
   readonly recover: () => Promise<void>
   /** A pass: settles what was interrupted, ages the entries and deletes those whose days are over. */
   readonly expire: () => Promise<void>
-  /** Resolves when no move is running. */
+  /** Resolves when no move is running and no notification of one is being raised. */
   readonly moved: () => Promise<void>
+  /** Drops the timer of a notification that is still owed; the next start raises it. */
+  readonly dispose: () => void
 }
 
 const DEFAULT_HISTORY = 50
@@ -106,7 +111,8 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
     }
   }
 
-  const runner = createMoveRunner(ctx)
+  const notices = createMoveNotices(ctx, deps.tellMoveEnded)
+  const runner = createMoveRunner(ctx, () => void notices.flush())
   ctx.moving = runner.moving
   const folders = {
     titleOf: async (caller: CapCaller | undefined, itemId: string) =>
@@ -359,7 +365,11 @@ export function createMediaFiles(deps: MediaFilesDeps): MediaFileService {
       })
       runner.recover()
     },
-    moved: runner.settled,
+    moved: async () => {
+      await runner.settled()
+      await notices.settled()
+    },
+    dispose: notices.dispose,
   }
 }
 

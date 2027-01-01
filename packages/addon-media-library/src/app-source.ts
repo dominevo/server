@@ -23,10 +23,11 @@ export function buildApp(entry: AppPluginEntry | null): AppDeclaration {
     order: 15,
     entry: entry ?? { kind: 'native', route: '/media' },
     /**
-     * A title, by its library id (`item:<id>`): `landingPath` turns it into the title's page. `home`
-     * is the app itself, for a notification that is about no single page.
+     * A title, by its library id (`item:<id>`): `landingPath` turns it into the title's page.
+     * `folder:<id>` is that title's Folder page (administrators). `home` is the app itself, for a
+     * notification that is about no single page.
      */
-    acceptsTargets: ['item', 'home'],
+    acceptsTargets: ['item', 'folder', 'home'],
     reach: { kind: 'hub' },
     adminOnly: false,
     nav: [],

@@ -89,11 +89,28 @@ taken; a link or a file outside the library; a file reached by two paths; a fold
 cannot be read; a video the catalogue holds that is not on disk; a title whose paths come from
 another library manager.
 
+## How far, and who is told
+
+`filesDone` counts the copies made while a move copies and checks, and the files moved in the last
+step and after. `startedByYou` says whether the caller is the one who will be told.
+
+When a move ends (done, some files kept, failed, or interrupted by the hub) the administrator who
+started it gets one notification on their own phones (`move-notice.ts`,
+`notifications/move-ended.ts`). A move a person stopped or ended by hand tells nobody. The move row
+says whether the notice is `owed` or `sent`: an owed one is tried again every minute and after a
+restart, for 24 hours from the end. With no phone of theirs nothing is sent, and the app does not
+promise it. Opening it lands on the Folder page of the title (`folder:<itemId>` in the app's
+`acceptsTargets`).
+
+In the app the Folder page is reached from the folder row of the title's files, by administrators
+only. It is polled only while the page is on screen and a move runs.
+
 ## Limits
 
 - The copy is a single stream that yields between chunks; there is no I/O priority beyond that.
 - A disk without hard links gives the new name by rename, after asking that it is free.
-- A move sends no notification; the history and the operation status are the record.
+- `getMoveStatus` answers the running move, else the last one of the library: the end of a
+  title's move is no longer shown on its page once another title was moved.
 - `play during removal` is known from this process: the file plane, conversions and reported progress.
 - A conversion's state is held in memory. After a restart of the addon, a conversion that was
   running is not known, and does not hold a file back.

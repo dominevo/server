@@ -74,10 +74,8 @@ export function createMoveMethods(
         return { operationId, refusal: operationId === null ? ('move-running' as const) : null }
       }),
 
-    getMoveStatus: async ({ operationId, caller }) => {
-      deps.admin(caller)
-      return runner.status(operationId)
-    },
+    getMoveStatus: async ({ operationId, caller }) =>
+      runner.status(deps.admin(caller).userId, operationId),
 
     stopMove: async ({ operationId, caller }) => {
       deps.admin(caller)

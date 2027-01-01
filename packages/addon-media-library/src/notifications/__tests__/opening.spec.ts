@@ -6,7 +6,7 @@ const link = (id: string): string => `/?target=${encodeURIComponent(`item:${id}`
 
 describe('the open button of a notification', () => {
   it('the app takes the target the raise carries', () => {
-    expect(buildApp(null).acceptsTargets).toEqual(['item', 'home'])
+    expect(buildApp(null).acceptsTargets).toEqual(['item', 'folder', 'home'])
   })
 
   it.each([
@@ -17,6 +17,12 @@ describe('the open button of a notification', () => {
     const path = landingPath(link(id))
     expect(initialStateFor(path).routes.map((r) => r.name)).toEqual(['Browse', name])
     expect(linkedSection(path)).not.toBeNull()
+  })
+
+  it('the end of a move opens the title’s Folder page, Back to Home', () => {
+    const path = landingPath(`/?target=${encodeURIComponent('folder:folder:s:ab12')}`)
+    expect(path).toBe('/files/folder%3As%3Aab12/folder')
+    expect(initialStateFor(path).routes.map((r) => r.name)).toEqual(['Browse', 'Folder'])
   })
 
   it('a notification about no single page opens the app at Home', () => {

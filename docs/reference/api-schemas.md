@@ -7105,6 +7105,7 @@ Enum: `"playing" \| "converting" \| "incoming" \| "scanning" \| "changed" \| "mi
 ### `MediaMoveStatusSchema`
 
 - `operationId`: `string`
+- `startedByYou`: `boolean`
 - `itemId`: `string`
 - `title`: `string`
 - `state`: `"running" \| "done" \| "stopped" \| "failed" \| "interrupted"`

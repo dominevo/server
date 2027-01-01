@@ -4,7 +4,7 @@
  */
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { MenuRow, Row, useKitTheme } from '@dominevo/viewer-kit'
+import { Icon, MenuRow, Row, useKitTheme } from '@dominevo/viewer-kit'
 import { SPACING, TYPOGRAPHY } from '../media-tokens.js'
 
 export interface MediaValueRowProps {
@@ -18,6 +18,8 @@ export interface MediaValueRowProps {
   readonly onPress?: () => void
   /** A row that removes something: in the danger colour, with no chevron. */
   readonly danger?: boolean
+  /** One option of a single choice: trailed by a check when it is the chosen one. */
+  readonly checked?: boolean
   /** The name stays whole, on as many lines as it takes (a path). */
   readonly wrap?: boolean
   /** A catalog icon before the name. */
@@ -33,6 +35,7 @@ export function MediaValueRow({
   right,
   onPress,
   danger = false,
+  checked,
   wrap = false,
   icon,
   last = false,
@@ -40,6 +43,7 @@ export function MediaValueRow({
 }: MediaValueRowProps): React.JSX.Element {
   const { colors } = useKitTheme()
   const id = testID === undefined ? {} : { testID }
+  const option = checked === undefined ? {} : { checked }
   if (Row !== undefined)
     return (
       <Row
@@ -50,6 +54,7 @@ export function MediaValueRow({
         {...(right === undefined ? {} : { right })}
         {...(onPress === undefined ? {} : { onPress })}
         {...(danger ? { danger: true, action: true } : {})}
+        {...option}
         {...(wrap ? { wrap: true } : {})}
         {...(icon === undefined ? {} : { icon })}
         last={last}
@@ -63,8 +68,14 @@ export function MediaValueRow({
         label={label}
         {...(icon === undefined ? {} : { icon })}
         {...(danger ? { destructive: true } : {})}
+        {...(checked === undefined ? {} : { selected: checked })}
         trailing={
-          right ?? (value === undefined ? null : <Text style={[styles.value, muted]}>{value}</Text>)
+          right ??
+          (checked === true ? (
+            <Icon name="check" size={CHECK} color={colors.primary} />
+          ) : value === undefined ? null : (
+            <Text style={[styles.value, muted]}>{value}</Text>
+          ))
         }
         onPress={onPress ?? NOTHING}
       />
@@ -73,6 +84,7 @@ export function MediaValueRow({
   )
 }
 
+const CHECK = 18
 const NOTHING = (): void => undefined
 
 const styles = StyleSheet.create({

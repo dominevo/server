@@ -16,6 +16,8 @@ import { MediaCastRemoteScreen } from './MediaCastRemoteScreen.js'
 import { MediaCollectionScreen } from './MediaCollectionScreen.js'
 import { MediaBinScreen } from './MediaBinScreen.js'
 import { MediaFileHistoryScreen } from './MediaFileHistoryScreen.js'
+import { MediaFolderPreviewScreen } from './MediaFolderPreviewScreen.js'
+import { MediaFolderScreen } from './MediaFolderScreen.js'
 import { MediaFilesScreen } from './MediaFilesScreen.js'
 import { MediaSeasonFilesScreen } from './MediaSeasonFilesScreen.js'
 import { MediaFollowedScreen } from './MediaFollowedScreen.js'
@@ -45,6 +47,7 @@ import {
   type SettingsParams,
   type PersonParams,
   type PlayParams,
+  type FolderPreviewParams,
   type SeasonFilesParams,
   type SeriesParams,
 } from './media-routes.js'
@@ -136,6 +139,14 @@ function FileHistoryRoute({ route }: RouteProps<ItemParams>): React.JSX.Element 
   return withCastBar(<MediaFileHistoryScreen itemId={route.params.id} />)
 }
 
+function FolderRoute({ route }: RouteProps<ItemParams>): React.JSX.Element {
+  return withCastBar(<MediaFolderScreen itemId={route.params.id} />)
+}
+
+function FolderPreviewRoute({ route }: RouteProps<FolderPreviewParams>): React.JSX.Element {
+  return withCastBar(<MediaFolderPreviewScreen {...route.params} />)
+}
+
 function BinRoute(_props: RouteProps<NoParams>): React.JSX.Element {
   return withCastBar(<MediaBinScreen />)
 }
@@ -195,6 +206,8 @@ export function MediaPluginApp({ initialPath: opened }: PluginRootProps): React.
           <Stack.Screen name="Files" component={FilesRoute} />
           <Stack.Screen name="SeasonFiles" component={SeasonFilesRoute} />
           <Stack.Screen name="FileHistory" component={FileHistoryRoute} />
+          <Stack.Screen name="Folder" component={FolderRoute} />
+          <Stack.Screen name="FolderPreview" component={FolderPreviewRoute} />
           <Stack.Screen name="Bin" component={BinRoute} />
           <Stack.Screen name="Search" component={SearchRoute} />
           <Stack.Screen name="Person" component={PersonRoute} />

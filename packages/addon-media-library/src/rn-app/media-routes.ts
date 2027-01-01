@@ -103,6 +103,16 @@ export interface SeasonFilesParams {
   /** `null`: the files that name no season. */
   readonly season: number | null
 }
+/** What the preview of a title's new folder is about. */
+export interface FolderPreviewParams {
+  readonly id: string
+  /** `move` the files there, or `use` a folder that already has them. */
+  readonly mode: FolderMode
+  /** The library folder's id, as `listMoveTargets` names it. */
+  readonly to: string
+  readonly name: string
+}
+export type FolderMode = 'move' | 'use'
 export type MediaRoute =
   | { readonly name: 'Browse'; readonly params: BrowseParams }
   | { readonly name: 'Series'; readonly params: SeriesParams }
@@ -117,6 +127,8 @@ export type MediaRoute =
   | { readonly name: 'Files'; readonly params: ItemParams }
   | { readonly name: 'SeasonFiles'; readonly params: SeasonFilesParams }
   | { readonly name: 'FileHistory'; readonly params: ItemParams }
+  | { readonly name: 'Folder'; readonly params: ItemParams }
+  | { readonly name: 'FolderPreview'; readonly params: FolderPreviewParams }
   | { readonly name: 'Bin'; readonly params: NoParams }
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: SettingsParams }
@@ -144,6 +156,16 @@ export function seasonFilesPath(itemId: string, seasonNumber: number | null): st
 
 export function fileHistoryPath(itemId: string): string {
   return `${filesPath(itemId)}/history`
+}
+
+/** Where a title is kept, and the move of it (administrators). */
+export function folderPath(itemId: string): string {
+  return `${filesPath(itemId)}/folder`
+}
+
+export function folderPreviewPath({ id, mode, to, name }: FolderPreviewParams): string {
+  const target = `mode=${mode}&to=${encodeURIComponent(to)}&name=${encodeURIComponent(name)}`
+  return `${folderPath(id)}/preview?${target}`
 }
 
 export const MEDIA_BIN = '/bin'
@@ -209,14 +231,27 @@ function parseList(id: string | undefined, query: string): MediaRoute | null {
   return genre === null ? null : { name: 'List', params: { id: known, genre } }
 }
 
+function parsePreview(id: string, query: string): MediaRoute | null {
+  const read = (key: string): string | null =>
+    decodeId(new RegExp(`(?:^|&)${key}=([^&]*)(?:&|$)`).exec(query)?.[1])
+  const mode = read('mode')
+  const to = read('to')
+  const name = read('name')
+  if ((mode !== 'move' && mode !== 'use') || to === null || name === null) return null
+  return { name: 'FolderPreview', params: { id, mode, to, name } }
+}
+
 function parseFiles(
   raw: string | undefined,
-  history: string | undefined,
+  page: string | undefined,
   season: string | undefined,
+  query: string,
 ): MediaRoute | null {
   const id = decodeId(raw)
   if (id === null) return null
-  if (history !== undefined) return { name: 'FileHistory', params: { id } }
+  if (page === 'history') return { name: 'FileHistory', params: { id } }
+  if (page === 'folder') return { name: 'Folder', params: { id } }
+  if (page === 'folder/preview') return parsePreview(id, query)
   if (season === undefined) return { name: 'Files', params: { id } }
   return {
     name: 'SeasonFiles',
@@ -271,10 +306,13 @@ function decodeId(raw: string | undefined): string | null {
 /**
  * The path a link opens on. A notification opens the app with the target it carries
  * (`/?target=item:<id>`), and the letter inside the id says whether that is a series, an album or a
- * movie; an episode opens as the player would. Anything else is a path already.
+ * movie; an episode opens as the player would. `folder:<id>` opens that title's Folder page.
+ * Anything else is a path already.
  */
 export function landingPath(path: string): string {
   const target = decodeId(/[?&]target=([^&]*)/.exec(path)?.[1])
+  const folder = /^folder:([a-z-]+:[sm]:[A-Za-z0-9]+)$/.exec(target ?? '')?.[1]
+  if (folder !== undefined) return folderPath(folder)
   const found = /^item:([a-z-]+:([smeav]):[A-Za-z0-9]+)$/.exec(target ?? '')
   const [, id, letter] = found ?? []
   if (id === undefined) return path
@@ -293,8 +331,9 @@ export function parseMediaPath(path: string): MediaRoute | null {
   if (clean === '/videos') return { name: 'Browse', params: { section: 'videos' } }
   if (clean === '/catalogue') return { name: 'Browse', params: { section: 'catalogue' } }
   if (clean === MEDIA_BIN) return { name: 'Bin', params: {} }
-  const files = /^\/files\/([^/]+)(?:\/(history)|\/season\/(\d{1,4}|none))?$/.exec(clean)
-  if (files !== null) return parseFiles(files[1], files[2], files[3])
+  const files =
+    /^\/files\/([^/]+)(?:\/(history|folder(?:\/preview)?)|\/season\/(\d{1,4}|none))?$/.exec(clean)
+  if (files !== null) return parseFiles(files[1], files[2], files[3], query)
   if (clean === '/search') return { name: 'Search', params: {} }
   if (clean === MEDIA_SUBTITLE_LOOK) return { name: 'SubtitleLook', params: {} }
   if (clean === '/settings') {

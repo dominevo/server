@@ -35,6 +35,10 @@ export const MoveRowSchema = z.object({
   rootDevice: z.number().int().nullable().catch(null),
   /** Files that did not move, or stayed in both places, with why; bounded. */
   keptFiles: z.array(z.object({ name: z.string(), reason: MediaMoveReasonSchema })).catch([]),
+  /** The notification of its end to who started it: still to raise, raised, or never owed. */
+  notice: z.enum(['owed', 'sent', 'none']).catch('none'),
+  /** When it ended; `null` while it is open. */
+  endedAt: z.number().int().nullable().catch(null),
 })
 export type MoveRow = z.infer<typeof MoveRowSchema>
 
@@ -115,7 +119,8 @@ export class MoveRecords {
   async open(move: MoveRow, files: readonly MoveFileRow[]): Promise<void> {
     const old: MoveRow[] = []
     for (const row of await this.moves()) {
-      if (!isOpen(row) && (await this.files(row.id)).length === 0) old.push(row)
+      if (isOpen(row) || row.notice === 'owed') continue
+      if ((await this.files(row.id)).length === 0) old.push(row)
     }
     const rows: readonly DbData[] = files
     await this.db.transact([

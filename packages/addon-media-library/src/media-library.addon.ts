@@ -43,6 +43,7 @@ import type { PeopleReads } from './notifications/people.js'
 import type { ReadySender } from './notifications/ready-sender.js'
 import type { ReleaseProducer } from './notifications/releases/release-producer.js'
 import type { ReleaseSeeder } from './notifications/releases/release-seed.js'
+import { createMoveEndedTeller } from './notifications/move-ended.js'
 import { localeOf } from './notifications/texts.js'
 import { TITLE_SECRET_KEY } from './notifications/title-tokens.js'
 import { readAppEntry } from '@dominevo/types/node'
@@ -166,6 +167,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private collectionService: CollectionService | null = null
   private castSessions: CastSessions | null = null
   private binExpiry: NodeJS.Timeout | null = null
+  private disposeMoveNotices: (() => void) | null = null
   private readyNotifier: ReadyNotifier | null = null
   private readySender: ReadySender | null = null
   private releaseProducer: ReleaseProducer | null = null
@@ -732,7 +734,13 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       follows,
       users: async () => ctx.api.userManagement.listUsers.query(),
       sources: async () => resolveSources(await this.readSettings()),
+      tellMoveEnded: createMoveEndedTeller({
+        door: ctx.api.notificationSend,
+        language: () => localeOf(serverLanguage.current()),
+        logger,
+      }),
     })
+    this.disposeMoveNotices = files.dispose
     // Before the first scan and before any request: a stop may have interrupted a move.
     await files.recover().catch((error: unknown) => {
       logger.error('the bin could not be checked at start', { meta: { error: String(error) } })
@@ -866,6 +874,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   protected override async onShutdown(): Promise<void> {
     if (this.binExpiry !== null) clearInterval(this.binExpiry)
     this.binExpiry = null
+    this.disposeMoveNotices?.()
+    this.disposeMoveNotices = null
     this.castSessions?.dispose()
     this.castSessions = null
     this.scans?.stop()

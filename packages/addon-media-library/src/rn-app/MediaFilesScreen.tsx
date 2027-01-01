@@ -17,10 +17,11 @@ import {
   formatBytes,
   type EpisodeTitles,
 } from './media-files.js'
-import { fileHistoryPath, seasonFilesPath } from './media-routes.js'
+import { fileHistoryPath, folderPath, seasonFilesPath } from './media-routes.js'
 import { seasonLabelKey } from './media-series.js'
 import { useFileChoice } from './use-file-choice.js'
 import { HISTORY_LIMIT, useFileHistory, useTitleFiles } from './use-media-files.js'
+import { useMoveStatus } from './use-media-folder.js'
 import { useMediaLanguage } from './use-media.js'
 import { useMediaNav } from './use-media-nav.js'
 import { useMediaT } from './use-media-t.js'
@@ -83,10 +84,19 @@ function Loaded({ itemId, data, rows, onBinAll }: LoadedProps): React.JSX.Elemen
   const nav = useMediaNav()
   const extras = data.extras.count
   if (data.fileCount === 0) {
+    // files that were moved by hand are found again from the folder page
     return (
       <>
+        <MovingRow itemId={itemId} />
         <EmptyState icon="folder" title={t('media.files.noFiles')} />
         <Section>
+          <MediaValueRow
+            testID="media-files-folder"
+            icon="folder"
+            label={t('media.files.folder')}
+            line={null}
+            onPress={() => nav.open(folderPath(itemId))}
+          />
           <HistoryRow itemId={itemId} />
         </Section>
       </>
@@ -94,6 +104,7 @@ function Loaded({ itemId, data, rows, onBinAll }: LoadedProps): React.JSX.Elemen
   }
   return (
     <>
+      <MovingRow itemId={itemId} />
       <Section title={t('media.files.folder')}>
         {data.folders.map((folder, index) => (
           <MediaValueRow
@@ -107,6 +118,7 @@ function Loaded({ itemId, data, rows, onBinAll }: LoadedProps): React.JSX.Elemen
                 ? t('media.files.freeUnknown')
                 : t('media.files.free', { size: formatBytes(folder.freeBytes, locale) })
             }
+            onPress={() => nav.open(folderPath(itemId))}
             last={index === data.folders.length - 1}
           />
         ))}
@@ -159,6 +171,29 @@ function Loaded({ itemId, data, rows, onBinAll }: LoadedProps): React.JSX.Elemen
         />
       </Section>
     </>
+  )
+}
+
+/** A move of this title that runs, said at the head of its files. */
+function MovingRow({ itemId }: { readonly itemId: string }): React.JSX.Element | null {
+  const t = useMediaT()
+  const nav = useMediaNav()
+  const status = useMoveStatus().data
+  if (status?.itemId !== itemId || status.state !== 'running') return null
+  return (
+    <Section>
+      <MediaValueRow
+        testID="media-files-moving"
+        icon="folder"
+        label={t('media.files.running.title')}
+        line={t('media.files.running.files', {
+          done: status.filesDone,
+          total: status.filesTotal,
+        })}
+        onPress={() => nav.open(folderPath(itemId))}
+        last
+      />
+    </Section>
   )
 }
 

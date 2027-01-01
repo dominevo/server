@@ -18,7 +18,7 @@ import type {
   MediaTitleFiles,
 } from '@dominevo/types'
 
-type Read<T> = (value: unknown) => T
+export type Read<T> = (value: unknown) => T
 type Wire = Readonly<Record<string, unknown>>
 
 const REFUSALS: Readonly<Record<MediaFileRefusal, true>> = {
@@ -50,27 +50,27 @@ const STOPS: Readonly<Record<MediaStopFetching, true>> = {
   unavailable: true,
 }
 
-function unreadable(): never {
+export function unreadable(): never {
   throw new Error('unreadable answer')
 }
 const isWire = (value: unknown): value is Wire =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-const wire: Read<Wire> = (value) => (isWire(value) ? value : unreadable())
-const text: Read<string> = (value) => (typeof value === 'string' ? value : unreadable())
-const flag: Read<boolean> = (value) => (typeof value === 'boolean' ? value : unreadable())
-const whole: Read<number> = (value) =>
+export const wire: Read<Wire> = (value) => (isWire(value) ? value : unreadable())
+export const text: Read<string> = (value) => (typeof value === 'string' ? value : unreadable())
+export const flag: Read<boolean> = (value) => (typeof value === 'boolean' ? value : unreadable())
+export const whole: Read<number> = (value) =>
   typeof value === 'number' && Number.isInteger(value) ? value : unreadable()
-const count: Read<number> = (value) => (whole(value) >= 0 ? whole(value) : unreadable())
+export const count: Read<number> = (value) => (whole(value) >= 0 ? whole(value) : unreadable())
 
-const maybe =
+export const maybe =
   <T>(read: Read<T>): Read<T | null> =>
   (value) =>
     value === null ? null : read(value)
-const list =
+export const list =
   <T>(read: Read<T>): Read<T[]> =>
   (value) =>
     Array.isArray(value) ? value.map((row: unknown) => read(row)) : unreadable()
-const oneOf =
+export const oneOf =
   <T extends string>(known: Readonly<Record<T, true>>): Read<T> =>
   (value) => {
     const held = (name: string): name is T => Object.hasOwn(known, name)

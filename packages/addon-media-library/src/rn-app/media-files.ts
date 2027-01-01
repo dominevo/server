@@ -251,5 +251,6 @@ export function historyWho(row: HistoryRow, locale: string, t: Translate): strin
         : 'media.files.historyPage.unknownUser',
     )
   const time = new Date(row.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
-  return `${who} · ${time}`
+  const kept = row.kept > 0 ? [t('media.files.historyPage.kept', { count: row.kept })] : []
+  return [who, time, ...kept].join(' · ')
 }

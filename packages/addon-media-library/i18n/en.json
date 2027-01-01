@@ -244,5 +244,9 @@
   "mediaLibrary.notify.release.problems.folder.failed": "The last scan of the library failed",
   "mediaLibrary.notify.release.problems.folder.seriesUnread": "The last scan could not read the list of the series from their source",
   "mediaLibrary.notify.release.problems.folder.moviesUnread": "The last scan could not read the list of the movies from their source",
-  "mediaLibrary.notify.release.problems.folder.titlesUnnamed": "The last scan could not identify every title: a metadata service did not answer"
+  "mediaLibrary.notify.release.problems.folder.titlesUnnamed": "The last scan could not identify every title: a metadata service did not answer",
+  "mediaLibrary.notify.move.done": "The files are in the new folder.",
+  "mediaLibrary.notify.move.some-kept": "Moved, but some files stayed where they were.",
+  "mediaLibrary.notify.move.failed": "The move was not finished. Open to see why.",
+  "mediaLibrary.notify.move.interrupted": "The server stopped during the move. The originals were not touched."
 }
