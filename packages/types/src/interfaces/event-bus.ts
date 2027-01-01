@@ -1842,6 +1842,9 @@ export interface EventCatalog {
    * The `kind` discriminator is always `'model-convert'`; UI subscribers
    * can filter by `kind` + `sessionId` to correlate events from one job.
    */
+  /** Wake-up only: the list of the person's copies is the truth. */
+  'media.offline-copy-changed': { readonly copyId: string }
+
   'model-convert.progress': {
     kind: 'model-convert'
     phase: string

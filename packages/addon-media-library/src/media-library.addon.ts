@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 /**
  * media-library — the catalogue of the self-hosted media stack (D1120): arr apps give structure,
@@ -20,6 +21,7 @@ import {
   mediaLibraryCapability,
   mediaCastCapability,
   type AddonInitResult,
+  EventCategory,
   auditSourceCapability,
   notificationAudienceCapability,
   notificationAnswersCapability,
@@ -74,6 +76,7 @@ import { readOpenSubtitlesKey } from './app-keys.js'
 import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
 import { createOpenSubtitlesClient, packageVersionOf } from './opensubtitles.js'
 import { MarkerStore } from './marker-store.js'
+import { createMediaOffline, OFFLINE_PLANE_PREFIX } from './offline/index.js'
 import { createAudioMarkerDetector } from './markers.js'
 import { createFfmpegAudioReader, createFfmpegVideoReader } from './markers-ffmpeg.js'
 import { createVideoCreditsDetector } from './markers-video.js'
@@ -155,6 +158,8 @@ import {
 const IMG_CACHE_DIR = 'img-cache'
 const TRICKPLAY_CACHE_DIR = 'trickplay'
 const ONLINE_SUBTITLES_DIR = 'online-subtitles'
+/** Declared `never` in the manifest's `dataFolders`. */
+const OFFLINE_PACKAGES_DIR = 'offline-packages'
 /** How often the entries whose days are over are deleted. */
 const BIN_EXPIRY_EVERY_MS = 60 * 60 * 1000
 
@@ -177,6 +182,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private collectionService: CollectionService | null = null
   private castSessions: CastSessions | null = null
   private binExpiry: NodeJS.Timeout | null = null
+  private offlineSweep: NodeJS.Timeout | null = null
   private disposeMoveNotices: (() => void) | null = null
   private readyNotifier: ReadyNotifier | null = null
   private readySender: ReadySender | null = null
@@ -839,6 +845,67 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       },
       logger,
     })
+    const offline = createMediaOffline({
+      db,
+      logger,
+      now: () => Date.now(),
+      file: (userId, itemId) => store.playableFile(userId, itemId),
+      item: (userId, itemId) => store.itemRow(userId, itemId),
+      refusal: (userId, itemId, parentId) => store.whyHeldRefused(userId, itemId, parentId),
+      servable: async (path) => resolveServable(path, await roots()),
+      stat: fileVersionOf,
+      subtitleFiles: async (userId, itemId) =>
+        servableSubtitleFiles(await store.subtitleSidecars(userId, itemId), [
+          ...(await roots()),
+          subtitleStore.dir,
+        ]),
+      cover: async (userId, itemId) => {
+        const sources = await store.imageSource(userId, itemId, 'poster')
+        const image = await loadImage(itemId, 'poster', sources)
+        return image === null ? null : { bytes: image.bytes, contentType: image.contentType }
+      },
+      resume: async (userId, itemId) => {
+        const progress = await store.getProgress(userId, itemId)
+        return progress === null
+          ? null
+          : { positionMs: progress.positionMs, updatedAt: progress.updatedAt }
+      },
+      serverLanguage: () => serverLanguage.current(),
+      converter: {
+        make: (input) => ctx.api.mediaTranscode.makeOffline.mutate(input),
+        jobs: (input) => ctx.api.mediaTranscode.offlineJobs.query(input),
+        remove: (input) => ctx.api.mediaTranscode.removeOffline.mutate(input),
+      },
+      announce: (copyId) =>
+        ctx.eventBus.emit({
+          id: randomUUID(),
+          timestamp: new Date(),
+          source: { type: 'addon', id: ctx.id },
+          category: EventCategory.MediaOfflineCopyChanged,
+          data: { copyId },
+        }),
+      dir: join(ctx.dataDir, OFFLINE_PACKAGES_DIR),
+    })
+    // PUBLIC on purpose: a ticket for one file, person and device is the authority, so a download
+    // under way in the phone's own service needs no session (D1346).
+    await ctx.dataPlane?.serve({
+      prefix: OFFLINE_PLANE_PREFIX,
+      access: 'public',
+      handler: offline.plane({
+        mayUseMedia,
+        onSending: (itemId) => activity.hold(itemId),
+      }),
+    })
+    const sweepOffline = (): void => {
+      offline.sweep().catch((error: unknown) => {
+        logger.warn('offline copies that are over were not deleted', {
+          meta: { error: String(error) },
+        })
+      })
+    }
+    this.offlineSweep = setInterval(sweepOffline, BIN_EXPIRY_EVERY_MS)
+    this.offlineSweep.unref()
+    sweepOffline()
     logger.info('media-library initialized')
     return {
       providers: [
@@ -864,6 +931,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
               ...createSeasonCoverProvider(seasonCovers),
               ...files.provider,
               ...withConversions(mediaStreams, activity),
+              ...offline.provider,
             },
             () => gate.notePlayback(),
           ),
@@ -910,6 +978,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   protected override async onShutdown(): Promise<void> {
     if (this.binExpiry !== null) clearInterval(this.binExpiry)
     this.binExpiry = null
+    if (this.offlineSweep !== null) clearInterval(this.offlineSweep)
+    this.offlineSweep = null
     this.disposeMoveNotices?.()
     this.disposeMoveNotices = null
     this.castSessions?.dispose()

@@ -160,6 +160,7 @@ export * from './ffmpeg/encode-defaults.js'
 // and the child that own state and a process are under `@dominevo/types/node`.
 export * from './ffmpeg/fmp4-box-splitter.js'
 export * from './ffmpeg/subtitle-extract.js'
+export * from './ffmpeg/offline-copy.js'
 export * from './media/subtitle-convert.js'
 export * from './ffmpeg/hwaccel.js'
 // The notification gif's filter chain — shared by the broker's ring derive and

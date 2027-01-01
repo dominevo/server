@@ -535,6 +535,12 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'system',
     'Season or holiday changed',
   ),
+  [EventCategory.MediaOfflineCopyChanged]: e(
+    EventCategory.MediaOfflineCopyChanged,
+    'system',
+    'Offline copy of a film changed',
+    { noise: true },
+  ),
   [EventCategory.ServiceChanged]: e(EventCategory.ServiceChanged, 'system', 'Service data changed'),
   [EventCategory.AutomationRunRequested]: e(
     EventCategory.AutomationRunRequested,

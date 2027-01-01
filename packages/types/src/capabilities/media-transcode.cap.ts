@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
+import {
+  MediaOfflineCopyIdSchema,
+  MediaOfflineJobSchema,
+  MediaOfflinePlanSchema,
+} from './media-offline.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
 /**
@@ -179,6 +184,35 @@ export const mediaTranscodeCapability = {
       auth: 'admin',
       role: 'admin',
     }),
+    /**
+     * Queue the files of an offline copy; asked again for the same job it changes nothing but a
+     * failed one, which is tried again. For the media library's own use.
+     */
+    makeOffline: method(
+      z.object({
+        jobId: MediaOfflineCopyIdSchema,
+        itemId: NonEmptyString,
+        userId: NonEmptyString,
+        plan: MediaOfflinePlanSchema,
+      }),
+      z.discriminatedUnion('ok', [
+        z.object({ ok: z.literal(true) }),
+        z.object({ ok: z.literal(false), reason: z.literal('conversion-off') }),
+      ]),
+      { kind: 'mutation', auth: 'admin', role: 'admin' },
+    ),
+    /** Where each job stands; one this converter does not hold is left out. */
+    offlineJobs: method(
+      z.object({ jobIds: z.array(MediaOfflineCopyIdSchema).max(500) }),
+      z.array(MediaOfflineJobSchema),
+      { auth: 'admin', role: 'admin' },
+    ),
+    /** Stop a job and delete its files. For the media library's own use. */
+    removeOffline: method(
+      z.object({ jobId: MediaOfflineCopyIdSchema }),
+      z.object({ removed: z.boolean() }),
+      { kind: 'mutation', auth: 'admin', role: 'admin' },
+    ),
   },
   vocabulary: {
     notOperatorFacing: 'converting a film is how the media app plays it, not a device action',

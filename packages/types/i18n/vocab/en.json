@@ -311,6 +311,7 @@
   "eventCategory.integration.instances-changed": "Integration instances changed",
   "eventCategory.jobs.changed": "Job changed",
   "eventCategory.keychain.changed": "Keychain changed",
+  "eventCategory.media.offline-copy-changed": "Offline copy of a film changed",
   "eventCategory.metrics.node-processes-snapshot": "Node processes snapshot",
   "eventCategory.metrics.node-resources-snapshot": "Node resources snapshot",
   "eventCategory.migration.applied": "Migration applied",

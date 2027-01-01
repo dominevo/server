@@ -31,8 +31,14 @@ export const NOT_HELD: JudgedItem = { id: '', parentId: null, age: null }
  * it, from the rows (`LibraryStore`) or from the index (`LibraryBrowser`), and by nothing after it.
  */
 export function maySee(rule: PersonRule, item: JudgedItem): boolean {
-  if (rule.hidden.has(item.id)) return false
-  if (item.parentId !== null && rule.hidden.has(item.parentId)) return false
-  if (rule.maxAge === null) return true
-  return item.age === null ? rule.showUnrated : item.age <= rule.maxAge
+  return whyNotSeen(rule, item) === null
+}
+
+/** What keeps a person from an item: hidden from them by hand, or above their age limit. */
+export function whyNotSeen(rule: PersonRule, item: JudgedItem): 'hidden' | 'age' | null {
+  if (rule.hidden.has(item.id)) return 'hidden'
+  if (item.parentId !== null && rule.hidden.has(item.parentId)) return 'hidden'
+  if (rule.maxAge === null) return null
+  const allowed = item.age === null ? rule.showUnrated : item.age <= rule.maxAge
+  return allowed ? null : 'age'
 }

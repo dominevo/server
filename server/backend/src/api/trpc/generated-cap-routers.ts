@@ -10942,6 +10942,60 @@ export function createCapRouter_mediaLibrary(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.closeStream(methodInput as any)
       }),
+    offlineOptions: protectedProcedure
+      .input(mediaLibraryCapability.methods.offlineOptions.input.loose())
+      .output(mediaLibraryCapability.methods.offlineOptions.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.offlineOptions(methodInput as any)
+      }),
+    prepareOfflineCopy: protectedProcedure
+      .input(mediaLibraryCapability.methods.prepareOfflineCopy.input.loose())
+      .output(mediaLibraryCapability.methods.prepareOfflineCopy.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.prepareOfflineCopy(methodInput as any)
+      }),
+    listOfflineCopies: protectedProcedure
+      .input(mediaLibraryCapability.methods.listOfflineCopies.input.loose())
+      .output(mediaLibraryCapability.methods.listOfflineCopies.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listOfflineCopies(methodInput as any)
+      }),
+    openOfflineCopy: protectedProcedure
+      .input(mediaLibraryCapability.methods.openOfflineCopy.input.loose())
+      .output(mediaLibraryCapability.methods.openOfflineCopy.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.openOfflineCopy(methodInput as any)
+      }),
+    dropOfflineCopy: protectedProcedure
+      .input(mediaLibraryCapability.methods.dropOfflineCopy.input.loose())
+      .output(mediaLibraryCapability.methods.dropOfflineCopy.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.dropOfflineCopy(methodInput as any)
+      }),
+    checkOfflineCopies: protectedProcedure
+      .input(mediaLibraryCapability.methods.checkOfflineCopies.input.loose())
+      .output(mediaLibraryCapability.methods.checkOfflineCopies.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-library', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.checkOfflineCopies(methodInput as any)
+      }),
     conversionSource: adminProcedure
       .input(mediaLibraryCapability.methods.conversionSource.input.loose())
       .output(mediaLibraryCapability.methods.conversionSource.output)
@@ -11994,6 +12048,33 @@ export function createCapRouter_mediaTranscode(
         const p = resolveProvider('media-transcode', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.close(methodInput as any)
+      }),
+    makeOffline: adminProcedure
+      .input(mediaTranscodeCapability.methods.makeOffline.input.loose())
+      .output(mediaTranscodeCapability.methods.makeOffline.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-transcode', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.makeOffline(methodInput as any)
+      }),
+    offlineJobs: adminProcedure
+      .input(mediaTranscodeCapability.methods.offlineJobs.input.loose())
+      .output(mediaTranscodeCapability.methods.offlineJobs.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-transcode', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.offlineJobs(methodInput as any)
+      }),
+    removeOffline: adminProcedure
+      .input(mediaTranscodeCapability.methods.removeOffline.input.loose())
+      .output(mediaTranscodeCapability.methods.removeOffline.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-transcode', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.removeOffline(methodInput as any)
       }),
   })
 }

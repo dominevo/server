@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ## [0.1.76] - 2027-01-01
+### Added
+
+- Media: a film or an episode can be prepared on the hub to be taken offline on a phone (original quality), with its subtitles, cover and details
 
 ### Changed
 

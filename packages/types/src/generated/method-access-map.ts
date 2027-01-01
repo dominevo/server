@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 2118 method paths across 274 capabilities.
+ * Coverage: 2127 method paths across 274 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -964,10 +964,12 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.binFiles': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.browse': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.calendar': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaLibrary.checkOfflineCopies': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.closeStream': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.conversionSource': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.destination': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.dismissContinue': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaLibrary.dropOfflineCopy': { capName: "media-library", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.emptyBin': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.fetchSubtitle': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.follow': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
@@ -998,6 +1000,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.listMatchCandidates': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.listMoveTargets': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.listMovies': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaLibrary.listOfflineCopies': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.listRecentlyAdded': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.listSeasonCovers': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.listSeasons': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
@@ -1008,7 +1011,10 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaLibrary.lookupSeries': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.markWatched': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.movieDestination': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaLibrary.offlineOptions': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaLibrary.openOfflineCopy': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.openStream': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
+  'mediaLibrary.prepareOfflineCopy': { capName: "media-library", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library", adminGate: false } as const,
   'mediaLibrary.previewFileBin': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.previewMove': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaLibrary.previewUseFolder': { capName: "media-library", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
@@ -1064,6 +1070,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaPlayerCommands.getCommands': { capName: "media-player-commands", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
   'mediaPlayerCommands.setCommands': { capName: "media-player-commands", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'mediaTranscode.close': { capName: "media-transcode", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaTranscode.makeOffline': { capName: "media-transcode", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaTranscode.offlineJobs': { capName: "media-transcode", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: true } as const,
+  'mediaTranscode.removeOffline': { capName: "media-transcode", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null, adminGate: true } as const,
   'mediaTranscode.renew': { capName: "media-transcode", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'mediaTranscode.start': { capName: "media-transcode", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null, adminGate: true } as const,
   'meshNetwork.getStatus': { capName: "mesh-network", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null, adminGate: false } as const,

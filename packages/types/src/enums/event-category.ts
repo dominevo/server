@@ -561,6 +561,11 @@ export enum EventCategory {
    */
   ServiceChanged = 'service.changed',
   /**
+   * An offline copy of a film changed: progress, ready, failed or gone. It names the copy and nothing
+   * else, and only wakes readers (D8), which ask `mediaLibrary.listOfflineCopies`.
+   */
+  MediaOfflineCopyChanged = 'media.offline-copy-changed',
+  /**
    * The operator asked an automation to run by hand (`core-blocks.runNow`,
    * planning#1265). Payload: `{ blockId, evaluateConditions }`. Owner-only: the
    * one block whose id matches runs its actions with a `manual` trigger. A lost

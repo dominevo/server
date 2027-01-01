@@ -65,6 +65,7 @@ describe('the media package', () => {
     expect(entryOf('media-transcode').dataFolders).toEqual([
       { path: 'sessions', policy: 'never', label: expect.any(String) },
       { path: 'identity', policy: 'never', label: expect.any(String) },
+      { path: 'offline', policy: 'never', label: expect.any(String) },
     ])
   })
 

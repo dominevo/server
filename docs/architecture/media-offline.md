@@ -1,0 +1,65 @@
+---
+title: A film or an episode taken offline on a phone
+covers:
+  - packages/addon-media-library/src/offline/**
+  - packages/addon-media-library/src/converter/offline/**
+  - packages/types/src/capabilities/media-offline.ts
+  - packages/types/src/ffmpeg/offline-copy.ts
+applies-to:
+  - packages/addon-media-library/src/offline/**
+  - packages/addon-media-library/src/converter/offline/**
+last-verified: 2027-01-01
+---
+
+# A film taken offline
+
+Why it is like this: [D1346](../decisions/adr-1346-a-film-taken-offline-is-one-finished-file-behind-a-ticket-of-its-own.md).
+Live conversion is another thing: [media-conversion.md](./media-conversion.md).
+
+## Who does what
+
+| Step | Where |
+| --- | --- |
+| The choices, who may, the copies and who holds them | `offline/copies.ts` |
+| What the file must be: as it is, or picture copied | `offline/choices.ts`, over `stream-decision.ts` |
+| The queue, one at a time, restart, disk limit | `converter/offline/queue.ts`, `job-files.ts`, `run-job.ts` |
+| The one ffmpeg child, held and let go | `converter/offline/maker.ts` |
+| The files of a ready copy and their tickets | `offline/open.ts` |
+| The addresses | `offline/plane.ts` |
+| Dropped, expired, swept hourly | `offline/lifecycle.ts` |
+
+The methods are on `mediaLibrary`: `offlineOptions`, `prepareOfflineCopy`, `listOfflineCopies`, `openOfflineCopy`,
+`dropOfflineCopy`, `checkOfflineCopies`. The event `media.offline-copy-changed` names a copy and nothing else; the list
+is the truth.
+
+## Choices
+
+Only `original` is offered: the file as it is when the phone plays it, else an MP4 whose picture is copied and whose
+sound is copied, or converted to AAC, as the live conversion decides. Its size is exact for the file as it is, and an
+estimate for one that has to be made. A file nobody probed, or one that only a new picture would serve, offers nothing
+and says why. Text subtitles become one WebVTT each; picture subtitles are not offered.
+
+## The queue
+
+One job at a time on a node, in the order asked. It waits, and the running child is stopped where it is, while a film
+holds a conversion slot or the detection guard holds new films back. While a child runs, the guard counts it as a
+conversion. Switching conversion off refuses new files to make; a file taken as it is needs none. The queue is on disk
+in the converter's data folder (`offline/<copyId>/`): a restart finds finished files ready and starts half-made ones
+again. All copies together may take 50 GB, and no file is started that would leave less than 10 % of the disk free.
+
+## Access
+
+`checkOfflineCopies` answers, for each copy a phone holds: `keep`, or `remove` with `no-longer-allowed`, `age-limit`,
+or `signed-out-elsewhere` (the person asking never asked for that copy). A title that left the library, and an id the
+hub does not know, are `keep`.
+
+An address answers `403` when its ticket is unknown or past its day, `404` when the person may not have the title or
+the file is gone, `412` when the source changed (the copy is then `failed (source-changed)`), `503` when what the person
+may see cannot be read.
+
+## Limits
+
+- On Windows the child cannot be stopped where it is: a running file is finished, and the next one waits.
+- The limit of 50 GB and the folder are not settings.
+- A person who lost the Media right cannot call `checkOfflineCopies`; their addresses answer `404`.
+- The subtitle files beside a film are read when the copy is opened, not when it is made.

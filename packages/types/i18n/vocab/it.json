@@ -310,6 +310,7 @@
   "eventCategory.integration.instances-changed": "Istanze di integrazione cambiate",
   "eventCategory.jobs.changed": "Job modificato",
   "eventCategory.keychain.changed": "Portachiavi modificato",
+  "eventCategory.media.offline-copy-changed": "Copia offline di un film cambiata",
   "eventCategory.metrics.node-processes-snapshot": "Processi dei nodi",
   "eventCategory.metrics.node-resources-snapshot": "Risorse dei nodi",
   "eventCategory.migration.applied": "Migrazione applicata",

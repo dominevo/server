@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2102 of 2118 methods.
+ * Coverage: 2111 of 2127 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -929,10 +929,12 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.binFiles": "Move files of a title (all without fileIds) to the bin of their library folder. A file that cannot be moved stays and is answered with its reason; the others go on. stopFetching also stops following the film or the series, and is refused with stop-fetching-unavailable, moving nothing, when the preview answers unavailable.",
   "mediaLibrary.browse": "One page of a section, filtered and ordered on the hub, with what every filter value would leave. A list of any length is read by handing nextCursor back: the cursor names the last title read, so a library that changes between two pages repeats none and skips none. An unreadable cursor is refused (bad-cursor).",
   "mediaLibrary.calendar": "Episodes of followed series airing, and followed movies coming out or to cinemas, after today and within days days, soonest first; includeToday adds today's, on disk or not.",
+  "mediaLibrary.checkOfflineCopies": "What the phone asks at each contact: for each copy it holds, keep it or remove it.",
   "mediaLibrary.closeStream": "End a stream of the caller.",
   "mediaLibrary.conversionSource": "The file of a film as one person may see it NOW, for the hub's own converter, which asks again while it serves them. It throws when that cannot be read: an unreadable answer is not \"hidden\".",
   "mediaLibrary.destination": "Where a file of one season belongs: the season folder the library already sees (named as it is on disk), else the series folder with a season folder named Season NN, else <first series library root>/<Title (Year)>/Season NN. Refused with unknown-follow or no-series-root (no series folder is configured to build a new path in).",
   "mediaLibrary.dismissContinue": "Take one title out of the caller's continue watching: a movie or a video by its id, a series by the id of any of its episodes or its own. Nothing of the watched history is deleted, and the title is listed again as soon as a position of the caller reaches the hub after the removal (the hub's own clock decides, never a device's). dismissed is false when the caller has nothing started there.",
+  "mediaLibrary.dropOfflineCopy": "Cancelled, or the phone has everything: its addresses stop.",
   "mediaLibrary.emptyBin": "Delete for good what one entry holds, or the whole bin without entryId.",
   "mediaLibrary.fetchSubtitle": "Download one search result and keep it as a sidecar of the item: the answer is the new track, served like any other (externalSubtitles). Spends one of the day's downloads; also refused with quota-exhausted. language names the track when the file does not.",
   "mediaLibrary.follow": "Follow a series or a movie, household-wide. kind defaults to series. A movie is followed by tmdbId alone (nothing else is accepted with kind: 'movie'), and is wanted once its home release has come and the library holds no file for it. Series: give the library seriesId, or a tmdbId for one not on disk, or a tvdbId (resolved to TMDB; tvdb-not-found when TMDB has none). fromSeason (default 1, every season) is the first season wanted. Idempotent: following again updates fromSeason. Fetches the aired-episode catalog at once. Refused with a code-prefixed message: not-a-series, no-tmdb-id, tmdb-not-configured, tmdb-not-found, tvdb-not-found.",
@@ -963,6 +965,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.listMatchCandidates": "Read-only: the titles a film or a series could be matched to, at most 20. Without term the name read from the file is searched. A search that failed is refused, never an empty list: tmdb-not-configured, tmdb-unavailable, besides the refusals of getMatch.",
   "mediaLibrary.listMoveTargets": "Where a film or a series can be kept: the library folders of its kind with free space and the folders they hold. Like every method of the files, for an administrator who signed in.",
   "mediaLibrary.listMovies": "Movies, sorted by title.",
+  "mediaLibrary.listOfflineCopies": "The caller's copies on this device. The event tells a change; this list is the truth.",
   "mediaLibrary.listRecentlyAdded": "The series and movies added most recently.",
   "mediaLibrary.listSeasonCovers": "The pictures one season of a series may take: the sources' posters of that season, the series poster and the picture files of its folder. A source that did not answer sets unread. Refused with unknown-item (also one hidden from the caller) or not-a-series.",
   "mediaLibrary.listSeasons": "The seasons of a series, with how many episodes the caller has watched.",
@@ -973,7 +976,10 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.lookupSeries": "Read-only: what a tvdbId resolves to (TMDB id, title, year) and whether that series is followed already. Resolves exactly as follow does and writes nothing; refused with tvdb-not-found (or tmdb-not-configured) the same way.",
   "mediaLibrary.markWatched": "Mark one item watched, or unwatched (watched: false also rewinds it).",
   "mediaLibrary.movieDestination": "Where a new file of one FOLLOWED movie belongs: the folder of the library item already holding its file, else <first movie library root>/<Title (Year)> (no year when unknown). Refused with not-followed (the TMDB id is not a followed movie) or no-movie-root (no movie folder is configured to build a new path in).",
+  "mediaLibrary.offlineOptions": "How a title can be taken offline by this phone. null when the id is unknown, hidden from the caller, or has no file.",
+  "mediaLibrary.openOfflineCopy": "The files of a ready copy, each with an address for this person and device. Asked again, new addresses for the same bytes. null when the copy is not the caller's, not ready, or not theirs to see any more.",
   "mediaLibrary.openStream": "How this device should play a film. The hub picks the first way that works: the file as it is, else the same picture in a segmented stream with the sound converted only if it must be. When the player then gives up, ask again with failed naming what was tried. A stream replaces the one this device had. null when the id is unknown, hidden from the caller, or has no file.",
+  "mediaLibrary.prepareOfflineCopy": "Ask for a copy. The same title, choice and tracks asked twice are the same copy. null as for offlineOptions.",
   "mediaLibrary.previewFileBin": "Read-only: what moving these files (all of the title's without fileIds) to the bin would do.",
   "mediaLibrary.previewMove": "Read-only: what moving the title to that folder would take, and what forbids it.",
   "mediaLibrary.previewUseFolder": "Read-only: which of the title's files a folder already has.",
@@ -1029,6 +1035,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaPlayerCommands.getCommands": "The command map of a media player: its overrides, sources and power style.",
   "mediaPlayerCommands.setCommands": "Save the command map of a media player.",
   "mediaTranscode.close": "End a stream and delete what it wrote. For the media library's own use.",
+  "mediaTranscode.makeOffline": "Queue the files of an offline copy; asked again for the same job it changes nothing but a failed one, which is tried again. For the media library's own use.",
+  "mediaTranscode.offlineJobs": "Where each job stands; one this converter does not hold is left out.",
+  "mediaTranscode.removeOffline": "Stop a job and delete its files. For the media library's own use.",
   "mediaTranscode.renew": "Keep a stream's conversion slot. For the media library's own use.",
   "mediaTranscode.start": "Open a stream of one title for one person on one device; the one that device had is replaced. For the media library's own use.",
   "meshNetwork.getStatus": "Return the current join state + endpoints + peer count. Cheap poll-target — admin UI hits this every few seconds.",

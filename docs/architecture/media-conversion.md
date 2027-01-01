@@ -23,6 +23,8 @@ last-verified: 2027-01-01
 
 # Films a player cannot take as they are
 
+A film or an episode taken offline is another thing: [media-offline.md](./media-offline.md).
+
 Why it is like this: [D1261](../decisions/adr-1261-a-film-a-player-cannot-take-is-copied-into-a-whole-film-playlist-behind-a-token-in-its-path.md);
 the limit and the guard: [D1282](../decisions/adr-1282-film-conversions-are-limited-per-node-and-give-way-to-the-cameras-detection.md).
 

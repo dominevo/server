@@ -31,9 +31,12 @@ export interface DiskQuestion {
 
 export type DiskRefusal = 'disk-full' | 'disk-unknown'
 
-export function diskRefusalOf(question: DiskQuestion): DiskRefusal | null {
+export function diskRefusalOf(
+  question: DiskQuestion,
+  limitBytes: number = DISK_LIMIT_BYTES,
+): DiskRefusal | null {
   const { usedBytes, expectedBytes, space } = question
-  if (usedBytes + expectedBytes > DISK_LIMIT_BYTES) return 'disk-full'
+  if (usedBytes + expectedBytes > limitBytes) return 'disk-full'
   if (space === null) return 'disk-unknown'
   return space.freeBytes - expectedBytes < space.totalBytes * DISK_FREE_FLOOR ? 'disk-full' : null
 }

@@ -2564,6 +2564,24 @@ export const useMediaLibraryRenewStream: typeof trpc.mediaLibrary.renewStream.us
 /** Generated alias around `trpc.mediaLibrary.closeStream.useMutation`. */
 export const useMediaLibraryCloseStream: typeof trpc.mediaLibrary.closeStream.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.closeStream.useMutation)
 
+/** Generated alias around `trpc.mediaLibrary.offlineOptions.useQuery`. */
+export const useMediaLibraryOfflineOptions: typeof trpc.mediaLibrary.offlineOptions.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.offlineOptions.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.prepareOfflineCopy.useMutation`. */
+export const useMediaLibraryPrepareOfflineCopy: typeof trpc.mediaLibrary.prepareOfflineCopy.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.prepareOfflineCopy.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.listOfflineCopies.useQuery`. */
+export const useMediaLibraryListOfflineCopies: typeof trpc.mediaLibrary.listOfflineCopies.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listOfflineCopies.useQuery)
+
+/** Generated alias around `trpc.mediaLibrary.openOfflineCopy.useMutation`. */
+export const useMediaLibraryOpenOfflineCopy: typeof trpc.mediaLibrary.openOfflineCopy.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.openOfflineCopy.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.dropOfflineCopy.useMutation`. */
+export const useMediaLibraryDropOfflineCopy: typeof trpc.mediaLibrary.dropOfflineCopy.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLibrary.dropOfflineCopy.useMutation)
+
+/** Generated alias around `trpc.mediaLibrary.checkOfflineCopies.useQuery`. */
+export const useMediaLibraryCheckOfflineCopies: typeof trpc.mediaLibrary.checkOfflineCopies.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.checkOfflineCopies.useQuery)
+
 /** Generated alias around `trpc.mediaLibrary.conversionSource.useQuery`. */
 export const useMediaLibraryConversionSource: typeof trpc.mediaLibrary.conversionSource.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.conversionSource.useQuery)
 

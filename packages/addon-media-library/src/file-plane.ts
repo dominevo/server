@@ -34,7 +34,7 @@ export function parseRange(header: string | undefined, size: number): RangeSpec 
   return { kind: 'range', start, end }
 }
 
-const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
+export const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
   ['.mkv', 'video/x-matroska'],
   ['.mp4', 'video/mp4'],
   ['.m4v', 'video/mp4'],
@@ -76,13 +76,13 @@ export type PumpExit =
   | 'access-unreadable'
 
 /** Asks again and again whether a response may go on. */
-interface Recheck {
+export interface Recheck {
   readonly everyMs: number
   readonly hidden: () => Promise<boolean>
 }
 
 /** Stream `start..end` of `path` to `res`, honouring backpressure; never reads a chunk the socket has not taken. */
-function pump(
+export function pump(
   path: string,
   start: number,
   end: number,

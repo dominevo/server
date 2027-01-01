@@ -310,6 +310,7 @@
   "eventCategory.integration.instances-changed": "67f088bd",
   "eventCategory.jobs.changed": "835fe400",
   "eventCategory.keychain.changed": "4d8ba45d",
+  "eventCategory.media.offline-copy-changed": "712d3db1",
   "eventCategory.metrics.node-processes-snapshot": "1c32a674",
   "eventCategory.metrics.node-resources-snapshot": "07d261e4",
   "eventCategory.migration.applied": "0763f066",

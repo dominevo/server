@@ -85,7 +85,7 @@ import type { MarkerSeasonSource, MarkerSourceEpisode } from './markers-service.
 import type { TrickplayService, TrickplaySource } from './trickplay.js'
 import { genresIn, resolveItemText, sortByShownTitle } from './item-text.js'
 import { type AgeOf, createAgeOf } from './title-age.js'
-import { maySee, NOT_HELD, type PersonRule } from './visibility.js'
+import { maySee, NOT_HELD, type PersonRule, whyNotSeen } from './visibility.js'
 
 /** A person who watched 90 % of an item has watched it. */
 export const WATCHED_FRACTION = 0.9
@@ -472,6 +472,23 @@ export class LibraryStore {
       })
     }
     return seen
+  }
+
+  /**
+   * Why a copy somebody took may not stay with them. One the library no longer holds has no age to
+   * judge: only what was hidden from them by hand still counts.
+   */
+  async whyHeldRefused(
+    userId: string,
+    itemId: string,
+    parentId: string | null,
+  ): Promise<'hidden' | 'age' | null> {
+    const rule = await this.ruleFor(userId)
+    const [row] = await this.queryItems({ where: { id: itemId }, limit: 1 })
+    if (row === undefined)
+      return whyNotSeen({ ...rule, maxAge: null }, { ...NOT_HELD, id: itemId, parentId })
+    const ages = rule.maxAge === null ? null : await this.agesOf([row])
+    return whyNotSeen(rule, { id: row.id, parentId: row.parentId, age: ages?.get(row.id) ?? null })
   }
 
   /**

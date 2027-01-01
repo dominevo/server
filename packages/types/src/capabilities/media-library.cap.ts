@@ -23,6 +23,15 @@ import {
   MediaUseFolderSchema,
   MediaTitleFilesSchema,
 } from './media-library-files.js'
+import {
+  MediaOfflineChoiceSchema,
+  MediaOfflineCopyIdSchema,
+  MediaOfflineCopySchema,
+  MediaOfflineOptionsSchema,
+  MediaOfflinePackageSchema,
+  MediaOfflinePrepareResultSchema,
+  MediaOfflineVerdictSchema,
+} from './media-offline.js'
 
 /**
  * `media-library` — the catalogue of the self-hosted media stack (D1120) and each
@@ -1326,6 +1335,66 @@ export const mediaLibraryCapability = {
       kind: 'mutation',
       caller: 'required',
     }),
+    /**
+     * How a title can be taken offline by this phone. `null` when the id is unknown, hidden from the
+     * caller, or has no file.
+     */
+    offlineOptions: method(
+      z.object({ itemId: NonEmptyString, player: MediaStreamPlayerSchema }),
+      MediaOfflineOptionsSchema.nullable(),
+      { caller: 'required' },
+    ),
+    /**
+     * Ask for a copy. The same title, choice and tracks asked twice are the same copy. `null` as for
+     * `offlineOptions`.
+     */
+    prepareOfflineCopy: method(
+      z.object({
+        itemId: NonEmptyString,
+        /** An id the device minted for itself. */
+        clientId: z.string().min(1).max(64),
+        player: MediaStreamPlayerSchema,
+        choice: MediaOfflineChoiceSchema,
+        /** Sound tracks by their index in the film; empty: the film's own first choice. */
+        audioTracks: z.array(NonNegativeInt).max(16),
+        /** Subtitles by the id `offlineOptions` gave them. */
+        subtitles: z.array(NonEmptyString).max(32),
+      }),
+      MediaOfflinePrepareResultSchema.nullable(),
+      { kind: 'mutation', caller: 'required' },
+    ),
+    /** The caller's copies on this device. The event tells a change; this list is the truth. */
+    listOfflineCopies: method(
+      z.object({ clientId: z.string().min(1).max(64) }),
+      z.array(MediaOfflineCopySchema).readonly(),
+      { caller: 'required' },
+    ),
+    /**
+     * The files of a ready copy, each with an address for this person and device. Asked again, new
+     * addresses for the same bytes. `null` when the copy is not the caller's, not ready, or not
+     * theirs to see any more.
+     */
+    openOfflineCopy: method(
+      z.object({
+        copyId: MediaOfflineCopyIdSchema,
+        clientId: z.string().min(1).max(64),
+        language: LanguageInputSchema,
+      }),
+      MediaOfflinePackageSchema.nullable(),
+      { kind: 'mutation', caller: 'required' },
+    ),
+    /** Cancelled, or the phone has everything: its addresses stop. */
+    dropOfflineCopy: method(
+      z.object({ copyId: MediaOfflineCopyIdSchema, clientId: z.string().min(1).max(64) }),
+      z.object({ dropped: z.boolean() }),
+      { kind: 'mutation', caller: 'required' },
+    ),
+    /** What the phone asks at each contact: for each copy it holds, keep it or remove it. */
+    checkOfflineCopies: method(
+      z.object({ copyIds: z.array(MediaOfflineCopyIdSchema).max(500) }),
+      z.array(MediaOfflineVerdictSchema).readonly(),
+      { caller: 'required' },
+    ),
     /**
      * The file of a film as one person may see it NOW, for the hub's own converter, which asks again
      * while it serves them. It throws when that cannot be read: an unreadable answer is not "hidden".

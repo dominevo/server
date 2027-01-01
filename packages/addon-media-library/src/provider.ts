@@ -1,6 +1,7 @@
 import type { CapCaller, IMediaLibraryProvider } from '@dominevo/types'
 import { createAgeLimitAdmin } from './age-limit-admin.js'
 import { type AuditEvent, type AuditWriter, NO_AUDIT } from './audit-ledger.js'
+import type { MediaOffline } from './offline/index.js'
 import type { MediaFiles } from './files/provider.js'
 import { LibraryBrowser } from './library-browser.js'
 import type { LibraryStore } from './library-store.js'
@@ -72,11 +73,12 @@ export async function audited<T>(
   return result
 }
 
-/** The library without the streams (`stream-session.ts`), the matching and the files (`files/`). */
+/** The library without the streams (`stream-session.ts`), matching, files and offline copies. */
 export type CatalogueProvider = Omit<
   IMediaLibraryProvider,
   | keyof MediaStreams
   | keyof MediaFiles
+  | keyof MediaOffline['provider']
   | 'getMatch'
   | 'listMatchCandidates'
   | 'setMatch'

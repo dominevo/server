@@ -45,6 +45,11 @@
             "path": "img-cache",
             "policy": "never",
             "label": "Resized image cache (rebuilt on demand)"
+          },
+          {
+            "path": "offline-packages",
+            "policy": "never",
+            "label": "Small files of offline copies (made again on demand)"
           }
         ],
         "category": "system",
@@ -96,6 +101,11 @@
             "path": "identity",
             "policy": "never",
             "label": "The id that keeps this hub's temporary files apart from another hub's"
+          },
+          {
+            "path": "offline",
+            "policy": "never",
+            "label": "Offline copies being kept for phones (made again on demand)"
           }
         ],
         "category": "system",

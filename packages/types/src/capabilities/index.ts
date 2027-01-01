@@ -4646,6 +4646,34 @@ export {
   MediaTranscodePlanSchema,
   mediaTranscodeCapability,
 } from './media-transcode.cap.js'
+export type {
+  MediaOfflineAudioTrack,
+  MediaOfflineChoice,
+  MediaOfflineCopy,
+  MediaOfflineFailure,
+  MediaOfflineFile,
+  MediaOfflineFileKind,
+  MediaOfflineJob,
+  MediaOfflineOption,
+  MediaOfflineOptions,
+  MediaOfflinePackage,
+  MediaOfflinePlan,
+  MediaOfflinePrepareResult,
+  MediaOfflineRefusal,
+  MediaOfflineRemoval,
+  MediaOfflineState,
+  MediaOfflineSubtitle,
+  MediaOfflineUnavailable,
+  MediaOfflineVerdict,
+} from './media-offline.js'
+export {
+  MEDIA_OFFLINE_CHOICES,
+  MediaOfflineChoiceSchema,
+  MediaOfflineCopyIdSchema,
+  MediaOfflineFailureSchema,
+  MediaOfflineOptionsSchema,
+  MediaOfflinePlanSchema,
+} from './media-offline.js'
 // ── Mesh networks (Tailscale / Headscale / ZeroTier) ────────────────
 //
 // Per-provider access from the admin UI uses the `mesh-network`

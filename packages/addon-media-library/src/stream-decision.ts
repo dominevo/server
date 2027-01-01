@@ -50,7 +50,7 @@ export type StreamDecision =
 const COVER_CODECS: readonly string[] = ['mjpeg', 'png', 'bmp', 'gif', 'webp']
 
 /** The sounds each player takes INSIDE a segmented stream; every other one is converted. */
-const CARRIED_SOUND: Readonly<Record<MediaStreamPlayer, readonly string[]>> = {
+export const CARRIED_SOUND: Readonly<Record<MediaStreamPlayer, readonly string[]>> = {
   ios: ['aac', 'ac3', 'eac3', 'alac', 'flac'],
   android: ['aac', 'opus', 'flac'],
   web: ['aac'],

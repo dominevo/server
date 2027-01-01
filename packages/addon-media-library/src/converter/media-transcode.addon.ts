@@ -3,12 +3,15 @@
  * copied, the sound copied or converted, and the result served as a segmented playlist (D1261).
  * Nothing survives a restart, on purpose: the folder of the last run is emptied before serving.
  */
+import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import {
   type AddonInitResult,
   BaseAddon,
   type ConfigUISchema,
   errMsg,
+  EventCategory,
   type IMediaTranscodeProvider,
   type MediaStreamState,
   type MediaTranscodeStartResult,
@@ -21,6 +24,8 @@ import { emptyChosenFolder, emptyDataFolder } from './clean-up.js'
 import { DetectionGuard } from './detection-guard.js'
 import { readDiskSpace } from './disk-budget.js'
 import { placesOfThisHub } from './hub-id.js'
+import { createMaker } from './offline/maker.js'
+import { OfflineQueue } from './offline/queue.js'
 import { readFilm } from './runner.js'
 import { StreamSessions } from './sessions.js'
 import {
@@ -39,6 +44,8 @@ import { createStreamPlaneHandler, HUB_PLANE_BASE, STREAM_PLANE_PREFIX } from '.
 import { extractSubtitles } from './subtitle-runner.js'
 
 const PLACES_KEY = 'places'
+/** Declared `never` in the manifest's `dataFolders`. */
+const OFFLINE_FOLDER = 'offline'
 
 /** What a start needs, in order: a failure names the one it stopped at. */
 type ConverterStep = 'settings' | 'identity' | 'binary' | 'folders' | 'stream-plane'
@@ -57,6 +64,7 @@ const NO_STREAM: MediaStreamState = { state: 'ended', endReason: null, waitingFo
 export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
   private sessions: StreamSessions | null = null
   private guard: DetectionGuard | null = null
+  private offline: OfflineQueue | null = null
   /** Held in memory: a start does not wait for the settings. */
   private settings: ConversionSettings = ConversionSettingsSchema.parse({})
   private places: Places = { hubId: '', dataDir: '', chosen: [] }
@@ -125,6 +133,11 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
         this.stopped ? SHUT_DOWN : (await this.readySessions()).start(input),
       renew: async (input) => this.sessions?.renew(input) ?? NO_STREAM,
       close: async (input) => this.sessions?.close(input) ?? NO_STREAM,
+      makeOffline: async (input) => (await this.readyQueue()).make(input),
+      offlineJobs: async ({ jobIds }) => (await this.readyQueue()).states(jobIds),
+      removeOffline: async ({ jobId }) => ({
+        removed: await (await this.readyQueue()).remove(jobId),
+      }),
     }
     if (this.fault === null) logger.info('media-transcode initialized')
     return {
@@ -144,6 +157,12 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
       )
     }
     return this.sessions
+  }
+
+  private async readyQueue(): Promise<OfflineQueue> {
+    await this.readySessions()
+    if (this.offline === null) throw new Error('the converter is not ready')
+    return this.offline
   }
 
   /** One preparation at a time: a second caller waits for the one in flight. */
@@ -169,6 +188,8 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
         await this.emptyFolders()
         this.openSessions(ffmpegPath)
       }
+      step = 'folders'
+      await this.offline?.start()
       step = 'stream-plane'
       await this.servePlane()
       if (this.fault !== null) logger.info('media-transcode is ready again')
@@ -199,7 +220,8 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
     const now = (): number => Date.now()
     const guard: DetectionGuard = new DetectionGuard({
       read: () => this.detectionLoad(),
-      running: () => sessions.running,
+      // A file being made loads the node as a stream does: it is never read as the normal.
+      running: () => sessions.running + (offline.working ? 1 : 0),
       enabled: () => this.settings.enabled,
       stopNewest: (detail) => sessions.stopNewest(detail),
       logger,
@@ -225,9 +247,31 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
       logger,
       now,
     })
+    const offline: OfflineQueue = new OfflineQueue({
+      dir: join(ctx.dataDir, OFFLINE_FOLDER),
+      source: (input) => ctx.api.mediaLibrary.conversionSource.query(input),
+      make: createMaker({ ffmpegPath }),
+      space: readDiskSpace,
+      enabled: () => this.settings.enabled,
+      mustWait: () => sessions.running > 0 || guard.holding,
+      announce: (copyId) => this.announceCopy(copyId),
+      logger,
+      now,
+    })
+    this.offline = offline
     this.sessions = sessions
     this.guard = guard
     guard.start()
+  }
+
+  private announceCopy(copyId: string): void {
+    this.ctx.eventBus.emit({
+      id: randomUUID(),
+      timestamp: new Date(),
+      source: { type: 'addon', id: this.ctx.id },
+      category: EventCategory.MediaOfflineCopyChanged,
+      data: { copyId },
+    })
   }
 
   /** The address the streams are read at. Served once, and only after the folders were emptied. */
@@ -246,7 +290,8 @@ export class MediaTranscodeAddon extends BaseAddon<Record<string, never>> {
     this.stopped = true
     this.guard?.stop()
     this.guard = null
-    await this.sessions?.shutdown()
+    await Promise.all([this.offline?.shutdown(), this.sessions?.shutdown()])
+    this.offline = null
     this.sessions = null
     this.planeServed = false
   }

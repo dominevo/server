@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { AnnouncedSeasonSchema } from './announced-seasons.js'
 import type { DbCollectionDeclaration } from './db.js'
 import { FILE_DECLARATIONS } from './files/declarations.js'
+import { OFFLINE_DECLARATIONS } from './offline/declarations.js'
 import { MATCHES_DECLARATION } from './match-cache.js'
 import { PERSON_NAMES_DECLARATION } from './person-names.js'
 import { ItemDetailsSchema } from './item-details.js'
@@ -453,6 +454,7 @@ const int = (name: string, notNull = false) => ({
 
 export const COLLECTIONS: readonly DbCollectionDeclaration[] = [
   ...FILE_DECLARATIONS,
+  ...OFFLINE_DECLARATIONS,
   {
     collection: ITEMS,
     primaryKey: ['id'],
