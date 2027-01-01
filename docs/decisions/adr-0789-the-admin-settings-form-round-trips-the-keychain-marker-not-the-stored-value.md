@@ -87,6 +87,11 @@ specs now assert that the view round-trips and the value never does.
   view, not the value; its owner must resolve the ref it names.
 - A JSON textarea that holds a declared secret stays inline (D787) and is
   rendered as before.
+- The same view reaches an app that draws its own secret field. Its box is the
+  kit's (`SecretField`, `stored`, host API 39): the kit, not the app, asks for
+  the value on an administrator's press, through the audited reveal and for the
+  app's own addon only. The app's code never holds it, and it is hidden again
+  when the page or the app is left (planning#1785).
 
 ## Enforcement
 

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Apps can show rows a person puts in order (ReorderList) and pick single settings fields to draw (host API 38).
+- Settings screens with fixed tabs and a fixed Save / Discard bar (SettingsFrame, useSettingsDraft), and the eye on a stored key (host API 39).
 
 ## [0.1.25] - 2026-12-30
 

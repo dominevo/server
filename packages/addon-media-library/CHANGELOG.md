@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Media settings: the Library and Services tabs are now rows that open a page each, with the sources of the details ordered by dragging and the import of followed series and movies run separately.
 - Media settings: true state for online subtitles, errors with retry, a question before unsaved sources are lost, and saves that no longer overwrite newer changes
+- On the newest app, the Media settings keep their tabs and the Save / Discard bar in place, and an administrator can look at a source's stored key.
 
 ## [0.1.74] - 2027-01-01
 

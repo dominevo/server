@@ -9,13 +9,14 @@ import { MediaSettingsSourceScreen } from '../MediaSettingsSourceScreen.js'
 import { MediaSettingsSourcesScreen } from '../MediaSettingsSourcesScreen.js'
 import { parseMediaPath } from '../media-routes.js'
 import { fakeHost } from './host-stubs/fake-host.js'
-import { setKitReorderList } from './host-stubs/viewer-kit.js'
+import { setKitReorderList, setKitSettingsFrame } from './host-stubs/viewer-kit.js'
 import { mountScreen } from './mount.js'
 
 beforeEach(() => setKitReorderList(true))
 afterEach(() => {
   cleanup()
   setKitReorderList(false)
+  setKitSettingsFrame(false)
 })
 
 const KEY = { $secret: 'secret://k', v: 1, set: true }
@@ -130,6 +131,16 @@ describe('a settings page', () => {
 const written = (): unknown[] =>
   fakeHost.mutations.filter((m) => m.method === 'updateScopedSettings').map((m) => m.input)
 
+describe('on a viewer with a settings frame', () => {
+  it('the frame draws the tabs, and the page none of its own', () => {
+    setKitSettingsFrame(true)
+    const view = asAdmin(createElement(MediaSettingsScreen, {}))
+    const frame = view.getByTestId('kit-frame')
+    expect(frame.getAttribute('data-tabs')).toBe('You,Library,Services,People')
+    expect(view.queryByRole('tab')).toBeNull()
+  })
+})
+
 describe('the sources of the details', () => {
   it('a new order is a draft: nothing is written until Save, then the whole rows', async () => {
     const view = asAdmin(createElement(MediaSettingsSourcesScreen))
@@ -172,6 +183,12 @@ describe('the sources of the details', () => {
         ),
       },
     })
+  })
+
+  it('the kit is handed the stored key as it was served, to show it on a press', async () => {
+    const view = asAdmin(createElement(MediaSettingsSourceScreen, { source: 'tmdb' }))
+    const held = await view.findByTestId('secret-stored')
+    expect(held.getAttribute('data-stored')).toBe(JSON.stringify(KEY))
   })
 
   it('a typed key replaces it, and Clear removes it', async () => {

@@ -21,7 +21,8 @@ import { MediaCatalogueScreen } from './MediaCatalogueScreen.js'
 import { MediaHomeScreen } from './MediaHomeScreen.js'
 import { useMediaFrame } from './media-frame.js'
 import { offeredSection, offeredSections } from './media-offered.js'
-import { MediaSettingsBody } from './MediaSettingsScreen.js'
+import { HAS_ADMIN_KIT } from './MediaAdminSection.js'
+import { MediaSettingsBody, useMediaSettingsTabs } from './MediaSettingsScreen.js'
 import {
   MEDIA_SEARCH,
   MEDIA_SECTIONS,
@@ -51,6 +52,14 @@ export function browseStateKey(section: MediaSection, requestId: number): string
 
 /** The app's settings as the kit's own page, which the kit puts in its bar or behind an action. */
 const KIT_SETTINGS: KitAppSettings = { render: () => <MediaSettingsBody /> }
+
+/** With its tabs, which a viewer with host API 39 draws in its own frame; an older one draws `render`. */
+function useTabbedSettings(): KitAppSettings {
+  const tabs = useMediaSettingsTabs()
+  return { ...KIT_SETTINGS, tabs }
+}
+// Evaluated once per app, so the hook inside is either always or never called.
+const useKitSettings = HAS_ADMIN_KIT ? useTabbedSettings : (): KitAppSettings => KIT_SETTINGS
 /** A kit that takes no more sections than this would add an entry beside the page's own button. */
 const SECTIONS_BESIDE_SETTINGS = 4
 
@@ -150,6 +159,7 @@ function BarSections({ initial, forced }: BarSectionsProps): React.JSX.Element {
     requestedMounts += 1
     return forced ? requestKey(requestedMounts) : browseStateKey(initial, requestedMounts)
   })
+  const settings = useKitSettings()
   const sections = useMemo<readonly KitAppSection[]>(
     () =>
       offeredSections().map((spec) => ({
@@ -165,7 +175,7 @@ function BarSections({ initial, forced }: BarSectionsProps): React.JSX.Element {
       sections={sections}
       initial={offeredSection(initial)}
       stateKey={stateKey}
-      {...(settingsInKit() ? { settings: KIT_SETTINGS } : {})}
+      {...(settingsInKit() ? { settings } : {})}
       persistent={<MediaCastBar />}
     />
   )

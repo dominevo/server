@@ -1,7 +1,8 @@
 /**
  * MediaSettingsSourceScreen — one source of a title's details: whether it is used, its key where it
- * needs one, and where that key is had. The stored key is never read here: the field says whether one
- * is set and takes a new one, or its removal. A draft until Save, and leaving with one asks first.
+ * needs one, and where that key is had. The stored key is never read here: the field is handed its
+ * view as served, and on host API 39 the kit shows it to an administrator on a press. A draft until
+ * Save, and leaving with one asks first.
  */
 import React, { useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
@@ -142,6 +143,7 @@ function Source({ row, used, onUsed, change, onChange }: SourceProps): React.JSX
                 testID="media-settings-source-key"
                 label={t(guide.keyKey)}
                 isSet={isSecretSet(row.apiKey)}
+                stored={row.apiKey}
                 change={change}
                 onChange={onChange}
               />

@@ -417,6 +417,23 @@ export let ReorderList: typeof KitReorderList | undefined
 export function setKitReorderList(present: boolean): void {
   ReorderList = present ? KitReorderList : undefined
 }
+interface FrameProps {
+  readonly tabs?: readonly StubFrameTab[]
+}
+interface StubFrameTab {
+  readonly id: string
+  readonly label: string
+  readonly render: () => ReturnType<typeof createElement>
+}
+function KitSettingsFrame({ tabs = [] }: FrameProps): ReturnType<typeof createElement> {
+  const names = tabs.map(({ label }) => label).join(',')
+  return createElement('div', { 'data-testid': 'kit-frame', 'data-tabs': names }, tabs[0]?.render())
+}
+/** Host API 39. Absent by default, like an older viewer; a spec sets it. */
+export let SettingsFrame: typeof KitSettingsFrame | undefined
+export function setKitSettingsFrame(present: boolean): void {
+  SettingsFrame = present ? KitSettingsFrame : undefined
+}
 export const SaveDiscardBar = (p: {
   readonly onSave: () => void
   readonly onDiscard: () => void
@@ -431,13 +448,18 @@ export const KEEP_SECRET = { kind: 'keep' } as const
 export const SecretField = (p: {
   readonly label: string
   readonly isSet: boolean
+  readonly stored?: unknown
   readonly change: { readonly kind: string; readonly value?: string }
   readonly onChange: (change: { readonly kind: string; readonly value?: string }) => void
 }): ReturnType<typeof createElement> =>
   createElement(
     'div',
     null,
-    createElement('span', null, p.isSet ? 'Set' : 'Not set'),
+    createElement(
+      'span',
+      { 'data-testid': 'secret-stored', 'data-stored': JSON.stringify(p.stored) },
+      p.isSet ? 'Set' : 'Not set',
+    ),
     createElement('input', {
       'aria-label': p.label,
       value: p.change.value ?? '',

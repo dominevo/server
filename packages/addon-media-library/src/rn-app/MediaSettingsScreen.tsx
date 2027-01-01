@@ -83,11 +83,25 @@ export function MediaSettingsScreen({ section }: SettingsParams): React.JSX.Elem
     form: 'inner',
     title: t(alone ? 'media.player.onlineTitle' : 'media.settings.title'),
   })
+  if (!alone && HAS_ADMIN_KIT && ViewerKit.SettingsFrame !== undefined) return <FramedSettings />
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <KitScreenScroll contentContainerStyle={styles.content}>
         {alone ? <MediaAdminForm sectionIds={[section]} /> : <MediaSettingsBody />}
       </KitScreenScroll>
+    </View>
+  )
+}
+
+/** The tabs in the kit's own frame (host API 39): a fixed header, and a fixed Save / Discard. */
+function FramedSettings(): React.JSX.Element | null {
+  const { colors } = useKitTheme()
+  const tabs = useMediaSettingsTabs()
+  const Frame = ViewerKit.SettingsFrame
+  if (Frame === undefined) return null
+  return (
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <Frame tabs={tabs} testID="media-settings-tabs" />
     </View>
   )
 }
