@@ -4,7 +4,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ncDurableRecordKinds } from '../../notification-center/nc-durable-record-kinds.js'
 import { NC_LIVENESS_COLLECTION } from '../../notification-center/liveness-ledger.js'
-import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import {
+  makeSilentLogger,
+  mergeSilentLogger,
+} from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { makeFakeRecords } from '../../pipeline-analytics/__tests__/fake-records.js'
 import { pipelineAnalyticsRecordKinds } from '../../pipeline-analytics/record-kinds.js'
 import { DurableLedger, type DurableLedgerSpec } from '../durable-ledger.js'
@@ -106,5 +109,34 @@ describe('DurableLedger records path', () => {
     })
     await Promise.resolve()
     expect(records.tables.get('liveness')?.has('device:102')).toBe(true)
+  })
+
+  it('says so when its row cap stops the load before the kind ran out of rows', async () => {
+    const warns: { message: string; meta: Record<string, unknown> }[] = []
+    const logger = mergeSilentLogger({
+      warn: (message: string, ctx?: { meta?: Record<string, unknown> }) => {
+        warns.push({ message, meta: ctx?.meta ?? {} })
+      },
+    })
+    const kind = records.records.kind(ncDurableRecordKinds.liveness)
+    const writer = new DurableLedger({ spec, kind, logger: makeSilentLogger() })
+    for (let i = 0; i < 5; i += 1) {
+      await writer.put({
+        subject: `device:${String(i)}`,
+        state: 'online',
+        kind: 'device-online',
+        updatedAt: i,
+      })
+    }
+
+    const whole = new DurableLedger({ spec: { ...spec, loadLimit: 5 }, kind, logger })
+    expect((await whole.load()).length).toBe(5)
+    expect(warns.filter((w) => w.message.includes('row cap'))).toHaveLength(0)
+
+    const cut = new DurableLedger({ spec: { ...spec, loadLimit: 3 }, kind, logger })
+    expect((await cut.load()).length).toBe(3)
+    const said = warns.filter((w) => w.message.includes('row cap'))
+    expect(said).toHaveLength(1)
+    expect(said[0]?.meta).toMatchObject({ collection: COLLECTION, loadLimit: 3, loaded: 3 })
   })
 })

@@ -165,8 +165,9 @@ export interface DurableLedgerSpec<TRow> {
    */
   readonly deviceIdOf?: (row: TRow) => number | undefined
   /**
-   * Query cap on the boot reseed. A generous ceiling that still bounds a
-   * pathological read; the owner sets it from the row set it expects.
+   * Row cap on the boot reseed, across all its pages. A generous ceiling that
+   * still bounds a pathological read; the owner sets it from the row set it
+   * expects, and a load that it stops says so.
    */
   readonly loadLimit?: number
 }
@@ -218,10 +219,14 @@ export class DurableLedger<TRow> {
       let skipped = 0
       let seen = 0
       const cap = this.spec.loadLimit ?? DEFAULT_LOAD_LIMIT
+      let hitRowCap = false
       let cursor: string | undefined
       for (;;) {
         const limit = Math.min(QUERY_PAGE, cap - seen)
-        if (limit <= 0) break
+        if (limit <= 0) {
+          hitRowCap = true
+          break
+        }
         const page = await this.kind.query({
           limit,
           ...(cursor === undefined ? {} : { cursor }),
@@ -241,6 +246,18 @@ export class DurableLedger<TRow> {
       this.mirror.clear()
       for (const [key, row] of next) this.mirror.set(key, row)
       this.answered = true
+      if (hitRowCap) {
+        // The mirror is the read surface: rows past the cap are not in it, and
+        // a key that is not in it seeds as if it had never been held.
+        this.logger.warn('durable load stopped at its row cap — rows past it are NOT in memory', {
+          meta: {
+            collection: this.spec.collection,
+            kind: this.kind.name,
+            loadLimit: cap,
+            loaded: seen,
+          },
+        })
+      }
       if (skipped > 0) {
         this.logger.warn('durable rows skipped as malformed — they gate NOTHING', {
           meta: { collection: this.spec.collection, kind: this.kind.name, skipped },

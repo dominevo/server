@@ -191,7 +191,8 @@ export class EventLedgerCollection {
       const ids: string[] = []
       for (const trackId of trackIds) {
         if (typeof trackId !== 'string') continue
-        const rows = await this.query({ where: { trackId }, limit: 100_000 })
+        // Every row of the track: no limit, so the read walks the cursor to the end.
+        const rows = await this.query({ where: { trackId } })
         for (const row of rows) ids.push(row.id)
       }
       if (ids.length === 0) return 0
