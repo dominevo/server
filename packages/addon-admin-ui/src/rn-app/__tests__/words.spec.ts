@@ -25,6 +25,7 @@ describe.each([
     expect(app['dashboardsApp.homeWord']).toBe(web.dashboards.people.homeWord)
     expect(app['dashboardsApp.owner']).toBe(web.dashboards.people.owner)
     expect(app['dashboardsApp.nameless']).toBe(web.dashboards.people.nameless)
+    expect(app['dashboardsApp.people.nobody']).toBe(web.dashboards.people.nobody)
   })
 
   it('says what came of a command as the web page does', () => {

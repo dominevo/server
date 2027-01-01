@@ -259,5 +259,8 @@
   "dashboardsApp.agenda.dayAt": "{{day}} {{time}}",
   "dashboardsApp.agenda.dayAllDay": "{{day}}, all day",
   "dashboardsApp.events.none": "Nothing seen recently",
-  "dashboardsApp.events.retry": "Could not be read. Tap to retry"
+  "dashboardsApp.events.retry": "Could not be read. Tap to retry",
+  "dashboardsApp.people.atHome": "At home",
+  "dashboardsApp.people.out": "Out",
+  "dashboardsApp.people.nobody": "Nobody to show"
 }

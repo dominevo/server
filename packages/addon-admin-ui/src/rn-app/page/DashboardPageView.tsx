@@ -16,6 +16,7 @@ import {
   useState,
 } from 'react'
 import { Text, useWindowDimensions, View } from 'react-native'
+import { usePeopleRead } from '../../dashboards/data/people'
 import type { DashboardsPort } from '../../dashboards/data/port'
 import { type Rooms, roomIdOf, useRoomsRead } from '../../dashboards/data/rooms'
 import { useJudgedVerdicts } from '../../dashboards/data/use-verdicts'
@@ -95,14 +96,15 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
   const rooms: Rooms = useRoomsRead(PERSON, widgets)
   const own = useMemo(() => devicesOf(page), [page])
   const onPage = useMemo(() => [...own, ...rooms.deviceIds], [own, rooms.deviceIds])
+  const household = usePeopleRead(PERSON, widgets)
   const childIds = useChildIds(onPage)
   // The devices of the group whose sheet is open: read with the page, so that they are commanded as
   // any of its devices, and no longer once the sheet is another one.
   const [named, setNamed] = useState<SheetMembers | null>(null)
   const members = membersOf(sheet, named)
   const others = useMemo(
-    () => [...rooms.deviceIds, ...childIds, ...members],
-    [rooms.deviceIds, childIds, members],
+    () => [...rooms.deviceIds, ...household.deviceIds, ...childIds, ...members],
+    [rooms.deviceIds, household.deviceIds, childIds, members],
   )
   const tiles = useWidgetTiles(PERSON, own, others)
   const { layout, columns } = useShownLayout(page, window.width, judge)
@@ -164,7 +166,13 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
       const roomId = roomIdOf(widget)
       const room = roomId === undefined ? NO_ROOM : rooms.readOf(roomId)
       const deviceId = drawnDeviceOf({ widget })
-      const ids = room.status === 'ok' ? room.room.deviceIds : toldDevicesOf(widget)
+      const ofHouse = household.readOf(widget)
+      const ids =
+        room.status === 'ok'
+          ? room.room.deviceIds
+          : widget.widgetId === 'people' && ofHouse.status === 'ok'
+            ? ofHouse.people.flatMap((person) => person.deviceIds)
+            : toldDevicesOf(widget)
       const devices = ids.map((one): CellDevice => ({ deviceId: one, read: tiles.tileOf(one) }))
       const command = deviceId === undefined ? undefined : outcomes.get(deviceId)?.status
       const running = ids.filter((one) => outcomes.get(one)?.status === 'running').join(',')
@@ -192,6 +200,7 @@ export function DashboardPageView(props: DashboardPageViewProps): ReactElement {
     [
       byId,
       rooms,
+      household,
       tiles,
       stale,
       outcomes,

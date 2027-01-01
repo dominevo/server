@@ -10,18 +10,18 @@ import type { TileRead } from '../../dashboards/data/page-tiles'
 import type { RoomRead } from '../../dashboards/data/rooms'
 import { drawnDevice } from '../../dashboards/model/containers'
 import type { GridSize } from '../../dashboards/model/layout'
+import { quickFormOf } from '../../dashboards/model/quick-keys'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { textSetting } from '../../dashboards/model/widget-name'
 import { handlersFor } from '../commands/handlers'
 import type { Outcome } from '../commands/outcome'
+import type { Sent } from '../commands/send'
 import { useAim } from '../commands/use-aim'
 import type { KeyPressed } from '../commands/use-commander'
 import { useRemoteKeys } from '../commands/use-remote-keys'
-import type { Sent } from '../commands/send'
-import { isQuick } from '../map/quick'
-import { quickFormOf } from '../../dashboards/model/quick-keys'
-import { drawnDeviceOf, mapWidget } from '../map/widget'
 import type { Drawn } from '../map/drawn'
+import { isQuick } from '../map/quick'
+import { drawnDeviceOf, mapWidget } from '../map/widget'
 import { useCovered } from '../tiles/covered'
 import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
@@ -31,6 +31,7 @@ import { ClockCell } from './ClockCell'
 import { EnergyCell } from './EnergyCell'
 import { EventsCell } from './EventsCell'
 import { NoteCell } from './NoteCell'
+import { PeopleCell } from './PeopleCell'
 import { TileView } from './TileView'
 import { useDayTrend } from './use-day-trend'
 import { usePlaying } from './use-playing'
@@ -212,6 +213,7 @@ const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
   clock: ClockCell,
   energy: EnergyCell,
   note: NoteCell,
+  people: PeopleCell,
   weather: WeatherCell,
 }
 

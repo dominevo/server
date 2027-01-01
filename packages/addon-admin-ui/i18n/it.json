@@ -259,5 +259,8 @@
   "dashboardsApp.agenda.dayAt": "{{day}} {{time}}",
   "dashboardsApp.agenda.dayAllDay": "{{day}}, tutto il giorno",
   "dashboardsApp.events.none": "Nessun evento recente",
-  "dashboardsApp.events.retry": "Lettura non riuscita. Tocca per riprovare"
+  "dashboardsApp.events.retry": "Lettura non riuscita. Tocca per riprovare",
+  "dashboardsApp.people.atHome": "A casa",
+  "dashboardsApp.people.out": "Fuori",
+  "dashboardsApp.people.nobody": "Nessuno da mostrare"
 }
