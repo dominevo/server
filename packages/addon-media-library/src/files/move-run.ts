@@ -34,6 +34,8 @@ const TIMED_MS = 2_000
 interface Running {
   move: MoveRow
   stop: boolean
+  /** Who asked for the stop. */
+  stoppedBy: string | null
   step: MediaMoveStatus['step']
   currentFile: string | null
   waiting: boolean
@@ -53,7 +55,7 @@ export interface MoveRunner {
   /** `userId`: who asks, so the answer says whether the move is theirs. */
   readonly status: (userId: string, moveId?: string) => Promise<MediaMoveStatus | null>
   /** Stops a copy, or ends a last step that is not advancing. */
-  readonly stop: (moveId: string) => Promise<boolean>
+  readonly stop: (userId: string, moveId: string) => Promise<boolean>
   /**
    * At start-up, and on a later pass: undoes an interrupted copy, goes on with an interrupted last
    * step. It runs in the background: a caller that must see it over asks `settled`.
@@ -156,14 +158,16 @@ export function createMoveRunner(ctx: BinContext, ended: () => void = () => {}):
   const destination = async (move: MoveRow, root: string, copied: boolean): Promise<Destination> =>
     destinationOf(ctx, move, await records.files(move.id), root, copied)
 
+  /** Only the person who stopped their own move knows how it ended without being told. */
+  const noticeAfter = (run: Running): MoveRow['notice'] =>
+    run.stoppedBy === run.move.userId ? 'none' : 'owed'
+
   const abort = async (
     run: Running,
     state: 'stopped' | 'failed' | 'interrupted',
     reason: MediaMoveReason,
   ): Promise<void> => {
-    // Stopped is the person's own Interrupt: they know.
-    const notice = state === 'stopped' ? 'none' : 'owed'
-    await save(run, { state, reason, notice, endedAt: deps.now() })
+    await save(run, { state, reason, notice: noticeAfter(run), endedAt: deps.now() })
     await clearParts(ctx, records, run.move)
     deps.logger.info('move to another folder not done', {
       tags: { itemId: run.move.itemId },
@@ -432,8 +436,7 @@ export function createMoveRunner(ctx: BinContext, ended: () => void = () => {}):
       reason,
       filesDone: done.length,
       filesKept: kept,
-      // An administrator ended it by hand: they know.
-      notice: reason === 'ended' ? 'none' : 'owed',
+      notice: noticeAfter(run),
       endedAt: deps.now(),
     }
     await records.put(run.move)
@@ -584,6 +587,7 @@ export function createMoveRunner(ctx: BinContext, ended: () => void = () => {}):
   const runOf = (move: MoveRow, step: Running['step']): Running => ({
     move,
     stop: false,
+    stoppedBy: null,
     step,
     currentFile: null,
     waiting: false,
@@ -652,7 +656,8 @@ export function createMoveRunner(ctx: BinContext, ended: () => void = () => {}):
       itemId: move.itemId,
       title: move.title,
       state: move.state === 'copying' || move.state === 'finishing' ? 'running' : move.state,
-      step: run === null ? null : run.step,
+      // A last step left pending has no run, and is still the last step.
+      step: move.state === 'finishing' ? 'remove' : (run?.step ?? null),
       filesDone: move.filesDone,
       filesTotal: move.filesTotal,
       filesKept: move.filesKept,
@@ -668,7 +673,8 @@ export function createMoveRunner(ctx: BinContext, ended: () => void = () => {}):
         move.state === 'copying'
           ? run !== null
           : move.state === 'finishing' && (run?.waiting ?? true),
-      reason: move.reason,
+      // While a pass works, why an earlier one waited is not what is happening now.
+      reason: run !== null && isOpen(move) ? null : move.reason,
       keptFiles: [...move.keptFiles],
     }
   }
@@ -753,35 +759,43 @@ export function createMoveRunner(ctx: BinContext, ended: () => void = () => {}):
     },
 
     status: async (userId, moveId) => {
-      const run = running
-      if (run !== null && (moveId === undefined || moveId === run.move.id)) {
-        const files = await records.files(run.move.id)
-        const count = (state: MoveFileRow['state']): number =>
-          files.filter((file) => file.state === state).length
-        return statusOf(
-          {
-            ...run.move,
-            // Until the last step no file has moved yet: what is counted is the copies made.
-            filesDone:
-              run.step === 'remove' ? Math.max(count('done'), run.move.filesDone) : count('copied'),
-            filesKept: Math.max(count('kept'), run.move.filesKept),
-          },
-          run,
-          userId,
-        )
+      const moves = async (): Promise<MoveRow | undefined> => {
+        const all = (await records.moves()).toSorted((a, b) => b.at - a.at)
+        return moveId === undefined ? all[0] : all.find((row) => row.id === moveId)
       }
-      const moves = (await records.moves()).toSorted((a, b) => b.at - a.at)
-      const move = moveId === undefined ? moves[0] : moves.find((row) => row.id === moveId)
-      return move === undefined ? null : statusOf(move, null, userId)
+      const run =
+        running !== null && (moveId ?? running.move.id) === running.move.id ? running : null
+      const move = run?.move ?? (await moves())
+      if (move === undefined) return null
+      if (run === null && move.state !== 'finishing') return statusOf(move, null, userId)
+      const files = await records.files(move.id)
+      const count = (state: MoveFileRow['state']): number =>
+        files.filter((file) => file.state === state).length
+      // A move that ended a moment ago has its totals, and no records left to count.
+      if (!isOpen(move)) return statusOf(move, run, userId)
+      return statusOf(
+        {
+          ...move,
+          // Until the last step no file has moved yet: what is counted is the copies made.
+          filesDone:
+            move.state === 'finishing' ? Math.max(count('done'), move.filesDone) : count('copied'),
+          filesKept: Math.max(count('kept'), move.filesKept),
+        },
+        run,
+        userId,
+      )
     },
 
-    stop: async (moveId) => {
+    stop: async (userId, moveId) => {
       const run = running
       if (run !== null) {
         const stoppable =
           run.move.id === moveId &&
           (run.move.state === 'copying' || (run.move.state === 'finishing' && run.waiting))
-        if (stoppable) run.stop = true
+        if (stoppable) {
+          run.stop = true
+          run.stoppedBy = userId
+        }
         return stoppable
       }
       if (claimed) return false
@@ -791,7 +805,7 @@ export function createMoveRunner(ctx: BinContext, ended: () => void = () => {}):
       try {
         const move = (await records.moves()).find((row) => row.id === moveId)
         if (move?.state !== 'finishing') return false
-        launch(() => guarded({ ...runOf(move, 'remove'), stop: true }, finish))
+        launch(() => guarded({ ...runOf(move, 'remove'), stop: true, stoppedBy: userId }, finish))
         launched = true
         await work
         return true

@@ -58,7 +58,12 @@ export function useMoveStatus(): UseQueryResult<MediaMoveStatus | null> {
     enabled: admin && looking,
     staleTime: 0,
     retry: false,
-    refetchInterval: (query) => movePollMs(query.state.data, looking),
+    refetchInterval: (query) =>
+      movePollMs(
+        query.state.data,
+        looking,
+        query.state.status === 'error' || query.state.errorUpdatedAt > query.state.dataUpdatedAt,
+      ),
     queryFn: async () => parseMoveStatus(await askLibrary(client, 'getMoveStatus', {})),
   })
   const state = status.data?.state

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MediaFilesScreen } from '../MediaFilesScreen.js'
 import { MediaFolderPreviewScreen } from '../MediaFolderPreviewScreen.js'
 import { MediaFolderScreen } from '../MediaFolderScreen.js'
@@ -167,6 +167,91 @@ describe('while it moves', () => {
       admin,
     )
     await waitFor(() => view.getByTestId('media-files-moving'))
+  })
+})
+
+describe('a last step left pending', () => {
+  const pending = running({
+    step: 'remove',
+    reason: 'library-absent',
+    filesDone: 4,
+    secondsLeft: null,
+    currentFile: null,
+  })
+
+  it('says what waits and why, and what Interrupt really does', async () => {
+    const view = folder({
+      'mediaLibrary.getMoveStatus': pending,
+      'mediaLibrary.stopMove': { stopping: true },
+    })
+    await waitFor(() => view.getByTestId('media-folder-pending'))
+    expect(view.getByTestId('media-folder-pending').textContent).toContain(
+      'The disk of the destination folder is not there.',
+    )
+    expect(view.queryByText(/originals are still in place/)).toBeNull()
+    expect(view.getByText('4 of 25 files')).toBeTruthy()
+    fakeHost.confirmAnswer = false
+    fireEvent.click(view.getByTestId('media-folder-stop'))
+    await waitFor(() => expect(fakeHost.confirms).toHaveLength(1))
+    expect(fakeHost.confirmMessage).toContain(
+      'Files already moved stay in the new folder, the others stay where they were. Nothing is deleted.',
+    )
+  })
+})
+
+describe('a read of the move that failed', () => {
+  it('shows the error over “never moved”, not the chooser', async () => {
+    let fails = false
+    const view = folder({
+      'mediaLibrary.getMoveStatus': () => {
+        if (fails) throw new Error('offline')
+        return null
+      },
+    })
+    await waitFor(() => view.getByTestId('media-folder-new'))
+    fails = true
+    await act(() => view.client.refetchQueries())
+    await waitFor(() => view.getByText('Could not read the folders'))
+    expect(view.queryByTestId('media-folder-new')).toBeNull()
+  })
+})
+
+describe('a preview that changed before the press', () => {
+  const answers = <T>(first: T, then: T): (() => T) => {
+    let asked = 0
+    return () => (asked++ === 0 ? first : then)
+  }
+
+  it('shows the new one and waits for another press', async () => {
+    const view = previewPage('use', {
+      'mediaLibrary.previewUseFolder': answers(usePreview(), usePreview({ historyLost: 3 })),
+      'mediaLibrary.useFolder': {
+        changed: 24,
+        found: 24,
+        total: 25,
+        historyLost: 3,
+        refusal: null,
+      },
+    })
+    await waitFor(() => view.getByTestId('media-folder-start'))
+    fireEvent.click(view.getByTestId('media-folder-start'))
+    await waitFor(() => view.getByTestId('media-folder-changed'))
+    expect(view.getByTestId('media-folder-lost')).toBeTruthy()
+    expect(sent('useFolder')).toHaveLength(0)
+    fireEvent.click(view.getByTestId('media-folder-start'))
+    await waitFor(() => expect(sent('useFolder')).toHaveLength(1))
+    await waitFor(() => expect(JSON.stringify(fakeHost.notices)).toContain('3 marks'))
+  })
+
+  it('does not start a move that turned short of space', async () => {
+    const view = previewPage('move', {
+      'mediaLibrary.previewMove': answers(movePreview(), movePreview({ refusal: 'no-space' })),
+    })
+    await waitFor(() => view.getByTestId('media-folder-start'))
+    fireEvent.click(view.getByTestId('media-folder-start'))
+    await waitFor(() => view.getByTestId('media-folder-changed'))
+    expect(sent('startMove')).toHaveLength(0)
+    expect(view.queryByTestId('media-folder-start')).toBeNull()
   })
 })
 

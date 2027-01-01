@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { missingLabel, movePollMs, moveSteps, startGate, timeLeft } from '../media-folder.js'
+import {
+  missingLabel,
+  movePollMs,
+  movePreviewChanged,
+  moveSteps,
+  startGate,
+  timeLeft,
+  usePreviewChanged,
+} from '../media-folder.js'
 import { parseMovePreview, parseMoveStatus } from '../media-folder-parse.js'
 import { folderPath, folderPreviewPath, parseMediaPath } from '../media-routes.js'
 import { translatorFor } from '../i18n/index.js'
-import { movePreview, running } from './media-folder-fixture.js'
+import { movePreview, running, usePreview } from './media-folder-fixture.js'
 
 const t = translatorFor('en')
 
@@ -24,6 +32,13 @@ describe('polling a move', () => {
     expect(movePollMs(null, true)).toBe(false)
     expect(movePollMs(undefined, true)).toBe(false)
   })
+
+  it('goes on after a read that failed over nothing', () => {
+    expect(movePollMs(null, true, true)).toBe(2000)
+    expect(movePollMs(undefined, true, true)).toBe(2000)
+    expect(movePollMs(undefined, false, true)).toBe(false)
+    expect(movePollMs(running({ state: 'done', step: null }), true, true)).toBe(false)
+  })
 })
 
 describe('the steps of a move', () => {
@@ -34,7 +49,14 @@ describe('the steps of a move', () => {
     expect(states({})).toEqual(['now', 'later', 'atEnd'])
     expect(states({ step: 'check' })).toEqual(['done', 'now', 'atEnd'])
     expect(states({ step: 'remove' })).toEqual(['done', 'done', 'now'])
-    expect(states({ step: null })).toEqual(['later', 'later', 'atEnd'])
+  })
+
+  it('is waiting, not running, on a last step that is left pending', () => {
+    expect(states({ step: 'remove', reason: 'library-absent' })).toEqual([
+      'done',
+      'done',
+      'waiting',
+    ])
   })
 
   it('has nothing to copy on the same disk', () => {
@@ -57,6 +79,26 @@ describe('the button of a move', () => {
     expect(startGate(movePreview({ emptyLibrary: true }), false)).toBe('confirm')
     expect(startGate(movePreview({ emptyLibrary: true }), true)).toBe('ready')
     expect(startGate(movePreview(), false)).toBe('ready')
+  })
+})
+
+describe('a preview asked again before acting', () => {
+  it('has changed on a refusal, an emptied library, space turned short or other files', () => {
+    const shown = movePreview()
+    expect(movePreviewChanged(shown, movePreview())).toBe(false)
+    expect(movePreviewChanged(shown, movePreview({ freeBytesAfter: 2 }))).toBe(false)
+    expect(movePreviewChanged(shown, movePreview({ refusal: 'no-space' }))).toBe(true)
+    expect(movePreviewChanged(shown, movePreview({ emptyLibrary: true }))).toBe(true)
+    expect(movePreviewChanged(shown, movePreview({ freeBytesAfter: null }))).toBe(true)
+    expect(movePreviewChanged(shown, movePreview({ videos: 26 }))).toBe(true)
+  })
+
+  it('has changed when another folder holds other files or loses other marks', () => {
+    const shown = usePreview()
+    expect(usePreviewChanged(shown, usePreview())).toBe(false)
+    expect(usePreviewChanged(shown, usePreview({ found: 23 }))).toBe(true)
+    expect(usePreviewChanged(shown, usePreview({ historyLost: 1 }))).toBe(true)
+    expect(usePreviewChanged(shown, usePreview({ refusal: 'nothing-found' }))).toBe(true)
   })
 })
 

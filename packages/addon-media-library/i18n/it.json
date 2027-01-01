@@ -247,6 +247,7 @@
   "mediaLibrary.notify.release.problems.folder.titlesUnnamed": "L'ultima scansione non ha riconosciuto tutti i titoli: un servizio di metadati non ha risposto",
   "mediaLibrary.notify.move.done": "I file sono nella nuova cartella.",
   "mediaLibrary.notify.move.some-kept": "Spostati, ma alcuni file sono rimasti dov’erano.",
+  "mediaLibrary.notify.move.stopped": "Un altro amministratore ha interrotto lo spostamento. Apri per vedere cosa è stato spostato.",
   "mediaLibrary.notify.move.failed": "Lo spostamento non è finito. Apri per vedere perché.",
   "mediaLibrary.notify.move.interrupted": "Il server si è fermato durante lo spostamento. Gli originali non sono stati toccati."
 }

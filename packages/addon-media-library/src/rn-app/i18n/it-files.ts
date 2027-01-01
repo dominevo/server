@@ -283,7 +283,11 @@ export const IT_FILES: Readonly<Record<string, string>> = {
   'media.files.running.stopCopy':
     'Le copie fatte finora vengono tolte. Gli originali restano dove sono.',
   'media.files.running.stopRemove':
-    'Si chiude qui: i file spostati restano spostati, gli altri dove sono. Nessun originale viene eliminato.',
+    'I file già spostati restano nella cartella nuova, gli altri dove erano. Non viene eliminato niente.',
+  'media.files.running.pending': 'In attesa di finire. {{reason}}',
+  'media.files.running.state.waiting': 'In attesa',
+  'media.files.preview.changed':
+    'Qualcosa è cambiato da quando hai guardato. Controlla e premi di nuovo.',
   'media.files.running.cannotStop': 'Adesso non si può interrompere.',
   'media.files.ended.section': 'Ultimo spostamento',
   'media.files.ended.done': 'Spostato',

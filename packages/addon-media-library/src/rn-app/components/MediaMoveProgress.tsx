@@ -28,6 +28,8 @@ export function MediaMoveProgress({
   const hasPhone = useHasPhone()
   const notifies = status.startedByYou && hasPhone
   const undoes = status.step !== 'remove'
+  // Only a last step that no pass is working on says why it waits.
+  const pending = status.reason
   const effect = t(undoes ? 'media.files.running.stopCopy' : 'media.files.running.stopRemove')
   const left = timeLeft(status.secondsLeft, t)
   const under = [left, status.currentFile].filter((part) => part !== null).join(' · ')
@@ -78,6 +80,15 @@ export function MediaMoveProgress({
           )}
         </View>
       </Section>
+      {pending === null ? null : (
+        <MediaPageNote
+          tone="warning"
+          testID="media-folder-pending"
+          text={t('media.files.running.pending', {
+            reason: t(`media.files.refusal.${pending}`),
+          })}
+        />
+      )}
       {status.waitingForPlayback ? (
         <MediaPageNote tone="warning" text={t('media.files.running.waiting')} />
       ) : null}
@@ -97,7 +108,11 @@ export function MediaMoveProgress({
         text={[
           t('media.files.running.leave'),
           ...(notifies ? [t('media.files.running.told')] : []),
-          t(undoes ? 'media.files.running.safe' : 'media.files.running.finishing'),
+          ...(undoes
+            ? [t('media.files.running.safe')]
+            : pending === null
+              ? [t('media.files.running.finishing')]
+              : []),
         ].join(' ')}
       />
       {status.canStop ? (

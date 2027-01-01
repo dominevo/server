@@ -347,9 +347,12 @@ export const MediaMoveStatusSchema = z.object({
   itemId: z.string(),
   title: z.string(),
   state: z.enum(['running', 'done', 'stopped', 'failed', 'interrupted']),
-  /** `null` once over. */
+  /** `null` once over. A last step left pending is still `remove`, with its `reason`. */
   step: z.enum(['copy', 'check', 'remove']).nullable(),
-  /** While copying and checking: files copied. In the last step and after: files moved. */
+  /**
+   * While copying and checking: files copied. In the last step, waiting included, and after: files
+   * moved.
+   */
   filesDone: NonNegativeInt,
   filesTotal: NonNegativeInt,
   filesKept: NonNegativeInt,

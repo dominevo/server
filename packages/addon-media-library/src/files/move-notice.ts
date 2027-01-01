@@ -16,7 +16,7 @@ export interface EndedMove {
   readonly userId: string
   readonly itemId: string
   readonly title: string
-  readonly outcome: 'done' | 'some-kept' | 'failed' | 'interrupted'
+  readonly outcome: 'done' | 'some-kept' | 'stopped' | 'failed' | 'interrupted'
 }
 
 /** `done`: raised, or there is nothing a later try could change. `later`: it stays owed. */
@@ -32,6 +32,8 @@ export interface MoveNotices {
 
 function outcomeOf(move: MoveRow): EndedMove['outcome'] {
   if (move.state === 'interrupted') return 'interrupted'
+  // By somebody else than who started it: their own stop owes no notice.
+  if (move.state === 'stopped' || move.reason === 'ended') return 'stopped'
   if (move.state !== 'done') return 'failed'
   return move.filesKept > 0 ? 'some-kept' : 'done'
 }

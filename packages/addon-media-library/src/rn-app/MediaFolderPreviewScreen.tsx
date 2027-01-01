@@ -13,7 +13,7 @@ import { MediaPrimaryButton } from './components/MediaPrimaryButton.js'
 import { MediaSkeleton, skeletonKeys } from './components/MediaSkeleton.js'
 import { MediaValueRow } from './components/MediaValueRow.js'
 import { errorKey, formatBytes, readErrorKey } from './media-files.js'
-import { missingLabel, startGate } from './media-folder.js'
+import { missingLabel, movePreviewChanged, startGate, usePreviewChanged } from './media-folder.js'
 import type { FolderPreviewParams } from './media-routes.js'
 import {
   type FolderChoice,
@@ -84,6 +84,31 @@ function Pending({ read }: { readonly read: Unread }): React.JSX.Element {
   )
 }
 
+/**
+ * Asks the preview again before acting: what the person read may no longer hold. Changed, the new
+ * one is on the page and they press again; unanswered, nothing is done.
+ */
+function useAskedAgain<T>(
+  read: { readonly refetch: () => Promise<{ data?: T; error: unknown }> },
+  differs: (shown: T, fresh: T) => boolean,
+) {
+  const t = useMediaT()
+  const [changed, setChanged] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const act = async (shown: T, then: () => void): Promise<void> => {
+    const fresh = await read.refetch()
+    if (fresh.data === undefined || fresh.error !== null) {
+      setFailed(t(readErrorKey(fresh.error)))
+      return
+    }
+    setFailed(null)
+    const moved = differs(shown, fresh.data)
+    setChanged(moved)
+    if (!moved) then()
+  }
+  return { changed, failed, act }
+}
+
 /** From where to where. `to` is `null` when the hub would not resolve it. */
 function Places({
   from,
@@ -113,6 +138,8 @@ interface ActionsProps {
   readonly waits: string | null
   /** What the hub refused or did not answer when it was pressed. */
   readonly failed: string | null
+  /** The preview changed at the last press: said, and another press is waited for. */
+  readonly changed: boolean
   readonly onPress: () => void
 }
 
@@ -123,6 +150,7 @@ function Actions({
   disabled,
   waits,
   failed,
+  changed,
   onPress,
 }: ActionsProps): React.JSX.Element {
   const t = useMediaT()
@@ -130,6 +158,13 @@ function Actions({
   return (
     <>
       {failed === null ? null : <MediaPageNote tone="danger" text={failed} />}
+      {changed ? (
+        <MediaPageNote
+          tone="warning"
+          testID="media-folder-changed"
+          text={t('media.files.preview.changed')}
+        />
+      ) : null}
       {refusal !== null ? (
         <MediaPageNote
           tone="warning"
@@ -159,6 +194,7 @@ function Move({ choice, admin }: ModeProps): React.JSX.Element {
   const start = useStartMove()
   const nav = useMediaNav()
   const [confirmed, setConfirmed] = useState(false)
+  const again = useAskedAgain(read, movePreviewChanged)
   const preview = read.data
   if (preview === undefined) return <Pending read={read} />
   // a refusal met when starting replaces the button, as one known before
@@ -205,13 +241,16 @@ function Move({ choice, admin }: ModeProps): React.JSX.Element {
         label={t('media.files.preview.move')}
         disabled={gate !== 'ready' || start.isPending || read.isFetching}
         waits={gate === 'confirm' ? t('media.files.preview.confirmFirst') : null}
-        failed={start.isError ? t(errorKey(start.error)) : null}
+        failed={start.isError ? t(errorKey(start.error)) : again.failed}
+        changed={again.changed}
         onPress={() =>
-          start.mutate(choice, {
-            onSuccess: (started) => {
-              if (started.operationId !== null) nav.back()
-            },
-          })
+          void again.act(preview, () =>
+            start.mutate(choice, {
+              onSuccess: (started) => {
+                if (started.operationId !== null) nav.back()
+              },
+            }),
+          )
         }
       />
     </>
@@ -301,6 +340,7 @@ function Use({ choice, admin }: ModeProps): React.JSX.Element {
   const apply = useUseFolder()
   const nav = useMediaNav()
   const notice = useMediaNotice()
+  const again = useAskedAgain(read, usePreviewChanged)
   const preview = read.data
   if (preview === undefined) return <Pending read={read} />
   const refusal = apply.data?.refusal ?? preview.refusal
@@ -322,15 +362,25 @@ function Use({ choice, admin }: ModeProps): React.JSX.Element {
         label={t('media.files.preview.use')}
         disabled={apply.isPending || read.isFetching}
         waits={null}
-        failed={apply.isError ? t(errorKey(apply.error)) : null}
+        failed={apply.isError ? t(errorKey(apply.error)) : again.failed}
+        changed={again.changed}
         onPress={() =>
-          apply.mutate(choice, {
-            onSuccess: (done) => {
-              if (done.refusal !== null) return
-              notice({ title: t('media.files.preview.used', { count: done.changed }) })
-              nav.back()
-            },
-          })
+          void again.act(preview, () =>
+            apply.mutate(choice, {
+              onSuccess: (done) => {
+                if (done.refusal !== null) return
+                notice({
+                  title: t('media.files.preview.used', { count: done.changed }),
+                  ...(done.historyLost === 0
+                    ? {}
+                    : {
+                        message: t('media.files.preview.historyLost', { count: done.historyLost }),
+                      }),
+                })
+                nav.back()
+              },
+            }),
+          )
         }
       />
     </>

@@ -78,8 +78,8 @@ export function createMoveMethods(
       runner.status(deps.admin(caller).userId, operationId),
 
     stopMove: async ({ operationId, caller }) => {
-      deps.admin(caller)
-      return { stopping: await runner.stop(operationId) }
+      const { userId } = deps.admin(caller)
+      return { stopping: await runner.stop(userId, operationId) }
     },
   }
 }

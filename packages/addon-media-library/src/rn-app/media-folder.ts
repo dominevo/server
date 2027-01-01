@@ -7,27 +7,35 @@ import type { Translate } from './i18n/index.js'
 
 export const MOVE_POLL_MS = 2_000
 
-/** A move is asked about again only while it runs and somebody looks at the page. */
+/**
+ * A move is asked about again only while somebody looks at the page, and it runs or the read that
+ * would have said so failed.
+ */
 export function movePollMs(
   status: MediaMoveStatus | null | undefined,
   looking: boolean,
+  failed = false,
 ): number | false {
-  return looking && status?.state === 'running' ? MOVE_POLL_MS : false
+  const unknown = failed && (status === null || status === undefined)
+  return looking && (unknown || status?.state === 'running') ? MOVE_POLL_MS : false
 }
 
 export type MoveStep = NonNullable<MediaMoveStatus['step']>
-/** `atEnd`: the originals, which go only after every file is in place. `none`: nothing to do. */
-export type MoveStepState = 'now' | 'done' | 'later' | 'atEnd' | 'none'
+/**
+ * `atEnd`: the originals, which go only after every file is in place. `none`: nothing to do.
+ * `waiting`: a last step left pending.
+ */
+export type MoveStepState = 'now' | 'waiting' | 'done' | 'later' | 'atEnd' | 'none'
 
 const STEPS: readonly MoveStep[] = ['copy', 'check', 'remove']
 
 export function moveSteps(
-  status: Pick<MediaMoveStatus, 'step' | 'bytesTotal'>,
+  status: Pick<MediaMoveStatus, 'step' | 'bytesTotal' | 'reason'>,
 ): readonly { readonly step: MoveStep; readonly state: MoveStepState }[] {
   const on = status.step === null ? -1 : STEPS.indexOf(status.step)
   return STEPS.map((step, index) => {
     if (step === 'copy' && status.bytesTotal === 0) return { step, state: 'none' }
-    if (index === on) return { step, state: 'now' }
+    if (index === on) return { step, state: status.reason === null ? 'now' : 'waiting' }
     if (index < on) return { step, state: 'done' }
     return { step, state: step === 'remove' ? 'atEnd' : 'later' }
   })
@@ -58,6 +66,31 @@ export function startGate(
 ): 'refused' | 'confirm' | 'ready' {
   if (preview.refusal !== null) return 'refused'
   return preview.emptyLibrary && !diskConfirmed ? 'confirm' : 'ready'
+}
+
+/** What the person read before pressing no longer holds for a move. */
+export function movePreviewChanged(shown: MediaMovePreview, fresh: MediaMovePreview): boolean {
+  const short = (p: MediaMovePreview): boolean => p.freeBytesAfter === null || p.freeBytesAfter < 0
+  return (
+    shown.refusal !== fresh.refusal ||
+    shown.emptyLibrary !== fresh.emptyLibrary ||
+    short(shown) !== short(fresh) ||
+    shown.videos !== fresh.videos ||
+    shown.otherFiles !== fresh.otherFiles
+  )
+}
+
+/** The same for using a folder: what is found there, and what cannot be carried over. */
+export function usePreviewChanged(
+  shown: MediaUseFolderPreview,
+  fresh: MediaUseFolderPreview,
+): boolean {
+  return (
+    shown.refusal !== fresh.refusal ||
+    shown.found !== fresh.found ||
+    shown.total !== fresh.total ||
+    shown.historyLost !== fresh.historyLost
+  )
 }
 
 export function missingLabel(entry: MediaUseFolderPreview['missing'][number]): string {

@@ -8,7 +8,7 @@ export function mountScreen(
   element: ReactElement,
   hub: Record<string, HubAnswer> = {},
   tweak: (host: FakeHost) => void = () => undefined,
-): RenderResult & { readonly again: () => void } {
+): RenderResult & { readonly again: () => void; readonly client: QueryClient } {
   resetFakeHost()
   Object.assign(fakeHost.hub, hub)
   tweak(fakeHost)
@@ -16,5 +16,5 @@ export function mountScreen(
   const tree = (): ReactElement =>
     createElement(QueryClientProvider, { client }, cloneElement(element))
   const view = render(tree())
-  return Object.assign(view, { again: () => view.rerender(tree()) })
+  return Object.assign(view, { again: () => view.rerender(tree()), client })
 }

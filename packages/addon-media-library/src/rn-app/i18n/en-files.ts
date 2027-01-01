@@ -279,7 +279,10 @@ export const EN_FILES: Readonly<Record<string, string>> = {
   'media.files.running.stopCopy':
     'The copies made so far are removed. The originals stay where they are.',
   'media.files.running.stopRemove':
-    'It ends here: what is moved stays moved, the rest stays where it was. No original is deleted.',
+    'Files already moved stay in the new folder, the others stay where they were. Nothing is deleted.',
+  'media.files.running.pending': 'Waiting to finish. {{reason}}',
+  'media.files.running.state.waiting': 'Waiting',
+  'media.files.preview.changed': 'Something changed since you looked. Check it, then press again.',
   'media.files.running.cannotStop': 'It cannot be interrupted now.',
   'media.files.ended.section': 'Last move',
   'media.files.ended.done': 'Moved',

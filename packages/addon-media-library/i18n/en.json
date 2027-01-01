@@ -247,6 +247,7 @@
   "mediaLibrary.notify.release.problems.folder.titlesUnnamed": "The last scan could not identify every title: a metadata service did not answer",
   "mediaLibrary.notify.move.done": "The files are in the new folder.",
   "mediaLibrary.notify.move.some-kept": "Moved, but some files stayed where they were.",
+  "mediaLibrary.notify.move.stopped": "Another administrator stopped the move. Open to see what moved.",
   "mediaLibrary.notify.move.failed": "The move was not finished. Open to see why.",
   "mediaLibrary.notify.move.interrupted": "The server stopped during the move. The originals were not touched."
 }

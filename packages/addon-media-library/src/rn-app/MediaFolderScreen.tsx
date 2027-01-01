@@ -45,7 +45,15 @@ function Body({ itemId }: MediaFolderScreenProps): React.JSX.Element {
   const targets = useMoveTargets(itemId)
   const move = status.data?.itemId === itemId ? status.data : null
   if (move?.state === 'running') return <MediaMoveProgress status={move} />
-  const failed = [status, targets].find((read) => read.isError && read.data === undefined)
+  // A read of the move that failed over “never moved” says nothing about now: one may run. The
+  // time of the failure stays through the next try, so the page does not flicker while it polls.
+  const unread =
+    status.data == null && (status.isError || status.errorUpdatedAt > status.dataUpdatedAt)
+  const failed = unread
+    ? status
+    : targets.isError && targets.data === undefined
+      ? targets
+      : undefined
   if (failed !== undefined) {
     return (
       <MediaErrorState
