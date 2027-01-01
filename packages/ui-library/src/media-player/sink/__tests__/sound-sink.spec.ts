@@ -2,6 +2,8 @@ import type { AudioConfig } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type PictureMoment, SoundSink, type SoundSinkEvents } from '../sound-sink'
 import type { MediaSourceChoice } from '../media-source'
+import { PictureHold } from '../picture-hold'
+import { LIVE_TARGET_S } from '../steering'
 import { fakeScreen } from './fake-media'
 import { fakeSpeaker, type FakeSpeaker } from './fake-speaker'
 
@@ -471,6 +473,98 @@ describe.each<Api>(['managed', 'plain'])('sound that arrives after a hole (%s so
   it('goes on at the picture when nothing of the hole arrives at all', async () => {
     const { made } = await afterHole(0)
     expect(Math.abs(made.offMs())).toBeLessThan(110)
+  })
+})
+
+describe.each<Api>(['managed', 'plain'])('sound that is late all the time (%s source)', (api) => {
+  const SETTLES_MS = 8_000
+  const WATCHED_MS = 20_000
+
+  /**
+   * A line on which each frame of sound arrives so long after its picture did. The picture is shown
+   * where a live one is, behind the newest that arrived, and is held back for its sound as the
+   * picture sink does it.
+   */
+  async function onLine(latenessAt: (atMs: number) => number) {
+    const made = room({ api })
+    const hold = new PictureHold()
+    let lagMs = LIVE_TARGET_S * 1000
+    let atMs = 0
+    made.events.late.mockImplementation((ms: number) => hold.moreBy(ms, lagMs / 1000))
+    const step = (): void => {
+      atMs += STEP_MS
+      const rate = hold.rate(atMs, lagMs / 1000)
+      lagMs += STEP_MS * (1 - rate)
+      made.picture = { part, timeMs: made.picture?.timeMs ?? 0, rate }
+      made.aheadMs = lagMs - latenessAt(atMs)
+    }
+    step()
+    let heardAfterMs = Number.POSITIVE_INFINITY
+    await made.runs(SETTLES_MS, () => {
+      step()
+      if (made.speaker.hears() !== null) heardAfterMs = Math.min(heardAfterMs, atMs)
+    })
+    const restartsBefore = made.sink.restarts
+    const offs: number[] = []
+    let steps = 0
+    let playheadS = made.speaker.audio.currentTime
+    await made.runs(WATCHED_MS, () => {
+      step()
+      steps += 1
+      const { currentTime } = made.speaker.audio
+      if (currentTime > playheadS && Number.isFinite(made.offMs())) offs.push(made.offMs())
+      playheadS = currentTime
+    })
+    const behind = offs.map((off) => -off)
+    return {
+      made,
+      heardShare: offs.length / steps,
+      mostBehindMs: Math.max(0, ...behind),
+      mostAheadMs: Math.max(0, ...offs),
+      restarts: made.sink.restarts - restartsBefore,
+      heardAfterMs,
+    }
+  }
+
+  /** What a person notices, on top of what the sound may be held behind its picture. */
+  const BEHIND_MOST_MS = 230
+  const AHEAD_MOST_MS = 50
+
+  it.each([200, 300])('is heard all the time when it is %i ms late, steadily', async (lateMs) => {
+    const line = await onLine(() => lateMs)
+    expect(line.heardShare).toBeGreaterThan(0.98)
+    expect(line.heardAfterMs).toBeLessThan(1_000)
+    expect(line.mostBehindMs).toBeLessThan(110)
+    expect(line.mostAheadMs).toBeLessThan(AHEAD_MOST_MS)
+    expect(line.restarts).toBe(0)
+    expect(line.made.events.failed).not.toHaveBeenCalled()
+  })
+
+  it('is never heard late when it comes later than a live picture waits for it', async () => {
+    // 500 ms: more than the picture is behind the newest one, held back for its sound as well.
+    const line = await onLine(() => 500)
+    expect(line.made.events.late).toHaveBeenCalled()
+    expect(line.mostBehindMs).toBeLessThan(BEHIND_MOST_MS)
+    expect(line.made.events.failed).not.toHaveBeenCalled()
+  })
+
+  it('is heard between the holes when its lateness jumps from 50 to 500 ms', async () => {
+    // As behind a packet that was sent again: nothing for 450 ms, then all of it at once.
+    const line = await onLine((atMs) => 50 + Math.max(0, (atMs % 4_000) - 3_550))
+    expect(line.heardShare).toBeGreaterThan(0.9)
+    expect(line.mostBehindMs).toBeLessThan(BEHIND_MOST_MS)
+    expect(line.mostAheadMs).toBeLessThan(AHEAD_MOST_MS)
+    // One start for each hole, and no more.
+    expect(line.restarts).toBeLessThanOrEqual(WATCHED_MS / 4_000)
+    expect(line.made.events.failed).not.toHaveBeenCalled()
+  })
+
+  it('is heard when its lateness swings slowly between 50 and 500 ms', async () => {
+    const line = await onLine((atMs) => 275 + 225 * Math.sin(atMs / 1_500))
+    expect(line.heardShare).toBeGreaterThan(0.9)
+    expect(line.mostBehindMs).toBeLessThan(BEHIND_MOST_MS)
+    expect(line.mostAheadMs).toBeLessThan(AHEAD_MOST_MS)
+    expect(line.made.events.failed).not.toHaveBeenCalled()
   })
 })
 
