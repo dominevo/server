@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A person limited to the apps granted by name keeps that limit through a save: an access that leaves it out is refused unless the limit is removed on purpose, and a stored access this server cannot read gives the person nothing until it is saved again
+
 ## [0.1.282] - 2027-01-01
 
 ### Added
@@ -28,10 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Carries the offline copies of Media and the temperature and humidity helpers
-
-### Fixed
-
-- A person limited to the apps granted by name keeps that limit through a save: an access that leaves it out is refused unless the limit is removed on purpose, and a stored access this server cannot read gives the person nothing until it is saved again
 
 ## [0.1.279] - 2027-01-01
 

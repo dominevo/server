@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New capabilities media-youtube (YouTube in the Media app) and media-link-save (an addon that saves a video's address into a library folder)
+- YouTube sign-in and save answers gain too-soon and too-many-saves
+- A person can be limited to the apps and functions granted to them by name: an app or a function installed later stays off for them until an administrator grants it
+
 ## [0.1.213] - 2027-01-01
 
 ### Added
@@ -19,18 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The report of a live protocol test says where the sound travelled: beside the pictures or on its own connection, each move, and what each place brought
-- New capabilities media-youtube (YouTube in the Media app) and media-link-save (an addon that saves a video's address into a library folder)
-
-### Changed
-
-- YouTube sign-in and save answers gain too-soon and too-many-saves
 
 ## [0.1.210] - 2027-01-01
 
 ### Added
 
 - New media library methods and an event to take a film offline
-- A person can be limited to the apps and functions granted to them by name: an app or a function installed later stays off for them until an administrator grants it
 
 ### Fixed
 

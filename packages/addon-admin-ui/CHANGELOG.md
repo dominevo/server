@@ -7,19 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The dashboards app: Back while a dashboard is arranged no longer leaves the app with the changes lost; it closes what is open, else asks as Discard does.
+- The sign-in result page can ask to confirm which Dominevo account a sign-in is linked to, and links only on that confirmation
+- Saving a person's role keeps the limit to the apps picked for them
+- The dashboards app on the phone arranges a dashboard: move and resize its tiles, remove one, then Done saves or Discard gives up; it says when someone else saved meanwhile. Needs a viewer with host API 40; an older one stays read-only.
+- The dashboards app draws the simple tile for a player in the remote style whose remote has no key for that size, where it drew a large empty tile.
+- The dashboards app on the phone changes the style and the name of a tile while arranging; renaming the device itself is a separate, explicit choice for administrators
+- Dashboards app: the bar of the tile chosen while arranging is one soft panel, each entry an icon over its word
+- Dashboards app: the style of a tile is chosen among all its styles drawn side by side with your own device; a tap on one chooses it
+- Dashboards app: the name of a tile is changed where it is, on the page, with the hub's own name under it and Change everywhere below
+- Dashboards app: the bar of the chosen tile is the viewer's own selection bar, so it sits right above the bottom bar and keeps its room under the page
+- Dashboards app: naming a tile shows its icon and its section, has no buttons of its own (Done keeps the typed name, Discard drops only it), and offers Rename the device only with Change everywhere on
+- Dashboards app: a device renamed while the person already left the name field still takes the tile's own name off, so the new device name shows
+- Dashboards app: a tile higher than what it draws fills its cell, a tile in the Complete style draws the whole card of its device, and the style sheet shows every style at once without scrolling
+- Dashboards app: while arranging, a tap beside the tiles lets the chosen one go, and the pages of the dashboard can be switched without losing what was arranged
+- Dashboards app: When sets whether a tile is shown always, by day or at night, with the same condition the web page uses; a condition made on the web page is said to be there and kept as it is
+- Dashboards app: a dashboard is edited on the phone - tiles are moved and resized, given a style, a name and a time to show, and added from the room, the whole house or the widgets with Add; nothing is saved before Done, and Discard drops it
+- Users: a person limited to the apps granted by name is shown as such, their untouched permissions read off, and they can be saved with no device
+
 ## [0.1.241] - 2027-01-01
 
 ### Changed
 
 - The settings pages leave out what an addon declares for a person: those settings are shown in the addon's app.
-- The dashboards app: Back while a dashboard is arranged no longer leaves the app with the changes lost; it closes what is open, else asks as Discard does.
 
 ## [0.1.239] - 2027-01-01
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-- The sign-in result page can ask to confirm which Dominevo account a sign-in is linked to, and links only on that confirmation
 
 ## [0.1.238] - 2027-01-01
 
@@ -35,25 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dashboards app draws the computed values: the number, its unit, and what it is made of or what is missing
 - The dashboards app draws the device card: the state with its main button, and the readings of the device
 - In the dashboards app a small energy tile whose read failed reads again at a press
-- Saving a person's role keeps the limit to the apps picked for them
-- The dashboards app on the phone arranges a dashboard: move and resize its tiles, remove one, then Done saves or Discard gives up; it says when someone else saved meanwhile. Needs a viewer with host API 40; an older one stays read-only.
-- The dashboards app draws the simple tile for a player in the remote style whose remote has no key for that size, where it drew a large empty tile.
-- The dashboards app on the phone changes the style and the name of a tile while arranging; renaming the device itself is a separate, explicit choice for administrators
-- Dashboards app: the bar of the tile chosen while arranging is one soft panel, each entry an icon over its word
-- Dashboards app: the style of a tile is chosen among all its styles drawn side by side with your own device; a tap on one chooses it
-- Dashboards app: the name of a tile is changed where it is, on the page, with the hub's own name under it and Change everywhere below
-- Dashboards app: the bar of the chosen tile is the viewer's own selection bar, so it sits right above the bottom bar and keeps its room under the page
-- Dashboards app: naming a tile shows its icon and its section, has no buttons of its own (Done keeps the typed name, Discard drops only it), and offers Rename the device only with Change everywhere on
-- Dashboards app: a device renamed while the person already left the name field still takes the tile's own name off, so the new device name shows
-- Dashboards app: a tile higher than what it draws fills its cell, a tile in the Complete style draws the whole card of its device, and the style sheet shows every style at once without scrolling
-- Dashboards app: while arranging, a tap beside the tiles lets the chosen one go, and the pages of the dashboard can be switched without losing what was arranged
-- Dashboards app: When sets whether a tile is shown always, by day or at night, with the same condition the web page uses; a condition made on the web page is said to be there and kept as it is
-- Dashboards app: a dashboard is edited on the phone - tiles are moved and resized, given a style, a name and a time to show, and added from the room, the whole house or the widgets with Add; nothing is saved before Done, and Discard drops it
 
 ### Fixed
 
 - The page of a temperature or humidity statistic helper shows its reading
-- Users: a person limited to the apps granted by name is shown as such, their untouched permissions read off, and they can be saved with no device
 
 ## [0.1.237] - 2027-01-01
 
