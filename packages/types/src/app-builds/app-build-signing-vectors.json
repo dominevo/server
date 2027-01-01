@@ -1,13 +1,11 @@
 {
-  "about": "Test vectors for the signing text of an app build and its Ed25519 signature. Both keys were made for this file, signed nothing but these vectors, and their private halves were never stored: they sign nothing real. Never add them to the keys a program trusts.",
-  "publicKeys": {
-    "vectors-1": "49s4kGGXZn4pHI5V8+6l3gpRG0rDn5ffjMvVXq5kaQM=",
-    "vectors-2": "RMFoiauGs4gNUZcuEfu9W44hppsiiq542cdcL4jdpdo="
-  },
+  "about": "Test vectors for app build signatures, format 2: the signed text of a build, the text of a key handover, key fingerprints, and the state a signature gives a build. The file holds no key and no signature. Every publicKey is a byte pattern nobody made a private half for, every signature value is a filler, and a state case names in `verifies` the public keys under which its signature counts as good: run it with a verifier that answers from that list and a real sha256. Signatures themselves are tested by each side with keys made inside its own test run.",
+  "format": 2,
   "texts": [
     {
       "name": "a build",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -17,12 +15,14 @@
       },
       "expected": {
         "status": "ok",
-        "text": "dominevo-app-build/1\ndemo-apps\ndemo\n1.4.2+0a1b2c3d4e5f\n35\ned6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1\nb52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+        "text": "dominevo-app-build/2\n@example/demo-apps\ndemo-apps\ndemo\n1.4.2+0a1b2c3d4e5f\n35\ned6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1\nb52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701",
+        "utf8Hex": "646f6d696e65766f2d6170702d6275696c642f320a406578616d706c652f64656d6f2d617070730a64656d6f2d617070730a64656d6f0a312e342e322b3061316232633364346535660a33350a656436393931373430663963323830366465626235343161626332346539643563313530653831663738653265636462303264393361303137613635323465310a62353261666532666233323136353736383235636466316535303932323730343139356366323962633839643661343961663533306661306164656465373031"
       }
     },
     {
       "name": "text outside ASCII is kept as it is",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "caffè-☕-😀",
         "version": "2.0.0-beta.1+ffeeddccbbaa",
@@ -32,12 +32,14 @@
       },
       "expected": {
         "status": "ok",
-        "text": "dominevo-app-build/1\ndemo-apps\ncaffè-☕-😀\n2.0.0-beta.1+ffeeddccbbaa\n1\ned6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1\nb52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+        "text": "dominevo-app-build/2\n@example/demo-apps\ndemo-apps\ncaffè-☕-😀\n2.0.0-beta.1+ffeeddccbbaa\n1\ned6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1\nb52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701",
+        "utf8Hex": "646f6d696e65766f2d6170702d6275696c642f320a406578616d706c652f64656d6f2d617070730a64656d6f2d617070730a63616666c3a82de298952df09f98800a322e302e302d626574612e312b6666656564646363626261610a310a656436393931373430663963323830366465626235343161626332346539643563313530653831663738653265636462303264393361303137613635323465310a62353261666532666233323136353736383235636466316535303932323730343139356366323962633839643661343961663533306661306164656465373031"
       }
     },
     {
       "name": "spaces are kept as they are",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": " demo app ",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -47,12 +49,14 @@
       },
       "expected": {
         "status": "ok",
-        "text": "dominevo-app-build/1\ndemo-apps\n demo app \n1.4.2+0a1b2c3d4e5f\n35\ned6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1\nb52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+        "text": "dominevo-app-build/2\n@example/demo-apps\ndemo-apps\n demo app \n1.4.2+0a1b2c3d4e5f\n35\ned6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1\nb52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701",
+        "utf8Hex": "646f6d696e65766f2d6170702d6275696c642f320a406578616d706c652f64656d6f2d617070730a64656d6f2d617070730a2064656d6f20617070200a312e342e322b3061316232633364346535660a33350a656436393931373430663963323830366465626235343161626332346539643563313530653831663738653265636462303264393361303137613635323465310a62353261666532666233323136353736383235636466316535303932323730343139356366323962633839643661343961663533306661306164656465373031"
       }
     },
     {
       "name": "a line feed that would add a line",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo\n9.9.9",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -69,6 +73,7 @@
     {
       "name": "a carriage return",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2\r",
@@ -85,6 +90,7 @@
     {
       "name": "a tab",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo\tapps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -101,6 +107,7 @@
     {
       "name": "a null character",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo\u0000",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -117,8 +124,9 @@
     {
       "name": "a delete character",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
-        "appId": "demo",
+        "appId": "demo\u007f",
         "version": "1.4.2+0a1b2c3d4e5f",
         "hostApi": 35,
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
@@ -133,9 +141,10 @@
     {
       "name": "a next-line character",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
-        "version": "1.4.2",
+        "version": "1.4.2\u0085",
         "hostApi": 35,
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
         "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
@@ -149,9 +158,10 @@
     {
       "name": "a line separator",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
-        "version": "1.4.2 ",
+        "version": "1.4.2\u2028",
         "hostApi": 35,
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
         "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
@@ -165,9 +175,10 @@
     {
       "name": "a paragraph separator",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
-        "version": "1.4.2 ",
+        "version": "1.4.2\u2029",
         "hostApi": 35,
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
         "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
@@ -181,6 +192,7 @@
     {
       "name": "half a surrogate pair, which has no UTF-8 form",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo\ud800",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -197,6 +209,7 @@
     {
       "name": "an empty addonId",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -213,6 +226,7 @@
     {
       "name": "an empty appId",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -229,6 +243,7 @@
     {
       "name": "an empty version",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "",
@@ -245,6 +260,7 @@
     {
       "name": "host API 0",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -261,6 +277,7 @@
     {
       "name": "a fractional host API",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -277,6 +294,7 @@
     {
       "name": "a host API too large to be written exactly",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -293,6 +311,7 @@
     {
       "name": "an empty digest is not a missing one",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -309,6 +328,7 @@
     {
       "name": "a digest in upper case",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -325,6 +345,7 @@
     {
       "name": "a digest cut short",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -341,6 +362,7 @@
     {
       "name": "a digest with a line feed after it",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -357,6 +379,7 @@
     {
       "name": "the web digest is missing",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -372,6 +395,7 @@
     {
       "name": "the native digest is missing",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -387,6 +411,7 @@
     {
       "name": "both digests are missing",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -402,6 +427,7 @@
     {
       "name": "a field that is refused wins over a missing digest",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -418,6 +444,7 @@
     {
       "name": "a wrong digest wins over a missing one",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -434,6 +461,7 @@
     {
       "name": "an absent digest is a missing one",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -448,6 +476,7 @@
     {
       "name": "both digests are absent",
       "input": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -457,12 +486,390 @@
         "status": "unknown",
         "missing": ["nativeSha256", "webSha256"]
       }
+    },
+    {
+      "name": "the same build under another package is another text",
+      "input": {
+        "packageName": "@example/other-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "expected": {
+        "status": "ok",
+        "text": "dominevo-app-build/2\n@example/other-apps\ndemo-apps\ndemo\n1.4.2+0a1b2c3d4e5f\n35\ned6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1\nb52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701",
+        "utf8Hex": "646f6d696e65766f2d6170702d6275696c642f320a406578616d706c652f6f746865722d617070730a64656d6f2d617070730a64656d6f0a312e342e322b3061316232633364346535660a33350a656436393931373430663963323830366465626235343161626332346539643563313530653831663738653265636462303264393361303137613635323465310a62353261666532666233323136353736383235636466316535303932323730343139356366323962633839643661343961663533306661306164656465373031"
+      }
+    },
+    {
+      "name": "a package name without a scope",
+      "input": {
+        "packageName": "demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "expected": {
+        "status": "ok",
+        "text": "dominevo-app-build/2\ndemo-apps\ndemo-apps\ndemo\n1.4.2+0a1b2c3d4e5f\n35\ned6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1\nb52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701",
+        "utf8Hex": "646f6d696e65766f2d6170702d6275696c642f320a64656d6f2d617070730a64656d6f2d617070730a64656d6f0a312e342e322b3061316232633364346535660a33350a656436393931373430663963323830366465626235343161626332346539643563313530653831663738653265636462303264393361303137613635323465310a62353261666532666233323136353736383235636466316535303932323730343139356366323962633839643661343961663533306661306164656465373031"
+      }
+    },
+    {
+      "name": "a package name outside ASCII is kept as it is",
+      "input": {
+        "packageName": "@example/caffè",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "expected": {
+        "status": "ok",
+        "text": "dominevo-app-build/2\n@example/caffè\ndemo-apps\ndemo\n1.4.2+0a1b2c3d4e5f\n35\ned6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1\nb52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701",
+        "utf8Hex": "646f6d696e65766f2d6170702d6275696c642f320a406578616d706c652f63616666c3a80a64656d6f2d617070730a64656d6f0a312e342e322b3061316232633364346535660a33350a656436393931373430663963323830366465626235343161626332346539643563313530653831663738653265636462303264393361303137613635323465310a62353261666532666233323136353736383235636466316535303932323730343139356366323962633839643661343961663533306661306164656465373031"
+      }
+    },
+    {
+      "name": "an empty packageName",
+      "input": {
+        "packageName": "",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "expected": {
+        "status": "refused",
+        "field": "packageName",
+        "reason": "empty"
+      }
+    },
+    {
+      "name": "a line feed in the packageName",
+      "input": {
+        "packageName": "@example/demo-apps\ndemo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "expected": {
+        "status": "refused",
+        "field": "packageName",
+        "reason": "control-character"
+      }
+    },
+    {
+      "name": "the packageName is looked at first",
+      "input": {
+        "packageName": "",
+        "addonId": "",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "expected": {
+        "status": "refused",
+        "field": "packageName",
+        "reason": "empty"
+      }
+    },
+    {
+      "name": "a refused packageName wins over a missing digest",
+      "input": {
+        "packageName": "",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1"
+      },
+      "expected": {
+        "status": "refused",
+        "field": "packageName",
+        "reason": "empty"
+      }
     }
   ],
-  "signatures": [
+  "handoverTexts": [
     {
-      "name": "a signed build",
+      "name": "a handover",
       "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+      },
+      "expected": {
+        "status": "ok",
+        "text": "dominevo-app-key/1\n@example/demo-apps\n72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793\nAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+        "utf8Hex": "646f6d696e65766f2d6170702d6b65792f310a406578616d706c652f64656d6f2d617070730a373263643665383432326334303766623664303938363930663131333062376465643765633266376635653164333062643964353231663031353336333739330a416749434167494341674943416749434167494341674943416749434167494341674943416749434167493d"
+      }
+    },
+    {
+      "name": "the same handover for another package is another text",
+      "input": {
+        "packageName": "@example/other-apps",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+      },
+      "expected": {
+        "status": "ok",
+        "text": "dominevo-app-key/1\n@example/other-apps\n72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793\nAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+        "utf8Hex": "646f6d696e65766f2d6170702d6b65792f310a406578616d706c652f6f746865722d617070730a373263643665383432326334303766623664303938363930663131333062376465643765633266376635653164333062643964353231663031353336333739330a416749434167494341674943416749434167494341674943416749434167494341674943416749434167493d"
+      }
+    },
+    {
+      "name": "a package name outside ASCII is kept as it is",
+      "input": {
+        "packageName": "@example/caffè",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+      },
+      "expected": {
+        "status": "ok",
+        "text": "dominevo-app-key/1\n@example/caffè\n72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793\nAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+        "utf8Hex": "646f6d696e65766f2d6170702d6b65792f310a406578616d706c652f63616666c3a80a373263643665383432326334303766623664303938363930663131333062376465643765633266376635653164333062643964353231663031353336333739330a416749434167494341674943416749434167494341674943416749434167494341674943416749434167493d"
+      }
+    },
+    {
+      "name": "an empty packageName",
+      "input": {
+        "packageName": "",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+      },
+      "expected": {
+        "status": "refused",
+        "field": "packageName",
+        "reason": "empty"
+      }
+    },
+    {
+      "name": "a line feed in the packageName",
+      "input": {
+        "packageName": "@example/demo-apps\n72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+      },
+      "expected": {
+        "status": "refused",
+        "field": "packageName",
+        "reason": "control-character"
+      }
+    },
+    {
+      "name": "a fingerprint in upper case",
+      "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72CD6E8422C407FB6D098690F1130B7DED7EC2F7F5E1D30BD9D521F015363793",
+        "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+      },
+      "expected": {
+        "status": "refused",
+        "field": "fromFingerprint",
+        "reason": "not-a-sha256"
+      }
+    },
+    {
+      "name": "a fingerprint cut to the 16 digits a screen shows",
+      "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72cd6e8422c407fb",
+        "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+      },
+      "expected": {
+        "status": "refused",
+        "field": "fromFingerprint",
+        "reason": "not-a-sha256"
+      }
+    },
+    {
+      "name": "a fingerprint with a line feed after it",
+      "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793\n",
+        "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+      },
+      "expected": {
+        "status": "refused",
+        "field": "fromFingerprint",
+        "reason": "not-a-sha256"
+      }
+    },
+    {
+      "name": "a new key that is not 32 bytes in base64: 31 bytes",
+      "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=="
+      },
+      "expected": {
+        "status": "refused",
+        "field": "publicKey",
+        "reason": "not-a-public-key"
+      }
+    },
+    {
+      "name": "a new key that is not 32 bytes in base64: 33 bytes",
+      "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB"
+      },
+      "expected": {
+        "status": "refused",
+        "field": "publicKey",
+        "reason": "not-a-public-key"
+      }
+    },
+    {
+      "name": "a new key that is not 32 bytes in base64: no padding",
+      "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      },
+      "expected": {
+        "status": "refused",
+        "field": "publicKey",
+        "reason": "not-a-public-key"
+      }
+    },
+    {
+      "name": "a new key that is not 32 bytes in base64: the URL alphabet",
+      "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_s="
+      },
+      "expected": {
+        "status": "refused",
+        "field": "publicKey",
+        "reason": "not-a-public-key"
+      }
+    },
+    {
+      "name": "a new key that is not 32 bytes in base64: a last digit that carries bits nobody reads",
+      "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQF="
+      },
+      "expected": {
+        "status": "refused",
+        "field": "publicKey",
+        "reason": "not-a-public-key"
+      }
+    },
+    {
+      "name": "a new key that is not 32 bytes in base64: a line feed after it",
+      "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n"
+      },
+      "expected": {
+        "status": "refused",
+        "field": "publicKey",
+        "reason": "not-a-public-key"
+      }
+    },
+    {
+      "name": "a new key that is not 32 bytes in base64: empty",
+      "input": {
+        "packageName": "@example/demo-apps",
+        "fromFingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "publicKey": ""
+      },
+      "expected": {
+        "status": "refused",
+        "field": "publicKey",
+        "reason": "not-a-public-key"
+      }
+    }
+  ],
+  "fingerprints": [
+    {
+      "name": "32 bytes of 0x01",
+      "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+      "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+      "shown": "72cd 6e84 22c4 07fb"
+    },
+    {
+      "name": "32 bytes of 0x02",
+      "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+      "fingerprint": "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a",
+      "shown": "7587 7bb4 1d39 3b5f"
+    },
+    {
+      "name": "32 bytes of 0x03",
+      "publicKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+      "fingerprint": "648aa5c579fb30f38af744d97d6ec840c7a91277a499a0d780f3e7314eca090b",
+      "shown": "648a a5c5 79fb 30f3"
+    },
+    {
+      "name": "32 bytes of 0x04",
+      "publicKey": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+      "fingerprint": "9f4fb68f3e1dac82202f9aa581ce0bbf1f765df0e9ac3c8c57e20f685abab8ed",
+      "shown": "9f4f b68f 3e1d ac82"
+    },
+    {
+      "name": "32 bytes counting up from 0",
+      "publicKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "fingerprint": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd",
+      "shown": "630d cd29 66c4 3366"
+    }
+  ],
+  "notPublicKeys": [
+    {
+      "name": "31 bytes",
+      "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=="
+    },
+    {
+      "name": "33 bytes",
+      "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB"
+    },
+    {
+      "name": "no padding",
+      "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+    },
+    {
+      "name": "the URL alphabet",
+      "publicKey": "-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_s="
+    },
+    {
+      "name": "a last digit that carries bits nobody reads",
+      "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQF="
+    },
+    {
+      "name": "a line feed after it",
+      "publicKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n"
+    },
+    {
+      "name": "empty",
+      "publicKey": ""
+    }
+  ],
+  "states": [
+    {
+      "name": "ours, signed with the released key",
+      "build": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -470,31 +877,27 @@
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
         "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
       },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
       },
-      "valid": true
-    },
-    {
-      "name": "a signed build with text outside ASCII",
-      "input": {
-        "addonId": "demo-apps",
-        "appId": "caffè-☕-😀",
-        "version": "2.0.0-beta.1+ffeeddccbbaa",
-        "hostApi": 1,
-        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
-        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "signed-ours",
+        "reason": "verified"
       },
       "signature": {
-        "keyId": "vectors-1",
-        "value": "EcMAnm08yTzyqBtcjghil8rkIJnFOp9JsJvkWFhEApt1fS0VWcKG4CDd+FgqaqgLSvnEe5wq2YMxi0IFBOjKCw=="
-      },
-      "valid": true
+        "keyId": "apps-1",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
     },
     {
-      "name": "the same build signed by the second key",
-      "input": {
+      "name": "ours, signed with the second released key",
+      "build": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -502,127 +905,27 @@
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
         "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
       },
-      "signature": {
-        "keyId": "vectors-2",
-        "value": "QCVg2dNnuj8lNrJ7trIjX6DVKm0CJen47nSEVE7WzjMTQU+OjddbvivTf6tOX7/aOQoFm1Cp5gkaRW6/6UNdBw=="
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
       },
-      "valid": true
-    },
-    {
-      "name": "another addonId",
-      "input": {
-        "addonId": "other-apps",
-        "appId": "demo",
-        "version": "1.4.2+0a1b2c3d4e5f",
-        "hostApi": 35,
-        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
-        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      "verifies": ["AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="],
+      "expected": {
+        "state": "signed-ours",
+        "reason": "verified"
       },
       "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
-      },
-      "valid": false
+        "keyId": "apps-2",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
     },
     {
-      "name": "another appId",
-      "input": {
-        "addonId": "demo-apps",
-        "appId": "other",
-        "version": "1.4.2+0a1b2c3d4e5f",
-        "hostApi": 35,
-        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
-        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
-      },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
-      },
-      "valid": false
-    },
-    {
-      "name": "another version",
-      "input": {
-        "addonId": "demo-apps",
-        "appId": "demo",
-        "version": "1.4.3+0a1b2c3d4e5f",
-        "hostApi": 35,
-        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
-        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
-      },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
-      },
-      "valid": false
-    },
-    {
-      "name": "another hostApi",
-      "input": {
-        "addonId": "demo-apps",
-        "appId": "demo",
-        "version": "1.4.2+0a1b2c3d4e5f",
-        "hostApi": 36,
-        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
-        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
-      },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
-      },
-      "valid": false
-    },
-    {
-      "name": "another native bundle",
-      "input": {
-        "addonId": "demo-apps",
-        "appId": "demo",
-        "version": "1.4.2+0a1b2c3d4e5f",
-        "hostApi": 35,
-        "nativeSha256": "fa7d0bd6ff5a5f88f30cebcb1f7fb58a0ea1fd9e3863043008e10a1d5fe3fa46",
-        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
-      },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
-      },
-      "valid": false
-    },
-    {
-      "name": "another web bundle",
-      "input": {
-        "addonId": "demo-apps",
-        "appId": "demo",
-        "version": "1.4.2+0a1b2c3d4e5f",
-        "hostApi": 35,
-        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
-        "webSha256": "a89753dedda3a65c53a26d992e05d904a1a7b58bb1858b796f9a43d7036eecff"
-      },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
-      },
-      "valid": false
-    },
-    {
-      "name": "the two bundles swapped",
-      "input": {
-        "addonId": "demo-apps",
-        "appId": "demo",
-        "version": "1.4.2+0a1b2c3d4e5f",
-        "hostApi": 35,
-        "nativeSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701",
-        "webSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1"
-      },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
-      },
-      "valid": false
-    },
-    {
-      "name": "the wrong key: signed by the first, named as the second",
-      "input": {
+      "name": "ours, a signature that does not verify",
+      "build": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -630,15 +933,27 @@
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
         "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
       },
-      "signature": {
-        "keyId": "vectors-2",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
       },
-      "valid": false
+      "verifies": [],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "does-not-verify"
+      },
+      "signature": {
+        "keyId": "apps-1",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
     },
     {
-      "name": "a signature with one bit changed",
-      "input": {
+      "name": "ours, signed by one released key and named as the other",
+      "build": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -646,15 +961,27 @@
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
         "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
       },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jid4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
       },
-      "valid": false
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "does-not-verify"
+      },
+      "signature": {
+        "keyId": "apps-2",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
     },
     {
-      "name": "a signature cut to 63 bytes",
-      "input": {
+      "name": "ours, a key id nobody compiled in",
+      "build": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -662,15 +989,30 @@
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
         "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
       },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hm"
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
       },
-      "valid": false
+      "verifies": [
+        "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+        "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+      ],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "key-not-known"
+      },
+      "signature": {
+        "keyId": "apps-9",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
     },
     {
-      "name": "a signature whose second half is not reduced (S + L)",
-      "input": {
+      "name": "ours, a key id that is a property of every object",
+      "build": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -678,47 +1020,27 @@
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
         "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
       },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxiZexLxwICseCmfhYrMNnfvzJ3X5J09xtOiuqOzP+hmFg=="
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
       },
-      "valid": false
-    },
-    {
-      "name": "the same appId written with a separate accent",
-      "input": {
-        "addonId": "demo-apps",
-        "appId": "caffè-☕-😀",
-        "version": "2.0.0-beta.1+ffeeddccbbaa",
-        "hostApi": 1,
-        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
-        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "key-not-known"
       },
       "signature": {
-        "keyId": "vectors-1",
-        "value": "EcMAnm08yTzyqBtcjghil8rkIJnFOp9JsJvkWFhEApt1fS0VWcKG4CDd+FgqaqgLSvnEe5wq2YMxi0IFBOjKCw=="
-      },
-      "valid": false
+        "keyId": "constructor",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
     },
     {
-      "name": "an appId that differs only in case",
-      "input": {
-        "addonId": "demo-apps",
-        "appId": "Demo",
-        "version": "1.4.2+0a1b2c3d4e5f",
-        "hostApi": 35,
-        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
-        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
-      },
-      "signature": {
-        "keyId": "vectors-1",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
-      },
-      "valid": false
-    },
-    {
-      "name": "a key the vectors do not name",
-      "input": {
+      "name": "ours, the development key on a beta shell",
+      "build": {
+        "packageName": "@example/demo-apps",
         "addonId": "demo-apps",
         "appId": "demo",
         "version": "1.4.2+0a1b2c3d4e5f",
@@ -726,11 +1048,869 @@
         "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
         "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
       },
-      "signature": {
-        "keyId": "vectors-unknown",
-        "value": "jyd4GliKbbCssTWjVsi+41pXfM8kCGbs0gZ3PLDZJxispxyUph2aIFMCjuftPJjazJ3X5J09xtOiuqOzP+hmBg=="
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        },
+        "devKeys": {
+          "apps-dev": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="
+        }
       },
-      "valid": false
+      "verifies": ["BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="],
+      "expected": {
+        "state": "signed-dev",
+        "reason": "verified"
+      },
+      "signature": {
+        "keyId": "apps-dev",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "ours, the development key on a release shell, which was given none",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": ["BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "key-not-known"
+      },
+      "signature": {
+        "keyId": "apps-dev",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "ours, the development key signed it and the released key is named",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        },
+        "devKeys": {
+          "apps-dev": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="
+        }
+      },
+      "verifies": ["BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "does-not-verify"
+      },
+      "signature": {
+        "keyId": "apps-1",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "ours, a released key on a beta shell stays released",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        },
+        "devKeys": {
+          "apps-dev": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "signed-ours",
+        "reason": "verified"
+      },
+      "signature": {
+        "keyId": "apps-1",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "ours, a name both rings hold is the released key",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        },
+        "devKeys": {
+          "apps-1": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="
+        }
+      },
+      "verifies": ["BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "does-not-verify"
+      },
+      "signature": {
+        "keyId": "apps-1",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "ours, no signature",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": [],
+      "expected": {
+        "state": "unsigned",
+        "reason": "no-signature"
+      }
+    },
+    {
+      "name": "ours, a fingerprint as key id: the key of an author is not looked for",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "key-not-known"
+      },
+      "signature": {
+        "keyId": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "no signature and a missing digest is still unsigned",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": [],
+      "expected": {
+        "state": "unsigned",
+        "reason": "no-signature"
+      }
+    },
+    {
+      "name": "a signature and a missing digest",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "unknown",
+        "reason": "digest-missing"
+      },
+      "signature": {
+        "keyId": "apps-1",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "a missing digest comes before the key id",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": [],
+      "expected": {
+        "state": "unknown",
+        "reason": "digest-missing"
+      },
+      "signature": {
+        "keyId": "apps-9",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "a signature over values no signature can speak for",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo\n9.9.9",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "values-refused"
+      },
+      "signature": {
+        "keyId": "apps-1",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "refused values win over a missing digest",
+      "build": {
+        "packageName": "",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "values-refused"
+      },
+      "signature": {
+        "keyId": "apps-1",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "a signature with an empty value",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "malformed-signature"
+      },
+      "signature": {
+        "keyId": "apps-1",
+        "value": ""
+      }
+    },
+    {
+      "name": "a signature with an empty key id",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "malformed-signature"
+      },
+      "signature": {
+        "keyId": "",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "a signature without a value",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "malformed-signature"
+      },
+      "signature": {
+        "keyId": "apps-1"
+      }
+    },
+    {
+      "name": "a signature whose key id is a number",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "ours",
+        "keys": {
+          "apps-1": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "apps-2": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "malformed-signature"
+      },
+      "signature": {
+        "keyId": 1,
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "a signature that is a text",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793"
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "malformed-signature"
+      },
+      "signature": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+    },
+    {
+      "name": "an author, signed with the accepted key",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793"
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "signed-author",
+        "reason": "verified"
+      },
+      "signature": {
+        "keyId": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, a signature that does not verify",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793"
+        }
+      },
+      "verifies": [],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "does-not-verify"
+      },
+      "signature": {
+        "keyId": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, signed by another key and named as the accepted one",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793"
+        }
+      },
+      "verifies": ["AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "does-not-verify"
+      },
+      "signature": {
+        "keyId": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, no signature and no accepted key",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author"
+      },
+      "verifies": [],
+      "expected": {
+        "state": "unsigned",
+        "reason": "no-signature"
+      }
+    },
+    {
+      "name": "an author with an accepted key, no signature",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793"
+        }
+      },
+      "verifies": [],
+      "expected": {
+        "state": "unsigned",
+        "reason": "no-signature-key-accepted"
+      }
+    },
+    {
+      "name": "an author, signed, and the hub accepted no key",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author"
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "unknown",
+        "reason": "no-accepted-key"
+      },
+      "signature": {
+        "keyId": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, signed, and the entry says null for the author",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": null
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "unknown",
+        "reason": "no-accepted-key"
+      },
+      "signature": {
+        "keyId": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, signed with the key that waits for the administrator",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+          "pendingFingerprint": "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a"
+        }
+      },
+      "verifies": ["AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="],
+      "expected": {
+        "state": "key-changed",
+        "reason": "key-not-accepted"
+      },
+      "signature": {
+        "keyId": "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, the accepted key still signs while another waits",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+          "pendingFingerprint": "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a"
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "signed-author",
+        "reason": "verified"
+      },
+      "signature": {
+        "keyId": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, a key the hub neither accepted nor saw",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+          "pendingFingerprint": "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a"
+        }
+      },
+      "verifies": ["AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "key-not-known"
+      },
+      "signature": {
+        "keyId": "648aa5c579fb30f38af744d97d6ec840c7a91277a499a0d780f3e7314eca090b",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, another key and none waiting",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793"
+        }
+      },
+      "verifies": ["AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "key-not-known"
+      },
+      "signature": {
+        "keyId": "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, the name of a key of this project",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793"
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "key-not-known"
+      },
+      "signature": {
+        "keyId": "apps-1",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, an accepted key whose fingerprint is another one",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a"
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "accepted-key-malformed"
+      },
+      "signature": {
+        "keyId": "75877bb41d393b5fb8455ce60ecd8dda001d06316496b14dfa7f895656eeca4a",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, an accepted key that is not 32 bytes",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1",
+        "webSha256": "b52afe2fb3216576825cdf1e50922704195cf29bc89d6a49af530fa0adede701"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ==",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793"
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "bad-signature",
+        "reason": "accepted-key-malformed"
+      },
+      "signature": {
+        "keyId": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
+    },
+    {
+      "name": "an author, a missing digest",
+      "build": {
+        "packageName": "@example/demo-apps",
+        "addonId": "demo-apps",
+        "appId": "demo",
+        "version": "1.4.2+0a1b2c3d4e5f",
+        "hostApi": 35,
+        "nativeSha256": "ed6991740f9c2806debb541abc24e9d5c150e81f78e2ecdb02d93a017a6524e1"
+      },
+      "trust": {
+        "kind": "author",
+        "author": {
+          "acceptedKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "fingerprint": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793"
+        }
+      },
+      "verifies": ["AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="],
+      "expected": {
+        "state": "unknown",
+        "reason": "digest-missing"
+      },
+      "signature": {
+        "keyId": "72cd6e8422c407fb6d098690f1130b7ded7ec2f7f5e1d30bd9d521f015363793",
+        "value": "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWg=="
+      }
     }
   ]
 }

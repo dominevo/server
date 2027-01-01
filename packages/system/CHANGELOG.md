@@ -396,6 +396,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - To fill or give up the id of a file still being made, the call must name the owner that reserved it, and the same device
 - A phone can follow the hub for live video (automatic), and the doorbell ring tells the app which live protocol the hub suggests.
 - Doorbell calls: a phone that is not back no longer blocks changing how a person is called, and an access check that never answers no longer holds back the next ones
+- The hub remembers the key of each app author: the first proven key, a key reached by signed handovers, or one an administrator accepts; every step is an audit row
+- A handover in a beta build moves an author's key only when no other build of the package is signed with the accepted one; one key waits per package
 
 ### Removed
 

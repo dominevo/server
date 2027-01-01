@@ -18,12 +18,17 @@ export const APP_BUNDLE_FILES = { native: 'index.native.js', web: 'index.web.js'
 export const APP_BUILD_MANIFEST = 'build.json'
 export const APP_BETA_DIR = 'beta'
 
-/** `build.json`. The build writes what the bundles ask for; the publish adds the version they keep. */
+/**
+ * `build.json`. The build writes what the bundles ask for; the publish adds the version they keep,
+ * and whoever signs adds `signature`, with an author's `publicKey` and `handovers`.
+ */
 export const AppBuildManifestSchema = AppBetaBuildSchema.pick({
   version: true,
   hostApi: true,
   nativeModules: true,
   signature: true,
+  publicKey: true,
+  handovers: true,
 }).partial()
 export type AppBuildManifest = z.infer<typeof AppBuildManifestSchema>
 
@@ -53,7 +58,7 @@ function readBuild(packageDir: string, dir: string, sourceHostApi: number): AppB
   const native = `${dir}/${APP_BUNDLE_FILES.native}`
   const web = `${dir}/${APP_BUNDLE_FILES.web}`
   if (![native, web].every((file) => existsSync(join(packageDir, file)))) return null
-  const { version, hostApi, nativeModules, signature } = readManifest(
+  const { version, hostApi, nativeModules, signature, publicKey, handovers } = readManifest(
     packageDir,
     `${dir}/${APP_BUILD_MANIFEST}`,
   )
@@ -64,6 +69,8 @@ function readBuild(packageDir: string, dir: string, sourceHostApi: number): AppB
     version: version ?? versionOfBytes(packageDir, [native, web]),
     ...(nativeModules === undefined ? {} : { nativeModules }),
     ...(signature === undefined ? {} : { signature }),
+    ...(publicKey === undefined ? {} : { publicKey }),
+    ...(handovers === undefined ? {} : { handovers }),
   }
 }
 

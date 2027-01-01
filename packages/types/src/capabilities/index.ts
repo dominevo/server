@@ -199,6 +199,7 @@ export type {
   AppDeclaration,
   AppEntry,
   AppIcon,
+  AppKeyHandover,
   AppLabel,
   AppNavItem,
   AppNavSection,
@@ -213,6 +214,7 @@ export {
   AppDeclarationSchema,
   AppEntrySchema,
   AppIconSchema,
+  AppKeyHandoverSchema,
   AppLabelSchema,
   AppNavItemSchema,
   AppNavSectionSchema,
@@ -222,12 +224,20 @@ export {
 } from './app-source.cap.js'
 export type {
   AppAssetDigest,
+  AppAuthor,
+  AppAuthorKeyChange,
+  AppAuthorKeyHow,
+  AppAuthorKeyRecord,
   AppInfo,
   AppNavBadge,
   IAppsAggregatorProvider,
 } from './apps.cap.js'
 export {
   AppAssetDigestSchema,
+  AppAuthorKeyChangeSchema,
+  AppAuthorKeyHowSchema,
+  AppAuthorKeyRecordSchema,
+  AppAuthorSchema,
   AppInfoSchema,
   AppNavBadgeSchema,
   appsCapability,

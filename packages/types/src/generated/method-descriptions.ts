@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2088 of 2104 methods.
+ * Coverage: 2091 of 2107 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -143,7 +143,10 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "appRules.save": "Create a rule, or change one the caller may change.",
   "appRules.setEnabled": "Switch one rule on or off.",
   "appRules.test": "Send now, once, what a rule with this config would send. Nothing is stored.",
+  "apps.acceptAuthorKey": "An administrator accepts the key that waits for a package. fingerprint must be the waiting key's, as the administrator saw it: a key that arrived in between is not accepted by this call.",
   "apps.faceOf": "What a notification of that addon wears when it goes straight to a phone: the name and the icon of the app the addon declares, the image kept as an artifact the phone can fetch. appId picks one when the addon declares several. null = it declares none.",
+  "apps.forgetAuthorKey": "An administrator makes the hub forget a package's key; the next signed build is a first install.",
+  "apps.listAuthorKeys": "The key the hub remembers for the author of each package, with the one that waits, if any.",
   "artifacts.derive": "Cut a NEW artifact from a stored one (a square PNG of a crop). The source is untouched; the result is staged, under the source's owner and read policy unless read says otherwise.",
   "artifacts.describe": "The row of one artifact, or null for an unknown or malformed id.",
   "artifacts.giveUp": "The body of a reserved id will not come: its readers are answered 410 from now on. The call must name the owner that reserved it.",

@@ -1807,6 +1807,33 @@ export function createCapRouter_apps(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.faceOf(methodInput as any)
       }),
+    listAuthorKeys: adminProcedure
+      .input(appsCapability.methods.listAuthorKeys.input.loose())
+      .output(appsCapability.methods.listAuthorKeys.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('apps', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listAuthorKeys(methodInput as any)
+      }),
+    acceptAuthorKey: adminProcedure
+      .input(appsCapability.methods.acceptAuthorKey.input.loose())
+      .output(appsCapability.methods.acceptAuthorKey.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('apps', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.acceptAuthorKey(methodInput as any)
+      }),
+    forgetAuthorKey: adminProcedure
+      .input(appsCapability.methods.forgetAuthorKey.input.loose())
+      .output(appsCapability.methods.forgetAuthorKey.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('apps', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.forgetAuthorKey(methodInput as any)
+      }),
     getNavBadges: protectedProcedure
       .input(appsCapability.methods.getNavBadges.input.loose())
       .output(appsCapability.methods.getNavBadges.output)

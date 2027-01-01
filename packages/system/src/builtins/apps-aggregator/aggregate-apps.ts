@@ -24,6 +24,12 @@ export interface AppsLogger {
   warn(message: string, context?: { readonly meta?: Readonly<Record<string, unknown>> }): void
 }
 
+/** What the hub's roster says of the package that owns an addon. */
+export interface AppOwningPackage {
+  readonly name?: string | undefined
+  readonly version?: string | undefined
+}
+
 export type AppSourceEntry = IAppSourceProvider & { readonly id: string }
 
 /** The registry read the app sources come from. */
@@ -71,6 +77,20 @@ function visibleNav(nav: readonly AppNavSection[], caller: AppsCaller): AppNavSe
   }))
 }
 
+/** One declaration as the shell receives it, before anything the hub reads of its files. */
+function infoOf(
+  addonId: string,
+  app: AppDeclaration,
+  owner: AppOwningPackage | undefined,
+): AppInfo {
+  return {
+    addonId,
+    ...(owner?.version !== undefined ? { addonVersion: owner.version } : {}),
+    ...(owner?.name !== undefined ? { packageName: owner.name } : {}),
+    app,
+  }
+}
+
 /** Nothing upstream checks a declaration: `entry` may be missing whatever its type says. */
 function entryRank(entry: AppEntry | undefined): number {
   if (entry === undefined || entry === null) return 3
@@ -104,15 +124,17 @@ function compareOrder(a: number | undefined, b: number | undefined): number {
  * it has none. The same app reported by several nodes (a collection registers
  * one provider per node) is listed once, the first provider winning: the hub-local one
  * precedes remote ones. An app id two ADDONS declare is listed once too, by a fixed preference
- * (`prefers`), never by load order. `versionOf` stamps the
- * owning package's version next to the id; an addon it cannot place carries none.
+ * (`prefers`), never by load order. `packageOf` stamps the
+ * owning package's name and version next to the id; an addon it cannot place carries neither.
+ * `onDeclared` is handed every declaration of every addon, whoever asks, once per addon and app.
  */
 export async function aggregateApps(
   sources: readonly AppSourceEntry[],
   caller: AppsCaller,
   logger: AppsLogger,
   lastGood: Map<string, readonly AppDeclaration[]> = new Map(),
-  versionOf: (addonId: string) => string | undefined = () => undefined,
+  packageOf: (addonId: string) => AppOwningPackage | undefined = () => undefined,
+  onDeclared?: (declared: readonly AppInfo[]) => void,
 ): Promise<readonly AppInfo[]> {
   const settled = await settleSourcesWithTimeout<AppDeclaration>(
     sources.map((source) => [source.id, () => Promise.resolve(source.listApps())] as const),
@@ -121,6 +143,7 @@ export async function aggregateApps(
 
   const byAppId = new Map<string, AppInfo>()
   const seen = new Set<string>()
+  const declaredByKey = new Map<string, AppInfo>()
   const live = new Set<string>()
   for (const [sourceId, result] of settled) {
     live.add(sourceId)
@@ -140,18 +163,15 @@ export async function aggregateApps(
       }
     }
     for (const app of declared ?? []) {
-      if (!offeredTo(app, caller)) continue
       const key = `${sourceId}::${app.id}`
+      const owner = packageOf(sourceId)
+      if (!declaredByKey.has(key)) declaredByKey.set(key, infoOf(sourceId, app, owner))
+      if (!offeredTo(app, caller)) continue
       if (seen.has(key)) continue
       seen.add(key)
       if (app.nav === undefined)
         logger.warn('app declared without nav', { meta: { sourceId, appId: app.id } })
-      const addonVersion = versionOf(sourceId)
-      const info: AppInfo = {
-        addonId: sourceId,
-        ...(addonVersion !== undefined ? { addonVersion } : {}),
-        app: { ...app, nav: visibleNav(app.nav ?? [], caller) },
-      }
+      const info = infoOf(sourceId, { ...app, nav: visibleNav(app.nav ?? [], caller) }, owner)
       const kept = byAppId.get(app.id)
       if (kept === undefined || prefers(info, kept)) byAppId.set(app.id, info)
     }
@@ -160,6 +180,8 @@ export async function aggregateApps(
   for (const cachedId of lastGood.keys()) {
     if (!live.has(cachedId)) lastGood.delete(cachedId)
   }
+
+  onDeclared?.([...declaredByKey.values()])
 
   // Stable: Array.prototype.sort keeps declaration order for equal keys.
   return [...byAppId.values()].sort((a, b) => compareOrder(a.app.order, b.app.order))

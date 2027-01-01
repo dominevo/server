@@ -25,7 +25,7 @@ this column exists to stop.
 | `ai` | `@dominevo/addon-ai` | analytics | own runner | `any-node` | `ml` | — | `ai-assist` `ai-engine-runtime` `ai-engines` `app-source` `integration-instances` `llm` `node-removal-hook` |
 | `alert-center` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `alerts` `jobs` `retention-source` |
 | `app-rules` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `app-rules` |
-| `apps-aggregator` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `apps` |
+| `apps-aggregator` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `apps` `audit-source` |
 | `artifacts` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `artifacts` `device-removal-hook` |
 | `audio-analyzer` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | — | — | `audio-analysis` `audio-analyzer` |
 | `auth-oidc` | `@dominevo/addon-auth` | system | own runner | `hub-only` | `auth` | — | `addon-routes` `auth-provider` `integration-instances` `login-method` |

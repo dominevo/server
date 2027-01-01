@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1942 shared schemas.**
+**1947 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1013,6 +1013,30 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 - `sha256`: `string`
 - `bytes`: `number`
 
+### `AppAuthorKeyChangeSchema`
+
+- `{ ok: true }`
+- `{ ok: false; reason: "no-key-remembered" \| "nothing-pending" \| "another-key-pending" \| "not-stored" }`
+
+### `AppAuthorKeyHowSchema`
+
+Enum: `"first-install" \| "handover" \| "administrator"`
+
+### `AppAuthorKeyRecordSchema`
+
+- `packageName`: `string`
+- `publicKey`: `string(base64)`
+- `fingerprint`: `string`
+- `since`: `number`
+- `how`: `AppAuthorKeyHowSchema`
+- `pending?`: `{ publicKey: string(base64); fingerprint: string; seenAt: number; reason: string }`
+
+### `AppAuthorSchema`
+
+- `acceptedKey`: `string(base64)`
+- `fingerprint`: `string`
+- `pendingFingerprint?`: `string`
+
 ### `AppBetaBuildSchema`
 
 - `native`: `string`
@@ -1021,6 +1045,8 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 - `version`: `string`
 - `nativeModules?`: `string[]`
 - `signature?`: `AppBuildSignatureSchema`
+- `publicKey?`: `string`
+- `handovers?`: `AppKeyHandoverSchema[]`
 
 ### `AppBuildSignatureSchema`
 
@@ -1045,7 +1071,7 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 
 ### `AppEntrySchema`
 
-- `{ kind: "native"; route: string } \| { kind: "web"; path: string; auth: "session-cookie" \| "handoff" } \| { kind: "addon-page"; pageId: string } \| { native: string; web: string; hostApi: number; version: string; nativeModules?: string[]; signature?: AppBuildSignatureSchema; kind: "rn-plugin"; beta?: AppBetaBuildSchema }`
+- `{ kind: "native"; route: string } \| { kind: "web"; path: string; auth: "session-cookie" \| "handoff" } \| { kind: "addon-page"; pageId: string } \| { native: string; web: string; hostApi: number; version: string; nativeModules?: string[]; signature?: AppBuildSignatureSchema; publicKey?: string; handovers?: AppKeyHandoverSchema[]; kind: "rn-plugin"; beta?: AppBetaBuildSchema }`
 - `{ kind: "rn-plugin"; beta: AppBetaBuildSchema }`
 
 ### `AppIconSchema`
@@ -1057,8 +1083,17 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 
 - `addonId`: `string`
 - `addonVersion?`: `string`
+- `packageName?`: `string`
+- `author?`: `AppAuthorSchema`
+- `authorUnavailable?`: `boolean`
 - `app`: `AppDeclarationSchema`
 - `assets?`: `Record<string, AppAssetDigestSchema>`
+
+### `AppKeyHandoverSchema`
+
+- `from`: `string`
+- `publicKey`: `string`
+- `signature`: `string`
 
 ### `AppLabelSchema`
 

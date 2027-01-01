@@ -5,6 +5,11 @@ covers:
   - packages/types/src/capabilities/apps.cap.ts
   - packages/types/src/app-builds/app-builds.ts
   - packages/types/src/app-builds/app-build-signing.ts
+  - packages/types/src/app-builds/app-build-signature-state.ts
+  - packages/types/src/app-builds/app-key-handover.ts
+  - packages/types/src/app-builds/app-build-verifier-node.ts
+  - packages/types/src/app-builds/app-author-key.ts
+  - packages/system/src/builtins/apps-aggregator/author-key-memory.ts
   - app-tracks.json
   - scripts/app-tracks.ts
   - scripts/lib/app-tracks.ts
@@ -180,8 +185,10 @@ also carry:
 | Field | Shape | Meaning |
 | --- | --- | --- |
 | `nativeModules` | non-empty strings | the native modules the bundle asks its host for |
-| `signature` | `{ keyId, value }` | who built it, over addonId, appId, version, hostApi and the sha256 of both files |
-| `beta` | `{ native, web, hostApi, version, nativeModules?, signature? }` | a second build of the same app, with a signature of its own |
+| `signature` | `{ keyId, value }` | who built it, over the package name, addonId, appId, version, hostApi and the sha256 of both files |
+| `publicKey` | base64 of 32 bytes | the key of an author outside this project; a build signed with a key of this project names none |
+| `handovers` | `{ from, publicKey, signature }[]` | every change of that author's key, oldest first |
+| `beta` | the same fields as a stable build | a second build of the same app, with a signature of its own |
 
 - `beta` is omitted when its bytes equal the stable ones. "Beta on" means: use `beta` if present, else
   the stable build.
@@ -197,17 +204,18 @@ also carry:
   list and keeps the others. Where another addon declares the same app id with an entry everybody can
   open, that one is listed.
 
-The hub passes the three fields through as the addon wrote them, and a client checks their shape itself.
-`signature` is optional. It belongs to a build: `signature` of that build in `app-tracks.json`, from
-there `build.json`, from there the entry.
+The hub passes these fields through as the addon wrote them, and a client checks their shape itself.
+The signing fields are optional and belong to a build: they are written into its `build.json`, and
+from there they reach the entry.
 
 #### The text a signature is over
 
 `appBuildSigningText(...)` (`@dominevo/types` and `@dominevo/types/client`) builds it:
-seven lines joined with a line feed, none after the last. What is signed is their UTF-8 bytes.
+eight lines joined with a line feed, none after the last. What is signed is their UTF-8 bytes.
 
 ```
-dominevo-app-build/1
+dominevo-app-build/2
+<packageName>
 <addonId>
 <appId>
 <version>
@@ -221,17 +229,85 @@ The function never throws. It answers one of three things:
 | `status` | When |
 | --- | --- |
 | `ok`, with `text` | every field is there and well formed |
-| `refused`, with `field` and `reason` | an empty `addonId`, `appId` or `version`, or one with a control character, a line break (U+2028 and U+2029 included) or half a surrogate pair; an id, a version or a digest that is not a string; a `hostApi` that is not a positive integer; a digest that is not 64 lowercase hex digits |
+| `refused`, with `field` and `reason` | an empty `packageName`, `addonId`, `appId` or `version`, or one with a control character, a line break (U+2028 and U+2029 included) or half a surrogate pair; a name, an id, a version or a digest that is not a string; a `hostApi` that is not a positive integer; a digest that is not 64 lowercase hex digits |
 | `unknown`, with `missing` | a digest is `null` or absent: not known yet, which says nothing against the build |
 
-- `addonId` is the id in the addon's manifest, as the hub stamps it on the app (`core-apps`), not the package name.
+- `packageName` is the npm name of the package that carries the build, as `apps.listApps` stamps it on the
+  app. With it in the text, a build signed for one package says nothing under another.
+- `addonId` is the id in the addon's manifest, as the hub stamps it on the app (`core-apps`).
 - Nothing is trimmed, lowercased or normalised: a field is signed as it is written. A refusal wins over a missing digest.
 - `nativeModules` is not in the text. A changed list can make a phone skip a build it could run, or try one it cannot
   start; it never changes the code that runs, which the two digests fix.
 - The track is not in the text, so a promotion, which moves the same bytes, keeps the signature.
-- `signature.value` is the base64 of the 64 bytes of an Ed25519 signature, `signature.keyId` the name of its key.
-- `@dominevo/types/app-build-signing-vectors.json` holds texts and signatures, good and bad, for both sides to
-  test against. Its keys were made for that file and sign nothing real.
+- `signature.value` is the base64 of the 64 bytes of an Ed25519 signature. `signature.keyId` is the name of a key
+  of this project, or, for any other author, the fingerprint of the author's key.
+- A key's fingerprint is the sha256 of its 32 bytes in lowercase hex. A screen shows the first 16 digits in
+  groups of four (`shownKeyFingerprint`).
+
+#### Whose key, and what a signature says
+
+A package of this project is signed with a key of this project; a shell holds those keys and the list of
+those package names itself. Any other package is signed with its author's own key, and a shell holds the
+signature against the key the hub accepted for that package: `author` of the app in `apps.listApps`,
+`{ acceptedKey, fingerprint, pendingFingerprint? }`. An author's signature says that an update comes from
+whoever made the version first installed. It does not say that the app is safe.
+
+`appBuildSignatureState(...)` gives the state of one build. It reports the state and decides nothing else.
+
+| State | When |
+| --- | --- |
+| `signed-ours` | a package of this project, good under a key of this project |
+| `signed-dev` | a package of this project, good under a development key, which only a beta shell hands in |
+| `signed-author` | good under the key the hub accepted for the author |
+| `unsigned` | no signature |
+| `bad-signature` | a signature that is good for nothing here: it does not verify, names a key nobody holds, or is over values no signature can speak for |
+| `key-changed` | signed with a key the hub saw and nobody accepted yet (`pendingFingerprint`) |
+| `unknown` | a digest is missing, or no accepted key of the author is known (`no-accepted-key`): ask again |
+
+The state comes with a `reason`, one word per branch, for the log line. The function takes its Ed25519
+and sha256 from the caller (`AppBuildVerifier`), so a phone and Node run the same decision;
+`nodeAppBuildVerifier` (`@dominevo/types/node`) is the one on Node.
+
+#### Changing an author's key
+
+The key that leaves signs a handover to the key that takes over. `appKeyHandoverText(...)` builds its
+text, four lines joined the same way:
+
+```
+dominevo-app-key/1
+<packageName>
+<fingerprint of the key that leaves>
+<the new public key, base64 of 32 bytes>
+```
+
+A package lists its handovers oldest first, at most 16.
+
+#### The key the hub remembers for an author (D1343)
+
+The hub keeps one accepted key per package (`author-key-memory.ts`, in the store of the
+`apps-aggregator` builtin) and gives it with the app as `author`.
+
+- A key enters the memory only from a build whose signature verifies under it
+  (`decideAppAuthorKey`): a manifest that only names a key proves nothing.
+- The first proven key seen for a package is remembered (`first-install`).
+- A different proven key is remembered when an unbroken walk of the package's handovers leads to it
+  from the accepted key (`handover`, `walkAppKeyHandovers`). Otherwise it waits: the accepted key stays,
+  and the app carries `pendingFingerprint` while an installed build is signed with the waiting key.
+- The builds of a package are judged together, the ones a caller does not see included
+  (`package-author-keys.ts`). A handover carried by a beta moves the key only when no other listed build
+  is signed with the accepted one; one carried by a stable build only when no other stable build is.
+- One key waits per package: stable builds first, then by addon, app and version.
+- An administrator accepts the waiting key by its fingerprint (`apps.acceptAuthorKey`), or makes the hub
+  forget a package's key (`apps.forgetAuthorKey`); `apps.listAuthorKeys` shows what is remembered and
+  what waits. Removing a package forgets nothing.
+- Every one of these steps is an audit row of the source `apps-aggregator`.
+- A memory or an audit that cannot be read is not an empty one: no app carries an `author`, each says
+  `authorUnavailable`, nothing is written, and no key is taken as a first install.
+- The memory reports. No build is kept from running by it.
+
+`@dominevo/types/app-build-signing-vectors.json` holds the cases both sides test against: signed texts
+and handover texts with their bytes, fingerprints, and the state of a build per case. It holds no key
+and no signature: each side tests signatures with keys made inside its own test run.
 
 An addon does not write these fields by hand. `readAppEntry(packageDir, 'dist/rn-app', hostApi)` of
 `@dominevo/types/node` reads the builds in the package and returns the entry, or `null` when there is

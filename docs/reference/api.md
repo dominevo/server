@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**274 capabilities · 2104 methods.**
+**274 capabilities · 2107 methods.**
 
 ## Method index
 
@@ -150,6 +150,9 @@
 | `appSource.listApps` | query | admin | app-source |
 | `apps.listApps` | query | protected | apps |
 | `apps.faceOf` | query | admin | apps |
+| `apps.listAuthorKeys` | query | admin | apps |
+| `apps.acceptAuthorKey` | mutation | admin | apps |
+| `apps.forgetAuthorKey` | mutation | admin | apps |
 | `apps.getNavBadges` | query | protected | apps |
 | `artifacts.openUpload` | mutation | protected | artifacts |
 | `artifacts.importUrl` | mutation | protected | artifacts |
@@ -2473,7 +2476,7 @@
 
 ### `app-source` → `appSource.*`
 
-- **Source:** `packages/types/src/capabilities/app-source.cap.ts:167`
+- **Source:** `packages/types/src/capabilities/app-source.cap.ts:183`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `IAppSourceProvider`
@@ -2484,7 +2487,7 @@
 
 ### `apps` → `apps.*`
 
-- **Source:** `packages/types/src/capabilities/apps.cap.ts:42`
+- **Source:** `packages/types/src/capabilities/apps.cap.ts:100`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IAppsAggregatorProvider`
@@ -2493,6 +2496,9 @@
 |---|---|---|---|---|---|
 | listApps | `apps.listApps` | query | protected | `{}` | `AppInfoSchema[]` |
 | faceOf | `apps.faceOf` | query | admin | `{ addonId: string; appId?: string; language?: "en" \| "it" }` | `NotificationFaceSchema \| null` |
+| listAuthorKeys | `apps.listAuthorKeys` | query | admin | `{}` | `AppAuthorKeyRecordSchema[]` |
+| acceptAuthorKey | `apps.acceptAuthorKey` | mutation | admin | `{ packageName: string; fingerprint: string }` | `AppAuthorKeyChangeSchema` |
+| forgetAuthorKey | `apps.forgetAuthorKey` | mutation | admin | `{ packageName: string }` | `AppAuthorKeyChangeSchema` |
 | getNavBadges | `apps.getNavBadges` | query | protected | `{ appId: string }` | `Record<string, AppNavBadgeSchema>` |
 
 ### `artifacts` → `artifacts.*`

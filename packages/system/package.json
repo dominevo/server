@@ -698,6 +698,9 @@
         "capabilities": [
           {
             "name": "apps"
+          },
+          {
+            "name": "audit-source"
           }
         ]
       },

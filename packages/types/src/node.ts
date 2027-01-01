@@ -298,3 +298,4 @@ export {
   AppBuildManifestSchema,
   readAppEntry,
 } from './app-builds/app-builds.js'
+export { nodeAppBuildVerifier } from './app-builds/app-build-verifier-node.js'

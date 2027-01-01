@@ -371,6 +371,15 @@ export const useAppsListApps: typeof trpc.apps.listApps.useQuery = /*#__PURE__*/
 /** Generated alias around `trpc.apps.faceOf.useQuery`. */
 export const useAppsFaceOf: typeof trpc.apps.faceOf.useQuery = /*#__PURE__*/ alias(() => trpc.apps.faceOf.useQuery)
 
+/** Generated alias around `trpc.apps.listAuthorKeys.useQuery`. */
+export const useAppsListAuthorKeys: typeof trpc.apps.listAuthorKeys.useQuery = /*#__PURE__*/ alias(() => trpc.apps.listAuthorKeys.useQuery)
+
+/** Generated alias around `trpc.apps.acceptAuthorKey.useMutation`. */
+export const useAppsAcceptAuthorKey: typeof trpc.apps.acceptAuthorKey.useMutation = /*#__PURE__*/ alias(() => trpc.apps.acceptAuthorKey.useMutation)
+
+/** Generated alias around `trpc.apps.forgetAuthorKey.useMutation`. */
+export const useAppsForgetAuthorKey: typeof trpc.apps.forgetAuthorKey.useMutation = /*#__PURE__*/ alias(() => trpc.apps.forgetAuthorKey.useMutation)
+
 /** Generated alias around `trpc.apps.getNavBadges.useQuery`. */
 export const useAppsGetNavBadges: typeof trpc.apps.getNavBadges.useQuery = /*#__PURE__*/ alias(() => trpc.apps.getNavBadges.useQuery)
 

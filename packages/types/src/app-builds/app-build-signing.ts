@@ -5,10 +5,15 @@
  */
 
 /** The first line: what is signed, and the version of this format. */
-export const APP_BUILD_SIGNING_HEADER = 'dominevo-app-build/1'
+export const APP_BUILD_SIGNING_HEADER = 'dominevo-app-build/2'
 
 /** What a signature speaks for. The track is not in it: a promotion moves the same bytes. */
 export interface AppBuildSigningInput {
+  /**
+   * The npm name of the package that carries the build. Without it a build signed for one package
+   * could be shown under another.
+   */
+  readonly packageName: string
   /** The id the addon's manifest declares, as the hub stamps it on the app (`core-apps`); not the package name. */
   readonly addonId: string
   readonly appId: string
@@ -55,7 +60,8 @@ const isControl = (code: number): boolean =>
 /** Iterating a string joins every whole pair, so a surrogate still seen alone has no other half. */
 const isLoneSurrogate = (code: number): boolean => code >= 0xd800 && code <= 0xdfff
 
-function textProblem(value: unknown): AppBuildSigningRefusal | null {
+/** What stops a value from being one line of a signed text, or `null`. */
+export function signedLineProblem(value: unknown): AppBuildSigningRefusal | null {
   if (typeof value !== 'string') return 'not-a-string'
   if (value === '') return 'empty'
   const codes = Array.from(value, (character) => character.codePointAt(0) ?? 0)
@@ -73,18 +79,27 @@ function digestProblem(value: unknown): AppBuildSigningRefusal | null {
   return SHA256_HEX.test(value) ? null : 'not-a-sha256'
 }
 
-/** Seven lines joined with `\n`, none after the last; what is signed is their UTF-8 bytes. Never throws. */
+/** Eight lines joined with `\n`, none after the last; what is signed is their UTF-8 bytes. Never throws. */
 export function appBuildSigningText(input: AppBuildSigningInput): AppBuildSigningText {
-  const { addonId, appId, version, hostApi, nativeSha256, webSha256 } = input
+  const { packageName, addonId, appId, version, hostApi, nativeSha256, webSha256 } = input
   const problems: Readonly<Record<keyof AppBuildSigningInput, AppBuildSigningRefusal | null>> = {
-    addonId: textProblem(addonId),
-    appId: textProblem(appId),
-    version: textProblem(version),
+    packageName: signedLineProblem(packageName),
+    addonId: signedLineProblem(addonId),
+    appId: signedLineProblem(appId),
+    version: signedLineProblem(version),
     hostApi: Number.isSafeInteger(hostApi) && hostApi >= 1 ? null : 'not-a-positive-integer',
     nativeSha256: digestProblem(nativeSha256),
     webSha256: digestProblem(webSha256),
   }
-  const fields = ['addonId', 'appId', 'version', 'hostApi', 'nativeSha256', 'webSha256'] as const
+  const fields = [
+    'packageName',
+    'addonId',
+    'appId',
+    'version',
+    'hostApi',
+    'nativeSha256',
+    'webSha256',
+  ] as const
   for (const field of fields) {
     const reason = problems[field]
     if (reason !== null) return { status: 'refused', field, reason }
@@ -95,6 +110,7 @@ export function appBuildSigningText(input: AppBuildSigningInput): AppBuildSignin
   }
   const lines = [
     APP_BUILD_SIGNING_HEADER,
+    packageName,
     addonId,
     appId,
     version,

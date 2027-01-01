@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,7 +8,9 @@ import {
   type IScopedLogger,
   type IAppSourceProvider,
   type IAppsAggregatorProvider,
+  appBuildSigningText,
 } from '@dominevo/types'
+import { nodeAppBuildVerifier } from '@dominevo/types/node'
 import { describe, expect, it, vi } from 'vitest'
 import {
   makeAddonContext,
@@ -42,6 +45,8 @@ interface BootExtras {
   readonly artifacts?: object
   readonly kernel?: object
   readonly peerBytes?: object
+  /** The addon's store, read three-way; absent: the store cannot be read. */
+  readonly store?: Record<string, unknown>
 }
 
 async function bootWith(
@@ -70,7 +75,17 @@ async function bootWith(
     logger,
     settings: {
       readAddonStore: async () => ({}),
-      writeAddonStore: async () => undefined,
+      ...(extras.store === undefined
+        ? {}
+        : {
+            readAddonStoreResult: async () => ({
+              kind: 'value' as const,
+              value: extras.store ?? {},
+            }),
+          }),
+      writeAddonStore: async (patch: Record<string, unknown>) => {
+        if (extras.store !== undefined) Object.assign(extras.store, patch)
+      },
       readDeviceStoreBatch: async () => new Map(),
       listDeviceStoreIds: async () => [],
       readDeviceStore: async () => ({}),
@@ -103,10 +118,14 @@ async function bootWith(
 describe('apps-aggregator: addonVersion from the addon roster', () => {
   it('stamps the owning package version', async () => {
     const { provider } = await bootWith(async () => [
-      { manifest: { id: 'esphome', packageVersion: '4.5.6' } },
+      { manifest: { id: 'esphome', packageName: '@example/esphome', packageVersion: '4.5.6' } },
     ])
     const apps = await provider.listApps({ caller: { userId: 'u1', isAdmin: true } })
-    expect(apps[0]).toMatchObject({ addonId: 'esphome', addonVersion: '4.5.6' })
+    expect(apps[0]).toMatchObject({
+      addonId: 'esphome',
+      addonVersion: '4.5.6',
+      packageName: '@example/esphome',
+    })
   })
 
   it('a roster that rejects still returns the apps, without addonVersion, and warns', async () => {
@@ -116,8 +135,9 @@ describe('apps-aggregator: addonVersion from the addon roster', () => {
     const apps = await provider.listApps({ caller: { userId: 'u1', isAdmin: true } })
     expect(apps.map((a) => a.addonId)).toEqual(['esphome'])
     expect(apps[0]).not.toHaveProperty('addonVersion')
+    expect(apps[0]).not.toHaveProperty('packageName')
     expect(warn).toHaveBeenCalledWith(
-      'addon roster unavailable, apps carry no addonVersion',
+      'addon roster unavailable, apps carry no package name or version',
       expect.objectContaining({ meta: { error: 'roster down' } }),
     )
   })
@@ -238,5 +258,94 @@ describe('apps-aggregator: the picture of a face is kept once', () => {
     } finally {
       rmSync(dir, { recursive: true })
     }
+  })
+})
+
+describe('apps-aggregator: the key of an author', () => {
+  const admin = { userId: 'u1', isAdmin: true }
+
+  it('is listed from the addon store', async () => {
+    const record = {
+      packageName: '@example/esphome',
+      publicKey: Buffer.alloc(32, 1).toString('base64'),
+      fingerprint: 'a'.repeat(64),
+      since: 5,
+      how: 'first-install',
+    }
+    const { provider } = await bootWith(async () => [], ['esphome'], {
+      store: { authorKeys: { '@example/esphome': record } },
+    })
+    expect(await provider.listAuthorKeys({})).toEqual([record])
+  })
+
+  it('is not changed for a caller who is no administrator, whatever let the call through', async () => {
+    const store: Record<string, unknown> = {}
+    const { provider } = await bootWith(async () => [], ['esphome'], { store })
+    const viewer = { userId: 'u2', isAdmin: false }
+    expect(() =>
+      provider.acceptAuthorKey({ packageName: 'p', fingerprint: 'a'.repeat(64), caller: viewer }),
+    ).toThrow('only an administrator')
+    expect(() => provider.forgetAuthorKey({ packageName: 'p', caller: viewer })).toThrow(
+      'only an administrator',
+    )
+    expect(await provider.forgetAuthorKey({ packageName: 'p', caller: admin })).toEqual({
+      ok: false,
+      reason: 'no-key-remembered',
+    })
+    expect(store).toEqual({})
+  })
+
+  it('is remembered from an app the caller does not see', async () => {
+    const pair = generateKeyPairSync('ed25519')
+    const { x } = pair.publicKey.export({ format: 'jwk' })
+    const publicKey = Buffer.from(x ?? '', 'base64url').toString('base64')
+    const digest = 'a'.repeat(64)
+    const text = appBuildSigningText({
+      packageName: '@example/esphome',
+      addonId: 'esphome',
+      appId: APP.id,
+      version: '1.0.0',
+      hostApi: 35,
+      nativeSha256: digest,
+      webSha256: digest,
+    })
+    if (text.status !== 'ok') throw new Error(text.status)
+    const keyId = nodeAppBuildVerifier.fingerprintOf(publicKey) ?? ''
+    const value = sign(null, Buffer.from(text.text, 'utf8'), pair.privateKey).toString('base64')
+    const entry: AppDeclaration['entry'] = {
+      kind: 'rn-plugin',
+      native: 'dist/native.js',
+      web: 'dist/web.js',
+      hostApi: 35,
+      version: '1.0.0',
+      publicKey,
+      signature: { keyId, value },
+    }
+    const store: Record<string, unknown> = {}
+    const { provider } = await bootWith(
+      async () => [{ manifest: { id: 'esphome', packageName: '@example/esphome' } }],
+      ['esphome'],
+      {
+        store,
+        app: { ...APP, adminOnly: true, entry },
+        kernel: {
+          addonAssetFile: (_addonId: string, asset: string) => asset,
+          addonAssetDigest: async () => ({ sha256: digest, bytes: 1 }),
+        },
+      },
+    )
+    expect(await provider.listApps({ caller: { userId: 'u2', isAdmin: false } })).toEqual([])
+    expect(store['authorKeys']).toHaveProperty(['@example/esphome', 'fingerprint'], keyId)
+  })
+
+  it('a store that cannot be read three-way stamps no author and lists the apps all the same', async () => {
+    const { provider, warn } = await bootWith(async () => [], ['esphome'])
+    const apps = await provider.listApps({ caller: admin })
+    expect(apps.map((info) => info.addonId)).toEqual(['esphome'])
+    expect(apps[0]).not.toHaveProperty('author')
+    expect(warn).toHaveBeenCalledWith(
+      'author keys could not be read, no app carries an author',
+      expect.objectContaining({ meta: { reason: 'three-way-read-unavailable' } }),
+    )
   })
 })

@@ -634,6 +634,42 @@ export type {
   AppBuildSigningText,
 } from './app-builds/app-build-signing.js'
 export { APP_BUILD_SIGNING_HEADER, appBuildSigningText } from './app-builds/app-build-signing.js'
+export type {
+  AppBuildKeyring,
+  AppBuildSignatureCheck,
+  AppBuildSignatureReason,
+  AppBuildSignatureState,
+  AppBuildSignatureVerdict,
+  AppBuildTrust,
+  AppBuildVerifier,
+} from './app-builds/app-build-signature-state.js'
+export {
+  APP_BUILD_SIGNATURE_STATES,
+  appBuildSignatureState,
+} from './app-builds/app-build-signature-state.js'
+export type {
+  AppKeyHandoverInput,
+  AppKeyHandoverRefusal,
+  AppKeyHandoverText,
+} from './app-builds/app-key-handover.js'
+export {
+  APP_KEY_HANDOVER_HEADER,
+  APP_KEY_HANDOVERS_MAX,
+  appKeyHandoverText,
+  isAppKeyFingerprint,
+  isAppPublicKey,
+  shownKeyFingerprint,
+} from './app-builds/app-key-handover.js'
+export type {
+  AppAuthorKeyDecision,
+  AppAuthorKeyQuestion,
+  AppAuthorKeySilence,
+  AppKeyHandoverBreak,
+  AppKeyHandoverWalk,
+  AppKeyHandoverWalkInput,
+  AppKnownKey,
+} from './app-builds/app-author-key.js'
+export { decideAppAuthorKey, walkAppKeyHandovers } from './app-builds/app-author-key.js'
 
 // The proof of a hub (D1313): the text, the answer and the public key, the same for the hub and the apps.
 export type {

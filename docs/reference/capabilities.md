@@ -164,12 +164,12 @@ Singleton or collection providers, addressed without a device.
 | `alerts` | 7 | — | — | — | — | `alert-center` |
 | `app-rules` | 7 | — | — | — | — | `app-rules` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `ai` `core-apps` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` `calendars` |
-| `apps` | 3 | — | — | — | — | `apps-aggregator` |
+| `apps` | 6 | — | — | — | — | `apps-aggregator` |
 | `artifacts` | 11 | — | — | — | — | `artifacts` |
 | `audio-analyzer` | 7 | — | — | — | — | `audio-analyzer` |
 | `audio-codec` | 11 | — | — | — | — | `decoder-nodeav` |
 | `audit` | 1 | — | — | — | — | `local-auth` |
-| `audit-source` | 1 | — | — | — | ✓ | `media-library` `keychain` `local-auth` |
+| `audit-source` | 1 | — | — | — | ✓ | `media-library` `keychain` `apps-aggregator` `local-auth` |
 | `auth-provider` | 4 | — | — | — | ✓ | `auth-oidc` `local-auth` |
 | `automation-host` | 2 | — | — | — | ✓ | `automation-host` |
 | `backup` | 20 | — | — | — | — | `backup-orchestrator` |

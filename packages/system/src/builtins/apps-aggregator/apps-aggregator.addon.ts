@@ -10,20 +10,24 @@ import {
   type ArtifactImageRef,
   BaseAddon,
   appsCapability,
+  auditSourceCapability,
   type AppDeclaration,
   type AppInfo,
   type AppNavBadge,
   type IAppsAggregatorProvider,
+  type IAuditSourceProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
-import { installedCatalogLookup } from '@dominevo/types/node'
+import { installedCatalogLookup, nodeAppBuildVerifier } from '@dominevo/types/node'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
 import { aggregateApps, appSourcesOf, APPS_PER_SOURCE_TIMEOUT_MS } from './aggregate-apps.js'
 import { AppAssetStamper } from './app-asset-stamper.js'
 import { AppFaces } from './app-face.js'
 import { renderAppFaceImage } from './app-face-image.js'
+import { AuthorKeyMemory, type AuthorKeyStoreRead } from './author-key-memory.js'
 
 interface RosterEntry {
+  readonly name: string
   readonly version: string
   readonly color: string | undefined
 }
@@ -45,11 +49,15 @@ export class AppsAggregatorAddon extends BaseAddon {
       return new Map(
         roster.map(({ manifest }) => [
           manifest.id,
-          { version: manifest.packageVersion, color: manifest.color },
+          {
+            name: manifest.packageName,
+            version: manifest.packageVersion,
+            color: manifest.color,
+          },
         ]),
       )
     } catch (error) {
-      this.ctx.logger.warn('addon roster unavailable, apps carry no addonVersion', {
+      this.ctx.logger.warn('addon roster unavailable, apps carry no package name or version', {
         meta: {
           error: error instanceof Error ? error.message : String(error),
         },
@@ -97,6 +105,13 @@ export class AppsAggregatorAddon extends BaseAddon {
     return { artifactId }
   }
 
+  /** One key of this addon's store, three-way: a failed read is never an empty memory (D651). */
+  private async readStoreKey(key: string): Promise<AuthorKeyStoreRead> {
+    const read = await this.readStoredGlobalKey(key)
+    if (read.kind !== 'unreadable') return read
+    return { kind: 'unreadable', reason: read.error ?? read.reason }
+  }
+
   private async readAsset(addonId: string, asset: string): Promise<Buffer | null> {
     const file = this.ctx.kernel.addonAssetFile?.(addonId, asset) ?? null
     return file === null ? null : readFile(file)
@@ -121,26 +136,61 @@ export class AppsAggregatorAddon extends BaseAddon {
         return addonAssetDigest(file)
       },
     })
+    const authorKeys = new AuthorKeyMemory({
+      logger: this.ctx.logger,
+      verifier: nodeAppBuildVerifier,
+      read: (key) => this.readStoreKey(key),
+      write: async (patch) => {
+        const { settings } = this.ctx
+        if (settings === undefined) throw new Error('no settings store on this host')
+        await settings.writeAddonStore({ ...patch })
+      },
+    })
+    /** The cap admits administrators only; the memory is not changed for anybody else. */
+    const administrator = (caller: {
+      readonly userId: string
+      readonly isAdmin: boolean
+    }): string => {
+      if (!caller.isAdmin) throw new Error('only an administrator changes an author key')
+      return caller.userId
+    }
     const provider: IAppsAggregatorProvider = {
       listApps: async (input): Promise<readonly AppInfo[]> => {
         const sources = appSourcesOf(this.capabilities)
         const roster = await this.roster()
+        let declared: readonly AppInfo[] = []
         const apps = await aggregateApps(
           sources,
           input.caller,
           this.ctx.logger,
           this.lastGood,
-          (addonId) => roster.get(addonId)?.version,
+          (addonId) => roster.get(addonId),
+          (all) => {
+            declared = all
+          },
         )
         // After `lastGood`: a snapshot must never bring back the digest of an older file.
-        return assets.stamp(apps)
+        // The author's key is judged on those digests, so it comes after them.
+        // The memory reads every declaration, so what waits does not depend on who asks.
+        return authorKeys.stamp(await assets.stamp(apps), await assets.stamp(declared))
       },
+      listAuthorKeys: () => authorKeys.list(),
+      acceptAuthorKey: ({ packageName, fingerprint, caller }) =>
+        authorKeys.accept({ packageName, fingerprint, userId: administrator(caller) }),
+      forgetAuthorKey: ({ packageName, caller }) =>
+        authorKeys.forget({ packageName, userId: administrator(caller) }),
       faceOf: (query) => faces.faceOf(query),
       // Badges follow after the shell lands (D1096); an honest empty answer.
       getNavBadges: async (): Promise<Record<string, AppNavBadge>> => ({}),
     }
     this.ctx.logger.info('Initialized — aggregating app-source providers')
-    return [{ capability: appsCapability, provider }]
+    const auditSource: IAuditSourceProvider = {
+      listAudit: (query) => authorKeys.listAudit(query),
+    }
+    return [
+      { capability: appsCapability, provider },
+      { capability: auditSourceCapability, provider: auditSource },
+    ]
   }
 }
 

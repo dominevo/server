@@ -21,11 +21,23 @@ export type AppLabel = z.infer<typeof AppLabelSchema>
 const AppNativeModulesSchema = z.array(NonEmptyString)
 
 /**
- * Who built a bundle: the id of the key and the signature over addonId, appId, version, hostApi and
- * the sha256 of both files. The hub passes it through and does not check it.
+ * Who built a bundle: the id of the key and the Ed25519 signature over the text of
+ * `appBuildSigningText` (package name, addonId, appId, version, hostApi and the sha256 of both
+ * files). `keyId` is a name for a key of this project and the key's fingerprint for any other author.
  */
 export const AppBuildSignatureSchema = z.object({ keyId: NonEmptyString, value: NonEmptyString })
 export type AppBuildSignature = z.infer<typeof AppBuildSignatureSchema>
+
+/**
+ * One change of an author's key, signed by the key that is leaving over the text of
+ * `appKeyHandoverText`. `from` is the fingerprint of that key, `publicKey` the key that takes over.
+ */
+export const AppKeyHandoverSchema = z.object({
+  from: NonEmptyString,
+  publicKey: NonEmptyString,
+  signature: NonEmptyString,
+})
+export type AppKeyHandover = z.infer<typeof AppKeyHandoverSchema>
 
 /** One build of an app a shell runs from a bundle the hub serves. */
 const AppBuildSchema = z.object({
@@ -39,6 +51,10 @@ const AppBuildSchema = z.object({
   version: NonEmptyString,
   nativeModules: AppNativeModulesSchema.optional(),
   signature: AppBuildSignatureSchema.optional(),
+  /** An author's own key, 32 bytes in base64. A build signed with a key of this project names none. */
+  publicKey: NonEmptyString.optional(),
+  /** Every change of the author's key, oldest first, so that a hub that skipped releases can follow. */
+  handovers: z.array(AppKeyHandoverSchema).optional(),
 })
 
 /** A second build of the same app, for whoever turned beta on. Absent when it equals the stable one. */

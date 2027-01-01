@@ -30,16 +30,34 @@ function makeLogger() {
 }
 
 describe('aggregateApps', () => {
-  it('stamps addonVersion next to addonId from versionOf; an unplaced addon carries none', async () => {
+  it('stamps the owning package next to addonId; an unplaced addon carries neither field', async () => {
     const out = await aggregateApps(
       [source('a', [makeApp('one')]), source('b', [makeApp('two')])],
       { isAdmin: true },
       makeLogger(),
       new Map(),
-      (addonId) => (addonId === 'a' ? '1.2.3' : undefined),
+      (addonId) => (addonId === 'a' ? { name: '@example/a', version: '1.2.3' } : undefined),
     )
-    expect(out[0]).toMatchObject({ addonId: 'a', addonVersion: '1.2.3' })
+    expect(out[0]).toMatchObject({
+      addonId: 'a',
+      addonVersion: '1.2.3',
+      packageName: '@example/a',
+    })
     expect(out[1]).not.toHaveProperty('addonVersion')
+    expect(out[1]).not.toHaveProperty('packageName')
+  })
+
+  it('takes the package name from the roster, never from the declaration', async () => {
+    const claimed = { ...makeApp('one'), packageName: '@example/claimed', author: { any: 1 } }
+    const out = await aggregateApps(
+      [source('a', [claimed])],
+      { isAdmin: true },
+      makeLogger(),
+      new Map(),
+      () => ({ name: '@example/a', version: '1.2.3' }),
+    )
+    expect(out[0]?.packageName).toBe('@example/a')
+    expect(out[0]).not.toHaveProperty('author')
   })
 
   it('merges two providers and stamps each app with its addonId', async () => {
