@@ -1,7 +1,8 @@
 /**
  * media-player-gestures — the pure part of the player's touch layer: which
  * third of the screen a tap landed in, how a single tap is told apart from a
- * double tap, and which drag is the volume or the brightness.
+ * double tap, which drag is the volume or the brightness, and where a finger held
+ * on a side of the picture takes the film.
  */
 
 /** A second tap inside this window makes a double tap; a single tap waits this long. */
@@ -175,4 +176,103 @@ export function volumeAfterDrag(start: number, dy: number, height: number): numb
 
 export function clampLevel(level: number): number {
   return Math.min(1, Math.max(0, level))
+}
+
+/** A finger that stays down this long without moving is a hold. */
+export const HOLD_DELAY_MS = 500
+/** While it is held the target moves once in this long… */
+export const HOLD_TICK_MS = 1_000
+/** …by this much of the film. */
+export const HOLD_STEP_MS = 10_000
+/** A hold stops this far before the end: reaching it must not be the end of the file. */
+export const HOLD_END_GUARD_MS = 10_000
+/** A hold never starts this close to the left edge, where the app's side handle is taken. */
+export const HOLD_EDGE_GUARD_PX = 28
+
+/** Where a tap landed on the surface. */
+export interface TapPoint {
+  readonly x: number
+  readonly y: number
+}
+
+/** A band of the surface, top to bottom. */
+export interface SurfaceBand {
+  readonly top: number
+  readonly bottom: number
+}
+
+/** Whether a place is inside a band of the surface; always when the band is the whole of it. */
+export function inBand(y: number, band: SurfaceBand | null): boolean {
+  return band === null || (y >= band.top && y <= band.bottom)
+}
+
+export interface HoldStart {
+  readonly x: number
+  readonly y: number
+  /** The width of the surface. */
+  readonly width: number
+  /** Where the picture is on the surface, top to bottom; `null` when it covers it. */
+  readonly band: SurfaceBand | null
+  readonly insetLeft: number
+}
+
+/**
+ * The way a finger held at this place moves the film: back on the left third of the picture,
+ * forward on the right third, and not at all in the middle, beside the picture or on the strip at
+ * the left edge.
+ */
+export function holdDirection(start: HoldStart): SeekDirection | null {
+  const { x, y, width, band } = start
+  if (!inBand(y, band)) return null
+  if (x < start.insetLeft + HOLD_EDGE_GUARD_PX) return null
+  const zone = tapZone(x, width)
+  if (zone === 'centre') return null
+  return zone === 'left' ? -1 : 1
+}
+
+/** How many steps a hold has made after this long: one at once, one more each second. */
+export function holdSteps(heldMs: number): number {
+  return 1 + Math.floor(Math.max(0, heldMs) / HOLD_TICK_MS)
+}
+
+export interface HoldPlace {
+  readonly startMs: number
+  readonly direction: SeekDirection
+  readonly steps: number
+  /** 0 while the length is not known: forward is then not bounded. */
+  readonly durationMs: number
+}
+
+/** Where the film would go on release: never before its start, never into its last seconds. */
+export function holdTarget({ startMs, direction, steps, durationMs }: HoldPlace): number {
+  const wanted = startMs + direction * steps * HOLD_STEP_MS
+  if (direction === -1) return Math.max(0, wanted)
+  if (durationMs <= 0) return wanted
+  // Already inside the guard: forward has nowhere to go, and never goes back.
+  return Math.max(startMs, Math.min(wanted, durationMs - HOLD_END_GUARD_MS))
+}
+
+/** The seconds a hold has moved, signed: what the hint says ("+40 s"). */
+export function holdSeconds(startMs: number, targetMs: number): number {
+  return Math.round((targetMs - startMs) / 1000)
+}
+
+/**
+ * The end a hold stops short of: the file's, or the start of its credits where the next episode
+ * starts by itself over them. Holding forward must never be what starts the next one.
+ */
+export function holdEnd(durationMs: number, creditsStartMs: number | null): number {
+  if (durationMs <= 0 || creditsStartMs === null) return Math.max(0, durationMs)
+  return Math.min(durationMs, Math.max(0, creditsStartMs))
+}
+
+/** Where a hold starts, and the end it stops short of; the credits only where the next episode starts over them. */
+export function holdPlace(
+  now: { readonly positionMs: number; readonly durationMs: number },
+  credits: { readonly startSec: number } | null,
+): { readonly positionMs: number; readonly durationMs: number } {
+  return {
+    positionMs: now.positionMs,
+    durationMs: holdEnd(now.durationMs, credits === null ? null : credits.startSec * 1000),
+  }
 }

@@ -3,6 +3,15 @@ import {
   brightnessSpan,
   createTapResolver,
   DOUBLE_TAP_MS,
+  HOLD_EDGE_GUARD_PX,
+  HOLD_END_GUARD_MS,
+  holdDirection,
+  holdEnd,
+  holdPlace,
+  holdSeconds,
+  holdSteps,
+  holdTarget,
+  inBand,
   swipeKind,
   type SwipeStart,
   tapZone,
@@ -153,5 +162,88 @@ describe('which swipe a drag is', () => {
     expect(volumeAfterDrag(0.5, 100, 400)).toBeCloseTo(0.25)
     expect(volumeAfterDrag(0.9, -400, 400)).toBe(1)
     expect(volumeAfterDrag(0.1, 400, 400)).toBe(0)
+  })
+})
+
+describe('a finger held on a side of the picture', () => {
+  const at = (x: number, y = 300) => ({ x, y, width: 390, band: null, insetLeft: 0 })
+  it('goes back on the left third, forward on the right, nowhere in the middle', () => {
+    expect(holdDirection(at(60))).toBe(-1)
+    expect(holdDirection(at(330))).toBe(1)
+    expect(holdDirection(at(195))).toBeNull()
+  })
+  it('does not start on the strip at the left edge, where the side handle is', () => {
+    expect(holdDirection(at(HOLD_EDGE_GUARD_PX - 1))).toBeNull()
+    expect(holdDirection({ ...at(50), insetLeft: 47 })).toBeNull()
+    expect(holdDirection({ ...at(100), insetLeft: 47 })).toBe(-1)
+  })
+  it('starts on the picture only when the picture is a band of the screen', () => {
+    const band = { top: 100, bottom: 320 }
+    expect(holdDirection({ ...at(330, 200), band })).toBe(1)
+    expect(holdDirection({ ...at(330, 90), band })).toBeNull()
+    expect(holdDirection({ ...at(330, 500), band })).toBeNull()
+  })
+  it('moves one step at once and one more for each second held', () => {
+    expect(holdSteps(0)).toBe(1)
+    expect(holdSteps(999)).toBe(1)
+    expect(holdSteps(1000)).toBe(2)
+    expect(holdSteps(3400)).toBe(4)
+  })
+  it('is 10 seconds of film a step, either way', () => {
+    const place = { startMs: 321_000, durationMs: 1_440_000 }
+    expect(holdTarget({ ...place, direction: 1, steps: 4 })).toBe(361_000)
+    expect(holdTarget({ ...place, direction: -1, steps: 4 })).toBe(281_000)
+    expect(holdSeconds(321_000, 361_000)).toBe(40)
+    expect(holdSeconds(321_000, 281_000)).toBe(-40)
+  })
+  it('stops at the start', () => {
+    expect(holdTarget({ startMs: 25_000, durationMs: 1_440_000, direction: -1, steps: 9 })).toBe(0)
+  })
+  it('stops short of the end, so that holding never ends the file', () => {
+    const end = 1_440_000
+    const target = holdTarget({ startMs: 1_400_000, durationMs: end, direction: 1, steps: 30 })
+    expect(target).toBe(end - HOLD_END_GUARD_MS)
+  })
+  it('a hold that begins in the last seconds goes nowhere, and never back', () => {
+    const start = 1_436_000
+    expect(holdTarget({ startMs: start, durationMs: 1_440_000, direction: 1, steps: 3 })).toBe(
+      start,
+    )
+  })
+  it('is not bounded forward while the length is unknown', () => {
+    expect(holdTarget({ startMs: 5_000, durationMs: 0, direction: 1, steps: 2 })).toBe(25_000)
+  })
+})
+
+describe('a tap under the picture of an upright window', () => {
+  it('is told from one on the picture by the band it landed in', () => {
+    const texts = { top: 320, bottom: 640 }
+    expect(inBand(400, texts)).toBe(true)
+    expect(inBand(200, texts)).toBe(false)
+    expect(inBand(700, texts)).toBe(false)
+    expect(inBand(700, null)).toBe(true)
+  })
+})
+
+describe('the end a hold stops short of', () => {
+  it('is the end of the file', () => {
+    expect(holdEnd(1_440_000, null)).toBe(1_440_000)
+  })
+  it('is the start of the credits where the next episode starts over them', () => {
+    const end = holdEnd(1_440_000, 1_320_000)
+    expect(end).toBe(1_320_000)
+    const target = holdTarget({ startMs: 1_200_000, durationMs: end, direction: 1, steps: 30 })
+    expect(target).toBe(1_320_000 - HOLD_END_GUARD_MS)
+  })
+  it('is unknown while the length is', () => {
+    expect(holdEnd(0, 60_000)).toBe(0)
+  })
+  it('is read off the credits marker of the file', () => {
+    const now = { positionMs: 321_000, durationMs: 1_440_000 }
+    expect(holdPlace(now, { startSec: 1_320 })).toEqual({
+      positionMs: 321_000,
+      durationMs: 1_320_000,
+    })
+    expect(holdPlace(now, null)).toEqual(now)
   })
 })

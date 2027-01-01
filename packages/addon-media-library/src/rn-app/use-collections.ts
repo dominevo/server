@@ -77,10 +77,14 @@ export function useCollection(collectionId: number): UseQueryResult<MediaCollect
 }
 
 /** The collection a film of the library is part of, when it is of one. */
-export function useMovieCollection(itemId: string): UseQueryResult<MediaMovieCollection> {
+export function useMovieCollection(
+  itemId: string,
+  enabled = true,
+): UseQueryResult<MediaMovieCollection> {
   const client = useCapClient()
   return useQuery({
     queryKey: [...COLLECTIONS_KEY, 'of-movie', itemId],
+    enabled,
     staleTime: FRESH_MS,
     queryFn: async () =>
       known(
