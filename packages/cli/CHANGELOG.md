@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the methods that give a film or a series another folder
+
 ## [0.1.132] - 2027-01-01
 
 ### Changed
@@ -18,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Author keys of native apps: an administrator can list, accept and forget them
-- The API catalogue lists the methods that give a film or a series another folder
 
 ## [0.1.130] - 2027-01-01
 

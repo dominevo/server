@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An administrator can give a film or a series another folder: the new media library methods are served
+
 ## [0.1.276] - 2027-01-01
 
 ### Changed
@@ -18,7 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Author keys of native apps: an administrator can list, accept and forget them
-- An administrator can give a film or a series another folder: the new media library methods are served
 
 ## [0.1.274] - 2027-01-01
 
