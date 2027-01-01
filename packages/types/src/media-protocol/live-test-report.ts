@@ -73,25 +73,31 @@ export const LiveReceivingSideSchema = z.object({
   /** `null`: the hub never answered the `open`. */
   openedMs: Ms.nullable(),
   firstPictureMs: Ms.nullable(),
+  /** Pictures that were there to be shown, each at its time. Lateness and rate are theirs alone. */
   pictures: Count,
+  /** Pictures sent to be decoded and not shown, as at the start of an attach, or as a still. */
+  catchUp: Count,
   keyframes: Count,
   /** Runs the hub began: one, and one more for each time the source was dialled again. */
   runs: Count,
   pictureKbps: z.number().nonnegative().nullable(),
   /** Pictures the hub said it left out. */
   leftOut: Count,
-  /** Times no picture arrived for longer than half a second, and the longest of them. */
-  stoodStill: Count,
-  stoodStillLongestMs: Ms,
+  /**
+   * Times no picture arrived for longer than half a second, up to the end of the stream, and the
+   * longest of them. `null`: no picture came at all, so none could stand.
+   */
+  stoodStill: Count.nullable(),
+  stoodStillLongestMs: Ms.nullable(),
   /** `null`: fewer than two pictures. */
   pictureLateness: LiveLatenessSchema.nullable(),
   soundFrames: Count,
-  /** Places where frames of the sound are missing, and how much in all. */
-  soundHoles: Count,
-  soundMissingMs: Ms,
+  /** Places where frames of the sound are missing, and how much in all. `null`: no sound came. */
+  soundHoles: Count.nullable(),
+  soundMissingMs: Ms.nullable(),
   soundLateness: LiveLatenessSchema.nullable(),
   steps: z.array(LiveServedStepSchema).max(256),
-  /** The hub's word for the end of the stream, or for its refusal. `null`: the test closed it. */
+  /** The hub's word for the end of the stream, for its refusal, or its goodbye to the connection. `null`: the test closed it. */
   ended: z.string().nullable(),
 })
 export type LiveReceivingSide = z.infer<typeof LiveReceivingSideSchema>

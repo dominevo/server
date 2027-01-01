@@ -15,22 +15,27 @@ import type {
 const STANDS_MS = 500
 /** A frame of sound that comes so much later than the one before it had room for another. */
 const HOLE_FACTOR = 1.5
-const TIMELINE_MAX = 1_024
+/** One place less than a report holds: the last word of the hub is added to it. */
+const TIMELINE_MAX = 1_023
 const STEPS_MAX = 256
 
-/** One kind of media in one run: its clock against that of who receives. */
+/** The lateness of one kind of media, and the holes in it. Each run has a clock of its own. */
 class Arrivals {
   private first: { readonly at: number; readonly timeMs: number } | null = null
   private early = 0
-  private readonly late: number[] = []
+  /** Of this run, against its best so far. */
+  private late: number[] = []
+  /** Of the runs before it, each against its own best. */
+  private readonly before: number[] = []
   private lastTimeMs: number | null = null
-  private usualMs: number | null = null
+  private readonly steps: number[] = []
   count = 0
-  holes = 0
-  missingMs = 0
 
-  /** Another run has another clock. */
+  /** Another run has another clock: what was late in the one before says nothing of it. */
   begins(): void {
+    for (const lateMs of this.late) this.before.push(lateMs)
+    this.late = []
+    this.early = 0
     this.first = null
     this.lastTimeMs = null
   }
@@ -49,19 +54,30 @@ class Arrivals {
     this.late.push(lateMs - this.early)
     const stepMs = this.lastTimeMs === null ? null : timeMs - this.lastTimeMs
     this.lastTimeMs = timeMs
-    if (stepMs === null || stepMs <= 0) return
-    this.usualMs = this.usualMs === null ? stepMs : Math.min(this.usualMs, stepMs)
-    if (stepMs <= this.usualMs * HOLE_FACTOR) return
-    this.holes += 1
-    this.missingMs += stepMs - this.usualMs
+    if (stepMs !== null && stepMs > 0) this.steps.push(stepMs)
   }
 
   get lateness(): LiveLateness | null {
-    if (this.late.length < 2) return null
-    const sorted = this.late.toSorted((one, other) => one - other)
+    const sorted = [...this.before, ...this.late].sort((one, other) => one - other)
+    if (sorted.length < 2) return null
     const at = (part: number): number =>
       Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * part))] ?? 0)
     return { medianMs: at(0.5), p95Ms: at(0.95), maxMs: at(1) }
+  }
+
+  /**
+   * Where something is missing, judged once all of it is known: the usual step is the middle one,
+   * so one frame that was stamped early or late does not set the measure for the rest.
+   */
+  get holes(): { readonly count: number; readonly missingMs: number } | null {
+    if (this.count === 0) return null
+    const sorted = this.steps.toSorted((one, other) => one - other)
+    const usualMs = sorted[Math.floor(sorted.length / 2)] ?? 0
+    const long = this.steps.filter((stepMs) => stepMs > usualMs * HOLE_FACTOR)
+    return {
+      count: long.length,
+      missingMs: long.reduce((sum, stepMs) => sum + stepMs - usualMs, 0),
+    }
   }
 }
 
@@ -69,6 +85,10 @@ export class ReceivingMeter {
   private openedMs: number | null = null
   private firstPictureMs: number | null = null
   private lastPictureMs: number | null = null
+  /** Of the pictures that were there to be shown. */
+  private shown: { readonly firstMs: number; readonly lastMs: number } | null = null
+  private catchUp = 0
+  private endedAtMs: number | null = null
   private keyframes = 0
   private runs = 0
   private run: number | null = null
@@ -87,6 +107,8 @@ export class ReceivingMeter {
 
   /** @param atMs since the `open` left. */
   text(message: HubMessage, atMs: number): void {
+    // The goodbye of the connection ends its streams too.
+    if (message.t === 'bye') return this.ends(message.reason, atMs, 'bye')
     if (!('stream' in message) || message.stream !== this.stream) return
     switch (message.t) {
       case 'opened':
@@ -106,11 +128,9 @@ export class ReceivingMeter {
         return this.notes(atMs, message.on ? 'sound on' : 'sound off', message.reason)
       case 'refused':
         if (message.command !== 'open') return this.notes(atMs, 'refused', message.reason)
-        this.ended = message.reason
-        return this.notes(atMs, 'open refused', message.reason)
+        return this.ends(message.reason, atMs, 'open refused')
       case 'ended':
-        this.ended = message.reason
-        return this.notes(atMs, 'ended', message.reason)
+        return this.ends(message.reason, atMs, 'ended')
       default:
     }
   }
@@ -124,31 +144,40 @@ export class ReceivingMeter {
     this.firstPictureMs ??= atMs
     this.stands(atMs)
     this.lastPictureMs = atMs
-    this.pictureBytes += bytes
     if (header.flags.keyframe) this.keyframes += 1
+    // Decoded and not shown, or shown in place of the stream: it came in one go, on no clock.
+    if (header.flags.burst || header.flags.still) {
+      this.catchUp += 1
+      return
+    }
+    this.pictureBytes += bytes
+    this.shown = { firstMs: this.shown?.firstMs ?? atMs, lastMs: atMs }
     this.pictures.arrived(atMs, header.timeMs)
   }
 
   /** @param atMs now: a picture that stands at the end counts. */
   report(atMs: number): LiveReceivingSide {
-    const { firstPictureMs, lastPictureMs } = this
+    const { firstPictureMs, shown } = this
     const still = this.standing(atMs)
-    const overMs =
-      firstPictureMs === null || lastPictureMs === null ? 0 : lastPictureMs - firstPictureMs
+    const overMs = shown === null ? 0 : shown.lastMs - shown.firstMs
+    const holes = this.sound.holes
+    // No picture at all is not a picture that never stood.
+    const saw = firstPictureMs !== null
     return {
       openedMs: this.openedMs,
       firstPictureMs,
       pictures: this.pictures.count,
+      catchUp: this.catchUp,
       keyframes: this.keyframes,
       runs: this.runs,
       pictureKbps: overMs > 0 ? Math.round((this.pictureBytes * 8) / overMs) : null,
       leftOut: this.leftOut,
-      stoodStill: this.stoodStill + (still > 0 ? 1 : 0),
-      stoodStillLongestMs: Math.round(Math.max(this.stoodStillLongestMs, still)),
+      stoodStill: saw ? this.stoodStill + (still > 0 ? 1 : 0) : null,
+      stoodStillLongestMs: saw ? Math.round(Math.max(this.stoodStillLongestMs, still)) : null,
       pictureLateness: this.pictures.lateness,
       soundFrames: this.sound.count,
-      soundHoles: this.sound.holes,
-      soundMissingMs: Math.round(this.sound.missingMs),
+      soundHoles: holes?.count ?? null,
+      soundMissingMs: holes === null ? null : Math.round(holes.missingMs),
       soundLateness: this.sound.lateness,
       steps: [...this.steps],
       ended: this.ended,
@@ -184,10 +213,17 @@ export class ReceivingMeter {
     )
   }
 
-  /** How long the picture has stood at that moment, when that is long. */
+  /** The hub's word for the end. The first one holds. */
+  private ends(reason: string, atMs: number, what: string): void {
+    this.ended ??= reason
+    this.endedAtMs ??= atMs
+    this.notes(atMs, what, reason)
+  }
+
+  /** How long the picture has stood at that moment, or had when its stream ended, when that is long. */
   private standing(atMs: number): number {
-    const stoodMs =
-      this.lastPictureMs === null || this.ended !== null ? 0 : atMs - this.lastPictureMs
+    const untilMs = this.endedAtMs ?? atMs
+    const stoodMs = this.lastPictureMs === null ? 0 : untilMs - this.lastPictureMs
     return stoodMs > STANDS_MS ? stoodMs : 0
   }
 
