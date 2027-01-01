@@ -35,11 +35,18 @@ export const CHANNEL_CLOSE_GRACE_MS = 3_000
 
 /**
  * The least the sender of a channel waits for an answer before it sends a packet again. The stack
- * waits a second, the number of the standard for paths across the internet; a channel is made at home
- * or on the mesh only, and for that second nothing after the packet is delivered: no picture, no
- * sound. It is over the 200 ms a client may hold an answer back.
+ * waits a second, the number of the standard for paths across the internet, and for that second
+ * nothing after the packet is delivered: no picture, no sound. A channel is made at home or on the
+ * mesh, and the mesh may be a long path: there the wait follows the round trip, and this is only
+ * what it never goes under. It is over the 200 ms a client may hold an answer back.
  */
 export const CHANNEL_TIMEOUT_MIN_MS = 400
 
-/** The same before a round trip was measured, where the stack waits three seconds. */
-export const CHANNEL_TIMEOUT_FIRST_MS = 500
+/** So long a client may hold an answer back by the rules: the wait is never closer to the round trip. */
+export const CHANNEL_ANSWER_HELD_MS = 200
+
+/**
+ * Each time that wait runs out it is doubled, up to this: the stack's own ceiling. A round trip
+ * that is measured sets it anew.
+ */
+export const CHANNEL_TIMEOUT_MAX_MS = 60_000

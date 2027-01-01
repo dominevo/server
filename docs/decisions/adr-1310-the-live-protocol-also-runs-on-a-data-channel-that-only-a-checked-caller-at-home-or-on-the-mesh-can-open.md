@@ -110,14 +110,39 @@ at both ends): at 1 % loss 2 to 5 timeouts in a run, at 2 % 10 to 12, every one 
 the connection standing for 1.0 s, and for each of them sound given up as `waited-too-long` and a hole
 at the page. A web socket on the same line does not do this: the TCP of a Linux host waits 200 ms.
 
-**The floor is 400 ms and the first value 500 ms** (`CHANNEL_TIMEOUT_MIN_MS`,
-`CHANNEL_TIMEOUT_FIRST_MS`, `media-channel/retransmission-timeout.ts`), set on the association when a
-channel is answered. It is over the 200 ms a client may hold an acknowledgement back, so one that
-comes late by the rules is not taken for a loss. What the library measures on a long path is kept: the
-timeout is its own sum, only never under the floor. The library neither gives an association up after
-so many timeouts nor lengthens them, so a shorter one ends no connection: `peer-stalled` after 10 s is
-still the session's. With it the same runs gave up no sound and had no hole (0 of 4 runs at 1 % and 2 %,
-against 4 of 4 before).
+**The floor is 400 ms, and a wait that runs out is doubled** (`CHANNEL_TIMEOUT_MIN_MS`,
+`media-channel/retransmission-timeout.ts`), set on the association when a channel is answered. The
+floor is over the 200 ms a client may hold an acknowledgement back, so one that comes late by the
+rules is not taken for a loss.
+
+The floor is what the wait never goes under, not what it is. A channel is also made on the mesh,
+where the path may be long, and the library has two habits that a short floor alone would turn
+against such a path: it measures a round trip only on a packet it sent once, and it does not lengthen
+the wait when it runs out. With a wait under the round trip every packet is sent again before its
+acknowledgement, none is measured, and the wait stays too short for good. So:
+
+- Before the first round trip is measured the wait is the library's own three seconds. How long the
+  path is, is not known yet, and a wait that runs out under a round trip closes the sender's window.
+- Each time the wait runs out it is doubled, up to 60 s (`CHANNEL_TIMEOUT_MAX_MS`), before the
+  library's own handler. Once it is over the round trip a packet is acknowledged before it is sent
+  again, and that measure sets the wait anew.
+- The new value is the library's own sum of the round trip and four times its variation, with its
+  floor of a second replaced by ours, and never closer to the round trip than those 200 ms
+  (`CHANNEL_ANSWER_HELD_MS`): on an even line the sum alone is the round trip itself.
+
+The library gives an association up after so many tries only while it is being set up, shut down or
+a stream is reset; for data it does not, and neither does this. `peer-stalled` after 10 s is still the
+session's.
+
+Measured on the same shaped line, three runs of 30 s each: at 1 % and at 2 % loss no sound was given
+up and the page had no hole in 6 of 6 runs (before the floor: every run), each wait that ran out was
+400 ms, and once two ran out in a row (0.8 s). With a round trip of 600 ms and no loss, a stream of
+1.4 Mbit/s with sound: no wait ran out, and about 400 of 750 pictures and 440 of 470 frames of sound
+arrived in 30 s, the rest being the slow start of a path that long; with the floor alone, as it was
+first written, 51 waits of 500 ms ran out and 9 pictures arrived. Two ends of the library joined by a
+delayed line carry over a 600 ms round trip what the library alone carries (281 of 281 messages in
+6 s). A path that goes from 4 to 700 ms at once still costs two or three waits that run out, and
+each closes the sender's window to one packet; a path that gets there in steps costs none.
 
 Rejected: sound on a channel of its own on the same connection (one association, one window and one
 timer: it stands with the pictures), a reserved share of the hub's queue for sound (sound is first in
@@ -130,9 +155,9 @@ stood still suffered from is said on its last line (`media session ended`, `line
 timeouts and the sender's window for a line that lost packets, the room the client named for a client
 that took nothing.
 
-The estimator is one more of the library's insides that is looked for when a channel is made: a
-version without it opens none. `media-channel/__tests__/retransmission-timeout.spec.ts` holds the
-numbers on the real estimator and on a channel the door opened;
+The estimator and the handler of the timer are more of the library's insides that are looked for
+when a channel is made: a version without them opens none, and the version is pinned.
+`media-channel/__tests__/retransmission-timeout.spec.ts` holds the numbers on the real estimator, on
+two ends of the real stack joined by a delayed line, and on a channel the door opened;
 `packages/addon-pipeline/scripts/weak-link-rig.sh` with `CARRIER=channel` measures a shaped line and
 counts the timeouts.
-

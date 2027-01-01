@@ -85,10 +85,12 @@ export class SctpWatch {
     const { congestion, rtt, sender, outbound } = association
     this.senders.add(association)
     const expired = sender.timer3Expired.bind(sender)
+    // As last looked at: when it runs out, the door has already set the next one.
+    let waitMs = Math.round(rtt.rto * 1000)
     sender.timer3Expired = () => {
       this.add({
         timeouts: this.seen.timeouts + 1,
-        timeoutsMs: [...this.seen.timeoutsMs, Math.round(rtt.rto * 1000)],
+        timeoutsMs: [...this.seen.timeoutsMs, waitMs],
       })
       expired()
     }
@@ -97,6 +99,7 @@ export class SctpWatch {
     let recovering = false
     const timer = setInterval(() => {
       const now = performance.now()
+      waitMs = Math.round(rtt.rto * 1000)
       if (sender.lastSackedTsn !== confirmed || outbound.flightSize === 0) {
         confirmed = sender.lastSackedTsn
         movedAt = now

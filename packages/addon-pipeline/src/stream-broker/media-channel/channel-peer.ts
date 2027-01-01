@@ -96,7 +96,7 @@ class ChannelPeer {
     this.internals = internals
     const { ice, sctp, dtls, transport } = internals
     sctp.association.receiver.advertisedRwnd = PARTS_MAX_BYTES
-    shortenTimeouts(sctp.association.rtt)
+    shortenTimeouts(sctp.association)
     this.senderNow = watchSender(sctp.association)
     dtls.onStateChange.subscribe((state) => this.changed(state))
     dtls.dataReceiver = (data) => this.receive(sctp, data)
