@@ -61,6 +61,10 @@ const dots = (sheet: HTMLElement): number => within(sheet).queryAllByTestId('cod
 const confirm = (sheet: HTMLElement, name = 'Disarm'): HTMLButtonElement =>
   within(sheet).getByRole('button', { name }) as HTMLButtonElement
 
+/** A moment in milliseconds can hold the digits of the code by chance: `dataUpdatedAt` and its like. */
+const withoutTimes = (key: string, value: unknown): unknown =>
+  key.endsWith('At') && typeof value === 'number' ? undefined : value
+
 /** To the pad with a code typed, ready to be sent. */
 const typed = async (queries?: QueryClient): Promise<HTMLElement> => {
   const sheet = await hold(queries)
@@ -321,7 +325,7 @@ describe('the sheet of an alarm', () => {
         screen: document.body.innerHTML,
         console: spies.map((one) => one.mock.calls.map(String)),
       })) {
-        expect(JSON.stringify(kept), where).not.toContain(CODE)
+        expect(JSON.stringify(kept, withoutTimes), where).not.toContain(CODE)
       }
       cleanup()
     }

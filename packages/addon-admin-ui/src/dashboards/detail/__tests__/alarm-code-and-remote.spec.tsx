@@ -128,10 +128,19 @@ const typeCode = async (): Promise<void> => {
 }
 const submit = (): HTMLButtonElement => screen.getByTestId<HTMLButtonElement>('dc-code-submit')
 
+/** A moment in milliseconds can hold the digits of the code by chance: `dataUpdatedAt` and its like. */
+const withoutTimes = (key: string, value: unknown): unknown =>
+  key.endsWith('At') && typeof value === 'number' ? undefined : value
+
 /** The code is in no answer kept, nowhere on the page, in no address and in no log. */
 function expectNowhere(): void {
   const cached = [...queries.getQueryCache().getAll(), ...queries.getMutationCache().getAll()]
-  expect(JSON.stringify(cached.map(({ state }) => state))).not.toContain(CODE)
+  expect(
+    JSON.stringify(
+      cached.map(({ state }) => state),
+      withoutTimes,
+    ),
+  ).not.toContain(CODE)
   expect(document.documentElement.outerHTML).not.toContain(CODE)
   expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain(CODE)
   expect(window.location.href).not.toContain(CODE)
