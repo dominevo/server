@@ -3,6 +3,7 @@ import type { DeviceTile, NowPlayingView } from '@dominevo/types'
 import { secondDeviceOf } from '@dominevo/types/client'
 import type { TileRead } from '../../dashboards/data/page-tiles'
 import type { RoomRead } from '../../dashboards/data/rooms'
+import { alerted } from '../../dashboards/model/tile-alert'
 import { coreDevicesOf } from '../../dashboards/model/widget-name'
 import { cameraTile } from './camera'
 import type { DayTrend, MapContext } from './context'
@@ -45,12 +46,6 @@ export function toldDevicesOf(widget: MapContext['widget']): readonly number[] {
   if (one === undefined) return []
   const second = secondDeviceOf(widget)
   return second === undefined ? [one] : [one, second]
-}
-
-/** A door or a window left open asks to be seen, as a lock left unlocked does. */
-export function alerted(tile: DeviceTile): DeviceTile {
-  const open = tile.role === 'contact' && tile.state === 'open' && tile.tone !== 'danger'
-  return open ? { ...tile, tone: 'warning' } : tile
 }
 
 export function mapWidget(context: MapContext, reads: WidgetReads): Drawn {

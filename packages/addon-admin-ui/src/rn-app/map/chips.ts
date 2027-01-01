@@ -5,6 +5,7 @@ import type { KitCatalogText } from '@dominevo/viewer-kit'
 import type { TileRead } from '../../dashboards/data/page-tiles'
 import type { PeopleRead } from '../../dashboards/data/people'
 import { batteryTone } from '../../dashboards/model/battery'
+import { alerted } from '../../dashboards/model/tile-alert'
 import { withUnit } from '../../dashboards/model/tenths'
 import type { TileAsk } from '../../dashboards/model/tile-ask'
 import { mainAction } from '../../dashboards/model/tile-controls'
@@ -15,7 +16,6 @@ import type { BatteryRead } from '../page/use-battery-values'
 import { labelOf } from '../tiles/rules'
 import type { TileTone } from '../tiles/types'
 import { lineOf, statusOf, toneOfHub } from './state'
-import { alerted } from './widget'
 
 export interface ChipData {
   readonly id: string

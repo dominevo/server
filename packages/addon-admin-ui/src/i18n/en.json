@@ -17485,6 +17485,17 @@
       "power": "Power",
       "away": "Not reachable, last known {{value}}",
       "options": "Options"
+    },
+    "chips": {
+      "label": "Quick chips",
+      "opensDetails": "opens the details",
+      "people": "People",
+      "home_one": "{{count}} at home",
+      "home_other": "{{count}} at home",
+      "forward": "Show the next chips",
+      "back": "Back to the first chips",
+      "notRun": "Not run",
+      "running": "running"
     }
   },
   "apps": {

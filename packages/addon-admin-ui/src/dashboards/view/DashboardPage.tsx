@@ -1,5 +1,5 @@
 /** The dashboards app in view mode: the dashboard of the address, else the first of the list. */
-import type { DashboardBreakpoint } from '@dominevo/types/client'
+import { type DashboardBreakpoint, dashboardBackgroundOf } from '@dominevo/types/client'
 import { DeviceQuickDetailProvider } from '@dominevo/ui-library'
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -15,6 +15,7 @@ import { useElementSize } from '../widgets/use-element-size'
 import { DashboardHeader, PageTabs } from './DashboardHeader'
 import { DashboardListSheet } from './DashboardListSheet'
 import { type DashboardBase, dashboardPath, EDITOR_OVER_VIEW } from './dashboard-path'
+import { PageBackground } from './PageBackground'
 import { PageCanvas } from './PageCanvas'
 import { DashboardNotFound, LoadingPage, NoDashboards, ReadFailed } from './states'
 import { useNewDashboard } from './use-new-dashboard'
@@ -75,7 +76,8 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
     />
   )
   return (
-    <>
+    <div className="relative isolate flex min-h-full flex-1 flex-col">
+      <PageBackground preset={page ? dashboardBackgroundOf(page) : null} />
       <DashboardHeader
         titleRef={title}
         content={content}
@@ -126,7 +128,7 @@ function OpenDashboard(props: OpenDashboardProps): ReactNode {
           }}
         />
       )}
-    </>
+    </div>
   )
 }
 

@@ -59,6 +59,8 @@ export interface TileCardProps {
   readonly size?: GridSize
   /** In one cell: what its one line says. */
   readonly compact?: CompactTileProps['line'] | undefined
+  /** In one cell: its state and a number beside it. */
+  readonly reading?: CompactTileProps['reading']
 }
 
 /** "On · 60%": the state and the value, once each. */
@@ -68,7 +70,7 @@ function knownLine({ stateText, value }: DeviceTile): string {
 }
 
 export function TileCard(props: TileCardProps): ReactNode {
-  const { deviceId, tile, title, look, restingLine, size: cells, compact } = props
+  const { deviceId, tile, title, look, restingLine, size: cells, compact, reading } = props
   const { t } = useTranslation()
   const commands = useTileCommands(deviceId, tile)
   const { ref, size } = useElementSize<HTMLDivElement>()
@@ -113,6 +115,7 @@ export function TileCard(props: TileCardProps): ReactNode {
         name={name}
         value={unknown || value === '' || value === '—' ? line : value}
         line={compact}
+        reading={reading}
       />
     )
   }

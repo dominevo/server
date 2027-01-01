@@ -24,6 +24,7 @@ import { conditionsOf, hiddenOn, shownLayout, widgetsOf } from '../model/visibil
 import { SectionHeader } from '../widgets/SectionHeader'
 import { useAddonWidgetsReread, useWidgetLabel } from '../widgets/use-addon-widgets'
 import { WidgetCell } from '../widgets/WidgetCell'
+import { ChipStrip } from './chips/ChipStrip'
 import { devicesOf, usePageParts, useWidgetSizes } from './page-parts'
 
 const nothing = (): void => undefined
@@ -116,8 +117,14 @@ export function PageCanvas({ callerId, page, breakpoint, onEdit }: PageCanvasPro
     return widget ? labelOf(widget) : ''
   }
 
+  const lone = (state: ReactNode): ReactNode => (
+    <PageTilesContext.Provider value={tiles}>
+      <ChipStrip callerId={callerId} page={page} />
+      {state}
+    </PageTilesContext.Provider>
+  )
   if (page.sections.length === 0) {
-    return (
+    return lone(
       <EmptyState
         icon={LayoutGrid}
         title={t('dashboards.emptyPage.title')}
@@ -130,16 +137,16 @@ export function PageCanvas({ callerId, page, breakpoint, onEdit }: PageCanvasPro
             </Button>
           )
         }
-      />
+      />,
     )
   }
   if (layout.sections.length === 0) {
-    return (
+    return lone(
       <EmptyState
         icon={EyeOff}
         title={t('dashboards.allHidden.title')}
         description={t('dashboards.allHidden.description')}
-      />
+      />,
     )
   }
   return (
@@ -147,6 +154,7 @@ export function PageCanvas({ callerId, page, breakpoint, onEdit }: PageCanvasPro
       <FollowedContext.Provider value={followed}>
         <PageTilesContext.Provider value={tiles}>
           <StaleNotice tiles={tiles} auto={auto} followed={followed} />
+          <ChipStrip callerId={callerId} page={page} />
           <GridCanvas
             sections={layout.sections}
             breakpoint={breakpoint}

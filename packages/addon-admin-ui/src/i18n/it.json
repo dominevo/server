@@ -17507,6 +17507,17 @@
       "power": "Accensione",
       "away": "Non raggiungibile, ultimo dato {{value}}",
       "options": "Opzioni"
+    },
+    "chips": {
+      "label": "Chip rapidi",
+      "opensDetails": "apre i dettagli",
+      "people": "Persone",
+      "home_one": "{{count}} a casa",
+      "home_other": "{{count}} a casa",
+      "forward": "Mostra i chip seguenti",
+      "back": "Torna ai primi chip",
+      "notRun": "Non eseguito",
+      "running": "in corso"
     }
   },
   "apps": {

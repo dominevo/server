@@ -7,7 +7,9 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GridSize } from '../../model/layout'
 import { isSilent } from '../../model/room-tiles'
+import type { TileReadingWords } from '../../model/second-reading'
 import { CameraDot } from '../CameraWidget'
+import { ReadingLine } from '../ReadingLine'
 import { usePlaying } from '../large/use-playing'
 import { IconTile, UNKNOWN_ICON } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
@@ -26,6 +28,8 @@ export interface SimpleTileProps {
   readonly oneCell: 'value' | 'name'
   /** A press on it opens the card, and not a page or nothing. */
   readonly opensCard: boolean
+  /** In one cell: its state and a number beside it. */
+  readonly reading?: TileReadingWords | null
 }
 
 interface TileFacts {
@@ -60,7 +64,7 @@ interface SimpleFaceProps extends SimpleTileProps {
 }
 
 function SimpleFace(props: SimpleFaceProps): ReactNode {
-  const { tile, name, look, size, oneCell, about, trailing } = props
+  const { tile, name, look, size, oneCell, about, trailing, reading } = props
   const { look: state, texts } = useFacts(tile)
   return (
     <SimpleView
@@ -79,6 +83,7 @@ function SimpleFace(props: SimpleFaceProps): ReactNode {
       oneCell={oneCell}
       about={about}
       trailing={trailing}
+      reading={reading}
     />
   )
 }
@@ -96,11 +101,12 @@ export interface SimpleViewProps extends Pick<SimpleTileProps, 'name' | 'size' |
   readonly credit?: ReactNode
   /** A long line takes the rows there are: three, or two over a credit. */
   readonly wrap?: boolean
+  readonly reading?: TileReadingWords | null | undefined
 }
 
 export function SimpleView(props: SimpleViewProps): ReactNode {
   const { state, texts, icon: iconAt, name, nameHidden, size, oneCell, about, trailing } = props
-  const { credit, wrap = false } = props
+  const { credit, wrap = false, reading } = props
   const small = size.w === 1
   const known = state === 'lit' || state === 'plain'
   // Two rows of a credit take their room from the icon.
@@ -110,6 +116,20 @@ export function SimpleView(props: SimpleViewProps): ReactNode {
     const seen = oneCell === 'name' ? name : cell
     const isWhole = seen === name || seen === short
     const heard = oneCell === 'name' ? short : isWhole ? name : `${name}, ${short}`
+    const said = (
+      <p
+        aria-hidden={!isWhole}
+        className={cn(
+          'max-w-full text-center font-semibold',
+          known ? 'text-foreground' : 'text-foreground-muted',
+          known && seen.length <= SHORT_LENGTH
+            ? 'truncate text-sm leading-4.5'
+            : 'line-clamp-2 break-words text-label leading-3.75',
+        )}
+      >
+        {seen}
+      </p>
+    )
     return (
       <div
         data-look={state}
@@ -120,18 +140,13 @@ export function SimpleView(props: SimpleViewProps): ReactNode {
       >
         {icon}
         <span className="sr-only">{heard}</span>
-        <p
-          aria-hidden={!isWhole}
-          className={cn(
-            'max-w-full text-center font-semibold',
-            known ? 'text-foreground' : 'text-foreground-muted',
-            known && seen.length <= SHORT_LENGTH
-              ? 'truncate text-sm leading-4.5'
-              : 'line-clamp-2 break-words text-label leading-3.75',
-          )}
-        >
-          {seen}
-        </p>
+        {reading && known ? (
+          <ReadingLine name={name} reading={reading}>
+            {said}
+          </ReadingLine>
+        ) : (
+          said
+        )}
         {credit}
       </div>
     )

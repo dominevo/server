@@ -19,6 +19,7 @@ import { mainAction, unitsOf } from '../../model/tile-controls'
 import { CameraWidget } from '../CameraWidget'
 import { WholeCard } from '../DeviceCardWidget'
 import { askAction } from '../large/Pad'
+import { useSecondReading } from '../ReadingLine'
 import { TileCard, TileOfDevice } from '../TileCard'
 import { TONE_FILL, useIcon } from '../TileFrame'
 import { isLit, TileIcon } from '../TileIcon'
@@ -218,6 +219,7 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
   const isAdmin = useAuth().user?.isAdmin === true
   const subject = widgetSubjectOf(widget, tile)
   const style = fittingStyle(subject, drawnIn)
+  const reading = useSecondReading(widget, tile, size)
   if (style === 'full') {
     // The controls are read for administrators only; everyone else has the detail in its place.
     const whole = isAdmin ? wholeCardOf(tile, deviceId) : deviceId
@@ -239,6 +241,7 @@ function Styled({ widget, drawnIn, oneCell, ...props }: StyledProps): ReactNode 
       // A scene is known by its name, also in the cell of one that cannot be run now.
       oneCell={subject === 'scene' ? 'name' : oneCell}
       opensCard={widget.tap === undefined || widget.tap.kind === 'device'}
+      reading={reading}
     />
   )
   if (
