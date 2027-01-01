@@ -32,17 +32,21 @@
  * kernel: it must load in a bare thread with `better-sqlite3` and the policy
  * module, nothing else.
  */
+import path from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
+import { isCheckpointFlight, markCheckpointEnd, markCheckpointStart } from './checkpoint-flight.js'
+import { probeFsyncMs } from './fsync-probe.js'
 import {
   type CheckpointObservation,
   type CheckpointReport,
   isWorkerStop,
   nextCheckpointPlan,
+  WAL_CHECKPOINT_SLOW_MS,
   type WalCheckpointWorkerData,
-  workerStartObservation,
   type WorkerFailure,
   type WorkerMessage,
+  workerStartObservation,
 } from './wal-checkpoint-policy.js'
 
 /** `PRAGMA wal_checkpoint` row shape. Narrowed, never cast. */
@@ -90,6 +94,11 @@ function run(): void {
   if (port === null) throw new Error('wal-checkpoint-worker: no parent port')
   if (!isWorkerData(workerData)) throw new Error('wal-checkpoint-worker: bad workerData')
   const { dbPath, pollMs, maxDelayMs } = workerData
+  const flight = isCheckpointFlight(workerData.flight) ? workerData.flight : null
+  const directory = path.dirname(dbPath)
+  /** The disk probe of a pass that held this thread; nothing for a fast one. */
+  const probeOf = (ms: number): { readonly fsyncProbeMs?: number | null } =>
+    ms >= WAL_CHECKPOINT_SLOW_MS ? { fsyncProbeMs: probeFsyncMs(directory) } : {}
 
   const db = new Database(dbPath)
   // A checkpoint-only connection: nothing to cache, nothing to map.
@@ -105,6 +114,7 @@ function run(): void {
     if (stopping) return
     const startedAt = Date.now()
     let raw: unknown = null
+    if (flight !== null) markCheckpointStart(flight, startedAt)
     try {
       raw = db.pragma('wal_checkpoint(PASSIVE)')
     } catch (err) {
@@ -113,6 +123,8 @@ function run(): void {
         error: err instanceof Error ? err.message : String(err),
       }
       post(failure)
+    } finally {
+      if (flight !== null) markCheckpointEnd(flight, Date.now())
     }
     const row = readCheckpointRow(raw)
     if (row === null) {
@@ -136,6 +148,7 @@ function run(): void {
         checkpointedFrames: row.checkpointed,
         busy: true,
         ms: Date.now() - startedAt,
+        ...probeOf(Date.now() - startedAt),
       }
       post(report)
       timer = setTimeout(tick, pollMs)
@@ -156,6 +169,7 @@ function run(): void {
       checkpointedFrames: row.checkpointed,
       busy: row.busy !== 0,
       ms: current.at - startedAt,
+      ...probeOf(current.at - startedAt),
     }
     post(report)
     previous = current

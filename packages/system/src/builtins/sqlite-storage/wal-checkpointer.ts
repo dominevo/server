@@ -26,6 +26,7 @@ import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import type { IScopedLogger } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
+import type { CheckpointFlight } from './checkpoint-flight.js'
 import {
   type CheckpointReport,
   isWorkerMessage,
@@ -105,6 +106,8 @@ export interface WalCheckpointerOptions {
   /** Extra `execArgv` for the thread — a spec passes a loader here. */
   readonly workerExecArgv?: readonly string[]
   readonly workerFactory?: WorkerFactory
+  /** Shared with the file's serving thread, which reads it on a slow statement. */
+  readonly flight?: CheckpointFlight
 }
 
 export class WalCheckpointer {
@@ -115,6 +118,7 @@ export class WalCheckpointer {
   private readonly slowMs: number
   private readonly summaryIntervalMs: number
   private readonly spawn: WorkerFactory
+  private readonly flight: CheckpointFlight | null
   private worker: CheckpointWorkerHandle | null = null
   private summaryTimer: ReturnType<typeof setInterval> | null = null
   private stopping = false
@@ -122,6 +126,7 @@ export class WalCheckpointer {
 
   constructor(options: WalCheckpointerOptions) {
     this.dbPath = options.dbPath
+    this.flight = options.flight ?? null
     this.logger = options.logger
     this.pollMs = options.pollMs ?? WAL_CHECKPOINT_POLL_MS
     this.maxDelayMs = options.maxDelayMs ?? WAL_CHECKPOINT_MAX_DELAY_MS
@@ -154,6 +159,7 @@ export class WalCheckpointer {
       dbPath: this.dbPath,
       pollMs: this.pollMs,
       maxDelayMs: this.maxDelayMs,
+      ...(this.flight !== null ? { flight: this.flight } : {}),
     })
     this.worker = worker
     worker.on('message', (message: unknown) => this.onMessage(message))
@@ -255,6 +261,9 @@ export class WalCheckpointer {
           walFrames: report.walFrames,
           checkpointedFrames: report.checkpointedFrames,
           busy: report.busy,
+          // One write + fsync on the same device right after the pass: a
+          // probe of the disk, not the pass's own fsyncs. null = probe failed.
+          ...(report.fsyncProbeMs !== undefined ? { fsyncProbeMs: report.fsyncProbeMs } : {}),
         },
       })
     }

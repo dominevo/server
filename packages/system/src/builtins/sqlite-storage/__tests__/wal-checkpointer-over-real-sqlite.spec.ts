@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import type { IScopedLogger, LogExtras } from '@dominevo/types'
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
+import { checkpointOverlap, createCheckpointFlight } from '../checkpoint-flight.js'
 import { SQLITE_WAL_AUTOCHECKPOINT_BOUND_PAGES } from '../sqlite-pragmas.js'
 import { WalCheckpointer } from '../wal-checkpointer.js'
 
@@ -142,6 +143,30 @@ describe('WalCheckpointer over real sqlite', () => {
     // Nothing pending for the settings connection to copy: the worker did it.
     expect(row.log - row.checkpointed).toBe(0)
     expect(checkpointer.stats.frames).toBeGreaterThanOrEqual(1000)
+  })
+
+  it('the worker marks each pass in the shared flight cells, and is not in flight once it ended', async () => {
+    const { db, dbPath } = await openSettingsConnection()
+    const { logger } = makeLogger()
+    const flight = createCheckpointFlight()
+    const checkpointer = new WalCheckpointer({
+      dbPath,
+      logger,
+      pollMs: 20,
+      maxDelayMs: 200,
+      workerPath: WORKER_SOURCE,
+      workerExecArgv: WORKER_EXEC_ARGV,
+      flight,
+    })
+    checkpointers.push(checkpointer)
+    const before = Date.now()
+    expect(checkpointOverlap(flight, before, before).checkpoint).toBe('none')
+    checkpointer.start()
+    writeFrames(db, 1_200)
+    await waitFor(() => checkpointer.stats.checkpoints >= 1, 10_000)
+    await checkpointer.stop()
+    // A pass ran after `before` and ended: the stretch since then saw it end.
+    expect(checkpointOverlap(flight, before, Date.now()).checkpoint).toBe('ended-during')
   })
 
   it('without the worker the same burst is left entirely for the settings connection', async () => {

@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Carries the offline copies of Media and the temperature and humidity helpers
 
+### Fixed
+
+- The slow call line says how long the hub had been up
+
 ## [0.1.279] - 2027-01-01
 
 ### Changed

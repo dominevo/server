@@ -19,6 +19,9 @@ import type {
   IVectorStoreProvider,
 } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
+import { HUB_MIGRATIONS } from '../../migrations/hub/index.js'
+import { type CheckpointFlight, createCheckpointFlight } from './checkpoint-flight.js'
+import { FileHostClient, type FileHostThreadFactory } from './file-host-client.js'
 import {
   callControl,
   callData,
@@ -26,18 +29,6 @@ import {
   callVector,
   controlTargetOf,
 } from './file-host-handlers.js'
-import { RecordsEngine } from './records/records-engine.js'
-import type { RecordsInput, RecordsOp, RecordsOutput } from './records/records-engine-types.js'
-import { FileHostClient, type FileHostThreadFactory } from './file-host-client.js'
-import { callMigrate, migrateTargetOf } from './migrations/migration-pass.js'
-import type {
-  HubMigration,
-  MigrateInput,
-  MigrateOp,
-  MigrateOutput,
-} from './migrations/migration-types.js'
-import { hubMigrationEnvOf } from './migrations/migration-types.js'
-import { HUB_MIGRATIONS } from '../../migrations/hub/index.js'
 import type {
   DataStoreInput,
   DataStoreOp,
@@ -47,6 +38,16 @@ import type {
   VectorOp,
   VectorOutput,
 } from './file-host-protocol.js'
+import { callMigrate, migrateTargetOf } from './migrations/migration-pass.js'
+import type {
+  HubMigration,
+  MigrateInput,
+  MigrateOp,
+  MigrateOutput,
+} from './migrations/migration-types.js'
+import { hubMigrationEnvOf } from './migrations/migration-types.js'
+import { RecordsEngine } from './records/records-engine.js'
+import type { RecordsInput, RecordsOp, RecordsOutput } from './records/records-engine-types.js'
 import { ShmLockCanary } from './shm-lock-canary.js'
 import { SqliteSettingsBackend } from './sqlite-settings-backend.js'
 import { SqliteSnapshotter } from './sqlite-snapshotter.js'
@@ -111,6 +112,7 @@ export interface OwnedFileDeps {
   readonly lifecycle?: (
     spec: OwnedSqliteFileSpec,
     logger: (scope: string) => IScopedLogger,
+    flight: CheckpointFlight,
   ) => FileLifecycle
   /**
    * Runs once the file is open and BEFORE its lifecycle is armed — the slot
@@ -137,9 +139,14 @@ function fileLoggerFor(
 function realLifecycle(
   spec: OwnedSqliteFileSpec,
   logger: (scope: string) => IScopedLogger,
+  flight: CheckpointFlight,
 ): FileLifecycle {
   return {
-    checkpointer: new WalCheckpointer({ dbPath: spec.livePath, logger: logger('WalCheckpoint') }),
+    checkpointer: new WalCheckpointer({
+      dbPath: spec.livePath,
+      logger: logger('WalCheckpoint'),
+      flight,
+    }),
     canary: new ShmLockCanary({ dbPath: spec.livePath, logger: logger('ShmLock') }),
     snapshotter: new SqliteSnapshotter({ livePath: spec.livePath, logger: logger('Snapshot') }),
   }
@@ -151,6 +158,8 @@ abstract class OwnedFileBase implements OwnedSqliteFile {
   readonly livePath: string
   protected readonly log: (scope: string) => IScopedLogger
   protected lifecycle: FileLifecycle | null = null
+  /** Written by this file's checkpoint worker, read by its serving thread on a slow statement. */
+  protected readonly checkpointFlight: CheckpointFlight = createCheckpointFlight()
 
   constructor(
     protected readonly spec: OwnedSqliteFileSpec,
@@ -185,7 +194,11 @@ abstract class OwnedFileBase implements OwnedSqliteFile {
    * connection is open and the boot purges have run.
    */
   protected async armLifecycle(): Promise<void> {
-    const lifecycle = (this.deps.lifecycle ?? realLifecycle)(this.spec, this.log)
+    const lifecycle = (this.deps.lifecycle ?? realLifecycle)(
+      this.spec,
+      this.log,
+      this.checkpointFlight,
+    )
     lifecycle.checkpointer.start()
     lifecycle.canary.start()
     // A snapshot a caller never collected (its call timed out, the hub died
@@ -261,6 +274,7 @@ export class InlineOwnedFile extends OwnedFileBase {
       this.recordsEngine = new RecordsEngine(handle, {
         databaseId: this.spec.databaseId,
         logger: this.log('Records'),
+        checkpointFlight: this.checkpointFlight,
       })
     }
     await this.deps.afterOpen?.(this)

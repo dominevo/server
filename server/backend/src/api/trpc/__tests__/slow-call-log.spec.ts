@@ -5,8 +5,8 @@
  * a secret.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { logSlowCall, SLOW_CALL_MS } from '../slow-call-log.js'
 import type { SlowCall } from '../slow-call-log.js'
+import { logSlowCall, SLOW_CALL_MS } from '../slow-call-log.js'
 import { createCallerFactory, publicProcedure, trpcRouter } from '../trpc.middleware.js'
 
 function slowCall(overrides: Partial<SlowCall> = {}): SlowCall {
@@ -29,14 +29,20 @@ describe('logSlowCall', () => {
     expect(readInput).not.toHaveBeenCalled()
   })
 
-  it('writes exactly one line at the bound, with path, type, durationMs, ok and device tags', async () => {
+  it('writes exactly one line at the bound, with path, type, durationMs, ok, time since start and device tags', async () => {
     const info = vi.fn()
     const readInput = vi.fn(async () => ({ deviceId: 102 }))
-    await logSlowCall({ info }, slowCall({ durationMs: SLOW_CALL_MS, readInput }))
+    await logSlowCall({ info }, slowCall({ durationMs: SLOW_CALL_MS, readInput }), () => 41_500)
     expect(info).toHaveBeenCalledTimes(1)
     expect(info).toHaveBeenCalledWith('slow call', {
       tags: { deviceId: 102 },
-      meta: { path: 'intercom.startSession', type: 'query', durationMs: SLOW_CALL_MS, ok: true },
+      meta: {
+        path: 'intercom.startSession',
+        type: 'query',
+        durationMs: SLOW_CALL_MS,
+        ok: true,
+        sinceStartMs: 41_500,
+      },
     })
   })
 
@@ -59,11 +65,17 @@ describe('logSlowCall', () => {
     const readInput = vi.fn(async (): Promise<never> => {
       throw new Error('input already consumed')
     })
-    await logSlowCall({ info }, slowCall({ readInput }))
+    await logSlowCall({ info }, slowCall({ readInput }), () => 900)
     expect(info).toHaveBeenCalledTimes(1)
     expect(info).toHaveBeenCalledWith('slow call', {
       tags: {},
-      meta: { path: 'intercom.startSession', type: 'query', durationMs: SLOW_CALL_MS, ok: true },
+      meta: {
+        path: 'intercom.startSession',
+        type: 'query',
+        durationMs: SLOW_CALL_MS,
+        ok: true,
+        sinceStartMs: 900,
+      },
     })
   })
 

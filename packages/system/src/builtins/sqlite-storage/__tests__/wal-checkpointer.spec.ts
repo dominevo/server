@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import type { IScopedLogger, LogExtras } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { createCheckpointFlight } from '../checkpoint-flight.js'
 import { WalCheckpointer, type WorkerFactory } from '../wal-checkpointer.js'
 
 /**
@@ -94,6 +95,46 @@ describe('WalCheckpointer', () => {
       checkpointedFrames: 1000,
       reason: 'scheduled',
     })
+  })
+
+  it('a slow checkpoint carries the disk probe the worker took after it, null included', () => {
+    const { checkpointer, worker, lines } = harness()
+    checkpointer.start()
+    worker.emit('message', { ...report(4_200), fsyncProbeMs: 1_850 })
+    worker.emit('message', { ...report(3_000), fsyncProbeMs: null })
+    worker.emit('message', report(2_000))
+    const metas = lines
+      .filter((l) => l.message === 'WAL checkpoint held the worker')
+      .map((l) => l.extras?.meta)
+    expect(metas[0]).toMatchObject({ ms: 4_200, fsyncProbeMs: 1_850 })
+    expect(metas[1]).toMatchObject({ ms: 3_000, fsyncProbeMs: null })
+    // No probe reported: the field is absent, not a zero that reads as "instant".
+    expect(metas[2]).not.toHaveProperty('fsyncProbeMs')
+  })
+
+  it('a report whose probe is not a number is unreadable', () => {
+    const { checkpointer, worker, lines } = harness()
+    checkpointer.start()
+    worker.emit('message', { ...report(4_200), fsyncProbeMs: 'fast' })
+    expect(lines.some((l) => l.level === 'warn' && l.message.includes('unreadable'))).toBe(true)
+  })
+
+  it('hands the worker the shared flight cells it was given', () => {
+    const flight = createCheckpointFlight()
+    const seen: unknown[] = []
+    const worker = new FakeWorker()
+    const { logger } = makeLogger()
+    const checkpointer = new WalCheckpointer({
+      dbPath: '/nowhere/dominevo.db',
+      logger,
+      flight,
+      workerFactory: (data) => {
+        seen.push(data.flight)
+        return worker
+      },
+    })
+    checkpointer.start()
+    expect(seen).toEqual([flight])
   })
 
   it('a fast checkpoint is counted, not logged', () => {

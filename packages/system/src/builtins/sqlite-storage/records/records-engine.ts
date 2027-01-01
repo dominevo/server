@@ -11,16 +11,18 @@
  * no op exists without an (owner, kind), and an owner reaches only its own
  * kinds: another addon's kind is indistinguishable from one that does not exist.
  */
-import type Database from 'better-sqlite3'
+
 import {
+  assertTransactScope,
+  BatchTooLargeError,
   type DataStoreDatabase,
+  DeclarationRefusedError,
   type DeclareKindResult,
   FilterRequiredError,
   InvalidRecordError,
-  isHubProtectedKind,
   type IScopedLogger,
+  isHubProtectedKind,
   jsonOverBytes,
-  BatchTooLargeError,
   RECORD_BATCH_MAX,
   RECORD_BATCH_MAX_BYTES,
   RECORD_DELETE_BATCH,
@@ -33,11 +35,12 @@ import {
   RevConflictError,
   type StorageKind,
   UnknownRecordKindError,
-  DeclarationRefusedError,
-  assertTransactScope,
 } from '@dominevo/types'
-import { declareKind, ensureRecordsSchema, type KindRow, loadKinds } from './records-catalog.js'
+import type Database from 'better-sqlite3'
+import { type CheckpointFlight, checkpointOverlap } from '../checkpoint-flight.js'
 import type { MigrationRecordWriter } from '../migrations/migration-types.js'
+import { limitText } from '../sql-text.js'
+import { declareKind, ensureRecordsSchema, type KindRow, loadKinds } from './records-catalog.js'
 import type {
   DropKindResult,
   KindRef,
@@ -61,7 +64,6 @@ import {
   toView,
   validateHeader,
 } from './records-rows.js'
-import { limitText } from '../sql-text.js'
 import { INDEX_KIND_AT, INDEX_KIND_DEVICE_AT, indexName, kindClause } from './records-sql.js'
 
 /** The row bounds of a kind whose retention is a ring, else null. */
@@ -126,6 +128,8 @@ export interface RecordsEngineOptions {
   readonly databaseId: DataStoreDatabase
   readonly logger: IScopedLogger
   readonly now?: () => number
+  /** The file's checkpoint worker's shared cells: a slow statement says what it was doing. */
+  readonly checkpointFlight?: CheckpointFlight
 }
 
 export class RecordsEngine implements RecordsEngineOps {
@@ -257,8 +261,20 @@ export class RecordsEngine implements RecordsEngineOps {
     } finally {
       const ms = performance.now() - started
       if (ms >= SLOW_STATEMENT_MS) {
+        const flight = this.options.checkpointFlight
+        const wallNow = this.now()
         this.options.logger.warn('records: slow statement', {
-          meta: { op: label, kind, ms: Math.round(ms), database: this.options.databaseId },
+          meta: {
+            op: label,
+            kind,
+            ms: Math.round(ms),
+            database: this.options.databaseId,
+            // What the checkpoint worker was doing meanwhile; `unknown` when
+            // this engine was given no view of it.
+            ...(flight === undefined
+              ? { checkpoint: 'unknown' }
+              : checkpointOverlap(flight, wallNow - ms, wallNow)),
+          },
         })
       }
     }

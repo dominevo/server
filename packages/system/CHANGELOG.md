@@ -473,6 +473,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Storage: a query whose answer was cut at the row bound is logged once per collection and asked limit, with the limit asked and the rows given, instead of on every call
 - Device history: a read that asks for more points than one query answers is read whole, in pages, so the load chart of a long window is no longer cut to its newest points without saying so
 - The scan of the installed add-ons at the start of a hub lets the main process answer between two add-ons (it was one stop of about 3 s)
+- A slow statement line says whether a WAL checkpoint was running meanwhile, and a slow checkpoint line carries a disk probe (one write + fsync) taken right after it
 
 ## [1.2.537] - 2026-11-01
 

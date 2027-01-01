@@ -208,6 +208,12 @@ export interface CheckpointReport {
   readonly checkpointedFrames: number
   readonly busy: boolean
   readonly ms: number
+  /**
+   * One write + fsync on the same device, timed right after a pass that held
+   * the worker (`fsync-probe.ts`): absent when the pass was not slow, `null`
+   * when the probe failed.
+   */
+  readonly fsyncProbeMs?: number | null
 }
 
 export interface WorkerReady {
@@ -232,6 +238,8 @@ export interface WalCheckpointWorkerData {
   readonly pollMs: number
   /** Longest gap between two checkpoints. */
   readonly maxDelayMs: number
+  /** Where the worker marks the start and end of each pass (`checkpoint-flight.ts`). */
+  readonly flight?: SharedArrayBuffer
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -254,7 +262,10 @@ export function isWorkerMessage(value: unknown): value is WorkerMessage {
         typeof value['walFrames'] === 'number' &&
         typeof value['checkpointedFrames'] === 'number' &&
         typeof value['busy'] === 'boolean' &&
-        typeof value['ms'] === 'number'
+        typeof value['ms'] === 'number' &&
+        (value['fsyncProbeMs'] === undefined ||
+          value['fsyncProbeMs'] === null ||
+          typeof value['fsyncProbeMs'] === 'number')
       )
     default:
       return false

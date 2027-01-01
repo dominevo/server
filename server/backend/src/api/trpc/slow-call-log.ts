@@ -4,8 +4,8 @@
  * never carrying the input itself — it can hold a secret.
  */
 
-import { trpcErrorDeviceTags } from './trpc-error-device-tags.js'
 import type { TrpcErrorDeviceTags } from './trpc-error-device-tags.js'
+import { trpcErrorDeviceTags } from './trpc-error-device-tags.js'
 
 export const SLOW_CALL_MS = 2_000
 
@@ -36,9 +36,15 @@ async function deviceTags(call: SlowCall): Promise<TrpcErrorDeviceTags> {
   }
 }
 
+/** Milliseconds since this process started. Injectable so a spec needs no clock. */
+export type ProcessUptimeMs = () => number
+
+const processUptimeMs: ProcessUptimeMs = () => Math.round(process.uptime() * 1000)
+
 export async function logSlowCall(
   logger: SlowCallLogger | null | undefined,
   call: SlowCall,
+  uptimeMs: ProcessUptimeMs = processUptimeMs,
 ): Promise<void> {
   // Subscriptions are long-lived by design, so their duration says nothing.
   if (logger == null || call.type === 'subscription' || call.durationMs < SLOW_CALL_MS) return
@@ -49,6 +55,9 @@ export async function logSlowCall(
       type: call.type,
       durationMs: Math.round(call.durationMs),
       ok: call.ok,
+      // A call that is slow in the first minutes is the start, not the hub's
+      // steady state; without this the two are told apart by hand.
+      sinceStartMs: uptimeMs(),
     },
   })
 }

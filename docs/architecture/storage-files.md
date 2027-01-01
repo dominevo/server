@@ -44,6 +44,16 @@ a collection asks for one (the later phases of
   `incremental_vacuum` on a file that was created incremental) and the owner's
   verified snapshot. `InlineOwnedFile` serves `settings` in place;
   `WorkerOwnedFile` hands the connection to a worker.
+- **Telling a slow statement from a slow disk** — the checkpoint worker marks
+  the start and end of each pass in shared memory (`checkpoint-flight.ts`), so
+  `records: slow statement` on `settings` carries `checkpoint`
+  (`in-flight | ended-during | none`, `unknown` on a worker-served file, which
+  has no view of it yet) and `checkpointMs`. A pass that held the worker is
+  followed by one write + fsync of `.fsync-probe` beside the database
+  (`fsync-probe.ts`), reported as `fsyncProbeMs` on `WAL checkpoint held the
+  worker` (`null` when the probe failed). It is a probe of the device, not the
+  pass's own fsyncs: those happen inside the pragma, and a SQLite file is never
+  opened another way (D679).
 - **The worker host** (`file-host-worker.ts`, `file-host-client.ts`,
   `file-host-protocol.ts`) — the worker runs the same `SqliteSettingsBackend`
   class (and, when asked, the sqlite-vec index) over its own connection. A
