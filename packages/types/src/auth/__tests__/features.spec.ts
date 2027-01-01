@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   appRootId,
   type FeatureCatalog,
+  type FeatureCatalogEntry,
   FeatureCatalogEntrySchema,
   FeatureDeclarationSchema,
   holdsFeature,
@@ -160,5 +161,59 @@ describe('FeatureCatalogEntrySchema', () => {
     expect(
       FeatureCatalogEntrySchema.safeParse({ ...base, kind: 'app-root', id: 'a.b' }).success,
     ).toBe(false)
+  })
+})
+
+describe('resolveEffectiveFeatures: a person limited to what was picked for them', () => {
+  const ONLY: GrantItem = { kind: 'only-granted-features' }
+  const root = (app: string): FeatureCatalogEntry => ({
+    id: appRootId(app),
+    app,
+    label: label(`app.${app}`),
+    defaultRoles: ['admin', 'viewer'],
+    kind: 'app-root',
+    addonId: `${app}-addon`,
+  })
+  const feature = (id: string, app: string): FeatureCatalogEntry => ({
+    id,
+    app,
+    label: label(id),
+    defaultRoles: ['admin', 'viewer'],
+    kind: 'feature',
+    addonId: `${app}-addon`,
+  })
+  const catalog: FeatureCatalog = [...CATALOG, root('media'), feature('media.library', 'media')]
+  const held = (items: GrantItem[], roleOverrides: RoleOverrides = {}, over = catalog) =>
+    [...resolveEffectiveFeatures({ catalog: over, roleOverrides, access: viewer(items) })].sort()
+
+  it('holds nothing that was not granted to them by name, whatever an app offers viewers', () => {
+    expect(held([ONLY])).toEqual([])
+    expect(held([ONLY, fx('app:media', 'grant'), fx('media.library', 'grant')])).toEqual([
+      'app:media',
+      'media.library',
+    ])
+  })
+
+  it('does not get a function of a picked app that was not picked itself', () => {
+    expect(held([ONLY, fx('app:media', 'grant')])).toEqual(['app:media'])
+  })
+
+  it('does not get a function whose app was not picked', () => {
+    expect(held([ONLY, fx('media.library', 'grant')])).toEqual([])
+  })
+
+  it('does not get an app or a function that joins the catalog later', () => {
+    const items = [ONLY, fx('app:media', 'grant'), fx('media.library', 'grant')]
+    const later: FeatureCatalog = [...catalog, root('games'), feature('media.requests', 'media')]
+    expect(held(items, {}, later)).toEqual(['app:media', 'media.library'])
+  })
+
+  it('is not widened by what the viewer role grants', () => {
+    expect(held([ONLY], { 'analytics.faces': 'grant', 'app:viewer': 'grant' })).toEqual([])
+  })
+
+  it('leaves a person without the limit exactly as before', () => {
+    expect(held([])).toEqual(['app:media', 'app:viewer', 'media.library'])
+    expect(held([fx('app:media', 'revoke')])).toEqual(['app:viewer'])
   })
 })

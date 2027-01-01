@@ -151,3 +151,42 @@ describe('feature items round-trip', () => {
     })
   })
 })
+
+describe('a person limited to the apps granted by name', () => {
+  const scopes = [
+    {
+      type: 'grants' as const,
+      items: [
+        { kind: 'all-devices' as const },
+        { kind: 'only-granted-features' as const },
+        { kind: 'feature' as const, featureId: 'app:media', effect: 'grant' as const },
+      ],
+    },
+  ]
+
+  it('keeps the limit through a Save that changes the devices', () => {
+    const saved = saveRequestOf(
+      withPickedIds(withMode(draftFromUser({ isAdmin: false, scopes }), 'only'), [7]),
+    )
+    expect(saved?.access).toEqual({
+      kind: 'grants',
+      items: [
+        { kind: 'device', deviceId: 7 },
+        { kind: 'only-granted-features' },
+        { kind: 'feature', featureId: 'app:media', effect: 'grant' },
+      ],
+    })
+  })
+
+  it('keeps the limit when one permission is changed', () => {
+    const draft = withFeatureChoice(
+      draftFromUser({ isAdmin: false, scopes }),
+      'app:media',
+      'default',
+    )
+    expect(saveRequestOf(draft)?.access).toEqual({
+      kind: 'grants',
+      items: [{ kind: 'all-devices' }, { kind: 'only-granted-features' }],
+    })
+  })
+})

@@ -83,6 +83,30 @@ describe('person: method role', () => {
   })
 })
 
+describe('person: limited to the apps and functions granted by name', () => {
+  const ONLY: GrantItem = { kind: 'only-granted-features' }
+  const onlyMedia = grants(ALL, ONLY, feat('app:media'), feat('media.library'))
+
+  it('is refused the functions every other viewer holds by default', () => {
+    expect(ok(grants(ALL), 'weatherForecast.listPlaces', {})).toBe(true)
+    const r = checkScopeAccess(onlyMedia, 'weatherForecast.listPlaces', {}, lookup)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason).toContain("'weather.view' feature")
+    expect(ok(onlyMedia, 'dashboards.create', {})).toBe(false)
+  })
+
+  it('reaches the app picked for them, and only with its own function picked too', () => {
+    expect(ok(onlyMedia, 'mediaCast.list', {})).toBe(true)
+    expect(ok(grants(ALL, ONLY, feat('app:media')), 'mediaCast.list', {})).toBe(false)
+    expect(ok(grants(ALL, ONLY, feat('media.library')), 'mediaCast.list', {})).toBe(false)
+  })
+
+  it('is not widened by a grant to the viewer role', async () => {
+    await installPolicy({ 'weather.view': 'grant', 'app:viewer': 'grant' })
+    expect(ok(onlyMedia, 'weatherForecast.listPlaces', {})).toBe(false)
+  })
+})
+
 describe('person: calendar writes follow the opt-in calendars.edit feature (planning#1393)', () => {
   const EVENT = { title: 'Dentist', startMs: 1, endMs: 2 }
   const WRITES = [

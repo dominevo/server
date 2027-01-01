@@ -6,7 +6,9 @@
  *     walk; unknown parentage fails closed);
  *   - `all-devices`: every device, and every device added later;
  *   - `feature`: a user override of one feature (planning#921), `grant` or
- *     `revoke`; what a person holds is resolved by `resolveEffectiveFeatures`.
+ *     `revoke`; what a person holds is resolved by `resolveEffectiveFeatures`;
+ *   - `only-granted-features`: the person holds the apps and functions granted
+ *     to them by name and no other, whatever the viewer role or an addon offers.
  *
  * A method's label (`public | admin | device | baseline | feature`) is resolved by
  * {@link resolveMethodRole} from the cap definition and written by codegen into
@@ -27,6 +29,7 @@ export const GrantItemSchema = z.discriminatedUnion('kind', [
     featureId: z.string().min(1),
     effect: z.enum(['grant', 'revoke']),
   }),
+  z.object({ kind: z.literal('only-granted-features') }),
 ])
 export type GrantItem = z.infer<typeof GrantItemSchema>
 
@@ -103,6 +106,11 @@ export type GrantAncestorLookup = (deviceId: number) => readonly number[] | null
 /** Does the item list hold `all-devices`? */
 export function grantsAllDevices(items: readonly GrantItem[]): boolean {
   return items.some((item) => item.kind === 'all-devices')
+}
+
+/** Is the person limited to the apps and functions granted to them by name? */
+export function grantsOnlyGrantedFeatures(items: readonly GrantItem[]): boolean {
+  return items.some((item) => item.kind === 'only-granted-features')
 }
 
 /**

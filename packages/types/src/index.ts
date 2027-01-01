@@ -732,6 +732,7 @@ export {
   type GrantItem,
   GrantItemSchema,
   grantsAllDevices,
+  grantsOnlyGrantedFeatures,
   grantsCoverDevice,
   grantsHoldRole,
   type GrantsScope,

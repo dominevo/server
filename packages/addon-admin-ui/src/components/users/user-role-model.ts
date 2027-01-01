@@ -30,7 +30,10 @@ export interface RoleDraft {
   readonly mode: ViewerDeviceMode
   /** The ids in the picker. The same list survives a mode switch. */
   readonly pickedIds: readonly number[]
-  /** The `feature` items the person holds: their permission overrides. */
+  /**
+   * The items that are not about devices: the person's permission overrides and, when set,
+   * `only-granted-features`. A Save writes them back as they were read.
+   */
   readonly featureItems: readonly GrantItem[]
   /** A non-admin nobody has given any grant yet. */
   readonly unconfigured: boolean
@@ -56,7 +59,7 @@ export function draftFromUser(user: RoleSubject): RoleDraft {
   const access = accessOfUser({ isAdmin: user.isAdmin, scopes: user.scopes ?? [] })
   const items: readonly GrantItem[] = access.kind === 'grants' ? access.items : []
   const pickedIds = uniqueIds(items.flatMap((i) => (i.kind === 'device' ? [i.deviceId] : [])))
-  const featureItems = items.filter((i) => i.kind === 'feature')
+  const featureItems = items.filter((i) => i.kind !== 'device' && i.kind !== 'all-devices')
   const all = items.some((i) => i.kind === 'all-devices')
   return {
     role: user.isAdmin ? 'admin' : 'viewer',

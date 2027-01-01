@@ -217,7 +217,9 @@ function describeItems(items: readonly GrantItem[]): string {
         ? 'all-devices'
         : i.kind === 'device'
           ? `device ${i.deviceId}`
-          : `${i.effect} ${i.featureId}`,
+          : i.kind === 'feature'
+            ? `${i.effect} ${i.featureId}`
+            : i.kind,
     )
     .join(', ')
 }

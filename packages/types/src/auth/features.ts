@@ -4,13 +4,16 @@
  *
  * Precedence: user override > role override > addon default. Then every
  * `feature` whose app root is not effective is dropped (the root gate).
+ * A person whose items hold `only-granted-features` gets the user overrides
+ * alone: what the role or an addon offers viewers does not reach them, so an
+ * app or a function that appears later stays off until it is granted by name.
  * An admin holds every catalog id; nothing is revocable.
  *
  * Pure: no I/O.
  */
 import { z } from 'zod'
 import { AppLabelSchema } from '../capabilities/app-source.cap.js'
-import type { UserAccess } from './user-access.js'
+import { grantsOnlyGrantedFeatures, type UserAccess } from './user-access.js'
 
 export const FeatureRoleSchema = z.enum(['admin', 'viewer'])
 export type FeatureRole = z.infer<typeof FeatureRoleSchema>
@@ -76,9 +79,12 @@ export function resolveEffectiveFeatures(
     if (item.kind === 'feature') userEffects.set(item.featureId, item.effect)
   }
 
+  const onlyGranted = grantsOnlyGrantedFeatures(access.items)
+
   const held = new Set<string>()
   for (const entry of catalog) {
-    const effect = userEffects.get(entry.id) ?? roleOverrides[entry.id]
+    const own = userEffects.get(entry.id)
+    const effect = onlyGranted ? (own ?? 'revoke') : (own ?? roleOverrides[entry.id])
     const holds = effect !== undefined ? effect === 'grant' : entry.defaultRoles.includes('viewer')
     if (holds) held.add(entry.id)
   }

@@ -6826,7 +6826,7 @@
 | transferBreakGlass | `userManagement.transferBreakGlass` | mutation | admin | `{ toUserId: string; password: string }` | `{ success: true }` |
 | deleteUser | `userManagement.deleteUser` | mutation | admin | `{ id: string }` | `{ success: true }` |
 | resetPassword | `userManagement.resetPassword` | mutation | admin | `{ id: string; newPassword: string }` | `{ success: true }` |
-| setUserAccess | `userManagement.setUserAccess` | mutation | admin | `{ userId: string; access: { kind: "admin" } \| { kind: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" })[] } }` | `{ success: true }` |
+| setUserAccess | `userManagement.setUserAccess` | mutation | admin | `{ userId: string; access: { kind: "admin" } \| { kind: "grants"; items: ({ kind: "all-devices" } \| { kind: "device"; deviceId: number } \| { kind: "feature"; featureId: string; effect: "grant" \| "revoke" } \| { kind: "only-granted-features" })[] } }` | `{ success: true }` |
 | disableTotp | `userManagement.disableTotp` | mutation | admin | `{ userId: string }` | `{ success: true }` |
 | getTotpStatus | `userManagement.getTotpStatus` | query | admin | `{ userId: string }` | `{ enabled: boolean; confirmedAt: number \| null }` |
 | migrateRawSecrets | `userManagement.migrateRawSecrets` | mutation | admin | `RawSecretMigrationInputSchema` | `RawSecretMigrationReportSchema` |

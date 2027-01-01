@@ -484,6 +484,11 @@ grants or revokes; the four fixed labels (`public`, `baseline`, `device`, `admin
   feature, first match wins: the person's user override, then the role override, then the
   feature's `defaultRoles`. Then every feature whose app root `app:<appId>` is not held is dropped.
   An admin holds the whole catalog. An override naming an uninstalled feature is kept and inert.
+- **Only what was picked:** a person whose grant items hold `{ kind: 'only-granted-features' }`
+  holds the features and app roots granted to them by name and nothing else: the role override
+  and `defaultRoles` are not read for them, so an app or a function installed later stays off
+  until an administrator grants it. The item is written with `userManagement.setUserAccess`
+  beside the `feature` items; a person without it resolves as above, and an admin cannot carry it.
   `auth.me` sends the resolved list and the viewer gates by id; the hub checks it on every call,
   and a refusal names the feature that was missing. A feature method with a `deviceId` is also
   checked against the person's device grants.
