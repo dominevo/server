@@ -9,6 +9,7 @@ import { textSetting } from '../../dashboards/model/widget-name'
 import { energyDrawn } from '../map/energy'
 import { EnergyTile } from '../tiles/EnergyTile'
 import { useWords } from '../words'
+import { NoteView } from './NoteView'
 import type { PageCellProps } from './PageCell'
 import { pageTapOf } from './page-tap'
 import { TileView } from './TileView'
@@ -49,5 +50,7 @@ export function EnergyCell(props: PageCellProps): ReactElement {
     openLabel: text('dashboardsApp.sheet.open'),
   }
   if (drawn.kind === 'parts') return <EnergyTile data={drawn.data} {...handlers} />
+  // A value that is not known takes no press, but for the one that reads it again.
+  if (retry) return <NoteView drawn={drawn.drawn} onPress={retry} />
   return <TileView drawn={drawn.drawn} handlers={handlers} />
 }

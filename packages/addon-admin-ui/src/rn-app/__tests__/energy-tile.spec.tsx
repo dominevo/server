@@ -106,6 +106,40 @@ describe('the energy widget', () => {
     })
   })
 
+  it.each([
+    ['four cells', WIDE],
+    ['two cells', SMALL],
+  ])('says in %s that a refused read is not available, never that nothing flows', async (_, cells) => {
+    host.answers.set('energySystem.getStatus', () => {
+      throw Object.assign(new Error('refused'), { data: { code: 'FORBIDDEN' } })
+    })
+    show(cells)
+
+    await waitFor(async () => expect(await label('Plant')).toContain('Not available'), {
+      timeout: 5_000,
+    })
+    expect(screen.queryAllByTestId('energy-part')).toHaveLength(0)
+    expect(screen.queryByText(/^0 k?W$/)).toBeNull()
+  })
+
+  it('reads a small tile again at a press after a read that failed', async () => {
+    let fails = true
+    host.answers.set('energySystem.getStatus', () => {
+      if (fails) throw new Error('no answer')
+      return system({ house: { powerW: 412, energyKwh: null, todayKwh: 6.2 } })
+    })
+    show(SMALL)
+
+    await waitFor(async () => expect(await label('Plant')).toContain('Could not be read'), {
+      timeout: 5_000,
+    })
+    fails = false
+    fireEvent.click(await button('Plant'))
+    await waitFor(async () => expect(await label('Consumption')).toContain('412 W'), {
+      timeout: 3_000,
+    })
+  })
+
   it('says a system that is away is so, and asks nothing of it', async () => {
     host.answers.set('energySystem.getStatus', () => system())
     show(WIDE, offline(4, 'Plant'))
