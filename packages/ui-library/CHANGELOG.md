@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A temperature or humidity statistic helper is shown as that sensor
+- Hooks for the offline copies of Media
 
 ## [0.1.156] - 2027-01-01
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The api catalogue knows the offline methods of Media
+
 ## [0.1.135] - 2027-01-01
 
 ### Changed
