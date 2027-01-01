@@ -21,6 +21,7 @@ import type {
 } from '@dominevo/types'
 import { AgeLimits } from './age-limits.js'
 import { BlockSet } from './block-set.js'
+import { albumKey } from './video-items.js'
 import {
   type DbData,
   type DbFilter,
@@ -498,6 +499,21 @@ export class LibraryStore {
   async becameHidden(userId: string, itemId: string): Promise<boolean> {
     const [row] = await this.queryItems({ where: { id: itemId }, limit: 1 })
     return row !== undefined && (await this.visible(userId, [row])).length === 0
+  }
+
+  /**
+   * Whether an album of this name is hidden from `userId`, names compared as the scan merges folders.
+   * Throws when what is hidden cannot be read.
+   */
+  async hasHiddenAlbum(userId: string, name: string): Promise<boolean> {
+    const hidden = await this.blocks.of(userId)
+    if (hidden.size === 0) return false
+    const albums = await this.queryAllItems({
+      where: { kind: 'album' },
+      whereIn: { id: [...hidden] },
+    })
+    const key = albumKey(name)
+    return albums.some((album) => albumKey(album.title) === key)
   }
 
   /** Every block row, those that cannot be read whole included, grouped by the admin views. */

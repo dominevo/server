@@ -2786,6 +2786,15 @@ export const useMediaLibraryRescanPath: typeof trpc.mediaLibrary.rescanPath.useM
 /** Generated alias around `trpc.mediaLibrary.getScanStatus.useQuery`. */
 export const useMediaLibraryGetScanStatus: typeof trpc.mediaLibrary.getScanStatus.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.getScanStatus.useQuery)
 
+/** Generated alias around `trpc.mediaLinkSave.describe.useQuery`. */
+export const useMediaLinkSaveDescribe: typeof trpc.mediaLinkSave.describe.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLinkSave.describe.useQuery)
+
+/** Generated alias around `trpc.mediaLinkSave.save.useMutation`. */
+export const useMediaLinkSaveSave: typeof trpc.mediaLinkSave.save.useMutation = /*#__PURE__*/ alias(() => trpc.mediaLinkSave.save.useMutation)
+
+/** Generated alias around `trpc.mediaLinkSave.status.useQuery`. */
+export const useMediaLinkSaveStatus: typeof trpc.mediaLinkSave.status.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLinkSave.status.useQuery)
+
 /** Generated alias around `trpc.mediaPlayer.turnOn.useMutation`. */
 export const useMediaPlayerTurnOn: typeof trpc.mediaPlayer.turnOn.useMutation = /*#__PURE__*/ alias(() => trpc.mediaPlayer.turnOn.useMutation)
 
@@ -2860,6 +2869,57 @@ export const useMediaPlayerCommandsSetCommands: typeof trpc.mediaPlayerCommands.
 
 /** Generated alias around `trpc.mediaPlayerCommands.describe.useQuery`. */
 export const useMediaPlayerCommandsDescribe: typeof trpc.mediaPlayerCommands.describe.useQuery = /*#__PURE__*/ alias(() => trpc.mediaPlayerCommands.describe.useQuery)
+
+/** Generated alias around `trpc.mediaYoutube.getOverview.useQuery`. */
+export const useMediaYoutubeGetOverview: typeof trpc.mediaYoutube.getOverview.useQuery = /*#__PURE__*/ alias(() => trpc.mediaYoutube.getOverview.useQuery)
+
+/** Generated alias around `trpc.mediaYoutube.search.useQuery`. */
+export const useMediaYoutubeSearch: typeof trpc.mediaYoutube.search.useQuery = /*#__PURE__*/ alias(() => trpc.mediaYoutube.search.useQuery)
+
+/** Generated alias around `trpc.mediaYoutube.openLink.useQuery`. */
+export const useMediaYoutubeOpenLink: typeof trpc.mediaYoutube.openLink.useQuery = /*#__PURE__*/ alias(() => trpc.mediaYoutube.openLink.useQuery)
+
+/** Generated alias around `trpc.mediaYoutube.getChannel.useQuery`. */
+export const useMediaYoutubeGetChannel: typeof trpc.mediaYoutube.getChannel.useQuery = /*#__PURE__*/ alias(() => trpc.mediaYoutube.getChannel.useQuery)
+
+/** Generated alias around `trpc.mediaYoutube.getVideo.useQuery`. */
+export const useMediaYoutubeGetVideo: typeof trpc.mediaYoutube.getVideo.useQuery = /*#__PURE__*/ alias(() => trpc.mediaYoutube.getVideo.useQuery)
+
+/** Generated alias around `trpc.mediaYoutube.follow.useMutation`. */
+export const useMediaYoutubeFollow: typeof trpc.mediaYoutube.follow.useMutation = /*#__PURE__*/ alias(() => trpc.mediaYoutube.follow.useMutation)
+
+/** Generated alias around `trpc.mediaYoutube.unfollow.useMutation`. */
+export const useMediaYoutubeUnfollow: typeof trpc.mediaYoutube.unfollow.useMutation = /*#__PURE__*/ alias(() => trpc.mediaYoutube.unfollow.useMutation)
+
+/** Generated alias around `trpc.mediaYoutube.listFollowed.useQuery`. */
+export const useMediaYoutubeListFollowed: typeof trpc.mediaYoutube.listFollowed.useQuery = /*#__PURE__*/ alias(() => trpc.mediaYoutube.listFollowed.useQuery)
+
+/** Generated alias around `trpc.mediaYoutube.getFeed.useQuery`. */
+export const useMediaYoutubeGetFeed: typeof trpc.mediaYoutube.getFeed.useQuery = /*#__PURE__*/ alias(() => trpc.mediaYoutube.getFeed.useQuery)
+
+/** Generated alias around `trpc.mediaYoutube.startSignIn.useMutation`. */
+export const useMediaYoutubeStartSignIn: typeof trpc.mediaYoutube.startSignIn.useMutation = /*#__PURE__*/ alias(() => trpc.mediaYoutube.startSignIn.useMutation)
+
+/** Generated alias around `trpc.mediaYoutube.getSignIn.useMutation`. */
+export const useMediaYoutubeGetSignIn: typeof trpc.mediaYoutube.getSignIn.useMutation = /*#__PURE__*/ alias(() => trpc.mediaYoutube.getSignIn.useMutation)
+
+/** Generated alias around `trpc.mediaYoutube.disconnectAccount.useMutation`. */
+export const useMediaYoutubeDisconnectAccount: typeof trpc.mediaYoutube.disconnectAccount.useMutation = /*#__PURE__*/ alias(() => trpc.mediaYoutube.disconnectAccount.useMutation)
+
+/** Generated alias around `trpc.mediaYoutube.listSubscriptions.useQuery`. */
+export const useMediaYoutubeListSubscriptions: typeof trpc.mediaYoutube.listSubscriptions.useQuery = /*#__PURE__*/ alias(() => trpc.mediaYoutube.listSubscriptions.useQuery)
+
+/** Generated alias around `trpc.mediaYoutube.saveToLibrary.useMutation`. */
+export const useMediaYoutubeSaveToLibrary: typeof trpc.mediaYoutube.saveToLibrary.useMutation = /*#__PURE__*/ alias(() => trpc.mediaYoutube.saveToLibrary.useMutation)
+
+/** Generated alias around `trpc.mediaYoutube.getSave.useMutation`. */
+export const useMediaYoutubeGetSave: typeof trpc.mediaYoutube.getSave.useMutation = /*#__PURE__*/ alias(() => trpc.mediaYoutube.getSave.useMutation)
+
+/** Generated alias around `trpc.mediaYoutube.getSetup.useQuery`. */
+export const useMediaYoutubeGetSetup: typeof trpc.mediaYoutube.getSetup.useQuery = /*#__PURE__*/ alias(() => trpc.mediaYoutube.getSetup.useQuery)
+
+/** Generated alias around `trpc.mediaYoutube.checkKey.useMutation`. */
+export const useMediaYoutubeCheckKey: typeof trpc.mediaYoutube.checkKey.useMutation = /*#__PURE__*/ alias(() => trpc.mediaYoutube.checkKey.useMutation)
 
 /** Generated alias around `trpc.meshNetwork.getStatus.useQuery`. */
 export const useMeshNetworkGetStatus: typeof trpc.meshNetwork.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.meshNetwork.getStatus.useQuery)

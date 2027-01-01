@@ -318,5 +318,21 @@
   "mediaLibraryAddon.clusterSettings.s_series.__arr-follow-run-series.confirmMessage": "Seguire tutte le serie monitorate da Sonarr?",
   "mediaLibraryAddon.clusterSettings.s_movies.__arr-follow-run-movies.confirmMessage": "Seguire tutti i film monitorati da Radarr?",
   "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.confirmMessage": "Importare adesso da Plex la cronologia e gli id?",
-  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.confirmMessage": "Spostare adesso lo stato di visione e gli altri dati dagli elementi Sonarr/Radarr a quelli delle cartelle?"
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.confirmMessage": "Spostare adesso lo stato di visione e gli altri dati dagli elementi Sonarr/Radarr a quelli delle cartelle?",
+  "mediaLibraryAddon.clusterSettings.s_youtube.title": "YouTube",
+  "mediaLibraryAddon.clusterSettings.s_youtube.description": "YouTube dentro l’app Media, con la tua chiave API di Google, gratuita: crea un progetto su console.cloud.google.com, attiva \"YouTube Data API v3\" e crea una chiave API. Google concede a ogni chiave 100 ricerche e 10.000 altre letture al giorno per tutta la casa. Usa una sola chiave: più chiavi per avere più ricerche sono contro le condizioni di Google.",
+  "mediaLibraryAddon.clusterSettings.s_youtube.youtubeApiKey.label": "Chiave API di Google",
+  "mediaLibraryAddon.clusterSettings.s_youtube.youtubeApiKey.description": "Salvata nel portachiavi. Si può sostituire in ogni momento: i canali seguiti e ciò che è già stato letto restano, e ogni chiave tiene i propri conteggi del giorno.",
+  "mediaLibraryAddon.clusterSettings.s_youtube.__youtube-check-key.label": "Verifica la chiave",
+  "mediaLibraryAddon.clusterSettings.s_youtube.__youtube-check-key.description": "Chiede una cosa a Google con la chiave salvata e dice se funziona. Salva prima. Costa una lettura.",
+  "mediaLibraryAddon.clusterSettings.s_youtube.youtubeSaveToLibrary.label": "Consenti \"Salva in libreria\"",
+  "mediaLibraryAddon.clusterSettings.s_youtube.youtubeSaveToLibrary.description": "Spento in partenza. Le condizioni di YouTube vietano di scaricare i suoi video, e Google può bloccare la tua chiave se lo fai. Da acceso, l’app Media propone di salvare un video nella libreria, e la copia la fa l’addon che salva i link (Sistema, Capacità, \"media-link-save\"). Senza un addon così installato non viene proposto nulla.",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.title": "YouTube: accesso con Google (facoltativo)",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.description": "Serve solo a chi vuole vedere in Media le proprie iscrizioni di YouTube; ognuno collega il proprio account, in sola lettura. Crea un client OAuth nello stesso progetto Google della chiave. Se questo server ha un indirizzo https pubblico (pagina Rete), crea un client \"Applicazione web\" e incolla l’indirizzo di ritorno che l’app Media mostra nelle impostazioni di YouTube: l’accesso avviene sulla pagina di Google. Senza indirizzo pubblico, crea un client \"TV e dispositivi con input limitato\": si scrive un breve codice su google.com/device. I due tipi non sono intercambiabili. Pubblica la schermata di consenso del progetto, altrimenti Google chiude ogni accesso dopo 7 giorni.",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientKind.label": "Tipo di client",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientKind.o_tv": "TV e dispositivi con input limitato (un codice)",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientKind.o_web": "Applicazione web (serve un indirizzo https pubblico)",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientId.label": "ID client",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientSecret.label": "Segreto del client",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientSecret.description": "Salvato nel portachiavi."
 }

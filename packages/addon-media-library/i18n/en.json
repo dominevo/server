@@ -318,5 +318,21 @@
   "mediaLibraryAddon.clusterSettings.s_series.__arr-follow-run-series.confirmMessage": "Follow every series Sonarr monitors?",
   "mediaLibraryAddon.clusterSettings.s_movies.__arr-follow-run-movies.confirmMessage": "Follow every movie Radarr monitors?",
   "mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.confirmMessage": "Import watch history and ids from Plex now?",
-  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.confirmMessage": "Move watch state and the other per-item state from Sonarr/Radarr items onto the folder items now?"
+  "mediaLibraryAddon.clusterSettings.s_arrimport.__arr-import-run.confirmMessage": "Move watch state and the other per-item state from Sonarr/Radarr items onto the folder items now?",
+  "mediaLibraryAddon.clusterSettings.s_youtube.title": "YouTube",
+  "mediaLibraryAddon.clusterSettings.s_youtube.description": "YouTube inside the Media app, through your own free Google API key: create a project at console.cloud.google.com, enable \"YouTube Data API v3\" and make an API key. Google gives each key 100 searches and 10,000 other reads a day for the whole home. Use one key: several keys to get more searches are against Google’s terms.",
+  "mediaLibraryAddon.clusterSettings.s_youtube.youtubeApiKey.label": "Google API key",
+  "mediaLibraryAddon.clusterSettings.s_youtube.youtubeApiKey.description": "Stored in the keychain. It can be replaced at any time: followed channels and what was already read stay, and each key keeps its own counts of the day.",
+  "mediaLibraryAddon.clusterSettings.s_youtube.__youtube-check-key.label": "Check the key",
+  "mediaLibraryAddon.clusterSettings.s_youtube.__youtube-check-key.description": "Asks Google one thing with the saved key and says whether it works. Save first. Costs one read.",
+  "mediaLibraryAddon.clusterSettings.s_youtube.youtubeSaveToLibrary.label": "Allow \"Save to the library\"",
+  "mediaLibraryAddon.clusterSettings.s_youtube.youtubeSaveToLibrary.description": "Off by default. YouTube’s terms forbid downloading its videos, and Google may block your key if you do. When on, the Media app offers to save a video to the library, and the copy is made by the addon that saves links (System, Capabilities, \"media-link-save\"). With no such addon installed nothing is offered.",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.title": "YouTube: sign in with Google (optional)",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.description": "Only for people who want to see their own YouTube subscriptions in Media; each person links their own account, read-only. Create an OAuth client in the same Google project as the key. If this server has a public https address (Network page), create a \"Web application\" client and paste the return address the Media app shows in its YouTube settings: people then sign in on Google’s page. Without a public address, create a \"TVs and Limited Input devices\" client: people type a short code on google.com/device. The two types are not interchangeable. Publish the project’s consent screen, or Google ends every sign-in after 7 days.",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientKind.label": "Client type",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientKind.o_tv": "TVs and Limited Input devices (a code)",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientKind.o_web": "Web application (needs a public https address)",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientId.label": "Client ID",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientSecret.label": "Client secret",
+  "mediaLibraryAddon.clusterSettings.s_youtubeAccount.youtubeClientSecret.description": "Stored in the keychain."
 }

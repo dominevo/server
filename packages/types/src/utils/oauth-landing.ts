@@ -34,7 +34,12 @@ export function isOauthLandingReason(value: unknown): value is OauthLandingReaso
 }
 
 export interface OauthLandingOutcome {
-  readonly status: 'success' | 'error'
+  /**
+   * `confirm`: the provider returned, and nothing is linked until whoever signed in there
+   * confirms, on the page, the home account it is linked to (`oauthConfirmPath`). It needs
+   * `addonId` and `integration`.
+   */
+  readonly status: 'success' | 'error' | 'confirm'
   /** The addon that ran the flow — names the integration page to return to, when known. */
   readonly addonId?: string
   /** The broker the flow signed in, when it was one. */
@@ -71,7 +76,7 @@ export function parseOauthLandingFragment(hash: string): OauthLandingOutcome | n
   const params = new URLSearchParams(hash.slice(1))
   if (params.get('return') !== 'oauth') return null
   const status = params.get('status')
-  if (status !== 'success' && status !== 'error') return null
+  if (status !== 'success' && status !== 'error' && status !== 'confirm') return null
   const addonId = params.get('addon')
   const brokerId = params.get('broker')
   const integration = params.get('integration')
@@ -87,4 +92,55 @@ export function parseOauthLandingFragment(hash: string): OauthLandingOutcome | n
     ...(params.get('action') === 'disconnect' ? { action: 'disconnect' as const } : {}),
     ...(params.get('action') === 'cli-login' ? { action: 'cli-login' as const } : {}),
   }
+}
+
+const CONFIRM_ID = /^[A-Za-z0-9._-]{1,64}$/
+
+/**
+ * The hub route a `confirm` landing talks to, relative to the hub: `GET` answers
+ * {@link OauthConfirmView}, `POST` takes {@link OauthConfirmChoice} with the header
+ * {@link OAUTH_CONFIRM_HEADER} and answers {@link OauthConfirmAnswer}. The browser is known by the
+ * one-use cookie the return itself set, never by anything in an address. `null` for ids that are
+ * not plain.
+ */
+export function oauthConfirmPath(addonId: string, integration: string): string | null {
+  if (!CONFIRM_ID.test(addonId) || !CONFIRM_ID.test(integration)) return null
+  return `/addon/${addonId}/${integration}/oauth/confirm`
+}
+
+/** A header a page of another site cannot send: required on the confirming `POST`. */
+export const OAUTH_CONFIRM_HEADER = 'x-dominevo-confirm'
+
+/** What the confirming page shows before anything is linked. Both are untrusted display text. */
+export interface OauthConfirmView {
+  /** The home account the sign-in would be linked to. */
+  readonly person: string
+  /** The provider account that signed in, when the provider told; else `null`. */
+  readonly account: string | null
+}
+
+export interface OauthConfirmChoice {
+  readonly accept: boolean
+}
+
+export interface OauthConfirmAnswer {
+  readonly status: 'success' | 'error'
+  readonly reason?: OauthLandingReason
+}
+
+export function parseOauthConfirmView(value: unknown): OauthConfirmView | null {
+  if (typeof value !== 'object' || value === null) return null
+  const person: unknown = Reflect.get(value, 'person')
+  const account: unknown = Reflect.get(value, 'account')
+  if (typeof person !== 'string' || person === '') return null
+  return { person, account: typeof account === 'string' && account !== '' ? account : null }
+}
+
+export function parseOauthConfirmAnswer(value: unknown): OauthConfirmAnswer | null {
+  if (typeof value !== 'object' || value === null) return null
+  const status: unknown = Reflect.get(value, 'status')
+  if (status === 'success') return { status }
+  if (status !== 'error') return null
+  const reason: unknown = Reflect.get(value, 'reason')
+  return { status, reason: isOauthLandingReason(reason) ? reason : 'unknown' }
 }

@@ -210,3 +210,34 @@ describe('remote fetch headers', () => {
     expect(seen[1]).toEqual({ method: undefined, body: undefined })
   })
 })
+
+describe('remote fetch kept to its origin', () => {
+  const redirectingTo = (location: string): { seen: string[]; fetchImpl: typeof fetch } => {
+    const seen: string[] = []
+    const fetchImpl: typeof fetch = async (url) => {
+      seen.push(String(url))
+      return seen.length === 1
+        ? new Response(null, { status: 302, headers: { location } })
+        : ok(JPEG)
+    }
+    return { seen, fetchImpl }
+  }
+
+  it('asks no other origin when told to keep its redirects there', async () => {
+    const { seen, fetchImpl } = redirectingTo('https://cdn.example.net/x')
+    await expect(
+      createRemoteFetch({ fetchImpl, resolve: PUBLIC })('https://api.example.com/a', {
+        sameOriginRedirects: true,
+      }),
+    ).rejects.toThrow('another origin')
+    expect(seen).toEqual(['https://api.example.com/a'])
+  })
+
+  it('follows a redirect that stays on the origin', async () => {
+    const { seen, fetchImpl } = redirectingTo('/b')
+    await createRemoteFetch({ fetchImpl, resolve: PUBLIC })('https://api.example.com/a', {
+      sameOriginRedirects: true,
+    })
+    expect(seen).toEqual(['https://api.example.com/a', 'https://api.example.com/b'])
+  })
+})

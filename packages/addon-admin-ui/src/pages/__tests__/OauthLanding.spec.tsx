@@ -120,3 +120,105 @@ describe('OauthLandingPage', () => {
     expect(onClose).toHaveBeenCalled()
   })
 })
+
+describe('OauthLandingPage: a landing that asks for a confirmation', () => {
+  const CONFIRM = { status: 'confirm', addonId: 'media-library', integration: 'youtube' } as const
+  const flush = async (): Promise<void> => {
+    await act(async () => {
+      await Promise.resolve()
+    })
+  }
+  const clientOf = (
+    view: { person: string; account: string | null } | null,
+    answered: { status: 'success' } | { status: 'error'; reason: 'access_denied' } = {
+      status: 'success',
+    },
+  ) => ({
+    view: vi.fn(async () => view),
+    answer: vi.fn(async (_accept: boolean) => answered),
+  })
+
+  it('shows whose account the sign-in would be linked to, links nothing by itself and never leaves on its own', async () => {
+    const onContinue = vi.fn()
+    const client = clientOf({ person: 'Ann Example', account: 'Ann on YouTube' })
+    render(
+      <OauthLandingPage
+        outcome={CONFIRM}
+        closable={false}
+        onContinue={onContinue}
+        confirm={client}
+      />,
+    )
+    expect(screen.getByTestId('oauth-confirm-loading')).toBeTruthy()
+    await flush()
+    expect(screen.getByTestId('oauth-landing-title').textContent).toBe('Link this account?')
+    expect(screen.getByTestId('oauth-confirm-person').textContent).toBe('Ann Example')
+    expect(screen.getByTestId('oauth-confirm-account').textContent).toBe(
+      'Signed in as: Ann on YouTube',
+    )
+    expect(client.view).toHaveBeenCalledTimes(1)
+    expect(client.answer).not.toHaveBeenCalled()
+    act(() => {
+      vi.advanceTimersByTime(OAUTH_RETURN_DELAY_MS * 10)
+    })
+    expect(client.answer).not.toHaveBeenCalled()
+    expect(onContinue).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Back to Dominevo' })).toBeNull()
+  })
+
+  it('shows both names as text, whatever they contain', async () => {
+    const client = clientOf({ person: '<img src=x onerror=alert(1)>', account: '<b>x</b>' })
+    const { container } = render(
+      <OauthLandingPage outcome={CONFIRM} closable={false} onContinue={vi.fn()} confirm={client} />,
+    )
+    await flush()
+    expect(screen.getByTestId('oauth-confirm-person').textContent).toBe(
+      '<img src=x onerror=alert(1)>',
+    )
+    expect(container.querySelector('img[src="x"]')).toBeNull()
+    expect(container.querySelector('b')).toBeNull()
+  })
+
+  it('links only on the confirmation, once', async () => {
+    const client = clientOf({ person: 'Ann Example', account: null })
+    render(
+      <OauthLandingPage outcome={CONFIRM} closable={false} onContinue={vi.fn()} confirm={client} />,
+    )
+    await flush()
+    expect(screen.queryByTestId('oauth-confirm-account')).toBeNull()
+    const accept = screen.getByRole('button', { name: 'Link to this account' })
+    fireEvent.click(accept)
+    fireEvent.click(accept)
+    await flush()
+    expect(client.answer.mock.calls).toEqual([[true]])
+    expect(screen.getByTestId('oauth-landing-title').textContent).toBe('Account linked')
+  })
+
+  it('sends a refusal and says nothing was connected', async () => {
+    const client = clientOf(
+      { person: 'Ann Example', account: null },
+      { status: 'error', reason: 'access_denied' },
+    )
+    render(
+      <OauthLandingPage outcome={CONFIRM} closable={false} onContinue={vi.fn()} confirm={client} />,
+    )
+    await flush()
+    fireEvent.click(screen.getByRole('button', { name: 'Do not link' }))
+    await flush()
+    expect(client.answer.mock.calls).toEqual([[false]])
+    expect(screen.getByTestId('oauth-landing-reason').textContent).toBe(
+      'Access was denied, so nothing was connected.',
+    )
+  })
+
+  it('offers nothing to confirm when the hub has nothing waiting', async () => {
+    const client = clientOf(null)
+    render(
+      <OauthLandingPage outcome={CONFIRM} closable={false} onContinue={vi.fn()} confirm={client} />,
+    )
+    await flush()
+    expect(screen.queryByRole('button', { name: 'Link to this account' })).toBeNull()
+    expect(screen.getByTestId('oauth-landing-reason').textContent).toContain('expired')
+    expect(client.answer).not.toHaveBeenCalled()
+  })
+})

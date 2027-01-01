@@ -70,7 +70,7 @@ this column exists to stop.
 | `loki-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `integration-instances` `log-destination` |
 | `map-provider` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `map-provider` |
 | `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `device-removal-hook` `integration-instances` |
-| `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | `media` | — | `address-role-source` `app-source` `audit-source` `media-cast` `media-library` `notification-answers` `notification-audience` `notification-source` |
+| `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | `media` | — | `addon-routes` `address-role-source` `app-source` `audit-source` `media-cast` `media-library` `media-youtube` `notification-answers` `notification-audience` `notification-source` |
 | `media-transcode` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | `media` | — | `media-transcode` |
 | `metrics-native` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `metrics-provider` |
 | `model-studio` | `@dominevo/addon-model-studio` | system | own runner | `any-node` | `ml` | — | `addon-pages-source` `custom-model-registry` `model-convert` `node-removal-hook` |

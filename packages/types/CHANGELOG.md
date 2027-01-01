@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The report of a live protocol test says where the sound travelled: beside the pictures or on its own connection, each move, and what each place brought
+- New capabilities media-youtube (YouTube in the Media app) and media-link-save (an addon that saves a video's address into a library folder)
+
+### Changed
+
+- YouTube sign-in and save answers gain too-soon and too-many-saves
 
 ## [0.1.210] - 2027-01-01
 

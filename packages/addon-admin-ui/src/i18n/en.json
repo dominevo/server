@@ -8446,7 +8446,18 @@
       "no_authorization_code": "The provider finished the sign-in without granting Dominevo access. Start the sign-in again from the beginning."
     },
     "cliLoginTitle": "Terminal signed in",
-    "cliLoginBody": "Go back to your terminal: it finishes the sign-in by itself."
+    "cliLoginBody": "Go back to your terminal: it finishes the sign-in by itself.",
+    "confirm": {
+      "loading": "Checking the sign-in…",
+      "title": "Link this account?",
+      "body": "The account you just signed in with will be linked to this Dominevo account:",
+      "account": "Signed in as: {{account}}",
+      "warning": "If this is not your Dominevo account, do not link: its owner would see what your account follows.",
+      "accept": "Link to this account",
+      "refuse": "Do not link",
+      "doneTitle": "Account linked",
+      "doneBody": "Go back to the app: it shows the account in a moment."
+    }
   },
   "admin": {
     "system": {

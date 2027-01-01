@@ -3,7 +3,10 @@ import { AlertActionSchema } from '../../capabilities/alerts.cap.js'
 import {
   OAUTH_LANDING_PATH,
   isOauthLandingReason,
+  oauthConfirmPath,
   oauthLandingUrl,
+  parseOauthConfirmAnswer,
+  parseOauthConfirmView,
   parseOauthLandingFragment,
 } from '../oauth-landing.js'
 
@@ -103,5 +106,50 @@ describe('AlertActionSchema', () => {
     ).toBe('server')
     expect(AlertActionSchema.parse({ label: 'Open', href: '/devices' }).navigation).toBeUndefined()
     expect(() => AlertActionSchema.parse({ label: 'x', navigation: 'popup' })).toThrow()
+  })
+})
+
+describe('a landing that asks for a confirmation', () => {
+  it('round-trips the confirm status with the addon and the integration, and nothing else', () => {
+    const url = oauthLandingUrl('https://home.example.org', {
+      status: 'confirm',
+      addonId: 'media-library',
+      integration: 'youtube',
+    })
+    expect(url).toBe(
+      'https://home.example.org/sso-complete#return=oauth&status=confirm&addon=media-library&integration=youtube',
+    )
+    expect(parseOauthLandingFragment(url.slice(url.indexOf('#')))).toEqual({
+      status: 'confirm',
+      addonId: 'media-library',
+      integration: 'youtube',
+    })
+  })
+
+  it('names the confirming route only from plain ids', () => {
+    expect(oauthConfirmPath('media-library', 'youtube')).toBe(
+      '/addon/media-library/youtube/oauth/confirm',
+    )
+    expect(oauthConfirmPath('media-library', '../auth')).toBeNull()
+    expect(oauthConfirmPath('a/b', 'youtube')).toBeNull()
+  })
+
+  it('reads the view and the answer from what the hub sent, a reason only from the closed list', () => {
+    expect(parseOauthConfirmView({ person: 'ann', account: 'Ann’s channel', extra: 1 })).toEqual({
+      person: 'ann',
+      account: 'Ann’s channel',
+    })
+    expect(parseOauthConfirmView({ person: 'ann' })).toEqual({ person: 'ann', account: null })
+    expect(parseOauthConfirmView({ account: 'x' })).toBeNull()
+    expect(parseOauthConfirmAnswer({ status: 'success' })).toEqual({ status: 'success' })
+    expect(parseOauthConfirmAnswer({ status: 'error', reason: 'access_denied' })).toEqual({
+      status: 'error',
+      reason: 'access_denied',
+    })
+    expect(parseOauthConfirmAnswer({ status: 'error', reason: '<b>free text</b>' })).toEqual({
+      status: 'error',
+      reason: 'unknown',
+    })
+    expect(parseOauthConfirmAnswer({ status: 'confirm' })).toBeNull()
   })
 })

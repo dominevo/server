@@ -8,7 +8,7 @@ import { EventCategory } from '../enums/event-category.js'
 
 /**
  * THE cap vocabulary (D920), projected from the declarations of every
- * `*.cap.ts` (D1050): 274 caps (116 device, 158 system).
+ * `*.cap.ts` (D1050): 276 caps (116 device, 160 system).
  * Device caps in their declared picker order, then system caps by name.
  */
 export const CAP_VOCABULARY: CapVocabularyMap = {
@@ -8089,6 +8089,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     scope: 'system',
     notOperatorFacing: 'the media library is a viewer app surface, not a device action',
   },
+  'media-link-save': {
+    scope: 'system',
+    notOperatorFacing: 'saving a link is asked by the Media app, not a device action',
+  },
   'media-player-commands': {
     scope: 'system',
     notOperatorFacing: 'the per-device command map — authored in the Customize commands editor, pressed through the media player',
@@ -8096,6 +8100,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   'media-transcode': {
     scope: 'system',
     notOperatorFacing: 'converting a film is how the media app plays it, not a device action',
+  },
+  'media-youtube': {
+    scope: 'system',
+    notOperatorFacing: 'YouTube in Media is a viewer app surface, not a device action',
   },
   'mesh-network': {
     scope: 'system',

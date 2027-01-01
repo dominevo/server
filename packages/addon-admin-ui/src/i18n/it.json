@@ -8525,7 +8525,18 @@
       "no_authorization_code": "Il provider ha concluso l'accesso senza concedere l'autorizzazione a Dominevo. Riavvia l'accesso dall'inizio."
     },
     "cliLoginTitle": "Terminale connesso",
-    "cliLoginBody": "Torna al terminale: completa l'accesso da solo."
+    "cliLoginBody": "Torna al terminale: completa l'accesso da solo.",
+    "confirm": {
+      "loading": "Controllo dell’accesso…",
+      "title": "Collegare questo account?",
+      "body": "L’account con cui hai appena effettuato l’accesso verrà collegato a questo account Dominevo:",
+      "account": "Accesso effettuato come: {{account}}",
+      "warning": "Se questo non è il tuo account Dominevo, non collegare: il suo proprietario vedrebbe ciò che il tuo account segue.",
+      "accept": "Collega a questo account",
+      "refuse": "Non collegare",
+      "doneTitle": "Account collegato",
+      "doneBody": "Torna all’app: mostrerà l’account tra un momento."
+    }
   },
   "admin": {
     "system": {

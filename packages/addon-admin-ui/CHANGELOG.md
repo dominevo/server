@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+- The sign-in result page can ask to confirm which Dominevo account a sign-in is linked to, and links only on that confirmation
 
 ## [0.1.238] - 2027-01-01
 

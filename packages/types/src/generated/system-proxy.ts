@@ -62,7 +62,9 @@ import type { lockGuestAccessCapability } from '../capabilities/lock-guest-acces
 import type { mapProviderCapability } from '../capabilities/map-provider.cap.js'
 import type { mediaCastCapability } from '../capabilities/media-cast.cap.js'
 import type { mediaLibraryCapability } from '../capabilities/media-library.cap.js'
+import type { mediaLinkSaveCapability } from '../capabilities/media-link-save.cap.js'
 import type { mediaPlayerCommandsCapability } from '../capabilities/media-player-commands.cap.js'
+import type { mediaYoutubeCapability } from '../capabilities/media-youtube.cap.js'
 import type { meshNetworkCapability } from '../capabilities/mesh-network.cap.js'
 import type { metricsProviderCapability } from '../capabilities/metrics-provider.cap.js'
 import type { mqttBrokerCapability } from '../capabilities/mqtt-broker.cap.js'
@@ -180,7 +182,9 @@ export interface SystemProxy {
   readonly mapProvider: Pick<InferProvider<typeof mapProviderCapability>, 'getMapConfig' | 'renderStaticMap'>
   readonly mediaCast: Pick<InferProvider<typeof mediaCastCapability>, 'listTargets' | 'get' | 'list' | 'control' | 'stop'>
   readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'getPlaybackLinks' | 'openStream' | 'renewStream' | 'closeStream' | 'offlineOptions' | 'prepareOfflineCopy' | 'listOfflineCopies' | 'openOfflineCopy' | 'dropOfflineCopy' | 'checkOfflineCopies' | 'conversionSource' | 'listAbsentEpisodes' | 'search' | 'browse' | 'searchLibrary' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'dismissContinue' | 'getPlaybackPrefs' | 'setPlaybackPrefs' | 'getSeriesLanguage' | 'setSeriesLanguage' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'getAgeLimit' | 'listAgeLimits' | 'setAgeLimit' | 'getMatch' | 'listMatchCandidates' | 'setMatch' | 'listSeasonCovers' | 'setSeasonCover' | 'rescan' | 'follow' | 'lookupSeries' | 'unfollow' | 'listFollowed' | 'wanted' | 'followEpisodes' | 'calendar' | 'destination' | 'movieDestination' | 'lookupMovies' | 'searchSeries' | 'getMovieCollection' | 'getCollection' | 'listCollections' | 'searchCollections' | 'followCollection' | 'unfollowCollection' | 'refreshCollection' | 'getTitleFiles' | 'previewFileBin' | 'binFiles' | 'listBin' | 'restoreBinEntry' | 'emptyBin' | 'setBinKeepDays' | 'listMoveTargets' | 'previewUseFolder' | 'useFolder' | 'previewMove' | 'startMove' | 'getMoveStatus' | 'stopMove' | 'listFileHistory' | 'rescanPath' | 'getScanStatus'>
+  readonly mediaLinkSave: Pick<InferProvider<typeof mediaLinkSaveCapability>, 'describe' | 'save' | 'status'>
   readonly mediaPlayerCommands: Pick<InferProvider<typeof mediaPlayerCommandsCapability>, 'getCommands' | 'setCommands' | 'describe'>
+  readonly mediaYoutube: Pick<InferProvider<typeof mediaYoutubeCapability>, 'getOverview' | 'search' | 'openLink' | 'getChannel' | 'getVideo' | 'follow' | 'unfollow' | 'listFollowed' | 'getFeed' | 'startSignIn' | 'getSignIn' | 'disconnectAccount' | 'listSubscriptions' | 'saveToLibrary' | 'getSave' | 'getSetup' | 'checkKey'>
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
   readonly mqttBroker: Pick<InferProvider<typeof mqttBrokerCapability>, 'listBrokers' | 'getBrokerConfig' | 'addBroker' | 'removeBroker' | 'startEmbeddedBroker' | 'stopEmbeddedBroker' | 'getStatus'>
@@ -1058,10 +1062,36 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getScanStatus: (input?: unknown) => dispatch('mediaLibrary', 'getScanStatus', 'query', input),
   }
 
+  const mediaLinkSaveInterface = {
+    describe: (input?: unknown) => dispatch('mediaLinkSave', 'describe', 'query', input),
+    save: (input?: unknown) => dispatch('mediaLinkSave', 'save', 'mutation', input),
+    status: (input?: unknown) => dispatch('mediaLinkSave', 'status', 'query', input),
+  }
+
   const mediaPlayerCommandsInterface = {
     getCommands: (input?: unknown) => dispatch('mediaPlayerCommands', 'getCommands', 'query', input),
     setCommands: (input?: unknown) => dispatch('mediaPlayerCommands', 'setCommands', 'mutation', input),
     describe: (input?: unknown) => dispatch('mediaPlayerCommands', 'describe', 'query', input),
+  }
+
+  const mediaYoutubeInterface = {
+    getOverview: (input?: unknown) => dispatch('mediaYoutube', 'getOverview', 'query', input),
+    search: (input?: unknown) => dispatch('mediaYoutube', 'search', 'query', input),
+    openLink: (input?: unknown) => dispatch('mediaYoutube', 'openLink', 'query', input),
+    getChannel: (input?: unknown) => dispatch('mediaYoutube', 'getChannel', 'query', input),
+    getVideo: (input?: unknown) => dispatch('mediaYoutube', 'getVideo', 'query', input),
+    follow: (input?: unknown) => dispatch('mediaYoutube', 'follow', 'mutation', input),
+    unfollow: (input?: unknown) => dispatch('mediaYoutube', 'unfollow', 'mutation', input),
+    listFollowed: (input?: unknown) => dispatch('mediaYoutube', 'listFollowed', 'query', input),
+    getFeed: (input?: unknown) => dispatch('mediaYoutube', 'getFeed', 'query', input),
+    startSignIn: (input?: unknown) => dispatch('mediaYoutube', 'startSignIn', 'mutation', input),
+    getSignIn: (input?: unknown) => dispatch('mediaYoutube', 'getSignIn', 'mutation', input),
+    disconnectAccount: (input?: unknown) => dispatch('mediaYoutube', 'disconnectAccount', 'mutation', input),
+    listSubscriptions: (input?: unknown) => dispatch('mediaYoutube', 'listSubscriptions', 'query', input),
+    saveToLibrary: (input?: unknown) => dispatch('mediaYoutube', 'saveToLibrary', 'mutation', input),
+    getSave: (input?: unknown) => dispatch('mediaYoutube', 'getSave', 'mutation', input),
+    getSetup: (input?: unknown) => dispatch('mediaYoutube', 'getSetup', 'query', input),
+    checkKey: (input?: unknown) => dispatch('mediaYoutube', 'checkKey', 'mutation', input),
   }
 
   const meshNetworkInterface = {
@@ -1813,7 +1843,9 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     mapProvider: mapProviderInterface,
     mediaCast: mediaCastInterface,
     mediaLibrary: mediaLibraryInterface,
+    mediaLinkSave: mediaLinkSaveInterface,
     mediaPlayerCommands: mediaPlayerCommandsInterface,
+    mediaYoutube: mediaYoutubeInterface,
     meshNetwork: meshNetworkInterface,
     metricsProvider: metricsProviderInterface,
     mqttBroker: mqttBrokerInterface,

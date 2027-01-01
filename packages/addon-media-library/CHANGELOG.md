@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Media: a film can be watched at 720p, 480p or 360p, and taken offline as a 720p or a light 480p copy; the hub makes the smaller picture in software, HDR mapped to SDR, never larger than the film. New setting: smaller pictures at the same time (default 2).
 - Media player on a phone: the series, the episode and its details are named under the picture; audio and subtitles, the queue (seasons and episodes, or the films of a collection) and the next episode are buttons under the bar; speed, sleep timer and lock are behind the three dots; holding the left or right of the picture winds through the film
+- YouTube in the Media app, hub side: search, channels and videos through your own Google API key, with the day's searches and reads counted; followed channels with new videos and who is live; optionally each person's own subscriptions
+
+### Changed
+
+- YouTube in the Media app: linking a Google account on a hub with a public address asks, on the result page, to confirm the Dominevo account it is linked to; each person has a share of the day's searches and reads; the key check says when the YouTube API is not enabled in the Google project
+- YouTube in the Media app: a sign-in links only for who may still use it, one code sign-in at a time; saves respect hidden albums and are bounded per person
 
 ## [0.1.77] - 2027-01-01
 

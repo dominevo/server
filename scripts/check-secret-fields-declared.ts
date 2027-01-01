@@ -62,6 +62,10 @@ export function findingId(f: UndeclaredField): string {
 export const ALLOWLIST: ReadonlyMap<string, string> = new Map<string, string>([
   // ── Not a secret: the name matches, the value is not a credential ──
   [
+    'packages/addon-media-library/src/youtube/api.ts#nextPageToken',
+    'the paging cursor of a YouTube Data API list answer; names a page, authenticates nothing',
+  ],
+  [
     'packages/addon-ai/src/client/list-models.ts#nextPageToken',
     'Gemini model-list pagination cursor in a parsed RESPONSE, not a credential',
   ],

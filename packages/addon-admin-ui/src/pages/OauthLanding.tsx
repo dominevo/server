@@ -10,15 +10,27 @@
  * after a success. A failure never returns on its own: the reason stays up.
  * The outcome is a status plus a reason CODE — the words are this page's, in
  * the operator's language.
+ *
+ * A `confirm` landing links nothing by arriving: the page asks the hub whose
+ * home account the sign-in would be linked to, shows it with the provider
+ * account that signed in, and sends the choice. Both names are shown as plain
+ * text. Whoever is here may hold no Dominevo session (the system browser of a
+ * phone), so this flow never sends them on to an admin page.
  */
-import type { OauthLandingOutcome, OauthLandingReason } from '@dominevo/types'
+import type { OauthConfirmView, OauthLandingOutcome, OauthLandingReason } from '@dominevo/types'
 import { parseOauthLandingFragment } from '@dominevo/types'
 import { Button } from '@dominevo/ui-library'
-import { CheckCircle2, XCircle } from 'lucide-react'
-import { useEffect, type JSX } from 'react'
+import { CheckCircle2, Link2, XCircle } from 'lucide-react'
+import { useEffect, useState, type JSX } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Root } from 'react-dom/client'
-import { deliverOauthOutcome, OAUTH_RETURN_DELAY_MS, oauthReturnPath } from '../lib/oauth-landing'
+import {
+  deliverOauthOutcome,
+  OAUTH_RETURN_DELAY_MS,
+  oauthConfirmClient,
+  type OauthConfirmClient,
+  oauthReturnPath,
+} from '../lib/oauth-landing'
 import { hubPath } from '../lib/mount'
 
 /** How long a `window.close()` gets before the page stays and says so. */
@@ -31,6 +43,139 @@ export interface OauthLandingPageProps {
   /** Continue in this window to an admin path (relative to the mount). */
   readonly onContinue: (path: string) => void
   readonly onClose?: () => void
+  /** The hub calls of a `confirm` landing; absent: built from the outcome. */
+  readonly confirm?: OauthConfirmClient | null
+}
+
+type ConfirmStep =
+  | { readonly at: 'loading' }
+  | { readonly at: 'asking'; readonly view: OauthConfirmView }
+  | { readonly at: 'sending'; readonly view: OauthConfirmView }
+  | { readonly at: 'done'; readonly outcome: OauthLandingOutcome }
+
+/** Nothing waits for a confirmation: it ended, was answered, or this is another browser. */
+const NOTHING_WAITS: OauthLandingOutcome = { status: 'error', reason: 'invalid_state' }
+
+function ConfirmCard({
+  outcome,
+  client,
+}: {
+  readonly outcome: OauthLandingOutcome
+  readonly client: OauthConfirmClient | null
+}): JSX.Element {
+  const { t } = useTranslation()
+  const [step, setStep] = useState<ConfirmStep>({ at: 'loading' })
+
+  useEffect(() => {
+    let live = true
+    if (client === null) {
+      setStep({ at: 'done', outcome: NOTHING_WAITS })
+      return
+    }
+    void client.view().then((view) => {
+      if (!live) return
+      setStep(view === null ? { at: 'done', outcome: NOTHING_WAITS } : { at: 'asking', view })
+    })
+    return () => {
+      live = false
+    }
+  }, [client])
+
+  if (step.at === 'loading') {
+    return (
+      <p data-testid="oauth-confirm-loading" className="text-xs text-foreground-muted">
+        {t('oauthLanding.confirm.loading', 'Checking the sign-in…')}
+      </p>
+    )
+  }
+  if (step.at === 'done') {
+    if (step.outcome.status === 'success') {
+      return (
+        <>
+          <CheckCircle2 className="mx-auto h-8 w-8 text-success" aria-hidden />
+          <h1 data-testid="oauth-landing-title" className="text-sm font-semibold text-foreground">
+            {t('oauthLanding.confirm.doneTitle', 'Account linked')}
+          </h1>
+          <p className="text-xs text-foreground-muted">
+            {t(
+              'oauthLanding.confirm.doneBody',
+              'Go back to the app: it shows the account in a moment.',
+            )}
+          </p>
+        </>
+      )
+    }
+    return <Outcome outcome={step.outcome} />
+  }
+  const { view } = step
+  const choose = (accept: boolean): void => {
+    if (client === null || step.at !== 'asking') return
+    setStep({ at: 'sending', view })
+    void client.answer(accept).then((answer) =>
+      setStep({
+        at: 'done',
+        outcome: {
+          status: answer.status,
+          ...(outcome.addonId !== undefined ? { addonId: outcome.addonId } : {}),
+          ...(answer.reason !== undefined ? { reason: answer.reason } : {}),
+        },
+      }),
+    )
+  }
+  return (
+    <>
+      <Link2 className="mx-auto h-8 w-8 text-foreground-muted" aria-hidden />
+      <h1 data-testid="oauth-landing-title" className="text-sm font-semibold text-foreground">
+        {t('oauthLanding.confirm.title', 'Link this account?')}
+      </h1>
+      <p className="text-xs text-foreground-muted">
+        {t(
+          'oauthLanding.confirm.body',
+          'The account you just signed in with will be linked to this Dominevo account:',
+        )}
+      </p>
+      <p
+        data-testid="oauth-confirm-person"
+        className="break-words rounded-md border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground"
+      >
+        {view.person}
+      </p>
+      {view.account !== null && (
+        <p
+          data-testid="oauth-confirm-account"
+          className="break-words text-xs text-foreground-muted"
+        >
+          {t('oauthLanding.confirm.account', 'Signed in as: {{account}}', {
+            account: view.account,
+          })}
+        </p>
+      )}
+      <p className="text-xs text-foreground-muted">
+        {t(
+          'oauthLanding.confirm.warning',
+          'If this is not your Dominevo account, do not link: its owner would see what your account follows.',
+        )}
+      </p>
+      <div className="flex flex-col gap-2">
+        <Button
+          type="button"
+          variant="primary"
+          disabled={step.at === 'sending'}
+          onClick={() => choose(true)}
+        >
+          {t('oauthLanding.confirm.accept', 'Link to this account')}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={step.at === 'sending'}
+          onClick={() => choose(false)}
+        >
+          {t('oauthLanding.confirm.refuse', 'Do not link')}
+        </Button>
+      </div>
+    </>
+  )
 }
 
 function useReasonText(reason: OauthLandingReason): string {
@@ -141,9 +286,15 @@ export function OauthLandingPage({
   closable,
   onContinue,
   onClose,
+  confirm,
 }: OauthLandingPageProps): JSX.Element {
   const { t } = useTranslation()
   const returnPath = oauthReturnPath(outcome)
+  const asksConfirmation = outcome.status === 'confirm'
+  // Built once per landing: a new object on every render would ask the hub again.
+  const [client] = useState(() =>
+    confirm !== undefined ? confirm : asksConfirmation ? oauthConfirmClient(outcome) : null,
+  )
 
   useEffect(() => {
     if (outcome.status !== 'success') return
@@ -168,17 +319,23 @@ export function OauthLandingPage({
           </picture>
         </div>
         <div className="space-y-4 rounded-xl border border-border bg-surface p-6 text-center shadow-xl shadow-black/10">
-          <Outcome outcome={outcome} />
-          <div className="flex flex-col gap-2">
-            <Button type="button" variant="primary" onClick={() => onContinue(returnPath)}>
-              {t('oauthLanding.back', 'Back to Dominevo')}
-            </Button>
-            {closable && (
-              <Button type="button" variant="ghost" onClick={onClose}>
-                {t('oauthLanding.close', 'Close this window')}
-              </Button>
-            )}
-          </div>
+          {asksConfirmation ? (
+            <ConfirmCard outcome={outcome} client={client} />
+          ) : (
+            <>
+              <Outcome outcome={outcome} />
+              <div className="flex flex-col gap-2">
+                <Button type="button" variant="primary" onClick={() => onContinue(returnPath)}>
+                  {t('oauthLanding.back', 'Back to Dominevo')}
+                </Button>
+                {closable && (
+                  <Button type="button" variant="ghost" onClick={onClose}>
+                    {t('oauthLanding.close', 'Close this window')}
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </main>
@@ -192,6 +349,17 @@ export function OauthLandingPage({
  */
 export function mountOauthLanding(root: Root, outcome: OauthLandingOutcome): void {
   window.history.replaceState(null, '', window.location.pathname)
+  if (outcome.status === 'confirm') {
+    // Nothing happened yet: no opener is told anything and the window stays.
+    root.render(
+      <OauthLandingPage
+        outcome={outcome}
+        closable={false}
+        onContinue={(path) => window.location.replace(hubPath(path))}
+      />,
+    )
+    return
+  }
   const opener = window.opener as Window | null
   const handed = deliverOauthOutcome(outcome, {
     opener,

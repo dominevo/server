@@ -66,6 +66,34 @@ export class RateLimitedError extends Error {
   }
 }
 
+/**
+ * The request never left this machine: the address was refused, the name did not resolve, or no
+ * connection could be opened. A caller that counts what it sends does not count this one.
+ */
+export class NotSentError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'NotSentError'
+  }
+}
+
+/** Connection failures that happen before a single byte of the request is written. */
+const NOT_CONNECTED = new Set([
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ECONNREFUSED',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+])
+
+function neverConnected(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  const cause: unknown = error.cause
+  const code: unknown =
+    typeof cause === 'object' && cause !== null ? Reflect.get(cause, 'code') : null
+  return typeof code === 'string' && NOT_CONNECTED.has(code)
+}
+
 /** A refused answer whose body the caller asked for (`readErrorBody`). The message keeps the `HTTP <status>` wording. */
 export class HttpStatusError extends Error {
   constructor(
@@ -100,6 +128,8 @@ export interface RemoteFetchInit {
   readonly body?: string
   /** Keep the start of a refused answer's body on the error (`HttpStatusError`). */
   readonly readErrorBody?: boolean
+  /** Follow a redirect only when it stays on the origin the call started at; any other is refused. */
+  readonly sameOriginRedirects?: boolean
 }
 
 /** A remote body. An image fetch carries no credential; an API call may pass headers in `init`. */
@@ -117,23 +147,40 @@ export function createRemoteFetch(deps: RemoteFetchDeps = {}): RemoteFetch {
     let url = start
     const startOrigin = isRemoteUrl(start) ? new URL(start).origin : ''
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-      if (!isRemoteUrl(url)) throw new Error('only an https URL is fetched')
+      // A refusal before the first hop left nothing on the wire; after a redirect something was sent.
+      const unsent = (message: string): Error =>
+        hop === 0 ? new NotSentError(message) : new Error(message)
+      if (!isRemoteUrl(url)) throw unsent('only an https URL is fetched')
       const host = new URL(url).hostname.replace(/^\[|\]$/g, '')
-      const addresses = isIP(host) === 0 ? await resolve(host) : [host]
+      let addresses: readonly string[]
+      try {
+        addresses = isIP(host) === 0 ? await resolve(host) : [host]
+      } catch {
+        throw unsent('host refused: the name did not resolve')
+      }
       if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
-        throw new Error('host refused: not a public address')
+        throw unsent('host refused: not a public address')
       }
       const sameOrigin = new URL(url).origin === startOrigin
-      const response = await doFetch(url, {
-        redirect: 'manual',
-        ...(sameOrigin && init?.headers !== undefined ? { headers: { ...init.headers } } : {}),
-        ...(hop === 0 && init?.body !== undefined ? { method: 'POST', body: init.body } : {}),
-        signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
-      })
+      let response: Response
+      try {
+        response = await doFetch(url, {
+          redirect: 'manual',
+          ...(sameOrigin && init?.headers !== undefined ? { headers: { ...init.headers } } : {}),
+          ...(hop === 0 && init?.body !== undefined ? { method: 'POST', body: init.body } : {}),
+          signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+        })
+      } catch (error) {
+        if (hop === 0 && neverConnected(error)) throw new NotSentError('no connection was opened')
+        throw error
+      }
       if (response.status >= 300 && response.status < 400) {
         const location = response.headers.get('location')
         if (location === null) throw new Error('redirect without a location')
         url = new URL(location, url).toString()
+        if (init?.sameOriginRedirects === true && new URL(url).origin !== startOrigin) {
+          throw new Error('redirect to another origin refused')
+        }
         continue
       }
       if (response.status === 429) {

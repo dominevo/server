@@ -20,6 +20,9 @@ import {
   appSourceCapability,
   mediaLibraryCapability,
   mediaCastCapability,
+  mediaYoutubeCapability,
+  addonRoutesCapability,
+  buildAddonRouteProvider,
   type AddonInitResult,
   EventCategory,
   auditSourceCapability,
@@ -70,6 +73,19 @@ import { servableSubtitleFiles } from './stream-subtitles.js'
 import { createLinkPlaneHandler } from './playback-link-plane.js'
 import { LINK_PLANE_PREFIX } from './playback-link.js'
 import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
+import {
+  createYoutube,
+  StoredAccountsSchema,
+  type Youtube,
+  YOUTUBE_ACCOUNT_SECRET_PATHS,
+  YOUTUBE_ACCOUNTS_KEY,
+} from './youtube/index.js'
+import { MEDIA_LIBRARY_ADDON_ID, youtubeCheckAnswer, youtubeWiring } from './youtube/wiring.js'
+import {
+  YOUTUBE_CLUSTER_SCHEMA,
+  YOUTUBE_SETTINGS_CAP,
+  YoutubeSettingsSchema,
+} from './youtube/settings-section.js'
 import { forPerson, noLongerServed } from './plane-access.js'
 import { createSubtitlePlaneHandler } from './subtitle-plane.js'
 import { readOpenSubtitlesKey } from './app-keys.js'
@@ -184,6 +200,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private castSessions: CastSessions | null = null
   private binExpiry: NodeJS.Timeout | null = null
   private offlineSweep: NodeJS.Timeout | null = null
+  private youtube: Youtube | null = null
   private disposeMoveNotices: (() => void) | null = null
   private readyNotifier: ReadyNotifier | null = null
   private readySender: ReadySender | null = null
@@ -196,17 +213,24 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   protected override readonly eventKinds = MEDIA_LIBRARY_EVENTS
 
   /** The per-install playback-link signing secret is a credential kept in the keychain (D1147). */
-  protected override readonly secretStatePaths = [LINK_SECRET_KEY, TITLE_SECRET_KEY]
+  protected override readonly secretStatePaths = [
+    LINK_SECRET_KEY,
+    TITLE_SECRET_KEY,
+    // Each person's Google sign-in for YouTube in Media (D1351).
+    ...YOUTUBE_ACCOUNT_SECRET_PATHS,
+  ]
 
   constructor() {
     super({})
   }
 
   protected override scopedSettingsCapabilities(): readonly string[] {
-    return ['media-library']
+    return ['media-library', YOUTUBE_SETTINGS_CAP]
   }
 
   protected override async clusterSettingsSchema(cap: string): Promise<ConfigUISchema | null> {
+    // YouTube keeps its own form, under its own capability (D1351).
+    if (cap === YOUTUBE_SETTINGS_CAP) return YOUTUBE_CLUSTER_SCHEMA
     return cap === 'media-library' ? MEDIA_LIBRARY_CLUSTER_SCHEMA : null
   }
 
@@ -234,7 +258,12 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     return form === null ? null : presentIntervals(form)
   }
 
-  protected override async onScopedSettingsChanged(): Promise<void> {
+  protected override async onScopedSettingsChanged(
+    _scope: ScopedSettingsScope,
+    cap: string,
+  ): Promise<void> {
+    // The YouTube form is read at each use: nothing of the library is rescanned for it.
+    if (cap === YOUTUBE_SETTINGS_CAP) return
     const settings = await this.readSettings()
     this.trickplayOn = settings.trickplay
     this.markersOn = settings.markers
@@ -912,6 +941,21 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.offlineSweep = setInterval(sweepOffline, BIN_EXPIRY_EVERY_MS)
     this.offlineSweep.unref()
     sweepOffline()
+    const youtube = createYoutube(
+      youtubeWiring({
+        api: ctx.api,
+        db,
+        logger,
+        settings: () => this.clusterSettings(YOUTUBE_SETTINGS_CAP, YoutubeSettingsSchema).get(),
+        videoRoots: async () => resolveSources(await this.readSettings()).videoRoots ?? [],
+        accountsState: this.state(YOUTUBE_ACCOUNTS_KEY, StoredAccountsSchema, []),
+        ageLimitOf: (userId) => store.ageLimits.of(userId),
+        mayUseMedia,
+        hasHiddenAlbum: (userId, name) => store.hasHiddenAlbum(userId, name),
+      }),
+    )
+    await youtube.start()
+    this.youtube = youtube
     logger.info('media-library initialized')
     return {
       providers: [
@@ -943,6 +987,11 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
           ),
         },
         { capability: mediaCastCapability, provider: createMediaCastProvider(castSessions) },
+        { capability: mediaYoutubeCapability, provider: youtube.provider },
+        {
+          capability: addonRoutesCapability,
+          provider: buildAddonRouteProvider(MEDIA_LIBRARY_ADDON_ID, youtube.routes),
+        },
         { capability: auditSourceCapability, provider: auditSource },
         {
           capability: notificationAudienceCapability,
@@ -970,6 +1019,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         plexImportPreview: async () => startPlex('preview'),
         plexImportRun: async () => startPlex('run'),
         plexImportStatus: async () => plexImports.status(),
+        youtubeCheckKey: async () => youtubeCheckAnswer(await youtube.checkKey()),
         arrImportPreview: async () => startArr('preview'),
         arrImportRun: async () => startArr('run'),
         arrImportStatus: async () => arrImports.status(),
@@ -988,6 +1038,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     this.offlineSweep = null
     this.disposeMoveNotices?.()
     this.disposeMoveNotices = null
+    this.youtube?.stop()
+    this.youtube = null
     this.castSessions?.dispose()
     this.castSessions = null
     this.scans?.stop()

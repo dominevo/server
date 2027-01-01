@@ -68,6 +68,12 @@
             "name": "media-cast"
           },
           {
+            "name": "media-youtube"
+          },
+          {
+            "name": "addon-routes"
+          },
+          {
             "name": "app-source"
           },
           {

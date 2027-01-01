@@ -4365,6 +4365,81 @@ export {
   mediaCastCapability,
 } from './media-cast.cap.js'
 export type {
+  IMediaLinkSaveProvider,
+  MediaLinkSaveAnswer,
+  MediaLinkSaveQuality,
+  MediaLinkSaveRequest,
+  MediaLinkSaveStatus,
+} from './media-link-save.cap.js'
+export {
+  MEDIA_LINK_SAVE_QUALITIES,
+  MEDIA_LINK_SAVE_REFUSALS,
+  MediaLinkSaveAnswerSchema,
+  MediaLinkSaveQualitySchema,
+  MediaLinkSaveRequestSchema,
+  MediaLinkSaveStatusSchema,
+  mediaLinkSaveCapability,
+} from './media-link-save.cap.js'
+export type {
+  IMediaYoutubeProvider,
+  YoutubeAccountState,
+  YoutubeAllowance,
+  YoutubeChannel,
+  YoutubeChannelList,
+  YoutubeChannelPage,
+  YoutubeFeed,
+  YoutubeFollowResult,
+  YoutubeFollowedChannel,
+  YoutubeKeyCheck,
+  YoutubeLinkResult,
+  YoutubeLiveState,
+  YoutubeQuota,
+  YoutubeRefusal,
+  YoutubeRefused,
+  YoutubeSaveResult,
+  YoutubeSaveStatus,
+  YoutubeSearchResult,
+  YoutubeSetup,
+  YoutubeSignInMode,
+  YoutubeSignInStart,
+  YoutubeSignInState,
+  YoutubeStatus,
+  YoutubeVideo,
+  YoutubeVideoDetails,
+  YoutubeVideoResult,
+} from './media-youtube.cap.js'
+export {
+  YOUTUBE_REFUSALS,
+  YOUTUBE_SAVE_REFUSALS,
+  YOUTUBE_SIGN_IN_REFUSALS,
+  YoutubeAccountStateSchema,
+  YoutubeAllowanceSchema,
+  YoutubeChannelListSchema,
+  YoutubeChannelPageSchema,
+  YoutubeChannelSchema,
+  YoutubeFeedSchema,
+  YoutubeFollowResultSchema,
+  YoutubeFollowedChannelSchema,
+  YoutubeKeyCheckSchema,
+  YoutubeLinkResultSchema,
+  YoutubeLiveStateSchema,
+  YoutubeQuotaSchema,
+  YoutubeRefusalSchema,
+  YoutubeRefusedSchema,
+  YoutubeSaveResultSchema,
+  YoutubeSaveStatusSchema,
+  YoutubeSearchResultSchema,
+  YoutubeSetupSchema,
+  YoutubeSignInModeSchema,
+  YoutubeSignInStartSchema,
+  YoutubeSignInStateSchema,
+  YoutubeStatusSchema,
+  YoutubeVideoDetailsSchema,
+  YoutubeVideoResultSchema,
+  YoutubeVideoSchema,
+  mediaYoutubeCapability,
+} from './media-youtube.cap.js'
+export type {
   ExternalSubtitle,
   FollowCalendarEntry,
   FollowCalendarItem,
@@ -6237,6 +6312,8 @@ import type { loginMethodCapability } from './login-method.cap.js'
 import type { lowPowerSleepCapability } from './low-power-sleep.cap.js'
 import type { mapProviderCapability } from './map-provider.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
+import type { mediaLinkSaveCapability } from './media-link-save.cap.js'
+import type { mediaYoutubeCapability } from './media-youtube.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaPlayerCapability } from './media-player.cap.js'
 import type { mediaPlayerCommandsCapability } from './media-player-commands.cap.js'
@@ -6451,6 +6528,8 @@ type AnyCapability =
   | typeof homeChangeCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability
+  | typeof mediaLinkSaveCapability
+  | typeof mediaYoutubeCapability
   | typeof mediaTranscodeCapability
   | typeof motionDetectionCapability
   | typeof pipelineExecutorCapability

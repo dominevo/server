@@ -38,6 +38,8 @@ const ItemBlock = z.object({
 })
 
 export const mediaLibraryActions = defineCustomActions({
+  /** The YouTube settings button: try the saved Google key with one read and say in words whether it works. */
+  youtubeCheckKey: customAction(NoInput, Started, { kind: 'mutation', auth: 'admin' }),
   plexImportPreview: customAction(NoInput, Started, {
     kind: 'mutation',
     auth: 'admin',

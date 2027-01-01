@@ -9,9 +9,16 @@
  * goes to this page's own origin, and a cross-origin or closed opener is not
  * written to. It carries a reason CODE, never a token or a message.
  */
-import type { OauthLandingOutcome } from '@dominevo/types'
+import type { OauthConfirmAnswer, OauthConfirmView, OauthLandingOutcome } from '@dominevo/types'
+import {
+  OAUTH_CONFIRM_HEADER,
+  oauthConfirmPath,
+  parseOauthConfirmAnswer,
+  parseOauthConfirmView,
+} from '@dominevo/types'
 import { BROKER_OAUTH_MESSAGE } from './broker-oauth-popup'
 import { integrationHubHref } from './integration-hub-url'
+import { hubPath } from './mount'
 import { readableOrigin } from './sso-popup'
 
 /** How long a full-page success stays before returning on its own. */
@@ -60,5 +67,52 @@ export function deliverOauthOutcome(outcome: OauthLandingOutcome, env: OauthDeli
     return true
   } catch {
     return false
+  }
+}
+
+/**
+ * The hub side of a `confirm` landing: what would be linked, and the answer. The browser is known
+ * to the hub by the cookie the return set (sent with same-origin requests, not readable here);
+ * nothing of it is in the address.
+ */
+export interface OauthConfirmClient {
+  /** `null`: nothing waits for a confirmation (it ended, or this is another browser). */
+  view(): Promise<OauthConfirmView | null>
+  answer(accept: boolean): Promise<OauthConfirmAnswer>
+}
+
+const FAILED: OauthConfirmAnswer = { status: 'error', reason: 'unknown' }
+
+/** The client for `outcome`; `null` when it names no addon and integration to ask. */
+export function oauthConfirmClient(outcome: OauthLandingOutcome): OauthConfirmClient | null {
+  const path =
+    outcome.addonId === undefined || outcome.integration === undefined
+      ? null
+      : oauthConfirmPath(outcome.addonId, outcome.integration)
+  if (path === null) return null
+  const url = hubPath(path)
+  return {
+    view: async () => {
+      try {
+        const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+        return res.ok ? parseOauthConfirmView(await res.json()) : null
+      } catch {
+        return null
+      }
+    },
+    answer: async (accept) => {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json', [OAUTH_CONFIRM_HEADER]: '1' },
+          body: JSON.stringify({ accept }),
+        })
+        return parseOauthConfirmAnswer(await res.json()) ?? FAILED
+      } catch {
+        return FAILED
+      }
+    },
   }
 }
