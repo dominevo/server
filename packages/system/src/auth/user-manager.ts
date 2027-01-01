@@ -61,6 +61,37 @@ function holdsOnlyGrantedLimit(scopes: readonly UserScope[]): boolean {
   return access.kind === 'grants' && grantsOnlyGrantedFeatures(access.items)
 }
 
+/**
+ * Does a stored scope list, as it is on disk, name the limit? Judged before the
+ * reading rules above: an item this reader cannot read beside it changes nothing.
+ */
+function rowNamesOnlyGrantedLimit(scopes: unknown): boolean {
+  if (!Array.isArray(scopes)) return false
+  const list: readonly unknown[] = scopes
+  return list.some((scope) =>
+    storedGrantItems(scope)?.some((item) => {
+      const parsed = GrantItemSchema.safeParse(item)
+      return parsed.success && parsed.data.kind === 'only-granted-features'
+    }),
+  )
+}
+
+/**
+ * The fields of `next` that differ from the stored row, its access left out, as
+ * a merge patch: `null` removes a field the row has and `next` no longer does.
+ * Only the fields this reader knows are compared, so a field another server
+ * version stored is never named.
+ */
+function changedFields(
+  stored: Readonly<Record<string, unknown>>,
+  next: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const changed = Object.keys(UserRecordSchema.shape).filter(
+    (name) => name !== 'id' && name !== 'scopes' && stored[name] !== next[name],
+  )
+  return Object.fromEntries(changed.map((name) => [name, next[name] ?? null]))
+}
+
 const USERS_COLLECTION = 'users'
 
 /**
@@ -142,9 +173,11 @@ function holdsUnknownGrantItem(scopes: unknown): boolean {
  *  - the retired per-addon `app` item only ever granted, so it alone is
  *    dropped and every valid item (the device grants included) is kept;
  *  - any other unreadable item may be a LIMIT written by a newer server, so
- *    the whole row reads as empty: the person holds nothing until an
- *    administrator saves their access again. The stored row is left as it is
- *    (see `persist`).
+ *    the whole row reads as the limit alone ("only what is granted by name",
+ *    with nothing granted): the person holds no feature and no device until
+ *    an administrator saves their access again. An empty list would not do
+ *    that: it resolves to the viewer role's features. The stored row is left
+ *    as it is (see `write`).
  *
  * Both are logged with the user id.
  */
@@ -160,7 +193,7 @@ function failClosedStaleGrants(data: Record<string, unknown>, log: UserManagerLo
     const unreadable = items.filter(isUnknownGrantItem)
     if (unreadable.length > 0) {
       unknown.push(...unreadable.map((item) => JSON.stringify(item)))
-      return { ...scope, items: [] }
+      return { ...scope, items: [{ kind: 'only-granted-features' }] }
     }
     const kept = items.filter((item) => !isRetiredGrantItem(item))
     if (kept.length === items.length) return scope
@@ -367,8 +400,8 @@ export class UserManager {
     if (
       data.scopes !== undefined &&
       options.limitRemoved !== true &&
-      holdsOnlyGrantedLimit(existing.scopes) &&
-      !holdsOnlyGrantedLimit(data.scopes)
+      !holdsOnlyGrantedLimit(data.scopes) &&
+      rowNamesOnlyGrantedLimit(await this.storedScopes(id))
     ) {
       throw userError(
         'system.user-limit-would-be-removed',
@@ -586,16 +619,29 @@ export class UserManager {
     return oldest.id
   }
 
+  /** The scope list of a person as the row holds it, unread. */
+  private async storedScopes(id: string): Promise<unknown> {
+    const kind = this.usersKind
+    if (kind !== null) return (await kind.get(id))?.data.scopes
+    const results = await this.store.query.query({
+      collection: USERS_COLLECTION,
+      filter: { where: { id } },
+    })
+    return results[0]?.data['scopes']
+  }
+
   private async persist(next: UserRecord, options: PersistOptions = {}): Promise<void> {
     await this.write(next, options)
     bumpUserDirectoryEpoch()
   }
 
   /**
-   * Writes a user. A write that does not replace the person's access keeps the
+   * Writes a user. A write that does not replace the person's access leaves the
    * stored grants row as it is when that row holds an item this reader cannot
-   * read: the record in hand was read with that row empty, and writing it back
-   * would erase what another server version stored.
+   * read: the record in hand was read with that row replaced by the limit
+   * alone, and writing it back would erase what another server version stored.
+   * Such a row cannot be `put` either (a `put` validates the whole body), so
+   * only the changed fields are patched, which is merged without validation.
    */
   private async write(next: UserRecord, options: PersistOptions): Promise<void> {
     const kind = this.usersKind
@@ -603,25 +649,18 @@ export class UserManager {
       const parsed = localAuthRecordKinds.users.schema.safeParse(userToBody(next))
       if (!parsed.success) throw new Error(parsed.error.message)
       const stored = options.replacesScopes === true ? null : await kind.get(next.id)
-      const keep = stored !== null && holdsUnknownGrantItem(stored.data.scopes)
-      await kind.put({
-        id: next.id,
-        data: keep ? { ...parsed.data, scopes: stored.data.scopes } : parsed.data,
-      })
+      if (stored !== null && holdsUnknownGrantItem(stored.data.scopes)) {
+        await kind.patch(next.id, changedFields(stored.data, parsed.data))
+        return
+      }
+      await kind.put({ id: next.id, data: parsed.data })
       return
     }
-    const stored =
-      options.replacesScopes === true
-        ? []
-        : await this.store.query.query({
-            collection: USERS_COLLECTION,
-            filter: { where: { id: next.id } },
-          })
-    const storedScopes: unknown = stored[0]?.data['scopes']
+    const stored = options.replacesScopes === true ? undefined : await this.storedScopes(next.id)
     await this.store.update.mutate({
       collection: USERS_COLLECTION,
       id: next.id,
-      data: holdsUnknownGrantItem(storedScopes) ? { ...next, scopes: storedScopes } : { ...next },
+      data: holdsUnknownGrantItem(stored) ? { ...next, scopes: stored } : { ...next },
     })
   }
 
