@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Media and its converter are one addon package now: installed, updated and removed together, in one process. A hub that had Media Conversion installed keeps its settings; the old package is removed by itself after the update.
 - Media Conversion that cannot start (for example its ffmpeg cannot be fetched) no longer stops the Media library: it says why in the log and tries again at the next film
+- Films, subtitles, previews and images are served only to a person who may use Media; a film being sent ends when that right is taken away
 
 ## [0.1.76] - 2027-01-01
 

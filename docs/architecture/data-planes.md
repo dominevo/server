@@ -174,13 +174,17 @@ through the same proxy. The listener itself refuses a request without its secret
 handler runs, so a process that reaches the loopback port cannot name a caller either. An agent's addon
 has no hub-proxied plane today, so there is no cross-node path to one.
 
-The media-library planes are the example: `forPerson` turns the caller into a user id, and the store's
+The media-library planes are the example: `forPerson` turns the caller into a user id, asks whether that
+person may use Media at all (an enabled account that holds `media.library`, the same answer a playback
+link and an offline ticket are judged by, held for five seconds so a film's Range requests cost one read
+of the accounts), and refuses with the 404 of a missing title when they may not. Then the store's
 one visibility rule answers "no such title" (404) for a hidden one. The block rows are held in memory and
 read again after a write, or after 30 seconds, so a Range or image request adds no read of the store.
 The rule includes the person's age limit, held the same way
 ([D1255](../decisions/adr-1255-a-person-s-age-limit-is-part-of-the-one-visibility-rule-and-an-unknown-age-does-not-pass-it.md));
 only for a person who has one, an episode costs one read more, of the series whose rating it follows.
-A film already being sent asks again every ten seconds and ends when its title was hidden meanwhile. An image a browser
+A film already being sent asks again every ten seconds and ends when its title was hidden meanwhile,
+or when its person may not use Media any more. An image a browser
 already holds stays in that browser's cache for up to a day.
 
 ## A gated live picture for a watch: stream-broker `live` (D1188)

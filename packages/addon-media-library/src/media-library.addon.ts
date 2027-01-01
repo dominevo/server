@@ -70,7 +70,7 @@ import { servableSubtitleFiles } from './stream-subtitles.js'
 import { createLinkPlaneHandler } from './playback-link-plane.js'
 import { LINK_PLANE_PREFIX } from './playback-link.js'
 import { createLinkSecret, LINK_SECRET_KEY } from './playback-link-secret.js'
-import { forPerson } from './plane-access.js'
+import { forPerson, noLongerServed } from './plane-access.js'
 import { createSubtitlePlaneHandler } from './subtitle-plane.js'
 import { readOpenSubtitlesKey } from './app-keys.js'
 import { createSubtitleService, OnlineSubtitleStore } from './online-subtitles.js'
@@ -696,11 +696,15 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const activity = new FileActivity(() => Date.now())
     const linkSecretState = this.state<string>(LINK_SECRET_KEY, z.string(), '')
     const linkSecret = createLinkSecret(linkSecretState, (message) => logger.warn(message))
-    // Every media plane serves one person, and asks the store what they may see.
-    const access = { ruleFor: (userId: string) => store.ruleFor(userId), logger }
+    // Every media plane serves one person who may use Media, and asks the store what they may see.
+    const mayUseMedia = createLinkMakers(people, () => Date.now())
+    const access = { ruleFor: (userId: string) => store.ruleFor(userId), mayUseMedia, logger }
     const fileHandler = createFilePlaneHandler({
       lookup: async (itemId, userId) => (await store.playableFile(userId, itemId))?.path ?? null,
-      becameHidden: (itemId, userId) => store.becameHidden(userId, itemId),
+      becameHidden: noLongerServed({
+        mayUseMedia,
+        becameHidden: (itemId, userId) => store.becameHidden(userId, itemId),
+      }),
       roots,
       logger,
       onStream: () => gate.notePlayback(),
@@ -721,7 +725,6 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
       access: 'viewer',
       handler: forPerson(access, subtitleHandler),
     })
-    const mayUseMedia = createLinkMakers(people, () => Date.now())
     // PUBLIC on purpose: the HMAC in the link is the authority, so a `<video>` that cannot send a
     // credential (cross-origin web, D707) can still play. It delegates to the two handlers above (D1147).
     await ctx.dataPlane?.serve({

@@ -2,7 +2,12 @@ import { mkdirSync, realpathSync, truncateSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { join } from 'node:path'
 import { createAddonDataPlaneFacility, proxyToUpstream } from '@dominevo/server/system'
-import { type AddonDataPlaneEndpoint, appRootId, type FeatureCatalog } from '@dominevo/types'
+import {
+  type AddonDataPlaneEndpoint,
+  appRootId,
+  type FeatureCatalog,
+  type GrantItem,
+} from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ACCESS_MAX_AGE_MS } from '../block-set.js'
 import type { LibraryDb } from '../db.js'
@@ -11,7 +16,7 @@ import { createImagePlaneHandler } from '../img-plane.js'
 import { LibraryStore } from '../library-store.js'
 import { createLinkMakers, LINK_MAKERS_MAX_AGE_MS } from '../link-makers.js'
 import { MEDIA_FEATURE, type MediaAccount } from '../notifications/people.js'
-import { forPerson, type PersonPlaneHandler } from '../plane-access.js'
+import { forPerson, noLongerServed, type PersonPlaneHandler } from '../plane-access.js'
 import { mintPlaybackLinksFor } from '../playback-link.js'
 import { createLinkPlaneHandler } from '../playback-link-plane.js'
 import { BLOCKS, FILES, ITEMS } from '../rows.js'
@@ -138,7 +143,7 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     }
     const clock = { now: NOW }
     const accounts: Rig['accounts'] = {
-      list: ['ann', 'bob'].map((id) => account(id)),
+      list: [account('ann'), account('bob'), account('root', { isAdmin: true })],
       features: true,
       reads: 0,
     }
@@ -149,10 +154,31 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
       () => clock.now,
     )
     const roots = async (): Promise<readonly string[]> => [root]
-    const access = { ruleFor: (userId: string) => store.ruleFor(userId), logger }
+    const mayUseMedia = createLinkMakers(
+      {
+        accounts: async () => {
+          accounts.reads += 1
+          if (accounts.list === null) throw new Error('directory unreachable')
+          return accounts.list
+        },
+        features: async () => {
+          if (!accounts.features) throw new Error('catalog unreachable')
+          return { catalog: CATALOG, roleOverrides: {} }
+        },
+      },
+      () => clock.now,
+    )
+    const access = {
+      ruleFor: (userId: string) => store.ruleFor(userId),
+      mayUseMedia,
+      logger,
+    }
     const file = createFilePlaneHandler({
       lookup: async (itemId, userId) => (await store.playableFile(userId, itemId))?.path ?? null,
-      becameHidden: (itemId, userId) => store.becameHidden(userId, itemId),
+      becameHidden: noLongerServed({
+        mayUseMedia,
+        becameHidden: (itemId, userId) => store.becameHidden(userId, itemId),
+      }),
       recheckMs: 20,
       roots,
       logger,
@@ -225,20 +251,7 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
         ...access,
         secret: async () => 'secret',
         now: () => clock.now,
-        makerIsActive: createLinkMakers(
-          {
-            accounts: async () => {
-              accounts.reads += 1
-              if (accounts.list === null) throw new Error('directory unreachable')
-              return accounts.list
-            },
-            features: async () => {
-              if (!accounts.features) throw new Error('catalog unreachable')
-              return { catalog: CATALOG, roleOverrides: {} }
-            },
-          },
-          () => clock.now,
-        ),
+        makerIsActive: mayUseMedia,
         file,
         subtitle,
       }),
@@ -492,6 +505,71 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
     expect((await rig.get(`/file/${MOVIE}`, person('ann'))).status).toBe(404)
   })
 
+  describe('the right to use Media, for a signed-in person', () => {
+    const ONLY_PICKED: GrantItem = { kind: 'only-granted-features' }
+    const grant = (featureId: string): GrantItem => ({
+      kind: 'feature',
+      featureId,
+      effect: 'grant',
+    })
+    const scopesOf = (items: GrantItem[]): MediaAccount['scopes'] => [{ type: 'grants', items }]
+
+    it.each(PLANES)('%s: 404 as if it were missing without the right', async (_n, path) => {
+      expect((await rig.get(await path(MOVIE), person('ann'))).status).toBe(200)
+      rig.accounts.list = [account('ann', { scopes: WITHOUT_MEDIA }), account('bob')]
+      rig.clock.now += LINK_MAKERS_MAX_AGE_MS
+      const refused = await rig.get(await path(MOVIE), person('ann'))
+      const missing = await rig.get(await path(MISSING), person('bob'))
+      expect([refused.status, await refused.text()]).toEqual([404, ''])
+      expect([...refused.headers.keys()]).toEqual([...missing.headers.keys()])
+      expect((await rig.get(await path(MOVIE), person('bob'))).status).toBe(200)
+    })
+
+    it.each(
+      PLANES,
+    )('%s: only for a person limited to picked apps who was given Media', async (_n, path) => {
+      rig.accounts.list = [
+        account('ann', { scopes: scopesOf([ONLY_PICKED]) }),
+        account('bob', {
+          scopes: scopesOf([ONLY_PICKED, grant(appRootId('media')), grant(MEDIA_FEATURE)]),
+        }),
+      ]
+      expect((await rig.get(await path(MOVIE), person('ann'))).status).toBe(404)
+      expect((await rig.get(await path(MOVIE), person('bob'))).status).toBe(200)
+    })
+
+    it('an account that is gone or off is refused like one without the right', async () => {
+      rig.accounts.list = [account('bob', { disabled: true })]
+      expect((await rig.get(`/file/${MOVIE}`, person('ann'))).status).toBe(404)
+      expect((await rig.get(`/file/${MOVIE}`, person('bob'))).status).toBe(404)
+    })
+
+    it('serves nothing while the accounts or the rights cannot be read, and says so', async () => {
+      rig.accounts.list = null
+      const unread = await rig.get(`/file/${MOVIE}`, person('ann'))
+      expect([unread.status, unread.headers.get('retry-after')]).toEqual([503, '5'])
+      rig.accounts.list = [account('ann')]
+      expect((await rig.get(`/file/${MOVIE}`, person('ann'))).status).toBe(200)
+      rig.accounts.features = false
+      rig.clock.now += LINK_MAKERS_MAX_AGE_MS
+      expect((await rig.get(`/img/${MOVIE}/poster`, person('ann'))).status).toBe(503)
+      rig.accounts.features = true
+      expect((await rig.get(`/img/${MOVIE}/poster`, person('ann'))).status).toBe(200)
+      expect(rig.logger.lines.map((line) => line.message)).toContain(
+        'media request refused: whether this person may use Media cannot be read',
+      )
+    })
+
+    it('many Range requests read the accounts once', async () => {
+      const before = rig.accounts.reads
+      for (let i = 0; i < 10; i += 1)
+        expect(
+          (await rig.get(`/file/${MOVIE}`, person('ann'), { Range: 'bytes=0-9' })).status,
+        ).toBe(206)
+      expect(rig.accounts.reads - before).toBe(1)
+    })
+  })
+
   describe('a film already being sent', () => {
     /** Well over what the sockets hold, so a cut shows; small, so a busy machine still reads it all. */
     const SIZE = 32 * 1024 * 1024
@@ -543,6 +621,15 @@ describe('a title hidden from a person cannot be fetched by them, over the real 
         await rig.store.ageLimits.set('ann', { maxAge: 6 })
       })
       expect(seen.cut).toBe(true)
+    })
+
+    it('is cut when that person loses the right to use Media', async () => {
+      const seen = await watch('ann', () => {
+        rig.accounts.list = [account('ann', { scopes: WITHOUT_MEDIA }), account('bob')]
+        rig.clock.now += LINK_MAKERS_MAX_AGE_MS
+      })
+      expect(seen.cut).toBe(true)
+      expect(seen.bytes).toBeLessThan(SIZE)
     })
 
     it('goes on for everybody else', async () => {
