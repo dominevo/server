@@ -1,7 +1,9 @@
 /**
- * MediaPlayerSheetStack — the sheets the player opens from its rows, one at a time: audio and
- * subtitle tracks, speed, the sleep timer, the subtitles ("Aa"), subtitles found online, chapters.
- * The player holds what is chosen; this only mounts the sheet that is open.
+ * MediaPlayerSheetStack — the sheets the player opens from its buttons, one at a time: audio and
+ * subtitle tracks, the three dots, the queue, the details of what plays, speed, the sleep timer,
+ * the look of the subtitles, subtitles found online, chapters. The player holds what is chosen;
+ * this only mounts the sheet that is open. The quality of the picture gets its sheet here once the
+ * hub can reduce one while it is watched.
  */
 import React from 'react'
 import { MediaOnlineSubtitleSheet } from './MediaOnlineSubtitleSheet.js'
@@ -12,6 +14,13 @@ import {
   MediaSubtitleSheet,
 } from './MediaPlayerSheets.js'
 import { MediaTrackSheet } from './MediaTrackSheet.js'
+import { MediaPlayerMoreSheet } from './MediaPlayerMoreSheet.js'
+import { MediaPlayerDetails } from './MediaPlayerDetails.js'
+import { MediaQueueSheet } from './MediaQueueSheet.js'
+import type { PlayerAction } from './MediaPlayerControls.js'
+import type { PlayingPlace } from './media-player-queue.js'
+import type { MediaItemDetail } from './media-model.js'
+import type { MediaCollection } from '@dominevo/types'
 import { chapterIndexAt, type PlayerChapter } from './media-chapters.js'
 import {
   sleepChoiceOf,
@@ -26,7 +35,26 @@ import type { SubtitleDrawing } from './components/MediaSubtitleShortStyle.js'
 import type { SubtitleLookHandle } from './use-subtitle-look.js'
 import { useMediaT } from './use-media-t.js'
 
-export type PlayerSheetId = 'tracks' | 'speed' | 'subtitle' | 'online' | 'chapters' | 'sleep'
+export type PlayerSheetId =
+  | 'tracks'
+  | 'more'
+  | 'queue'
+  | 'details'
+  | 'speed'
+  | 'subtitle'
+  | 'online'
+  | 'chapters'
+  | 'sleep'
+
+/** What the queue and the details are about: the title that plays, and where it is. */
+export interface PlayerSheetTitle {
+  readonly item: MediaItemDetail
+  readonly series: MediaItemDetail | null
+  /** The collection of a film that has a queue; `null` otherwise. */
+  readonly collection: MediaCollection | null
+  readonly place: PlayingPlace
+  readonly onPlay: (itemId: string) => void
+}
 
 export interface MediaPlayerSheetStackProps {
   readonly open: PlayerSheetId | null
@@ -63,6 +91,12 @@ export interface MediaPlayerSheetStackProps {
   /** The language online subtitles are looked for in. */
   readonly onlineLanguage: string
   readonly onOpenSettings: () => void
+  /** The rows of the three dots. */
+  readonly moreActions: readonly PlayerAction[]
+  /** `null` while the title is not read: the queue and the details then have nothing to show. */
+  readonly title: PlayerSheetTitle | null
+  /** The look of the subtitles now, as the tracks sheet says it. */
+  readonly lookValue: string
 }
 
 export function MediaPlayerSheetStack(props: MediaPlayerSheetStackProps): React.JSX.Element | null {
@@ -80,10 +114,32 @@ export function MediaPlayerSheetStack(props: MediaPlayerSheetStackProps): React.
           audio={props.audio}
           text={props.text}
           externalActive={props.externalSub !== null}
+          externalSubtitles={props.externalSubtitles}
+          externalId={props.externalSub?.id ?? null}
+          onExternal={props.onExternal}
+          onSearchOnline={() => onOpen('online')}
+          look={{ value: props.lookValue, onOpen: () => onOpen('subtitle') }}
           onAudio={props.onAudio}
           onText={props.onText}
           onClose={close}
         />
+      )
+    case 'more':
+      return <MediaPlayerMoreSheet actions={props.moreActions} onClose={close} />
+    case 'queue':
+      return props.title === null ? null : (
+        <MediaQueueSheet
+          item={props.title.item}
+          series={props.title.series}
+          collection={props.title.collection}
+          place={props.title.place}
+          onPlay={props.title.onPlay}
+          onClose={close}
+        />
+      )
+    case 'details':
+      return props.title === null ? null : (
+        <MediaPlayerDetails item={props.title.item} series={props.title.series} onClose={close} />
       )
     case 'speed':
       return <MediaSpeedSheet speed={props.speed} onPick={props.onSpeed} onClose={close} />

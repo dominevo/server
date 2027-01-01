@@ -4,23 +4,23 @@
  * 10 s either way, offers audio / subtitle tracks and speed, enters picture in
  * picture, writes progress while playing (and on pause and exit) and marks the
  * item watched at the end, then offers the next episode in a card during the
- * credits. Touch: a tap toggles the controls, a double tap on a side third seeks 10 s,
- * a vertical swipe at the right edge is the volume, a sideways one at the top centre the
- * brightness; headphones taken off pause it where the
- * app says so; the bottom row has speed, lock,
- * subtitles and the next episode. Text subtitles are drawn by the app over the picture.
+ * credits. Touch: a tap toggles the controls, a double tap on a side third seeks 10 s, a finger
+ * held there moves through the film, a vertical swipe at the right edge is the volume, a sideways
+ * one at the top centre the brightness; headphones taken off pause it where the app says so. An
+ * upright window has the picture under the top row and the names under it; the buttons under the
+ * bar open the tracks, the queue and the next episode, the three dots the rest. Text subtitles are
+ * drawn by the app over the picture.
  */
 import { MediaPlayerRefusal, playerRefusal } from './MediaPlayerRefusal.js'
 import { useCastSheet } from './use-cast-sheet.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native'
-import Video, { type OnLoadData, type OnProgressData, type VideoRef } from 'react-native-video'
+import type { OnLoadData, OnProgressData, VideoRef } from 'react-native-video'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SPACING } from './media-tokens.js'
 import {
   episodeCode,
   isFinished,
-  playerTitles,
   startPositionMs,
   SEEK_STEP_MS,
   seekTarget,
@@ -33,34 +33,26 @@ import {
 } from './media-player-reload.js'
 import { usePlaybackPrefs } from './use-playback-prefs.js'
 import { useMediaPrefsStore } from './media-prefs-store.js'
-import {
-  audioSelection,
-  DEFAULT_SPEED,
-  speedLabel,
-  pipAvailable,
-  pipOnLeave,
-} from './media-tracks.js'
+import { DEFAULT_SPEED, speedLabel, pipAvailable, pipOnLeave } from './media-tracks.js'
 import { MediaPlayerOverlay } from './MediaPlayerOverlay.js'
 import { MediaPlayerSheetStack, type PlayerSheetId } from './MediaPlayerSheetStack.js'
 import { MediaPlayerPrompts } from './MediaPlayerPrompts.js'
 import {
   PlayerActionButton,
   PlayerTransport,
-  SeekHint,
   UnlockLayer,
   VolumeHint,
 } from './MediaPlayerControls.js'
-import { playerAction, playerActionRows, type PlayerActionId } from './media-player-actions.js'
-import { volumeAfterStep, type PlayerKeyAction } from './media-player-keys.js'
+import { playerAction, playerMoreRows, type PlayerActionId } from './media-player-actions.js'
+import { holdPlace, inBand, type TapPoint } from './media-player-gestures.js'
+import { MediaPlayerInfo, MediaPlayerTitle } from './MediaPlayerTitle.js'
+import { usePlayerAutoplay } from './use-player-autoplay.js'
+import { usePlayerFace } from './use-player-face.js'
+import { usePlayerHold } from './use-player-hold.js'
+import { runPlayerKey, volumeAfterStep, type PlayerKeyAction } from './media-player-keys.js'
 import { useDesktopPlayer } from './use-desktop-player.js'
 import { MediaVolumeControl } from './MediaVolumeControl.js'
-import {
-  deviceKind,
-  judgePlayability,
-  resolutionLabel,
-  type Playability,
-} from './media-playability.js'
-import { sleepStopsAtEnd } from './media-sleep-timer.js'
+import { deviceKind, judgePlayability, type Playability } from './media-playability.js'
 import { searchLanguage } from './media-online-subtitles.js'
 import { useMediaDevice } from './use-media-device.js'
 import { CONTROLS_HIDE_MS, usePlayerControls } from './use-player-controls.js'
@@ -74,22 +66,17 @@ import { usePlayerLeave } from './use-player-leave.js'
 import { usePlayerWait } from './use-player-wait.js'
 import { MediaPlayerWaiting } from './MediaPlayerWaiting.js'
 import { usePlayerTracks } from './use-player-tracks.js'
-import { MediaSubtitleOverlay } from './MediaSubtitleOverlay.js'
+import { MediaPlayerPicture } from './MediaPlayerPicture.js'
 import { sidePanelWidth } from './MediaPlayerSidePanel.js'
 import { usePlayerSubtitles } from './use-player-subtitles.js'
 import { useSubtitleLook } from './use-subtitle-look.js'
-import { playerSubtitleStyle } from './media-subtitle-look.js'
 import { useTrickplay } from './use-trickplay.js'
 import {
-  autoplayDue,
-  countdownSeconds,
   creditsSkipVisible,
   introAction,
   enterPlayer,
-  nextCardVisible,
   noteAutoplayHandoff,
   resetStreak,
-  shouldAskStillWatching,
 } from './media-next-episode.js'
 import { usePlayerGestures } from './use-player-gestures.js'
 import { usePlayerBrightness } from './use-player-brightness.js'
@@ -107,7 +94,7 @@ import {
   useProgress,
   useRefreshMedia,
 } from './use-media.js'
-import { haptics, logger, useConfirm, useKitTheme } from '@dominevo/viewer-kit'
+import { haptics, logger, useKitTheme } from '@dominevo/viewer-kit'
 import { useMediaT } from './use-media-t.js'
 import { useMediaNotice } from './use-media-notice.js'
 import type { MediaItemDetail } from './media-model.js'
@@ -156,7 +143,6 @@ export function MediaPlayerScreen({
   // How much of the window's foot the subtitle sheet covers, once it measured itself.
   const [sheetHeight, setSheetHeight] = useState(0)
   const introSkip = playbackPrefs.introSkip
-  const confirm = useConfirm()
   const notice = useMediaNotice()
   const writer = useMediaProgressWriter()
   const refresh = useRefreshMedia()
@@ -182,6 +168,8 @@ export function MediaPlayerScreen({
   const [volume, setVolume] = useState(1)
   const [muted, setMuted] = useState(false)
   const [keysOpen, setKeysOpen] = useState(false)
+  // The picture floats over another app: nothing is said about it here.
+  const [floating, setFloating] = useState(false)
   // "Automatic" jumps over the intro once per playback.
   const introAutoSkipped = useRef(false)
   // Episodes that started by themselves in a row, this one included; a touch zeroes it.
@@ -257,16 +245,18 @@ export function MediaPlayerScreen({
     touched()
   }, [touched])
 
+  // Paused where it is, the place saved and the controls in sight.
+  const pauseHere = (): void => {
+    flush()
+    setPaused(true)
+    showControls()
+  }
   const headphones = usePlayerHeadphones({
     itemId,
     paused,
     ended,
     elsewhere: sentToTv,
-    onPause: () => {
-      flush()
-      setPaused(true)
-      showControls()
-    },
+    onPause: pauseHere,
     onResume: () => setPaused(false),
   })
   const forgetHeadphones = headphones.forget
@@ -276,9 +266,7 @@ export function MediaPlayerScreen({
     screenMinSide,
     onCovered: () => {
       forgetHeadphones()
-      flush()
-      setPaused(true)
-      showControls()
+      pauseHere()
     },
   })
   const brightness = usePlayerBrightness({ elsewhere: sentToTv })
@@ -289,9 +277,7 @@ export function MediaPlayerScreen({
     positionMs,
     onDue: () => {
       forgetHeadphones()
-      flush()
-      setPaused(true)
-      showControls()
+      pauseHere()
     },
   })
   const sleep = sleeper.timer
@@ -420,49 +406,22 @@ export function MediaPlayerScreen({
     [nextEpisode, ended, itemId, flush, nav, writer, handOverSleep, forgetHeadphones],
   )
 
-  // The end of the file opens the next episode, unless the person closed the card or "Still watching?" asks first.
-  useEffect(() => {
-    const due = ended || autoplayDue(positionMs, durationMs, credits)
-    if (!due || nextEpisode === null || !autoplayNext || nextDismissed || endHandled.current) return
-    // "Stop at the end of this episode": the next one does not start by itself.
-    if (sleepStopsAtEnd(sleep)) return
-    endHandled.current = true
-    if (
-      shouldAskStillWatching({
-        enabled: stillWatching,
-        after: stillWatchingAfter,
-        autoplayed: autoplayed.current ?? 0,
-      })
-    ) {
-      void confirm({
-        title: t('media.player.stillWatching'),
-        message: t('media.player.stillWatchingBody'),
-        confirmLabel: t('media.player.stillWatchingContinue'),
-        cancelLabel: t('media.player.stillWatchingStop'),
-      }).then((yes) => {
-        if (!yes) return
-        touched()
-        goNext(false)
-      })
-      return
-    }
-    goNext(true)
-  }, [
+  const auto = usePlayerAutoplay({
     ended,
     positionMs,
     durationMs,
     credits,
-    nextEpisode,
-    autoplayNext,
-    nextDismissed,
+    hasNext: nextEpisode !== null,
+    enabled: autoplayNext,
+    dismissed: nextDismissed,
     stillWatching,
     stillWatchingAfter,
-    confirm,
-    goNext,
-    t,
-    touched,
     sleep,
-  ])
+    autoplayed,
+    handled: endHandled,
+    goNext,
+    touched,
+  })
 
   const { picture } = wait
   const seekTo = useCallback(
@@ -585,42 +544,32 @@ export function MediaPlayerScreen({
     nav.back()
   }
 
-  const onKey = (action: PlayerKeyAction): void => {
-    if (refusal !== null) {
-      if (action.kind === 'exit') close()
-      return
-    }
+  const skipBy = (deltaMs: number): void => {
+    haptics.tap()
+    seekBy(deltaMs)
+  }
+  const seekBy = (deltaMs: number): void =>
+    seekTo(seekTarget(latest.current.positionMs, deltaMs, latest.current.durationMs))
+  const woke = (): void => {
     touched()
     controls.show()
-    switch (action.kind) {
-      case 'toggle':
-        togglePause()
-        return
-      case 'seek':
-        seekTo(seekTarget(latest.current.positionMs, action.deltaMs, latest.current.durationMs))
-        return
-      case 'volume':
-        setMuted(false)
-        setVolume((level) => volumeAfterStep(level, action.delta))
-        return
-      case 'mute':
-        setMuted((m) => !m)
-        return
-      case 'subtitles':
-        setSheet('subtitle')
-        return
-      case 'next':
-        goNext(false)
-        return
-      case 'exit':
-        if (panelWidth > 0) setSheet(null)
-        else if (keysOpen) setKeysOpen(false)
-        else close()
-        return
-      case 'fullscreen':
-        return
-    }
   }
+  const onKey = (action: PlayerKeyAction): void =>
+    runPlayerKey(action, {
+      refused: refusal !== null,
+      leave: close,
+      woke,
+      toggle: togglePause,
+      seekBy,
+      volumeBy: (delta) => {
+        setMuted(false)
+        setVolume((level) => volumeAfterStep(level, delta))
+      },
+      mute: () => setMuted((m) => !m),
+      subtitles: () => setSheet('subtitle'),
+      next: () => goNext(false),
+      exit: () => (panelWidth > 0 ? setSheet(null) : keysOpen ? setKeysOpen(false) : close()),
+    })
   const desktop = useDesktopPlayer({
     enabled: wide,
     context: {
@@ -629,22 +578,55 @@ export function MediaPlayerScreen({
       locked,
     },
     onAction: onKey,
-    onPointer: () => {
-      touched()
-      controls.show()
+    onPointer: woke,
+  })
+
+  const face = usePlayerFace({
+    ...tracks,
+    item: detail,
+    seriesTitle: parent.data?.title ?? null,
+    next: nextEpisode,
+    externalSub,
+    speed,
+    sleep,
+    look: subtitleLook.look,
+    wide,
+    hasChapters: chapters.length > 0,
+    desktop,
+    touchPip: pipAvailable(Platform.OS),
+    castOffered: cast.offered,
+    keysOpen,
+    window: { width: windowWidth, height: windowHeight },
+    insetBottom: insets.bottom,
+    topRowEnd: playerTopBarHeight(insets.top),
+    videoStream,
+  })
+  const { shown, dock, rows, band, texts, foot } = face
+  const actionState = face.state
+
+  // A held finger moves a target; the film is sought once, when the finger leaves.
+  const hold = usePlayerHold({
+    place: () =>
+      ended || !picture.isLoaded()
+        ? null
+        : holdPlace(latest.current, nextEpisode !== null && autoplayNext ? credits : null),
+    onRelease: (ms) => {
+      haptics.tap()
+      seekTo(ms)
     },
   })
 
   const gestures = usePlayerGestures({
     enabled: !locked,
-    // With a pointer the controls follow its moves, so a click is play / pause.
-    onSingle: wide ? togglePause : controls.toggle,
-    onSeek: (direction) => {
-      haptics.tap()
-      seekTo(
-        seekTarget(latest.current.positionMs, direction * SEEK_STEP_MS, latest.current.durationMs),
-      )
-    },
+    // With a pointer the controls follow its moves, so a click is play / pause. On a touch screen
+    // a tap on the names under the picture opens everything about the title.
+    onSingle: wide
+      ? togglePause
+      : (at: TapPoint) => {
+          if (texts !== null && detail !== null && inBand(at.y, texts)) setSheet('details')
+          else controls.toggle()
+        },
+    onSeek: (direction) => skipBy(direction * SEEK_STEP_MS),
     onDouble: wide ? desktop.toggleFullscreen : undefined,
     insets,
     barHeight:
@@ -652,6 +634,8 @@ export function MediaPlayerScreen({
         ? playerTopBarHeight(insets.top)
         : 0,
     brightness,
+    hold: wide ? undefined : hold,
+    band,
   })
 
   const openCast = (): void => cast.open({ itemId, title: detail?.title ?? '' })
@@ -707,30 +691,19 @@ export function MediaPlayerScreen({
   // Waiting in front of a black page, the way out stays in sight.
   const waiting = wait.waiting || stream.asking
   const controlsShown = controls.shown || waiting
-  const skipBy = (deltaMs: number): void => {
-    haptics.tap()
-    seekTo(seekTarget(latest.current.positionMs, deltaMs, latest.current.durationMs))
-  }
-  const actionState = {
-    wide,
-    hasChapters: chapters.length > 0,
-    hasNext: nextEpisode !== null,
-    sleeping: sleep.kind !== 'off',
-    pip: wide ? desktop.pipAvailable : pipAvailable(Platform.OS),
-    cast: cast.offered,
-    fullscreenAvailable: desktop.fullscreenAvailable,
-    fullscreen: desktop.fullscreen,
-    keysOpen,
-  }
   const onAction: Readonly<Record<PlayerActionId, () => void>> = {
     cast: openCast,
     tracks: () => setSheet('tracks'),
     pip: enterPip,
     speed: () => setSheet('speed'),
     lock: () => {
+      setSheet(null)
       controls.hide()
       setLocked(true)
     },
+    more: () => setSheet('more'),
+    queue: () => setSheet('queue'),
+    details: () => setSheet('details'),
     'subtitle-style': () => setSheet('subtitle'),
     sleep: () => setSheet('sleep'),
     chapters: () => setSheet('chapters'),
@@ -738,12 +711,20 @@ export function MediaPlayerScreen({
     keys: () => setKeysOpen((open) => !open),
     fullscreen: desktop.toggleFullscreen,
   }
-  const rows = playerActionRows(actionState)
   const draw = (id: PlayerActionId) =>
     playerAction(id, t, actionState, {
       speed: speedLabel(speed),
+      values: dock.values,
+      details: dock.details,
       on: onAction,
     })
+  // Another title of the queue: where this one was left is saved first.
+  const playOther = (id: string): void => {
+    forgetHeadphones()
+    flush()
+    handOverSleep(id)
+    nav.replace(playPath(id))
+  }
   const topActions = rows.top.map(draw)
   const bottomActions = rows.bottom.map(draw)
   const transport = (
@@ -755,7 +736,6 @@ export function MediaPlayerScreen({
       form={wide ? 'row' : 'centre'}
     />
   )
-  const { title, subtitle } = playerTitles(detail, parent.data?.title ?? null)
   return (
     <View
       style={[styles.page, { backgroundColor: colors.mediaBlack }]}
@@ -763,69 +743,58 @@ export function MediaPlayerScreen({
       onTouchStart={touched}
       onTouchMove={touchMoved}
     >
-      {source !== null ? (
-        <Video
-          ref={videoRef}
-          source={source}
-          style={StyleSheet.absoluteFill}
-          resizeMode="contain"
-          controls={false}
-          paused={paused || ended}
-          rate={speed}
-          // A stream carries the one sound track it was asked for.
-          selectedAudioTrack={audioSelection(onStream ? null : audio)}
-          selectedTextTrack={subtitles.selectedTextTrack}
-          // where the phone draws the captions itself, the person's size still applies
-          subtitleStyle={playerSubtitleStyle(Platform.OS, subtitleLook.look.size)}
-          onAudioTracks={onAudioTracks}
-          onTextTracks={onTextTracks}
-          allowsExternalPlayback
-          enterPictureInPictureOnLeave={pipOnLeave(Platform.OS, paused, ended)}
-          {...(wide ? { volume: muted ? 0 : volume, muted } : {})}
-          progressUpdateInterval={500}
-          onLoad={onLoad}
-          onProgress={onProgress}
-          onBuffer={wait.onBuffer}
-          onEnd={onEnd}
-          onAudioBecomingNoisy={headphones.disconnected}
-          onPictureInPictureStatusChanged={(status) => {
-            headphones.pictureInPicture(status)
-            subtitles.onPictureInPicture(status)
-          }}
-          onExternalPlaybackChange={subtitles.onExternalPlayback}
-          onError={(e: unknown) => {
-            logger.warn('media', 'playback failed', {
-              itemId,
-              error: String(e),
-            })
-            const fromFile = !stream.covers
-            if (!stream.failed()) giveUp('failed')
-            else if (fromFile) {
-              setFellBackId(itemId)
-              playback.failed()
-            }
-          }}
-        />
-      ) : null}
-
-      {sentToTv ? null : (
-        <MediaSubtitleOverlay
-          cues={subtitles.cues}
-          positionMs={positionMs}
-          running={!paused && !ended && !waiting}
-          speed={speed}
-          look={subtitleLook.look}
-          window={{ width: windowWidth, height: windowHeight }}
-          video={
-            videoStream?.width != null && videoStream.height != null
-              ? { width: videoStream.width, height: videoStream.height }
-              : null
+      <MediaPlayerPicture
+        videoRef={videoRef}
+        source={source}
+        band={band}
+        window={{ width: windowWidth, height: windowHeight }}
+        paused={paused || ended}
+        speed={speed}
+        // A stream carries the one sound track it was asked for.
+        audio={onStream ? null : audio}
+        subtitles={subtitles}
+        look={subtitleLook.look}
+        pipOnLeave={pipOnLeave(Platform.OS, paused, ended)}
+        level={wide ? { volume, muted } : null}
+        onAudioTracks={onAudioTracks}
+        onTextTracks={onTextTracks}
+        onLoad={onLoad}
+        onProgress={onProgress}
+        onBuffer={wait.onBuffer}
+        onEnd={onEnd}
+        onNoisy={headphones.disconnected}
+        onFloating={(status) => {
+          setFloating(status.isActive)
+          headphones.pictureInPicture(status)
+        }}
+        onError={(e: unknown) => {
+          logger.warn('media', 'playback failed', {
+            itemId,
+            error: String(e),
+          })
+          const fromFile = !stream.covers
+          if (!stream.failed()) giveUp('failed')
+          else if (fromFile) {
+            setFellBackId(itemId)
+            playback.failed()
           }
-          insets={insets}
-          panelWidth={panelWidth}
-          reserved={sheet === 'subtitle' && panelWidth === 0 ? sheetHeight : 0}
-        />
-      )}
+        }}
+        seekHint={gestures.seekHint}
+        hold={hold.hold}
+        trickplay={trickplay}
+        captions={
+          sentToTv
+            ? null
+            : {
+                positionMs,
+                running: !paused && !ended && !waiting,
+                video: face.video,
+                insets,
+                panelWidth,
+                reserved: sheet === 'subtitle' && panelWidth === 0 ? sheetHeight : 0,
+              }
+        }
+      />
 
       <View
         accessibilityLabel={t('media.player.toggleControls')}
@@ -833,7 +802,17 @@ export function MediaPlayerScreen({
         onLayout={gestures.onLayout}
         {...gestures.handlers}
       />
-      <SeekHint hint={gestures.seekHint} />
+      {band === null || floating || sentToTv ? null : (
+        <MediaPlayerInfo
+          top={band.bottom}
+          bottom={foot}
+          title={shown.heading}
+          facts={shown.facts}
+          overview={shown.overview}
+          openLabel={dock.details}
+          onOpen={() => setSheet('details')}
+        />
+      )}
       <VolumeHint level={gestures.volume} insetRight={insets.right} />
 
       {locked ? (
@@ -841,13 +820,17 @@ export function MediaPlayerScreen({
       ) : null}
 
       {/* the subtitle choices leave the picture clear, so a look can be judged on it */}
-      {controlsShown && !locked && sheet !== 'subtitle' ? (
+      {(controlsShown || hold.hold !== null) && !locked && sheet !== 'subtitle' ? (
         <MediaPlayerOverlay
           computer={wide}
           insets={insets}
-          title={title}
-          subtitle={subtitle}
-          resolution={resolutionLabel(file)}
+          band={band}
+          holdMs={hold.hold?.targetMs ?? null}
+          title={
+            band !== null || floating ? null : (
+              <MediaPlayerTitle title={shown.heading} facts={shown.facts} />
+            )
+          }
           onClose={close}
           topActions={topActions}
           bottomActions={bottomActions}
@@ -890,26 +873,14 @@ export function MediaPlayerScreen({
       <MediaPlayerPrompts
         insets={insets}
         controlsShown={controlsShown}
+        controlsRoom={wide ? null : foot - insets.bottom + SPACING.md}
         next={
-          nextEpisode !== null &&
-          !locked &&
-          nextCardVisible({
-            positionMs,
-            durationMs,
-            ended,
-            hasNext: true,
-            dismissed: nextDismissed,
-            credits,
-          })
+          nextEpisode !== null && !locked && auto.card
             ? {
                 label: `${episodeCode(nextEpisode)} · ${nextEpisode.title}`,
                 thumb: urls.resolve(episodeThumbPath(nextEpisode, parent.data ?? null)),
                 headersFor: urls.headersFor,
-                // "Stop at the end of this episode": nothing counts down to the next one.
-                seconds:
-                  autoplayNext && !sleepStopsAtEnd(sleep)
-                    ? countdownSeconds(positionMs, durationMs, credits)
-                    : null,
+                seconds: auto.seconds,
                 onPlay: () => goNext(false),
                 onDismiss: () => setNextDismissed(true),
               }
@@ -979,6 +950,19 @@ export function MediaPlayerScreen({
         onSeek={seekTo}
         onlineLanguage={searchLanguage(preferredSubtitle, language)}
         onOpenSettings={() => nav.open(MEDIA_SUBTITLE_SETTINGS)}
+        moreActions={playerMoreRows(actionState).map(draw)}
+        lookValue={dock.lookValue}
+        title={
+          detail === null
+            ? null
+            : {
+                item: detail,
+                series: parent.data ?? null,
+                collection: dock.collection,
+                place: { positionMs, durationMs },
+                onPlay: playOther,
+              }
+        }
       />
       {cast.sheet}
     </View>

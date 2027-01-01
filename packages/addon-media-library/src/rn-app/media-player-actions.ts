@@ -18,12 +18,17 @@ export type PlayerActionId =
   | 'next'
   | 'keys'
   | 'fullscreen'
+  | 'queue'
+  | 'more'
+  | 'details'
 
 export interface PlayerActionState {
   /** A computer: a wide web window. */
   readonly wide: boolean
   readonly hasChapters: boolean
   readonly hasNext: boolean
+  /** A series, or a film of a collection: there is a queue to show. */
+  readonly hasQueue: boolean
   /** A sleep timer is running. */
   readonly sleeping: boolean
   /** This device can float the picture. */
@@ -56,6 +61,8 @@ export function playerActionRows(state: PlayerActionState): PlayerActionRows {
         'subtitle-style',
         'sleep',
         state.cast && 'cast',
+        state.hasQueue && 'queue',
+        'details',
         'keys',
         state.pip && 'pip',
         state.fullscreenAvailable && 'fullscreen',
@@ -64,27 +71,32 @@ export function playerActionRows(state: PlayerActionState): PlayerActionRows {
     }
   }
   return {
-    top: present([state.cast && 'cast', 'tracks', state.pip && 'pip']),
-    bottom: present([
-      'speed',
-      'lock',
-      'subtitle-style',
-      'sleep',
-      state.hasChapters && 'chapters',
-      state.hasNext && 'next',
-    ]),
+    top: present([state.cast && 'cast', state.pip && 'pip', 'more']),
+    // 'quality' goes after 'tracks' once the hub can reduce a picture while it is watched.
+    bottom: present(['tracks', state.hasQueue && 'queue', state.hasNext && 'next']),
     leadingNext: false,
   }
+}
+
+/** What the three dots of a touch screen open, top to bottom. */
+export function playerMoreRows(
+  state: Pick<PlayerActionState, 'hasChapters'>,
+): readonly PlayerActionId[] {
+  return present(['speed', 'sleep', 'lock', state.hasChapters && 'chapters', 'details'])
 }
 
 /** What the screen supplies: the words of the speed button and one press per button. */
 export interface PlayerActionInput {
   readonly speed: string
+  /** What the buttons under the bar say is chosen now. */
+  readonly values?: Partial<Record<PlayerActionId, string>>
+  /** The name of the details of what plays (an episode's, a film's); an episode's when absent. */
+  readonly details?: string
   readonly on: Readonly<Record<PlayerActionId, () => void>>
 }
 
 /** One button, drawn: its glyph or word, its spoken name, whether it is lit. */
-export function playerAction(
+function drawn(
   id: PlayerActionId,
   t: Translate,
   state: PlayerActionState,
@@ -124,6 +136,23 @@ export function playerAction(
         active: state.keysOpen,
         onPress,
       }
+    case 'queue':
+      return { id, icon: 'list-video', label: t('media.player.queue'), onPress }
+    case 'details':
+      return {
+        id,
+        icon: 'info',
+        label: input.details ?? t('media.player.details.episode'),
+        onPress,
+      }
+    case 'more':
+      return {
+        id,
+        icon: 'ellipsis',
+        label: t('media.player.more'),
+        active: state.sleeping,
+        onPress,
+      }
     case 'fullscreen':
       return {
         id,
@@ -131,5 +160,21 @@ export function playerAction(
         label: state.fullscreen ? t('media.player.exitFullscreen') : t('media.player.fullscreen'),
         onPress,
       }
+  }
+}
+
+/** The buttons under a touch screen's bar say their name and what is chosen. */
+export function playerAction(
+  id: PlayerActionId,
+  t: Translate,
+  state: PlayerActionState,
+  input: PlayerActionInput,
+): PlayerAction {
+  const action = drawn(id, t, state, input)
+  const value = input.values?.[id]
+  return {
+    ...action,
+    ...(id === 'next' ? { caption: t('media.player.nextShort') } : {}),
+    ...(value === undefined ? {} : { value }),
   }
 }

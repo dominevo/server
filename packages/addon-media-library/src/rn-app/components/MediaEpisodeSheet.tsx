@@ -32,9 +32,10 @@ export interface MediaEpisodeSheetProps {
   readonly picture: string | null
   readonly headersFor: MediaUrls['headersFor']
   readonly onClose: () => void
-  readonly onPlay: (episode: MediaSummaryRow) => void
-  readonly onFromStart: (episode: MediaSummaryRow) => void
-  readonly onMark: (itemId: string, watched: boolean) => void
+  /** Absent where the episode is already playing: the sheet then only tells. */
+  readonly onPlay?: ((episode: MediaSummaryRow) => void) | undefined
+  readonly onFromStart?: ((episode: MediaSummaryRow) => void) | undefined
+  readonly onMark?: ((itemId: string, watched: boolean) => void) | undefined
 }
 
 export function MediaEpisodeSheet({
@@ -119,24 +120,24 @@ function EpisodeBody({
   }
   const actions = (
     <>
-      {episode.playable ? (
+      {episode.playable && onPlay !== undefined ? (
         <MediaPrimaryButton
           icon="play"
           label={t(resumes ? 'media.episode.resume' : 'media.movie.play')}
           testID="media-episode-play"
-          onPress={then(() => onPlay(episode))}
+          onPress={then(() => onPlay?.(episode))}
         />
       ) : null}
       <View style={styles.actions}>
-        {episode.playable && resumes ? (
+        {episode.playable && resumes && onFromStart !== undefined ? (
           <MediaOutlineButton
             icon="rotate-ccw"
             label={t('media.movie.fromStart')}
             testID="media-episode-from-start"
-            onPress={then(() => onFromStart(episode))}
+            onPress={then(() => onFromStart?.(episode))}
           />
         ) : null}
-        {watchActions(watched ? 1 : 0, 1).map((action) => (
+        {(onMark === undefined ? [] : watchActions(watched ? 1 : 0, 1)).map((action) => (
           <MediaOutlineButton
             key={action}
             icon={action === 'watched' ? 'check' : 'eye-off'}
@@ -145,7 +146,7 @@ function EpisodeBody({
             )}
             busy={marking}
             testID={`media-episode-mark-${action}`}
-            onPress={then(() => onMark(episode.id, action === 'watched'))}
+            onPress={then(() => onMark?.(episode.id, action === 'watched'))}
           />
         ))}
       </View>

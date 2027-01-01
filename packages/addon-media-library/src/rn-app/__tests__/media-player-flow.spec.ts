@@ -313,7 +313,8 @@ describe('the sleep timer', () => {
     return view
   }
   const choose = async (view: Awaited<ReturnType<typeof mount>>, choice: string): Promise<void> => {
-    fireEvent.click(await view.findByTestId('media-player-sleep'))
+    fireEvent.click(await view.findByTestId('media-player-more'))
+    fireEvent.click(await view.findByTestId('media-more-sleep'))
     fireEvent.click(await view.findByTestId(`media-sleep-${choice}`))
   }
 
@@ -321,7 +322,7 @@ describe('the sleep timer', () => {
     const view = await mount()
     await choose(view, '30')
     plays(995, 0)
-    fireEvent.click(await view.findByText(/Next episode/))
+    fireEvent.click(await view.findByTestId('media-player-next'))
     await waitFor(() =>
       expect(fakeHost.navCalls).toContainEqual({ method: 'replace', args: ['Play', { id: 'e2' }] }),
     )

@@ -3,6 +3,7 @@
  * The player shows it with the file's own tracks and a pick applies at once; a title's page shows
  * it before the start, with the subtitle files beside the title too, and the player opens with the
  * pick. Either way it is this title only (the preferred languages live in the media settings).
+ * In the player it also leads to the search for other subtitles and to their look.
  */
 import React from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -26,9 +27,19 @@ export interface MediaTrackSheetProps {
   readonly externalSubtitles?: readonly ExternalSubtitle[]
   readonly externalId?: string | null
   readonly onExternal?: (id: string, language: string | null) => void
+  /** The player's: look for other subtitles online (its own sheet). Absent before the start. */
+  readonly onSearchOnline?: (() => void) | undefined
+  /** The player's: the look of the subtitles, and what it is now. */
+  readonly look?: TrackSheetLook | undefined
   readonly onAudio: (index: number) => void
   readonly onText: (index: number | null) => void
   readonly onClose: () => void
+}
+
+export interface TrackSheetLook {
+  /** The preset and the size (`Classic, 100 %`). */
+  readonly value: string
+  readonly onOpen: () => void
 }
 
 export function MediaTrackSheet({
@@ -40,6 +51,8 @@ export function MediaTrackSheet({
   externalSubtitles = [],
   externalId = null,
   onExternal,
+  onSearchOnline,
+  look,
   onAudio,
   onText,
   onClose,
@@ -53,6 +66,7 @@ export function MediaTrackSheet({
   const fileNames = externalNames(externalSubtitles, language, words)
   const mark = (on: boolean): React.ReactNode =>
     on ? <Icon name="check" size={18} color={colors.primary} /> : null
+  const chevron = <Icon name="chevron-right" size={18} color={colors.foregroundMuted} />
   const heading = (label: string): React.JSX.Element => (
     <Text style={[styles.heading, { color: colors.foregroundMuted }]}>{label}</Text>
   )
@@ -79,7 +93,7 @@ export function MediaTrackSheet({
             ))}
           </View>
         ) : null}
-        {textTracks.length + externalSubtitles.length > 0 ? (
+        {textTracks.length + externalSubtitles.length > 0 || onSearchOnline !== undefined ? (
           <View>
             {heading(t('media.player.subtitles'))}
             <MenuRow
@@ -106,8 +120,35 @@ export function MediaTrackSheet({
                 onPress={() => onExternal?.(file.id, file.language)}
               />
             ))}
+            {onSearchOnline === undefined ? null : (
+              <MenuRow
+                testID="media-track-search-online"
+                label={t('media.player.searchMore')}
+                icon="search"
+                trailing={chevron}
+                onPress={onSearchOnline}
+              />
+            )}
           </View>
         ) : null}
+        {look === undefined ? null : (
+          <View style={styles.apart}>
+            <MenuRow
+              testID="media-track-look"
+              label={t('media.player.subtitleStyle')}
+              icon="type"
+              trailing={
+                <View style={styles.trailing}>
+                  <Text style={[styles.value, { color: colors.foregroundMuted }]}>
+                    {look.value}
+                  </Text>
+                  {chevron}
+                </View>
+              }
+              onPress={look.onOpen}
+            />
+          </View>
+        )}
       </ScrollView>
     </PickerSheet>
   )
@@ -115,6 +156,9 @@ export function MediaTrackSheet({
 
 const styles = StyleSheet.create({
   list: { paddingBottom: SPACING.lg },
+  apart: { paddingTop: SPACING.lg },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  value: { fontSize: TYPOGRAPHY.size.md },
   heading: {
     fontSize: TYPOGRAPHY.size.sm,
     fontWeight: TYPOGRAPHY.weight.medium,

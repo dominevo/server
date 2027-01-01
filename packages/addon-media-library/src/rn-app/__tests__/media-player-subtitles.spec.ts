@@ -306,7 +306,8 @@ describe('the rendition, as the picture moves', () => {
     at(605)
     // its text cannot be read here: the device draws it, and that is what the sheet says
     await waitFor(() => expect(selected()).not.toEqual(DISABLED))
-    fireEvent.click(await view.findByLabelText('Subtitle look'))
+    fireEvent.click(await view.findByLabelText('Audio & subtitles'))
+    fireEvent.click(view.getByTestId('media-track-look'))
     await view.findByTestId('media-subtitle-style-sheet')
     expect(view.queryByTestId('media-subtitle-drawn-by-pictures')).toBeNull()
   })
@@ -338,7 +339,8 @@ describe('the subtitles the phone draws itself', () => {
     const view = await chosen()
     await waitFor(() => expect(props()['subtitleStyle']).toEqual({ fontSize: 24 }))
     await waitFor(() => expect(selected()).not.toEqual(DISABLED))
-    fireEvent.click(await view.findByLabelText('Subtitle look'))
+    fireEvent.click(await view.findByLabelText('Audio & subtitles'))
+    fireEvent.click(view.getByTestId('media-track-look'))
     const note = await view.findByTestId('media-subtitle-drawn-by-device')
     expect(note.textContent).toMatch(/only the size/)
   })
@@ -356,7 +358,8 @@ describe('the subtitle choices', () => {
     const view = mount(film('mp4'))
     await waitFor(() => expect(fakeHost.video?.source).toBeDefined())
     load()
-    fireEvent.click(await view.findByLabelText('Subtitle look'))
+    fireEvent.click(await view.findByLabelText('Audio & subtitles'))
+    fireEvent.click(view.getByTestId('media-track-look'))
     await view.findByTestId('media-subtitle-style-sheet')
     return view
   }

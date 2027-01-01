@@ -1,7 +1,6 @@
 /**
- * MediaPlayerBars — the two bars of the player overlay: the top bar (back,
- * titles, the resolution badge and its buttons) and the seek bar with the
- * elapsed and remaining clocks.
+ * MediaPlayerBars — the two bars of the player overlay: the top bar (back, what plays where the
+ * window is wide, and its buttons) and the seek bar with the elapsed and remaining clocks.
  */
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
@@ -29,12 +28,10 @@ export function playerTopBarHeight(insetTop: number): number {
 export interface PlayerTopBarProps {
   readonly paddingTop: number
   readonly paddingHorizontal: number
-  readonly title: string
-  readonly subtitle: string
-  /** The picture's resolution in plain form (`1080p`); null when unknown, and then no badge. */
-  readonly resolution: string | null
+  /** What plays, beside Back: its whole name and details. Absent where they stand under the picture. */
+  readonly title?: React.ReactNode
   readonly onClose: () => void
-  /** The bar's buttons, left to right (play on a TV, tracks, picture in picture). */
+  /** The bar's buttons, left to right (play on a TV, picture in picture, the three dots). */
   readonly actions: readonly PlayerAction[]
   /** A touch on the bar beside its buttons reaches the picture's gestures under it. */
   readonly passTouches?: boolean
@@ -44,8 +41,6 @@ export function PlayerTopBar({
   paddingTop,
   paddingHorizontal,
   title,
-  subtitle,
-  resolution,
   onClose,
   actions,
   passTouches = false,
@@ -62,28 +57,13 @@ export function PlayerTopBar({
         accessibilityLabel={t('media.player.close')}
         onPress={onClose}
         style={styles.hit}
+        testID="media-player-close"
       >
         <Icon name="chevron-left" size={22} color={colors.onPicture} />
       </Pressable>
       <View style={styles.titles} pointerEvents={passTouches ? 'none' : 'auto'}>
-        <Text style={[styles.title, { color: colors.onPicture }]} numberOfLines={1}>
-          {title}
-        </Text>
-        {subtitle.length > 0 ? (
-          <Text style={[styles.subtitle, { color: colors.onPicture }]} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
+        {title}
       </View>
-      {resolution === null ? null : (
-        <View
-          style={[styles.badge, { borderColor: colors.onPicture }]}
-          pointerEvents={passTouches ? 'none' : 'auto'}
-          testID="media-player-badge"
-        >
-          <Text style={[styles.badgeText, { color: colors.onPicture }]}>{resolution}</Text>
-        </View>
-      )}
       {actions.map((action) => (
         <PlayerActionButton key={action.id} action={action} />
       ))}
@@ -207,21 +187,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  top: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
-  titles: { flex: 1 },
-  title: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.medium },
-  subtitle: { fontSize: TYPOGRAPHY.size.sm, opacity: 0.8 },
-  badge: {
-    borderWidth: 1,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs,
-    opacity: 0.85,
-  },
-  badgeText: {
-    fontSize: TYPOGRAPHY.size.xs,
-    fontWeight: TYPOGRAPHY.weight.bold,
-  },
+  // the buttons stay on the first line of a name that wraps
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.lg },
+  titles: { flex: 1, minHeight: HIT, justifyContent: 'center' },
   seekRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   clock: { width: 52, fontSize: TYPOGRAPHY.size.sm },
   clockRight: { width: 60, fontSize: TYPOGRAPHY.size.sm, textAlign: 'right' },

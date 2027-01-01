@@ -28,6 +28,8 @@ export interface PlayerNextPrompt {
 export interface MediaPlayerPromptsProps {
   readonly insets: { readonly top: number; readonly bottom: number; readonly right: number }
   readonly controlsShown: boolean
+  /** What the shown controls take above the safe area, where it is not a computer's one row. */
+  readonly controlsRoom?: number | null
   /** The next episode card, when it is due. */
   readonly next: PlayerNextPrompt | null
   readonly onSkipIntro: (() => void) | null
@@ -39,13 +41,14 @@ export interface MediaPlayerPromptsProps {
 export function MediaPlayerPrompts({
   insets,
   controlsShown,
+  controlsRoom = null,
   next,
   onSkipIntro,
   onSkipCredits,
   keys,
 }: MediaPlayerPromptsProps): React.JSX.Element {
   const t = useMediaT()
-  const bottom = insets.bottom + (controlsShown ? CONTROLS_ROOM : SPACING.xl)
+  const bottom = insets.bottom + (controlsShown ? (controlsRoom ?? CONTROLS_ROOM) : SPACING.xl)
   const right = Math.max(insets.right, SPACING.xl)
   return (
     <>

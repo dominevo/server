@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { playerActionRows, type PlayerActionState } from '../media-player-actions.js'
+import {
+  playerAction,
+  playerActionRows,
+  playerMoreRows,
+  type PlayerActionId,
+  type PlayerActionState,
+} from '../media-player-actions.js'
 
 const PHONE: PlayerActionState = {
   wide: false,
   hasChapters: true,
   hasNext: true,
+  hasQueue: true,
   sleeping: false,
   pip: true,
   cast: true,
@@ -14,11 +21,55 @@ const PHONE: PlayerActionState = {
 }
 
 describe('playerActionRows', () => {
-  it('a phone keeps play-on-TV, the tracks and picture in picture on top', () => {
+  it('a phone has play-on-TV, picture in picture and the three dots on top', () => {
     const rows = playerActionRows(PHONE)
-    expect(rows.top).toEqual(['cast', 'tracks', 'pip'])
-    expect(rows.bottom).toEqual(['speed', 'lock', 'subtitle-style', 'sleep', 'chapters', 'next'])
+    expect(rows.top).toEqual(['cast', 'pip', 'more'])
+    expect(rows.bottom).toEqual(['tracks', 'queue', 'next'])
     expect(rows.leadingNext).toBe(false)
+  })
+
+  it('the three dots hold what left the rows: speed, sleep, lock, chapters, the details', () => {
+    expect(playerMoreRows({ hasChapters: true })).toEqual([
+      'speed',
+      'sleep',
+      'lock',
+      'chapters',
+      'details',
+    ])
+    expect(playerMoreRows({ hasChapters: false })).toEqual(['speed', 'sleep', 'lock', 'details'])
+  })
+
+  it('a film alone has no queue and no next under the bar', () => {
+    const rows = playerActionRows({ ...PHONE, hasQueue: false, hasNext: false })
+    expect(rows.bottom).toEqual(['tracks'])
+  })
+
+  it('a button under the bar says its name and what is chosen', () => {
+    const noop = (): void => undefined
+    const on: Record<PlayerActionId, () => void> = {
+      cast: noop,
+      tracks: noop,
+      pip: noop,
+      speed: noop,
+      lock: noop,
+      'subtitle-style': noop,
+      sleep: noop,
+      chapters: noop,
+      next: noop,
+      keys: noop,
+      fullscreen: noop,
+      queue: noop,
+      more: noop,
+      details: noop,
+    }
+    const t = (key: string): string => key
+    const input = { speed: '1×', values: { tracks: 'Italian · Off', next: 'Episode 2' }, on }
+    expect(playerAction('tracks', t, PHONE, input).value).toBe('Italian · Off')
+    expect(playerAction('next', t, PHONE, input)).toMatchObject({
+      caption: 'media.player.nextShort',
+      value: 'Episode 2',
+    })
+    expect(playerAction('queue', t, PHONE, input).value).toBeUndefined()
   })
 
   it('a phone never shows the keys or full screen buttons', () => {
@@ -37,6 +88,8 @@ describe('playerActionRows', () => {
       'subtitle-style',
       'sleep',
       'cast',
+      'queue',
+      'details',
       'keys',
       'pip',
       'fullscreen',
@@ -50,11 +103,12 @@ describe('playerActionRows', () => {
       wide: true,
       hasChapters: false,
       hasNext: false,
+      hasQueue: false,
       pip: false,
       cast: false,
       fullscreenAvailable: false,
     })
-    expect(rows.bottom).toEqual(['speed', 'tracks', 'subtitle-style', 'sleep', 'keys'])
+    expect(rows.bottom).toEqual(['speed', 'tracks', 'subtitle-style', 'sleep', 'details', 'keys'])
     expect(rows.leadingNext).toBe(false)
     const phone = playerActionRows({
       ...PHONE,
@@ -63,7 +117,7 @@ describe('playerActionRows', () => {
       pip: false,
       cast: false,
     })
-    expect(phone.top).toEqual(['tracks'])
-    expect(phone.bottom).toEqual(['speed', 'lock', 'subtitle-style', 'sleep'])
+    expect(phone.top).toEqual(['more'])
+    expect(phone.bottom).toEqual(['tracks', 'queue'])
   })
 })

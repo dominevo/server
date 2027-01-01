@@ -144,3 +144,47 @@ export const PLAYER_KEYS: readonly PlayerKeyRow[] = [
   { id: 'next', label: 'media.keys.next', caps: [{ glyph: 'N' }] },
   { id: 'exit', label: 'media.keys.exit', caps: [{ glyph: 'Esc' }] },
 ]
+
+/** What the keys reach in the player. */
+export interface PlayerKeyHands {
+  /** There is no picture to control: only leaving is a key's to do. */
+  readonly refused: boolean
+  readonly leave: () => void
+  /** A key was pressed: the controls show, as for a touch. */
+  readonly woke: () => void
+  readonly toggle: () => void
+  readonly seekBy: (deltaMs: number) => void
+  readonly volumeBy: (delta: number) => void
+  readonly mute: () => void
+  readonly subtitles: () => void
+  readonly next: () => void
+  /** Escape: closes what is open, innermost first, and the player last. */
+  readonly exit: () => void
+}
+
+/** Does what a key asks. Full screen is the browser's own to enter, on the key event itself. */
+export function runPlayerKey(action: PlayerKeyAction, hands: PlayerKeyHands): void {
+  if (hands.refused) {
+    if (action.kind === 'exit') hands.leave()
+    return
+  }
+  hands.woke()
+  switch (action.kind) {
+    case 'toggle':
+      return hands.toggle()
+    case 'seek':
+      return hands.seekBy(action.deltaMs)
+    case 'volume':
+      return hands.volumeBy(action.delta)
+    case 'mute':
+      return hands.mute()
+    case 'subtitles':
+      return hands.subtitles()
+    case 'next':
+      return hands.next()
+    case 'exit':
+      return hands.exit()
+    case 'fullscreen':
+      return
+  }
+}

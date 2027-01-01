@@ -32,8 +32,13 @@ interface EpisodeRowProps {
   readonly size?: EpisodeRowSize
   /** The name of what the row's menu opens (an episode's details; a video's options). */
   readonly menuLabel?: string
+  /** The one that is playing: named in the accent, and said to be playing. */
+  readonly playing?: boolean
+  /** Off where the row is one of a short list: the name and the meta line only. */
+  readonly plot?: boolean
   readonly onPlay: (episode: MediaItemSummary) => void
-  readonly onMenu: (episode: MediaItemSummary) => void
+  /** Absent: the row has no menu. */
+  readonly onMenu?: ((episode: MediaItemSummary) => void) | undefined
 }
 
 export const EpisodeRow = React.memo(function EpisodeRow({
@@ -43,6 +48,8 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   date = null,
   size = PHONE_EPISODE_ROW,
   menuLabel,
+  playing = false,
+  plot = true,
   onPlay,
   onMenu,
 }: EpisodeRowProps): React.JSX.Element {
@@ -54,6 +61,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   const fraction = progressFraction(progress, episode.durationMs)
   const overlay = episodeOverlay(episode, fraction)
   const parts: string[] = []
+  if (playing) parts.push(t('media.player.queuePlaying'))
   if (date !== null) parts.push(date)
   if (episode.durationMs !== null) parts.push(formatDuration(episode.durationMs))
   if (!episode.playable) parts.push(t('media.series.unavailable'))
@@ -76,7 +84,9 @@ export const EpisodeRow = React.memo(function EpisodeRow({
           disabled={!episode.playable}
           style={[styles.rowMain, { opacity: episode.playable ? 1 : DIMMED }]}
           onPress={() => onPlay(episode)}
-          {...cardMenuProps(() => onMenu(episode), menuLabel ?? t('media.common.options'))}
+          {...(onMenu === undefined
+            ? {}
+            : cardMenuProps(() => onMenu(episode), menuLabel ?? t('media.common.options')))}
         >
           <MediaPoster
             uri={thumb}
@@ -88,7 +98,10 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             {...(marking ? { busyLabel: t('media.watch.marking') } : {})}
           />
           <View style={styles.rowText}>
-            <Text style={[styles.rowTitle, { color: colors.foreground }]} numberOfLines={1}>
+            <Text
+              style={[styles.rowTitle, { color: playing ? colors.primary : colors.foreground }]}
+              numberOfLines={1}
+            >
               {episode.episodeNumber === null
                 ? episode.title
                 : `${episodeCode(episode)} · ${episode.title}`}
@@ -96,7 +109,8 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             <Text style={[styles.rowMeta, { color: colors.foregroundMuted }]} numberOfLines={1}>
               {parts.join(' · ')}
             </Text>
-            {episode.overview !== undefined &&
+            {plot &&
+            episode.overview !== undefined &&
             episode.overview !== null &&
             episode.overview.length > 0 ? (
               <Text
@@ -108,15 +122,17 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             ) : null}
           </View>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={menuLabel ?? t('media.watch.episodeMenu')}
-          hitSlop={SPACING.sm}
-          style={styles.menuButton}
-          onPress={() => onMenu(episode)}
-        >
-          <Icon name="ellipsis" size={20} color={colors.foregroundMuted} />
-        </Pressable>
+        {onMenu === undefined ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={menuLabel ?? t('media.watch.episodeMenu')}
+            hitSlop={SPACING.sm}
+            style={styles.menuButton}
+            onPress={() => onMenu(episode)}
+          >
+            <Icon name="ellipsis" size={20} color={colors.foregroundMuted} />
+          </Pressable>
+        )}
       </View>
     </View>
   )

@@ -24,6 +24,9 @@ export interface PlayerAction {
   readonly icon?: string
   /** A short word drawn in place of a glyph (`1.5×`, `Aa`). */
   readonly text?: string
+  /** Under the seek bar of a touch screen: the name shown, and what is chosen now. */
+  readonly caption?: string
+  readonly value?: string
   readonly active?: boolean
   readonly onPress: () => void
 }
