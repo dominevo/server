@@ -26,6 +26,7 @@ import {
   RECORDING_SEGMENT_HOURS_COLLECTION,
   SegmentHourLedger,
 } from '../segment-hour-ledger.js'
+import { fakeSettingsStore } from './fixtures/fake-settings-store.js'
 
 const HOUR_MS = 3_600_000
 const T0 = 1_700_000_000_000
@@ -774,9 +775,10 @@ describe('SegmentHourLedger — the archive floor the calendar clamps to (D674)'
 })
 
 describe('SegmentHourLedger — a load is an answer only when WHOLE (D674 review C1/H1/M2)', () => {
-  /** A store holding `n` hour rows for camera 104, one per hour. */
+  /** A store holding `n` hour rows for camera 104, one per hour. It bounds a
+   *  page by hour, which the load's cursor needs and `fakeStore` cannot do. */
   async function storeWithRows(n: number): Promise<SettingsStoreClient> {
-    const store = fakeStore()
+    const store = fakeSettingsStore().store
     const { ledger } = await openLedger(store)
     for (let i = 0; i < n; i++) {
       await ledger.recordSegment(row(HOUR0 + i * HOUR_MS + 1_000, 100, 'low', 'recordings', 104))
@@ -791,7 +793,7 @@ describe('SegmentHourLedger — a load is an answer only when WHOLE (D674 review
       store,
       logger: silentLogger(),
       loadPacing: {
-        chunkSize: 5,
+        pageSize: 5,
         yieldBetween: async () => {
           seenMidLoad.push(ledger.hasLoaded(), ledger.isComplete())
         },

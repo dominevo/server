@@ -155,7 +155,7 @@ describe('getStorageUsage — a ledger that has not loaded is not the archive (D
       store,
       logger: silentLogger,
       loadPacing: {
-        chunkSize: 5,
+        pageSize: 5,
         yieldBetween: async () => {
           seen.push((await usageOf(ledger)).devicesRead ?? 'absent')
         },

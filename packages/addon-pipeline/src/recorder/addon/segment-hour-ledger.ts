@@ -429,15 +429,16 @@ export interface SegmentHourLedgerDeps {
 }
 
 /**
- * How the boot load is broken up so a large ledger cannot block the loop.
+ * How the boot load is broken up so a large ledger can block neither this
+ * process's loop nor the store's thread.
  *
- * Since D523 a row is ten scalars, so the RESPONSE is small by construction —
- * this is what keeps the PARSE off the critical path. At the 28 TB projection
- * the row set is ~47 k rows and the fold over them is the only synchronous work
- * left in the boot path.
+ * Since D523 a row is ten scalars, so a PAGE is small by construction. The
+ * load yields between pages: the fold over one page is the longest synchronous
+ * run left in the boot path.
  */
 export interface LedgerLoadPacing {
-  readonly chunkSize?: number
+  /** Overrides {@link LEDGER_LOAD_PAGE}. */
+  readonly pageSize?: number
   readonly yieldBetween?: () => Promise<void>
   /** Overrides {@link SEGMENT_HOUR_SUMMARY_LIMIT}. Exists so the cap-hit
    *  branch — which drops part of the archive — is reachable in a test at a
@@ -538,11 +539,25 @@ const CENSUS_FIELDS = [
   { as: 'newestMs', field: 'maxStartMs', op: 'max' },
 ] as const
 
-/** Summary rows folded into the mirror between yields. */
-const LOAD_CHUNK = 5_000
+/**
+ * Hour rows ONE load query asks for.
+ *
+ * The store serves a bounded number of rows per query whatever `limit` it is
+ * sent, and answers a larger ask with a short array and no error. A load that
+ * asked for the table in one query therefore mirrored the newest rows only and
+ * took them for the archive. So the load pages, and the page is far below any
+ * ceiling a store applies. It is also what one query costs the store's shared
+ * thread: a page is an index range scan of this many ten-scalar rows, and the
+ * thread is free again between two of them.
+ *
+ * It must exceed the rows ONE hour can hold — one per (camera, profile,
+ * location) — because the cursor is the hour: an hour that does not fit in a
+ * page cannot be finished, and a load that met one says so and is not complete.
+ */
+export const LEDGER_LOAD_PAGE = 1_000
 
 /**
- * Cap on the boot load.
+ * Cap on the boot load, in rows across all its pages.
  *
  * Generous against the 28 TB projection (~47 k hour rows at today's mix, ~75 k
  * at a low-bitrate one) and still a bound. A load that HITS it is a load that
@@ -737,7 +752,7 @@ export class SegmentHourLedger implements FootageArchive {
   private readonly listHour: HourLister | null
   private readonly isLocationUsable: (locationId: string) => boolean
   private readonly now: () => number
-  private readonly loadChunk: number
+  private readonly loadPage: number
   private readonly yieldBetween: () => Promise<void>
   private readonly rowCap: number
   /**
@@ -778,9 +793,19 @@ export class SegmentHourLedger implements FootageArchive {
    * storage-usage rows a retention floor is read from — D674) asks here.
    */
   private loaded = false
-  /** The last successful load returned {@link rowCap} rows: hours past the cap
+  /** The last successful load read {@link rowCap} rows: hours past the cap
    *  are UNKNOWN, so the mirror is an answer but not a WHOLE one. */
   private loadHitRowCap = false
+  /** The last successful load could not read past a point it knows of — an
+   *  hour holding more rows than a page, or a store that did not bound a page
+   *  by hour: the rest is UNKNOWN, with the same consequence. */
+  private loadCutAnHour = false
+  /**
+   * Keys this process forgot while a load was reading. A page read from the
+   * store BEFORE the forget still carries the row, and staging it would bring
+   * back an hour whose files are gone. Held only for the length of one load.
+   */
+  private forgottenDuringLoad: Set<string> | null = null
   /** Load attempts made, boot included — the retry is bounded (D674). */
   private loadAttempts = 0
   private lastLoadAttemptMs: number | null = null
@@ -807,7 +832,7 @@ export class SegmentHourLedger implements FootageArchive {
     this.listHour = deps.listHour ?? null
     this.isLocationUsable = deps.isLocationUsable ?? ((): boolean => true)
     this.now = deps.now ?? ((): number => Date.now())
-    this.loadChunk = deps.loadPacing?.chunkSize ?? LOAD_CHUNK
+    this.loadPage = Math.max(1, Math.floor(deps.loadPacing?.pageSize ?? LEDGER_LOAD_PAGE))
     this.yieldBetween = deps.loadPacing?.yieldBetween ?? macrotask
     this.rowCap = deps.loadPacing?.rowCap ?? SEGMENT_HOUR_SUMMARY_LIMIT
     this.ledger = new DurableLedger({
@@ -826,13 +851,32 @@ export class SegmentHourLedger implements FootageArchive {
   }
 
   /**
-   * Boot load — every hour row, in one query.
+   * Boot load — every hour row, in pages of {@link LEDGER_LOAD_PAGE}.
    *
    * Since D523 the whole row is ten scalars, so there is no second tier to
    * materialise and no projection to choose: the mirror this returns is the
    * ledger, entire. It keeps `DurableLedger.load`'s two rules — a failed read
    * RETURNS WHAT IS ALREADY MIRRORED rather than clearing it, and a malformed
    * row is skipped rather than repaired.
+   *
+   * ## Why a key range and not an offset
+   *
+   * Writers append and eviction forgets while the load reads. An `offset` over
+   * a table that changes between two pages skips a row for every one deleted
+   * ahead of it and repeats one for every insert. So each page is bounded by
+   * the HOUR instead: newest first, `hourStartMs <= cursor`, and the cursor
+   * becomes the oldest hour the page reached — that hour may have been cut by
+   * the page's end, so it is read again, whole. Rows above the cursor are
+   * never asked about again and rows below it have not been asked about yet,
+   * so a change on either side can neither hide a row nor show one twice.
+   *
+   * The end is a page that answers EMPTY below everything read, never a page
+   * that came back short: a store with a ceiling of its own answers short
+   * without saying so.
+   *
+   * What this process does to the table DURING the load wins over what a page
+   * read: a row it holds is at least as fresh as the stored one, and a row it
+   * forgot while a page was in flight is not staged from that page.
    *
    * It deliberately does NOT replay the archive into {@link RecordingIndex}: a
    * row says how MUCH an hour holds, never which files, so only a listing can
@@ -888,67 +932,140 @@ export class SegmentHourLedger implements FootageArchive {
    * the archive when this is true.
    */
   isComplete(): boolean {
-    return this.loaded && !this.loadHitRowCap
+    return this.loaded && !this.loadHitRowCap && !this.loadCutAnHour
   }
 
   private async loadOnce(): Promise<readonly SegmentHourRow[]> {
+    this.forgottenDuringLoad = new Set<string>()
+    try {
+      return await this.loadPages(this.forgottenDuringLoad)
+    } finally {
+      this.forgottenDuringLoad = null
+    }
+  }
+
+  private async loadPages(forgotten: ReadonlySet<string>): Promise<readonly SegmentHourRow[]> {
     const startedMs = this.now()
     this.loadAttempts += 1
     this.lastLoadAttemptMs = startedMs
-    let records: SettingsQueryRecords
-    try {
-      records = await this.store.query.query({
-        collection: RECORDING_SEGMENT_HOURS_COLLECTION,
-        // NEWEST first, explicitly: when the cap cuts, the hours the writers
-        // are appending to are the ones held, and which rows went missing is
-        // a stated rule rather than whatever order the store happened to use.
-        filter: { limit: this.rowCap, orderBy: { field: 'hourStartMs', direction: 'desc' } },
-      })
-    } catch (err) {
-      this.logger.warn(
-        'recorder: segment-hour ledger load failed — keeping the hours already held',
-        {
-          meta: {
-            collection: RECORDING_SEGMENT_HOURS_COLLECTION,
-            held: this.ledger.size,
-            attempt: this.loadAttempts,
-            error: String(err),
-          },
-        },
-      )
-      return this.ledger.snapshot()
-    }
-    const queriedMs = this.now()
-
+    // Keys READ from the store by this load. The hour at the cursor is read
+    // twice by design, and the cap counts rows, not round trips.
+    const seen = new Set<string>()
+    let cursor: number | null = null
+    let pages = 0
+    let queryMs = 0
     let skipped = 0
-    for (let i = 0; i < records.length; i += this.loadChunk) {
-      const end = Math.min(i + this.loadChunk, records.length)
-      for (let j = i; j < end; j += 1) {
-        const record = records[j]!
+    let hitRowCap = false
+    let cutHours = 0
+    let rangeIgnored = false
+    for (;;) {
+      const limit = Math.min(this.loadPage, this.rowCap - seen.size)
+      if (limit <= 0) {
+        hitRowCap = true
+        break
+      }
+      const askedMs = this.now()
+      let records: SettingsQueryRecords
+      try {
+        records = await this.store.query.query({
+          collection: RECORDING_SEGMENT_HOURS_COLLECTION,
+          filter: {
+            ...(cursor === null
+              ? {}
+              : { whereBetween: { hourStartMs: [Number.MIN_SAFE_INTEGER, cursor] } }),
+            // NEWEST first, explicitly: when the cap cuts, the hours the
+            // writers are appending to are the ones held, and which rows went
+            // missing is a stated rule rather than whatever order the store
+            // happened to use.
+            orderBy: { field: 'hourStartMs', direction: 'desc' },
+            limit,
+          },
+        })
+      } catch (err) {
+        // `loaded` is left as it was: a first load that died on any page has
+        // NOT answered, whatever its earlier pages staged.
+        this.logger.warn(
+          'recorder: segment-hour ledger load failed — keeping the hours already held',
+          {
+            meta: {
+              collection: RECORDING_SEGMENT_HOURS_COLLECTION,
+              held: this.ledger.size,
+              attempt: this.loadAttempts,
+              pagesRead: pages,
+              error: String(err),
+            },
+          },
+        )
+        return this.ledger.snapshot()
+      }
+      queryMs += this.now() - askedMs
+      pages += 1
+      if (records.length === 0) break
+
+      let newest = Number.NEGATIVE_INFINITY
+      let oldest = Number.POSITIVE_INFINITY
+      for (const record of records) {
+        const hour = hourOfRecord(record)
+        if (hour > newest) newest = hour
+        if (hour < oldest) oldest = hour
+        if (seen.has(record.id)) continue
+        seen.add(record.id)
         const row = recordToRow(record.id, record.data)
         if (row === null) {
           skipped += 1
           continue
         }
+        if (forgotten.has(row.key)) continue
         // A row this process already holds was written by it, after (or
         // while) the store row was read: the held one is at least as fresh.
-        // Only a RETRY can meet one — at boot the mirror is empty.
         if (!this.ledger.has(row.key)) this.ledger.stage(row)
       }
-      if (end < records.length) await this.yieldBetween()
+
+      if (cursor !== null && newest > cursor) {
+        // The store answered with hours ABOVE the range it was asked for: it
+        // does not bound by hour, so every further page would be this one
+        // again. What it served is the table only if it served less than it
+        // was asked for.
+        rangeIgnored = records.length >= limit
+        break
+      }
+      if (oldest < newest) {
+        // The page's oldest hour may end at the page's edge: read it again,
+        // whole. Everything newer than it is finished.
+        cursor = oldest
+      } else {
+        // One hour filled the page, so nothing says the page held all of it.
+        // The cursor cannot stay on it without asking the same rows for ever.
+        if (records.length >= limit) cutHours += 1
+        cursor = oldest - 1
+      }
+      await this.yieldBetween()
     }
-    // Only now: a reader between two chunks saw a FRACTION of the rows (D674).
+    // Only now: a reader between two pages saw a FRACTION of the rows (D674).
     this.loaded = true
-    this.loadHitRowCap = records.length >= this.rowCap
+    this.loadHitRowCap = hitRowCap
+    this.loadCutAnHour = cutHours > 0 || rangeIgnored
     if (skipped > 0) {
       this.logger.warn('recorder: segment-hour rows skipped as malformed — they gate NOTHING', {
         meta: { collection: RECORDING_SEGMENT_HOURS_COLLECTION, skipped },
       })
     }
-    if (records.length >= this.rowCap) {
+    if (hitRowCap) {
       this.logger.warn(
         'recorder: segment-hour ledger load hit its row cap — hours past the cap are UNKNOWN to this process and will be walked from disk',
-        { meta: { limit: this.rowCap, loaded: records.length } },
+        { meta: { limit: this.rowCap, loaded: seen.size } },
+      )
+    }
+    if (rangeIgnored) {
+      this.logger.warn(
+        'recorder: the store did not bound a load page by hour — the load stopped at the rows it was served, so the ledger is NOT complete',
+        { meta: { loaded: seen.size, pageRows: this.loadPage } },
+      )
+    }
+    if (cutHours > 0) {
+      this.logger.warn(
+        'recorder: an hour holds more rows than one load page — the rest of it is UNKNOWN to this process, so the ledger is NOT complete',
+        { meta: { hours: cutHours, pageRows: this.loadPage } },
       )
     }
 
@@ -956,12 +1073,22 @@ export class SegmentHourLedger implements FootageArchive {
       meta: {
         hours: this.ledger.size,
         skipped,
-        queryMs: queriedMs - startedMs,
+        pages,
+        queryMs,
         ms: this.now() - startedMs,
         collection: RECORDING_SEGMENT_HOURS_COLLECTION,
       },
     })
     return this.ledger.snapshot()
+  }
+
+  /**
+   * Forget one row, mirror and store — and, while a load is reading, remember
+   * that it went, so a page read before the delete cannot stage it back.
+   */
+  private async forgetRow(key: string): Promise<void> {
+    this.forgottenDuringLoad?.add(key)
+    await this.ledger.forget(key)
   }
 
   /** Every hour row held. Pure RAM. */
@@ -1876,7 +2003,7 @@ export class SegmentHourLedger implements FootageArchive {
     return this.serialized(key, async () => {
       const held = this.ledger.get(key)
       if (held === undefined) return 0
-      await this.ledger.forget(key)
+      await this.forgetRow(key)
       this.accounted.delete(key)
       return held.segments
     })
@@ -1886,7 +2013,7 @@ export class SegmentHourLedger implements FootageArchive {
     let forgotten = 0
     for (const row of this.ledger.snapshot()) {
       if (!SegmentHourLedger.inScope(row, scope)) continue
-      await this.ledger.forget(row.key)
+      await this.forgetRow(row.key)
       forgotten += row.segments
     }
     return forgotten
@@ -1963,7 +2090,7 @@ export class SegmentHourLedger implements FootageArchive {
         if (held === undefined) return
         const segments = held.segments - dropped.segments
         if (segments <= 0) {
-          await this.ledger.forget(key)
+          await this.forgetRow(key)
           this.accounted.delete(key)
           return
         }
@@ -2056,7 +2183,7 @@ export class SegmentHourLedger implements FootageArchive {
       if (held === undefined) continue
       const segments = held.segments - moved.segments
       if (segments <= 0) {
-        await this.ledger.forget(sourceKey)
+        await this.forgetRow(sourceKey)
         continue
       }
       await this.ledger.put({
@@ -2149,7 +2276,7 @@ export class SegmentHourLedger implements FootageArchive {
         refused.locations.has(locationKey(row.deviceId, row.locationId))
       if (disk === undefined) {
         if (additiveOnly) continue
-        await this.ledger.forget(row.key)
+        await this.forgetRow(row.key)
         continue
       }
       if (additiveOnly) {

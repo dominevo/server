@@ -1,5 +1,6 @@
 /**
- * A settings store that actually honours `columns`, `whereIn` and `limit`.
+ * A settings store that actually honours `columns`, `whereIn`, `whereBetween`
+ * and `limit`.
  *
  * The fakes this replaces returned every row of the table for every query and
  * ignored the projection entirely — which is exactly the shape of test that
@@ -22,6 +23,7 @@ export interface FakeQuery {
 export interface FakeQueryFilter {
   readonly where?: Readonly<Record<string, unknown>>
   readonly whereIn?: Readonly<Record<string, readonly unknown[]>>
+  readonly whereBetween?: Readonly<Record<string, readonly [unknown, unknown]>>
   readonly orderBy?: FakeOrderBy
   readonly limit?: number
   readonly offset?: number
@@ -57,6 +59,18 @@ export interface FakeSettingsStore {
    * holds. `null` disables it.
    */
   failAfter: number | null
+  /**
+   * The most rows ONE query is served, whatever `limit` it asked for — the
+   * shape of a store with a ceiling of its own. The caller is told nothing: it
+   * gets a short array. `null` serves what was asked.
+   */
+  maxRowsPerQuery: number | null
+  /**
+   * Runs after a query has READ its rows and before they are handed back, with
+   * the 1-based count of queries answered so far — the window in which the
+   * caller's own writes and deletes race a page that is already in flight.
+   */
+  whileInFlight: ((answered: number) => Promise<void>) | null
   /** Rows currently in a collection, as the store holds them. */
   rows(collection: string): readonly FakeRecord[]
 }
@@ -84,6 +98,17 @@ function matchesWhereIn(
   return true
 }
 
+function matchesWhereBetween(
+  data: Record<string, unknown>,
+  whereBetween: Readonly<Record<string, readonly [unknown, unknown]>>,
+): boolean {
+  for (const [field, [low, high]] of Object.entries(whereBetween)) {
+    const actual = Number(data[field])
+    if (!(actual >= Number(low) && actual <= Number(high))) return false
+  }
+  return true
+}
+
 function project(record: FakeRecord, columns: readonly string[] | undefined): FakeRecord {
   if (columns === undefined) return record
   const data: Record<string, unknown> = {}
@@ -98,6 +123,7 @@ export function fakeSettingsStore(): FakeSettingsStore {
   const queries: FakeQuery[] = []
   const writes: string[] = []
   const deletes: string[] = []
+  let answered = 0
   const ensure = (collection: string): Map<string, Record<string, unknown>> => {
     let table = tables.get(collection)
     if (!table) {
@@ -113,6 +139,8 @@ export function fakeSettingsStore(): FakeSettingsStore {
     deletes,
     failQueries: false,
     failAfter: null,
+    maxRowsPerQuery: null,
+    whileInFlight: null,
     rows: (collection) =>
       [...(tables.get(collection)?.entries() ?? [])].map(([id, data]) => ({ id, data })),
     store: {
@@ -157,6 +185,10 @@ export function fakeSettingsStore(): FakeSettingsStore {
             const whereIn = filter.whereIn
             rows = rows.filter((row) => matchesWhereIn(row.id, row.data, whereIn))
           }
+          if (filter?.whereBetween !== undefined) {
+            const whereBetween = filter.whereBetween
+            rows = rows.filter((row) => matchesWhereBetween(row.data, whereBetween))
+          }
           if (filter?.orderBy !== undefined) {
             const { field, direction } = filter.orderBy
             const sign = direction === 'desc' ? -1 : 1
@@ -165,7 +197,11 @@ export function fakeSettingsStore(): FakeSettingsStore {
           const offset = filter?.offset ?? 0
           const limit = filter?.limit
           rows = rows.slice(offset, limit === undefined ? undefined : offset + limit)
-          return rows.map((row) => project(row, input.columns))
+          if (handle.maxRowsPerQuery !== null) rows = rows.slice(0, handle.maxRowsPerQuery)
+          const answer = rows.map((row) => project(row, input.columns))
+          answered += 1
+          if (handle.whileInFlight !== null) await handle.whileInFlight(answered)
+          return answer
         },
       },
       // A documented type boundary: `SettingsStoreClient` is the whole tRPC

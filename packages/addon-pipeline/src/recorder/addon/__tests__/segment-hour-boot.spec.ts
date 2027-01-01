@@ -11,8 +11,9 @@
  * summary tier boot read, and a fat `paths` column materialised on demand.
  * D523 deleted the fat column instead, and with it the tier — the table now
  * answers HOW MUCH an hour holds and the DIRECTORY answers WHICH files it
- * holds. A row is ten scalars, so the whole ledger loads in one query with no
- * projection to choose and no second read to pace.
+ * holds. A row is ten scalars, so the whole ledger loads with no projection to
+ * choose — in pages, because the store bounds what one query serves
+ * (`segment-hour-paged-load.spec.ts` pins the paging).
  *
  * What this file pins, each failing for a different reason:
  *
@@ -118,7 +119,7 @@ function reopen(
 }
 
 describe('boot loads the ledger entire, and it is small because the row is (D523)', () => {
-  it('asks ONE query, with no columns projection — there is no fat column left to omit', async () => {
+  it('asks one page and the two short reads that end it, with no columns projection — there is no fat column left to omit', async () => {
     const { fake } = await writeArchive(6, 12)
     const lines: Recorded[] = []
     const ledger = reopen(fake, lines)
@@ -131,10 +132,14 @@ describe('boot loads the ledger entire, and it is small because the row is (D523
     // them away got caught. The defence now is that the COLUMN does not exist,
     // so a projection would be a list of every column there is — noise that
     // has to be kept in step with the schema for nothing.
-    expect(fake.queries).toHaveLength(1)
-    const boot = fake.queries[0]
-    expect(boot?.collection).toBe(RECORDING_SEGMENT_HOURS_COLLECTION)
-    expect(boot?.columns).toBeUndefined()
+    // An archive under one page costs three round trips: the page, its oldest
+    // hour read again whole, and the empty answer below it that is the only
+    // trusted end of the table.
+    expect(fake.queries).toHaveLength(3)
+    for (const boot of fake.queries) {
+      expect(boot.collection).toBe(RECORDING_SEGMENT_HOURS_COLLECTION)
+      expect(boot.columns).toBeUndefined()
+    }
   })
 
   it('no RESPONSE at boot carries a path — the table names no file', async () => {
@@ -235,13 +240,13 @@ describe('boot does not block the loop', () => {
   /**
    * The longest run of rows folded WITHOUT giving the loop back.
    *
-   * Measured, not asserted from the chunk constant: the mirror's size at each
+   * Measured, not asserted from the page constant: the mirror's size at each
    * yield is the exact number of rows folded so far, so the largest gap
    * between consecutive observations (plus the tail after the last yield) is
    * the longest synchronous stretch. A fold with no yield scores the whole
    * archive — which is precisely what the deleted `hydrateIndex` replay did.
    */
-  async function longestRunOf(hours: number, chunkSize: number): Promise<number> {
+  async function longestRunOf(hours: number, pageSize: number): Promise<number> {
     const { fake } = await writeArchive(hours, 1)
     const marks: number[] = [0]
     const ledger = new SegmentHourLedger({
@@ -249,7 +254,7 @@ describe('boot does not block the loop', () => {
       logger: recordingLogger([]),
       now: () => HOUR0 + 10_000 * HOUR_MS,
       loadPacing: {
-        chunkSize,
+        pageSize,
         yieldBetween: async () => {
           marks.push(ledger.snapshot().length)
           await new Promise<void>((resolve) => {
@@ -267,7 +272,7 @@ describe('boot does not block the loop', () => {
     return longest
   }
 
-  it('folds a large ledger in bounded chunks with a yield between them', async () => {
+  it('folds a large ledger in bounded pages with a yield after each', async () => {
     const { fake } = await writeArchive(400, 1)
     let yields = 0
     const ledger = new SegmentHourLedger({
@@ -275,7 +280,7 @@ describe('boot does not block the loop', () => {
       logger: recordingLogger([]),
       now: () => HOUR0 + 1000 * HOUR_MS,
       loadPacing: {
-        chunkSize: 50,
+        pageSize: 50,
         yieldBetween: async () => {
           yields += 1
           await new Promise<void>((resolve) => {
@@ -287,28 +292,32 @@ describe('boot does not block the loop', () => {
 
     await ledger.load()
 
-    // 400 rows in chunks of 50 is 8 chunks, so 7 yields between them. A fold
-    // with no yield at all scores 0, which is exactly what the deleted
-    // `hydrateIndex` replay did over the WHOLE archive.
-    expect(yields).toBe(7)
+    // 400 rows in pages of 50 is at least 8 pages, and the loop is given back
+    // after each. A fold with no yield at all scores 0, which is exactly what
+    // the deleted `hydrateIndex` replay did over the WHOLE archive.
+    expect(yields).toBeGreaterThanOrEqual(8)
     expect(ledger.snapshot()).toHaveLength(400)
   })
 
-  it('yields often enough that the synchronous run is the chunk, not the archive', async () => {
+  it('yields often enough that the synchronous run is the page, not the archive', async () => {
     expect(await longestRunOf(300, 25)).toBeLessThanOrEqual(25)
   })
 
-  it('a small ledger needs no yield at all', async () => {
+  it('a small ledger costs a handful of round trips, whatever the page size', async () => {
     const { fake } = await writeArchive(3, 4)
     let yields = 0
     const ledger = new SegmentHourLedger({
       store: fake.store,
       logger: recordingLogger([]),
       now: () => HOUR0 + 1000 * HOUR_MS,
-      loadPacing: { chunkSize: 5_000, yieldBetween: async () => void (yields += 1) },
+      loadPacing: { pageSize: 5_000, yieldBetween: async () => void (yields += 1) },
     })
+    fake.queries.length = 0
     await ledger.load()
-    expect(yields).toBe(0)
+    // The page, its oldest hour read again whole, and the empty answer below
+    // it — the loop given back after each page that held rows.
+    expect(fake.queries).toHaveLength(3)
+    expect(yields).toBe(2)
   })
 })
 
