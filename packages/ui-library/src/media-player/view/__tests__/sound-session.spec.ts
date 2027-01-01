@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
 import { soundRig } from './sound-session-rig'
-import { flush } from './view-rig'
+import { flush, weak } from './view-rig'
 
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => {
@@ -388,7 +388,7 @@ describe('on a page with a connection for sound alone', () => {
     rig.session.start()
     await rig.goesOn(1_000)
     expect(soundOpens(rig)).toEqual([1])
-    rig.link.sound.weakSeen()
+    await weak(rig.link, (ms) => rig.goesOn(ms))
     await rig.goesOn(1_000)
     expect(soundOpens(rig)).toEqual([1, 1])
     expect(rig.hub.sockets[0]?.said('close')).toHaveLength(1)
@@ -406,21 +406,113 @@ describe('on a page with a connection for sound alone', () => {
     expect(rig.states().slice(told)).toEqual(['open'])
   })
 
-  it('stays on the connection of the page while it is muted, and moves with the first sound', async () => {
+  it('stays on the connection of the page while it is muted, moves with the first sound, and stays there muted', async () => {
     const rig = soundRig()
     rig.session.start()
     await rig.goesOn(500)
-    rig.link.sound.weakSeen()
+    await weak(rig.link, (ms) => rig.goesOn(ms))
     await rig.goesOn(1_000)
     expect(rig.hub.sockets).toHaveLength(1)
     rig.session.setMuted(false)
     await rig.goesOn(1_000)
     expect(soundOpens(rig)).toEqual([1, 1])
-    // Muted again, it needs it no longer.
+    // Muted again: the hub is told to send none, and no stream is opened or closed for it.
     rig.session.setMuted(true)
     await rig.goesOn(1_000)
-    expect(soundOpens(rig)).toEqual([2, 1])
-    expect(rig.hub.sockets[1]?.said('close')).toHaveLength(1)
+    expect(soundOpens(rig)).toEqual([1, 1])
+    expect(rig.hub.sockets[1]?.said('close')).toHaveLength(0)
+    expect(rig.hub.sockets[1]?.said('setAudio').at(-1)).toMatchObject({ on: false })
+    rig.session.setMuted(false)
+    await rig.goesOn(1_000)
+    expect(soundOpens(rig)).toEqual([1, 1])
+    expect(rig.session.isSounding).toBe(true)
+  })
+
+  it('opens the new stream before it closes the old one, and keeps the old one when there is no new', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    const states = rig.states().length
+    // The hub answers the second connection late: the first stream plays on meanwhile.
+    rig.holdsBack = true
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(2_000)
+    expect(rig.hub.sockets).toHaveLength(2)
+    expect(rig.hub.sockets[0]?.said('close')).toHaveLength(0)
+    expect(rig.session.isSounding).toBe(true)
+    expect(rig.sounding()).toEqual([true])
+    rig.holdsBack = false
+    rig.answersHeld()
+    await rig.goesOn(1_000)
+    expect(rig.hub.sockets[0]?.said('close')).toHaveLength(1)
+    expect(rig.session.isSounding).toBe(true)
+    expect(rig.events.trouble).not.toHaveBeenCalled()
+    expect(rig.states().slice(states)).toEqual(['open'])
+  })
+
+  it('comes back to the connection for sound after the page moved to another address', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(1_000)
+    expect(soundOpens(rig)).toEqual([1, 1])
+    rig.link.moveTo('https://other.example')
+    await rig.goesOn(2_000)
+    // At the new address nothing was seen yet: one connection, and its stream on it.
+    expect(rig.hub.sockets.filter((socket) => socket.closedWith === null)).toHaveLength(1)
+    expect(rig.session.isSounding).toBe(true)
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(2_000)
+    expect(rig.hub.sockets.filter((socket) => socket.closedWith === null)).toHaveLength(2)
+    expect(rig.hub.sockets.at(-1)?.said('open')).toHaveLength(1)
+    expect(rig.events.trouble).not.toHaveBeenCalled()
+  })
+
+  it('is on the connection for sound again after the page was hidden for long', async () => {
+    const rig = soundRig({ isMuted: false })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(1_000)
+    expect(soundOpens(rig)).toEqual([1, 1])
+    rig.session.hidden()
+    rig.link.close()
+    await rig.goesOn(5_000)
+    rig.session.visible()
+    await rig.goesOn(3_000)
+    const open = rig.hub.sockets.filter((socket) => socket.closedWith === null)
+    expect(open).toHaveLength(2)
+    expect(open.at(-1)?.said('open')[0]).toMatchObject({ pictures: false, audio: true })
+    expect(rig.session.isSounding).toBe(true)
+  })
+
+  it('stays where it is when the hub refuses its camera there, and does not ask there again', async () => {
+    const rig = soundRig({
+      isMuted: false,
+      onOpen: (open, socket) => {
+        if (socket !== rig.hub.sockets[1]) return false
+        const refusal = { command: 'open', reason: 'source-unavailable', fallback: false } as const
+        socket.say({ t: 'refused', stream: open.stream, ...refusal })
+        return true
+      },
+    })
+    rig.session.start()
+    await rig.goesOn(1_000)
+    await weak(rig.link, (ms) => rig.goesOn(ms))
+    await rig.goesOn(2_000)
+    expect(soundOpens(rig)).toEqual([1, 1])
+    expect(rig.session.isSounding).toBe(true)
+    // Whatever makes it look again at where it belongs: it does not ask there a second time.
+    rig.session.setMuted(true)
+    rig.session.setMuted(false)
+    rig.session.talk.start()
+    await rig.goesOn(1_000)
+    rig.session.talk.stop()
+    await rig.goesOn(5_000)
+    expect(soundOpens(rig)).toEqual([1, 1])
+    expect(rig.hub.sockets[0]?.said('close')).toHaveLength(0)
+    expect(rig.events.trouble).not.toHaveBeenCalled()
   })
 
   it('is not moved under a person who talks', async () => {
@@ -429,8 +521,12 @@ describe('on a page with a connection for sound alone', () => {
     await rig.goesOn(500)
     rig.session.talk.start()
     await rig.goesOn(500)
-    rig.link.sound.weakSeen()
+    await weak(rig.link, (ms) => rig.goesOn(ms))
     await rig.goesOn(1_000)
     expect(rig.hub.sockets).toHaveLength(1)
+    // The talk is over: now it moves.
+    rig.session.talk.stop()
+    await rig.goesOn(2_000)
+    expect(soundOpens(rig)).toEqual([1, 1])
   })
 })

@@ -2,7 +2,11 @@
  * What carries the messages of a media connection: a WebSocket today, a data channel later. Nothing
  * above this file knows which one it is.
  */
-import { MEDIA_SOCKET_ROUTE, MEDIA_SUBPROTOCOL } from '@dominevo/types/media-protocol'
+import {
+  MEDIA_SOCKET_ROUTE,
+  MEDIA_SUBPROTOCOL,
+  SOUND_CONNECTION_QUERY,
+} from '@dominevo/types/media-protocol'
 
 export type CarrierKind = 'websocket' | 'datachannel'
 
@@ -28,7 +32,12 @@ export interface MediaSocketAddress {
   readonly hubUrl: string
   /** Good for one connection. `null`: the page is the hub's own, and its cookie says who asks. */
   readonly ticket: string | null
+  /** As the link names it: the hub counts a connection for sound alone apart from the others. */
+  readonly purpose?: ConnectionPurpose
 }
+
+/** What a connection beside the one of the page is for. */
+export type ConnectionPurpose = 'sound'
 
 function parsed(url: string): URL | null {
   try {
@@ -39,12 +48,16 @@ function parsed(url: string): URL | null {
 }
 
 /** `null` for an address a page cannot open a socket to. */
-export function mediaSocketUrl({ hubUrl, ticket }: MediaSocketAddress): string | null {
+export function mediaSocketUrl({ hubUrl, ticket, purpose }: MediaSocketAddress): string | null {
   const base = parsed(hubUrl)
   if (base === null || (base.protocol !== 'https:' && base.protocol !== 'http:')) return null
   const { addonId, prefix } = MEDIA_SOCKET_ROUTE
   const path = `${base.pathname.replace(/\/+$/, '')}/addon/${addonId}/${prefix}`
-  const query = ticket === null ? '' : `?ticket=${encodeURIComponent(ticket)}`
+  const asked = [
+    ...(ticket === null ? [] : [`ticket=${encodeURIComponent(ticket)}`]),
+    ...(purpose === 'sound' ? [`${SOUND_CONNECTION_QUERY}=1`] : []),
+  ]
+  const query = asked.length === 0 ? '' : `?${asked.join('&')}`
   return `${base.protocol === 'https:' ? 'wss' : 'ws'}://${base.host}${path}${query}`
 }
 

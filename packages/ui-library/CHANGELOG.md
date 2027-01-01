@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Typed hooks for moving a film or a series to another folder
 - Live sound after a connection that stood still: what is too old is left out and the sound goes on from now, instead of a burst of old sound
+- Live sound on a weak line: the second connection for sound is asked for only after repeated late sound, is given back when it does not help, keeps a talk that is on it, and is placed by the hub's own clock
 
 ## [0.1.153] - 2027-01-01
 

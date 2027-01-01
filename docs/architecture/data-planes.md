@@ -573,7 +573,8 @@ limits and the same review.
   in a row without a complete read end it too. The hub tells the addon on the addon's own listener,
   and cuts the socket itself 5 s later.
 - **Limits.** Settings: 16 streams per connection, 8 connections per person, 64 per hub, 32 streams
-  per camera. Over a connection limit the answer is 429, over a stream limit `refused busy`. A
+  per camera. A connection a page makes for sound alone has places of its own, as many again at most
+  (below). Over a connection limit the answer is 429, over a stream limit `refused busy`. A
   changed limit holds for the next connection. Fixed: 8 streams of one camera for one person, 64 KB per message, 2000 messages at once and
   then 500 a second, 1 MB waiting for one client whatever it confirmed, 16 MB of pictures
   waiting per stream and 64 MB per connection, and a client that does not
@@ -819,24 +820,42 @@ says `sound-only`; `open` with `pictures: false` on a live start. Without the fi
 
 **The sound of a page on a connection of its own** (`packages/ui-library/src/media-player/connection/sound-link.ts`,
 `view/sound-apart.ts`, planning#1368). On one connection a lost packet of a picture holds back the sound behind it. A
-page therefore may hold ONE more connection to the same hub, for sound alone (`HubLink.sound`), and the hub needs
-nothing new for it: it is an ordinary connection, counted in `connectionsPerPerson`, carrying streams without pictures.
+page therefore may hold ONE more connection to the same hub, for sound alone (`HubLink.sound`), carrying streams
+without pictures.
 
-- **Only on a line seen to be weak.** It is wanted once a view of the page saw its sound arrive late (the sink asked
-  its picture to wait, or left out sound that was over at its picture), while somebody listens and `welcome.features`
-  says `sound-only`. A good line keeps one connection: there the sound is 4-5 ms behind on one socket. Talk alone
-  never opens it. It closes 30 s after its last stream, and is remembered as wanted until the page moves to another
-  address.
+- **Only on a line seen to be weak.** It is wanted once a view of the page saw its sound arrive late three times
+  within 10 s (signs closer than a second are one: the sink says it with every frame), while somebody listens and
+  `welcome.features` says `sound-only`. A good line keeps one connection: there the sound is 4-5 ms behind on one
+  socket. Talk alone never opens it. It closes 30 s after its last stream, and is remembered as wanted until the
+  page moves to another address.
+- **It has to bring the sound sooner.** The page cannot tell a weak line from a camera whose own sound is late. So
+  what it gained is judged between 5 s and 20 s after it took over: sound that is late three times there gives the
+  connection back, and that address is not asked again while the page lives.
+- **The hub counts it apart.** The page names it in the address (`?sound=1`, `SOUND_CONNECTION_QUERY`; the app's
+  `dialerOf` is handed the purpose and passes it to `mediaSocketUrl`). Such a connection opens no pictures
+  (`command-unsupported`), no recordings and no clips. A person may have one beside each of their connections with
+  pictures and never more than the limit of those; they are not counted among the connections with pictures, of the
+  person or of the hub, so one never takes the place of a picture. Without the word in the address, and on a hub
+  from before it, it is a connection like any other.
 - **Every sounding view of the page and `SoundSession` share it**, and so does the talk of a view, which moves there
-  only while nobody talks.
-- **Refused, lost, or not offered: the one connection, silently.** A refusal (the person's limit: HTTP 429) ends it
-  for this address; a loss ends it until sound is late again at least 60 s later. No timer, no retry loop, no message
-  to the person.
-- **The sound moves without a hole.** The picture stream carries it until the stream without pictures delivers, and
-  only then is told `setAudio` off. Where that sound belongs on the picture's time is read from the SAME frame
-  arriving on both connections (two pairs that agree within 2 ms; the two `run` clocks after 1.5 s without one), so
-  it stays with its picture and never ahead of it. The hub's picture clock steps with the camera's, so the place is
-  read again every 5 minutes, for at most 5 s of sound on both.
+  only while nobody talks. A talk that goes over it keeps its stream until it is over, whatever becomes of the sound
+  meanwhile (a mute, a hub that has no sound to give).
+- **Not made, lost, or not offered: the one connection, silently.** A page cannot read why a socket was refused. One
+  that cannot be made, ends, or brings no sound for 1.5 s while pictures arrive, is not asked for again before sound
+  is late again at least 60 s later; three failures in a row at an address end it there, and so do a hub without
+  `sound-only` and a ticket that is refused. No timer, no retry loop, no message to the person.
+- **The sound moves without a hole, both ways.** The picture stream carries it until the stream without pictures
+  has joined it, and only then is told `setAudio` off; given back on purpose (another address, another quality, no
+  gain) it is carried here until the picture stream brings it again, 1.5 s at most. `SoundSession` opens its new
+  stream before it closes the old one, and a mute is `setAudio` alone.
+- **Where the sound belongs on the picture's time** is said by the hub: `clock` on a live stream with pictures
+  (`welcome.features` has `sound-clock`) gives one moment of the hub's clock and its time on the run, with the run
+  and again whenever the hub moves it (it follows the camera's clock in steps of over 100 ms). A stream without
+  pictures names the same clock in its `run`, so a frame's place is arithmetic and the sound stays with its picture.
+  The word arrives on the connection of the pictures: sound heard since a step is placed by the older word until it
+  is there. On a hub without `sound-clock` the page reads the place from the SAME frame arriving on both
+  connections (two pairs that agree within 2 ms; the two `run` clocks after 1.5 s without one), and again every
+  minute for at most 5 s: between two looks a step of the hub is not seen.
 - **A picture that stands, a recording, a camera no longer live:** the sound stops or returns to the picture stream,
   as on one connection.
 - **On the hub** both streams of one camera share its camera session and its one sound tap

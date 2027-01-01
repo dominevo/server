@@ -39,6 +39,9 @@ export interface SoundRig {
   readonly sounding: () => readonly boolean[]
   /** The camera hears nothing, or the line carries nothing. */
   isQuiet: boolean
+  /** The hub does not answer an `open` until `answersHeld`. */
+  holdsBack: boolean
+  readonly answersHeld: () => void
 }
 
 export function soundRig(options: SoundRigOptions = {}): SoundRig {
@@ -68,10 +71,15 @@ export function soundRig(options: SoundRigOptions = {}): SoundRig {
     if (message.t !== 'open') return talkHub.command(message, socket)
     if (options.onOpen?.(message, socket) === true) return
     const { stream } = message
-    socket.say(served(stream, { served: null, audio: hasSound, talk: message.talk && canTalk }))
-    socket.say({ t: 'run', stream, run: 1, source: 'live', atMs: 1_000, rate: 1, ptsBase: 0 })
-    if (hasSound && message.audio) turns(socket, stream, true)
+    const answers = (): void => {
+      socket.say(served(stream, { served: null, audio: hasSound, talk: message.talk && canTalk }))
+      socket.say({ t: 'run', stream, run: 1, source: 'live', atMs: 1_000, rate: 1, ptsBase: 0 })
+      if (hasSound && message.audio) turns(socket, stream, true)
+    }
+    if (made.holdsBack) held.push(answers)
+    else answers()
   })
+  const held: (() => void)[] = []
   const link = new HubLink(
     {
       mintTicket: async () => ({ ok: true, ticket: 't' }),
@@ -110,6 +118,10 @@ export function soundRig(options: SoundRigOptions = {}): SoundRig {
     session,
     events,
     isQuiet: false,
+    holdsBack: false,
+    answersHeld: () => {
+      for (const answers of held.splice(0)) answers()
+    },
     opens: () => hub.sockets.flatMap((socket) => socket.said('open')),
     goesOn: async (ms, speakerPlays = true) => {
       for (let passed = 0; passed < ms; passed += STEP_MS) {

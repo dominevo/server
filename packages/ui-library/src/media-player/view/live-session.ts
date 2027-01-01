@@ -135,7 +135,7 @@ export class LiveSession {
       ...(input.makeSoundContext === undefined ? {} : { makeContext: input.makeSoundContext }),
       pictureNow: () => this.screen.sink?.moment ?? null,
       holdPicture: (ms) => this.screen.sink?.waitsForSound(ms),
-      arrivesLate: () => input.link.sound.weakSeen(),
+      arrivesLate: () => this.apart.lateSeen(),
       changed: () => {
         this.apart.fit()
         this.fitsSound()
@@ -165,6 +165,7 @@ export class LiveSession {
       sound: this.sound,
       talks: this.voice.isAsked,
       pictures: () => this.liveClocks(),
+      pictureAt: () => this.main?.pictureArrivedAt ?? null,
       isLive: () => this.showsCameraLive(),
       profile: () => this.soundProfile(),
       isTalking: () => this.voice.isOn,

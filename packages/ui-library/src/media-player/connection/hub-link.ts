@@ -3,7 +3,7 @@
  * views, so the next camera finds it open. A view asks for it, and is told why it cannot have it.
  */
 import { MEDIA_CHANNEL_OPEN_MAX_MS, type MediaFeature } from '@dominevo/types/media-protocol'
-import type { CarrierKind, DialCarrier } from './carrier'
+import type { CarrierKind, ConnectionPurpose, DialCarrier } from './carrier'
 import { type ConnectionEnd, MediaConnection } from './media-connection'
 import { RetryPace, STEADY_MS } from './retry-pace'
 import { SoundLink } from './sound-link'
@@ -38,7 +38,15 @@ export interface HubWord {
 export interface HubLinkDeps {
   readonly mintTicket: (reason: TicketReason) => Promise<Ticket>
   /** `null`: a page cannot connect to this address. */
-  readonly dialerOf: (hubUrl: string, ticket: string | null) => DialCarrier | null
+  /**
+   * @param purpose of a connection beside the one of the page; it belongs into `mediaSocketUrl`,
+   *   and without it there the hub takes the connection for one with pictures.
+   */
+  readonly dialerOf: (
+    hubUrl: string,
+    ticket: string | null,
+    purpose?: ConnectionPurpose,
+  ) => DialCarrier | null
   /** Each time a connection is made. The owner keeps it per hub, to choose before the next one. */
   readonly onHubWord?: (word: HubWord) => void
   readonly now?: () => number
@@ -152,10 +160,13 @@ export class HubLink {
     this.soundLink ??= new SoundLink({
       makeLink: () => {
         const { mintTicket, dialerOf, random } = this.deps
-        const own = { mintTicket, dialerOf, now: this.now }
+        const forSound: HubLinkDeps['dialerOf'] = (hubUrl, ticket) =>
+          dialerOf(hubUrl, ticket, 'sound')
+        const own = { mintTicket, dialerOf: forSound, now: this.now }
         return new HubLink(random === undefined ? own : { ...own, random }, this.hubUrl)
       },
       hubWord: () => this.wordNow,
+      address: () => this.hubUrl,
       now: this.now,
     })
     return this.soundLink

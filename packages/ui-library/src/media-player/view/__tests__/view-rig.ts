@@ -24,6 +24,18 @@ type Opened = Extract<HubMessage, { t: 'opened' }>
 
 export const flush = async (ms = 0): Promise<void> => void (await vi.advanceTimersByTimeAsync(ms))
 
+/** Sound is seen to arrive late three times, a second apart: the page takes its line for weak. */
+export const weak = async (
+  link: HubLink,
+  goesOn: (ms: number) => Promise<unknown> = flush,
+): Promise<void> => {
+  link.sound.weakSeen()
+  await goesOn(1_000)
+  link.sound.weakSeen()
+  await goesOn(1_000)
+  link.sound.weakSeen()
+}
+
 export interface RigOptions {
   readonly quality?: MediaQuality
   readonly streams?: number

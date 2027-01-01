@@ -161,7 +161,7 @@ export class SoundStream implements TalkStream {
       }
       case 'run':
         this.run = message.run
-        this.clock = { atMs: message.atMs, ptsBase: message.ptsBase }
+        this.clock = { atMs: message.atMs, ptsBase: message.ptsBase, heard: [] }
         return
       case 'audio':
         this.hears(heardOf(this.soundWord, message))

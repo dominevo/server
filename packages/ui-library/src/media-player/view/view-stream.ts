@@ -108,7 +108,21 @@ export interface LiveClock {
   readonly part: PicturePart
   readonly atMs: number
   readonly ptsBase: number
+  /**
+   * Where the hub places sound on this run, as it said it, the oldest first. Empty: a hub that does
+   * not say it.
+   */
+  readonly heard: readonly SoundPlace[]
 }
+
+/** What the hub hears at `atMs` on its clock has time `timeMs` on the run, from then on. */
+export interface SoundPlace {
+  readonly atMs: number
+  readonly timeMs: number
+}
+
+/** So many places of sound are kept of a run: the hub moves it seldom. */
+const PLACES_KEPT = 8
 
 interface Run {
   readonly number: number
@@ -148,6 +162,9 @@ export class ViewStream implements TimelineStream, TalkStream {
   private handle: MediaStreamHandle | null = null
   /** The one whose pictures are taken. */
   private run: Run | null = null
+  /** Of the run: where the hub places sound on it. */
+  private places: readonly SoundPlace[] = []
+  private pictureAt: number | null = null
   /** `false`: the hub names none before its first pictures. */
   private hasRuns = false
   private questions = 0
@@ -181,7 +198,12 @@ export class ViewStream implements TimelineStream, TalkStream {
   get liveClock(): LiveClock | null {
     const { run } = this
     if (run === null || run.source !== 'live' || run.rate !== SOUND_RATE) return null
-    return { part: this.feed.part, atMs: run.atMs, ptsBase: run.ptsBase }
+    return { part: this.feed.part, atMs: run.atMs, ptsBase: run.ptsBase, heard: this.places }
+  }
+
+  /** When the newest picture of this stream arrived. `null`: none yet. */
+  get pictureArrivedAt(): number | null {
+    return this.pictureAt
   }
 
   open(): void {
@@ -316,6 +338,12 @@ export class ViewStream implements TimelineStream, TalkStream {
       }
       case 'run':
         return this.begins(message)
+      case 'clock': {
+        if (message.run !== this.run?.number) return
+        const { atMs, timeMs } = message
+        this.places = [...this.places.slice(1 - PLACES_KEPT), { atMs, timeMs }]
+        return
+      }
       case 'gap':
         timeline.gap(message)
         return this.mayStopWaiting()
@@ -359,6 +387,7 @@ export class ViewStream implements TimelineStream, TalkStream {
     else if (this.run !== null) this.feed.restarts()
     const isOther = (this.run?.source ?? this.start.kind) !== source
     this.run = { number, source, atMs, rate, ptsBase }
+    this.places = []
     if (source === 'live')
       this.liveProfile = this.liveAsks.get(message.cmd ?? -1) ?? this.liveProfile
     timeline.begins(this, message, this.feed.part)
@@ -434,7 +463,8 @@ export class ViewStream implements TimelineStream, TalkStream {
       return this.heard(header, payload)
     }
     if (header.kind !== 'video-unit') return
-    this.firstPictureAt ??= this.input.now()
+    this.pictureAt = this.input.now()
+    this.firstPictureAt ??= this.pictureAt
     const { timeMs, flags } = header
     const { keyframe, burst, still } = flags
     const { part } = this.feed

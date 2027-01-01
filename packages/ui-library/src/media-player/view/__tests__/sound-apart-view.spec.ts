@@ -2,7 +2,7 @@
 import type { MediaFeature } from '@dominevo/types/media-protocol'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeSocket } from '../../connection/__tests__/fake-hub'
-import { accepts, delivers, flush, type Open, rig, type RigOptions, served } from './view-rig'
+import { accepts, delivers, flush, type Open, rig, type RigOptions, served, weak } from './view-rig'
 
 const FEATURES: readonly MediaFeature[] = ['sound', 'recorded', 'talk', 'sound-only']
 
@@ -36,7 +36,7 @@ describe('a view whose sound was seen to arrive late', () => {
     await made.drawn()
     expect(made.hub.sockets).toHaveLength(1)
     expect(made.opens()[0]).toMatchObject({ audio: true })
-    made.link.sound.weakSeen()
+    await weak(made.link)
     await flush()
     expect(made.hub.sockets).toHaveLength(2)
     expect(withoutPictures(made)).toHaveLength(1)
@@ -56,7 +56,7 @@ describe('a view whose sound was seen to arrive late', () => {
     const muted = view({ isMuted: true })
     muted.session.start()
     await muted.drawn()
-    muted.link.sound.weakSeen()
+    await weak(muted.link)
     await flush()
     expect(muted.hub.sockets).toHaveLength(1)
     muted.session.setMuted(false)
@@ -66,7 +66,7 @@ describe('a view whose sound was seen to arrive late', () => {
     const older = view({ features: () => ['sound', 'recorded'] })
     older.session.start()
     await older.drawn()
-    older.link.sound.weakSeen()
+    await weak(older.link)
     await flush()
     expect(older.hub.sockets).toHaveLength(1)
   })
@@ -77,7 +77,7 @@ describe('a view whose sound was seen to arrive late', () => {
     const other = made.make(616)
     other.start()
     await made.drawn()
-    made.link.sound.weakSeen()
+    await weak(made.link)
     await flush()
     expect(made.hub.sockets).toHaveLength(2)
     expect(withoutPictures(made).map(({ camera }) => camera)).toEqual([615, 616])
@@ -87,7 +87,7 @@ describe('a view whose sound was seen to arrive late', () => {
     const made = view()
     made.session.start()
     await made.drawn()
-    made.link.sound.weakSeen()
+    await weak(made.link)
     await flush()
     const [, forSound] = made.hub.sockets
     made.session.timeline.seek(Date.UTC(2027, 0, 1, 12))
