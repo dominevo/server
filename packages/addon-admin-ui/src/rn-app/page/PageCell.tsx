@@ -28,6 +28,7 @@ import { useWords } from '../words'
 import { AgendaCell } from './AgendaCell'
 import { BatteryCell } from './BatteryCell'
 import { ClockCell } from './ClockCell'
+import { EnergyCell } from './EnergyCell'
 import { EventsCell } from './EventsCell'
 import { NoteCell } from './NoteCell'
 import { TileView } from './TileView'
@@ -209,6 +210,7 @@ const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
   battery: BatteryCell,
   'camera-events': EventsCell,
   clock: ClockCell,
+  energy: EnergyCell,
   note: NoteCell,
   weather: WeatherCell,
 }

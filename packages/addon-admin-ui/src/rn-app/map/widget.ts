@@ -37,7 +37,7 @@ export function drawnDeviceOf({ widget }: Pick<MapContext, 'widget'>): number | 
 }
 
 /** The widgets that are told the tiles of their devices and read the rest themselves. */
-const READS_ITS_OWN = new Set(['camera-events', 'battery'])
+const READS_ITS_OWN = new Set(['camera-events', 'battery', 'energy'])
 
 /** The devices a widget is told the tiles of, its room's aside. */
 export function toldDevicesOf(widget: MapContext['widget']): readonly number[] {

@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboards app: the lights of a room in the control style are one power button and one brightness for all of them, with the list of the lights one press away
 - Dashboards app: the battery widget is drawn in the app, with a low level marked and an unread one said as unread
 - Dashboards app: the battery tile fills as far as the battery is full and says when it is charging or full; a low-or-normal battery is a word, not a number
+- Dashboards app: the energy widget is drawn - a circle for each part of the system with what goes through it, or what the house takes in a small tile
 
 ## [0.1.236] - 2027-01-01
 

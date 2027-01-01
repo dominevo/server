@@ -16,8 +16,10 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useDeviceStatus } from '../data/use-device-status'
 import { useWidgetRead, type WidgetRead } from '../data/widget-read'
-import { withUnit } from '../model/tenths'
+import { energyText } from '../model/energy-text'
 import type { EnergyNode } from './energy-nodes'
+
+export { energyText }
 import { numberText } from './number-text'
 
 export const ENERGY_GLYPHS: Readonly<
@@ -28,14 +30,6 @@ export const ENERGY_GLYPHS: Readonly<
   house: 'home',
   heatPump: 'heatPump',
   storage: 'battery',
-}
-
-/** "4.2 kW", "78%"; a dash for what the system does not know. */
-export function energyText(value: EnergyNode['value'], language: string): string {
-  if (value === null) return '—'
-  return value.unit === '%'
-    ? withUnit(value.amount, '%', language)
-    : `${numberText(value.amount / 1000, null, language)} kW` // i18n-ignore: unit symbol
 }
 
 /** "Today 18.4 kWh produced", or what came from the grid where nothing is produced. */
