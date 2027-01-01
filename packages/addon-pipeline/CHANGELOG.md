@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - WebRTC runs on werift 0.29.5: live view, playback, talk and the media data channel; the packets kept for a repeat request stay at 4096, and a viewer that is not the one of the session description is still refused
 - A live view starts only with the peer its description names.
 
+### Fixed
+
+- Talking through a camera over WebRTC is heard also when the app is the one that proposes the connection
+
 ## [0.1.56] - 2027-01-01
 
 ### Changed

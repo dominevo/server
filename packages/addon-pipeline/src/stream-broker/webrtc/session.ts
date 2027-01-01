@@ -1996,7 +1996,7 @@ export class AdaptiveSession {
   private subscribeInboundAudio(transceiver: WeriftTransceiver): void {
     const intercom = this.intercom
     if (intercom === undefined) return
-    transceiver.onTrack.subscribe((track) => {
+    const listen = (track: WeriftMediaStreamTrack): void => {
       track.onReceiveRtp.subscribe((pkt) => {
         try {
           const payload = pkt.payload
@@ -2010,7 +2010,11 @@ export class AdaptiveSession {
           })
         }
       })
-    })
+    }
+    // A client's offer names its track while it is applied, before this transceiver is known here:
+    // that track is already on the receiver, and `onTrack` does not say it again.
+    for (const track of transceiver.receiver.tracks ?? []) listen(track)
+    transceiver.onTrack.subscribe(listen)
   }
 
   /**

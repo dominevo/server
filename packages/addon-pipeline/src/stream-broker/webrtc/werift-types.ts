@@ -182,7 +182,11 @@ export type WeriftTransceiverDirection = 'sendonly' | 'recvonly' | 'sendrecv' | 
 export interface WeriftTransceiver {
   mid: string
   sender: WeriftRtpSender
-  receiver: { track: WeriftMediaStreamTrack | null }
+  receiver: {
+    track: WeriftMediaStreamTrack | null
+    /** Every track a description has named so far; empty before the peer's own. */
+    readonly tracks?: readonly WeriftMediaStreamTrack[]
+  }
   kind?: string
   /**
    * The codec list werift populated from intersecting the remote
