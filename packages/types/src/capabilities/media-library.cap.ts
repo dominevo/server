@@ -32,6 +32,7 @@ import {
   MediaOfflinePrepareResultSchema,
   MediaOfflineVerdictSchema,
 } from './media-offline.js'
+import { MediaDeliveredQualitySchema, MediaQualityOfferSchema } from './media-renditions.js'
 
 /**
  * `media-library` — the catalogue of the self-hosted media stack (D1120) and each
@@ -1099,7 +1100,7 @@ export type MediaStreamCause = z.infer<typeof MediaStreamCauseSchema>
 
 /**
  * Why a film cannot be delivered as asked. `picture-conversion-needed`: only a new picture would do,
- * and the hub does not make one; `cause` says what for. `not-probed`: its streams are not known.
+ * and the hub does not make that one; `cause` says what for (a smaller picture it does make: D1347). `not-probed`: its streams are not known.
  * `no-keyframe-index`: the file does not say where its keyframes are. The rest is the converter's.
  */
 export const MEDIA_STREAM_REFUSALS = [
@@ -1117,8 +1118,14 @@ export const MediaStreamRefusalSchema = z.union([
 export type MediaStreamRefusal = z.infer<typeof MediaStreamRefusalSchema>
 
 export const MediaStreamOpenResultSchema = z.discriminatedUnion('delivery', [
-  /** Play the file as it is, by the path or the links the item already has. */
-  z.object({ delivery: z.literal('original') }),
+  /**
+   * Play the file as it is, by the path or the links the item already has. `qualities`: what this
+   * title can be watched as on this player, best first, with what each takes of the line.
+   */
+  z.object({
+    delivery: z.literal('original'),
+    qualities: z.array(MediaQualityOfferSchema).readonly(),
+  }),
   z.object({
     delivery: z.literal('stream'),
     streamId: z.string(),
@@ -1129,6 +1136,10 @@ export const MediaStreamOpenResultSchema = z.discriminatedUnion('delivery', [
     url: z.string(),
     renewEveryMs: NonNegativeInt,
     cause: MediaStreamCauseSchema,
+    /** What the stream carries: the film's own picture, or the smaller one that was asked for. */
+    quality: MediaDeliveredQualitySchema,
+    /** As for `original`. */
+    qualities: z.array(MediaQualityOfferSchema).readonly(),
     soundConverted: z.boolean(),
     /** The sound track the stream carries, by its index in the file. */
     audioStream: NonNegativeInt.nullable(),
@@ -1308,7 +1319,12 @@ export const mediaLibraryCapability = {
      * How this device should play a film. The hub picks the first way that works: the file as it is,
      * else the same picture in a segmented stream with the sound converted only if it must be. When
      * the player then gives up, ask again with `failed` naming what was tried. A stream replaces the
-     * one this device had. `null` when the id is unknown, hidden from the caller, or has no file.
+     * one this device had; the same film asked again in the same way is the same stream. `null` when
+     * the id is unknown, hidden from the caller, or has no file.
+     *
+     * `quality`: a smaller picture (`720p`, `480p`, `360p`) is made by the hub, never larger than
+     * the film: one the film is not larger than is answered as `original`. `automatic` is the film
+     * itself unless `bandwidthKbps` says the line does not carry it (`pickAutomaticQuality`, D1347).
      */
     openStream: method(
       z.object({
@@ -1321,6 +1337,8 @@ export const mediaLibraryCapability = {
         audioStream: NonNegativeInt.optional(),
         positionMs: NonNegativeInt.optional(),
         failed: z.enum(['original', 'stream']).optional(),
+        /** With `automatic`: what the device measured its line to carry. Absent: not measured. */
+        bandwidthKbps: z.number().int().positive().max(10_000_000).optional(),
       }),
       MediaStreamOpenResultSchema.nullable(),
       { kind: 'mutation', caller: 'required' },

@@ -4674,6 +4674,31 @@ export {
   MediaOfflineOptionsSchema,
   MediaOfflinePlanSchema,
 } from './media-offline.js'
+export type {
+  AutomaticQualityInput,
+  MediaDeliveredQuality,
+  MediaPictureSize,
+  MediaQualityOffer,
+  MediaRendition,
+  MediaRenditionId,
+} from './media-renditions.js'
+export {
+  AUTOMATIC_KEEP_HEADROOM,
+  AUTOMATIC_UP_DWELL_MS,
+  AUTOMATIC_UP_HEADROOM,
+  MEDIA_DELIVERED_QUALITIES,
+  MEDIA_RENDITION_IDS,
+  MEDIA_RENDITION_PICTURE,
+  MEDIA_RENDITIONS,
+  MediaDeliveredQualitySchema,
+  MediaQualityOfferSchema,
+  MediaRenditionIdSchema,
+  mediaRenditionBytes,
+  mediaRenditionKbps,
+  mediaRenditionOf,
+  offeredMediaRenditions,
+  pickAutomaticQuality,
+} from './media-renditions.js'
 // ── Mesh networks (Tailscale / Headscale / ZeroTier) ────────────────
 //
 // Per-provider access from the admin UI uses the `mesh-network`

@@ -44,6 +44,11 @@ export interface FfmpegInputPlan {
    * (`-noaccurate_seek`): it starts with the picture, not after it. Absent: from the beginning.
    */
   readonly startSec?: number
+  /**
+   * With `startSec`, for a picture that is DECODED: begin at the first picture at or after it, not
+   * at the keyframe before. Absent: the keyframe before, the only place a copy can begin.
+   */
+  readonly exactStart?: boolean
   /** An RTSP url, a `pipe:0` stdin feed, or a file path. */
   readonly url: string
   /**
@@ -649,7 +654,9 @@ export function buildInputArgs(input: FfmpegInputPlan, decodeHwAccel: string | n
     )
   }
   if (input.startSec !== undefined) {
-    args.push('-noaccurate_seek', '-seek_timestamp', '1', '-ss', input.startSec.toFixed(3))
+    // A copy can only begin at a keyframe; a decode can begin at the very picture.
+    const exact = input.exactStart === true ? [] : ['-noaccurate_seek']
+    args.push(...exact, '-seek_timestamp', '1', '-ss', input.startSec.toFixed(3))
   }
   args.push('-i', input.url)
   return args

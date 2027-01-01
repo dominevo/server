@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - New media library methods and an event to take a film offline
+- Media renditions (720p, 480p, 360p) as one description for live and offline, openStream answers the qualities a title offers, pickAutomaticQuality for the automatic choice, encoder-busy and too-slow as typed reasons.
 
 ### Fixed
 

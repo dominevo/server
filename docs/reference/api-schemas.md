@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1965 shared schemas.**
+**1968 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6897,6 +6897,10 @@ Enum: `"watched" \| "in-library" \| "missing" \| "upcoming" \| "undated" \| "not
 - `{ state: "visible"; path: string; size: number; mtimeMs: number; subtitleFiles?: ({ id: string; path: string; format: "srt" \| "ass" \| "ssa" \| "vtt"; language: string \| null; forced: boolean })[]; subtitleFilesUnknown?: true }`
 - `{ state: "hidden" \| "gone" }`
 
+### `MediaDeliveredQualitySchema`
+
+Enum: `"original" \| "720p" \| "480p" \| "360p"`
+
 ### `MediaEpisodeHitSchema`
 
 - `id`: `string`
@@ -7162,7 +7166,7 @@ Enum: `"source-changed" \| "source-gone" \| "not-allowed" \| "too-large" \| "dis
 
 ### `MediaOfflinePlanSchema`
 
-- `video`: `{ stream: number; codec: "h264" \| "hevc"; audio: ({ stream: number; convert: boolean; language: string \| null })[] } \| null`
+- `video`: `{ stream: number; codec: "h264" \| "hevc"; rendition?: MediaRenditionIdSchema; tonemap?: boolean; audio: ({ stream: number; convert: boolean; language: string \| null })[] } \| null`
 - `subtitles`: `({ stream: number; format: "ass" \| "srt" })[]`
 - `durationSec`: `number \| null`
 - `size`: `number`
@@ -7284,6 +7288,11 @@ Enum: `"reported" \| "assumed"`
 - `device?`: `MediaProgressDeviceSchema \| null`
 - `recent?`: `boolean`
 
+### `MediaQualityOfferSchema`
+
+- `quality`: `MediaDeliveredQualitySchema`
+- `kbps`: `number \| null`
+
 ### `MediaRecentEntrySchema`
 
 - `id`: `string`
@@ -7315,6 +7324,10 @@ Enum: `"new" \| "newEpisodes"`
 - `itemId`: `string`
 - `seasonNumber`: `number \| null`
 - `episodeNumber`: `number \| null`
+
+### `MediaRenditionIdSchema`
+
+Enum: `"720p" \| "480p" \| "360p"`
 
 ### `MediaScanStatusSchema`
 
@@ -7372,15 +7385,15 @@ Enum: `"possible" \| "not-needed" \| "unavailable"`
 
 ### `MediaStreamOpenResultSchema`
 
-- `{ delivery: "original" }`
-- `{ delivery: "stream"; streamId: string; url: string; renewEveryMs: number; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed"; soundConverted: boolean; audioStream: number \| null; subtitles?: ({ name: string; fileId: string \| null; forced: boolean; title?: string \| null })[] }`
-- `{ delivery: "refused"; reason: "picture-conversion-needed" \| "not-probed" \| "no-keyframe-index" \| "file-unreadable" \| "unknown-audio-track" \| "converter-unavailable" \| "conversion-off" \| "converter-busy" \| "detection-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed" \| null; slots: MediaConversionSlotsSchema \| null }`
+- `{ delivery: "original"; qualities: MediaQualityOfferSchema[] }`
+- `{ delivery: "stream"; streamId: string; url: string; renewEveryMs: number; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed"; quality: MediaDeliveredQualitySchema; qualities: MediaQualityOfferSchema[]; soundConverted: boolean; audioStream: number \| null; subtitles?: ({ name: string; fileId: string \| null; forced: boolean; title?: string \| null })[] }`
+- `{ delivery: "refused"; reason: "picture-conversion-needed" \| "not-probed" \| "no-keyframe-index" \| "file-unreadable" \| "unknown-audio-track" \| "converter-unavailable" \| "conversion-off" \| "converter-busy" \| "encoder-busy" \| "detection-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; cause: "container" \| "video-codec" \| "dynamic-range" \| "audio-codec" \| "audio-track" \| "quality" \| "player-failed" \| null; slots: MediaConversionSlotsSchema \| null }`
 
 ### `MediaStreamStateSchema`
 
 - `state`: `"running" \| "sleeping" \| "ended"`
-- `endReason`: `"closed" \| "replaced" \| "lease-expired" \| "title-hidden" \| "file-changed" \| "disk-full" \| "format-changed" \| "converter-failed" \| "detection-busy" \| "max-age" \| "shutdown" \| null`
-- `waitingFor`: `"converter-busy" \| "detection-busy" \| null`
+- `endReason`: `"closed" \| "replaced" \| "lease-expired" \| "title-hidden" \| "file-changed" \| "disk-full" \| "format-changed" \| "converter-failed" \| "detection-busy" \| "too-slow" \| "max-age" \| "shutdown" \| null`
+- `waitingFor`: `"converter-busy" \| "encoder-busy" \| "detection-busy" \| null`
 
 ### `MediaSubtitleLookSchema`
 
@@ -7433,6 +7446,7 @@ Enum: `"possible" \| "not-needed" \| "unavailable"`
 
 - `videoStream`: `number`
 - `videoCodec`: `"h264" \| "hevc"`
+- `rendition?`: `MediaRenditionIdSchema`
 - `audioStream`: `number \| null`
 - `convertSound`: `boolean`
 - `segmentStartsSec`: `number[]`

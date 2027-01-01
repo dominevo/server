@@ -161,6 +161,7 @@ export * from './ffmpeg/encode-defaults.js'
 export * from './ffmpeg/fmp4-box-splitter.js'
 export * from './ffmpeg/subtitle-extract.js'
 export * from './ffmpeg/offline-copy.js'
+export * from './ffmpeg/rendition.js'
 export * from './media/subtitle-convert.js'
 export * from './ffmpeg/hwaccel.js'
 // The notification gif's filter chain — shared by the broker's ring derive and

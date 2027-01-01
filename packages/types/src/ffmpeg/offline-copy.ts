@@ -1,7 +1,11 @@
 /**
  * The argv that makes the files of an offline copy in ONE read of the film: an MP4 whose picture is
- * copied bit for bit, with the chosen sound tracks, and each chosen text subtitle on its own.
+ * copied bit for bit, or made smaller (a rendition, D1347), with the chosen sound tracks, and each
+ * chosen text subtitle on its own.
  */
+import { type MediaRenditionId, mediaRenditionOf } from '../capabilities/media-renditions.js'
+import { buildVideoArgs } from './invocation.js'
+import { RENDITION_THREADS, renditionFilter, renditionVideoPlan } from './rendition.js'
 
 export interface OfflineCopyAudio {
   /** The stream's index in the film. */
@@ -17,6 +21,10 @@ export interface OfflineCopyJob {
   readonly video: {
     readonly stream: number
     readonly codec: 'h264' | 'hevc'
+    /** The smaller picture to make; absent: the picture is copied. Every sound is then stereo AAC. */
+    readonly rendition?: MediaRenditionId | undefined
+    /** With `rendition`: the source is HDR, and is mapped to SDR. */
+    readonly tonemap?: boolean | undefined
     readonly audio: readonly OfflineCopyAudio[]
     readonly outputPath: string
   } | null
@@ -29,18 +37,35 @@ export interface OfflineCopyJob {
 
 const AAC_KBPS = 192
 
-function videoOutput(video: NonNullable<OfflineCopyJob['video']>): string[] {
+type OfflineVideo = NonNullable<OfflineCopyJob['video']>
+
+function pictureOutput(video: OfflineVideo): string[] {
+  const map = ['-map', `0:${String(video.stream)}`]
+  if (video.rendition === undefined)
+    return [...map, '-c:v', 'copy', ...(video.codec === 'hevc' ? ['-tag:v', 'hvc1'] : [])]
+  const rendition = mediaRenditionOf(video.rendition)
+  const filter = ['-vf', renditionFilter(rendition, video.tonemap === true)]
   return [
-    ...['-map', `0:${String(video.stream)}`, '-c:v', 'copy'],
-    ...(video.codec === 'hevc' ? ['-tag:v', 'hvc1'] : []),
+    ...map,
+    ...filter,
+    ...buildVideoArgs(renditionVideoPlan(rendition, 'copy'), filter),
+    ...['-threads', String(RENDITION_THREADS.copy)],
+  ]
+}
+
+function videoOutput(video: OfflineVideo): string[] {
+  const reduced = video.rendition === undefined ? null : mediaRenditionOf(video.rendition)
+  const kbps = reduced === null ? AAC_KBPS : reduced.audioKbps
+  return [
+    ...pictureOutput(video),
     ...video.audio.flatMap((track, at) => [
       ...['-map', `0:${String(track.stream)}`],
-      ...(track.convert
+      ...(track.convert || reduced !== null
         ? [
             `-c:a:${String(at)}`,
             'aac',
             `-b:a:${String(at)}`,
-            `${String(AAC_KBPS)}k`,
+            `${String(kbps)}k`,
             `-ac:a:${String(at)}`,
             '2',
             `-ar:a:${String(at)}`,

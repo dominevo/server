@@ -4567,7 +4567,7 @@
 
 ### `media-library` → `mediaLibrary.*`
 
-- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1236`
+- **Source:** `packages/types/src/capabilities/media-library.cap.ts:1247`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IMediaLibraryProvider`
@@ -4582,7 +4582,7 @@
 | listEpisodes | `mediaLibrary.listEpisodes` | query | protected | `{ seriesId: string; seasonNumber: number; language?: string }` | `MediaEpisodeSummarySchema[]` |
 | getItem | `mediaLibrary.getItem` | query | protected | `{ itemId: string; language?: string }` | `MediaItemDetailSchema \| null` |
 | getPlaybackLinks | `mediaLibrary.getPlaybackLinks` | query | protected | `{ itemId: string }` | `{ video: string; subtitles: Record<string, string>; expiresAt: number } \| null` |
-| openStream | `mediaLibrary.openStream` | mutation | protected | `{ itemId: string; clientId: string; player: "ios" \| "android" \| "web"; quality?: "automatic" \| "original" \| "720p" \| "480p" \| "360p"; audioStream?: number; positionMs?: number; failed?: "original" \| "stream" }` | `MediaStreamOpenResultSchema \| null` |
+| openStream | `mediaLibrary.openStream` | mutation | protected | `{ itemId: string; clientId: string; player: "ios" \| "android" \| "web"; quality?: "automatic" \| "original" \| "720p" \| "480p" \| "360p"; audioStream?: number; positionMs?: number; failed?: "original" \| "stream"; bandwidthKbps?: number }` | `MediaStreamOpenResultSchema \| null` |
 | renewStream | `mediaLibrary.renewStream` | mutation | protected | `{ streamId: string }` | `MediaStreamStateSchema` |
 | closeStream | `mediaLibrary.closeStream` | mutation | protected | `{ streamId: string }` | `MediaStreamStateSchema` |
 | offlineOptions | `mediaLibrary.offlineOptions` | query | protected | `{ itemId: string; player: "ios" \| "android" \| "web" }` | `MediaOfflineOptionsSchema \| null` |
@@ -4706,14 +4706,14 @@
 
 ### `media-transcode` → `mediaTranscode.*`
 
-- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:153`
+- **Source:** `packages/types/src/capabilities/media-transcode.cap.ts:168`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `hub-only`
 - **Archetypes:** internal
 - **Provider interface:** `IMediaTranscodeProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| start | `mediaTranscode.start` | mutation | admin | `{ itemId: string; userId: string; clientId: string; plan: MediaTranscodePlanSchema }` | `{ ok: true; streamId: string; url: string; renewEveryMs: number } \| { ok: false; reason: "conversion-off" \| "converter-busy" \| "detection-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; slots: MediaConversionSlotsSchema \| null }` |
+| start | `mediaTranscode.start` | mutation | admin | `{ itemId: string; userId: string; clientId: string; plan: MediaTranscodePlanSchema }` | `{ ok: true; streamId: string; url: string; renewEveryMs: number } \| { ok: false; reason: "conversion-off" \| "converter-busy" \| "encoder-busy" \| "detection-busy" \| "disk-full" \| "disk-unknown" \| "file-changed" \| "not-found" \| "access-unreadable"; slots: MediaConversionSlotsSchema \| null }` |
 | renew | `mediaTranscode.renew` | mutation | admin | `{ streamId: string; userId: string }` | `MediaStreamStateSchema` |
 | close | `mediaTranscode.close` | mutation | admin | `{ streamId: string; userId: string }` | `MediaStreamStateSchema` |
 | makeOffline | `mediaTranscode.makeOffline` | mutation | admin | `{ jobId: string; itemId: string; userIds: string[]; plan: MediaOfflinePlanSchema }` | `{ ok: true } \| { ok: false; reason: "conversion-off" }` |

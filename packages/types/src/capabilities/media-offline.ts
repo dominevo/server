@@ -6,8 +6,12 @@
  */
 import { z } from 'zod'
 import { NonEmptyString, NonNegativeInt } from '../schema-parts.js'
+import { MediaRenditionIdSchema } from './media-renditions.js'
 
-/** `original`: the picture as it is. `good` and `light` are encoded smaller: not offered yet. */
+/**
+ * `original`: the picture as it is. `good` and `light`: a smaller one the hub makes, the `720p` and
+ * the `480p` of `media-renditions`; offered only for a film larger than that.
+ */
 export const MEDIA_OFFLINE_CHOICES = ['original', 'good', 'light'] as const
 export const MediaOfflineChoiceSchema = z.enum(MEDIA_OFFLINE_CHOICES)
 export type MediaOfflineChoice = z.infer<typeof MediaOfflineChoiceSchema>
@@ -156,11 +160,17 @@ export type MediaOfflineVerdict = z.infer<typeof MediaOfflineVerdictSchema>
 // ── what the converter is asked to make ─────────────────────────────────
 
 export const MediaOfflinePlanSchema = z.object({
-  /** The video to make, its picture copied bit for bit; `null`: the file is taken as it is. */
+  /**
+   * The video to make; `null`: the file is taken as it is. Its picture is copied bit for bit, or made
+   * smaller when `rendition` is named: the sound is then stereo AAC, and `tonemap` says the source
+   * is HDR and is mapped to SDR.
+   */
   video: z
     .object({
       stream: NonNegativeInt,
       codec: z.enum(['h264', 'hevc']),
+      rendition: MediaRenditionIdSchema.optional(),
+      tonemap: z.boolean().optional(),
       audio: z
         .array(
           z.object({

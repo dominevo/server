@@ -5,6 +5,7 @@ import {
   MediaOfflineJobSchema,
   MediaOfflinePlanSchema,
 } from './media-offline.js'
+import { MediaRenditionIdSchema } from './media-renditions.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
 /**
@@ -14,21 +15,25 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * is being read (`conversionSource`): a hidden title stops within ten seconds, a disabled account or a
  * withdrawn right within about fifteen (D1261).
  *
- * The picture is COPIED, never encoded. The sound is copied, or converted when it alone is what the
- * player cannot take.
+ * The picture is copied, or made smaller when the plan names a rendition (`media-renditions`,
+ * D1347). The sound is copied, or converted when it alone is what the player cannot take; beside a
+ * smaller picture it is always stereo AAC.
  *
  * A session is a random token in the path of its playlist. It lives in memory: a restart of the
  * addon ends every session.
  */
 
 /**
- * Why a start was refused. `converter-busy`: every slot this person may have is taken. `detection-busy`:
+ * Why a start was refused. `converter-busy`: every slot this person may have is taken.
+ * `encoder-busy`: there is a slot, and as many smaller pictures as this hub makes at once are being
+ * made. `detection-busy`:
  * the cameras' detection on this node is slower than normal, and conversions wait for it (D1282).
  * `disk-unknown`: the free space could not be read, which is not "enough".
  */
 export const MEDIA_TRANSCODE_REFUSALS = [
   'conversion-off',
   'converter-busy',
+  'encoder-busy',
   'detection-busy',
   'disk-full',
   'disk-unknown',
@@ -49,7 +54,10 @@ export const MediaConversionSlotsSchema = z.discriminatedUnion('of', [
 ])
 export type MediaConversionSlots = z.infer<typeof MediaConversionSlotsSchema>
 
-/** How a session ended: exactly one reason each. `detection-busy`: stopped to give the cameras way. */
+/**
+ * How a session ended: exactly one reason each. `detection-busy`: stopped to give the cameras way.
+ * `too-slow`: this hub makes the smaller picture slower than the film plays.
+ */
 export const MEDIA_STREAM_END_REASONS = [
   'closed',
   'replaced',
@@ -60,6 +68,7 @@ export const MEDIA_STREAM_END_REASONS = [
   'format-changed',
   'converter-failed',
   'detection-busy',
+  'too-slow',
   'max-age',
   'shutdown',
 ] as const
@@ -75,7 +84,7 @@ export type MediaStreamEndReason = z.infer<typeof MediaStreamEndReasonSchema>
 export const MediaStreamStateSchema = z.object({
   state: z.enum(['running', 'sleeping', 'ended']),
   endReason: MediaStreamEndReasonSchema.nullable(),
-  waitingFor: z.enum(['converter-busy', 'detection-busy']).nullable(),
+  waitingFor: z.enum(['converter-busy', 'encoder-busy', 'detection-busy']).nullable(),
 })
 export type MediaStreamState = z.infer<typeof MediaStreamStateSchema>
 
@@ -104,9 +113,15 @@ export type MediaTranscodeSubtitle = z.infer<typeof MediaTranscodeSubtitleSchema
 
 /** What to make of the file. Decided by the library; nothing here names a path. */
 export const MediaTranscodePlanSchema = z.object({
-  /** The index of the picture in the file, and what it is: it is copied bit for bit. */
+  /** The index of the picture in the file, and what it is; copied bit for bit without `rendition`. */
   videoStream: NonNegativeInt,
   videoCodec: z.enum(['h264', 'hevc']),
+  /**
+   * The smaller picture to make; absent: the picture is copied. With it `videoCodec` is not read,
+   * the sound is stereo AAC, and `resolution` and `videoRange` are the source's, not the stream's:
+   * a source that is `PQ` or `HLG` is mapped to SDR.
+   */
+  rendition: MediaRenditionIdSchema.optional(),
   /** The sound track to carry, by its index in the file; `null` for a film without sound. */
   audioStream: NonNegativeInt.nullable(),
   convertSound: z.boolean(),
