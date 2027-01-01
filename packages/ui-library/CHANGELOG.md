@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Author keys of native apps: an administrator can list, accept and forget them
+
 ## [0.1.151] - 2027-01-01
 
 ### Changed
 
 - Hooks for the files of a film or series and their bin.
-### Added
-
-- Author keys of native apps: an administrator can list, accept and forget them
 
 ## [0.1.150] - 2026-12-31
 
