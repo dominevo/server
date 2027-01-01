@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type {
   AddonDataFolderDeclarer,
   AddonDeclaration,
@@ -9,17 +13,13 @@ import type {
 } from '@dominevo/types'
 import { asJsonObject, parseJsonUnknown, validateAddonDataFolders } from '@dominevo/types'
 import { reservedRunnerRefusal } from '@dominevo/types/addon'
+import { resolveAddonClass } from './addon-class-resolver.js'
 import {
+  readSupersededPackages,
   SUPERSEDED_PACKAGE_CODE,
   type SupersededPackageDir,
-  readSupersededPackages,
   supersededReason,
 } from './superseded-package.js'
-import { createHash } from 'node:crypto'
-import * as fs from 'node:fs'
-import * as path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { resolveAddonClass } from './addon-class-resolver.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -228,13 +228,26 @@ export function extractStorageLocationDeclarations(
   return result
 }
 
+export interface AddonLoaderOptions {
+  /** Awaited after each add-on is loaded. Default: the next turn of the event loop. */
+  readonly yieldToLoop?: () => Promise<void>
+}
+
+/** Resolves on the next turn of the event loop, after the timers and the I/O that are due. */
+function nextLoopTurn(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve))
+}
+
 export class AddonLoader {
   private addons = new Map<string, RegisteredAddon>()
   private readonly loadFailures: AddonLoadFailure[] = []
   private readonly logger: IScopedLogger
 
-  constructor(logger: IScopedLogger = noopLogger) {
+  private readonly yieldToLoop: () => Promise<void>
+
+  constructor(logger: IScopedLogger = noopLogger, options: AddonLoaderOptions = {}) {
     this.logger = logger
+    this.yieldToLoop = options.yieldToLoop ?? nextLoopTurn
   }
 
   /**
@@ -405,6 +418,9 @@ export class AddonLoader {
           timestamp: Date.now(),
         })
       }
+      // A file module is read and compiled without a turn of the loop: a scan of every
+      // installed add-on was one stop of seconds. Timers and requests run here.
+      await this.yieldToLoop()
     }
   }
 

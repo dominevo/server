@@ -401,6 +401,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Devices used by dashboard quick chips are shared, checked and removed like the devices of widgets.
 - Removing a device, or duplicating a dashboard without seeing it, takes it out of the second value of a tile; sharing opens it to view only (planning#1696).
 
+### Removed
+
+- Device history no longer special-cases the retired Hub device type
+- Drop the legacy integration settings table once every owning addon's copy migration is applied
+- The settings addon-call no longer carries getIntegrationFormSchema
+- Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
+- The notification bucket (its capability, rule targets, image store and external posts) is removed: post to a notifier group instead. A one-shot purge deletes the old bucket records and the bucket-assets directory at the next start, and the phone's test push names a group
+- Temperature and humidity helpers created as plain numbers are converted in place after start; a helper something else refers to is left as it is and named in the log. The chart of a converted helper starts again. An edit that would change the kind of reading of a helper in use is refused, naming what uses it
+- The value picker reports the unit kind of a numeric sensor and no longer lists a sensor's last-read time as a value
+
 ### Fixed
 
 - A disabled switch or light group no longer logs a 'not resolved' warning for every member on every apply; an enabled group logs a member problem once per change
@@ -462,16 +472,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An addon that cannot say what names a device no longer blocks a change of form it has nothing to do with; the preview names it
 - Storage: a query whose answer was cut at the row bound is logged once per collection and asked limit, with the limit asked and the rows given, instead of on every call
 - Device history: a read that asks for more points than one query answers is read whole, in pages, so the load chart of a long window is no longer cut to its newest points without saying so
-
-### Removed
-
-- Device history no longer special-cases the retired Hub device type
-- Drop the legacy integration settings table once every owning addon's copy migration is applied
-- The settings addon-call no longer carries getIntegrationFormSchema
-- Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
-- The notification bucket (its capability, rule targets, image store and external posts) is removed: post to a notifier group instead. A one-shot purge deletes the old bucket records and the bucket-assets directory at the next start, and the phone's test push names a group
-- Temperature and humidity helpers created as plain numbers are converted in place after start; a helper something else refers to is left as it is and named in the log. The chart of a converted helper starts again. An edit that would change the kind of reading of a helper in use is refused, naming what uses it
-- The value picker reports the unit kind of a numeric sensor and no longer lists a sensor's last-read time as a value
+- The scan of the installed add-ons at the start of a hub lets the main process answer between two add-ons (it was one stop of about 3 s)
 
 ## [1.2.537] - 2026-11-01
 
