@@ -54,6 +54,8 @@ async function* camera(): AsyncGenerator<MediaFrame, void, unknown> {
 export class LiveView {
   readonly lines: LogLine[] = []
   readonly commands: string[] = []
+  /** The sound of the client that reached the camera. */
+  readonly heard: Buffer[] = []
   /** Every connection the session made, as it made it. */
   readonly peers: RTCPeerConnection[] = []
   readonly session: AdaptiveSession
@@ -80,6 +82,7 @@ export class LiveView {
       deviceId: DEVICE,
       source: camera(),
       logger: asLogger({ info: record, warn: record, error: record, debug: record }),
+      intercom: { onAudioReceived: async (payload) => void this.heard.push(payload) },
       ...options,
     })
     this.session.onControlMessage((raw) => this.commands.push(raw))
@@ -97,6 +100,8 @@ export interface ClientOptions {
   readonly describe?: (sdp: string) => string
   /** Sends its addresses later, one by one, instead of in the description. */
   readonly trickles?: boolean
+  /** Sends sound as well as receiving it. */
+  readonly speaks?: boolean
 }
 
 /** What a browser can play. */
@@ -176,7 +181,8 @@ export class LiveClient {
   async offer(view: LiveView, nonTrickle = true): Promise<RTCDataChannel> {
     const channel = this.peer.createDataChannel('dominevo-control')
     this.count(this.peer.addTransceiver('video', { direction: 'recvonly' }))
-    this.count(this.peer.addTransceiver('audio', { direction: 'recvonly' }))
+    const direction = this.options.speaks ? 'sendrecv' : 'recvonly'
+    this.count(this.peer.addTransceiver('audio', { direction }))
     await this.peer.setLocalDescription(await this.peer.createOffer())
     this.prepare()
     const offer = { sdp: this.description(), type: 'offer' } as const
@@ -185,6 +191,20 @@ export class LiveClient {
     await this.trickle(view)
     if (!nonTrickle) await this.poll(view)
     return channel
+  }
+
+  /**
+   * Sends one packet of sound at once, under the keys of its own side of the handshake, without
+   * waiting to hear from the hub. Only for the side that sends the first message of the handshake.
+   */
+  async speakNow(payload: Buffer, sequenceNumber: number): Promise<void> {
+    const transport = this.peer.dtlsTransports[0]
+    const ssrc = this.peer.getSenders().find((sender) => sender.kind === 'audio')?.ssrc
+    if (transport === undefined || ssrc === undefined) throw new Error('nothing to speak with')
+    transport.updateSrtpSession()
+    const timestamp = sequenceNumber * 160
+    const header = new werift.RtpHeader({ payloadType: 0, sequenceNumber, timestamp, ssrc })
+    await transport.iceTransport.connection.send(transport.srtp.encrypt(payload, header))
   }
 
   private async poll(view: LiveView): Promise<void> {
@@ -207,6 +227,11 @@ export class LiveClient {
   /** The hub offers and the client answers, as a page that asks for a session does. */
   async answer(view: LiveView): Promise<void> {
     await this.peer.setRemoteDescription(await view.session.createOffer())
+    if (this.options.speaks) {
+      for (const transceiver of this.peer.getTransceivers()) {
+        if (transceiver.kind === 'audio') transceiver.setDirection('sendrecv')
+      }
+    }
     await this.peer.setLocalDescription(await this.peer.createAnswer())
     this.prepare()
     // Resolves when the live view started or was closed.

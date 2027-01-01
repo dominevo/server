@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Recorder: the hour ledger is read whole at start, in pages, so old closed hours are known from the first second instead of being listed from disk and adopted again after every start; a load that could not read everything says so and is not treated as complete.
 - WebRTC runs on werift 0.29.5: live view, playback, talk and the media data channel; the packets kept for a repeat request stay at 4096, and a viewer that is not the one of the session description is still refused
+- A live view starts only with the peer its description names.
 
 ## [0.1.56] - 2027-01-01
 

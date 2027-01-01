@@ -24,9 +24,11 @@ function fakeTransport(): FakeTransport {
   return {
     transport: {
       dataReceiver: () => {},
+      hasRemoteParameters: true,
       onStateChange: { subscribe: () => {} },
       addEventListener: (_type, listener) => void listeners.push(listener),
       iceTransport: {
+        onStateChange: { subscribe: () => {} },
         connection: {
           localUsername: 'hub',
           localPassword: 'password',

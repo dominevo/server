@@ -21,6 +21,7 @@ import {
 } from './werift-structures.js'
 
 export type PeerRefusal =
+  | 'no certificate named'
   | 'another certificate'
   | 'no proof of the key'
   | 'a handshake that is not valid'
@@ -76,6 +77,13 @@ function watchHandshake(transport: DtlsTransport, refused: (reason: PeerRefusal)
   })
 }
 
+/** For a description that names no certificate the stack starts no handshake, and says nothing. */
+function watchUnnamed(transport: DtlsTransport, refused: (reason: PeerRefusal) => void): void {
+  transport.iceTransport.onStateChange.subscribe((state) => {
+    if (state === 'connected' && !transport.hasRemoteParameters) refused('no certificate named')
+  })
+}
+
 /**
  * Guards every transport that `peer` makes from now on: call it before the first track, channel or
  * description. `refused` is called once for a transport that shows somebody else; the caller closes
@@ -93,6 +101,7 @@ export function guardPeer(peer: unknown, refused: (reason: PeerRefusal) => void)
       unsigned += 1
     })
     watchHandshake(transport, refused)
+    watchUnnamed(transport, refused)
     return transport
   }
   return {

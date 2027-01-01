@@ -4,7 +4,10 @@
  * written; nobody else does.
  *
  * Disarm: no `guardPeer` in `createOffer` / `handleOffer` -> every "never" of that direction; no
- * `certificateRequest` -> "the hub offers: pictures"; no `hasIntegrity` -> "not signed".
+ * `certificateRequest` -> "the hub offers: pictures"; no `hasIntegrity` -> "not signed"; no `watchUnnamed`
+ * -> "without a fingerprint"; in the library, a weaker hash preferred -> "wrong strongest hash", any
+ * certificate taken -> every "another certificate" and "from anybody else", early media kept -> "when it
+ * answers: its sound".
  */
 
 import { X509Certificate } from 'node:crypto'
@@ -126,20 +129,21 @@ describe('the client of the description', () => {
   })
 })
 
-describe('anybody else never gets a picture', () => {
-  const refused = async (client: LiveClient, reason: string): Promise<void> => {
-    await vi.waitFor(() => expect(view.refusals.length).toBeGreaterThan(0), 4_000)
-    expect(view.refusals).toMatchObject([{ deviceId: 615, meta: { sessionId: 'live-1', reason } }])
-    expect(Object.keys(view.refusals[0]?.meta ?? {}).toSorted()).toEqual([
-      'phase',
-      'reason',
-      'sessionId',
-    ])
-    await vi.waitFor(() => expect(view.lines.map((line) => line.message)).toContain('Closing'))
-    expect(client.packets).toBe(0)
-    expect(view.commands).toEqual([])
-  }
+const refused = async (client: LiveClient, reason: string): Promise<void> => {
+  await vi.waitFor(() => expect(view.refusals.length).toBeGreaterThan(0), 4_000)
+  expect(view.refusals).toMatchObject([{ deviceId: 615, meta: { sessionId: 'live-1', reason } }])
+  expect(Object.keys(view.refusals[0]?.meta ?? {}).toSorted()).toEqual([
+    'phase',
+    'reason',
+    'sessionId',
+  ])
+  await vi.waitFor(() => expect(view.lines.map((line) => line.message)).toContain('Closing'))
+  expect(client.packets).toBe(0)
+  expect(view.commands).toEqual([])
+  expect(view.heard).toEqual([])
+}
 
+describe('anybody else never gets a picture', () => {
   it.each(['offers', 'answers'] as const)('another certificate, that %s', async (how) => {
     const { fingerprint } = await stranger()
     const { client } = await connect(how, { describe: names(fingerprint) })
@@ -160,6 +164,25 @@ describe('anybody else never gets a picture', () => {
     await refused(client, 'no proof of the key')
   })
 
+  it.each([
+    'offers',
+    'answers',
+  ] as const)('a wrong strongest hash beside a right weaker one, that %s', async (how) => {
+    const wrong = `a=fingerprint:sha-512 ${'00:'.repeat(63)}00\r\n`
+    const { client } = await connect(how, {
+      describe: (sdp) => sdp.replace(FINGERPRINT, (line) => `${line}${wrong}`),
+    })
+    await refused(client, 'another certificate')
+  })
+
+  it.each([
+    'offers',
+    'answers',
+  ] as const)('a description without a fingerprint, that %s', async (how) => {
+    const { client } = await connect(how, { describe: (sdp) => sdp.replace(FINGERPRINT, '') })
+    await refused(client, 'no certificate named')
+  })
+
   it('a client that shows no certificate', async () => {
     const { client } = await connect('answers', {
       handshake: (dtls) => {
@@ -167,6 +190,83 @@ describe('anybody else never gets a picture', () => {
       },
     })
     await refused(client, 'a handshake that is not valid')
+  })
+})
+
+describe('what a peer sends before it is checked', () => {
+  const EARLY = Buffer.from([1, 2, 3, 4])
+  const LATER = Buffer.from([5, 6, 7, 8])
+
+  /**
+   * Speaks ahead of the certificate it shows. Once it hears from the hub it gives a command on its
+   * channel (when it offers) or speaks again (when it answers).
+   */
+  const eager = async (
+    how: 'offers' | 'answers',
+    describe: (sdp: string) => string = (sdp) => sdp,
+  ) => {
+    let early = 0
+    const client: LiveClient = new LiveClient({
+      speaks: true,
+      // The side that shows its certificate last: nothing of the other one waits for it.
+      describe: (sdp) => describe(sdp.replace(/a=setup:\w+/g, 'a=setup:active')),
+      handshake: ({ transport }) => {
+        const { send } = transport
+        const speaksFirst = async (data: Buffer): Promise<void> => {
+          // The message with its certificate.
+          if (data[0] === 22 && data[13] === 11) {
+            early += 1
+            await client.speakNow(EARLY, 1)
+          }
+          await send(data)
+        }
+        Object.assign(transport, { send: speaksFirst })
+      },
+    })
+    clients.push(client)
+    if (how === 'offers') {
+      const channel = await client.offer(view)
+      channel.stateChanged.subscribe((state) => {
+        if (state === 'open') channel.send('pause')
+      })
+    } else {
+      client.peer.connectionStateChange.subscribe((state) => {
+        if (state === 'connected') void client.speakNow(LATER, 2)
+      })
+      await client.answer(view)
+    }
+    return { client, spokeEarly: () => early > 0 }
+  }
+
+  it('is not acted upon when it offers: its command is taken once it is checked', async () => {
+    const { client, spokeEarly } = await eager('offers')
+    await seesPictures(client)
+    await vi.waitFor(() => expect(view.commands).toEqual(['pause']))
+    expect(spokeEarly()).toBe(true)
+    expect(view.heard).toEqual([])
+  })
+
+  it('is not acted upon when it answers: its sound is heard once it is checked', async () => {
+    const { client, spokeEarly } = await eager('answers')
+    await seesPictures(client)
+    await vi.waitFor(() => expect(view.heard).toEqual([LATER]))
+    expect(spokeEarly()).toBe(true)
+  })
+
+  it.each([
+    'offers',
+    'answers',
+  ] as const)('is never acted upon from anybody else, that %s', async (how) => {
+    const { fingerprint } = await stranger()
+    const { client, spokeEarly } = await eager(how, names(fingerprint))
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect({ heard: view.heard, commands: view.commands, packets: client.packets }).toEqual({
+      heard: [],
+      commands: [],
+      packets: 0,
+    })
+    expect(spokeEarly()).toBe(true)
+    await refused(client, 'another certificate')
   })
 })
 

@@ -39,9 +39,15 @@ export interface HandshakeFailure {
 export type HandshakeFailureListener = (failure: HandshakeFailure) => void
 
 export interface DtlsTransport {
-  readonly iceTransport: { readonly connection: IceConnection }
+  readonly iceTransport: {
+    readonly connection: IceConnection
+    /** `connected` once the peer can be reached, which is when a handshake would start. */
+    readonly onStateChange: { subscribe(listener: (state: string) => void): unknown }
+  }
   dataReceiver: (data: Buffer) => void
   readonly onStateChange: { subscribe(listener: (state: string) => void): unknown }
+  /** Whether a description named a certificate for the peer: without one no handshake starts. */
+  readonly hasRemoteParameters: boolean
   /** `error` is said once, for a handshake that the stack ended. */
   addEventListener: (type: 'error', listener: HandshakeFailureListener) => void
 }
@@ -68,9 +74,12 @@ export const isDtlsTransport = (value: unknown): value is DtlsTransport =>
   isObject(value) &&
   typeof value.dataReceiver === 'function' &&
   typeof value.addEventListener === 'function' &&
+  typeof value.hasRemoteParameters === 'boolean' &&
   isObject(value.onStateChange) &&
   typeof value.onStateChange.subscribe === 'function' &&
   isObject(value.iceTransport) &&
+  isObject(value.iceTransport.onStateChange) &&
+  typeof value.iceTransport.onStateChange.subscribe === 'function' &&
   isIceConnection(value.iceTransport.connection)
 
 export const isIceProtocol = (value: unknown): value is IceProtocol =>
