@@ -3,6 +3,7 @@ import {
   encodeMediaText,
   errMsg,
   type HubMessage,
+  type LiveHubSide,
   type IScopedLogger,
   type LiveProtocolDefault,
   MEDIA_FEATURES,
@@ -82,6 +83,8 @@ export interface MediaSessionDeps {
   /** One for all sessions: the values of cameras. Absent: none are placed on a stream. */
   readonly values?: StreamValueSources
   readonly clock?: SessionClock
+  /** Told of each stream that ended, with the numbers of its line in the log. Absent: nobody reads them. */
+  readonly onStreamEnded?: (facts: LiveHubSide) => void
 }
 
 /** Who ended the connection: `null` when the link was lost and there is nobody to tell. */
@@ -104,6 +107,10 @@ interface OpenStream {
 }
 
 const isLive = (request: OpenRequest): request is LiveOpenRequest => request.start.kind === 'live'
+
+/** Of a stream that was opened. `null`: the opener never answered. */
+const openMsOf = ({ openMs }: Readonly<Record<string, unknown>>): number | null =>
+  typeof openMs === 'number' ? openMs : null
 
 /** `reason`: as `endStream` writes it. */
 const CLOSED_BY_PAGE = 'closed by the page'
@@ -634,10 +641,9 @@ export class MediaSession {
     const did = open.media?.close() ?? { openMs: null }
     // The last lines of a connection are as few as its streams, and are always written.
     const log = this.ended ? this.deps.logger : this.log
-    log.info('media stream ended', {
-      tags: { deviceId: open.deviceId },
-      meta: { stream, reason, detail, carrier: this.deps.carrier.kind, ...did },
-    })
+    const meta = { stream, reason, detail, carrier: this.deps.carrier.kind, ...did }
+    log.info('media stream ended', { tags: { deviceId: open.deviceId }, meta })
+    this.deps.onStreamEnded?.({ ...meta, openMs: openMsOf(did), deviceId: open.deviceId })
   }
 
   /** What this connection serves: recordings, clips and talk only where this host has them. */

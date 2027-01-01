@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - media-library gains the methods for the files of a title, its bin and history, for administrators only.
+- A typed report for a test of the live protocol, and the meter of its receiving end.
 
 ## [0.1.203] - 2026-12-31
 

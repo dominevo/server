@@ -1,0 +1,147 @@
+/**
+ * The receiving end of a test of the live protocol.
+ *
+ * Disarm (each was run): lateness against the first arrival -> "the first one was the late one"; no look
+ * at the end -> "stands at the end"; the run not read -> "another run"; other streams counted -> "of its
+ * stream only".
+ */
+import { describe, expect, it } from 'vitest'
+import type { MediaHeader } from '../header.js'
+import { LiveReceivingSideSchema } from '../live-test-report.js'
+import { ReceivingMeter } from '../receiving-meter.js'
+
+const header = (
+  kind: MediaHeader['kind'],
+  timeMs: number,
+  more: Partial<MediaHeader> = {},
+): MediaHeader => ({
+  kind,
+  flags: { keyframe: false, more: false, burst: false, still: false, discontinuity: false },
+  seq: 0,
+  timeMs,
+  ptsMinusDtsMs: 0,
+  epoch: 1,
+  run: 1,
+  stream: 1,
+  ...more,
+})
+const key = { keyframe: true, more: false, burst: false, still: false, discontinuity: false }
+
+/** Pictures every 40 ms, each `lateMs(n)` after its time. */
+function watched(count: number, lateMs: (picture: number) => number = () => 0): ReceivingMeter {
+  const meter = new ReceivingMeter(1)
+  for (let picture = 0; picture < count; picture += 1) {
+    const flags = picture % 25 === 0 ? key : undefined
+    const more = flags === undefined ? {} : { flags }
+    meter.media(
+      header('video-unit', 9_000 + picture * 40, more),
+      5_000,
+      100 + picture * 40 + lateMs(picture),
+    )
+  }
+  return meter
+}
+
+describe('the receiving end of a test', () => {
+  it('counts what arrived, and gives a report the schema takes', () => {
+    const meter = watched(100)
+    meter.text({ t: 'drop', stream: 1, pictures: 3, durationMs: 120 }, 500)
+    const report = meter.report(100 + 99 * 40)
+    expect(LiveReceivingSideSchema.parse(report)).toEqual(report)
+    expect(report).toMatchObject({
+      firstPictureMs: 100,
+      pictures: 100,
+      keyframes: 4,
+      runs: 1,
+      leftOut: 3,
+      stoodStill: 0,
+      pictureKbps: Math.round((100 * 5_000 * 8) / (99 * 40)),
+      pictureLateness: { medianMs: 0, p95Ms: 0, maxMs: 0 },
+    })
+  })
+
+  it('measures lateness against the best of the run: the first one was the late one', () => {
+    const report = watched(100, (picture) =>
+      picture === 0 ? 200 : picture % 10 === 0 ? 80 : 0,
+    ).report(5_000)
+    expect(report.pictureLateness).toEqual({ medianMs: 0, p95Ms: 80, maxMs: 200 })
+  })
+
+  it('counts a picture that stood, also one that stands at the end', () => {
+    const meter = watched(50, (picture) => (picture >= 25 ? 900 : 0))
+    expect(meter.report(100 + 49 * 40 + 900)).toMatchObject({
+      stoodStill: 1,
+      stoodStillLongestMs: 940,
+    })
+    expect(meter.report(100 + 49 * 40 + 900 + 3_000)).toMatchObject({
+      stoodStill: 2,
+      stoodStillLongestMs: 3_000,
+    })
+    expect(meter.timeline.map(({ what, detail }) => `${what} ${String(detail)}`)).toEqual([
+      'stood still 940 ms',
+    ])
+  })
+
+  it('takes another run for another clock, and says how many there were', () => {
+    const meter = watched(50)
+    // The source was dialled again: its times begin anew, far from the ones before.
+    for (let picture = 0; picture < 50; picture += 1) {
+      meter.media(header('video-unit', picture * 40, { run: 2 }), 5_000, 2_100 + picture * 40)
+    }
+    expect(meter.report(4_100)).toMatchObject({
+      runs: 2,
+      pictures: 100,
+      pictureLateness: { medianMs: 0, p95Ms: 0, maxMs: 0 },
+    })
+  })
+
+  it('finds the holes in the sound, and how much is missing', () => {
+    const meter = new ReceivingMeter(1)
+    const frames = Array.from({ length: 100 }, (_, frame) => frame).filter(
+      (frame) => frame !== 40 && (frame < 60 || frame >= 70),
+    )
+    for (const frame of frames) meter.media(header('audio-frame', frame * 64), 250, frame * 64 + 30)
+    expect(meter.report(7_000)).toMatchObject({
+      soundFrames: 89,
+      soundHoles: 2,
+      soundMissingMs: 64 + 10 * 64,
+      soundLateness: { medianMs: 0, p95Ms: 0, maxMs: 0 },
+    })
+  })
+
+  it('keeps each change of what is served, and the end, of its stream only', () => {
+    const meter = new ReceivingMeter(1)
+    const served = { profiles: ['high' as const, 'low' as const], codecPath: 'as-is' as const }
+    const facts = { audio: true, talk: false, recorded: false }
+    const low = {
+      served: 'low' as const,
+      reduced: null,
+      auto: { step: 'low' as const, why: 'start' as const },
+    }
+    meter.text({ t: 'opened', stream: 2, ...served, ...facts, ...low }, 10)
+    meter.text({ t: 'opened', stream: 1, ...served, ...facts, ...low }, 120)
+    meter.media(header('video-unit', 0, { stream: 2 }), 5_000, 130)
+    meter.text(
+      {
+        t: 'profile',
+        stream: 1,
+        codecPath: 'as-is',
+        served: 'high',
+        reduced: null,
+        auto: { step: 'high', why: 'link-proven' },
+      },
+      4_000,
+    )
+    meter.text({ t: 'ended', stream: 1, reason: 'source-lost', fallback: false }, 9_000)
+    expect(meter.report(20_000)).toMatchObject({
+      openedMs: 120,
+      pictures: 0,
+      steps: [
+        { atMs: 120, served: 'low', reduced: null, why: 'start' },
+        { atMs: 4_000, served: 'high', reduced: null, why: 'link-proven' },
+      ],
+      ended: 'source-lost',
+      stoodStill: 0,
+    })
+  })
+})

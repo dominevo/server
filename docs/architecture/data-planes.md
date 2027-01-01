@@ -816,6 +816,15 @@ says `sound-only`; `open` with `pictures: false` on a live start. Without the fi
   the last 10 s, held back up to 400 ms more for sound that comes in bursts. `sounding` is told when the playhead of its
   element moves, and when it has not for a second; a hub without the feature is named `sound-only-unserved`. It waits
   12 s for `opened`, and comes back after a failure with the pauses of a view.
+
+**A test of the protocol** (`media-diagnostics/live-test.ts`, planning#1792). `runLiveTest` opens one real stream on a
+connection of its own, follows it for the length of its scenario and gives a `LiveTestReport`
+(`packages/types/src/media-protocol/live-test-report.ts`): the receiving side from `ReceivingMeter` (opening, pictures,
+rate, what the hub left out, pictures that stood, lateness against the best of each run, holes in the sound, each change
+of what is served) and the hub's side, which is the numbers of `media stream ended`, handed to `onStreamEnded` of the
+session. A scenario names its line. Anything but `as-is` is made by `shapeCarrier` on the hub's side of the test's own
+carrier: a speed, a way there and back, a hole, a speed that falls, or lost packets as the wait for their second sending.
+It is a model of an ordered carrier and not of a network: what a carrier does to its own speed after a loss is not in it.
 - **The rest is a view's.** The same rights, the same refusals; `talk` and `setAudio` work. A recording, a clip and the
   commands of pictures are refused with `command-unsupported`.
 
