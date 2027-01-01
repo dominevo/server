@@ -1,7 +1,7 @@
 ---
 title: Films a player cannot take as they are — the decision, the converter, the stream
 covers:
-  - packages/addon-media-transcode/**
+  - packages/addon-media-library/src/converter/**
   - packages/addon-media-library/src/stream-session.ts
   - packages/addon-media-library/src/stream-decision.ts
   - packages/addon-media-library/src/stream-subtitles.ts
@@ -14,17 +14,32 @@ covers:
   - packages/addon-media-library/src/keyframe-index.ts
   - packages/types/src/capabilities/media-transcode.cap.ts
 applies-to:
-  - packages/addon-media-transcode/src/**
+  - packages/addon-media-library/src/converter/**
   - packages/addon-media-library/src/stream-session.ts
   - packages/addon-media-library/src/stream-decision.ts
   - packages/addon-media-library/src/stream-subtitles.ts
-last-verified: 2026-12-31
+last-verified: 2027-01-01
 ---
 
 # Films a player cannot take as they are
 
 Why it is like this: [D1261](../decisions/adr-1261-a-film-a-player-cannot-take-is-copied-into-a-whole-film-playlist-behind-a-token-in-its-path.md);
 the limit and the guard: [D1282](../decisions/adr-1282-film-conversions-are-limited-per-node-and-give-way-to-the-cameras-detection.md).
+
+## One package, one runner
+
+The library and the converter are two addons of one package, `@dominevo/addon-media-library`
+([D1342](../decisions/adr-1342-media-and-its-converter-are-one-package-and-one-runner-and-a-package-whose-addons-moved-into-a-bundle-is-superseded.md)):
+`media-library` (sources in `src/`) and `media-transcode` (sources in `src/converter/`), both in the
+runner `media` (`execution.group`). They are installed, updated and removed together. ffmpeg stays a
+child process of the converter; a fault that ends the runner ends both addons, and the respawn brings
+both back. Each addon keeps its own id, and with it its settings, its data folder
+(`addons-data/media-transcode`) and its capability: they still talk only through `ctx.api`.
+
+The converter was a package of its own until 0.1.5. A hub that still holds
+`@dominevo/addon-media-transcode` does not load it once this package declares `media-transcode`
+(`package-superseded` in the log), and removes its folder when the converter runs from here: see
+"Retiring a published package" in [update-and-release.md](./update-and-release.md).
 
 ## Who does what
 

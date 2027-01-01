@@ -145,7 +145,7 @@ const LIGHT_SHARDS = ['light-a', 'light-b', 'light-c', 'light-d']
 // never fall between shards. Refresh the weights when a run shows a group more
 // than ~15% over the others (seconds of vitest Duration, parallel=2 lane).
 const LIGHT_WEIGHTS = {
-  '@dominevo/addon-media-library': 361,
+  '@dominevo/addon-media-library': 414,
   '@dominevo/addon-provider-homeassistant': 177,
   '@dominevo/addon-provider-reolink': 172,
   '@dominevo/addon-ai': 119,
@@ -163,7 +163,6 @@ const LIGHT_WEIGHTS = {
   '@dominevo/addon-export-hap': 73,
   '@dominevo/addon-provider-hikvision': 66,
   '@dominevo/addon-provider-esphome': 54,
-  '@dominevo/addon-media-transcode': 53,
   '@dominevo/addon-provider-unraid': 52,
   '@dominevo/addon-provider-dreame': 49,
   '@dominevo/addon-provider-enpal': 49,

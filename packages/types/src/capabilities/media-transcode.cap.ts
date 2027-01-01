@@ -4,7 +4,7 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
 
 /**
  * `media-transcode` — a library film that a player cannot take as it is, delivered as a segmented
- * playlist. A hub-placed singleton owned by `addon-media-transcode`; `media-library` is its only
+ * playlist. A hub-placed singleton owned by the `media-transcode` addon of `addon-media-library`; `media-library` is its only
  * caller, and stays the only judge of who may see a title: this side asks it again while a session
  * is being read (`conversionSource`): a hidden title stops within ten seconds, a disabled account or a
  * withdrawn right within about fifteen (D1261).

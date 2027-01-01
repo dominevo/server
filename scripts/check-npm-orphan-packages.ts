@@ -65,6 +65,8 @@ const RETIRED: Readonly<Record<string, string>> = {
     'deleted 2026-10-08 (D763) — decoder registration always resolved to nodeav; unpublished',
   '@dominevo/addon-export-ha-mqtt':
     "addon id 'export-ha-mqtt' superseded by 'homeassistant-export' in @dominevo/addon-provider-homeassistant; unpublished",
+  '@dominevo/addon-media-transcode':
+    "addon id 'media-transcode' moved into @dominevo/addon-media-library as its second entry (D1342); deprecated",
   '@dominevo/addon-metrics-glances':
     "addon id 'metrics-glances' superseded by the metrics-native builtin; unpublished",
   '@dominevo/addon-mqtt-client':

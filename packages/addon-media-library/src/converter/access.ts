@@ -1,5 +1,5 @@
 /**
- * Whether the person of a stream may still have its film. The library is another process and the
+ * Whether the person of a stream may still have its film. The library is another addon and the
  * only judge; its answer is used for ten seconds at most, however many requests come. The library
  * itself reads accounts and rights at most five seconds late, so those take up to fifteen.
  */

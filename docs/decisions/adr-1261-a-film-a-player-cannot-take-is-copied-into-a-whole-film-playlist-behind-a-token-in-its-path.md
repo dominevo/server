@@ -5,7 +5,7 @@ status: accepted
 date: 2026-12-25
 supersedes:
 applies-to:
-  - packages/addon-media-transcode/src/**
+  - packages/addon-media-library/src/converter/**
   - packages/addon-media-library/src/stream-session.ts
   - packages/addon-media-library/src/stream-decision.ts
   - packages/addon-media-library/src/keyframe-index.ts
