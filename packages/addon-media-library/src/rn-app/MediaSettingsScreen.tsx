@@ -4,6 +4,9 @@
  * such tab, and tabs are drawn only when there is more than one. A tab that was opened stays mounted
  * behind the others: a change that was not saved is still there, with its Save / Discard.
  *
+ * On a viewer with host API 38 the Library and Services tabs are rows that each open a page, and
+ * coming back finds the tab that was left. An older viewer draws the addon's forms in those tabs.
+ *
  * "You" holds the signed-in PERSON's playback preferences, which the hub keeps: they follow the
  * person to every device, how the subtitles look included (on its own page). Each applies at once
  * (no Save / Discard).
@@ -25,7 +28,6 @@ import {
 import { languageName, PREFERRED_LANGUAGES } from './media-tracks.js'
 import * as ViewerKit from '@dominevo/viewer-kit'
 import {
-  SegmentedTabs,
   Section,
   SelectRow,
   ToggleRow,
@@ -34,11 +36,13 @@ import {
   useKitTheme,
   type SelectOption,
   KitScreenScroll,
+  SegmentedTabs,
 } from '@dominevo/viewer-kit'
 import { HAS_ADMIN_KIT, MediaAdminForm, MediaPeopleSettings } from './MediaAdminSection.js'
 import { MediaBinSettingsRow } from './components/MediaBinSettingsRow.js'
 import { MediaMyAgeLimit } from './components/MediaMyAgeLimit.js'
 import { MediaNotifications } from './components/MediaNotifications.js'
+import { MediaLibraryRows, MediaServiceRows } from './components/MediaSettingsRows.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { PRESET_LABEL } from './components/MediaSubtitlePresets.js'
 import { MediaValueRow } from './components/MediaValueRow.js'
@@ -62,6 +66,10 @@ const INTRO_SKIP_LABEL: Record<IntroSkipMode, string> = {
 const PAGE_MAX_WIDTH = 760
 const TABS_MAX_WIDTH = 520
 
+/** A viewer with the settings pages' pieces (host API 38); an older one draws the forms in the tabs. */
+function hasSettingsPages(): boolean {
+  return HAS_ADMIN_KIT && typeof ViewerKit.ReorderList === 'function'
+}
 /** Read once: a viewer has the notifications or it does not. */
 const HAS_NOTIFY_KIT = hasNotifyKit(ViewerKit)
 
@@ -88,37 +96,56 @@ export function MediaSettingsBody(): React.JSX.Element {
   return HAS_ADMIN_KIT ? <GatedSettings /> : <YourSettings />
 }
 
-function GatedSettings(): React.JSX.Element {
+/** One tab of the Media settings, as the kit takes it in `settings.tabs` from host API 39. */
+export interface MediaSettingsTabEntry {
+  readonly id: MediaSettingsTab
+  /** Already translated. */
+  readonly label: string
+  readonly render: () => React.JSX.Element
+}
+
+/**
+ * The tabs of the Media settings, declared once: those this person is offered. `settings.render`
+ * draws them below; the same list is what a host at API 39 takes as `settings.tabs`.
+ * Needs a viewer with the administration pieces (`HAS_ADMIN_KIT`).
+ */
+export function useMediaSettingsTabs(): readonly MediaSettingsTabEntry[] {
   const t = useMediaT()
   const isAdmin = useKitIsAdmin()
+  return MEDIA_SETTINGS_TABS.filter(
+    ({ id, adminOnly }) => (isAdmin || !adminOnly) && (HAS_NOTIFY_KIT || id !== 'notify'),
+  ).map(({ id, labelKey }) => ({ id, label: t(labelKey), render: () => <TabBody id={id} /> }))
+}
+
+/** A plain tab row over the selected tab. */
+function GatedSettings(): React.JSX.Element {
+  const tabs = useMediaSettingsTabs()
   const [tab, setTab] = useState<MediaSettingsTab>('you')
   const [opened, setOpened] = useState<readonly MediaSettingsTab[]>(['you'])
-  const offered = MEDIA_SETTINGS_TABS.filter(
-    ({ id, adminOnly }) => (isAdmin || !adminOnly) && (HAS_NOTIFY_KIT || id !== 'notify'),
-  )
-  const isOffered = (id: MediaSettingsTab): boolean => offered.some((held) => held.id === id)
-  const active = isOffered(tab) ? tab : 'you'
+  const active = tabs.some((held) => held.id === tab) ? tab : 'you'
   const open = (next: MediaSettingsTab): void => {
     setTab(next)
     setOpened((current) => (current.includes(next) ? current : [...current, next]))
   }
   return (
     <View style={styles.tabbed}>
-      {offered.length > 1 ? (
+      {tabs.length > 1 ? (
         <View style={styles.tabs}>
           <SegmentedTabs<MediaSettingsTab>
-            options={offered.map(({ id, labelKey }) => ({ id, label: t(labelKey) }))}
+            options={tabs.map(({ id, label }) => ({ id, label }))}
             value={active}
             onChange={open}
             testID="media-settings-tabs"
           />
         </View>
       ) : null}
-      {opened.filter(isOffered).map((id) => (
-        <View key={id} style={id === active ? null : styles.behind}>
-          <TabBody id={id} />
-        </View>
-      ))}
+      {tabs
+        .filter(({ id }) => opened.includes(id))
+        .map(({ id, render }) => (
+          <View key={id} style={id === active ? null : styles.behind}>
+            {render()}
+          </View>
+        ))}
     </View>
   )
 }
@@ -130,6 +157,7 @@ interface TabBodyProps {
 function TabBody({ id }: TabBodyProps): React.JSX.Element {
   if (id === 'notify') return <MediaNotifications />
   if (id === 'library') {
+    if (hasSettingsPages()) return <MediaLibraryRows />
     return (
       <View style={styles.body}>
         <MediaAdminForm sectionIds={LIBRARY_SECTIONS} />
@@ -137,7 +165,10 @@ function TabBody({ id }: TabBodyProps): React.JSX.Element {
       </View>
     )
   }
-  if (id === 'services') return <MediaAdminForm sectionIds={SERVICES_SECTIONS} />
+  if (id === 'services') {
+    if (hasSettingsPages()) return <MediaServiceRows />
+    return <MediaAdminForm sectionIds={SERVICES_SECTIONS} />
+  }
   if (id === 'people') return <MediaPeopleSettings />
   return <YourSettings />
 }

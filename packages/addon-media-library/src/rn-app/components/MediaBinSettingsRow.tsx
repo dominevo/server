@@ -10,34 +10,39 @@ import { useMediaT } from '../use-media-t.js'
 import { MediaValueRow } from './MediaValueRow.js'
 
 export function MediaBinSettingsRow(): React.JSX.Element {
+  return (
+    <Section>
+      <MediaBinRow last />
+    </Section>
+  )
+}
+
+/** The row itself, for a card that holds other rows. */
+export function MediaBinRow({ last = false }: { readonly last?: boolean }): React.JSX.Element {
   const t = useMediaT()
   const locale = useMediaLanguage()
   const nav = useMediaNav()
   const bin = useBinList()
   const data = bin.data
   return (
-    <Section>
-      <MediaValueRow
-        testID="media-settings-bin"
-        icon="trash-2"
-        label={t('media.files.bin.title')}
-        line={
-          data === undefined
-            ? bin.isError
-              ? t('media.files.bin.loadFailed')
-              : null
-            : data.entries.length === 0
-              ? t('media.files.bin.isEmpty')
-              : t('media.files.bin.entries', { count: data.entries.length })
-        }
-        value={
-          data === undefined || data.entries.length === 0
-            ? ''
-            : formatBytes(data.totalBytes, locale)
-        }
-        onPress={() => nav.open(MEDIA_BIN)}
-        last
-      />
-    </Section>
+    <MediaValueRow
+      testID="media-settings-bin"
+      icon="trash-2"
+      label={t('media.files.bin.title')}
+      line={
+        data === undefined
+          ? bin.isError
+            ? t('media.files.bin.loadFailed')
+            : null
+          : data.entries.length === 0
+            ? t('media.files.bin.isEmpty')
+            : t('media.files.bin.entries', { count: data.entries.length })
+      }
+      value={
+        data === undefined || data.entries.length === 0 ? '' : formatBytes(data.totalBytes, locale)
+      }
+      onPress={() => nav.open(MEDIA_BIN)}
+      last={last}
+    />
   )
 }

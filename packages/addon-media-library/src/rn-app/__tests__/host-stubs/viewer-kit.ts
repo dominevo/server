@@ -378,6 +378,81 @@ function KitRow(p: {
   )
 }
 
+interface ReorderProps {
+  readonly rows: readonly {
+    readonly id: string
+    readonly label: string
+    readonly value?: string
+    readonly onPress?: () => void
+  }[]
+  readonly onReorder: (ids: string[]) => void
+}
+/** Each row with its "move up", as a screen reader has it on the kit's handle. */
+function KitReorderList(p: ReorderProps): ReturnType<typeof createElement> {
+  const ids = p.rows.map((row) => row.id)
+  const up = (at: number): string[] =>
+    ids.map((id, i) => (i === at - 1 ? (ids[at] ?? id) : i === at ? (ids[at - 1] ?? id) : id))
+  return createElement(
+    'ol',
+    null,
+    p.rows.map((row, index) =>
+      createElement(
+        'li',
+        { key: row.id, 'data-testid': `reorder-${row.id}` },
+        createElement('button', { type: 'button', onClick: row.onPress }, row.label),
+        createElement('span', null, row.value),
+        index === 0
+          ? null
+          : createElement(
+              'button',
+              { type: 'button', onClick: () => p.onReorder(up(index)) },
+              `Move up ${row.label}`,
+            ),
+      ),
+    ),
+  )
+}
+/** Host API 38. Absent by default, like an older viewer; a spec sets it. */
+export let ReorderList: typeof KitReorderList | undefined
+export function setKitReorderList(present: boolean): void {
+  ReorderList = present ? KitReorderList : undefined
+}
+export const SaveDiscardBar = (p: {
+  readonly onSave: () => void
+  readonly onDiscard: () => void
+}): ReturnType<typeof createElement> =>
+  createElement(
+    'div',
+    null,
+    createElement('button', { type: 'button', onClick: p.onSave }, 'Save'),
+    createElement('button', { type: 'button', onClick: p.onDiscard }, 'Discard'),
+  )
+export const KEEP_SECRET = { kind: 'keep' } as const
+export const SecretField = (p: {
+  readonly label: string
+  readonly isSet: boolean
+  readonly change: { readonly kind: string; readonly value?: string }
+  readonly onChange: (change: { readonly kind: string; readonly value?: string }) => void
+}): ReturnType<typeof createElement> =>
+  createElement(
+    'div',
+    null,
+    createElement('span', null, p.isSet ? 'Set' : 'Not set'),
+    createElement('input', {
+      'aria-label': p.label,
+      value: p.change.value ?? '',
+      onChange: (e: { readonly target: { readonly value: string } }) =>
+        p.onChange(e.target.value === '' ? KEEP_SECRET : { kind: 'set', value: e.target.value }),
+    }),
+    p.isSet
+      ? createElement(
+          'button',
+          { type: 'button', onClick: () => p.onChange({ kind: 'clear' }) },
+          'Clear',
+        )
+      : null,
+  )
+
 export const MenuRow = (p: {
   readonly label: string
   readonly selected?: boolean

@@ -24,6 +24,8 @@ export interface MediaValueRowProps {
   readonly wrap?: boolean
   /** A catalog icon before the name. */
   readonly icon?: string
+  /** A mark before the name (a status dot), in the icon's place. Only the kit's `Row` draws it. */
+  readonly leading?: React.ReactNode
   readonly last?: boolean
   readonly testID?: string
 }
@@ -38,6 +40,7 @@ export function MediaValueRow({
   checked,
   wrap = false,
   icon,
+  leading,
   last = false,
   testID,
 }: MediaValueRowProps): React.JSX.Element {
@@ -57,6 +60,7 @@ export function MediaValueRow({
         {...option}
         {...(wrap ? { wrap: true } : {})}
         {...(icon === undefined ? {} : { icon })}
+        {...(leading === undefined ? {} : { leading })}
         last={last}
       />
     )

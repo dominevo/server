@@ -1,5 +1,6 @@
 import {
   type ConfigUISchema,
+  type ConfigUISchemaWithValues,
   MEDIA_BIN_KEEP_DAYS_DEFAULT,
   MEDIA_BIN_KEEP_DAYS_MAX,
   MediaBinKeepDaysSchema,
@@ -152,11 +153,11 @@ export const MediaLibrarySettingsSchema = z.object({
   folderRoots: z.string().default(''),
   /** Plain folders of arbitrary videos (the Videos section), one absolute path per line; a path in both lists is a videos folder. */
   videoRoots: z.string().default(''),
-  rescanMinutes: z.number().int().min(0).default(60),
+  rescanMinutes: z.coerce.number().int().min(0).default(60),
   /** Days a file moved to the bin is kept before it is deleted. */
   binKeepDays: MediaBinKeepDaysSchema.default(MEDIA_BIN_KEEP_DAYS_DEFAULT),
   /** Quiet minutes without a new episode of a followed series before one "ready to watch" event names them all. */
-  readyGroupWindowMin: z.number().int().min(1).max(120).default(10),
+  readyGroupWindowMin: z.coerce.number().int().min(1).max(120).default(10),
   /** Scrub thumbnails, generated in the background with ffmpeg and cached under the addon's data dir. */
   trickplay: z.boolean().default(true),
   /** Intro and ending markers per episode, found in the background from the audio a season shares. */
@@ -364,24 +365,30 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
   sections: [
     {
       id: 'series',
-      title: 'Series source',
+      title: 'Sonarr',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_series.title',
       fields: [
         {
           type: 'boolean',
           key: 'seriesArrSourceEnabled',
-          label: 'Use Sonarr as a source',
+          label: 'Use as a source',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesArrSourceEnabled.label',
-          description:
-            'Off keeps the URL and key (the follow import still reads Sonarr) but stops scanning it.',
+          description: 'Off: the address and key stay saved',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesArrSourceEnabled.description',
         },
+      ],
+    },
+    {
+      id: 'seriesConnection',
+      title: 'Connection',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_seriesConnection.title',
+      fields: [
         {
           type: 'text',
           key: 'seriesArrUrl',
-          label: 'Sonarr URL',
+          label: 'Address',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesArrUrl.label',
           description:
             'Address of the series app, for example http://192.168.1.20:8989. Empty turns the source off.',
@@ -391,13 +398,20 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
         {
           type: 'password',
           key: 'seriesArrKey',
-          label: 'Sonarr API key',
+          label: 'API key',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesArrKey.label',
         },
+      ],
+    },
+    {
+      id: 'seriesFolders',
+      title: 'Folders',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_seriesFolders.title',
+      fields: [
         {
           type: 'text',
           key: 'seriesPathFrom',
-          label: 'Path in Sonarr',
+          label: 'In Sonarr',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesPathFrom.label',
           description: 'The library folder as the series app sees it, for example /tv.',
           descriptionKey:
@@ -409,7 +423,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           node: { kind: 'hub' },
           list: false,
           pick: 'directory',
-          label: 'Path on this hub',
+          label: 'On this hub',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_series.seriesPathTo.label',
           description: 'Where the same folder is mounted on this hub.',
           descriptionKey:
@@ -418,25 +432,72 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
       ],
     },
     {
+      id: 'seriesImport',
+      title: 'Import',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_seriesImport.title',
+      fields: [
+        {
+          type: 'addon-action-button',
+          addonId: 'media-library',
+          key: '__arr-follow-preview-series',
+          label: 'See what would be imported',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_series.__arr-follow-preview-series.label',
+          description:
+            'Lists the series Sonarr monitors that would be followed here. Writes nothing.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_series.__arr-follow-preview-series.description',
+          buttonLabel: 'Preview',
+          action: 'arrFollowImportPreview',
+          paramsStatic: { kind: 'series' },
+          successMessage: '{message}',
+        },
+        {
+          type: 'addon-action-button',
+          addonId: 'media-library',
+          key: '__arr-follow-run-series',
+          label: 'Import followed series',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_series.__arr-follow-run-series.label',
+          description:
+            'Follows every series Sonarr monitors. Those already followed stay as they are.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_series.__arr-follow-run-series.description',
+          buttonLabel: 'Import follows',
+          action: 'arrFollowImportRun',
+          variant: 'primary',
+          paramsStatic: { kind: 'series' },
+          confirmMessage: 'Follow every series Sonarr monitors?',
+          successMessage: '{message}',
+        },
+      ],
+    },
+    {
       id: 'movies',
-      title: 'Movies source',
+      title: 'Radarr',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_movies.title',
       fields: [
         {
           type: 'boolean',
           key: 'moviesArrSourceEnabled',
-          label: 'Use Radarr as a source',
+          label: 'Use as a source',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.label',
-          description:
-            'Off keeps the URL and key (the follow import still reads Radarr) but stops scanning it.',
+          description: 'Off: the address and key stay saved',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesArrSourceEnabled.description',
         },
+      ],
+    },
+    {
+      id: 'moviesConnection',
+      title: 'Connection',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_moviesConnection.title',
+      fields: [
         {
           type: 'text',
           key: 'moviesArrUrl',
-          label: 'Radarr URL',
+          label: 'Address',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesArrUrl.label',
           description:
             'Address of the movies app, for example http://192.168.1.20:7878. Empty turns the source off.',
@@ -446,13 +507,20 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
         {
           type: 'password',
           key: 'moviesArrKey',
-          label: 'Radarr API key',
+          label: 'API key',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesArrKey.label',
         },
+      ],
+    },
+    {
+      id: 'moviesFolders',
+      title: 'Folders',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_moviesFolders.title',
+      fields: [
         {
           type: 'text',
           key: 'moviesPathFrom',
-          label: 'Path in Radarr',
+          label: 'In Radarr',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesPathFrom.label',
           description: 'The library folder as the movies app sees it, for example /movies.',
           descriptionKey:
@@ -464,7 +532,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           node: { kind: 'hub' },
           list: false,
           pick: 'directory',
-          label: 'Path on this hub',
+          label: 'On this hub',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_movies.moviesPathTo.label',
           description: 'Where the same folder is mounted on this hub.',
           descriptionKey:
@@ -473,8 +541,49 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
       ],
     },
     {
+      id: 'moviesImport',
+      title: 'Import',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_moviesImport.title',
+      fields: [
+        {
+          type: 'addon-action-button',
+          addonId: 'media-library',
+          key: '__arr-follow-preview-movies',
+          label: 'See what would be imported',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_movies.__arr-follow-preview-movies.label',
+          description:
+            'Lists the movies Radarr monitors that would be followed here. Writes nothing.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_movies.__arr-follow-preview-movies.description',
+          buttonLabel: 'Preview',
+          action: 'arrFollowImportPreview',
+          paramsStatic: { kind: 'movie' },
+          successMessage: '{message}',
+        },
+        {
+          type: 'addon-action-button',
+          addonId: 'media-library',
+          key: '__arr-follow-run-movies',
+          label: 'Import followed movies',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_movies.__arr-follow-run-movies.label',
+          description:
+            'Follows every movie Radarr monitors. Those already followed stay as they are.',
+          descriptionKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_movies.__arr-follow-run-movies.description',
+          buttonLabel: 'Import follows',
+          action: 'arrFollowImportRun',
+          variant: 'primary',
+          paramsStatic: { kind: 'movie' },
+          confirmMessage: 'Follow every movie Radarr monitors?',
+          successMessage: '{message}',
+        },
+      ],
+    },
+    {
       id: 'folders',
-      title: 'Folders',
+      title: 'Series and movies',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.title',
       fields: [
         {
@@ -484,12 +593,19 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           list: true,
           listStorage: 'lines',
           pick: 'directory',
-          label: 'Folders to walk',
+          label: 'Folders',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.folderRoots.label',
           description: 'Folders on this hub. Files the arr apps do not know are added from here.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.folderRoots.description',
         },
+      ],
+    },
+    {
+      id: 'videos',
+      title: 'Personal videos',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_videos.title',
+      fields: [
         {
           type: 'node-path',
           key: 'videoRoots',
@@ -504,15 +620,125 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.videoRoots.description',
         },
+      ],
+    },
+    {
+      id: 'updates',
+      title: 'Updating',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_updates.title',
+      fields: [
         {
-          type: 'number',
+          type: 'select',
           key: 'rescanMinutes',
-          label: 'Rescan every (minutes)',
+          label: 'Rescan',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.label',
-          description: '0 scans only when asked.',
+          default: '60',
+          options: [
+            {
+              value: '0',
+              label: 'Only when asked',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.o_0',
+            },
+            {
+              value: '15',
+              label: 'Every 15 minutes',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.o_15',
+            },
+            {
+              value: '30',
+              label: 'Every 30 minutes',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.o_30',
+            },
+            {
+              value: '60',
+              label: 'Every hour',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.o_60',
+            },
+            {
+              value: '180',
+              label: 'Every 3 hours',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.o_180',
+            },
+            {
+              value: '360',
+              label: 'Every 6 hours',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.o_360',
+            },
+            {
+              value: '720',
+              label: 'Every 12 hours',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.o_720',
+            },
+            {
+              value: '1440',
+              label: 'Once a day',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.o_1440',
+            },
+          ],
+        },
+        {
+          type: 'select',
+          key: 'readyGroupWindowMin',
+          label: 'Group new episodes',
+          labelKey:
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.label',
+          description:
+            'New episodes of a followed series that arrive within this quiet window are announced once, as one "ready to watch" event.',
           descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_folders.rescanMinutes.description',
-          min: 0,
+            'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.description',
+          default: '10',
+          options: [
+            {
+              value: '1',
+              label: '1 minute',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.o_1',
+            },
+            {
+              value: '5',
+              label: '5 minutes',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.o_5',
+            },
+            {
+              value: '10',
+              label: '10 minutes',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.o_10',
+            },
+            {
+              value: '15',
+              label: '15 minutes',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.o_15',
+            },
+            {
+              value: '30',
+              label: '30 minutes',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.o_30',
+            },
+            {
+              value: '60',
+              label: '1 hour',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.o_60',
+            },
+            {
+              value: '120',
+              label: '2 hours',
+              labelKey:
+                'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.o_120',
+            },
+          ],
         },
         {
           type: 'number',
@@ -526,26 +752,19 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           min: 1,
           max: MEDIA_BIN_KEEP_DAYS_MAX,
         },
-        {
-          type: 'number',
-          key: 'readyGroupWindowMin',
-          label: 'Group new episodes for (minutes)',
-          labelKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.label',
-          description:
-            'New episodes of a followed series that arrive within this quiet window are announced once, as one "ready to watch" event.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_folders.readyGroupWindowMin.description',
-          min: 1,
-          max: 120,
-        },
+      ],
+    },
+    {
+      id: 'analysis',
+      title: 'What to prepare',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_analysis.title',
+      fields: [
         {
           type: 'boolean',
           key: 'trickplay',
-          label: 'Scrub thumbnails',
+          label: 'Previews on the seek bar',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.trickplay.label',
-          description:
-            'Generate preview pictures for the seek bar in the background, one ffmpeg at a time at low priority.',
+          description: 'The pictures while you move through a video',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.trickplay.description',
         },
@@ -554,61 +773,55 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           key: 'markers',
           label: 'Skip intro and credits',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_folders.markers.label',
-          description:
-            "Find each episode's opening and ending from the audio the episodes of a season share, in the background, one ffmpeg at a time at low priority.",
+          description: 'Finds by itself where they start and end',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.markers.description',
         },
+      ],
+    },
+    {
+      id: 'analysisWhen',
+      title: 'When',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_analysisWhen.title',
+      description:
+        'New titles are analysed right away, at any hour. The rest waits for these hours of the hub, which may cross midnight. Leave the pause empty for none.',
+      descriptionKey: 'media-library:mediaLibraryAddon.clusterSettings.s_analysisWhen.description',
+      fields: [
         {
           type: 'text',
           key: 'analysisWindowStart',
           placeholder: 'HH:MM',
           pattern: '^([01]\\d|2[0-3]):[0-5]\\d$',
-          label: 'Analysis window starts (HH:MM)',
+          label: 'From',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowStart.label',
-          description:
-            'Backlog analysis (scrub thumbnails and markers of items already known) runs only inside this window, hub local time, HH:MM; the window may wrap midnight. New items are analysed right away. An empty or invalid value uses 01:00–07:00; start equal to end means all day.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowStart.description',
         },
         {
           type: 'text',
           key: 'analysisWindowEnd',
           placeholder: 'HH:MM',
           pattern: '^([01]\\d|2[0-3]):[0-5]\\d$',
-          label: 'Analysis window ends (HH:MM)',
+          label: 'To',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowEnd.label',
-          description:
-            'Where the backlog analysis window ends, HH:MM, hub local time. An empty or invalid value uses 01:00–07:00; start equal to end means all day.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisWindowEnd.description',
         },
         {
           type: 'text',
           key: 'analysisPauseStart',
           placeholder: 'HH:MM',
           pattern: '^([01]\\d|2[0-3]):[0-5]\\d$',
-          label: 'No analysis from (HH:MM)',
+          label: 'Pause from',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisPauseStart.label',
-          description:
-            'Optional: from this hour no backlog analysis starts, for example during the nightly backup. Leave empty for none.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisPauseStart.description',
         },
         {
           type: 'text',
           key: 'analysisPauseEnd',
           placeholder: 'HH:MM',
           pattern: '^([01]\\d|2[0-3]):[0-5]\\d$',
-          label: 'No analysis until (HH:MM)',
+          label: 'Pause to',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.label',
-          description: 'Optional: the end of the pause. Both fields empty means no pause.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_folders.analysisPauseEnd.description',
         },
       ],
     },
@@ -717,7 +930,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
     },
     {
       id: 'subtitles',
-      title: 'Online subtitles',
+      title: 'OpenSubtitles',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.title',
       description:
         'Subtitles provided by OpenSubtitles.com (https://opensubtitles.com). Downloads work without an account, 5 a day; your own free account raises them to 20. Set both the username and the password, or neither.',
@@ -726,7 +939,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
         {
           type: 'password',
           key: 'opensubtitlesUsername',
-          label: 'OpenSubtitles username',
+          label: 'Username',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesUsername.label',
           description:
@@ -737,7 +950,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
         {
           type: 'password',
           key: 'opensubtitlesPassword',
-          label: 'OpenSubtitles password',
+          label: 'Password',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_subtitles.opensubtitlesPassword.label',
           description: 'Optional. Stored in the keychain.',
@@ -748,13 +961,13 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
     },
     {
       id: 'plex',
-      title: 'Import from Plex',
+      title: 'Plex',
       titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.title',
       fields: [
         {
           type: 'text',
           key: 'plexUrl',
-          label: 'Plex server URL',
+          label: 'Address',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexUrl.label',
           description:
             'Address of the Plex Media Server, for example http://192.168.1.20:32400. Used only when you press Preview or Import: nothing is linked or kept in sync.',
@@ -764,16 +977,23 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
         {
           type: 'password',
           key: 'plexToken',
-          label: 'Plex token',
+          label: 'Token',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexToken.label',
           description: "The server owner's X-Plex-Token. Stored in the keychain.",
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexToken.description',
         },
+      ],
+    },
+    {
+      id: 'plexFolders',
+      title: 'Folders',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plexFolders.title',
+      fields: [
         {
           type: 'text',
           key: 'plexPathFrom',
-          label: 'Path in Plex',
+          label: 'In Plex',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathFrom.label',
           description:
             'The library folder as Plex sees it, for example /data/movies. Used to match files by path when the ids do not match.',
@@ -786,12 +1006,19 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           node: { kind: 'hub' },
           list: false,
           pick: 'directory',
-          label: 'Path on this hub',
+          label: 'On this hub',
           labelKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathTo.label',
           description: 'Where the same folder is mounted on this hub.',
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexPathTo.description',
         },
+      ],
+    },
+    {
+      id: 'plexUsers',
+      title: 'Who is who',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plexUsers.title',
+      fields: [
         {
           type: 'textarea',
           key: 'plexUserMap',
@@ -802,11 +1029,20 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           descriptionKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_plex.plexUserMap.description',
         },
+      ],
+    },
+    {
+      id: 'plexImport',
+      title: 'Import',
+      titleKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plexImport.title',
+      description: 'Reads Plex only when you press. Nothing stays linked.',
+      descriptionKey: 'media-library:mediaLibraryAddon.clusterSettings.s_plexImport.description',
+      fields: [
         {
           type: 'addon-action-button',
           addonId: 'media-library',
           key: '__plex-import-preview',
-          label: 'Preview the Plex import',
+          label: 'See what would be imported',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_plex.__plex-import-preview.label',
           description:
@@ -821,7 +1057,7 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
           type: 'addon-action-button',
           addonId: 'media-library',
           key: '__plex-import-run',
-          label: 'Import from Plex',
+          label: 'Import what you have watched',
           labelKey:
             'media-library:mediaLibraryAddon.clusterSettings.s_plex.__plex-import-run.label',
           description:
@@ -874,38 +1110,32 @@ export const MEDIA_LIBRARY_CLUSTER_SCHEMA: ConfigUISchema = {
             'Move watch state and the other per-item state from Sonarr/Radarr items onto the folder items now?',
           successMessage: '{message}',
         },
-        {
-          type: 'addon-action-button',
-          addonId: 'media-library',
-          key: '__arr-follow-preview',
-          label: 'Preview importing follows',
-          labelKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-preview.label',
-          description:
-            'Lists the series and movies Sonarr and Radarr monitor that would be followed here, and the ones already followed. Needs only their URL and API key; the source switch may be off. Writes nothing.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-preview.description',
-          buttonLabel: 'Preview',
-          action: 'arrFollowImportPreview',
-          successMessage: '{message}',
-        },
-        {
-          type: 'addon-action-button',
-          addonId: 'media-library',
-          key: '__arr-follow-run',
-          label: 'Import follows from Sonarr/Radarr',
-          labelKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.label',
-          description:
-            'Follows every monitored series and movie by its TMDB id. A series follows all seasons, or from its first monitored season. Titles already followed are left as they are. Safe to run again. Read the report with the import status.',
-          descriptionKey:
-            'media-library:mediaLibraryAddon.clusterSettings.s_arrimport.__arr-follow-run.description',
-          buttonLabel: 'Import follows',
-          action: 'arrFollowImportRun',
-          variant: 'primary',
-          successMessage: '{message}',
-        },
       ],
     },
   ],
+}
+
+/** The settings chosen from a list of intervals: stored as numbers or, once chosen, as the option's text. */
+const INTERVAL_KEYS: ReadonlySet<string> = new Set(['rescanMinutes', 'readyGroupWindowMin'])
+
+/**
+ * The served form with each interval as the text a list can show: the stored number, else the
+ * default. A stored value the list does not have is added to it, so opening the page never changes it.
+ */
+export function presentIntervals(form: ConfigUISchemaWithValues): ConfigUISchemaWithValues {
+  return {
+    ...form,
+    sections: form.sections.map((section) => ({
+      ...section,
+      fields: section.fields.map((field) => {
+        if (field.type !== 'select' || !INTERVAL_KEYS.has(field.key)) return field
+        const held: unknown = field.value ?? field.default
+        if (typeof held !== 'number' && typeof held !== 'string') return field
+        const value = String(held)
+        if (field.options.some((option) => option.value === value)) return { ...field, value }
+        const options = [...field.options, { value, label: `${value} min` }]
+        return { ...field, value, options }
+      }),
+    })),
+  }
 }

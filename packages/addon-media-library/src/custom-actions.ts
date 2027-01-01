@@ -15,6 +15,9 @@ const ArrStarted = z.object({
   refused: z.enum(['arr-source-on', 'already-running']).nullable(),
 })
 
+/** Which of the two apps' follows to import; none named means both. */
+const FollowKind = z.object({ kind: z.enum(['series', 'movie']).optional() })
+
 const ArrFollowStarted = z.object({
   started: z.boolean(),
   message: z.string(),
@@ -69,11 +72,14 @@ export const mediaLibraryActions = defineCustomActions({
     { kind: 'query', auth: 'admin' },
   ),
   // Follow what Sonarr and Radarr monitor: reads the apps (connection only, the source switch may be off).
-  arrFollowImportPreview: customAction(NoInput, ArrFollowStarted, {
+  arrFollowImportPreview: customAction(FollowKind, ArrFollowStarted, {
     kind: 'mutation',
     auth: 'admin',
   }),
-  arrFollowImportRun: customAction(NoInput, ArrFollowStarted, { kind: 'mutation', auth: 'admin' }),
+  arrFollowImportRun: customAction(FollowKind, ArrFollowStarted, {
+    kind: 'mutation',
+    auth: 'admin',
+  }),
   arrFollowImportStatus: customAction(
     NoInput,
     z.object({

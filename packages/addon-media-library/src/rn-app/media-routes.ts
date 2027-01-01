@@ -7,6 +7,7 @@
  * a series page, an album page, a movie page and the player are full screens above it.
  */
 import type { TitleKind } from './media-catalogue.js'
+import { isSettingsPageId, type SettingsPageId } from './media-settings-model.js'
 import type { MediaItemKind } from '@dominevo/types'
 import { parseSeasonParam } from './media-series.js'
 
@@ -46,6 +47,8 @@ export const MEDIA_SETTINGS = '/settings'
 export const MEDIA_SUBTITLE_SETTINGS = '/settings?section=subtitles'
 /** How the person's own subtitles look. */
 export const MEDIA_SUBTITLE_LOOK = '/settings/subtitle-look'
+/** The list of the metadata sources, in the order they answer. */
+export const MEDIA_SETTINGS_SOURCES = '/settings/sources'
 
 export interface BrowseParams {
   readonly section: MediaSection
@@ -98,6 +101,15 @@ export interface SettingsParams {
   readonly section?: 'subtitles'
 }
 
+/** One page of the library's settings (administrators). */
+export interface SettingsPageParams {
+  readonly page: SettingsPageId
+}
+export interface SettingsSourceParams {
+  /** The metadata source, as the stored list names it. */
+  readonly source: string
+}
+
 export interface SeasonFilesParams {
   readonly id: string
   /** `null`: the files that name no season. */
@@ -133,6 +145,9 @@ export type MediaRoute =
   | { readonly name: 'Search'; readonly params: NoParams }
   | { readonly name: 'Settings'; readonly params: SettingsParams }
   | { readonly name: 'SubtitleLook'; readonly params: NoParams }
+  | { readonly name: 'SettingsPage'; readonly params: SettingsPageParams }
+  | { readonly name: 'SettingsSources'; readonly params: NoParams }
+  | { readonly name: 'SettingsSource'; readonly params: SettingsSourceParams }
 
 /** The section a path belongs to; Home for the root and anything unknown. */
 export function activeMediaSection(path: string): MediaSection {
@@ -169,6 +184,25 @@ export function folderPreviewPath({ id, mode, to, name }: FolderPreviewParams): 
 }
 
 export const MEDIA_BIN = '/bin'
+
+export function settingsPagePath(page: SettingsPageId): string {
+  return `/settings/${page}`
+}
+
+export function settingsSourcePath(source: string): string {
+  return `${MEDIA_SETTINGS_SOURCES}/${encodeURIComponent(source)}`
+}
+
+function parseSettingsPath(clean: string): MediaRoute | null {
+  if (clean === MEDIA_SUBTITLE_LOOK) return { name: 'SubtitleLook', params: {} }
+  if (clean === MEDIA_SETTINGS_SOURCES) return { name: 'SettingsSources', params: {} }
+  const source = decodeId(/^\/settings\/sources\/([^/]+)$/.exec(clean)?.[1])
+  if (source !== null) return { name: 'SettingsSource', params: { source } }
+  const page = /^\/settings\/([a-z]+)$/.exec(clean)?.[1]
+  return page !== undefined && isSettingsPageId(page)
+    ? { name: 'SettingsPage', params: { page } }
+    : null
+}
 
 export function seriesPath(
   seriesId: string,
@@ -335,7 +369,7 @@ export function parseMediaPath(path: string): MediaRoute | null {
     /^\/files\/([^/]+)(?:\/(history|folder(?:\/preview)?)|\/season\/(\d{1,4}|none))?$/.exec(clean)
   if (files !== null) return parseFiles(files[1], files[2], files[3], query)
   if (clean === '/search') return { name: 'Search', params: {} }
-  if (clean === MEDIA_SUBTITLE_LOOK) return { name: 'SubtitleLook', params: {} }
+  if (clean.startsWith('/settings/')) return parseSettingsPath(clean)
   if (clean === '/settings') {
     const subtitles = /(?:^|&)section=subtitles(?:&|$)/.test(query)
     return { name: 'Settings', params: subtitles ? { section: 'subtitles' } : {} }

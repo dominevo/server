@@ -11,6 +11,8 @@ import { z } from 'zod'
 import {
   addressRoleSourceCapability,
   type ConfigUISchema,
+  type ConfigUISchemaWithValues,
+  type ScopedSettingsScope,
   type IAddressRoleSourceProvider,
   type IAppSourceProvider,
   BaseAddon,
@@ -131,6 +133,7 @@ import type { MetadataProvider } from './metadata.js'
 import { MEDIA_LIBRARY_EVENTS, ReadyNotifier } from './ready-events.js'
 import {
   MEDIA_LIBRARY_CLUSTER_SCHEMA,
+  presentIntervals,
   MediaLibrarySettingsSchema,
   type MediaLibrarySettings,
   SETTINGS_CAP,
@@ -195,6 +198,16 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
 
   protected readSettings(): Promise<MediaLibrarySettings> {
     return this.clusterSettings(SETTINGS_CAP, MediaLibrarySettingsSchema).get()
+  }
+
+  /** The form as a list can show it: each interval as the text of its option. */
+  override async getScopedSettings(
+    scope: ScopedSettingsScope,
+    cap: string,
+    nodeId?: string,
+  ): Promise<ConfigUISchemaWithValues | null> {
+    const form = await super.getScopedSettings(scope, cap, nodeId)
+    return form === null ? null : presentIntervals(form)
   }
 
   protected override async onScopedSettingsChanged(): Promise<void> {
@@ -581,6 +594,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const arrFollowImports = new ArrFollowImportController(logger, () => Date.now(), audit)
     const startArrFollow = async (
       mode: 'preview' | 'run',
+      only?: 'series' | 'movie',
     ): Promise<{
       started: boolean
       message: string
@@ -588,8 +602,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     }> => {
       const sources = resolveSources(await this.readSettings())
       const result = arrFollowImports.start(mode, {
-        series: sources.seriesConnection ?? null,
-        movies: sources.moviesConnection ?? null,
+        series: only === 'movie' ? null : (sources.seriesConnection ?? null),
+        movies: only === 'series' ? null : (sources.moviesConnection ?? null),
         get: httpArrFetch,
         follows,
         folderPins: {
@@ -863,8 +877,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
         arrImportPreview: async () => startArr('preview'),
         arrImportRun: async () => startArr('run'),
         arrImportStatus: async () => arrImports.status(),
-        arrFollowImportPreview: async () => startArrFollow('preview'),
-        arrFollowImportRun: async () => startArrFollow('run'),
+        arrFollowImportPreview: async ({ kind }) => startArrFollow('preview', kind),
+        arrFollowImportRun: async ({ kind }) => startArrFollow('run', kind),
         arrFollowImportStatus: async () => arrFollowImports.status(),
         ...createPinActions({ db, audit, gate: matchGate, logger }),
       },

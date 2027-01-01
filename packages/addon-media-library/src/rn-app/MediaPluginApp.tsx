@@ -28,6 +28,9 @@ import { MediaPersonScreen } from './MediaPersonScreen.js'
 import { MediaSearchScreen } from './MediaSearchScreen.js'
 import { MediaSeriesScreen } from './MediaSeriesScreen.js'
 import { MediaSettingsScreen } from './MediaSettingsScreen.js'
+import { MediaSettingsPageScreen } from './MediaSettingsPageScreen.js'
+import { MediaSettingsSourcesScreen } from './MediaSettingsSourcesScreen.js'
+import { MediaSettingsSourceScreen } from './MediaSettingsSourceScreen.js'
 import { MediaSubtitleLookScreen } from './MediaSubtitleLookScreen.js'
 import { popStack, popToRoot } from './media-back.js'
 import { MediaFrameProvider } from './media-frame.js'
@@ -45,6 +48,8 @@ import {
   type MediaListParams,
   type NoParams,
   type SettingsParams,
+  type SettingsPageParams,
+  type SettingsSourceParams,
   type PersonParams,
   type PlayParams,
   type FolderPreviewParams,
@@ -155,6 +160,18 @@ function SettingsRoute({ route }: RouteProps<SettingsParams>): React.JSX.Element
   return withCastBar(<MediaSettingsScreen {...route.params} />)
 }
 
+function SettingsPageRoute({ route }: RouteProps<SettingsPageParams>): React.JSX.Element {
+  return withCastBar(<MediaSettingsPageScreen page={route.params.page} />)
+}
+
+function SettingsSourcesRoute(_props: RouteProps<NoParams>): React.JSX.Element {
+  return withCastBar(<MediaSettingsSourcesScreen />)
+}
+
+function SettingsSourceRoute({ route }: RouteProps<SettingsSourceParams>): React.JSX.Element {
+  return withCastBar(<MediaSettingsSourceScreen source={route.params.source} />)
+}
+
 function SubtitleLookRoute(_props: RouteProps<NoParams>): React.JSX.Element {
   return withCastBar(<MediaSubtitleLookScreen />)
 }
@@ -215,6 +232,9 @@ export function MediaPluginApp({ initialPath: opened }: PluginRootProps): React.
           <Stack.Screen name="Collection" component={CollectionRoute} />
           <Stack.Screen name="List" component={ListRoute} />
           <Stack.Screen name="Settings" component={SettingsRoute} />
+          <Stack.Screen name="SettingsPage" component={SettingsPageRoute} />
+          <Stack.Screen name="SettingsSources" component={SettingsSourcesRoute} />
+          <Stack.Screen name="SettingsSource" component={SettingsSourceRoute} />
           {/* a finger drags its sliders: the back swipe would take it */}
           <Stack.Screen name="SubtitleLook" component={SubtitleLookRoute} options={DRAG_PAGE} />
         </Stack.Navigator>
