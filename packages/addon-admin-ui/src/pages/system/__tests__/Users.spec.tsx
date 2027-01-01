@@ -17,6 +17,11 @@ const st = vi.hoisted(() => ({
   setProfile: vi.fn(),
   rename: vi.fn(),
   transfer: vi.fn(),
+  setAccess: vi.fn(),
+  roleRequest: { isAdmin: true, access: { kind: 'admin' } } as {
+    isAdmin: boolean
+    access: unknown
+  },
 }))
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
@@ -48,7 +53,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   }),
   useUserManagementTransferBreakGlass: () => ({ mutateAsync: st.transfer, isPending: false }),
   useUserManagementResetPassword: () => ({ mutate: vi.fn(), isPending: false }),
-  useUserManagementSetUserAccess: () => ({ mutateAsync: vi.fn() }),
+  useUserManagementSetUserAccess: () => ({ mutateAsync: st.setAccess }),
   useUserManagementSetUserProfile: () => ({
     mutateAsync: st.setProfile,
     isPending: false,
@@ -70,6 +75,14 @@ vi.mock('../../../contexts/auth-context', () => ({
 }))
 vi.mock('../../../components/AdminPage', () => ({
   AdminPage: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}))
+
+vi.mock('../../../components/users/UserAccessModal', () => ({
+  UserAccessModal: ({ onSubmit }: { onSubmit: (request: unknown) => void }) => (
+    <button type="button" onClick={() => onSubmit(st.roleRequest)}>
+      save role
+    </button>
+  ),
 }))
 
 import { UsersPage } from '../Users'
@@ -109,6 +122,7 @@ beforeEach(() => {
   st.setProfile.mockReset()
   st.rename.mockReset()
   st.transfer.mockReset()
+  st.setAccess.mockReset()
   st.formState = { mode: 'closed' }
   st.users = [
     row('u-me', { isAdmin: true, breakGlass: true }),
@@ -333,5 +347,37 @@ describe('Rename in the edit dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
     expect(await screen.findByText('This username is already taken.')).toBeTruthy()
     expect(screen.getByTestId('user-form-dialog')).toBeTruthy()
+  })
+})
+
+describe('Saving a role', () => {
+  const VIEWER_ACCESS = { kind: 'grants', items: [{ kind: 'all-devices' }] }
+
+  function saveRoleOf(id: string, isAdmin: boolean): void {
+    st.roleRequest = { isAdmin, access: isAdmin ? { kind: 'admin' } : VIEWER_ACCESS }
+    mount()
+    fireEvent.click(screen.getByTestId(`user-access-${id}`))
+    fireEvent.click(screen.getByRole('button', { name: 'save role' }))
+  }
+
+  it('stores no access for an administrator who stays one', async () => {
+    saveRoleOf('u-me', true)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'save role' })).toBeNull())
+    expect(st.setAccess).not.toHaveBeenCalled()
+  })
+
+  it('stores the access of an administrator who becomes a viewer', async () => {
+    saveRoleOf('u-me', false)
+    await waitFor(() =>
+      expect(st.setAccess).toHaveBeenCalledWith({ userId: 'u-me', access: VIEWER_ACCESS }),
+    )
+    expect(st.update).toHaveBeenCalledWith({ id: 'u-me', isAdmin: false })
+  })
+
+  it('stores the access of a person who stays a viewer', async () => {
+    saveRoleOf('u-ann', false)
+    await waitFor(() =>
+      expect(st.setAccess).toHaveBeenCalledWith({ userId: 'u-ann', access: VIEWER_ACCESS }),
+    )
   })
 })

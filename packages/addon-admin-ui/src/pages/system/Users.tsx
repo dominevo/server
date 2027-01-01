@@ -249,11 +249,14 @@ export function UsersPage() {
       if (request.isAdmin !== user.isAdmin) {
         await updateMutation.mutateAsync({ id: user.id, isAdmin: request.isAdmin })
       }
-      await setScopesMutation.mutateAsync({
-        userId: user.id,
-        access: request.access,
-        ...(request.limitRemoved === true ? { limitRemoved: true as const } : {}),
-      })
+      // An administrator who stays one has every right: there is no access to store.
+      if (!(user.isAdmin && request.isAdmin)) {
+        await setScopesMutation.mutateAsync({
+          userId: user.id,
+          access: request.access,
+          ...(request.limitRemoved === true ? { limitRemoved: true as const } : {}),
+        })
+      }
       setScopesEditor(null)
     } catch (err: unknown) {
       setRoleError(errorMessage(err))
