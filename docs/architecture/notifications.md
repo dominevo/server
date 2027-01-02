@@ -7645,6 +7645,7 @@ and `bad-ask` ("A notification's own content").
 | `rows[].color` | no | the dot as `#RRGGBB`, wins over `tone` |
 | `rows[].brief` | no | the row in one line of its own, for the closed notification: when title and value alone would not say what happened ("Media not updated: disk full"). It stands alone, no section or value is added |
 | `rows[].remark` | no | `true` for a row that is a word about the others ("The state could not be read"): drawn, in no total |
+| `rows[].deviceId` | no | the number of the device the row is about. Nothing more is drawn; a person who opens the notification can silence that device, and an administrator can take it out of the rule |
 
 ### The `figures` block
 
