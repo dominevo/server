@@ -47,7 +47,11 @@ import {
   type NcStateSummary,
   stateSummaryText,
 } from './state-summary/state-summary.js'
-import { sentenceRow, stateSummaryBlocks } from './state-summary/state-summary-blocks.js'
+import {
+  sentenceRow,
+  stateSummaryBlocks,
+  withRowDevice,
+} from './state-summary/state-summary-blocks.js'
 import { withSilencedNote } from './state-summary/silenced-note.js'
 import { groupWindowTitleChoice } from './group-window-title.js'
 import {
@@ -312,7 +316,11 @@ function itemsOf(input: GroupWindowSummaryInput): {
               },
               input.texts.language,
             ).name
-      orphans.push({ kind: system.kind, line, row: sentenceRow(name, line, toneOf(system)) })
+      orphans.push({
+        kind: system.kind,
+        line,
+        row: withRowDevice(sentenceRow(name, line, toneOf(system)), system.deviceId),
+      })
       continue
     }
     items.push({

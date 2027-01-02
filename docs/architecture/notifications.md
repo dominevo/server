@@ -2923,6 +2923,29 @@ filed under the system device and name their devices in `coveredDeviceIds`; `spo
 | a window stored on the system device | it silences no list; it ends by its own clock |
 | a rule of alarm kinds, a row that announces an intrusion | never left out, never silenced |
 
+**A row of a list names its device, and offers two actions on it** (D1352, `row-actions.ts`). Every
+row of a drawn list carries `deviceId` (`NotificationListRowSchema`; in the drawn data it is the item
+field `device`, bound by no node, so a reader that does not know it draws the list unchanged). Both
+actions take the delivery reference `n` the notification came with and the row's device; the person
+is the session's, never the input's, and a device the delivery does not name is refused.
+
+| Method (`notification-rules`) | Who | What it does |
+| --- | --- | --- |
+| `silenceRowDevice({ n, deviceId, minutes })` | a signed-in person the delivery reached, who may see the device | a personal device window of one day or seven (`NC_ROW_SILENCE_MINUTES`); taken back with `cancelSnooze` |
+| `previewRowDeviceRemoval({ n, deviceId })` | administrator | writes nothing: which list would change, the kinds the rule hears, the other enabled rules that still speak of the device |
+| `removeRowDeviceFromRule({ n, deviceId })` | administrator | the device leaves the rule's include list, or joins its exclude list; answers an `undo` ticket |
+| `undoRuleDeviceChange(undo)` | administrator | puts the lists back as they were, the device at its old position; `rule-changed` when the rule was written since |
+| `restoreRuleDevice({ ruleId, deviceId })` | administrator | the rule hears the device again, from the page, whatever was edited since |
+| `listRuleDeviceScopes({})` | administrator | per rule: the devices it ignores, and the only devices it hears when it has such a list |
+
+A refusal is typed (`NC_ROW_ACTION_REFUSALS`): `unknown-notification`, `expired`, `not-allowed`,
+`not-listed`, `alarm-rule` (an alarm rule is never silenced), `rule-gone`, `unsupported-rule` (the
+rule has no system-event condition), `already-out`, `last-device` (an include list never loses its
+last device: an empty one would mean every device), `rule-changed`, `not-excluded`. Every change goes
+through the provider's `updateRule` with the rule's FULL conditions, so the ownership and family
+checks are the ordinary ones and no other condition is lost. The page "silenced and excluded" reads
+`listSnoozes` and `listMyDeviceStops` for the person, and `listRuleDeviceScopes` for an administrator.
+
 **An alarm rule is exempt, and nobody has to remember to say so.**
 `snooze-exempt.ts` derives it: the rule names an `alarm-*` system-event kind,
 one of its `onTrigger` steps calls the `alarm-panel` cap, or its device-state gate

@@ -165,7 +165,7 @@ function sectionsOf(
     if (item.update !== undefined) continue
     const heading = headingOf(input, section, item)
     const rows = byHeading.get(heading) ?? []
-    const row = stateItemRow(input, item)
+    const row = withRowDevice(stateItemRow(input, item), item.subject.deviceId)
     const brief = row.brief ?? briefOf(input, section, item, row)
     byHeading.set(heading, [...rows, brief === undefined ? row : { ...row, brief }])
   }
@@ -274,6 +274,16 @@ function isCritical(shape: RowShape, vars: Readonly<Record<string, string>>): bo
 }
 
 /** A sentence as a row, under the name it is about; closed, it is the sentence that is said. */
+/** The row with the device it is about (D1352): what a reader offers per row is asked about it. */
+export function withRowDevice(
+  row: NotificationListRow,
+  deviceId: number | undefined,
+): NotificationListRow {
+  return deviceId === undefined || !Number.isInteger(deviceId) || deviceId <= 0
+    ? row
+    : { ...row, deviceId }
+}
+
 export function sentenceRow(
   name: string | undefined,
   sentence: string,

@@ -3672,6 +3672,141 @@ export const NcSnoozeSchema = z.object({
 })
 export type NcSnooze = z.infer<typeof NcSnoozeSchema>
 
+// ── A row of a list: silence its device, or take it out of the rule (D1352) ──
+
+/**
+ * How long a person may silence ONE device from a row of a list: a day or a week. Longer than a
+ * button's window ({@link NC_SNOOZE_MAX_MINUTES}) on purpose, and still bounded: it ends by the
+ * clock like every other window.
+ */
+export const NC_ROW_SILENCE_MINUTES = [1440, 10080] as const
+export const NcRowSilenceMinutesSchema = z.union([z.literal(1440), z.literal(10080)])
+
+/** The delivery a row belongs to (the opaque reference the notification carries) and its device. */
+export const NcRowDeviceInputSchema = z.object({
+  n: z.string().min(1).max(512),
+  deviceId: z.number().int().positive(),
+})
+export type NcRowDeviceInput = z.infer<typeof NcRowDeviceInputSchema>
+
+export const NcRowSilenceInputSchema = NcRowDeviceInputSchema.extend({
+  minutes: NcRowSilenceMinutesSchema,
+})
+export type NcRowSilenceInput = z.infer<typeof NcRowSilenceInputSchema>
+
+/**
+ * Why a row action did nothing. Closed: a new cause is a new member.
+ *
+ * | reason | meaning |
+ * | --- | --- |
+ * | `unknown-notification` | the reference names no delivery |
+ * | `expired` | the delivery is too old to act on |
+ * | `not-allowed` | the delivery was not sent to the caller, or the device is not theirs to see |
+ * | `not-listed` | the delivery does not name this device |
+ * | `alarm-rule` | the rule is an alarm rule: nothing silences it |
+ * | `rule-gone` | the rule no longer exists |
+ * | `unsupported-rule` | the rule has no device list of this kind |
+ * | `already-out` | the rule does not speak of the device any more |
+ * | `last-device` | it is the only device the rule listens to: switch the rule off instead |
+ * | `rule-changed` | the rule was edited after the change: nothing is put back |
+ * | `not-excluded` | the rule does not exclude the device |
+ */
+export const NC_ROW_ACTION_REFUSALS = [
+  'unknown-notification',
+  'expired',
+  'not-allowed',
+  'not-listed',
+  'alarm-rule',
+  'rule-gone',
+  'unsupported-rule',
+  'already-out',
+  'last-device',
+  'rule-changed',
+  'not-excluded',
+] as const
+export const NcRowActionRefusalSchema = z.enum(NC_ROW_ACTION_REFUSALS)
+export type NcRowActionRefusal = z.infer<typeof NcRowActionRefusalSchema>
+
+const NcRowActionRefusedSchema = z.object({
+  ok: z.literal(false),
+  reason: NcRowActionRefusalSchema,
+})
+
+export const NcRowSilenceResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), snooze: NcSnoozeSchema }),
+  NcRowActionRefusedSchema,
+])
+export type NcRowSilenceResult = z.infer<typeof NcRowSilenceResultSchema>
+
+/**
+ * How a device leaves a rule: out of the list of devices the rule listens to, or into the list of
+ * devices it ignores (a rule that listens to every device, or already ignores some).
+ */
+export const NcRuleDeviceChangeSchema = z.enum(['removed-from-included', 'added-to-excluded'])
+export type NcRuleDeviceChange = z.infer<typeof NcRuleDeviceChangeSchema>
+
+const NcRuleNameRefSchema = z.object({ ruleId: z.string(), ruleName: z.string() })
+
+/** What taking a device out of a rule would do, read before it is confirmed. */
+export const NcRowDeviceRemovalPreviewSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    ruleId: z.string(),
+    ruleName: z.string(),
+    change: NcRuleDeviceChangeSchema,
+    /** The event kinds of the rule that will no longer arrive for this device. */
+    kinds: z.array(NcSystemEventKindSchema),
+    /** The other enabled rules that still speak of the device. */
+    otherRules: z.array(NcRuleNameRefSchema),
+  }),
+  NcRowActionRefusedSchema,
+])
+export type NcRowDeviceRemovalPreview = z.infer<typeof NcRowDeviceRemovalPreviewSchema>
+
+/**
+ * What puts a rule's list back exactly as it was. It is honoured only while the rule still reads
+ * as the change left it (`ruleUpdatedAt`).
+ */
+export const NcRuleDeviceChangeUndoSchema = z.object({
+  ruleId: z.string(),
+  deviceId: z.number().int().positive(),
+  change: NcRuleDeviceChangeSchema,
+  /** Where the device stood in the list it was removed from. */
+  position: z.number().int().nonnegative().optional(),
+  ruleUpdatedAt: z.number(),
+})
+export type NcRuleDeviceChangeUndo = z.infer<typeof NcRuleDeviceChangeUndoSchema>
+
+export const NcRowDeviceRemovalResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    ruleId: z.string(),
+    ruleName: z.string(),
+    change: NcRuleDeviceChangeSchema,
+    undo: NcRuleDeviceChangeUndoSchema,
+  }),
+  NcRowActionRefusedSchema,
+])
+export type NcRowDeviceRemovalResult = z.infer<typeof NcRowDeviceRemovalResultSchema>
+
+export const NcRuleDeviceRestoreResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), ruleId: z.string() }),
+  NcRowActionRefusedSchema,
+])
+export type NcRuleDeviceRestoreResult = z.infer<typeof NcRuleDeviceRestoreResultSchema>
+
+/** One rule that does not speak of every device: the ones it ignores, or the only ones it hears. */
+export const NcRuleDeviceScopeSchema = z.object({
+  ruleId: z.string(),
+  ruleName: z.string(),
+  enabled: z.boolean(),
+  kinds: z.array(NcSystemEventKindSchema),
+  excludedDeviceIds: z.array(z.number().int()),
+  /** Absent = the rule listens to every device it does not ignore. */
+  onlyDeviceIds: z.array(z.number().int()).optional(),
+})
+export type NcRuleDeviceScope = z.infer<typeof NcRuleDeviceScopeSchema>
+
 /** One line of an end-of-window digest: what one rule hid on one camera. */
 export const NcSnoozeSuppressedSchema = z.object({
   snoozeId: z.string(),
@@ -4714,6 +4849,64 @@ export const notificationRulesCapability = {
       z.object({ snooze: NcSnoozeInputSchema }),
       z.object({ snooze: NcSnoozeSchema }),
       { kind: 'mutation', caller: 'required' },
+    ),
+    /**
+     * Silence the device of ONE row of a list for the CALLER, for a day or a week
+     * ({@link NC_ROW_SILENCE_MINUTES}). `n` is the delivery the row belongs to: it must have been
+     * sent to the caller and name the device. The window is the caller's own, whoever the list
+     * was also sent to; it is ended with `cancelSnooze`. Refused with a typed reason.
+     */
+    silenceRowDevice: method(NcRowSilenceInputSchema, NcRowSilenceResultSchema, {
+      kind: 'mutation',
+      auth: 'protected',
+      role: 'baseline',
+      caller: 'required',
+      callerReach: 'events',
+    }),
+    /**
+     * What taking the device of a row out of the rule that sent it would do: which list changes,
+     * the event kinds that will no longer arrive, and the other rules that still speak of the
+     * device. Changes nothing. `last-device` when it is the only device the rule listens to.
+     */
+    previewRowDeviceRemoval: method(NcRowDeviceInputSchema, NcRowDeviceRemovalPreviewSchema, {
+      auth: 'admin',
+      caller: 'required',
+    }),
+    /**
+     * Take the device of a row out of the rule that sent it, for everybody: removed from the
+     * devices the rule listens to, or added to the ones it ignores. The last device a rule
+     * listens to is never removed (`last-device`). Answers what `undoRuleDeviceChange` needs.
+     */
+    removeRowDeviceFromRule: method(NcRowDeviceInputSchema, NcRowDeviceRemovalResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      caller: 'required',
+    }),
+    /**
+     * Put a rule's device list back exactly as `removeRowDeviceFromRule` found it. Refused
+     * `rule-changed` when the rule was edited in between.
+     */
+    undoRuleDeviceChange: method(NcRuleDeviceChangeUndoSchema, NcRuleDeviceRestoreResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      caller: 'required',
+    }),
+    /** Make a rule speak of a device it ignores again. `not-excluded` when it does not. */
+    restoreRuleDevice: method(
+      z.object({ ruleId: z.string(), deviceId: z.number().int().positive() }),
+      NcRuleDeviceRestoreResultSchema,
+      { kind: 'mutation', auth: 'admin', caller: 'required' },
+    ),
+    /**
+     * The rules that do not speak of every device: the devices each ignores and, when it listens
+     * to some only, which. A person's own silences are `listSnoozes` and `listMyDeviceStops`.
+     */
+    listRuleDeviceScopes: method(
+      z.object({}),
+      z.object({ rules: z.array(NcRuleDeviceScopeSchema) }),
+      {
+        auth: 'admin',
+      },
     ),
     /**
      * End a window NOW. The digest still goes out (what was hidden while it

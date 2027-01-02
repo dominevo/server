@@ -401,7 +401,7 @@ export interface DeviceProxy {
   readonly lockGuestAccess: Pick<InferDeviceProxyCap<typeof lockGuestAccessCapability>, 'createGuestAccess' | 'listGuestAccess'>
   readonly mediaCast: Pick<InferDeviceProxyCap<typeof mediaCastCapability>, 'start'>
   readonly networkQuality: Pick<InferDeviceProxyCap<typeof networkQualityCapability>, 'getDeviceStats' | 'reportClientStats'>
-  readonly notificationRules: Pick<InferDeviceProxyCap<typeof notificationRulesCapability>, 'setDeviceMuted' | 'setMyDeviceStop'>
+  readonly notificationRules: Pick<InferDeviceProxyCap<typeof notificationRulesCapability>, 'setDeviceMuted' | 'setMyDeviceStop' | 'restoreRuleDevice'>
   readonly osdManager: Pick<InferDeviceProxyCap<typeof osdManagerCapability>, 'getDeviceOsd' | 'setSlotBinding' | 'clearSlotBinding' | 'setSlotCameraEnabled' | 'previewSlot' | 'previewTemplate' | 'renderDevice' | 'setVirtualLayer' | 'removeVirtualLayer' | 'getVirtualOsd'>
   readonly personalDeviceApp: Pick<InferDeviceProxyCap<typeof personalDeviceAppCapability>, 'getLiveProtocol' | 'reloadWidgets'>
   readonly pipelineExecutor: Pick<InferDeviceProxyCap<typeof pipelineExecutorCapability>, 'runPipeline' | 'runPipelineBatch'>
@@ -1511,6 +1511,7 @@ export function createDeviceProxy(
   const notificationRulesInterface = {
     setDeviceMuted: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('notificationRules', 'setDeviceMuted', 'mutation', input, undefined, options),
     setMyDeviceStop: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('notificationRules', 'setMyDeviceStop', 'mutation', input, undefined, options),
+    restoreRuleDevice: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('notificationRules', 'restoreRuleDevice', 'mutation', input, undefined, options),
   }
 
   const osdManagerInterface = {

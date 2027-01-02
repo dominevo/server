@@ -14633,6 +14633,66 @@ export function createCapRouter_notificationRules(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.createSnooze(methodInput as any)
       }),
+    silenceRowDevice: protectedProcedure
+      .input(notificationRulesCapability.methods.silenceRowDevice.input.loose())
+      .output(notificationRulesCapability.methods.silenceRowDevice.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.silenceRowDevice(methodInput as any)
+      }),
+    previewRowDeviceRemoval: adminProcedure
+      .input(notificationRulesCapability.methods.previewRowDeviceRemoval.input.loose())
+      .output(notificationRulesCapability.methods.previewRowDeviceRemoval.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.previewRowDeviceRemoval(methodInput as any)
+      }),
+    removeRowDeviceFromRule: adminProcedure
+      .input(notificationRulesCapability.methods.removeRowDeviceFromRule.input.loose())
+      .output(notificationRulesCapability.methods.removeRowDeviceFromRule.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.removeRowDeviceFromRule(methodInput as any)
+      }),
+    undoRuleDeviceChange: adminProcedure
+      .input(notificationRulesCapability.methods.undoRuleDeviceChange.input.loose())
+      .output(notificationRulesCapability.methods.undoRuleDeviceChange.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.undoRuleDeviceChange(methodInput as any)
+      }),
+    restoreRuleDevice: adminProcedure
+      .input(notificationRulesCapability.methods.restoreRuleDevice.input.loose())
+      .output(notificationRulesCapability.methods.restoreRuleDevice.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.restoreRuleDevice(methodInput as any)
+      }),
+    listRuleDeviceScopes: adminProcedure
+      .input(notificationRulesCapability.methods.listRuleDeviceScopes.input.loose())
+      .output(notificationRulesCapability.methods.listRuleDeviceScopes.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-rules', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listRuleDeviceScopes(methodInput as any)
+      }),
     cancelSnooze: protectedProcedure
       .input(notificationRulesCapability.methods.cancelSnooze.input.loose())
       .output(notificationRulesCapability.methods.cancelSnooze.output)

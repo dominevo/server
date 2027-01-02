@@ -2040,5 +2040,11 @@
   "zones.addZone": "admin",
   "zones.listZones": "protected",
   "zones.removeZone": "admin",
-  "zones.updateZone": "admin"
+  "zones.updateZone": "admin",
+  "notificationRules.listRuleDeviceScopes": "admin",
+  "notificationRules.previewRowDeviceRemoval": "admin",
+  "notificationRules.removeRowDeviceFromRule": "admin",
+  "notificationRules.restoreRuleDevice": "admin",
+  "notificationRules.silenceRowDevice": "protected",
+  "notificationRules.undoRuleDeviceChange": "admin"
 }

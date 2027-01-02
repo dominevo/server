@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 2132 of 2150 methods.
+ * Coverage: 2138 of 2156 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1272,22 +1272,28 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.getTemplateCatalog": "The declared {{var}} vocabulary; editors filter it with templateVarsFor.",
   "notificationRules.listDeviceMutes": "PERMANENT per-camera mute — the notifications half of the per-camera function switch group.",
   "notificationRules.listMyDeviceStops": "What is silent for the CALLER: the cameras whose notifications they stopped for themselves, and the ones an administrator muted for the whole house, so an app can tell the two apart. Only devices the caller may see, in both lists. Throws when the stops were never read: an empty list means \"none\", never \"not known\".",
+  "notificationRules.listRuleDeviceScopes": "The rules that do not speak of every device: the devices each ignores and, when it listens to some only, which. A person's own silences are listSnoozes and listMyDeviceStops.",
   "notificationRules.listRules": "List the notification rules.",
   "notificationRules.listRuleTags": "Every rule of every kind with its tags — event rules, summaries, timelapses, device reports and the calendar digests that have not moved to the calendars yet. The tags cap counts and rewrites from this one read; a rule without tags is listed with [].",
   "notificationRules.listServiceMentions": "The notification rules that wait on a value of service. For the services door alone (the callerAddonId stamp), which answers services.usage: the ids may be of one person's items. A rule row that does not parse makes the kind unread.",
   "notificationRules.listSnoozes": "Snooze windows currently in effect, plus any whose digest has not yet gone out. caller: 'required': a user sees their OWN windows and the global ones that silence them, never another person's private silence. An admin sees every window — a household-wide silence is exactly the thing an operator has to be able to find and cancel.",
   "notificationRules.mintDeviceCommandButtons": "Mint the tap-through buttons a notification sent OUTSIDE a rule carries (an automation's or an Action's notify step): one vocabulary action on one device per button, on the same token plane a rule's buttons use — a single-use device-command grant per button, redeemed by the centre's own callback route. The caller attaches actions to the notification it sends through notification-output.",
+  "notificationRules.previewRowDeviceRemoval": "What taking the device of a row out of the rule that sent it would do: which list changes, the event kinds that will no longer arrive, and the other rules that still speak of the device. Changes nothing. last-device when it is the only device the rule listens to.",
   "notificationRules.previewStateSummary": "The STATE SUMMARY a system rule would send now — for a saved rule or an unsaved draft. Pure: sends nothing, stamps nothing. A MUTATION only for transport (a whole rule does not belong in a GET URL). Admin, like testRule: it names devices and nodes across the installation.",
   "notificationRules.previewTemplate": "Render a template with example values, through the hub's text catalog. Pure: sends nothing. A MUTATION only for transport — a 2.5k-char draft in a batched GET URL risks length limits — so access stays view, the same as getTemplateCatalog.",
   "notificationRules.produceTestMedia": "Media of ONE camera, taken now, as the paths a rule delivery carries: what a test notification attaches (the phone test push asks through this). One entry per requested kind, each either a path or a typed refusal; a kind that cannot be made never fails the call and is never dropped silently. No bytes and no signed link are returned: the call registers one test-<now> delivery for the user it is for (liveUserId, else the audience), and the phone opens each kind by its artifact id with its device credential.",
+  "notificationRules.removeRowDeviceFromRule": "Take the device of a row out of the rule that sent it, for everybody: removed from the devices the rule listens to, or added to the ones it ignores. The last device a rule listens to is never removed (last-device). Answers what undoRuleDeviceChange needs.",
   "notificationRules.renameAlarmProfile": "Rename a profile (Default included — only the name, never the id).",
   "notificationRules.resolveArtifactUrl": "Mint a fresh, externally-reachable URL for one artefact a history row named in NcHistoryEntrySchema.shape.artifactIds — the SAME signed-link mechanism the dispatcher uses to attach media to an outgoing notification (one derivation; this never re-implements it).",
+  "notificationRules.restoreRuleDevice": "Make a rule speak of a device it ignores again. not-excluded when it does not.",
   "notificationRules.setAlarmConfig": "Patch the settings (durations — global and per mode —, recipients, per-mode non-blocking lists or one membership edit; announceArm is accepted and ignored). Returns the WHOLE config, coverage and live included, so a client never has to guess what the server settled on — the panel clamps and normalises, and a form that re-rendered from its own input would show a value the alarm is not using.",
   "notificationRules.setDeviceMuted": "Mute or unmute one camera. Idempotent; an unmute of a camera that was never muted succeeds.",
   "notificationRules.setMyDeviceStop": "Stop, or start again, the notifications of one camera on the CALLER's own phones. Not a snooze: it has no end and owes no digest. It never reaches a shared destination, another person's phone, an alarm rule or a danger (smoke, water, gas), and it is not the house-wide setDeviceMuted. In a notifier group only the caller's own phones are left out. Idempotent. Refused for a device the caller may not see or that does not exist, and for a credential that is not a signed-in person.",
   "notificationRules.setRuleEnabled": "Enable or disable a notification rule.",
   "notificationRules.setRuleTags": "Replace ONE rule's tags and nothing else — the tags cap's rename and remove write through this. kind names the store the rule lives in. Normalised on write (trimmed, deduplicated case-insensitively); [] clears them.",
+  "notificationRules.silenceRowDevice": "Silence the device of ONE row of a list for the CALLER, for a day or a week (NC_ROW_SILENCE_MINUTES). n is the delivery the row belongs to: it must have been sent to the caller and name the device. The window is the caller's own, whoever the list was also sent to; it is ended with cancelSnooze. Refused with a typed reason.",
   "notificationRules.testRule": "Dry-run a rule against recently persisted records (object events for immediate, closed tracks for track-end). Mutation kind only to carry the full rule object safely; no side effects.",
+  "notificationRules.undoRuleDeviceChange": "Put a rule's device list back exactly as removeRowDeviceFromRule found it. Refused rule-changed when the rule was edited in between.",
   "notificationRules.updateRule": "Update a notification rule; the full rule must be sent.",
   "notificationSend.cancel": "Cancel the caller's own not-yet-sent notifications by occurrence key.",
   "notificationSend.getSupport": "What this centre honours of a raise. Raise with a subject through raiseAboutSubject.",

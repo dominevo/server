@@ -3434,6 +3434,24 @@ export const useNotificationRulesListSnoozes: typeof trpc.notificationRules.list
 /** Generated alias around `trpc.notificationRules.createSnooze.useMutation`. */
 export const useNotificationRulesCreateSnooze: typeof trpc.notificationRules.createSnooze.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.createSnooze.useMutation)
 
+/** Generated alias around `trpc.notificationRules.silenceRowDevice.useMutation`. */
+export const useNotificationRulesSilenceRowDevice: typeof trpc.notificationRules.silenceRowDevice.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.silenceRowDevice.useMutation)
+
+/** Generated alias around `trpc.notificationRules.previewRowDeviceRemoval.useQuery`. */
+export const useNotificationRulesPreviewRowDeviceRemoval: typeof trpc.notificationRules.previewRowDeviceRemoval.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.previewRowDeviceRemoval.useQuery)
+
+/** Generated alias around `trpc.notificationRules.removeRowDeviceFromRule.useMutation`. */
+export const useNotificationRulesRemoveRowDeviceFromRule: typeof trpc.notificationRules.removeRowDeviceFromRule.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.removeRowDeviceFromRule.useMutation)
+
+/** Generated alias around `trpc.notificationRules.undoRuleDeviceChange.useMutation`. */
+export const useNotificationRulesUndoRuleDeviceChange: typeof trpc.notificationRules.undoRuleDeviceChange.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.undoRuleDeviceChange.useMutation)
+
+/** Generated alias around `trpc.notificationRules.restoreRuleDevice.useMutation`. */
+export const useNotificationRulesRestoreRuleDevice: typeof trpc.notificationRules.restoreRuleDevice.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.restoreRuleDevice.useMutation)
+
+/** Generated alias around `trpc.notificationRules.listRuleDeviceScopes.useQuery`. */
+export const useNotificationRulesListRuleDeviceScopes: typeof trpc.notificationRules.listRuleDeviceScopes.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.listRuleDeviceScopes.useQuery)
+
 /** Generated alias around `trpc.notificationRules.cancelSnooze.useMutation`. */
 export const useNotificationRulesCancelSnooze: typeof trpc.notificationRules.cancelSnooze.useMutation = /*#__PURE__*/ alias(() => trpc.notificationRules.cancelSnooze.useMutation)
 

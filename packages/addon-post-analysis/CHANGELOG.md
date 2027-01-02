@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A row of a notification list can silence its device for the reader (one day or seven), and an administrator can take the device out of the rule, with a preview and an undo
+
 ### Changed
 
 - The app the viewer downloads is about a fifth smaller: its bundle no longer carries white space

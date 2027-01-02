@@ -77,6 +77,8 @@ import type {
   NcRuleTagsEntry,
   NcTaggedRuleKind,
 } from '@dominevo/types'
+import { rowActionMethods } from './row-actions.js'
+import type { NcSnoozeOwnerRead } from './dispatcher.js'
 import {
   callerMayView,
   forbiddenError,
@@ -307,6 +309,7 @@ export interface RulesProviderHost {
   produceTestMedia(input: NcProduceTestMediaInput): Promise<NcProduceTestMediaResult>
   /** One typed push action of a delivered notification, for the person the route verified. */
   applyPushAction(input: NcPushActionInput): Promise<NcPushActionResult>
+  snoozeOwnerOf(targetId: string): Promise<NcSnoozeOwnerRead>
 }
 
 /** The summary, timelapse, calendar-events and device-report stores, as the tags read needs them. */
@@ -372,7 +375,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     (caller: { readonly userId: string } | undefined): MayReadRow =>
     (row) =>
       mayReadDelivery(row, caller?.userId ?? null, ruleOf)
-  return {
+  const provider: INotificationRulesProvider = {
     listRules: async () => ({ rules: [...host.rules.list()] }),
     listServiceMentions: async (input) => {
       if (!isStampedAs(input, SERVICE_MENTIONS_CALLER)) {
@@ -765,6 +768,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     createSnooze: async ({ snooze, caller }) => ({
       snooze: await host.createSnooze(snooze, requireCapCaller('createSnooze', caller)),
     }),
+    ...rowActionMethods(host, (input) => provider.updateRule(input)),
     cancelSnooze: async ({ snoozeId, caller }) => {
       await host.cancelSnooze(snoozeId, requireCapCaller('cancelSnooze', caller))
       return { success: true }
@@ -791,4 +795,5 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     activateAlarmProfile: async ({ id }) =>
       host.mutateAlarmProfile((panel) => panel.activateProfile(id)),
   }
+  return provider
 }

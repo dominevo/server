@@ -115,6 +115,8 @@ describe('a grouped window - the device label follows the rendering language', (
             value: expect.stringMatching(/^da /),
             brief: expect.stringMatching(/^Serratura cucina nuova .*offline/),
             tone: 'danger',
+            // Each row names the device it is about, a member of no state section included.
+            deviceId: 12,
           },
         ],
       },
@@ -127,6 +129,7 @@ describe('a grouped window - the device label follows the rendering language', (
             detail: expect.stringMatching(/\S/),
             brief: expect.stringMatching(/^Serratura cucina nuova/),
             tone: 'success',
+            deviceId: 12,
           },
         ],
       },

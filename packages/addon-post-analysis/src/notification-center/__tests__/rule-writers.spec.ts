@@ -105,6 +105,14 @@ const METHODS = {
   listSnoozes: 'no rule',
   createSnooze: 'own part',
   cancelSnooze: 'no rule',
+  // of a device, on the phones of the person who asks
+  silenceRowDevice: 'another kind',
+  previewRowDeviceRemoval: 'no rule',
+  listRuleDeviceScopes: 'no rule',
+  // the device list of a rule of system events, written through `updateRule`: the owner is judged there
+  removeRowDeviceFromRule: 'another kind',
+  undoRuleDeviceChange: 'another kind',
+  restoreRuleDevice: 'another kind',
   getAlarmConfig: 'no rule',
   setAlarmConfig: 'another kind',
   createAlarmProfile: 'another kind',

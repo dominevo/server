@@ -90,6 +90,12 @@ export const NotificationListRowSchema = z.strictObject({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
+  /**
+   * The device the row is about, when it is about one: what a reader offers per row (silence it,
+   * take it out of the rule) is asked about this id. It travels as the `device` number of the
+   * drawn item, which no node binds: a reader that does not know it draws the row as before.
+   */
+  deviceId: z.number().int().positive().optional(),
 })
 export type NotificationListRow = z.infer<typeof NotificationListRowSchema>
 
@@ -281,6 +287,7 @@ function rowFields(row: NotificationListRow, traits: RowTraits): Fields {
     ...(row.detail !== undefined
       ? { detail: text(cutText(row.detail, NOTIFICATION_LIST_MAX_TEXT)) }
       : {}),
+    ...(row.deviceId !== undefined ? { device: { t: 'number', v: row.deviceId } } : {}),
     ...(traits.marked === 'some' && isMarked(row) ? { marked: YES } : {}),
     ...(traits.detailed === 'some'
       ? { [row.detail === undefined ? 'single' : 'double']: YES }

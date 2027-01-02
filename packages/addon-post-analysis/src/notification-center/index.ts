@@ -3349,6 +3349,7 @@ export class NotificationCenter implements NcEventConsumer {
           input,
         ),
       produceTestMedia: (input) => runProduceTestMedia(self.testMediaDeps(), input),
+      snoozeOwnerOf: (targetId) => self.dispatcher.snoozeOwnerOf(targetId),
       applyPushAction: (input) =>
         runApplyPushAction(
           {

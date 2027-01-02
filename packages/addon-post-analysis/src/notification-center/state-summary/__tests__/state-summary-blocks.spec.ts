@@ -92,6 +92,7 @@ describe('the state sections as rows', () => {
             // A name and a time alone would not say what happened while the message is closed.
             brief: expect.stringMatching(/^Front.*offline/),
             tone: 'danger',
+            deviceId: FRONT.id,
           },
         ],
       },
@@ -104,6 +105,7 @@ describe('the state sections as rows', () => {
             value: 'since 07:00 AM',
             brief: expect.stringMatching(/^Lamp.*(disabled|off)/),
             tone: 'muted',
+            deviceId: LAMP.id,
           },
         ],
       },
@@ -373,5 +375,27 @@ describe('a summary sent with its drawing', () => {
     const { sent } = await testOf(ruleWith({ verbatim: true }), 2)
     expect(sent).toHaveLength(1)
     expect(sent[0]?.content).toBeUndefined()
+  })
+})
+
+describe('a row names its device (D1352)', () => {
+  it('carries the id of the device it is about; a line about no device carries none', () => {
+    const sections = draw([
+      read('device-state', [
+        item('device-state', {
+          kind: 'device-offline',
+          lineKey: 'summary.line.device-offline',
+          device: FRONT,
+        }),
+        item('device-state', {
+          kind: 'device-offline',
+          lineKey: 'summary.line.device-offline',
+          device: LAMP,
+        }),
+        item('device-state', { kind: 'device-offline', lineKey: 'summary.line.device-offline' }),
+      ]),
+    ])
+    const rows = sections?.flatMap((section) => section.rows) ?? []
+    expect(rows.map((row) => row.deviceId)).toEqual([FRONT.id, LAMP.id, undefined])
   })
 })

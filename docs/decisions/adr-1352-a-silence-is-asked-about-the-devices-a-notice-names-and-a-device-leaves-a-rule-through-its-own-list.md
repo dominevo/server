@@ -45,7 +45,10 @@ notice (planning#1557).
 A device leaves a rule through the list the rule has: a rule with an include list loses the device
 from it, and the last device cannot be removed (an empty include list means every device); a rule
 with an exclude list, or with none, gains it in the exclude list. The change writes the rule's
-full conditions, and it is taken back only while the list still reads as the change left it.
+full conditions through the rule's own update, and it is taken back only while the rule has not
+been written since: a later edit is never overwritten (`rule-changed`). Every row of a list carries
+the id of its device, and both actions are granted by the delivery the row came with: the person is
+read from the session and judged again at the press.
 
 ## Consequences
 
@@ -64,5 +67,6 @@ full conditions, and it is taken back only while the list still reads as the cha
 ## Enforcement
 
 Specs: `silenced-devices.spec.ts`, `silence-reaches-lists.spec.ts`, `granted-snooze-devices.spec.ts`,
-`state-summary-silenced-devices.spec.ts`, and the row-action specs. No guard: review only for a new
+`state-summary-silenced-devices.spec.ts`, `row-actions.spec.ts`,
+`notification-rules-row-actions.router.spec.ts`, `notification-list-row-device.spec.ts`. No guard: review only for a new
 path that builds one message out of several devices.

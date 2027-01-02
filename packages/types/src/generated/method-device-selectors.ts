@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 778 methods carry a device reference, of which
- * 284 are on SYSTEM-scope caps.
+ * Coverage: 783 methods carry a device reference, of which
+ * 289 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -425,8 +425,13 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'notificationOwnHistory.getOwnTrackTexts': [{ name: "deviceId", form: "single", optional: false }] as const,
   'notificationRules.getAlarmSensors': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'notificationRules.mintDeviceCommandButtons': [{ name: "buttons", form: "object-array", optional: false, itemField: "deviceId" }] as const,
+  'notificationRules.previewRowDeviceRemoval': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'notificationRules.removeRowDeviceFromRule': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'notificationRules.restoreRuleDevice': [{ name: "deviceId", form: "single", optional: false }] as const,
   'notificationRules.setDeviceMuted': [{ name: "deviceId", form: "single", optional: false }] as const,
   'notificationRules.setMyDeviceStop': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'notificationRules.silenceRowDevice': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'notificationRules.undoRuleDeviceChange': [{ name: "deviceId", form: "single", optional: false }] as const,
   'notifier.cancel': [{ name: "deviceId", form: "single", optional: false }] as const,
   'notifier.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'notifier.send': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -961,8 +966,13 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "notificationOwnHistory.getOwnTrackTexts",
   "notificationRules.getAlarmSensors",
   "notificationRules.mintDeviceCommandButtons",
+  "notificationRules.previewRowDeviceRemoval",
+  "notificationRules.removeRowDeviceFromRule",
+  "notificationRules.restoreRuleDevice",
   "notificationRules.setDeviceMuted",
   "notificationRules.setMyDeviceStop",
+  "notificationRules.silenceRowDevice",
+  "notificationRules.undoRuleDeviceChange",
   "osdManager.clearSlotBinding",
   "osdManager.copyDeviceConfiguration",
   "osdManager.getDeviceOsd",
