@@ -24,6 +24,22 @@ describe('what a page asks', () => {
     ])
   })
 
+  it('values and the hold of automatic quality are not served yet: refused by name, not in the welcome', async () => {
+    const rig = rigWith({ streams: 1 })
+    await rig.open(1, 101, camera(rig))
+    rig.page.say({ t: 'setValues', stream: 1, values: ['boxes'] })
+    rig.page.say({ t: 'setAutoHold', stream: 1, on: true })
+    await rig.run(20)
+    expect(rig.said('welcome')[0]?.features).not.toContain('values')
+    expect(rig.said('welcome')[0]?.features).not.toContain('auto-hold')
+    expect(rig.said('refused')).toMatchObject([
+      { stream: 1, command: 'setValues', reason: 'command-unsupported' },
+      { stream: 1, command: 'setAutoHold', reason: 'command-unsupported' },
+    ])
+    expect(rig.said('values')).toEqual([])
+    expect(rig.page.media.filter(({ header }) => header.kind === 'values')).toEqual([])
+  })
+
   it('one stream too many is refused as busy, with a line for its camera', async () => {
     const rig = rigWith({ streams: 1 })
     await rig.open(1, 101, camera(rig))

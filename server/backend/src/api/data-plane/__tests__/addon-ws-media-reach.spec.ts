@@ -293,12 +293,15 @@ describe('the way in to a socket that serves many cameras', () => {
     await r.connect({
       ...HEADER,
       [MEDIA_REACH_HEADER]: 'live=31-32;recordings=31-32;clips=31-32;talk=31-32',
+      'X-Dominevo-Media-Values': 'events=31-32',
       'X-Dominevo-Connection-Id': 'mine',
       'X-Dominevo-Connection-End': 'signed-out',
       'X-Dominevo-Connection-Place': 'live-view',
       'X-Dominevo-User-Credential': 'mine',
     })
     expect(r.seen[0]?.[MEDIA_REACH_HEADER]).toBe('live=31;recordings=31;clips=31;talk=31')
+    // The values too (D1354): what a client writes there is never what the plane reads.
+    expect(r.seen[0]?.['x-dominevo-media-values']).toBe('events=31')
     expect(r.seen[0]?.['x-dominevo-connection-id']).not.toBe('mine')
     expect(r.seen[0]?.['x-dominevo-connection-end']).toBeUndefined()
     expect(r.seen[0]?.['x-dominevo-connection-place']).toBe('app')

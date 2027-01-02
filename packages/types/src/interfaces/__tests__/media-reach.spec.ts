@@ -6,12 +6,15 @@ import {
   CONNECTION_OFFER_HEADER,
   CONNECTION_PLACE_HEADER,
   encodeMediaReach,
+  encodeMediaValues,
   hasPlace,
   LIVE_VIEW_PLACES,
   MEDIA_REACH_HEADER,
+  MEDIA_VALUES_HEADER,
   type MediaReach,
   mediaConnectionStampOf,
   parseMediaReach,
+  parseMediaValues,
 } from '../media-reach.js'
 
 const reach = (
@@ -82,6 +85,7 @@ describe('the media reach stamp', () => {
       connectionId: 'c1',
       reach: reach([1], [], [], []),
       place: 'live-view',
+      values: null,
     })
     const elsewhere = { ...headers, [CONNECTION_PLACE_HEADER]: 'somewhere' }
     expect(mediaConnectionStampOf({ headers: elsewhere })).toBeNull()
@@ -91,9 +95,30 @@ describe('the media reach stamp', () => {
     ).toBeNull()
   })
 
+  it('the values: absent or not whole is nobody, and a list of a later hub is left out', () => {
+    const headers = {
+      [CONNECTION_ID_HEADER]: 'c1',
+      [MEDIA_REACH_HEADER]: 'live=1-2;recordings=;clips=;talk=',
+      [CONNECTION_PLACE_HEADER]: 'app',
+    }
+    const valuesOf = (said: string) =>
+      mediaConnectionStampOf({ headers: { ...headers, [MEDIA_VALUES_HEADER]: said } })?.values
+    expect(valuesOf('events=1-2')).toEqual({ events: new Set([1, 2]) })
+    expect(valuesOf('events=')).toEqual({ events: new Set() })
+    expect(valuesOf('later=7;events=2')).toEqual({ events: new Set([2]) })
+    for (const broken of ['', 'events', 'events=x', 'later=7', 'events=1;events=2', '=1']) {
+      expect(valuesOf(broken), broken).toBeNull()
+    }
+    expect(encodeMediaValues({ events: new Set([3, 1, 2]) })).toBe('events=1-3')
+    expect(parseMediaValues(encodeMediaValues({ events: new Set([9]) }) ?? '')).toEqual({
+      events: new Set([9]),
+    })
+  })
+
   it('is written by the hub only', () => {
     for (const name of [
       MEDIA_REACH_HEADER,
+      MEDIA_VALUES_HEADER,
       CONNECTION_ID_HEADER,
       CONNECTION_END_HEADER,
       CONNECTION_OFFER_HEADER,

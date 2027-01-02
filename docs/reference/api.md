@@ -5414,7 +5414,7 @@
 
 ### `osd-manager` → `osdManager.*`
 
-- **Source:** `packages/types/src/capabilities/osd-manager.cap.ts:195`
+- **Source:** `packages/types/src/capabilities/osd-manager.cap.ts:177`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IOsdManagerProvider`

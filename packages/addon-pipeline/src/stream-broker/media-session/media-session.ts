@@ -701,6 +701,9 @@ export class MediaSession {
       if (word === 'recorded') return recorded !== undefined
       if (word === 'clips') return clips !== undefined
       if (word === 'sound-only') return this.deps.live.openSoundOnly !== undefined
+      // Not served yet (D1354): `setValues` and `setAutoHold` are refused as unsupported, so the
+      // welcome does not name them. The hub already says whose values a connection may read.
+      if (word === 'values' || word === 'auto-hold') return false
       return word === 'talk' ? talk !== undefined : true
     })
   }

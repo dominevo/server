@@ -17,16 +17,21 @@ import {
   CONNECTION_PLACE_HEADER,
   type ConnectionPlace,
   encodeMediaReach,
+  encodeMediaValues,
   hasPlace,
   type HubConnectionEnd,
   MEDIA_REACH_HEADER,
   MEDIA_REACH_KINDS,
+  MEDIA_VALUE_QUESTIONS,
+  MEDIA_VALUES_HEADER,
+  type MediaValuesReach,
   type MediaReach,
   type MediaReachKind,
 } from '@dominevo/types'
 import { LIVE_MEDIA_PROBE, mediaAccessOf, TALK_PROBE } from '../api/trpc/device-access.js'
 import type { Principal } from './credential-verifier.js'
 import type { LiveViewGrants } from './live-view-grants.js'
+import { mediaValuesOf } from './media-values-reach.js'
 import { isAccountLink, type PrincipalJudge } from './principal-now.js'
 import type { SessionConnections } from './session-connections.js'
 
@@ -70,6 +75,9 @@ export type Admission =
       readonly reach: MediaReach
       /** The reach as the header carries it. */
       readonly stamp: string
+      /** The cameras whose values they may read on a live stream (D1354), and that as a header. */
+      readonly values: MediaValuesReach
+      readonly valuesStamp: string
     }
   | { readonly ok: false; readonly status: 401 | 403 | 429 | 503; readonly reason: string }
 
@@ -80,10 +88,12 @@ const placeOf = (principal: Principal): ConnectionPlace =>
 export const connectionHeadersOf = ({
   connectionId,
   stamp,
+  valuesStamp,
   principal,
 }: Extract<Admission, { ok: true }>): Readonly<Record<string, string>> => ({
   [CONNECTION_ID_HEADER]: connectionId,
   [MEDIA_REACH_HEADER]: stamp,
+  [MEDIA_VALUES_HEADER]: valuesStamp,
   [CONNECTION_PLACE_HEADER]: placeOf(principal),
 })
 
@@ -151,8 +161,13 @@ export class OpenMediaConnections {
     if (now.kind === 'gone') return { ok: false, status: 401, reason: now.reason }
     const reach = this.reachOf(now.principal)
     const stamp = encodeMediaReach(reach)
-    if (stamp === null) return { ok: false, status: 403, reason: 'the reach is too long to stamp' }
-    return { ok: true, connectionId: randomUUID(), principal: now.principal, reach, stamp }
+    const values = mediaValuesOf(now.principal, reach.live, this.deps.lookup)
+    const valuesStamp = encodeMediaValues(values)
+    if (stamp === null || valuesStamp === null) {
+      return { ok: false, status: 403, reason: 'the reach is too long to stamp' }
+    }
+    const connectionId = randomUUID()
+    return { ok: true, connectionId, principal: now.principal, reach, stamp, values, valuesStamp }
   }
 
   private isFull(principal: Principal): boolean {
@@ -258,7 +273,7 @@ export class OpenMediaConnections {
     judge: PrincipalJudge,
     fleet: ReadonlySet<number>,
   ): Promise<Verdict | 'unreadable'> {
-    const { principal, reach } = connection.admission
+    const { principal, reach, values } = connection.admission
     const now = await judge(principal)
     if (now.kind === 'unreadable') return 'unreadable'
     if (now.kind === 'gone') return { end: now.reason, widerReach: null }
@@ -268,11 +283,20 @@ export class OpenMediaConnections {
       [...reach[kind]].some((id) => fleet.has(id) && !reachNow[kind].has(id)),
     )
     if (lost) return { end: 'access-changed', widerReach: null }
-    const gained = MEDIA_REACH_KINDS.some((kind) =>
-      [...reachNow[kind]].some((id) => !reach[kind].has(id)),
+    // The values of a camera end like its picture: the stream that shows them is not judged apart.
+    const valuesNow = mediaValuesOf(now.principal, reachNow.live, this.deps.lookup)
+    const lostValues = MEDIA_VALUE_QUESTIONS.some((name) =>
+      [...values[name]].some((id) => fleet.has(id) && !valuesNow[name].has(id)),
     )
+    if (lostValues) return { end: 'access-changed', widerReach: null }
+    const gained =
+      MEDIA_REACH_KINDS.some((kind) => [...reachNow[kind]].some((id) => !reach[kind].has(id))) ||
+      MEDIA_VALUE_QUESTIONS.some((name) => [...valuesNow[name]].some((id) => !values[name].has(id)))
+    if (!gained) return { end: null, widerReach: null }
     // A reach too long to stamp would not be admitted again, so the connection stays as it is.
-    return { end: null, widerReach: gained ? encodeMediaReach(reachNow) : null }
+    const [wider, widerValues] = [encodeMediaReach(reachNow), encodeMediaValues(valuesNow)]
+    const widerReach = wider === null || widerValues === null ? null : `${wider}|${widerValues}`
+    return { end: null, widerReach }
   }
 
   private async end(connection: Followed, reason: HubConnectionEnd): Promise<void> {

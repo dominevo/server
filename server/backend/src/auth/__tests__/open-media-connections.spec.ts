@@ -8,7 +8,7 @@
  */
 import { EventEmitter } from 'node:events'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
-import type { UserScope } from '@dominevo/types'
+import { SHARE_VIEW_KINDS, type UserScope } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installPolicy, removePolicy } from '../../__tests__/feature-policy-fixture.js'
 import type { Principal, VerifiedTokenRow } from '../credential-verifier.js'
@@ -18,6 +18,7 @@ import {
   OpenMediaConnections,
   UNJUDGED_REVIEWS_MAX,
 } from '../open-media-connections.js'
+import { mediaValuesOf } from '../media-values-reach.js'
 import { createPrincipalNow, type DirectoryPerson } from '../principal-now.js'
 import { SessionConnections } from '../session-connections.js'
 
@@ -152,6 +153,87 @@ describe('the stamp of a media connection', () => {
     world.fails = false
     world.fleet = []
     expect(await connections.admit(session())).toMatchObject({ ok: false, status: 503 })
+  })
+})
+
+/**
+ * Disarm (D1354): `readsNoValues` answering false -> each of the three "reads none" cases;
+ * `mediaValuesOf` answering `{ events: live }` for everybody -> "a token that plays".
+ * NOT discriminating for the `lostValues` branch of `verdict` alone: with today's rules whoever
+ * loses a camera's events loses its recordings too, so the last case ends through the reach.
+ */
+describe('the values a media connection may read', () => {
+  const VIEWS_EVENTS: readonly UserScope[] = [
+    { type: 'device', selector: { kind: 'ids', ids: [A, B] }, access: ['view', 'create'] },
+  ]
+  /** Plays both cameras, is given the events of the first only. */
+  const PLAYS_BOTH_VIEWS_ONE: readonly UserScope[] = [
+    { type: 'device', selector: { kind: 'ids', ids: [A, B] }, access: ['create'] },
+    { type: 'device', selector: { kind: 'ids', ids: [A] }, access: ['view'] },
+  ]
+
+  it('are the cameras whose events the person is given today, among those they watch', async () => {
+    const { ann, world, connections } = rig()
+    expect(await connections.admit(session())).toMatchObject({ valuesStamp: 'events=31-32' })
+    world.users = [{ ...ann, isAdmin: true, scopes: [] }]
+    expect(await connections.admit(session())).toMatchObject({ valuesStamp: 'events=31-32' })
+  })
+
+  it('a notification pass reads none, though it watches', async () => {
+    const { connections } = rig()
+    const pass = session({ liveViewTokenId: 'v-1', liveViewExpiresAt: Date.now() / 1000 + 600 })
+    const admission = await connections.admit(pass)
+    expect(admission).toMatchObject({ ok: true, valuesStamp: 'events=' })
+    if (admission.ok) expect(admission.reach.live.size).toBeGreaterThan(0)
+  })
+
+  it('a device credential reads none of what its owner watches', () => {
+    const phone = session({
+      auditTag: 'token',
+      interactive: false,
+      deviceBinding: PLUG,
+      liveViewOwner: { isAdmin: false, scopes: grants(A, B) },
+    })
+    expect([...mediaValuesOf(phone, new Set([A, B]), lookup).events]).toEqual([])
+    const ofAdmin = { ...phone, liveViewOwner: { isAdmin: true, scopes: [] } }
+    expect([...mediaValuesOf(ofAdmin, new Set([A, B]), lookup).events]).toEqual([])
+  })
+
+  it('a share link reads none, and a session with the same cameras reads them', () => {
+    const grant = { kind: SHARE_VIEW_KINDS[0], deviceIds: [A] }
+    const link = session({
+      auditTag: 'token',
+      interactive: false,
+      scopes: [{ type: 'share-view', grant }],
+    })
+    expect([...mediaValuesOf(link, new Set([A]), lookup).events]).toEqual([])
+    expect([...mediaValuesOf(session(), new Set([A]), lookup).events]).toEqual([A])
+  })
+
+  it('a token that plays a camera without its events reads none of that camera', async () => {
+    const { ann, world, connections } = rig()
+    world.users = [{ ...ann, isAdmin: true, scopes: [] }]
+    const scopes = PLAYS_BOTH_VIEWS_ONE
+    world.row = { id: 't-1', subjectId: 'ann', label: 'x', scopes }
+    const token = session({ auditTag: 'token', interactive: false, credentialId: 't-1', scopes })
+    const admission = await connections.admit(token)
+    expect(admission).toMatchObject({ ok: true, stamp: expect.stringContaining('live=31-32;') })
+    expect(admission).toMatchObject({ valuesStamp: 'events=31' })
+  })
+
+  it('loses the events of a camera it still watches live: ended with access-changed', async () => {
+    const { ann, world, connections, open } = rig()
+    world.users = [{ ...ann, isAdmin: true, scopes: [] }]
+    world.row = { id: 't-1', subjectId: 'ann', label: 'x', scopes: VIEWS_EVENTS }
+    const token = session({
+      ...{ auditTag: 'token', interactive: false, credentialId: 't-1', scopes: VIEWS_EVENTS },
+    })
+    const { end, admission } = await open(token)
+    expect(admission.valuesStamp).toBe('events=31-32')
+    expect(await connections.review()).toBe(0)
+    world.row = { ...world.row, scopes: PLAYS_BOTH_VIEWS_ONE }
+    expect(await connections.review()).toBe(1)
+    expect(end.mock.calls).toEqual([['access-changed']])
   })
 })
 

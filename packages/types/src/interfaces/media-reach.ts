@@ -112,11 +112,55 @@ export function parseMediaReach(text: string): MediaReach | null {
   return { live, recordings, clips, talk }
 }
 
+/**
+ * The cameras whose values (boxes, motion, the sound level) a caller may read on a live stream
+ * (D1354). Having the live picture gives none of them: the hub writes here what the caller would be
+ * given today by the path each kind of value has outside a stream, one list per such path. The
+ * header is the hub's own like the reach; a connection without it gets no values at all.
+ */
+export const MEDIA_VALUES_HEADER = 'x-dominevo-media-values'
+
+/**
+ * The paths a value has outside a stream. `events`: the events of the camera, as the hub's event
+ * subscriptions hand them to this caller.
+ */
+export const MEDIA_VALUE_QUESTIONS = ['events'] as const
+export type MediaValueQuestion = (typeof MEDIA_VALUE_QUESTIONS)[number]
+
+export type MediaValuesReach = Readonly<Record<MediaValueQuestion, ReadonlySet<number>>>
+
+/** Nobody's values: a notification pass, a device credential, a share link. */
+export const NO_MEDIA_VALUES: MediaValuesReach = { events: new Set() }
+
+/** The header value; `null` when it is too long to travel. */
+export function encodeMediaValues(reach: MediaValuesReach): string | null {
+  const text = MEDIA_VALUE_QUESTIONS.map((name) => `${name}=${rangesOf(reach[name])}`).join(';')
+  return text.length > MEDIA_REACH_MAX_CHARS ? null : text
+}
+
+/**
+ * `null` for anything that is not a whole stamp: nobody then gets a value. A list this build does
+ * not know is left out, so a newer hub is read for what is known here.
+ */
+export function parseMediaValues(text: string): MediaValuesReach | null {
+  const lists = new Map<string, ReadonlySet<number> | null>()
+  for (const part of text.split(';')) {
+    const at = part.indexOf('=')
+    if (at <= 0 || lists.has(part.slice(0, at))) return null
+    lists.set(part.slice(0, at), idsOf(part.slice(at + 1)))
+  }
+  const events = lists.get('events')
+  if ([...lists.values()].includes(null) || events === undefined || events === null) return null
+  return { events }
+}
+
 /** What the hub wrote on the upgrade of a plane that serves many cameras. */
 export interface MediaConnectionStamp {
   readonly connectionId: string
   readonly reach: MediaReach
   readonly place: ConnectionPlace
+  /** `null`: the hub wrote no whole stamp of values, so this connection has none to ask for. */
+  readonly values: MediaValuesReach | null
 }
 
 /** `null` when the hub's stamp is absent or not whole. */
@@ -131,5 +175,7 @@ export function mediaConnectionStampOf(
   const reach = parseMediaReach(text)
   const place = req.headers[CONNECTION_PLACE_HEADER]
   if (reach === null || (place !== 'app' && place !== 'live-view')) return null
-  return { connectionId, reach, place }
+  const said = req.headers[MEDIA_VALUES_HEADER]
+  const values = typeof said === 'string' ? parseMediaValues(said) : null
+  return { connectionId, reach, place, values }
 }
