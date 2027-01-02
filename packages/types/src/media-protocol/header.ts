@@ -92,6 +92,8 @@ function kindOf(code: number): MediaKind | null {
       return 'still'
     case MEDIA_KIND_CODES.voice:
       return 'voice'
+    case MEDIA_KIND_CODES.values:
+      return 'values'
     default:
       return null
   }

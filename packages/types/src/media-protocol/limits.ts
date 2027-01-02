@@ -28,6 +28,8 @@ export const MEDIA_KIND_CODES = {
   still: 5,
   /** Page to hub: mu-law, 8 kHz. */
   voice: 6,
+  /** Hub to page: the values of a stream as one JSON object (`stream-values.ts`). 7 is the filler. */
+  values: 8,
 } as const
 export type MediaKind = keyof typeof MEDIA_KIND_CODES
 
@@ -43,6 +45,7 @@ export const HUB_TO_PAGE_KINDS: readonly MediaKind[] = [
   'audio-config',
   'audio-frame',
   'still',
+  'values',
 ]
 export const PAGE_TO_HUB_KINDS: readonly MediaKind[] = ['voice']
 
@@ -66,6 +69,7 @@ export const MEDIA_KIND_MAX_BYTES: Readonly<Record<MediaKind, number>> = {
   'audio-frame': 8 * 1024,
   still: 1024 * 1024,
   voice: 4 * 1024,
+  values: 16 * 1024,
 }
 
 /** What one waiting piece costs a reader besides its bytes (the array and its buffer). */

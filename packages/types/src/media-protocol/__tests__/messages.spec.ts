@@ -380,7 +380,7 @@ describe('text messages', () => {
 
   it('a page from before the recordings, talk and clips leaves their words out and keeps the rest', () => {
     const golden =
-      '{"t":"welcome","limits":{"streams":4},"features":["auto","sound","recorded","talk","clips","sound-only","sound-clock"]}'
+      '{"t":"welcome","limits":{"streams":4},"features":["auto","sound","recorded","talk","clips","sound-only","sound-clock","values","auto-hold"]}'
     const features = [...MEDIA_FEATURES]
     expect(encodeMediaText({ t: 'welcome', limits: { streams: 4 }, features })).toBe(golden)
     expect(featuresKnownBy(['auto']).parse(JSON.parse(golden).features)).toEqual(['auto'])

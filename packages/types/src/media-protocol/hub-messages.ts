@@ -17,6 +17,11 @@ import {
   openWordSchema,
 } from './message-fields.js'
 import { decodeMediaText, type MediaTextResult } from './message-text.js'
+import {
+  STREAM_VALUES_MAX_ASKED,
+  StreamValueRefusedSchema,
+  StreamValueWordSchema,
+} from './stream-values.js'
 
 /** The limits in force for THIS connection. The page obeys them and has no number of its own. */
 export const MediaLimitsSchema = z.object({ streams: z.number().int().positive() })
@@ -44,6 +49,13 @@ export const MEDIA_FEATURES = [
    * sound of the camera from another stream needs nothing else to keep it with its picture.
    */
   'sound-clock',
+  /**
+   * `open.values` and `setValues`: the values of a live stream (boxes, motion, the sound level)
+   * travel on it as the binary kind `values`, answered by the `values` message. Not asked, not sent.
+   */
+  'values',
+  /** `setAutoHold`: "Automatic" stays where it stands for a while, answered by `autoHold`. */
+  'auto-hold',
 ] as const
 export type MediaFeature = (typeof MEDIA_FEATURES)[number]
 
@@ -255,6 +267,27 @@ export const HubMessageSchema = z.discriminatedUnion('t', [
     ...onStream,
     on: z.boolean(),
     reason: SilenceReasonSchema.nullable(),
+  }),
+  /**
+   * Which of the kinds a stream asked for it gets as the binary kind `values`, and which not and
+   * why. Said after every `open` or `setValues` that names any, and again whenever it changes.
+   */
+  z.object({
+    t: z.literal('values'),
+    ...onStream,
+    given: z.array(StreamValueWordSchema).max(STREAM_VALUES_MAX_ASKED),
+    refused: z.array(StreamValueRefusedSchema).max(STREAM_VALUES_MAX_ASKED),
+  }),
+  /**
+   * Whether "Automatic" is held where it stands. The answer to `setAutoHold`, and said again with
+   * `on: false` when the hold ends by itself after `forMs`.
+   */
+  z.object({
+    t: z.literal('autoHold'),
+    ...onStream,
+    on: z.boolean(),
+    /** How long the hold lasts at most, from now. Absent when it is off. */
+    forMs: droppable(MediaDurationSchema),
   }),
   z.object({ t: z.literal('talk.started'), ...onStream }),
   /** Never says who is talking. */

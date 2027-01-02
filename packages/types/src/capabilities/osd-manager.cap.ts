@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import {
   NcConditionDescriptorSchema,
@@ -6,7 +7,7 @@ import {
   NcScheduleSchema,
 } from './notification-rules.cap.js'
 import { OsdOverlayKindEnum } from './osd.cap.js'
-import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { OsdVirtualAnchorEnum, OsdVirtualLineSchema } from './schemas/osd-virtual-line.js'
 
 /**
  * `osd-manager` — the ORCHESTRATOR over the device-scope `osd` cap.
@@ -92,23 +93,6 @@ export const OsdSlotBindingSchema = z.object({
 export type OsdSlotBinding = z.infer<typeof OsdSlotBindingSchema>
 
 /**
- * Where a virtual layer sits on the live picture: the viewer's nine anchors,
- * by the same names as its `OverlayAnchor`.
- */
-export const OsdVirtualAnchorEnum = z.enum([
-  'top-left',
-  'top-center',
-  'top-right',
-  'middle-left',
-  'middle-center',
-  'middle-right',
-  'bottom-left',
-  'bottom-center',
-  'bottom-right',
-])
-export type OsdVirtualAnchor = z.infer<typeof OsdVirtualAnchorEnum>
-
-/**
  * A virtual layer: text the hub renders for one camera and viewers draw over
  * the live picture. Configured like a slot (source, schedule, conditions) plus
  * an anchor. It is never written to the camera, so no firmware character limit
@@ -128,14 +112,12 @@ export const OsdVirtualLayerSchema = z.object({
 
 export type OsdVirtualLayer = z.infer<typeof OsdVirtualLayerSchema>
 
-/** One rendered virtual line, as a viewer draws it. */
-export const OsdVirtualLineSchema = z.object({
-  id: z.string().min(1).max(64),
-  text: z.string(),
-  position: OsdVirtualAnchorEnum,
-})
-
-export type OsdVirtualLine = z.infer<typeof OsdVirtualLineSchema>
+export {
+  type OsdVirtualAnchor,
+  OsdVirtualAnchorEnum,
+  type OsdVirtualLine,
+  OsdVirtualLineSchema,
+} from './schemas/osd-virtual-line.js'
 
 /** One camera slot, as the operator sees it: firmware truth + our binding. */
 export const OsdSlotViewSchema = z.object({

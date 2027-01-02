@@ -14,6 +14,7 @@ import {
   MediaStreamIdSchema,
 } from './message-fields.js'
 import { decodeMediaText, type MediaTextResult } from './message-text.js'
+import { STREAM_VALUES_MAX_ASKED, StreamValueWordSchema } from './stream-values.js'
 
 /** An id of the provider's own making: any text, without what no id has. */
 const ClipIdSchema = z
@@ -67,6 +68,8 @@ export type MediaViewSize = z.infer<typeof MediaViewSizeSchema>
 /** The id the page gives a gesture, so that its lines and the hub's can be joined. */
 const GestureIdSchema = z.string().min(1).max(128)
 const onStream = { stream: MediaStreamIdSchema }
+/** The kinds of values a stream wants, all of them each time. One the hub does not know is answered. */
+const AskedValuesSchema = z.array(StreamValueWordSchema).max(STREAM_VALUES_MAX_ASKED)
 /** A command of the timeline that is answered by its number. */
 const onTimeline = { ...onStream, cmd: MediaCommandIdSchema }
 
@@ -93,6 +96,11 @@ export const PageMessageSchema = z.discriminatedUnion('t', [
      * `sound-only` (D1335). The page need not send `ack` for it. Absent or `true`: pictures.
      */
     pictures: z.boolean().optional(),
+    /**
+     * The values of the stream to send with it, where `welcome` names `values`. Absent: none.
+     * Only a live stream with pictures has any.
+     */
+    values: droppable(AskedValuesSchema),
   }),
   z.object({ t: z.literal('close'), ...onStream }),
   z.object({
@@ -113,6 +121,14 @@ export const PageMessageSchema = z.discriminatedUnion('t', [
    */
   z.object({ t: z.literal('accept'), ...onStream, ...MediaAcceptSchema.shape }),
   z.object({ t: z.literal('setAudio'), ...onStream, on: z.boolean() }),
+  /** The kinds of values wanted from now on, replacing those asked before. Empty: none. */
+  z.object({ t: z.literal('setValues'), ...onStream, values: AskedValuesSchema }),
+  /**
+   * `on`: leave "Automatic" where it stands, as while the page writes the stream to a file. The hub
+   * holds it for a bounded time and says for how long (`autoHold`); saying it again starts that time
+   * again. `false`: judge again.
+   */
+  z.object({ t: z.literal('setAutoHold'), ...onStream, on: z.boolean() }),
   z.object({ t: z.literal('keyframe'), ...onStream }),
   z.object({ t: z.literal('warm'), ...onStream, atMs: MediaPositionSchema }),
   z.object({ t: z.literal('scrubStart'), ...onStream, dragId: droppable(GestureIdSchema) }),

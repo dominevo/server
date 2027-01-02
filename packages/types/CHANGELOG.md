@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The typed push action answers the silence windows a SNOOZE opened (snoozeIds)
 - Notification list rows carry their device id; notification-rules gains silenceRowDevice, previewRowDeviceRemoval, removeRowDeviceFromRule, undoRuleDeviceChange, restoreRuleDevice and listRuleDeviceScopes
 - A "Turn on" can be turned off a time after the source that started it ends (motion, a door, presence, a switch), not only a time after it started
+### Changed
+
+- The live protocol has a format for the values of a stream (boxes, motion, sound level and more, each at the time of its picture) and a message that holds automatic quality; nothing is sent until an app asks
 
 ## [0.1.215] - 2027-01-02
 
