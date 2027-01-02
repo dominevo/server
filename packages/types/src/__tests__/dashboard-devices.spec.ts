@@ -100,6 +100,8 @@ describe('devicesOfDashboard', () => {
       room: 'view',
       'room-lights': 'view',
       people: 'view',
+      attention: 'view',
+      system: 'view',
     })
   })
 })
