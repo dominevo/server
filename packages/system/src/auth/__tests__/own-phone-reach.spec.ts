@@ -161,6 +161,22 @@ describe('the other devices an own-phone call names', () => {
     ['personalDeviceApp.sendSelfTestCall', (id) => ({ cameraId: id })],
     ['personalDeviceApp.sendSelfTestPush', (id) => ({ cameraDeviceId: id })],
     ['personalDeviceApp.sendSelfTestPush', (id) => ({ notification: { deviceId: id } })],
+    [
+      'personalDeviceApp.sendSelfTestPush',
+      (id) => ({
+        notification: {
+          blocks: {
+            blocks: [
+              { kind: 'text', text: 'Two devices' },
+              {
+                kind: 'list',
+                sections: [{ rows: [{ title: 'No device' }, { title: 'A device', deviceId: id }] }],
+              },
+            ],
+          },
+        },
+      }),
+    ],
   ]
 
   it.each(NAMING)('%s keeps needing the grant for %o', (path, naming) => {

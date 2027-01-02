@@ -27,6 +27,8 @@ export const OTHER_DEVICE_FIELDS: readonly (readonly string[])[] = [
   ['cameraId'],
   ['cameraDeviceId'],
   ['notification', 'deviceId'],
+  // the rows of a list block (D1352)
+  ['notification', 'blocks', 'blocks', 'sections', 'rows', 'deviceId'],
 ]
 
 /** A call proven to be about the caller's own phone. */
@@ -35,18 +37,25 @@ export interface OwnPhoneReach {
   readonly otherDevices: readonly number[]
 }
 
-function valueAt(input: unknown, field: readonly string[]): unknown {
-  return field.reduce<unknown>(
-    (node, key) => (node !== null && typeof node === 'object' ? Reflect.get(node, key) : undefined),
-    input,
+/** The values of a field; a list on the way gives those of each of its entries. */
+function valuesAt(input: unknown, field: readonly string[]): readonly unknown[] {
+  return field.reduce<readonly unknown[]>(
+    (nodes, key) =>
+      nodes.flatMap((node): readonly unknown[] => {
+        if (node === null || typeof node !== 'object') return []
+        const value: unknown = Reflect.get(node, key)
+        return Array.isArray(value) ? value : [value]
+      }),
+    [input],
   )
 }
 
 /** `0` is how the notification centre says "no device": it names nothing. */
 function otherDevicesOf(input: unknown): readonly number[] {
-  return OTHER_DEVICE_FIELDS.map((field) => valueAt(input, field)).filter(
+  const named = OTHER_DEVICE_FIELDS.flatMap((field) => valuesAt(input, field)).filter(
     (value): value is number => typeof value === 'number' && value > 0,
   )
+  return [...new Set(named)]
 }
 
 /**
