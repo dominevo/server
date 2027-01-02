@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Generated hooks for the notification row actions (silence a row's device, take a device out of a rule)
+
 ## [0.1.161] - 2027-01-01
 
 ### Added

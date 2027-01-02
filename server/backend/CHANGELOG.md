@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Routes for the notification row actions: silence a row's device, take a device out of a rule with a preview and an undo
+
 ## [0.1.285] - 2027-01-02
 
 ### Changed
