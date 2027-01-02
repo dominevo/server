@@ -12,7 +12,8 @@
  * no fill, outline, shape or background.
  *
  * The tree only draws. What the person ANSWERS is a typed block beside it, `ask`
- * (`notification-ask.ts`, planning#1504), drawn from content renderer 2 on.
+ * (`notification-ask.ts`, planning#1504), drawn from content renderer 2 on. `summary` is the one
+ * line the opened notification shows in place of its body.
  */
 import { z } from 'zod'
 import {
@@ -359,11 +360,25 @@ export const NotificationContentDataSchema = z.strictObject({
 })
 export type NotificationContentData = z.infer<typeof NotificationContentDataSchema>
 
+/** The most characters of a content's {@link NotificationContentSummarySchema}. */
+export const NOTIFICATION_CONTENT_SUMMARY_MAX = 200
+
+/**
+ * One line the OPENED notification shows under its title in place of the body, when the content
+ * says the rest of it already (a question the closed body also asks). The closed notification
+ * keeps its body, and a renderer that does not know the field shows the body in both.
+ */
+export const NotificationContentSummarySchema = z
+  .string()
+  .max(NOTIFICATION_CONTENT_SUMMARY_MAX)
+  .refine((value) => value.trim().length > 0, { message: 'blank' })
+
 /** What an addon hands the hub with its notification: the tree, the data it binds, the questions. */
 export const NotificationContentDraftSchema = z.strictObject({
   tree: NotificationContentNodeSchema,
   data: NotificationContentDataSchema,
   ask: NotificationAskSchema.optional(),
+  summary: NotificationContentSummarySchema.optional(),
 })
 export type NotificationContentDraft = z.infer<typeof NotificationContentDraftSchema>
 
@@ -375,6 +390,7 @@ export const NotificationContentSchema = z
     tree: NotificationContentNodeSchema,
     data: NotificationContentDataSchema,
     ask: NotificationAskSchema.optional(),
+    summary: NotificationContentSummarySchema.optional(),
   })
   // An older renderer ignores a key it does not know: it would draw the tree without the questions.
   .refine((content) => content.ask === undefined || content.minRenderer >= NOTIFICATION_ASK_SINCE, {
@@ -703,7 +719,7 @@ export function notificationContentMinRenderer(
 }
 
 /** The words a draft may hold at its top. */
-const DRAFT_KEYS: ReadonlySet<string> = new Set(['tree', 'data', 'ask'])
+const DRAFT_KEYS: ReadonlySet<string> = new Set(['tree', 'data', 'ask', 'summary'])
 
 const pathOf = (issue: z.core.$ZodIssue | undefined): string =>
   issue === undefined ? '' : issue.path.map(String).join('.')
@@ -747,13 +763,16 @@ export function judgeNotificationContent(draft: unknown): NotificationContentVer
     return { ok: false, reason: 'bad-ask', detail: asked.detail }
   }
   const ask = asked?.ask
-  // A content without a block has no `ask` key at all: its bytes are those of renderer 1.
+  const summary = NotificationContentSummarySchema.optional().safeParse(draft['summary'])
+  if (!summary.success) return { ok: false, reason: 'bad-shape', detail: 'summary' }
+  // A content without a block or a summary has no such key at all: its bytes are those of before.
   const content: NotificationContent = {
     v: NOTIFICATION_CONTENT_VERSION,
     minRenderer: notificationContentMinRenderer(tree.data, ask),
     tree: tree.data,
     data: data.data,
     ...(ask === undefined ? {} : { ask }),
+    ...(summary.data === undefined ? {} : { summary: summary.data }),
   }
   const json = JSON.stringify(content)
   const bytes = new TextEncoder().encode(json).byteLength

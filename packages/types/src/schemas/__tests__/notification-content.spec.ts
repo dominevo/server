@@ -3,6 +3,7 @@ import {
   judgeNotificationContent,
   NOTIFICATION_CONTENT_MAX_BYTES,
   NOTIFICATION_CONTENT_PAGED_MAX_ROWS,
+  NOTIFICATION_CONTENT_SUMMARY_MAX,
   NotificationContentSchema,
   WIDGET_RENDERER_VERSION,
   WidgetNodeSchema,
@@ -25,6 +26,27 @@ const reasonOf = (draft: unknown): string => {
 }
 
 describe('the content of a notification (planning#1502)', () => {
+  it('carries the line the opened notification shows, and asks no newer renderer for it', () => {
+    const draft = { tree: column([text('event.title')]), data }
+    const verdict = judgeNotificationContent({ ...draft, summary: 'German, 12 words' })
+    expect(verdict).toMatchObject({
+      ok: true,
+      content: { summary: 'German, 12 words', minRenderer: 1 },
+    })
+    if (verdict.ok)
+      expect(NotificationContentSchema.parse(JSON.parse(verdict.json))).toEqual(verdict.content)
+    // no line, no key: the answer is byte for byte the one of before
+    const plain = judgeNotificationContent(draft)
+    expect(plain.ok && 'summary' in plain.content).toBe(false)
+    for (const summary of ['', '   ', 'x'.repeat(NOTIFICATION_CONTENT_SUMMARY_MAX + 1), 7, null]) {
+      expect(judgeNotificationContent({ ...draft, summary })).toEqual({
+        ok: false,
+        reason: 'bad-shape',
+        detail: 'summary',
+      })
+    }
+  })
+
   it('freezes a draft into the answer: v 1, minRenderer 1, the tree and the typed data', () => {
     const verdict = judgeNotificationContent({
       tree: column([

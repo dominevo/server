@@ -7284,6 +7284,12 @@ the push goes with title and text`, tagged with the device, and the push carries
 `timeout` is `NC_CONTENT_FREEZE_TIMEOUT_MS` (3 s) over the whole write, so slow storage never holds
 a push; a set kept later is named by no delivery and goes with the sweep.
 
+A draft may also carry `summary`, one line of at most `NOTIFICATION_CONTENT_SUMMARY_MAX` (200)
+characters and not blank (`bad-shape`, detail `summary`). The OPENED notification shows it under
+the title in place of the body; the closed one keeps the body. It is for a body that repeats what
+the content shows: the question of an `ask`, asked once. It does not move `minRenderer`: a phone
+that does not know it shows the body in both, as before.
+
 The push carries `content: "content/<dlv>"`, sealed, kept through every shrink step but the last;
 a group member gets it only with a delivery of its own. `GET content/<dlv>` (`content-plane.ts`,
 access level `viewer`, device credential) serves the stored bytes as `application/json`,
