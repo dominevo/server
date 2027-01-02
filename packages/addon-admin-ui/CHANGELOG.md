@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboards app on a phone: Add opens again. Making the id of a new tile asked the engine for something only a browser has, so the page closed with "could not open" as soon as Add was pressed
+
 ## [0.1.243] - 2027-01-02
 
 ### Changed
