@@ -14,6 +14,7 @@ import {
 } from '../../index.js'
 import { ConditionMirror, evaluateWhenTree } from '../../automation/condition-eval.js'
 import type { TimeSite } from '../../time/time-spec.js'
+import { validateRecipeBounds } from '../../automation/recipe.js'
 import { linkedTriggerActionValues } from '../linked-trigger.js'
 import { BUTTONS_FIXTURE_ID, BUTTONS_FIXTURE_PAYLOAD } from './buttons-fixture.js'
 
@@ -266,6 +267,40 @@ describe('built-in automation templates', () => {
     expect(out.ok).toBe(true)
     if (!out.ok) return
     expect(out.recipe.actions[0]).not.toHaveProperty('onFor')
+  })
+
+  it('Linked trigger: "when the source ends" reaches the recipe, and a stored link has none of it', () => {
+    const link = {
+      targetDeviceId: 4,
+      action: { actionId: 'switch.on' },
+      onForSeconds: 5,
+      sources: [
+        {
+          kind: 'device-becomes' as const,
+          deviceId: 9,
+          cap: 'motion',
+          fieldPath: 'detected',
+          becomes: true,
+        },
+      ],
+    }
+    const out = expandAutomationTemplate(
+      payloadOf('builtin:linked-trigger'),
+      linkedTriggerActionValues({ ...link, onForSourceEnds: true }),
+    )
+    expect(out.ok).toBe(true)
+    if (!out.ok) return
+    expect(out.recipe.actions[0]).toMatchObject({ onFor: { seconds: 5, whenSourceEnds: true } })
+    expect(validateRecipeBounds(out.recipe)).toBeNull()
+
+    const stored = expandAutomationTemplate(
+      payloadOf('builtin:linked-trigger'),
+      linkedTriggerActionValues(link),
+    )
+    expect(stored.ok).toBe(true)
+    if (!stored.ok) return
+    expect(stored.recipe.actions[0]).toMatchObject({ onFor: { seconds: 5 } })
+    expect(Object(stored.recipe.actions[0])['onFor']).not.toHaveProperty('whenSourceEnds')
   })
 
   it('Linked trigger: an area and "when it is empty" reach the recipe, and a stored link has neither', () => {

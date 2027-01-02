@@ -382,6 +382,70 @@ describe('the generic action form (planning#1084)', () => {
     expect(off).not.toHaveProperty('onForAreaEmpty')
   })
 
+  it('a two-state source, off again when it ends, reads back as written', () => {
+    const params = {
+      targetDeviceId: 1,
+      action: { actionId: 'switch.on' },
+      onForSeconds: 5,
+      onForSourceEnds: true as const,
+      sources: [
+        {
+          kind: 'device-becomes' as const,
+          deviceId: 9,
+          cap: 'motion',
+          fieldPath: 'detected',
+          becomes: true,
+        },
+        {
+          kind: 'device-becomes' as const,
+          deviceId: 10,
+          cap: 'contact',
+          fieldPath: 'open',
+          becomes: false,
+        },
+      ],
+    }
+    const values = linkedTriggerActionValues(params)
+    expect(values).toMatchObject({ onForSourceEnds: true })
+    expect(linkedTriggerActionParamsOf(values)).toEqual(params)
+    // a template form stores "off" as false: the same as no choice
+    const off = linkedTriggerActionParamsOf({ ...values, onForSourceEnds: false })
+    expect(off).not.toBeNull()
+    expect(off).not.toHaveProperty('onForSourceEnds')
+    // a link stored before the choice existed has no such key
+    const { onForSourceEnds: _choice, ...before } = params
+    expect(linkedTriggerActionValues(before)).not.toHaveProperty('onForSourceEnds')
+  })
+
+  it('waiting for the source to end needs a time, two-state sources only, and no area wait', () => {
+    const base = { targetDeviceId: 1, action: { actionId: 'switch.on' } }
+    const motion = {
+      kind: 'device-becomes' as const,
+      deviceId: 9,
+      cap: 'motion',
+      fieldPath: 'detected',
+      becomes: true,
+    }
+    const ends = { ...base, onForSeconds: 5, onForSourceEnds: true as const }
+    expect(() => linkedTriggerActionValues({ ...ends, sources: [motion] })).not.toThrow()
+    expect(() =>
+      linkedTriggerActionValues({ ...base, onForSourceEnds: true, sources: [motion] }),
+    ).toThrow(/needs a time/)
+    const never = [
+      { kind: 'device-fired' as const, deviceId: 3 },
+      { ...motion, becomes: 'open' },
+      { kind: 'detection' as const, deviceIds: [9], subjects: [{ macro: 'person' as const }] },
+    ]
+    for (const source of never) {
+      expect(() => linkedTriggerActionValues({ ...ends, sources: [motion, source] })).toThrow(
+        /becomes true or false/,
+      )
+    }
+    expect(() =>
+      linkedTriggerActionValues({ ...ends, onForAreaEmpty: true, sources: [motion] }),
+    ).toThrow(/not both/)
+  })
+
   it('waiting for the empty area needs a time, and an area list is never empty', () => {
     const base = { targetDeviceId: 1, action: { actionId: 'switch.on' } }
     expect(() => linkedTriggerActionValues({ ...base, sources, onForAreaEmpty: true })).toThrow(

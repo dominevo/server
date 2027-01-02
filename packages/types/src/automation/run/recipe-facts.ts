@@ -12,6 +12,7 @@ import {
   stepConditionsOf,
 } from '../recipe.js'
 import { serviceRefKey } from '../service-values.js'
+import { twoStateSourceOf, type WatchedSource } from '../source-ends.js'
 import {
   type AutomationEventLeaf,
   type AutomationWhen,
@@ -50,6 +51,10 @@ export interface RecipeFacts {
   readonly longestOnForMs: number | null
   /** The longest wait of the steps that hold until their area is empty (ms); null: no step does. */
   readonly areaWaitMs: number | null
+  /** The longest wait of the steps that hold until their source is back at rest (ms); null: no step does. */
+  readonly sourceWaitMs: number | null
+  /** The two-state readings that start the automation: what such a hold waits on. */
+  readonly restSources: readonly WatchedSource[]
   readonly guardHoldTrees: readonly GuardHoldTree[]
   /** Every service value the recipe names, a step's condition included. */
   readonly serviceRefs: readonly ServiceValueRef[]
@@ -86,6 +91,7 @@ export function recipeFactsOf(recipe: AutomationRecipe): RecipeFacts {
     stepConditionsOf(action).map(({ path, when }) => ({ path: `actions.${i}.${path}`, when })),
   )
   const steps = recipe.actions.flatMap((a) => [a, ...nestedStepsOf(a)])
+  const eventLeaves = eventLeavesOf(recipe.when)
   const holds = steps.flatMap((a) => (a.kind === 'command' && a.onFor ? [a.onFor] : []))
   return {
     runMode: recipe.runMode ?? { mode: 'single' },
@@ -102,8 +108,15 @@ export function recipeFactsOf(recipe: AutomationRecipe): RecipeFacts {
     areaWaitMs: longest(
       holds.flatMap((h) => (h.whenAreaEmpty === true ? [onForCeilingSeconds(h) * 1000] : [])),
     ),
+    sourceWaitMs: longest(
+      holds.flatMap((h) => (h.whenSourceEnds === true ? [onForCeilingSeconds(h) * 1000] : [])),
+    ),
+    restSources: eventLeaves.flatMap(({ leaf }) => {
+      const source = twoStateSourceOf(leaf)
+      return source === null ? [] : [source]
+    }),
     guardHoldTrees: conditions.filter(({ when }) => hasHoldLeaves(when)),
     serviceRefs: serviceRefsOf([recipe.when, ...conditions.map(({ when }) => when)]),
-    eventLeaves: eventLeavesOf(recipe.when),
+    eventLeaves,
   }
 }

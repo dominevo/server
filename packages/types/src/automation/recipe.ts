@@ -43,13 +43,17 @@ import {
 } from './numeric-input.js'
 import { type OnForSpec, OnForSpecSchema, onForActionOf } from './on-for.js'
 import { retiredRunRefusal } from './retired-timed-runs.js'
+import { allTwoStateSources, SOURCE_ENDS_NEEDS_TWO_STATE } from './source-ends.js'
 import { AutomationTemplateLinkSchema } from './template-link.js'
 import {
   AutomationConditionOperatorSchema,
+  type AutomationEventLeaf,
   type AutomationWhen,
   AutomationWhenSchema,
+  forEachLeaf,
   hasTriggeredByLeaves,
   identifiedEventLeaves,
+  isEventLeaf,
   MAX_WHEN_DEPTH,
   MAX_WHEN_LEAVES,
   TRIGGERED_BY_NEEDS_AUTOMATION,
@@ -241,6 +245,10 @@ const GuardedCommandStepSchema = AutomationCommandStepBaseSchema.extend(stepGuar
 export const AREA_EMPTY_NEEDS_AUTOMATION =
   'turning off "when the area is empty" needs the automation an area of a camera started: a list that runs on its own turns off after a time'
 
+/** Why "off when the source ends" is refused outside an automation: only a trigger is a source. */
+export const SOURCE_ENDS_NEEDS_AUTOMATION =
+  'turning off "when the source ends" needs the automation a two-state device value started: a list that runs on its own turns off after a time'
+
 /** Why a variable binding is refused outside an Action: only an Action declares variables. */
 export const NUMERIC_NEEDS_ACTION =
   'a number bound to a variable needs an action: only an action declares variables (use a number here)'
@@ -250,6 +258,9 @@ export const NarrowActionStepSchema = z
   .superRefine((step, ctx) => {
     if (step.kind === 'command' && step.onFor?.whenAreaEmpty === true) {
       ctx.addIssue({ code: 'custom', message: AREA_EMPTY_NEEDS_AUTOMATION, path: ['onFor'] })
+    }
+    if (step.kind === 'command' && step.onFor?.whenSourceEnds === true) {
+      ctx.addIssue({ code: 'custom', message: SOURCE_ENDS_NEEDS_AUTOMATION, path: ['onFor'] })
     }
     if (step.kind === 'command' && isNumericVarRef(step.onFor?.seconds)) {
       ctx.addIssue({ code: 'custom', message: NUMERIC_NEEDS_ACTION, path: ['onFor', 'seconds'] })
@@ -830,6 +841,13 @@ export const ActionStepSchema: z.ZodType<ActionStep, ActionStepInput> =
     ) {
       ctx.addIssue({ code: 'custom', message: AREA_EMPTY_NEEDS_AUTOMATION, path: ['onFor'] })
     }
+    if (
+      [step, ...nestedStepsOf(step)].some(
+        (s) => s.kind === 'command' && s.onFor?.whenSourceEnds === true,
+      )
+    ) {
+      ctx.addIssue({ code: 'custom', message: SOURCE_ENDS_NEEDS_AUTOMATION, path: ['onFor'] })
+    }
     for (const condition of stepConditionsOf(step)) {
       if (hasTriggeredByLeaves(condition.when)) {
         ctx.addIssue({
@@ -1123,7 +1141,18 @@ export function validateRecipeBounds(recipe: AutomationRecipe): string | null {
   const ids = new Set(identifiedEventLeaves(recipe.when).map((entry) => entry.id))
   const inRules = triggeredByIssue(recipe.when, ids, 'the rules')
   if (inRules !== null) return inRules
+  const triggers: AutomationEventLeaf[] = []
+  forEachLeaf(recipe.when, (leaf) => {
+    if (isEventLeaf(leaf)) triggers.push(leaf)
+  })
   for (const [index, action] of recipe.actions.entries()) {
+    const own = action.kind === 'command' || action.kind === 'wait' ? (action.else ?? []) : []
+    const waitsForSource = [action, ...nestedStepsOf(action), ...own].some(
+      (step) => step.kind === 'command' && step.onFor?.whenSourceEnds === true,
+    )
+    if (waitsForSource && !allTwoStateSources(triggers)) {
+      return `step ${index + 1}: ${SOURCE_ENDS_NEEDS_TWO_STATE}`
+    }
     if (numericBindingsOf(action).some(({ path }) => !path.endsWith(ON_FOR_SECONDS_PATH))) {
       return `step ${index + 1}: ${NUMERIC_NEEDS_ACTION}`
     }

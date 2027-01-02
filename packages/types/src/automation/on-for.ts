@@ -5,7 +5,8 @@
  * A `command` step carries `onFor`. Absent is "never". `{ seconds }` is "after
  * a time": the step asks the hub's `timed-run` ({@link timedTurnOnCall}), which
  * stores the deadline and owes the off, whoever asked. `{ seconds, whenAreaEmpty }`
- * is "when the area is empty": only the automation knows who started it, so it
+ * is "when the area is empty" and `{ seconds, whenSourceEnds }` is "when the source
+ * ends" (D1353): only the automation knows who started it, so it
  * keeps the hold itself, in {@link OnForHolds}, OUTSIDE any run: the run mode, a
  * restart of the run and the end of the run do not touch it (D1092, D1312).
  *
@@ -21,8 +22,9 @@
  *    extends the hold and sends nothing: one command, not one per source event;
  *  - a state that cannot be read starts no hold (D49); inside a hold the command is sent;
  *  - on with an off pending in the hub's `timed-run`: the hold takes that off over ({@link TimedOff});
- *  - with `whenAreaEmpty` the deadline is the most the device may be held on for, and
- *    `area-presence.ts` ends the hold ({@link OnForHolds.endNow}) before it.
+ *  - with `whenAreaEmpty` or `whenSourceEnds` the deadline is the most the device may be held
+ *    on for, and `area-presence.ts` / `source-ends.ts` end the hold ({@link OnForHolds.endNow})
+ *    before it.
  *
  * The holds are persisted through `persist` (the hub's runs ledger row of the
  * block) with their deadline — BEFORE the device is turned on, and rolled back
@@ -57,6 +59,12 @@ const OnForSpecBaseSchema = z.object({
    * event (`area-presence.ts`). A start that names no area holds for the fixed time.
    */
   whenAreaEmpty: z.boolean().optional(),
+  /**
+   * When a two-state reading started it (motion, a door, presence, a switch): off `seconds` after
+   * that reading is back at rest, not after the event (`source-ends.ts`). With several such
+   * triggers, after the last of them is.
+   */
+  whenSourceEnds: z.boolean().optional(),
 })
 
 function onForRule(unit: WaitUnit | undefined): NumericRule {
@@ -99,6 +107,20 @@ export const OnForSpecSchema = OnForSpecBaseSchema.superRefine((onFor, ctx) => {
       code: 'custom',
       message: 'the time after an area is empty is a number, not a variable',
       path: ['seconds'],
+    })
+  }
+  if (onFor.whenSourceEnds === true && typeof onFor.seconds !== 'number') {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'the time after the source ends is a number, not a variable',
+      path: ['seconds'],
+    })
+  }
+  if (onFor.whenSourceEnds === true && onFor.whenAreaEmpty === true) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'a device is turned off when the area is empty or when the source ends, not both',
+      path: ['whenSourceEnds'],
     })
   }
 })

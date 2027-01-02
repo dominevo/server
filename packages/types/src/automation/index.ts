@@ -185,6 +185,7 @@ export {
   CODE_NOT_IN_ACTION,
   NarrowActionStepSchema,
   AREA_EMPTY_NEEDS_AUTOMATION,
+  SOURCE_ENDS_NEEDS_AUTOMATION,
   AutomationActionSchema,
   AutomationCommandStepBaseSchema,
   AutomationCommandStepSchema,
@@ -398,6 +399,12 @@ export {
   RETIRED_RUN_REFUSAL,
 } from './retired-timed-runs.js'
 export { AREA_UNREAD_LIMIT_MS } from './area-presence.js'
+export type { SourceCandidate, WatchedSource } from './source-ends.js'
+export {
+  allTwoStateSources,
+  SOURCE_ENDS_NEEDS_TWO_STATE,
+  twoStateSourceOf,
+} from './source-ends.js'
 export type { LinkPause } from './link-pause.js'
 export { LINK_PAUSES_MAX, LinkPauseSchema, LinkPausesSchema } from './link-pause.js'
 export type { LoadServiceValues, ServiceChange } from './service-values.js'

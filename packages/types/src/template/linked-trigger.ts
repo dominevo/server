@@ -13,7 +13,8 @@
  * on, off or toggle of one capability of the target, or (the generic form) any
  * vocabulary action the target offers with its typed args. "Turn on" may be turned off
  * again (`onForSeconds`): after a time, which the hub keeps (`timed-run`, D1315), or that
- * long after the area that started it is empty, which the link keeps (`automation/on-for.ts`).
+ * long after the area that started it is empty or the two-state source that started it is
+ * back at rest (D1353), which the link keeps (`automation/on-for.ts`).
  * Either way the target is turned on only if it is off, and each new event restarts the time. An optional condition tree (time, device states, any mix) limits when it runs. A
  * linked trigger commands the target; it never claims the target's state (that
  * belongs to the target's own provider, D663).
@@ -27,6 +28,7 @@ import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
 import { unitDimension, unitsForDimension, unitsForQuantity } from '../units/index.js'
 import { ON_FOR_MAX_SECONDS, onForActionOf } from '../automation/on-for.js'
 import { retiredRunRefusal } from '../automation/retired-timed-runs.js'
+import { allTwoStateSources, SOURCE_ENDS_NEEDS_TWO_STATE } from '../automation/source-ends.js'
 import {
   TemplateActionValueSchema,
   TemplateConditionValueSchema,
@@ -111,6 +113,8 @@ export type LinkedTriggerAction = z.infer<typeof LinkedTriggerActionSchema>
 export const LINKED_TRIGGER_ON_FOR_INPUT = 'onFor'
 /** Whether the time counts from when the area is empty, not from the event (planning#1710). */
 export const LINKED_TRIGGER_AREA_EMPTY_INPUT = 'onForAreaEmpty'
+/** Whether the time counts from when the source is back at rest, not from the event (planning#1826). */
+export const LINKED_TRIGGER_SOURCE_ENDS_INPUT = 'onForSourceEnds'
 export const LINKED_TRIGGER_CONDITION_INPUT = 'condition'
 /** The retired inputs the condition replaced (D1144): read only by the migration. */
 const LEGACY_WINDOW_INPUT = 'active'
@@ -265,6 +269,8 @@ export const LinkedTriggerActionParamsSchema = z
     onForSeconds: z.number().int().min(1).max(ON_FOR_MAX_SECONDS).optional(),
     /** With a time and a source limited to areas: the time counts from when the area is empty. */
     onForAreaEmpty: z.literal(true).optional(),
+    /** With a time and two-state sources only: the time counts from when they are back at rest. */
+    onForSourceEnds: z.literal(true).optional(),
     /** Only while this condition tree holds; absent is always active. */
     condition: TemplateConditionValueSchema.optional(),
     sources: z.array(LinkedTriggerSourceSchema).min(1).max(LINKED_TRIGGER_SOURCES_MAX),
@@ -316,6 +322,28 @@ export const LinkedTriggerActionParamsSchema = z
         path: ['onForAreaEmpty'],
       })
     }
+    if (params.onForSourceEnds !== true) return
+    if (params.onForSeconds === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'waiting for the source to end needs a time',
+        path: ['onForSourceEnds'],
+      })
+    }
+    if (params.onForAreaEmpty === true) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a link waits for an empty area or for its source to end, not both',
+        path: ['onForSourceEnds'],
+      })
+    }
+    if (!allTwoStateSources(params.sources)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: SOURCE_ENDS_NEEDS_TWO_STATE,
+        path: ['onForSourceEnds'],
+      })
+    }
   })
 /**
  * The recursive condition schema takes `unknown` in, so `z.input` would type
@@ -339,6 +367,7 @@ export function linkedTriggerActionValues(params: LinkedTriggerActionParams): Te
       ? {}
       : { [LINKED_TRIGGER_ON_FOR_INPUT]: parsed.onForSeconds }),
     ...(parsed.onForAreaEmpty === undefined ? {} : { [LINKED_TRIGGER_AREA_EMPTY_INPUT]: true }),
+    ...(parsed.onForSourceEnds === undefined ? {} : { [LINKED_TRIGGER_SOURCE_ENDS_INPUT]: true }),
     ...(parsed.condition === undefined
       ? {}
       : { [LINKED_TRIGGER_CONDITION_INPUT]: parsed.condition }),
@@ -364,6 +393,7 @@ export function linkedTriggerActionParamsOf(
       : { onForSeconds: values[LINKED_TRIGGER_ON_FOR_INPUT] }),
     // off is the same as absent
     ...(values[LINKED_TRIGGER_AREA_EMPTY_INPUT] === true ? { onForAreaEmpty: true } : {}),
+    ...(values[LINKED_TRIGGER_SOURCE_ENDS_INPUT] === true ? { onForSourceEnds: true } : {}),
     ...(values[LINKED_TRIGGER_CONDITION_INPUT] === undefined
       ? {}
       : { condition: values[LINKED_TRIGGER_CONDITION_INPUT] }),

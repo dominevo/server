@@ -19,6 +19,9 @@
  * hold ends: a camera that stopped working must not leave a light on. A snapshot that says
  * "occupied" and is never written again counts as nothing known: the camera stopped looking. Over
  * all of this stands the hold's own deadline (the device's run limit, at most a day).
+ *
+ * The wait itself ({@link HoldWatch}) does not know what an area is: it is given things to read
+ * and a reading of each. `source-ends.ts` gives it the two-state reading that started a hold.
  */
 import type { CameraOccupancySnapshot } from '../capabilities/zone-analytics.cap.js'
 import type { DetectionSubject } from './detection-subject.js'
@@ -96,17 +99,22 @@ export function areaReadingOf(
 /** Why a hold ended: its areas were empty for the wait, or nothing was known for too long. */
 export type AreaEnd = 'empty' | 'unknown'
 
-export interface AreaPresenceDeps<H> {
+export interface AreaPresenceDeps<H, W = WatchedArea> {
   readonly timers: OnForTimers<H>
   /** The area now. A failed read, and a camera that is offline, answer `unknown`. */
-  readonly read: (area: WatchedArea) => Promise<AreaReading>
+  readonly read: (area: W) => Promise<AreaReading>
   /** Is the device still held? A hold that ended another way is forgotten here. */
   readonly held: (deviceId: number) => boolean
   readonly end: (deviceId: number, why: AreaEnd) => void
 }
 
-interface AreaState {
-  readonly area: WatchedArea
+/** What the wait is built from: the readings, and how two of them are told to be the same thing. */
+export interface HoldWatchDeps<H, W> extends AreaPresenceDeps<H, W> {
+  readonly keyOf: (watched: W) => string
+}
+
+interface AreaState<W> {
+  readonly area: W
   /** When this area last started the hold: an older "empty" says nothing about it. */
   readonly since: number
   lastTs: number | null
@@ -114,8 +122,8 @@ interface AreaState {
   live: boolean
 }
 
-interface Entry {
-  readonly areas: readonly AreaState[]
+interface Entry<W> {
+  readonly areas: readonly AreaState<W>[]
   readonly waitMs: number
   /** How long the areas have been known to be empty, and the last look that said so. */
   emptyMs: number
@@ -124,17 +132,30 @@ interface Entry {
   knownAt: number
 }
 
-function keyOf({ deviceId, zones, classes }: WatchedArea): string {
+function areaKeyOf({ deviceId, zones, classes }: WatchedArea): string {
   return JSON.stringify([deviceId, zones, classes])
 }
 
-export class AreaPresence<H> {
+/** The wait of the holds that end when what started them is over, whatever that is. */
+export class HoldWatch<H, W> {
   /** By the device that is held on. */
-  private readonly entries = new Map<number, Entry>()
+  private readonly entries = new Map<number, Entry<W>>()
   private handle: H | undefined
   private disposed = false
 
-  constructor(private readonly deps: AreaPresenceDeps<H>) {}
+  constructor(private readonly deps: HoldWatchDeps<H, W>) {}
+
+  /** Everything a hold waits on now. */
+  protected watched(): readonly W[] {
+    return [...this.entries.values()].flatMap((entry) => entry.areas.map(({ area }) => area))
+  }
+
+  /** Read now, not at the next turn: something reported a change, or a wait was just taken up. */
+  lookNow(): void {
+    if (this.disposed || this.entries.size === 0) return
+    this.disarm()
+    void this.look().finally(() => this.arm())
+  }
 
   watching(deviceId: number): boolean {
     return this.entries.has(deviceId)
@@ -144,10 +165,13 @@ export class AreaPresence<H> {
    * The hold of `deviceId` waits on these areas too, and its wait starts again. No area: something
    * else started it again, and it goes on waiting on the ones it has.
    */
-  watch(deviceId: number, areas: readonly WatchedArea[], waitMs: number): void {
+  watch(deviceId: number, areas: readonly W[], waitMs: number): void {
     if (this.disposed) return
     const now = this.deps.timers.now()
-    const added = areas.map((area): AreaState => ({ area, since: now, lastTs: null, live: false }))
+    const { keyOf } = this.deps
+    const added = areas.map(
+      (area): AreaState<W> => ({ area, since: now, lastTs: null, live: false }),
+    )
     const names = new Set(added.map(({ area }) => keyOf(area)))
     const kept = (this.entries.get(deviceId)?.areas ?? []).filter((a) => !names.has(keyOf(a.area)))
     this.entries.set(deviceId, {
@@ -191,7 +215,7 @@ export class AreaPresence<H> {
     await Promise.all([...this.entries].map(([deviceId, entry]) => this.judge(deviceId, entry)))
   }
 
-  private async judge(deviceId: number, entry: Entry): Promise<void> {
+  private async judge(deviceId: number, entry: Entry<W>): Promise<void> {
     if (!this.deps.held(deviceId)) {
       this.entries.delete(deviceId)
       return
@@ -220,7 +244,7 @@ export class AreaPresence<H> {
 
   /** `occupied-stale`: the same snapshot as at the last look still says somebody is there. */
   private async readState(
-    state: AreaState,
+    state: AreaState<W>,
   ): Promise<'occupied' | 'occupied-stale' | 'empty' | 'unknown'> {
     const reading = await this.deps.read(state.area).catch(() => UNKNOWN)
     if (reading.kind === 'unknown') {
@@ -236,5 +260,12 @@ export class AreaPresence<H> {
     state.lastTs = reading.ts
     if (reading.kind === 'occupied') return written ? 'occupied' : 'occupied-stale'
     return !state.live || reading.ts < state.since - AREA_CLOCK_SLACK_MS ? 'unknown' : 'empty'
+  }
+}
+
+/** The holds that end when the area of a camera that started them is empty. */
+export class AreaPresence<H> extends HoldWatch<H, WatchedArea> {
+  constructor(deps: AreaPresenceDeps<H>) {
+    super({ ...deps, keyOf: areaKeyOf })
   }
 }

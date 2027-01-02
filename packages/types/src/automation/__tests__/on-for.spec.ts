@@ -5,9 +5,13 @@ import {
   ActionStepSchema,
   numericBindingsOf,
   AutomationActionSchema,
+  AutomationRecipeSchema,
   NarrowActionStepSchema,
   AREA_EMPTY_NEEDS_AUTOMATION,
+  SOURCE_ENDS_NEEDS_AUTOMATION,
+  validateRecipeBounds,
 } from '../recipe.js'
+import { SOURCE_ENDS_NEEDS_TWO_STATE } from '../source-ends.js'
 
 const LAMP = 7
 const MIN = 60_000
@@ -374,5 +378,77 @@ describe('where "on for a time" may be written', () => {
       AutomationActionSchema.safeParse(timed({ seconds: { $var: 'm' }, whenAreaEmpty: true }))
         .success,
     ).toBe(false)
+  })
+
+  describe('"when the source ends" (planning#1826)', () => {
+    const untilEnd = { ...step('switch.on'), onFor: { seconds: 60, whenSourceEnds: true } }
+    const becomes = (more: object) => ({
+      kind: 'device-becomes' as const,
+      deviceId: 5,
+      cap: 'motion',
+      fieldPath: 'detected',
+      ...more,
+    })
+    const boundsOf = (when: unknown, action: unknown = untilEnd) =>
+      validateRecipeBounds(AutomationRecipeSchema.parse({ when, actions: [action] }))
+
+    it('an Action and a narrow list refuse it: nothing there was started by a source', () => {
+      expect(AutomationActionSchema.safeParse(untilEnd).success).toBe(true)
+      for (const schema of [ActionStepSchema, NarrowActionStepSchema]) {
+        const refused = schema.safeParse(untilEnd)
+        expect(refused.success).toBe(false)
+        expect(refused.error?.issues.map((issue) => issue.message)).toContain(
+          SOURCE_ENDS_NEEDS_AUTOMATION,
+        )
+      }
+    })
+
+    it('it is one way to turn off, with a plain number', () => {
+      const both = { seconds: 60, whenSourceEnds: true, whenAreaEmpty: true }
+      const refused = AutomationActionSchema.safeParse({ ...step('switch.on'), onFor: both })
+      expect(JSON.stringify(refused.error?.issues)).toContain('not both')
+      const bound = { seconds: { $var: 'm' }, whenSourceEnds: true }
+      expect(AutomationActionSchema.safeParse({ ...step('switch.on'), onFor: bound }).success).toBe(
+        false,
+      )
+    })
+
+    it('an automation takes it when every trigger is a value that becomes true or false', () => {
+      expect(boundsOf(becomes({ becomes: true }))).toBeNull()
+      expect(boundsOf(becomes({ becomes: false }))).toBeNull()
+      // a state the tree also asks for is no trigger
+      expect(
+        boundsOf({
+          kind: 'all',
+          children: [
+            becomes({ becomes: true }),
+            {
+              kind: 'device-is',
+              deviceId: 3,
+              cap: 'switch',
+              fieldPath: 'on',
+              operator: 'eq',
+              value: false,
+            },
+          ],
+        }),
+      ).toBeNull()
+    })
+
+    it('and refuses it on a trigger that never ends', () => {
+      const refusals = [
+        becomes({ becomes: 'open' }),
+        becomes({ operator: 'gt', value: 3 }),
+        becomes({}),
+        { kind: 'manual' as const },
+        { kind: 'any', children: [becomes({ becomes: true }), { kind: 'manual' }] },
+      ]
+      for (const when of refusals) expect(boundsOf(when)).toContain(SOURCE_ENDS_NEEDS_TWO_STATE)
+      // a step inside a block is judged too
+      const nested = { kind: 'parallel', steps: [step('switch.on'), untilEnd] }
+      expect(boundsOf({ kind: 'manual' }, nested)).toContain(SOURCE_ENDS_NEEDS_TWO_STATE)
+      // without the choice, any trigger will do
+      expect(boundsOf({ kind: 'manual' }, step('switch.on'))).toBeNull()
+    })
   })
 })

@@ -126,7 +126,7 @@ export const ActionAnswerSchema = z.discriminatedUnion('kind', [
         .optional(),
       /** A quantity argument is `{ value, unit }`; a bare number is stamped with the declared unit. */
       args: z.record(z.string(), z.unknown()).optional(),
-      /** When a turn-on action (`switch.on`) is turned off again: `{ seconds }`, or that long after the area is empty. */
+      /** When a turn-on action (`switch.on`) is turned off again: `{ seconds }`, or that long after the area is empty (`whenAreaEmpty`) or after the two-state value that started it is back at rest (`whenSourceEnds`). */
       onFor: OnForSpecSchema.optional(),
       /** The run goes on when this step fails; the trace marks it `failed-continued`. */
       continueOnError: z.literal(true).optional(),
@@ -718,7 +718,12 @@ function quantityNotes(recipe: AutomationRecipe): QuantityNote[] {
 function offText(onFor: OnForSpec | undefined): string {
   if (onFor === undefined) return ''
   const amount = typeof onFor.seconds === 'number' ? onFor.seconds : onFor.seconds.$var
-  const when = onFor.whenAreaEmpty === true ? ' after the area is empty' : ''
+  const when =
+    onFor.whenAreaEmpty === true
+      ? ' after the area is empty'
+      : onFor.whenSourceEnds === true
+        ? ' after the source ends'
+        : ''
   return `, off after ${amount} ${onFor.unit ?? 'seconds'}${when}`
 }
 

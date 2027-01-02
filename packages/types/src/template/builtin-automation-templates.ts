@@ -17,6 +17,7 @@ import {
   LINKED_TRIGGER_AREA_EMPTY_INPUT,
   LINKED_TRIGGER_CONDITION_INPUT,
   LINKED_TRIGGER_ON_FOR_INPUT,
+  LINKED_TRIGGER_SOURCE_ENDS_INPUT,
   LINKED_TRIGGER_SOURCES_MAX,
   LINKED_TRIGGER_TARGET_INPUT,
   LINKED_TRIGGER_TEMPLATE_ID,
@@ -105,6 +106,14 @@ const linkedTrigger: BuiltinAutomationTemplate = {
           'When an area of a camera starts it: it stays on while somebody is there, and goes off this long after the area is empty.',
         optional: true,
       },
+      {
+        kind: 'boolean',
+        key: LINKED_TRIGGER_SOURCE_ENDS_INPUT,
+        label: 'Count the time from when the source ends',
+        description:
+          'When a two-state reading starts it (motion, a door, presence): it stays on while the reading lasts, and goes off this long after it is back at rest.',
+        optional: true,
+      },
       conditionInput,
     ],
     bindings: [
@@ -125,6 +134,11 @@ const linkedTrigger: BuiltinAutomationTemplate = {
         kind: 'value',
         input: LINKED_TRIGGER_AREA_EMPTY_INPUT,
         path: ['actions', 0, 'onFor', 'whenAreaEmpty'],
+      },
+      {
+        kind: 'value',
+        input: LINKED_TRIGGER_SOURCE_ENDS_INPUT,
+        path: ['actions', 0, 'onFor', 'whenSourceEnds'],
       },
       conditionGate,
     ],
