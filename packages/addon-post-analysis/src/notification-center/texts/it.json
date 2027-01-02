@@ -667,6 +667,10 @@
   "summary.row.battery-reported": "Segnalano batteria scarica",
   "summary.row.battery-normal": "Batteria di nuovo a posto",
   "summary.row.unavailable": "Lo stato non è leggibile",
+  "summary.silenced-left-out": {
+    "one": "{{count}} altro non è in elenco: lo hai silenziato",
+    "other": "Altri {{count}} non sono in elenco: li hai silenziati"
+  },
   "summary.line.device-offline": "{{deviceLabel}} — offline (da {{since}})",
   "summary.line.device-online": "{{deviceLabel}} — di nuovo online (da {{since}})",
   "summary.line.device-disabled": "{{deviceLabel}} — spento (da {{since}})",

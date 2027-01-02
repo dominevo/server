@@ -6,7 +6,11 @@
  * bad-value rows fail; make DELETE a no-op -> the record row fails; make `deleteEntry` skip
  * the pending map -> the pending-row case fails.
  */
-import { NC_DEFAULT_SNOOZE_MINUTES, NC_SNOOZE_MAX_MINUTES, type NcPushActionInput } from '@dominevo/types'
+import {
+  NC_DEFAULT_SNOOZE_MINUTES,
+  NC_SNOOZE_MAX_MINUTES,
+  type NcPushActionInput,
+} from '@dominevo/types'
 import type { SnoozeButtonRule } from '../action-buttons.js'
 import { describe, expect, it } from 'vitest'
 import type { NcSnoozeGrant } from '../action-token.js'
@@ -20,7 +24,35 @@ import { makeNcRecords } from './support/nc-test-deps.js'
 
 const T0 = 1_000_000
 
-function enqueueInput(): NcOutboxEnqueueInput {
+function enqueueInput(covered?: readonly number[]): NcOutboxEnqueueInput {
+  if (covered !== undefined) {
+    // A list: filed under the system device, it names the devices it is about.
+    return {
+      ruleId: 'rule-1',
+      targetId: 'tgt-1',
+      deviceId: 0,
+      recordKind: 'system-event',
+      recordId: 'list-1',
+      payload: {
+        ruleName: 'Devices',
+        delivery: 'immediate',
+        priority: 3,
+        media: 'none',
+        subject: {
+          deviceId: 0,
+          className: 'device-offline',
+          zones: [],
+          timestamp: 1_000,
+          systemEvent: {
+            kind: 'device-offline',
+            subject: 'group-window:rule-1:tgt-1',
+            coveredDeviceIds: covered,
+            data: {},
+          },
+        },
+      },
+    }
+  }
   return {
     ruleId: 'rule-1',
     targetId: 'tgt-1',
@@ -50,6 +82,7 @@ async function harness(
     owner?: NcSnoozeOwnerRead
     snoozeThrows?: boolean
     rule?: SnoozeButtonRule | null
+    covered?: readonly number[]
   } = {},
 ) {
   const world = makeNcRecords()
@@ -61,7 +94,7 @@ async function harness(
     backoffBaseMs: 1_000,
     backoffCapMs: 1_000,
   })
-  await outbox.enqueue([enqueueInput()])
+  await outbox.enqueue([enqueueInput(opts.covered)])
   const entry = outbox.pendingEntries()[0]
   if (entry === undefined) throw new Error('no entry')
   const grants: NcSnoozeGrant[] = []
@@ -83,6 +116,16 @@ async function harness(
     applyGrantedSnooze: async (g: NcSnoozeGrant) => {
       if (opts.snoozeThrows === true) throw new Error('alarm rule')
       grants.push(g)
+      return (g.deviceIds ?? [g.deviceId]).map((deviceId) => ({
+        id: `sn-${deviceId}`,
+        userId: g.userId,
+        scope: 'device' as const,
+        deviceId,
+        startedAt: T0,
+        expiresAt: T0 + g.minutes * 60_000,
+        global: false,
+        summary: false,
+      }))
     },
   }
   const run = (over: Partial<NcPushActionInput> & Pick<NcPushActionInput, 'type'>) =>
@@ -93,7 +136,7 @@ async function harness(
 describe('SNOOZE', () => {
   it('opens the per-rule snooze for the camera and the subject class, as the recipient', async () => {
     const h = await harness()
-    expect(await h.run({ type: 'SNOOZE', value: 30 })).toEqual({ ok: true })
+    expect(await h.run({ type: 'SNOOZE', value: 30 })).toEqual({ ok: true, snoozeIds: ['sn-104'] })
     expect(h.grants).toHaveLength(1)
     expect(h.grants[0]).toMatchObject({
       kind: 'snooze',
@@ -105,6 +148,14 @@ describe('SNOOZE', () => {
       targetId: 'tgt-1',
     })
   })
+  it('on a list asks for the devices the list names and answers what it opened (D1352)', async () => {
+    const h = await harness({ covered: [5, 7] })
+    expect(await h.run({ type: 'SNOOZE', value: 30 })).toEqual({
+      ok: true,
+      snoozeIds: ['sn-5', 'sn-7'],
+    })
+    expect(h.grants[0]).toMatchObject({ deviceId: 0, deviceIds: [5, 7] })
+  })
   const first = NC_DEFAULT_SNOOZE_MINUTES[0] ?? 10
   it('refuses a value the rule does not offer, a fraction or a missing one with bad-value', async () => {
     const h = await harness()
@@ -113,12 +164,12 @@ describe('SNOOZE', () => {
         await h.run(value === undefined ? { type: 'SNOOZE' } : { type: 'SNOOZE', value }),
       ).toEqual({ ok: false, reason: 'bad-value' })
     }
-    expect(await h.run({ type: 'SNOOZE', value: first })).toEqual({ ok: true })
+    expect(await h.run({ type: 'SNOOZE', value: first })).toMatchObject({ ok: true })
     expect(h.grants).toHaveLength(1)
   })
   it('only the own choices of the rule: custom options, and none at all', async () => {
     const custom = await harness({ rule: { conditions: {}, snoozeOptions: [7, 45] } })
-    expect(await custom.run({ type: 'SNOOZE', value: 45 })).toEqual({ ok: true })
+    expect(await custom.run({ type: 'SNOOZE', value: 45 })).toMatchObject({ ok: true })
     expect(await custom.run({ type: 'SNOOZE', value: first })).toEqual({
       ok: false,
       reason: 'bad-value',
@@ -140,7 +191,10 @@ describe('SNOOZE', () => {
   })
   it('an alarm rule (the snooze throws) is not-allowed', async () => {
     const h = await harness({ snoozeThrows: true })
-    expect(await h.run({ type: 'SNOOZE', value: first })).toEqual({ ok: false, reason: 'not-allowed' })
+    expect(await h.run({ type: 'SNOOZE', value: first })).toEqual({
+      ok: false,
+      reason: 'not-allowed',
+    })
   })
 })
 
@@ -185,7 +239,10 @@ describe('who may act', () => {
     })
     nowMs = T0 + DELIVERY_INDEX_TTL_MS + 1
     expect(
-      await applyPushAction({ ...h.host, deliveryIndex: aged }, { n: ref, userId: 'user-1', type: 'DELETE' }),
+      await applyPushAction(
+        { ...h.host, deliveryIndex: aged },
+        { n: ref, userId: 'user-1', type: 'DELETE' },
+      ),
     ).toEqual({ ok: false, reason: 'expired' })
     expect(await h.outbox.getEntry(h.entry.id)).not.toBeNull()
   })

@@ -2,6 +2,7 @@
  * A state summary DRAWN (planning#1607): the same items its text lists, as the rows of one list. A
  * section is a state ("Offline"), a device (its consumables) or a node (its updates). Pure.
  */
+import { silencedNoteSection } from './silenced-note.js'
 import {
   fitNotificationList,
   type NotificationListBlock,
@@ -123,6 +124,8 @@ export interface StateDrawingInput extends StateWording {
   readonly sections: readonly NcStateSectionResult[]
   /** Rows of a burst that are in no state section, under a heading of their own. */
   readonly rest?: NotificationListSection
+  /** Items left out for the recipient because they silenced the device (D1352). */
+  readonly silencedCount?: number
 }
 
 /** The sections as one list, or `undefined` when there is no row to draw. */
@@ -139,7 +142,11 @@ export function stateSummaryBlocks(input: StateDrawingInput): NotificationListBl
   ])
   const list = fitNotificationList({
     kind: 'list',
-    sections: input.rest === undefined ? sections : [...sections, input.rest],
+    sections: [
+      ...sections,
+      ...(input.rest === undefined ? [] : [input.rest]),
+      ...silencedNoteSection(input.texts, input.silencedCount),
+    ],
   })
   return list === undefined ? undefined : [list]
 }

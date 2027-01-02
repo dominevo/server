@@ -667,6 +667,10 @@
   "summary.row.battery-reported": "Reporting a low battery",
   "summary.row.battery-normal": "Battery back to normal",
   "summary.row.unavailable": "The state could not be read",
+  "summary.silenced-left-out": {
+    "one": "{{count}} more is not listed: you silenced it",
+    "other": "{{count}} more are not listed: you silenced them"
+  },
   "summary.line.device-offline": "{{deviceLabel}} — offline (since {{since}})",
   "summary.line.device-online": "{{deviceLabel}} — back online (since {{since}})",
   "summary.line.device-disabled": "{{deviceLabel}} — switched off (since {{since}})",

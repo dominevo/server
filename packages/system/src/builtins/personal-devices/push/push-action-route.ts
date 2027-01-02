@@ -116,7 +116,8 @@ export function pushActionRoutes(ports: PushActionRoutePorts): readonly IAddonHt
           tags: { deviceId },
           meta: { type: type.data },
         })
-        reply.code(200).send({ ok: true })
+        // A silence answers the windows it opened, so the app can take exactly those back.
+        reply.code(200).send(result)
       },
     },
   ]

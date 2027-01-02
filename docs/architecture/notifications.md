@@ -2865,7 +2865,7 @@ person holds a covering window; the person who made the group is one more person
 left out travels as a stopped member, so the group sends no fallback in its place and owes no
 retry; when every member is left out the row ends as suppressed. The grouped close drops a group
 only for a window set for everybody and leaves the rest to the send gate. Whose window a pressed
-button opens is `snoozePersonOf` (`granted-actions.ts`): the person the phone's own credential
+button opens is `snoozePersonOf` (`granted-snooze.ts`): the person the phone's own credential
 proved, when the group reaches them; a signed link proves nobody, so it opens the window of the
 only person behind the group's phones and is refused, with the reason on the page and in the log
 (`snooze refused: the press names nobody`), when there are several. A window stored earlier keeps
@@ -2884,6 +2884,44 @@ its meaning as a personal one: it silences its person's own phones, inside a gro
 | a person silences a camera from the app | their phones stop, inside a group or not |
 | an administrator silences a rule for everybody | the whole group stops |
 | an alarm rule | nobody is silenced, and a press is refused |
+
+**A silence is asked about the devices a message NAMES, never about the device it is filed under**
+([D1352](../decisions/adr-1352-a-silence-is-asked-about-the-devices-a-notice-names-and-a-device-leaves-a-rule-through-its-own-list.md)). A list folded from a burst and a scheduled state summary are
+filed under the system device and name their devices in `coveredDeviceIds`; `spokenDevicesOf`
+(`silenced-devices.ts`) reads them.
+
+- **Before the message is built**, `silencedDevicesOfTarget` / `isRowSilencedForTarget` ask the
+  send gate's own decision (`snoozeDecision`) per device, for the target as a whole: a window set
+  for everybody, or a window of every person behind the target. The delivery group window
+  (`group-window.ts`) releases a silenced row alone, so the send gate ends it with its reason and
+  counts it for the window's digest; the state summary (`state-summary-left-out.ts`) words the
+  summary without the device for that recipient. Both say how many were left out
+  (`summary.silenced-left-out`, a remark row no count includes). Everybody else gets the device.
+- **A list with nothing left is not sent**: every row of the burst ends at the send gate as
+  `snooze`, and the window logs `group window sends no list: every device of it is silenced`. A
+  summary a single reason emptied is queued whole and ended by the send gate; one emptied by a
+  stop and a silence together is dropped where it is worded
+  (`state summary not sent: every device of it is stopped or silenced`, per device).
+- **At the send gate** a message that names several devices travels with `deviceIds`
+  (`NcDispatcher.snoozeAskOf`): `snoozeCoverage` judges each of them and the message is silenced
+  only when every one is. A window on the system device therefore silences no list.
+- **A pressed "Silence"** opens one device window per device the notification names
+  (`granted-snooze.ts`), never one on the system device; a message that names no device opens a
+  window on its rule. The typed push action answers the ids it opened (`snoozeIds`): taking the
+  press back is `cancelSnooze` on exactly those.
+- **A notifier group** is judged as a whole before the message is built: one member's own silence
+  never takes a device out of the list the others get. At the send gate a member whose person
+  silenced every device the list names is left out, as for a single notice.
+
+| Case | What happens |
+| --- | --- |
+| a person silenced one device of a burst | their list is without it and says "1 more is not listed"; the others get it whole |
+| a person silenced every device of a burst | they get nothing; each row ends as `snooze` |
+| a person silenced one device of the evening summary | their summary is without it and says so |
+| "Silence" pressed on a list of three devices | three device windows for that person |
+| the press is taken back | those three windows end; an older window stays |
+| a window stored on the system device | it silences no list; it ends by its own clock |
+| a rule of alarm kinds, a row that announces an intrusion | never left out, never silenced |
 
 **An alarm rule is exempt, and nobody has to remember to say so.**
 `snooze-exempt.ts` derives it: the rule names an `alarm-*` system-event kind,

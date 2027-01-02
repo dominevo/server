@@ -48,6 +48,7 @@ import {
   stateSummaryText,
 } from './state-summary/state-summary.js'
 import { sentenceRow, stateSummaryBlocks } from './state-summary/state-summary-blocks.js'
+import { withSilencedNote } from './state-summary/silenced-note.js'
 import { groupWindowTitleChoice } from './group-window-title.js'
 import {
   NC_STATE_SUMMARY_BODY_KEY,
@@ -64,6 +65,8 @@ export interface GroupWindowSummaryInput {
   readonly nowMs: number
   readonly openedAt: number
   readonly targetId: string
+  /** Deliveries of the burst left out because the recipient silenced their device (D1352). */
+  readonly silencedCount?: number
   /** The directory's CURRENT name for a device; absent = the frozen names only. */
   readonly resolveName?: NcDeviceNameResolver
 }
@@ -137,6 +140,7 @@ export function groupWindowBlocks(
     texts: input.texts,
     nowMs: input.nowMs,
     sections: summaryOf(items).sections,
+    ...(input.silencedCount !== undefined ? { silencedCount: input.silencedCount } : {}),
     ...(input.resolveName !== undefined ? { resolveName: input.resolveName } : {}),
     ...(rows.length > 0 ? { rest: { title: input.rule.name, count: rows.length, rows } } : {}),
   })
@@ -188,9 +192,10 @@ function burstText(input: GroupWindowSummaryInput): BurstText | null {
         })
   const body = words === null ? '' : recoveryOnly(items) ? linesOnly(words) : words.text
   const extra = orphans.map(({ line }) => `• ${line}`).join('\n')
-  const text = [body, extra].filter((part) => part.length > 0).join('\n')
+  const listed = [body, extra].filter((part) => part.length > 0).join('\n')
+  const text = withSilencedNote(input.texts, listed, input.silencedCount)
   const count = summary.itemCount + orphans.length
-  if (text.length === 0 || count === 0) return null
+  if (listed.length === 0 || count === 0) return null
   // Kinds with no state-summary section (alerts) have no section title: the
   // burst is named after its rule, never left as an empty `": 2"`.
   const titles = words?.sections.map((part) => part.title).join(', ') ?? ''

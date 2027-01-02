@@ -17,6 +17,7 @@
  * news. Every word is a catalog key, so the summary is in the notification
  * language.
  */
+import { withSilencedNote } from './silenced-note.js'
 import {
   type NcRule,
   type NcRuleInput,
@@ -71,6 +72,8 @@ export interface NcStateSummary {
   readonly excludedGroups: readonly string[]
   /** The rule's `serviceValue` gate as it read for this summary; absent when the rule has none. */
   readonly serviceValue?: NcServiceGateReading
+  /** Items left out for this recipient because they silenced the device (D1352). Absent = none. */
+  readonly silencedCount?: number
 }
 
 export interface NcStateSummaryInput {
@@ -175,16 +178,31 @@ export function withoutImages(
   return { ...summary, sections, itemCount: itemCountOf(sections) }
 }
 
-/** The summary for a recipient who stopped these cameras for themselves (planning#1504). */
+/**
+ * The summary for a recipient who stopped these cameras for themselves (planning#1504), or silenced
+ * these devices (D1352). An item left out for a silence is counted, so the summary can say so.
+ */
 export function withoutDevices(
   summary: NcStateSummary,
   stopped: ReadonlySet<number>,
+  silenced: ReadonlySet<number> = new Set(),
 ): NcStateSummary {
+  const isOut = (deviceId: number | undefined): boolean =>
+    stopped.has(deviceId ?? -1) || silenced.has(deviceId ?? -1)
+  const items = summary.sections.flatMap((section) => section.items)
+  const silencedCount = items.filter(
+    ({ subject }) => !stopped.has(subject.deviceId ?? -1) && silenced.has(subject.deviceId ?? -1),
+  ).length
   const sections = summary.sections.map((section) => ({
     ...section,
-    items: section.items.filter(({ subject }) => !stopped.has(subject.deviceId ?? -1)),
+    items: section.items.filter(({ subject }) => !isOut(subject.deviceId)),
   }))
-  return { ...summary, sections, itemCount: itemCountOf(sections) }
+  return {
+    ...summary,
+    sections,
+    itemCount: itemCountOf(sections),
+    ...(silencedCount > 0 ? { silencedCount } : {}),
+  }
 }
 
 /** The devices the items of a summary are about. */
@@ -501,7 +519,7 @@ export function stateSummaryText(input: NcStateSummaryTextInput): NcStateSummary
     })
   }
   return {
-    text: combinedText(input, sections),
+    text: withSilencedNote(input.texts, combinedText(input, sections), input.summary.silencedCount),
     count: input.summary.itemCount,
     sectionVars,
     itemNames: [...new Set(sections.flatMap((section) => section.itemNames))],

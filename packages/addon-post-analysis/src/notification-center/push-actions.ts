@@ -5,6 +5,7 @@
  */
 import {
   type IScopedLogger,
+  type NcSnooze,
   type NcPushActionInput,
   type NcPushActionRefusal,
   type NcPushActionResult,
@@ -14,6 +15,7 @@ import type { NcSnoozeGrant } from './action-token.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { snoozeChoices, type SnoozeButtonRule } from './action-buttons.js'
 import type { NcOutbox, NcOutboxEntry } from './outbox.js'
+import { spokenDevicesOf } from './silenced-devices.js'
 import { isSnoozeExempt, type ActionStepsOf } from './snooze-exempt.js'
 
 export interface PushActionsHost {
@@ -26,7 +28,7 @@ export interface PushActionsHost {
   ruleOf(ruleId: string): SnoozeButtonRule | null
   readonly actionStepsOf?: ActionStepsOf
   snoozeOwnerOf(targetId: string): Promise<NcSnoozeOwnerRead>
-  applyGrantedSnooze(grant: NcSnoozeGrant): Promise<void>
+  applyGrantedSnooze(grant: NcSnoozeGrant): Promise<readonly NcSnooze[]>
 }
 
 const refused = (reason: NcPushActionRefusal): NcPushActionResult => ({ ok: false, reason })
@@ -41,6 +43,8 @@ function snoozeGrantOf(
   // The same source the URL mint reads: the dispatcher builds the mint input's `className` from
   // `entry.payload.subject.className` (both the send path and the grouped close).
   const className = entry.payload.subject.className
+  // A list or a summary is silenced on the devices it names (D1352).
+  const spoken = spokenDevicesOf(entry)
   return {
     kind: 'snooze',
     id: entry.id,
@@ -51,6 +55,7 @@ function snoozeGrantOf(
     minutes,
     ...(className !== undefined ? { classes: [className] } : {}),
     deviceId: entry.deviceId,
+    ...(spoken !== undefined ? { deviceIds: spoken } : {}),
     actionId: `push-snooze-${minutes}`,
     targetId: entry.targetId,
     expiresAt: now,
@@ -112,8 +117,11 @@ export async function applyPushAction(
         log('push action refused: not a duration the rule offers', { value: minutes ?? null })
         return refused('bad-value')
       }
+      let opened: readonly NcSnooze[]
       try {
-        await host.applyGrantedSnooze(snoozeGrantOf(entry, input.userId, minutes, host.now()))
+        opened = await host.applyGrantedSnooze(
+          snoozeGrantOf(entry, input.userId, minutes, host.now()),
+        )
       } catch (err: unknown) {
         // An alarm rule cannot be snoozed: the same refusal the button's redemption gives.
         log('push action refused: the snooze was not opened', {
@@ -121,7 +129,8 @@ export async function applyPushAction(
         })
         return refused('not-allowed')
       }
-      return { ok: true }
+      // What this press opened, and nothing else: ending these takes the press back.
+      return { ok: true, snoozeIds: opened.map(({ id }) => id) }
     }
     case 'DELETE':
       await host.outbox.deleteEntry(entry.id)

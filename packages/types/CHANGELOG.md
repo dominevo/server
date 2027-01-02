@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The typed push action answers the silence windows a SNOOZE opened (snoozeIds)
+
 ## [0.1.215] - 2027-01-02
 
 ### Changed

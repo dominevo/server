@@ -87,16 +87,24 @@ export interface NcSnoozeClassSuppression {
  * owes an exemption). Returns the per-class suppressions when every class is silenced, and
  * `null` as soon as one class is clear or exempt (the direction of the doubt is DELIVERING).
  * Without `classNames` it is exactly one `decide(input)`.
+ *
+ * A message that speaks for SEVERAL devices (`deviceIds`: a list, a summary) is judged the same
+ * way, on each device it names and never on the one it is filed under: it is covered only when
+ * every device is (D1352).
  */
 export function snoozeCoverage(
   input: NcSnoozeGateInput,
   decide: (single: NcSnoozeGateInput) => NcSnoozeVerdict,
 ): readonly NcSnoozeClassSuppression[] | null {
-  const { classNames, ...base } = input
-  const asks: readonly NcSnoozeGateInput[] =
+  const { classNames, deviceIds, ...base } = input
+  // A message that speaks for several devices is asked about each of them, never about the
+  // device it is filed under (D1352).
+  const devices = deviceIds !== undefined && deviceIds.length > 0 ? deviceIds : [base.deviceId]
+  const asks: readonly NcSnoozeGateInput[] = devices.flatMap((deviceId) =>
     classNames !== undefined && classNames.length > 0
-      ? classNames.map((className): NcSnoozeGateInput => ({ ...base, className }))
-      : [base]
+      ? classNames.map((className): NcSnoozeGateInput => ({ ...base, deviceId, className }))
+      : [{ ...base, deviceId }],
+  )
   const suppressed: NcSnoozeClassSuppression[] = []
   for (const ask of asks) {
     const verdict = decide(ask)

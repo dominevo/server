@@ -199,7 +199,7 @@ describe('a rule that notifies a group of two people’s phones', () => {
   it('the group’s owner taps Silence: only the owner stops being notified', async () => {
     const w = snoozeWorld()
     const [ann] = await w.notify('d1')
-    expect(await w.tap('d1', 'ann', ann)).toEqual({ ok: true })
+    expect(await w.tap('d1', 'ann', ann)).toMatchObject({ ok: true })
     expect(w.snoozes.list().map((s) => s.userId)).toEqual(['ann'])
     expect(to(await w.notify('d2'))).toEqual([BOB.id])
     expect(
@@ -210,7 +210,7 @@ describe('a rule that notifies a group of two people’s phones', () => {
   it('the other member taps Silence: only that member stops being notified', async () => {
     const w = snoozeWorld()
     const [, bob] = await w.notify('d1')
-    expect(await w.tap('d1', 'bob', bob)).toEqual({ ok: true })
+    expect(await w.tap('d1', 'bob', bob)).toMatchObject({ ok: true })
     expect(w.snoozes.list().map((s) => s.userId)).toEqual(['bob'])
     expect(to(await w.notify('d2'))).toEqual([ANN.id])
   })
@@ -341,7 +341,7 @@ describe('the people behind the phones of a group', () => {
     })
     const pushes = await w.notify('d1')
     expect(pushes).toHaveLength(3)
-    expect(await w.tap('d1', 'ann', pushes[0])).toEqual({ ok: true })
+    expect(await w.tap('d1', 'ann', pushes[0])).toMatchObject({ ok: true })
     expect(to(await w.notify('d2'))).toEqual([BOB.id])
   })
 

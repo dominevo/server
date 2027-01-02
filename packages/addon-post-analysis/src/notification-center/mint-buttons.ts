@@ -458,6 +458,11 @@ export async function mintButtons(
                     ? { classes: [input.className] }
                     : {}),
                 deviceId: input.deviceId,
+                // A list or a summary: the devices it names, so the press silences them (D1352).
+                ...(input.systemEvent?.coveredDeviceIds !== undefined &&
+                input.systemEvent.coveredDeviceIds.length > 0
+                  ? { deviceIds: input.systemEvent.coveredDeviceIds }
+                  : {}),
                 actionId,
                 targetId: input.targetId,
                 expiresAt,

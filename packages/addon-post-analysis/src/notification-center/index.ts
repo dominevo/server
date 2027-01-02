@@ -398,6 +398,11 @@ import type { ActionStepsOf } from './snooze-exempt.js'
 import { NcSnoozeStore } from './snooze-store.js'
 import { NcMyDeviceStopStore } from './my-device-stop-store.js'
 import {
+  isRowSilencedForTarget,
+  type NcDeviceSilenceHost,
+  silencedDevicesOfTarget,
+} from './silenced-devices.js'
+import {
   type NcMyDeviceStopHost,
   type NcMyDeviceStopQuery,
   isRowStoppedForTarget,
@@ -1105,7 +1110,7 @@ export class NotificationCenter implements NcEventConsumer {
     }
   }
 
-  private async applyGrantedSnooze(grant: NcSnoozeGrant): Promise<void> {
+  private async applyGrantedSnooze(grant: NcSnoozeGrant): Promise<readonly NcSnooze[]> {
     return runApplyGrantedSnooze(this.grantedActionsHost(), grant)
   }
 
@@ -1629,6 +1634,11 @@ export class NotificationCenter implements NcEventConsumer {
         stoppedDevicesOf: (query) => this.stoppedDevicesOf(query),
         recipients: (rule) => this.summaryRecipients(rule),
       },
+      deviceSilences: {
+        anyWindow: () => this.snoozes.list().length > 0,
+        silencedDevicesOf: (query) => silencedDevicesOfTarget(this.deviceSilenceHost(), query),
+        recipients: (rule) => this.summaryRecipients(rule),
+      },
     })
     this.confirmGate =
       deps.generateVision !== undefined
@@ -1899,6 +1909,8 @@ export class NotificationCenter implements NcEventConsumer {
       isMuted: (deviceId) => this.deviceMutes.isMuted(deviceId),
       summaryEntries: (rule, subject, targetId) => this.summaryEntries(rule, subject, targetId),
       isRowStopped: (row) => isRowStoppedForTarget(this.myDeviceStopHost(), row),
+      isRowSilenced: (row) =>
+        isRowSilencedForTarget(this.deviceSilenceHost(), row, this.dispatcher.snoozeAskOf(row)),
       deliverReady: () => this.deliverReadyRows(),
       renderMember: (entry) => this.dispatcher.renderMemberTexts(entry),
       resolveName: (deviceId) => this.deviceDirectory.displayName(deviceId),
@@ -4790,6 +4802,16 @@ export class NotificationCenter implements NcEventConsumer {
       ruleFor: (ruleId) => this.rules.get(ruleId),
       actionStepsOf: this.actionStepsOf,
       recipientsOf: (targetId) => this.dispatcher.stopRecipientsOf(targetId),
+      logger: this.logger,
+    }
+  }
+
+  /** Whose silence covers a device before a list or a summary is built (D1352). */
+  private deviceSilenceHost(): NcDeviceSilenceHost {
+    return {
+      recipientsOf: (targetId) => this.dispatcher.stopRecipientsOf(targetId),
+      decide: (input) => this.snoozeDecision(input),
+      anyWindow: () => this.snoozes.list().length > 0,
       logger: this.logger,
     }
   }

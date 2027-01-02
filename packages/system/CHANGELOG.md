@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A phone that a doorbell call rang can open the camera of that call, answer it and hang up; the pass ends with the call.
 - A phone can say which live protocol its notification views use
 - Settings of a person live with their account: they follow the person across devices and leave with the account. A client cannot write them around the hub's checks.
+- The push action route of a personal device answers the silence windows a SNOOZE opened
 
 ### Changed
 

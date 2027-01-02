@@ -27,6 +27,7 @@ import {
 } from './group-window-summary.js'
 import type { NcDeviceNameResolver } from './device-directory.js'
 import type { NcIsRowStopped } from './my-device-stop-verdict.js'
+import type { NcIsRowSilenced } from './silenced-devices.js'
 import type {
   NcOutbox,
   NcOutboxEnqueueInput,
@@ -54,6 +55,11 @@ export interface NcDeliveryGroupWindowDeps {
   readonly isMuted: (deviceId: number) => boolean
   /** Did every person of the row's target stop its camera (planning#1504)? Absent = nobody did. */
   readonly isRowStopped?: NcIsRowStopped
+  /**
+   * Is the row silenced for its target as a whole, as the send gate would judge it alone (D1352)?
+   * Absent = nothing is. A read that fails keeps the row in the list.
+   */
+  readonly isRowSilenced?: NcIsRowSilenced
   /** The summary rows to commit. Does not write them — {@link NcOutbox.commitGrouped} does. */
   readonly summaryEntries: (
     rule: NcRule,
@@ -207,6 +213,7 @@ export class NcDeliveryGroupWindow {
   private async flushHeld(key: string, ids: readonly string[]): Promise<void> {
     const pending = ids.map((id) => this.deps.outbox.getPending(id)).filter(isHeld)
     const audible: NcOutboxEntry[] = []
+    let silenced = 0
     for (const entry of pending) {
       if (this.deps.isMuted(entry.deviceId)) {
         this.deps.logger.info('group window left a muted device out', {
@@ -225,15 +232,45 @@ export class NcDeliveryGroupWindow {
         await this.deps.outbox.releaseGroupHold(entry.id)
         continue
       }
+      if (await this.isSilenced(entry, key)) {
+        // Released alone, like a stopped camera: the send gate ends it with the window that
+        // silenced it, and the history says why.
+        this.deps.logger.info('group window left a silenced device out for its recipient', {
+          tags: { deviceId: entry.deviceId },
+          meta: { ruleId: entry.ruleId, targetId: entry.targetId, recordId: entry.recordId, key },
+        })
+        await this.deps.outbox.releaseGroupHold(entry.id)
+        silenced += 1
+        continue
+      }
       audible.push(entry)
     }
-    if (audible.length === 0) return
+    if (audible.length === 0) {
+      if (silenced > 0) {
+        this.deps.logger.info('group window sends no list: every device of it is silenced', {
+          meta: { key, reason: 'snooze', silenced },
+        })
+      }
+      return
+    }
     const only = audible[0]
     if (audible.length === 1 && only !== undefined) {
       await this.releaseOne(only, key)
       return
     }
-    await this.summarise(audible, key)
+    await this.summarise(audible, key, silenced)
+  }
+
+  private async isSilenced(entry: NcOutboxEntry, key: string): Promise<boolean> {
+    try {
+      return (await this.deps.isRowSilenced?.(entry)) === true
+    } catch (err) {
+      this.deps.logger.warn('group window could not read a silence: the device stays listed', {
+        tags: { deviceId: entry.deviceId },
+        meta: { ruleId: entry.ruleId, targetId: entry.targetId, key, error: String(err) },
+      })
+      return false
+    }
   }
 
   private async releaseOne(entry: NcOutboxEntry, key: string): Promise<void> {
@@ -260,7 +297,11 @@ export class NcDeliveryGroupWindow {
     }
   }
 
-  private async summarise(entries: readonly NcOutboxEntry[], key: string): Promise<void> {
+  private async summarise(
+    entries: readonly NcOutboxEntry[],
+    key: string,
+    silencedCount = 0,
+  ): Promise<void> {
     const first = entries[0]
     if (first === undefined) return
     const rule = this.deps.rules.get(first.ruleId)
@@ -278,6 +319,7 @@ export class NcDeliveryGroupWindow {
       nowMs: this.deps.now(),
       openedAt,
       targetId: first.targetId,
+      ...(silencedCount > 0 ? { silencedCount } : {}),
       ...(this.deps.resolveName !== undefined ? { resolveName: this.deps.resolveName } : {}),
     }
     const worded = groupWindowSubject(burst)

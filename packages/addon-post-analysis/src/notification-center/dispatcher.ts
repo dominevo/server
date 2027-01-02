@@ -61,7 +61,8 @@ import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { attachmentRecords, type NcShippedFile } from './attachment-records.js'
 import { audienceAtSend } from './audience/audience-at-send.js'
 import { endedByStops, stopAtSend, withStoppedMembers } from './my-device-stop-at-send.js'
-import { snoozeAtSend } from './snooze-at-send.js'
+import { type NcSnoozeAsk, snoozeAtSend } from './snooze-at-send.js'
+import { spokenDevicesOf } from './silenced-devices.js'
 import type { NcMyDeviceStopRules, NcStopRecipients } from './my-device-stop-verdict.js'
 import { judgeAudience, type NcAudienceGate } from './audience/audience-gate.js'
 import { collectMediaReaders } from './media-readers.js'
@@ -1315,6 +1316,12 @@ export interface NcSnoozeGateInput {
   readonly ruleName: string
   readonly targetId: string
   readonly deviceId: number
+  /**
+   * The devices a message about several of them names (a list, a summary): the gate judges EACH
+   * of them and the message is silenced only when every one is. `deviceId` is then only where
+   * the row is filed. Absent on a row about one device (D1352).
+   */
+  readonly deviceIds?: readonly number[]
   /** The target's owner. Absent for a shared destination nobody owns — only a
    *  GLOBAL window can silence one of those. */
   readonly ownerUserId?: string
@@ -1713,7 +1720,6 @@ export class NcDispatcher {
     const { snoozeGate } = this.deps
     if (snoozeGate === undefined) return this.deliverUnsilenced(entry, whole)
     const memberClasses = groupMemberClasses(entry)
-    const addonPayload = addonEventPayloadOf(entry)
     const silence = await snoozeAtSend(
       {
         gate: snoozeGate,
@@ -1722,21 +1728,7 @@ export class NcDispatcher {
       },
       entry,
       whole,
-      {
-        ruleId: entry.ruleId,
-        ruleName: entry.payload.ruleName,
-        deviceId: entry.deviceId,
-        ...(entry.payload.subject.className !== undefined
-          ? { className: entry.payload.subject.className }
-          : {}),
-        // A grouped row is judged by ALL its member classes, exactly as the close
-        // judged it — the primary's class alone would let a `person` snooze silence a
-        // person+dog message (D692 C4, review T9a M-2).
-        ...(memberClasses.length >= 2 ? { classNames: memberClasses } : {}),
-        ...(addonPayload !== undefined ? { addonEventPayload: addonPayload } : {}),
-        ...(isAlarmIntrusionRow(entry) ? { alarmIntrusion: true as const } : {}),
-        at: this.now(),
-      },
+      this.snoozeAskOf(entry),
     )
     if (silence.kind === 'send') {
       return withStoppedMembers(
@@ -1766,6 +1758,32 @@ export class NcDispatcher {
       },
     })
     return withStoppedMembers({ ok: true, ...raiseSuppressed(entry, 'snooze') }, silence.silenced)
+  }
+
+  /**
+   * What the snooze gate is asked about a row, less whose delivery it is. The send gate and every
+   * path that judges a row BEFORE it is sent (a list being folded) ask with this, so they agree.
+   */
+  snoozeAskOf(entry: NcOutboxEntry): NcSnoozeAsk {
+    const memberClasses = groupMemberClasses(entry)
+    const addonPayload = addonEventPayloadOf(entry)
+    const spoken = spokenDevicesOf(entry)
+    return {
+      ruleId: entry.ruleId,
+      ruleName: entry.payload.ruleName,
+      deviceId: entry.deviceId,
+      ...(spoken !== undefined ? { deviceIds: spoken } : {}),
+      ...(entry.payload.subject.className !== undefined
+        ? { className: entry.payload.subject.className }
+        : {}),
+      // A grouped row is judged by ALL its member classes, exactly as the close
+      // judged it — the primary's class alone would let a `person` snooze silence a
+      // person+dog message (D692 C4, review T9a M-2).
+      ...(memberClasses.length >= 2 ? { classNames: memberClasses } : {}),
+      ...(addonPayload !== undefined ? { addonEventPayload: addonPayload } : {}),
+      ...(isAlarmIntrusionRow(entry) ? { alarmIntrusion: true as const } : {}),
+      at: this.now(),
+    }
   }
 
   /** The row past the silences: `target` is without the members left out for theirs. */

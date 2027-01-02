@@ -2520,7 +2520,14 @@ export const NcPushActionRefusalSchema = z.enum(NC_PUSH_ACTION_REFUSALS)
 export type NcPushActionRefusal = z.infer<typeof NcPushActionRefusalSchema>
 
 export const NcPushActionResultSchema = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true) }),
+  z.object({
+    ok: z.literal(true),
+    /**
+     * The silence windows a `SNOOZE` opened, one per device the notification names (D1352):
+     * taking the press back is `cancelSnooze` on exactly these. Absent on every other action.
+     */
+    snoozeIds: z.array(z.string()).optional(),
+  }),
   z.object({ ok: z.literal(false), reason: NcPushActionRefusalSchema }),
 ])
 export type NcPushActionResult = z.infer<typeof NcPushActionResultSchema>

@@ -91,6 +91,12 @@ export interface NcSnoozeGrant extends NcActionGrantBase {
    */
   readonly presser?: string
   readonly minutes: number
+  /**
+   * The devices a notification about several of them names (a list, a summary), frozen at the
+   * mint: the press opens one window per device, never one for the device the message is filed
+   * under (D1352). Absent = one device, `deviceId`.
+   */
+  readonly deviceIds?: readonly number[]
   /** The subject's class, so the window silences THIS animal and not the
    *  person who walks in after it. Absent = every class. */
   readonly classes?: readonly string[]

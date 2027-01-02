@@ -42,8 +42,12 @@ describe('the capability k', () => {
   })
   it('is refused for another notification, another key, a tampered person or expiry', () => {
     const k = signPushActionToken(KEY, claims())
-    expect(verifyPushActionToken(KEY, 'other', k, NOW_SEC)).toMatchObject({ reason: 'bad-signature' })
-    expect(verifyPushActionToken(newPushActionKey(), 'rule:track:target', k, NOW_SEC)).toMatchObject({
+    expect(verifyPushActionToken(KEY, 'other', k, NOW_SEC)).toMatchObject({
+      reason: 'bad-signature',
+    })
+    expect(
+      verifyPushActionToken(newPushActionKey(), 'rule:track:target', k, NOW_SEC),
+    ).toMatchObject({
       reason: 'bad-signature',
     })
     const parts = k.split('.')
@@ -54,9 +58,9 @@ describe('the capability k', () => {
     ).toMatchObject({ reason: 'bad-signature' })
     const later = [...parts]
     later[1] = (NOW_SEC + 999_999).toString(36)
-    expect(
-      verifyPushActionToken(KEY, 'rule:track:target', later.join('.'), NOW_SEC),
-    ).toMatchObject({ reason: 'bad-signature' })
+    expect(verifyPushActionToken(KEY, 'rule:track:target', later.join('.'), NOW_SEC)).toMatchObject(
+      { reason: 'bad-signature' },
+    )
   })
   it('refuses a second spelling of the same claims (leading zeros, upper case, signs, spaces)', () => {
     const k = signPushActionToken(KEY, claims())
@@ -226,9 +230,9 @@ describe('Delete rides with every typed push', () => {
     const urlSteps = shrinkingPlaintexts(withMedia())
     expect(JSON.stringify(urlSteps)).not.toContain('DELETE')
     const bare = { ...withMedia(), actions: [] }
-    expect(JSON.stringify(shrinkingPlaintexts(bare, undefined, undefined, undefined, typedAccess))).not.toContain(
-      'DELETE',
-    )
+    expect(
+      JSON.stringify(shrinkingPlaintexts(bare, undefined, undefined, undefined, typedAccess)),
+    ).not.toContain('DELETE')
   })
 })
 
@@ -238,10 +242,7 @@ interface Sent {
   headers: Record<string, string>
 }
 
-async function post(
-  route: IAddonHttpRoute,
-  body: unknown,
-): Promise<Sent> {
+async function post(route: IAddonHttpRoute, body: unknown): Promise<Sent> {
   const sent: Sent = { status: 0, body: undefined, headers: {} }
   const reply: AddonHttpReply = {
     status: (c) => {
@@ -300,15 +301,20 @@ describe('POST /action', () => {
     expect(sent).toMatchObject({ status: 200, body: { ok: true } })
     expect(apply).toHaveBeenCalledWith({ n: N, userId: 'user-1', type: 'SNOOZE', value: 30 })
   })
+  it('answers the silence windows a SNOOZE opened, so the press can be taken back', async () => {
+    const { route } = routeWith({ result: { ok: true, snoozeIds: ['sn-5', 'sn-7'] } })
+    const sent = await post(route, { n: N, k: goodK(), t: 'SNOOZE', v: 30 })
+    expect(sent).toMatchObject({ status: 200, body: { ok: true, snoozeIds: ['sn-5', 'sn-7'] } })
+  })
   it('400 for a malformed body, 401 for a bad or missing key, never calls the centre', async () => {
     const { route, apply } = routeWith({})
     expect((await post(route, { n: N })).status).toBe(400)
     expect((await post(route, 'x')).status).toBe(400)
     expect((await post(route, { n: N, k: 'v1.a.b.c.d', t: 'DELETE' })).status).toBe(401)
     expect((await post(route, { n: 'other', k: goodK(), t: 'DELETE' })).status).toBe(401)
-    expect((await post(routeWith({ key: null }).route, { n: N, k: goodK(), t: 'DELETE' })).status).toBe(
-      401,
-    )
+    expect(
+      (await post(routeWith({ key: null }).route, { n: N, k: goodK(), t: 'DELETE' })).status,
+    ).toBe(401)
     expect(apply).not.toHaveBeenCalled()
   })
   it('an expired token is 200 expired', async () => {
@@ -361,6 +367,8 @@ describe('POST /action', () => {
         throw new Error('down')
       },
     })
-    expect((await post(route as IAddonHttpRoute, { n: N, k: goodK(), t: 'DELETE' })).status).toBe(500)
+    expect((await post(route as IAddonHttpRoute, { n: N, k: goodK(), t: 'DELETE' })).status).toBe(
+      500,
+    )
   })
 })
