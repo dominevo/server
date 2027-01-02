@@ -24,7 +24,7 @@ describe('what a page asks', () => {
     ])
   })
 
-  it('values and the hold of automatic quality are not served yet: refused by name, not in the welcome', async () => {
+  it('values are not sent yet and the hold of automatic quality is refused by name: neither is in the welcome', async () => {
     const rig = rigWith({ streams: 1 })
     await rig.open(1, 101, camera(rig))
     rig.page.say({ t: 'setValues', stream: 1, values: ['boxes'] })
@@ -33,10 +33,9 @@ describe('what a page asks', () => {
     expect(rig.said('welcome')[0]?.features).not.toContain('values')
     expect(rig.said('welcome')[0]?.features).not.toContain('auto-hold')
     expect(rig.said('refused')).toMatchObject([
-      { stream: 1, command: 'setValues', reason: 'command-unsupported' },
       { stream: 1, command: 'setAutoHold', reason: 'command-unsupported' },
     ])
-    expect(rig.said('values')).toEqual([])
+    expect(rig.said('values')).toMatchObject([{ stream: 1, given: [] }])
     expect(rig.page.media.filter(({ header }) => header.kind === 'values')).toEqual([])
   })
 

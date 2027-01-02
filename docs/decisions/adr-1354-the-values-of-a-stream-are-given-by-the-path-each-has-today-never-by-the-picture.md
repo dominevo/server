@@ -68,6 +68,10 @@ The welcome names `values` and `auto-hold` only on a hub that serves them.
   header is replaced by the hub's.
 - `packages/types/src/interfaces/__tests__/media-reach.spec.ts`: an absent or broken stamp reads as
   nobody; the header is hub-owned.
-- `packages/addon-pipeline/src/stream-broker/media-session/__tests__/media-session.spec.ts`: a hub
-  that does not serve values says so in its welcome and refuses the commands by name.
+- `packages/addon-pipeline/src/stream-broker/media-session/__tests__/values-asked.spec.ts`: the
+  answer to `open.values` and `setValues` is judged by the stamp alone; a camera outside it is
+  `not-allowed` for every known kind, before whether the hub produces that kind is looked at.
+- `packages/addon-pipeline/src/stream-broker/media-session/__tests__/media-session.spec.ts`: the
+  welcome names neither `values` nor `auto-hold` while nothing sends them, and `setAutoHold` is
+  refused by name.
 - The sending rule has no sender yet and so no test: review only until one exists.

@@ -13,6 +13,7 @@ import {
   type MediaReachKind,
   MediaReassembler,
   type MediaTextRefused,
+  type MediaValuesReach,
   PAGE_TO_HUB_KINDS,
   type PageMessage,
 } from '@dominevo/types'
@@ -56,6 +57,7 @@ import { StreamLine } from './stream-line.js'
 import { SaidOfStreams, type StreamSaid } from './stream-said.js'
 import { isTalkCommand, StreamTalks, type TalkDesk, type TalkEndCause } from './stream-talks.js'
 import type { StreamValueSources } from './stream-values.js'
+import { judgeValues } from './value-access.js'
 import {
   type LivePart,
   type LivePlace,
@@ -85,6 +87,11 @@ export interface MediaSessionDeps {
   readonly notRewritten: NotRewrittenLog
   /** One for all sessions: the values of cameras. Absent: none are placed on a stream. */
   readonly values?: StreamValueSources
+  /**
+   * The cameras whose values the caller of this connection may read, as the hub stamped them on it
+   * (D1354). `null` or absent: it reads none.
+   */
+  readonly valueReach?: MediaValuesReach | null
   readonly clock?: SessionClock
   /** Told of each stream that ended, with the numbers of its line in the log. Absent: nobody reads them. */
   readonly onStreamEnded?: (facts: LiveHubSide) => void
@@ -308,6 +315,11 @@ export class MediaSession {
       this.endStream(stream, 'access-changed', `not in the ${asks} reach any more`)
       return this.say({ t: 'ended', stream, reason: 'closed', fallback: false })
     }
+    if (message.t === 'setValues') {
+      // Only the live pictures of a camera have values.
+      if (open.media === null || showing !== 'live') return refuse('command-unsupported')
+      return this.answerValues(stream, open.deviceId, message.values)
+    }
     if (open.media?.command(message) !== true) return refuse('command-unsupported')
     if (shows !== 'live') this.talks.end(stream, 'stopped')
     if (this.streams.get(stream) === open) this.streams.set(stream, { ...open, showing: shows })
@@ -527,6 +539,21 @@ export class MediaSession {
         : this.timelineStream(request).startLive(request, opening)
     this.streams.set(stream, { ...open, media: part.media, cancelDeadline: () => {} })
     part.begin()
+    const asked = request.values ?? []
+    if (asked.length > 0 && this.streams.has(stream)) {
+      this.answerValues(stream, request.camera, asked)
+    }
+  }
+
+  /** Says which of the kinds a stream asked for it is given, by the stamp of the connection alone. */
+  private answerValues(stream: number, camera: number, asked: readonly string[]): void {
+    const { given, refused } = judgeValues(asked, camera, this.deps.valueReach ?? null)
+    this.say({ t: 'values', stream, given: [...given], refused: [...refused] })
+    if (refused.length === 0) return
+    this.log.info('media stream values refused', {
+      tags: { deviceId: camera },
+      meta: { stream, refused: refused.map(({ kind, reason }) => `${kind}:${reason}`) },
+    })
   }
 
   /** A stream without pictures, once its sound was found. */
@@ -701,8 +728,8 @@ export class MediaSession {
       if (word === 'recorded') return recorded !== undefined
       if (word === 'clips') return clips !== undefined
       if (word === 'sound-only') return this.deps.live.openSoundOnly !== undefined
-      // Not served yet (D1354): `setValues` and `setAutoHold` are refused as unsupported, so the
-      // welcome does not name them. The hub already says whose values a connection may read.
+      // Not named yet (D1354): `setValues` is answered, but nothing sends the values it gives, and
+      // `setAutoHold` is refused as unsupported.
       if (word === 'values' || word === 'auto-hold') return false
       return word === 'talk' ? talk !== undefined : true
     })

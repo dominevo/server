@@ -1,4 +1,4 @@
-import type { HubMessage, IScopedLogger, PageMessage } from '@dominevo/types'
+import type { HubMessage, IScopedLogger, MediaValuesReach, PageMessage } from '@dominevo/types'
 import { vi } from 'vitest'
 import { specLogger } from '../../../__tests__/fixtures/gop-stream.js'
 import type { GopAttachHandlers } from '../../../stream-broker/gop-attach/gop-attachment.js'
@@ -89,6 +89,8 @@ export class SessionRig {
       readonly hello?: boolean
       /** The values of cameras. Absent: none are placed on a stream. */
       readonly values?: StreamValueSources
+      /** The cameras whose values the caller may read. Absent: the hub wrote no stamp of them. */
+      readonly valueReach?: MediaValuesReach
     } = {},
   ) {
     this.logger = specLogger()
@@ -116,6 +118,7 @@ export class SessionRig {
       ...(options.clips === undefined ? {} : { clips: options.clips(this.logger) }),
       ...(options.talk === undefined ? {} : { talk: options.talk }),
       ...(options.values === undefined ? {} : { values: options.values }),
+      valueReach: options.valueReach ?? null,
       logger: this.logger,
       notRewritten: new NotRewrittenLog(this.logger),
       clock: this.clock,

@@ -9,6 +9,7 @@ import {
   type LiveSessionsAnswer,
   type MediaByeReason,
   type MediaReach,
+  type MediaValuesReach,
 } from '@dominevo/types'
 import { SessionBook } from '../media-diagnostics/session-book.js'
 import { testOpener } from '../media-diagnostics/test-opener.js'
@@ -41,6 +42,8 @@ export interface MediaConnectionCaller {
   readonly credentialKey: string | null
   readonly username: string | null
   readonly reach: MediaReach
+  /** The cameras whose values this caller may read, as the hub stamped them. Absent or `null`: none. */
+  readonly values?: MediaValuesReach | null
   /** Their app, or the live view of a notification. */
   readonly place: ConnectionPlace
   /**
@@ -269,6 +272,7 @@ export class MediaConnections {
       ...(forSound ? { soundAlone: true } : {}),
       ...(talk === undefined ? {} : { talk }),
       ...(values === undefined ? {} : { values }),
+      valueReach: caller.values ?? null,
       logger,
       notRewritten: this.notRewritten,
       clock: this.clock,

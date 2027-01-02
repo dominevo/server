@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The live protocol's welcome no longer names values and auto-hold, which this version does not serve yet
+- Live protocol: a stream that asks for values is told which kinds it is given and which not, judged by what the hub stamped on the connection (nothing is sent yet)
 
 ## [0.1.60] - 2027-01-01
 
