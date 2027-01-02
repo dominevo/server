@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**2001 shared schemas.**
+**2012 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -8389,7 +8389,7 @@ Enum: `"unknown-notification" \| "expired" \| "not-allowed" \| "bad-value"`
 
 ### `NcPushActionResultSchema`
 
-- `{ ok: true }`
+- `{ ok: true; snoozeIds?: string[] }`
 - `{ ok: false; reason: NcPushActionRefusalSchema }`
 
 ### `NcReplacesSchema`
@@ -8397,6 +8397,41 @@ Enum: `"unknown-notification" \| "expired" \| "not-allowed" \| "bad-value"`
 - `ruleIds`: `string[]`
 - `waitSec?`: `number`
 - `silenceSec?`: `number`
+
+### `NcRowActionRefusalSchema`
+
+Enum: `"unknown-notification" \| "expired" \| "not-allowed" \| "not-listed" \| "alarm-rule" \| "rule-gone" \| "unsupported-rule" \| "already-out" \| "last-device" \| "rule-changed" \| "not-excluded"`
+
+### `NcRowDeviceInputSchema`
+
+- `n`: `string`
+- `deviceId`: `number`
+
+### `NcRowDeviceRemovalPreviewSchema`
+
+- `{ ok: true; ruleId: string; ruleName: string; change: NcRuleDeviceChangeSchema; kinds: NcSystemEventKindSchema[]; otherRules: ({ ruleId: string; ruleName: string })[] }`
+- `{ ok: false; reason: NcRowActionRefusalSchema }`
+
+### `NcRowDeviceRemovalResultSchema`
+
+- `{ ok: true; ruleId: string; ruleName: string; change: NcRuleDeviceChangeSchema; undo: NcRuleDeviceChangeUndoSchema }`
+- `{ ok: false; reason: NcRowActionRefusalSchema }`
+
+### `NcRowSilenceInputSchema`
+
+- `n`: `string`
+- `deviceId`: `number`
+- `minutes`: `NcRowSilenceMinutesSchema`
+
+### `NcRowSilenceMinutesSchema`
+
+- `1440`
+- `10080`
+
+### `NcRowSilenceResultSchema`
+
+- `{ ok: true; snooze: NcSnoozeSchema }`
+- `{ ok: false; reason: NcRowActionRefusalSchema }`
 
 ### `NcRuleActionsSchema`
 
@@ -8409,6 +8444,32 @@ Enum: `"unknown-notification" \| "expired" \| "not-allowed" \| "bad-value"`
 ### `NcRuleClearableKeySchema`
 
 Enum: `"template" \| "schedule" \| "targetUsers" \| "snoozeOptions" \| "snoozeAllowGlobal" \| "actions" \| "confirm" \| "groupingSec" \| "replaces" \| "opensOn" \| "waitForEnhancement" \| "groupIdleSec"`
+
+### `NcRuleDeviceChangeSchema`
+
+Enum: `"removed-from-included" \| "added-to-excluded"`
+
+### `NcRuleDeviceChangeUndoSchema`
+
+- `ruleId`: `string`
+- `deviceId`: `number`
+- `change`: `NcRuleDeviceChangeSchema`
+- `position?`: `number`
+- `ruleUpdatedAt`: `number`
+
+### `NcRuleDeviceRestoreResultSchema`
+
+- `{ ok: true; ruleId: string }`
+- `{ ok: false; reason: NcRowActionRefusalSchema }`
+
+### `NcRuleDeviceScopeSchema`
+
+- `ruleId`: `string`
+- `ruleName`: `string`
+- `enabled`: `boolean`
+- `kinds`: `NcSystemEventKindSchema[]`
+- `excludedDeviceIds`: `number[]`
+- `onlyDeviceIds?`: `number[]`
 
 ### `NcRuleInputSchema`
 

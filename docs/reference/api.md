@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**276 capabilities · 2150 methods.**
+**276 capabilities · 2156 methods.**
 
 ## Method index
 
@@ -1302,6 +1302,12 @@
 | `notificationRules.applyPushAction` | mutation | admin | notification-rules |
 | `notificationRules.listSnoozes` | query | protected | notification-rules |
 | `notificationRules.createSnooze` | mutation | protected | notification-rules |
+| `notificationRules.silenceRowDevice` | mutation | protected | notification-rules |
+| `notificationRules.previewRowDeviceRemoval` | query | admin | notification-rules |
+| `notificationRules.removeRowDeviceFromRule` | mutation | admin | notification-rules |
+| `notificationRules.undoRuleDeviceChange` | mutation | admin | notification-rules |
+| `notificationRules.restoreRuleDevice` | mutation | admin | notification-rules |
+| `notificationRules.listRuleDeviceScopes` | query | admin | notification-rules |
 | `notificationRules.cancelSnooze` | mutation | protected | notification-rules |
 | `notificationRules.getAlarmConfig` | query | admin | notification-rules |
 | `notificationRules.setAlarmConfig` | mutation | admin | notification-rules |
@@ -5274,7 +5280,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4344`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4486`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
@@ -5309,6 +5315,12 @@
 | applyPushAction | `notificationRules.applyPushAction` | mutation | admin | `NcPushActionInputSchema` | `NcPushActionResultSchema` |
 | listSnoozes | `notificationRules.listSnoozes` | query | protected | `{}` | `{ snoozes: NcSnoozeSchema[] }` |
 | createSnooze | `notificationRules.createSnooze` | mutation | protected | `{ snooze: NcSnoozeInputSchema }` | `{ snooze: NcSnoozeSchema }` |
+| silenceRowDevice | `notificationRules.silenceRowDevice` | mutation | protected | `NcRowSilenceInputSchema` | `NcRowSilenceResultSchema` |
+| previewRowDeviceRemoval | `notificationRules.previewRowDeviceRemoval` | query | admin | `NcRowDeviceInputSchema` | `NcRowDeviceRemovalPreviewSchema` |
+| removeRowDeviceFromRule | `notificationRules.removeRowDeviceFromRule` | mutation | admin | `NcRowDeviceInputSchema` | `NcRowDeviceRemovalResultSchema` |
+| undoRuleDeviceChange | `notificationRules.undoRuleDeviceChange` | mutation | admin | `NcRuleDeviceChangeUndoSchema` | `NcRuleDeviceRestoreResultSchema` |
+| restoreRuleDevice | `notificationRules.restoreRuleDevice` | mutation | admin | `{ ruleId: string; deviceId: number }` | `NcRuleDeviceRestoreResultSchema` |
+| listRuleDeviceScopes | `notificationRules.listRuleDeviceScopes` | query | admin | `{}` | `{ rules: NcRuleDeviceScopeSchema[] }` |
 | cancelSnooze | `notificationRules.cancelSnooze` | mutation | protected | `{ snoozeId: string }` | `{ success: true }` |
 | getAlarmConfig | `notificationRules.getAlarmConfig` | query | admin | `{}` | `NcAlarmConfigSchema` |
 | setAlarmConfig | `notificationRules.setAlarmConfig` | mutation | admin | `{ patch: NcAlarmSettingsPatchSchema }` | `NcAlarmConfigSchema` |
