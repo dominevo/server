@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.284] - 2027-01-02
+
 ### Changed
 
 - An administrator's attention read says which consumables can be marked as replaced
