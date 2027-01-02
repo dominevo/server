@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The API catalogue lists the notification row actions (silence a row's device, take a device out of a rule)
+- The automation questionnaire accepts "off after the source ends" on a turn-on step and says it in the summary
 
 ## [0.1.140] - 2027-01-01
 

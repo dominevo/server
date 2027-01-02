@@ -765,6 +765,14 @@ the inputs; the expansion is one pure function, used by the editor and the hub.
   per area is read while the hold runs, unknown is not empty, and three bounds
   end it anyway
   ([D1312](../decisions/adr-1312-off-when-the-area-is-empty-is-read-from-the-zone-count-and-never-waits-for-ever.md)).
+- **A "Turn on" may turn off again when the source that started it ends**
+  (`onFor.whenSourceEnds`, `automation/source-ends.ts`): when every trigger is
+  a value that becomes true or false (motion, a door, presence, a switch), the
+  time starts when the reading is back at rest, not at the event. It is the
+  area wait with another reading: the source's own field is read at the start,
+  after a restart, at each of its reports and every five seconds; offline or
+  unreadable is unknown, not at rest, and the same bounds end it anyway
+  ([D1353](../decisions/adr-1353-off-when-the-source-ends-is-read-from-the-source-and-never-waits-for-ever.md)).
 - **A linked trigger that swings is paused by the engine** (`run/link-brake.ts`):
   two devices that follow each other can chase each other when one answers late,
   so a link from a commandable state that starts more than 6 times in 30 s sends
@@ -1144,8 +1152,8 @@ form), bounded by the type's maximum. See D1020.
 "Turn on" with "Turn off after a time" is `timedRun.turnOnFor` for every runner (links,
 automations, actions, schedules): the deadline is a stored row, it replaces one already pending,
 and a device known to be on with none pending was turned on by a person and is left alone; one
-whose state cannot be read is turned on, with its off. A hold until an area is empty takes a
-pending deadline over (`timedRun.releaseOff`). See
+whose state cannot be read is turned on, with its off. A hold until an area is empty, or until
+the source that started it ends (D1353), takes a pending deadline over (`timedRun.releaseOff`). See
 [D1315](../decisions/adr-1315-a-timed-turn-on-is-one-action-its-deadline-is-stored-and-it-never-turns-off-what-a-person-turned-on.md).
 
 A timed run (the Run button) is offered on EVERY device that has a `switch` (D1097): the

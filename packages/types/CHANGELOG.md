@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The typed push action answers the silence windows a SNOOZE opened (snoozeIds)
 - Notification list rows carry their device id; notification-rules gains silenceRowDevice, previewRowDeviceRemoval, removeRowDeviceFromRule, undoRuleDeviceChange, restoreRuleDevice and listRuleDeviceScopes
+- A "Turn on" can be turned off a time after the source that started it ends (motion, a door, presence, a switch), not only a time after it started
 
 ## [0.1.215] - 2027-01-02
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- "Turn off" on a link or an automation step offers "When motion ends" (or "When it closes again") when a two-state source starts it; new motion links start with it
+
 ### Changed
 
 - Dashboards: a consumable marked as replaced goes back to its value after three minutes without a new level from the device, says the replacement was not confirmed and can be marked again; marks are kept per hub
