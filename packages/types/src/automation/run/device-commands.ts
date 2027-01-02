@@ -227,7 +227,9 @@ export class DeviceCommands {
     }
     const seconds = onForSeconds(onFor, (name) => vars[name])
     await this.onEachDevice(scope, target, actionId, vars, async (deviceId) => {
-      const waiting = this.waitingOn(deviceId)
+      // a device switched off by hand is not held any more, though its watch may still be there
+      const held = this.isHeld(deviceId)
+      const waiting = held ? this.waitingOn(deviceId) : null
       if (waiting !== null) {
         this.log.info(
           `on-for: held until ${WAIT_WORDS[waiting]} — the time asked here is ignored`,
@@ -236,7 +238,7 @@ export class DeviceCommands {
         scope.setArgs({ seconds, outcome: `held-for-${waiting}` })
         return
       }
-      if (this.isHeld(deviceId)) {
+      if (held) {
         await this.holdDevice(scope, deviceId, actionId, seconds * 1000, { kind: 'time' })
         return
       }

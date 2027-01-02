@@ -19,7 +19,6 @@ import {
   dialogMissing,
   withActionHold,
   dialogSourceEnd,
-  rowSourceEnd,
   filterSummary,
   pickedOf,
   newTriggerParams,
@@ -91,6 +90,7 @@ describe('triggerRows', () => {
         onForSeconds: null,
         onForAreaEmpty: false,
         onForSourceEnds: false,
+        sourceEnd: 'other',
         area: null,
         condition: null,
         enabled: true,
@@ -986,15 +986,20 @@ describe('off when the source ends (planning#1826)', () => {
     expect(dialogSourceEnd(shared, 12, 9, 'state', origin)).toBe('other')
   })
 
-  it('a row words the end by its own source', () => {
-    expect(rowSourceEnd({ deviceId: 8, filter: { kind: 'motion' } })).toBe('motion')
-    const origin = { cap: 'contact', field: 'entryOpen', becomes: true }
-    expect(rowSourceEnd({ deviceId: 9, filter: { kind: 'state', origin } })).toBe('closes')
-    expect(
-      rowSourceEnd({
-        deviceId: 9,
-        filter: { kind: 'state', origin: { ...origin, becomes: false } },
-      }),
-    ).toBe('other')
+  it('a stored source the dialog has no words for keeps its choice', () => {
+    const inverse: LinkedTriggerSource = { ...MOTION, becomes: false }
+    const kept = instance('k', linkValues(link([inverse])))
+    // without it the dialog would word a motion that starts, and the save would say another thing
+    expect(dialogSourceEnd(kept, 8, 8, 'motion', null, true)).toBe('other')
+    const button12 = instance('e', linkValues(link([button], false)))
+    expect(dialogSourceEnd(button12, 12, 12, 'emitter', null, true)).toBeNull()
+  })
+
+  it('a row words the end by every source of its link', () => {
+    const words = (sources: readonly LinkedTriggerSource[]): readonly string[] =>
+      triggerRows([instance('m', linkValues(link(sources)))]).rows.map((row) => row.sourceEnd)
+    expect(words([MOTION])).toEqual(['motion'])
+    expect(words([door])).toEqual(['closes'])
+    expect(words([MOTION, door])).toEqual(['other', 'other'])
   })
 })

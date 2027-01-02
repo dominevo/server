@@ -354,6 +354,42 @@ describe('on for, until the area is empty', () => {
       stop()
       r.end()
     })
+
+    it('switched off by hand, a time asked by the same automation turns it on again', async () => {
+      const r = setup()
+      const DOOR = 77
+      const doorIs = {
+        kind: 'device-is',
+        deviceId: DOOR,
+        cap: 'contact',
+        fieldPath: 'open',
+        operator: 'eq',
+        value: true,
+      }
+      r.host.slices.set(`${DOOR}|contact`, { open: false })
+      const byDoor = AutomationRecipeSchema.parse({
+        ...recipe(true),
+        actions: [
+          {
+            kind: 'choose',
+            branches: [{ if: doorIs, steps: [turnOn(false)] }],
+            else: [turnOn(true)],
+          },
+        ],
+      })
+      const stop = runAutomation(r.host.host(), byDoor)
+      await turn(2_000)
+      r.people(1)
+      await r.enter('t1')
+      expect(r.sent()).toEqual([true])
+      // the watch of a hold that ended by hand goes at its next look, not at once
+      r.lamp(false)
+      r.host.slices.set(`${DOOR}|contact`, { open: true })
+      await r.enter('t2')
+      expect(r.host.inputsOf('timedRun.turnOnFor')).toEqual([{ deviceId: LAMP, seconds: 120 }])
+      stop()
+      r.end()
+    })
   })
 
   it('an area that was deleted never starts it, and never widens to the whole picture', async () => {

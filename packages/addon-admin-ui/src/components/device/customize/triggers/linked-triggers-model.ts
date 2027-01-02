@@ -77,6 +77,8 @@ export interface TriggerRow {
   readonly onForAreaEmpty: boolean
   /** The time counts from when the source is back at rest, not from the event. */
   readonly onForSourceEnds: boolean
+  /** How that end is said, for every source of the link: the wait is for all of them. */
+  readonly sourceEnd: SourceEndWords
   /** The condition tree that limits when the trigger runs; null: always. It belongs to the whole automation. */
   readonly condition: AutomationWhen | null
   readonly enabled: boolean
@@ -222,6 +224,7 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
         onForSeconds: params.onForSeconds ?? null,
         onForAreaEmpty: params.onForAreaEmpty === true,
         onForSourceEnds: params.onForSourceEnds === true,
+        sourceEnd: sourceEndWordsOf(params.sources) ?? 'other',
         condition: params.condition ?? null,
         enabled: instance.enabled,
         flagged: instance.problems !== undefined && instance.problems.length > 0,
@@ -323,18 +326,11 @@ function motionSourceOf(deviceId: number): LinkedTriggerSource {
   }
 }
 
-/** How the end of what a stored row fires on is said. */
-export function rowSourceEnd(row: Pick<TriggerRow, 'deviceId' | 'filter'>): SourceEndWords {
-  const { deviceId, filter } = row
-  if (filter.kind === 'motion') return 'motion'
-  if (filter.kind !== 'state') return 'other'
-  return sourceEndWordsOf([stateSourceOf(deviceId, filter.origin)]) ?? 'other'
-}
-
 /**
  * How the end of what starts the link in the dialog is said, or null when it has no end: the
  * source as the dialog shows it, with the other sources the stored link keeps. Only a link whose
- * every source is a two-state reading can be turned off when its source ends.
+ * every source is a two-state reading can be turned off when its source ends. `storedKept`: the
+ * dialog has no words for the stored source of this row and saves it as it is, so that one counts.
  */
 export function dialogSourceEnd(
   opened: TemplateInstance | null,
@@ -342,8 +338,11 @@ export function dialogSourceEnd(
   deviceId: number | null,
   kind: TriggerSourceKind | null,
   origin: StateOrigin | null,
+  storedKept = false,
 ): SourceEndWords | null {
   if (deviceId === null) return null
+  const stored = opened === null ? null : linkedTriggerActionParamsOf(opened.values)
+  if (storedKept) return stored === null ? null : sourceEndWordsOf(stored.sources)
   const own =
     kind === 'motion'
       ? motionSourceOf(deviceId)
@@ -351,7 +350,6 @@ export function dialogSourceEnd(
         ? stateSourceOf(deviceId, origin)
         : null
   if (own === null) return null
-  const stored = opened === null ? null : linkedTriggerActionParamsOf(opened.values)
   const others = stored === null || from === null ? [] : sourcesWithout(stored.sources, from)
   return sourceEndWordsOf([...others, own])
 }

@@ -21,7 +21,7 @@ import type { LinkSideState, TriggerTableLine, TriggerTableRow } from './link-li
 import type { LinkSide } from './link-sides'
 import { linkVocabularyOf } from './link-vocabulary'
 import { canTurnOff } from '../../../device-do-action/turn-off'
-import { filterSummary, rowSourceEnd } from './linked-triggers-model'
+import { filterSummary } from './linked-triggers-model'
 import { TriggerHistory } from './TriggerHistory'
 import { useCameraAreas } from './use-camera-areas'
 
@@ -275,7 +275,7 @@ function TriggerAction({
           ·{' '}
           {t(
             row.onForSourceEnds
-              ? `turnOff.afterSource.${rowSourceEnd(row)}`
+              ? `turnOff.afterSource.${row.sourceEnd}`
               : row.onForAreaEmpty && row.area !== null
                 ? 'turnOff.afterArea'
                 : 'turnOff.after',

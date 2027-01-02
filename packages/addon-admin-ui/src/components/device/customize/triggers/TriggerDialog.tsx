@@ -240,7 +240,14 @@ export function TriggerDialog({
   })
   const { targetId, action } = link
   const byArea = kind === 'camera' && areaShown.zones.length > 0
-  const bySource = dialogSourceEnd(opened, initial?.deviceId ?? null, deviceId, kind, originShown)
+  const bySource = dialogSourceEnd(
+    opened,
+    initial?.deviceId ?? null,
+    deviceId,
+    kind,
+    originShown,
+    stateKept,
+  )
   const missing = dialogMissing({
     deviceId,
     kind,
