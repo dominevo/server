@@ -91,6 +91,8 @@ export interface TimelineStreamContext extends Pick<LivePlace, 'lane' | 'line' |
     signal: AbortSignal,
   ) => Promise<LiveOpening>
   readonly startLive: (request: LiveOpenRequest, opening: OpenedLive, place: LivePlace) => LivePart
+  /** The live pictures ended, and the stream goes on without them. */
+  readonly onLiveLeft: (live: MediaStream) => void
   /** The stream is over, and nobody on the page asked for it. */
   readonly fail: (end: StreamEnd) => void
   /** A stream that was to start in stored pictures does not open. `null`: its line is written. */
@@ -489,6 +491,7 @@ export class TimelineStream implements MediaStream {
     this.live = null
     live.abort.abort()
     const did = live.media.close()
+    if (!this.closed) this.context.onLiveLeft(live.media)
     if (this.showsRecorded) this.tellSilence()
     return did
   }

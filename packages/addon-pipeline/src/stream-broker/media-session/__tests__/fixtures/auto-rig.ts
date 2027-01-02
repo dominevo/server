@@ -1,4 +1,5 @@
 import type { QualityStep, QualitySteps, StepOpening } from '../../live-source.js'
+import type { RecordedViewer } from '../../recorded-source.js'
 import type { PathShape } from './carrier-models.js'
 import type { FakeClock } from './fake-clock.js'
 import { CAMERA_KBPS, type Served, shapeOf, TIERS } from './quality-camera.js'
@@ -114,10 +115,13 @@ export function autoRig(
   prepare: (steps: FakeSteps) => void = () => {},
   /** The sound of the first camera: it is asked for with the stream. */
   sound?: (clock: FakeClock) => SyntheticSound,
+  /** Recordings beside the live pictures. Absent: the hub has none. */
+  recorded?: () => RecordedViewer,
 ): AutoRun {
   const all = new Map<number, FakeSteps>()
   const times = new Map<number, Served[]>()
   const rig: SessionRig = new SessionRig(carrier, path, {
+    ...(recorded === undefined ? {} : { recorded }),
     opener: {
       open: ({ stream }) => {
         const steps = all.get(stream)

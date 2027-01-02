@@ -19,19 +19,24 @@ describe('what a page asks', () => {
     rig.page.say({ t: 'ping', id: 7 })
     await rig.run(20)
     expect(rig.page.texts).toEqual([
-      { t: 'welcome', limits: { streams: 1 }, features: ['auto', 'sound', 'sound-clock'] },
+      {
+        t: 'welcome',
+        limits: { streams: 1 },
+        features: ['auto', 'sound', 'sound-clock', 'auto-hold'],
+      },
       { t: 'pong', id: 7 },
     ])
   })
 
-  it('without the values of cameras none is given, and the hold of automatic quality is refused by name: neither is in the welcome', async () => {
+  it('without the values of cameras none is given and the welcome does not name them; a stream of one fixed quality has no automatic quality to hold', async () => {
     const rig = rigWith({ streams: 1 })
     await rig.open(1, 101, camera(rig))
     rig.page.say({ t: 'setValues', stream: 1, values: ['boxes'] })
     rig.page.say({ t: 'setAutoHold', stream: 1, on: true })
     await rig.run(20)
     expect(rig.said('welcome')[0]?.features).not.toContain('values')
-    expect(rig.said('welcome')[0]?.features).not.toContain('auto-hold')
+    expect(rig.said('welcome')[0]?.features).toContain('auto-hold')
+    expect(rig.said('autoHold')).toEqual([])
     expect(rig.said('refused')).toMatchObject([
       { stream: 1, command: 'setAutoHold', reason: 'command-unsupported' },
     ])

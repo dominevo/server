@@ -16,8 +16,8 @@ import {
   VALUES_SEND_EVERY_MS,
   VALUES_SEND_MAX_BYTES,
 } from '../limits.js'
-import type { RecordedViewer } from '../recorded-source.js'
 import { busValueSources } from '../stream-values.js'
+import { emptyRecordings as recorded } from './fixtures/empty-recordings.js'
 import type { ReceivedMedia } from './fixtures/page-model.js'
 import { HOME, openLive, SessionRig } from './fixtures/session-rig.js'
 import { LOW, SyntheticCamera } from './fixtures/synthetic-camera.js'
@@ -30,7 +30,7 @@ interface Sent {
   readonly said: SaidValues
 }
 
-function watching(options: { readonly recorded?: () => RecordedViewer } = {}) {
+function watching(options: { readonly recorded?: typeof recorded } = {}) {
   const source = new TrackedFrameBus()
   const logger = specLogger()
   const sources = busValueSources({ eventBus: source.bus, logger })
@@ -299,34 +299,13 @@ describe('the values a stream is given are sent', () => {
   })
 })
 
-/** Recordings that hold nothing: a stream that asks for a position is shown a gap there. */
-const recorded = (): RecordedViewer => ({
-  profiles: async () => [],
-  play: ({ events }) => ({
-    open: () => {},
-    command: () => {
-      events.gap(1_000, 2_000, undefined)
-      return true
-    },
-    warm: () => {},
-    setProfile: () => {},
-    answered: () => {},
-    setSound: () => {},
-    hasSound: false,
-    settled: () => {},
-    stop: () => {},
-    needsKbps: () => 0,
-    close: () => ({}),
-  }),
-  close: () => {},
-})
+const NO_MOTION = { kind: 'motion', reason: 'not-available' }
 
 describe('the values of a stream that shows no live picture', () => {
-  it('the welcome names `values`, and not `auto-hold`', async () => {
+  it('the welcome names `values`', async () => {
     const { rig } = watching()
     await rig.run(20)
     expect(rig.said('welcome')[0]?.features).toContain('values')
-    expect(rig.said('welcome')[0]?.features).not.toContain('auto-hold')
   })
 
   it('a stream that starts in the recordings is answered `not-available` and holds no subscription', async () => {
@@ -356,7 +335,7 @@ describe('the values of a stream that shows no live picture', () => {
   })
 
   it('a stream that goes over to the recordings gives its subscriptions back', async () => {
-    const { rig, source, open, held } = watching({ recorded })
+    const { rig, source, sent, open, held } = watching({ recorded })
     await open(1, 104, ['motion'])
     expect([source.held, held(EventCategory.MotionAnalysis)]).toEqual([2, 1])
 
@@ -365,6 +344,63 @@ describe('the values of a stream that shows no live picture', () => {
 
     expect(rig.said('refused')).toEqual([])
     expect(source.held).toBe(0)
+    const leaving = { t: 'values', stream: 1, given: [], refused: [NO_MOTION] }
+    expect(rig.said('values')).toEqual([
+      { t: 'values', stream: 1, given: ['motion'], refused: [] },
+      leaving,
+    ])
+
+    // Nothing leaves after that answer, and it is said once, whatever the recordings do next.
+    const before = sent(1).length
+    source.motion(104)
+    rig.page.say({ t: 'seek', stream: 1, atMs: 5_000, cmd: 3 })
+    await rig.run(400)
+    expect(sent(1)).toHaveLength(before)
+    expect(rig.said('values')).toHaveLength(2)
+  })
+
+  it('a stream that was given nothing is not answered when it goes over to the recordings', async () => {
+    const { rig, open } = watching({ recorded })
+    await open(1, 104)
+    rig.page.say({ t: 'seek', stream: 1, atMs: 1_000, cmd: 2 })
+    await rig.run(100)
+    expect(rig.said('values')).toEqual([])
+  })
+
+  it('what is asked while recordings are shown is kept: `not-available` now, given when live pictures begin', async () => {
+    const { rig, source, sent, held } = watching({ recorded })
+    rig.cameras.set(104, new SyntheticCamera(rig.clock, LOW, 5))
+    rig.page.say({ ...openLive(1, 104), start: { kind: 'recorded', atMs: 1_000 } })
+    await rig.run(100)
+    rig.page.say({ t: 'setValues', stream: 1, values: ['motion'] })
+    await rig.run(100)
+
+    expect(rig.said('refused')).toEqual([])
+    expect(rig.said('values')).toEqual([
+      { t: 'values', stream: 1, given: [], refused: [NO_MOTION] },
+    ])
+    expect(held(EventCategory.MotionAnalysis)).toBe(0)
+
+    rig.page.say({ t: 'goLive', stream: 1, cmd: 3 })
+    await rig.run(400)
+    expect(rig.said('values').map(({ given }) => given)).toEqual([[], ['motion']])
+    source.motion(104)
+    await rig.run(50)
+    expect(sent(1)).toHaveLength(1)
+  })
+
+  it('a stream that is still opening is refused, and nothing is kept', async () => {
+    const rig = new SessionRig('web-socket', HOME, {
+      valueReach: reachOf(104),
+      opener: { open: () => new Promise(() => {}) },
+    })
+    rig.page.say(openLive(1, 104))
+    rig.page.say({ t: 'setValues', stream: 1, values: ['motion'] })
+    await rig.run(50)
+    expect(rig.said('refused')).toMatchObject([
+      { stream: 1, command: 'setValues', reason: 'command-unsupported' },
+    ])
+    expect(rig.said('values')).toEqual([])
   })
 
   it('after `goLive` what it asked for is judged and answered again, and then sent', async () => {

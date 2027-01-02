@@ -31,7 +31,7 @@ describe.each(['web-socket', 'data-channel'] as const)('on a %s', (carrier) => {
     rig.openAt(AT)
     await rig.run(400)
     expect(rig.said('welcome')).toMatchObject([
-      { features: ['auto', 'sound', 'recorded', 'sound-clock'] },
+      { features: ['auto', 'sound', 'recorded', 'sound-clock', 'auto-hold'] },
     ])
     expect(rig.said('opened')).toMatchObject([
       { profiles: ['high', 'low'], served: 'low', codecPath: 'as-is', recorded: true },

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The live protocol's welcome no longer names values and auto-hold, which this version does not serve yet
 - Live protocol: a stream that asks for values is told which kinds it is given and which not, judged by what the hub stamped on the connection (nothing is sent yet)
 - A live stream that asks for boxes, motion or the sound level and may read them is now sent them beside its pictures, at most four times a second and never ahead of a picture or sound
+- Live protocol: a page that writes a live stream to a file can hold automatic quality where it stands for up to ten minutes, and values switched on while a recording is shown are kept for when live pictures return
 
 ## [0.1.60] - 2027-01-01
 

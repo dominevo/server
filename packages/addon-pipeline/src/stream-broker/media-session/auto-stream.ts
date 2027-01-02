@@ -10,6 +10,7 @@ import { capacityBarKbps } from '../webrtc/climb-capacity.js'
 import { describeClimbHold, HoldLogGate } from '../webrtc/climb-hold.js'
 import { deliveryWindowMs } from '../webrtc/delivery-meter.js'
 import { buildStallSample } from '../webrtc/stall-tracker.js'
+import { AutoHold } from './auto-hold.js'
 import { AUTO_CONFIG, HOLD_LOG_QUIET_MS, STEP_AGAIN_MS } from './auto-rule.js'
 import { LIVE_UNCONFIRMED_MAX_MS } from './limits.js'
 import type { SessionLog } from './line-budget.js'
@@ -88,6 +89,9 @@ export class AutoStream implements MediaStream {
   /** `false` until the first pictures are out and nothing else changes them. */
   private climbing = false
   private closed = false
+  /** The page asked that nothing changes for a while. */
+  private readonly hold: AutoHold
+  private heldAtClose = false
   private cancelTick: () => void
 
   constructor(private readonly context: AutoStreamContext) {
@@ -113,6 +117,7 @@ export class AutoStream implements MediaStream {
       ...{ stream, controller: this.controller, probe, othersKbps, clock },
       isMoving: () => this.move !== null,
     })
+    this.hold = new AutoHold(clock, () => this.letGo('its time is over', true))
     this.cancelTick = clock.after(ADAPTIVE_TICK_MS, () => this.tick())
   }
 
@@ -131,8 +136,13 @@ export class AutoStream implements MediaStream {
     this.served = served
     this.climbing = true
     this.controller.settleOn(this.controller.currentTier, this.now)
+    this.askForTheBest()
+  }
+
+  /** The link is asked for the best quality at once; while it is held it is not asked. */
+  private askForTheBest(): void {
     const best = this.tiers()[0]
-    if (best !== undefined && isAbove(best, this.shown))
+    if (!this.hold.on && best !== undefined && isAbove(best, this.shown))
       this.probe(best, (kbps) => this.place(kbps))
   }
 
@@ -141,9 +151,64 @@ export class AutoStream implements MediaStream {
   }
 
   command(message: StreamCommand): boolean {
+    if (message.t === 'setAutoHold') {
+      if (message.on) this.holdStill()
+      else this.letGo('the page asked')
+      return true
+    }
     if (message.t !== 'accept') return this.context.live.command(message)
     this.takeAnswer({ yes: message.yes, no: message.no })
     return true
+  }
+
+  /** Whether it was held when it was closed: a stream that goes on without it says so. */
+  get wasHeldAtClose(): boolean {
+    return this.heldAtClose
+  }
+
+  /**
+   * The quality stays where it stands, up and down, until the page lets go or the time is over:
+   * a step on its way is given up, and the link is not asked.
+   */
+  private holdStill(): void {
+    const { stream, deviceId, logger, say } = this.context
+    const again = this.hold.on
+    const forMs = this.hold.start()
+    this.proof.close()
+    this.stay()
+    say({ t: 'autoHold', stream, on: true, forMs })
+    if (again) return
+    logger.info('media stream: automatic quality is held', {
+      tags: { deviceId },
+      meta: { stream, step: this.shown, forMs },
+    })
+  }
+
+  /** Judged again from here, and the link is asked at once for what it carries now. */
+  private letGo(why: string, was = this.hold.end()): void {
+    const { stream, deviceId, logger, say } = this.context
+    say({ t: 'autoHold', stream, on: false })
+    if (!was || this.closed) return
+    logger.info('media stream: automatic quality is not held any more', {
+      tags: { deviceId },
+      meta: { stream, step: this.shown, why },
+    })
+    // The ladder stood where the picture is all the while, with nothing measured kept against it.
+    if (this.climbing) this.askForTheBest()
+  }
+
+  /** No step is on its way, and the ladder stands where the picture is. */
+  private stay(): void {
+    this.move?.abort.abort()
+    this.move = null
+    this.context.live.keepPictures()
+    this.settleOnShown()
+  }
+
+  private settleOnShown(): void {
+    const { tiers, start } = this.context.steps
+    const plain = this.shown === 'smallest' ? (tiers.at(-1) ?? start) : this.shown
+    this.controller.settleOn(plain, this.now, this.shown === 'smallest')
   }
 
   /** An answer counts for a codec that was named, and once: nothing else opens a step again. */
@@ -157,7 +222,7 @@ export class AutoStream implements MediaStream {
       this.answered.add(codec)
       for (const step of steps) this.withheld.delete(step)
     }
-    this.context.probe.repeatNow()
+    if (!this.hold.on) this.context.probe.repeatNow()
     if (said.has(this.told.codec?.toLowerCase() ?? '')) this.tell(this.placed)
   }
 
@@ -174,6 +239,7 @@ export class AutoStream implements MediaStream {
   close(): Readonly<Record<string, unknown>> {
     this.closed = true
     this.cancelTick()
+    this.heldAtClose = this.hold.end()
     this.proof.close()
     this.busy?.abort()
     this.move?.abort.abort()
@@ -217,6 +283,8 @@ export class AutoStream implements MediaStream {
     const now = this.now
     if (!this.climbing) return this.controller.suspend(now)
     this.feed(now)
+    // What is measured is kept up to date, and nothing is decided on it.
+    if (this.hold.on) return this.controller.suspend(now)
     this.controller.tick(now)
     this.proof.whenDue(({ nextTier }) => this.probe(nextTier, () => this.proof.climbIfProven()))
     this.writeHold(now)
@@ -278,6 +346,8 @@ export class AutoStream implements MediaStream {
   }
 
   private decided(step: QualityStep, decision: LadderDecision): void {
+    // Nothing is decided while it is held: the ladder goes back to where the picture is.
+    if (this.hold.on) return this.settleOnShown()
     const why = decision.cause === 'healthy' ? 'link-proven' : 'link-behind'
     if (why === 'link-behind') this.proof.doubt()
     const { stream, deviceId, logger } = this.context
@@ -513,9 +583,7 @@ export class AutoStream implements MediaStream {
         return this.go(lower, why, null)
       }
     }
-    const { tiers, start } = this.context.steps
-    const plain = this.shown === 'smallest' ? (tiers.at(-1) ?? start) : this.shown
-    this.controller.settleOn(plain, this.now, this.shown === 'smallest')
+    this.settleOnShown()
     otherwise?.()
   }
 

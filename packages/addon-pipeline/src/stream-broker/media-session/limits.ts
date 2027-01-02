@@ -66,6 +66,12 @@ export const SOUND_WAITING_MAX_BYTES = 64 * 1024
  */
 export const SOUND_UNCONFIRMED_MAX_MS = 1_500
 
+/**
+ * "Automatic" stays where it stands for so long at most after a page asked for it (D1354): a page
+ * that went away without saying so does not keep a quality for good.
+ */
+export const AUTO_HOLD_MAX_MS = 10 * 60_000
+
 /** An opener that did not answer by then is not waited for. */
 export const OPENING_MAX_MS = 10_000
 

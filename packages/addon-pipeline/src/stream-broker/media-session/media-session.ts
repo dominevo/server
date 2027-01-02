@@ -318,10 +318,12 @@ export class MediaSession {
       return this.say({ t: 'ended', stream, reason: 'closed', fallback: false })
     }
     if (message.t === 'setValues') {
-      // Only the live pictures of a camera have values.
-      if (open.media === null || showing !== 'live') return refuse('command-unsupported')
+      if (open.media === null) return refuse('command-unsupported')
+      // What is asked is kept whatever the stream shows: only live pictures of a camera have
+      // values, and it is judged again when they begin.
       open.grant.ask(message.values)
-      return this.answerValues(stream, open, true)
+      const shows = showing === 'live' && !(open.media instanceof SoundStream)
+      return this.answerValues(stream, open, shows)
     }
     if (open.media?.command(message) !== true) return refuse('command-unsupported')
     if (shows !== 'live') this.talks.end(stream, 'stopped')
@@ -491,6 +493,7 @@ export class MediaSession {
         }
         return { media: part.media, begin }
       },
+      onLiveLeft: (live) => this.liveLeft(stream, live),
       refuseOpen: (refusal, detail) => {
         this.forget(stream)?.media?.close()
         if (detail === null) this.say({ t: 'refused', stream, command: 'open', ...refusal })
@@ -557,6 +560,18 @@ export class MediaSession {
     part.begin()
     // A stream with recordings was answered when its live pictures began.
     if (this.deps.recorded === undefined) this.answerAsked(stream, true)
+  }
+
+  /**
+   * A stream goes on without its live pictures: nothing is held for them any more, and a stream
+   * that was given values is told that it is given none. No value leaves after that answer.
+   */
+  private liveLeft(stream: number, live: MediaStream): void {
+    if (live instanceof AutoStream && live.wasHeldAtClose) {
+      this.say({ t: 'autoHold', stream, on: false })
+    }
+    const open = this.streams.get(stream)
+    if (open !== undefined && open.grant.given.length > 0) this.answerValues(stream, open, false)
   }
 
   /** Answers what a stream asked for with its `open`, or since. One that asked for nothing is told nothing. */
@@ -765,8 +780,6 @@ export class MediaSession {
       if (word === 'sound-only') return this.deps.live.openSoundOnly !== undefined
       // Named only where the values of cameras are at hand to be sent (D1354).
       if (word === 'values') return this.deps.values !== undefined
-      // `setAutoHold` is refused as unsupported.
-      if (word === 'auto-hold') return false
       return word === 'talk' ? talk !== undefined : true
     })
   }

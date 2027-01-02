@@ -55,9 +55,22 @@ Boxes come from the tracked frames, motion from the analysis of a picture, and t
 an analysed window of sound. A level is known only after its window, so its range is moved forward:
 it begins at the newest picture of the stream and lasts one window. A stream that shows no live
 picture (recordings, a clip, sound alone) is answered `not-available` for what it may read, and is
-answered again when live pictures begin.
+answered again when live pictures begin. What it asks with `setValues` meanwhile is kept and
+answered the same way; only a stream that is still opening is refused. A stream that leaves its
+live pictures for the recordings and was given a kind is answered once more, with none given, and
+no value leaves after that answer.
 
-The welcome names `values` and `auto-hold` only on a hub that serves them.
+The welcome names `values` only on a hub that has the values of cameras, and `auto-hold` wherever
+live streams are served.
+
+`setAutoHold` keeps the automatic quality of a live stream where it stands, up and down, for ten
+minutes at most: a page that writes the stream to a file asks for it, because a change of quality
+would break the file. A step on its way is given up, the link is not asked, and nothing is decided
+on what is measured meanwhile. The answer `autoHold` says for how long; asked again, the time
+starts again. It ends when the page says so, when the time is over, and with the live pictures
+(a stream that goes on in the recordings is told so); the quality is then judged again at once. A
+stream without automatic quality refuses the command as unsupported. Pictures the link cannot
+carry are skipped as before: the hold fixes the quality, not the delivery.
 
 ## Consequences
 
@@ -81,15 +94,21 @@ The welcome names `values` and `auto-hold` only on a hub that serves them.
   answer to `open.values` and `setValues` is judged by the stamp alone; a camera outside it is
   `not-allowed` for every known kind, before whether the hub produces that kind is looked at.
 - `packages/addon-pipeline/src/stream-broker/media-session/__tests__/media-session.spec.ts`: a
-  hub without the values of cameras names neither `values` nor `auto-hold` and gives no kind, and
-  `setAutoHold` is refused by name.
+  hub without the values of cameras does not name `values` and gives no kind; a stream of one fixed
+  quality refuses `setAutoHold` by name.
+- `packages/addon-pipeline/src/stream-broker/media-session/__tests__/auto-hold.spec.ts`: a held
+  stream neither climbs nor steps down, gives up a step on its way, does not ask the link, says
+  for how long and again when asked again, ends by itself after its time, with the stream and
+  with its live pictures, and is judged again when it is let go.
 - `packages/addon-pipeline/src/stream-broker/media-session/__tests__/values-sent.spec.ts`: the
   sending rule. A message 250 ms after the last at the earliest; the newest state replaces the
   waiting one; 4 KB with `more`; kinds of one time share a message; a kind that is not given and
   an event of another camera are never sent; the subscription of a kind is given back by the last
   stream that leaves, by `setValues []` and by a move to the recordings; a stream that starts in
-  the recordings is answered `not-available` and again after `goLive`; a value that cannot be read
-  is one line for its stream and kind.
+  the recordings is answered `not-available` and again after `goLive`; what is asked while
+  recordings are shown is kept for the live pictures; a stream that leaves its live pictures is
+  answered once more and sent nothing after it; a value that cannot be read is one line for its
+  stream and kind.
 - `packages/addon-pipeline/src/stream-broker/media-session/__tests__/scheduler.spec.ts`: a value
   that waits leaves after the sound and the pictures of every stream.
 - `packages/addon-pipeline/src/stream-broker/media-session/__tests__/value-feed.spec.ts`: one
