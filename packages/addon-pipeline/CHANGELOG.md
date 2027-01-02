@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+### Added
 
 - Live protocol: a stream that asks for values is told which kinds it is given and which not, judged by what the hub stamped on the connection
 - A live stream that asks for boxes, motion or the sound level and may read them is now sent them beside its pictures, at most four times a second and never ahead of a picture or sound

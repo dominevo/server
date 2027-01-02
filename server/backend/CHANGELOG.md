@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A media connection carries the cameras whose values its person may read today through the event path; a notification pass, a device credential and a share link read none, and the connection ends when that reach shrinks
+
 ## [0.1.286] - 2027-01-02
 
 ### Added
 
 - Routes for the notification row actions: silence a row's device, take a device out of a rule with a preview and an undo
-### Changed
-
-- A media connection carries the cameras whose values its person may read today through the event path; a notification pass, a device credential and a share link read none, and the connection ends when that reach shrinks
 
 ## [0.1.285] - 2027-01-02
 
