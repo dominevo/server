@@ -4,7 +4,7 @@
 
 # Decisions
 
-1309 architecture decision records. One file per decision, never
+1310 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1324,6 +1324,7 @@ that rots.
 | D1351 | [YouTube in Media is a capability of its own, read through the home's key and counted before every call](adr-1351-youtube-in-media-is-a-capability-of-its-own-read-through-the-homes-key-and-counted.md) | ✅ accepted | 2027-01-01 |
 | D1352 | [A silence is asked about the devices a notice names, and a device leaves a rule through the list the rule already has](adr-1352-a-silence-is-asked-about-the-devices-a-notice-names-and-a-device-leaves-a-rule-through-its-own-list.md) | ✅ accepted | 2027-01-02 |
 | D1353 | ["Off when the source ends" is read from the source itself, and never waits for ever](adr-1353-off-when-the-source-ends-is-read-from-the-source-and-never-waits-for-ever.md) | ✅ accepted | 2027-01-02 |
+| D1354 | [The values of a stream are given by the path each has today, never by the picture](adr-1354-the-values-of-a-stream-are-given-by-the-path-each-has-today-never-by-the-picture.md) | ✅ accepted | 2027-01-02 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
