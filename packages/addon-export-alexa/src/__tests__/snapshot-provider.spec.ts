@@ -10,6 +10,7 @@ import type { AddonContext, AddonHttpReply, AddonHttpRequest } from '@dominevo/t
 import sharp from 'sharp'
 import { describe, expect, it, vi } from 'vitest'
 import { handleGetSnapshot, SNAPSHOT_TYPE_READ_TIMEOUT_MS } from '../handlers/snapshot-provider.js'
+import { buildRoutes } from '../http-server.js'
 import {
   MIN_SHORT_SIDE_PX,
   TARGET_SHORT_SIDE_PX,
@@ -18,6 +19,7 @@ import {
 import { handleSnapshotFetch, type SnapshotRouteDeps } from '../snapshots/snapshot-route.js'
 import { SNAPSHOT_URL_TTL_MS, SnapshotStore } from '../snapshots/snapshot-store.js'
 import { NO_PUBLIC_ENDPOINT_REASON, type PublicEndpointResult } from '../public-endpoint.js'
+import { snapshotsOff } from './helpers/allow-all-access.js'
 import { quietLogger } from './helpers/fake-device-api.js'
 
 const HEADER = {
@@ -398,9 +400,7 @@ describe('the image route', () => {
 })
 
 describe('wiring', () => {
-  it('the image route is a public GET the handler gates, and GetSnapshot needs only view', async () => {
-    const { buildRoutes } = await import('../http-server.js')
-    const { snapshotsOff } = await import('./helpers/allow-all-access.js')
+  it('the image route is a public GET the handler gates, and GetSnapshot needs only view', () => {
     const routes = buildRoutes({
       ctx: {} as AddonContext,
       logger: quietLogger,

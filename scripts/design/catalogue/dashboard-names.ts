@@ -22,6 +22,8 @@ export const WIDGET_NAMES: Readonly<Record<string, string>> = {
   room: 'Room',
   'room-lights': 'Room lights',
   people: 'People',
+  attention: 'What needs a hand',
+  system: 'System',
 }
 
 export const STYLE_NAMES: Readonly<Record<string, string>> = {
@@ -29,6 +31,8 @@ export const STYLE_NAMES: Readonly<Record<string, string>> = {
   control: 'Control',
   chart: 'Chart',
   image: 'Image',
+  remote: 'Remote',
+  full: 'Full',
 }
 
 export const KIND_NAMES: Readonly<Record<string, string>> = {
@@ -45,6 +49,7 @@ export const KIND_NAMES: Readonly<Record<string, string>> = {
   player: 'Player',
   playing: 'Player this person may only look at',
   reading: 'Reading',
+  sensor: 'Sensor of two states',
   battery: 'Battery',
   other: 'Device with nothing to command',
 }

@@ -1,0 +1,11 @@
+{
+  "packages/addon-ai src/rn-app/index.tsx": {
+    "matchMedia": { "uses": 1, "reason": "hasKeyboard: only after Platform.OS === 'web'" }
+  },
+  "packages/addon-net-tools src/rn-app/index.tsx": {
+    "document": {
+      "uses": 1,
+      "reason": "browserDeliver: the way to hand over a file in a browser, chosen by Platform.OS"
+    }
+  }
+}

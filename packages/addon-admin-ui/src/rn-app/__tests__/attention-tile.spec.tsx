@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** What needs a hand as a tile: what each size draws, the whole list behind the title, and marking as replaced. */
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { widget } from '../../dashboards/__fixtures__/documents'
-import { forgetSent } from '../../dashboards/data/use-attention'
+import { forgetSent, markSent, REPLACE_CONFIRM_MS } from '../../dashboards/data/sent-rows'
 import { button, dialog, open, press } from './command-screen'
 import { change, host, resetHost } from './host-stubs/viewer-kit'
 import { type Cells, servePage } from './page-hub'
@@ -12,7 +12,10 @@ beforeEach(() => {
   resetHost()
   forgetSent()
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 const battery = (deviceId: number, name: string, value: number) => ({
   deviceId,
@@ -235,6 +238,38 @@ describe('the tile of what needs a hand', () => {
 
       expect(await button('Air filter, sent')).toBeTruthy()
       expect(screen.queryByRole('button', { name: /as replaced/ })).toBeNull()
+    })
+
+    it('is not marked by the same device number of another hub', async () => {
+      markSent('https://other.test/', 'consumables:9:filter', Date.now())
+      wide(true)
+
+      expect(await button('Mark Air filter as replaced')).toBeTruthy()
+      expect(screen.queryByText('sent')).toBeNull()
+    })
+
+    it('goes back to its value when the device did not report in time, says so, and asks again', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      host.confirmAnswer = true
+      host.commands.set('consumables.reset', () => undefined)
+      wide(true)
+      await press('Mark Air filter as replaced')
+      expect(await button('Air filter, sent')).toBeTruthy()
+
+      await act(() => vi.advanceTimersByTimeAsync(REPLACE_CONFIRM_MS - 1_000))
+      expect(screen.queryByText('sent')).not.toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(1_000))
+
+      expect(await screen.findByText('Air filter, Vacuum: replacement not confirmed')).toBeTruthy()
+      expect(screen.queryByText('sent')).toBeNull()
+      expect(screen.queryByText('3%')).not.toBeNull()
+
+      await press('Mark Air filter as replaced')
+      await waitFor(() => expect(host.confirms).toHaveLength(2))
+      expect(host.confirms[1]).toBe('Mark Air filter as replaced?')
+      expect(await button('Air filter, sent')).toBeTruthy()
+      expect(host.sent).toHaveLength(2)
+      expect(screen.queryByText(/not confirmed/)).toBeNull()
     })
 
     it('says a failure in words and keeps the row as it was', async () => {

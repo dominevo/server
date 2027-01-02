@@ -281,6 +281,14 @@ describe('a widget of no device', () => {
     pick('Show', 'Recordings')
     expect(done()?.config).toEqual({ view: 'recordings' })
   })
+  it('offers no look for the tile of the system, which draws no name and opens nothing of a choice', () => {
+    open('system')
+    expect(screen.queryByRole('tab', { name: 'Look' })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'When it shows' })).toBeTruthy()
+    cleanup()
+    open('attention')
+    expect(screen.getByRole('tab', { name: 'Look' })).toBeTruthy()
+  })
   it('draws both from an invented house while they are set: nothing of the home is read for it', () => {
     open('attention', {}, { w: 4, h: 2 })
     const drawn = within(screen.getByRole('region', { name: /Preview/ }))

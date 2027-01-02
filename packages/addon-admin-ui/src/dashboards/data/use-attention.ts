@@ -3,7 +3,7 @@
  * the tile's own battery threshold. What was read before is not kept as true once the hub stops
  * answering: the tile says since when it was not read. No web here: this file is part of both.
  */
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import {
   type AttentionRead,
   type AttentionShow,
@@ -12,39 +12,29 @@ import {
 } from '../model/attention'
 import { useDashboardHost } from './host'
 import { SAFETY_READ_MS } from './safety-read'
+import {
+  expireSent,
+  markSent,
+  marksOf,
+  nextExpiry,
+  settleSent,
+  subscribeSent,
+  unmarkSent,
+} from './sent-rows'
 import { useWidgetRead } from './widget-read'
 
 /** The hub compares with a percentage below a full battery. */
 const MAX_PERCENT = 99
 
-/** The rows marked as replaced and not refused, until the hub stops sending them. */
-let sent: ReadonlySet<string> = new Set()
-const listeners = new Set<() => void>()
-
-function keep(next: ReadonlySet<string>): void {
-  sent = next
-  for (const changed of listeners) changed()
-}
-
-const subscribe = (changed: () => void): (() => void) => {
-  listeners.add(changed)
-  return () => void listeners.delete(changed)
-}
-
-const sentNow = (): ReadonlySet<string> => sent
-
-export const markSent = (key: string): void => keep(new Set([...sent, key]))
-
-/** The hub did not say yes: the row can be marked again. */
-export const unmarkSent = (key: string): void =>
-  keep(new Set([...sent].filter((one) => one !== key)))
-
-/** For the specs: nothing was marked. */
-export const forgetSent = (): void => keep(new Set())
-
 export interface Attention {
   readonly read: AttentionRead
+  /** The rows marked as replaced on this hub: waiting for the device, and not confirmed in time. */
   readonly sent: ReadonlySet<string>
+  readonly unconfirmed: ReadonlySet<string>
+  /** After the yes to the question, for a row of this hub. */
+  readonly markSent: (key: string) => void
+  /** The hub did not say yes. */
+  readonly unmarkSent: (key: string) => void
   /** Reads again; absent while the first read is on its way. */
   readonly retry: (() => void) | undefined
 }
@@ -74,35 +64,55 @@ export function useAttention(
       at: Date.now(),
     }),
   })
-  const marked = useSyncExternalStore(subscribe, sentNow, sentNow)
+  const { hubKey } = host
+  const now = useCallback(() => marksOf(hubKey), [hubKey])
+  const marked = useSyncExternalStore(subscribeSent, now, now)
   const answer = got.status === 'ok' ? got.data.answer : undefined
-  // A row the hub no longer sends was done: the same item low again later is a new row.
   useEffect(() => {
-    if (answer === undefined || sent.size === 0) return
-    const left = [...sent].filter((key) => {
+    if (answer === undefined) return
+    settleSent(hubKey, (key) => {
       const family = families.find((one) => key.startsWith(`${one}:`))
       // Of a family this tile does not read: somebody else's to drop.
-      if (family === undefined) return true
+      if (family === undefined) return 'unknown'
       const told = answer.families[family]
-      if (told?.state !== 'read' || told.total > told.rows.length) return true
-      return told.rows.some((row) => attentionRowKey(family, row) === key)
+      if (told?.state !== 'read' || told.total > told.rows.length) return 'unknown'
+      return told.rows.some((row) => attentionRowKey(family, row) === key) ? 'there' : 'gone'
     })
-    if (left.length !== sent.size) keep(new Set(left))
-  }, [answer, families])
+  }, [answer, families, hubKey])
+  // A device that has not reported in time: the row stops saying "sent" at that moment, not at the next read.
+  useEffect(() => {
+    const at = nextExpiry(hubKey)
+    if (at === null) return
+    // A timer may fire a moment early: judged at the instant it was set for, so it never misses it.
+    const timer = setTimeout(
+      () => expireSent(Math.max(at, Date.now())),
+      Math.max(0, at - Date.now()),
+    )
+    return () => clearTimeout(timer)
+  }, [hubKey, marked])
+  const marks = useMemo(
+    () => ({
+      sent: marked.sent,
+      unconfirmed: marked.unconfirmed,
+      markSent: (key: string) => markSent(hubKey, key, Date.now()),
+      unmarkSent: (key: string) => unmarkSent(hubKey, key),
+    }),
+    [marked, hubKey],
+  )
   return useMemo<Attention>(() => {
-    if (got.status === 'pending') return { read: got, sent: marked, retry: undefined }
+    if (got.status === 'pending') return { read: got, ...marks, retry: undefined }
     if (got.status === 'denied') {
-      return { read: { status: 'failed', since: null }, sent: marked, retry: undefined }
+      return { read: { status: 'failed', since: null }, ...marks, retry: undefined }
     }
     if (got.status === 'failed') {
-      return { read: { status: 'failed', since: null }, sent: marked, retry: got.retry }
+      return { read: { status: 'failed', since: null }, ...marks, retry: got.retry }
     }
     return {
       read: got.stale
         ? { status: 'failed', since: got.data.at }
         : { status: 'ok', answer: got.data.answer },
-      sent: marked,
+      ...marks,
       retry: undefined,
     }
-  }, [got, marked])
+  }, [got, marks])
 }

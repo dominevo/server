@@ -52,6 +52,8 @@ export interface AttentionSection {
   } | null
   /** Under the rows: what is missing from them. */
   readonly note: string | null
+  /** The count is of what was read only: the words of the part that was not. */
+  readonly partial?: string
 }
 
 export interface AttentionContext {
@@ -61,6 +63,8 @@ export interface AttentionContext {
   readonly clock: (at: number) => string
   /** The rows marked as replaced that the hub said yes to. */
   readonly sent?: ReadonlySet<string>
+  /** The ones of them the device did not report in time: as they were, and said so. */
+  readonly unconfirmed?: ReadonlySet<string>
 }
 
 const DASH = '–'
@@ -196,13 +200,25 @@ function sectionOf(
   const rows = told.rows.map((row) => rowOf(family, row, context))
   const more = told.total - rows.length
   const beyond = more > 0 ? say('dashboards.attention.more', { count: more }) : null
+  const open = rows.filter((row) => context.unconfirmed?.has(row.key) === true)
+  const [first] = open
+  // Plain words under the rows: the mark was sent and the device never said it was done.
+  const unconfirmed =
+    first === undefined
+      ? null
+      : open.length > 1
+        ? say('dashboards.attention.unconfirmedCount', { count: open.length })
+        : say('dashboards.attention.unconfirmed', {
+            item: first.item?.name ?? first.name,
+            device: first.name,
+          })
   return {
     ...head,
     count: String(told.total),
     tone: TONES[family],
     rows,
     message: null,
-    note: [beyond, unread].filter((one) => one !== null).join(' · ') || null,
+    note: [unconfirmed, beyond, unread].filter((one) => one !== null).join(' · ') || null,
   }
 }
 
@@ -248,45 +264,48 @@ const linesOf = ({ h }: GridSize): number => 3 * h
 const WIDE = 4
 
 const known = (section: AttentionSection): number | null =>
-  section.count === DASH ? null : Number(section.count)
+  section.count === DASH ? null : Number.parseInt(section.count, 10)
 
-/** All the families as one: unknown as soon as one of them is. */
+const briefly = (section: AttentionSection, say: Say): string =>
+  section.message?.short ?? section.message?.text ?? say('dashboards.attention.notRead')
+
+/**
+ * All the families as one. With a family unknown, what the others count is still said, marked as
+ * not all of it ("2+"): rows that are known are not hidden behind a dash. Nothing counted and a
+ * family unknown stays a dash, never "all fine".
+ */
 function together(sections: readonly AttentionSection[], say: Say): AttentionSection {
   const counts = sections.map(known)
-  const total = counts.reduce<number | null>(
-    (sum, count) => (sum === null || count === null ? null : sum + count),
-    0,
-  )
+  const total = counts.reduce<number>((sum, count) => sum + (count ?? 0), 0)
   const blind = sections.find((section) => known(section) === null)
+  const unknown = blind !== undefined && total === 0
   const rows = sections.flatMap((section) => section.rows)
   return {
     family: 'batteries',
     title: say('dashboards.attention.all'),
     icon: 'wrench',
-    count: total === null ? DASH : String(total),
-    tone:
-      total === null
-        ? 'neutral'
-        : total === 0
-          ? 'success'
-          : sections.some((section) => section.tone === 'danger')
-            ? 'danger'
-            : 'warning',
+    count: unknown ? DASH : blind !== undefined ? `${total}+` : String(total),
+    tone: unknown
+      ? 'neutral'
+      : total === 0
+        ? 'success'
+        : sections.some((section) => section.tone === 'danger')
+          ? 'danger'
+          : 'warning',
     rows,
     message:
       blind?.message ?? sections.find((section) => section.message !== null)?.message ?? null,
     note: null,
+    ...(blind !== undefined && !unknown && { partial: briefly(blind, say) }),
   }
 }
 
 function shortLine(one: AttentionSection, show: AttentionShow, say: Say): string {
   const count = known(one)
-  if (count === null) {
-    return one.message?.short ?? one.message?.text ?? say('dashboards.attention.notRead')
-  }
+  if (count === null) return briefly(one, say)
   if (count === 0) return say('dashboards.attention.fine')
   return show === 'all' || show === 'offline'
-    ? String(count)
+    ? one.count
     : say(`dashboards.attention.${show}Count`, { count })
 }
 
@@ -294,6 +313,8 @@ function pillLine(one: AttentionSection, show: AttentionShow, say: Say): string 
   const [worst] = one.rows
   const short = shortLine(one, show, say)
   if (worst === undefined || known(one) === null) return short
+  // What is missing from the count is said before any name.
+  if (one.partial !== undefined) return `${short} · ${one.partial}`
   if (show === 'batteries') return `${short} · ${worst.value}`
   return show === 'all' ? `${short} · ${worst.name}` : (worst.item?.name ?? worst.name)
 }

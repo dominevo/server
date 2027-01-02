@@ -270,6 +270,13 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       )}
     </>
   )
+  const { look, rule } = tabs({
+    hideTitle: core?.named !== false,
+    title: true,
+    icon,
+    accent: icon !== null,
+    device: isAdmin && count === 'one' && deviceId !== undefined,
+  })
   const incomplete =
     (count === 'many' && devices.length === 0) ||
     ((touched || props.isNew === true) && !fits(auto, stored))
@@ -309,13 +316,8 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       })}
       tabs={{
         content,
-        ...tabs({
-          hideTitle: core?.named !== false,
-          title: true,
-          icon,
-          accent: icon !== null,
-          device: isAdmin && count === 'one' && deviceId !== undefined,
-        }),
+        // A tab whose every field changes nothing that is drawn is not offered.
+        ...(core?.plain === true ? { rule } : { look, rule }),
       }}
     />
   )

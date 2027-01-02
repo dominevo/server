@@ -21,7 +21,7 @@ import { Check } from 'lucide-react'
 import { type ReactNode, useCallback, useContext, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { demoAttention, useDemo } from '../data/demo'
-import { markSent, useAttention } from '../data/use-attention'
+import { useAttention } from '../data/use-attention'
 import {
   type AttentionFace,
   type AttentionRow,
@@ -293,6 +293,8 @@ export function AttentionWidget({ widget, size }: SizedWidgetProps): ReactNode {
   const {
     read: told,
     sent,
+    unconfirmed,
+    markSent,
     retry,
   } = useAttention(show, batteryPercentOf(widget.config['batteryPercent']), !demo)
   const [listed, setListed] = useState(false)
@@ -313,7 +315,7 @@ export function AttentionWidget({ widget, size }: SizedWidgetProps): ReactNode {
         },
       })
     },
-    [client, confirm, t],
+    [client, confirm, t, markSent],
   )
   // Nothing is marked in the editor, where a widget is a picture of itself, nor where nobody can be asked.
   const onReplace = taps === null || confirm === undefined ? undefined : replace
@@ -322,8 +324,8 @@ export function AttentionWidget({ widget, size }: SizedWidgetProps): ReactNode {
     const clock = (at: number): string =>
       formatLocaleTime(at, { hour: '2-digit', minute: '2-digit' })
     const read = demo ? { status: 'ok' as const, answer: demoAttention(t, now) } : told
-    return attentionSections(read, show, { say: t, now, clock, sent })
-  }, [demo, told, show, t, now, i18n.language, sent])
+    return attentionSections(read, show, { say: t, now, clock, sent, unconfirmed })
+  }, [demo, told, show, t, now, i18n.language, sent, unconfirmed])
   const face = attentionFace(sections, show, size, t)
   const title = textSetting(widget, 'title') ?? t(`dashboards.attention.${show}`)
   const openDevice = taps === null ? undefined : taps.openDevice

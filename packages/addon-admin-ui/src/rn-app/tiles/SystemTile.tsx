@@ -356,10 +356,11 @@ function Board({ board, wide, onRetry, retryLabel, onDevice }: BoardProps): Reac
       ) : null}
       {board.foot !== null ? (
         <View style={{ ...line, gap: spacing.lg }}>
-          <Text numberOfLines={1} style={{ ...small, flexShrink: 0 }}>
+          {/* A narrow tile has no room for a bar beside the words: the figure says it. */}
+          <Text numberOfLines={1} style={{ ...small, ...(wide ? { flexShrink: 0 } : { flex: 1 }) }}>
             {board.foot.text}
           </Text>
-          {board.foot.bar !== null ? <Bar bar={board.foot.bar} track /> : null}
+          {board.foot.bar !== null ? <Bar bar={board.foot.bar} track={wide} /> : null}
         </View>
       ) : null}
     </View>

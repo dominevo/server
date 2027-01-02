@@ -45,6 +45,8 @@ export interface CoreWidgetDefinition {
   readonly icon: 'device' | 'widget' | null
   /** The sizes it draws its icon at, when not at every one. */
   readonly iconAt?: (size: GridSize) => boolean
+  /** It draws no name and no icon of a choice, and a press on it is its own: no look is asked for it. */
+  readonly plain?: true
   /** The settings it reads; a stored config may hold more, which is kept. */
   readonly configSchema: z.ZodObject
 }
@@ -268,6 +270,7 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     usualTap: 'own',
     named: false,
     icon: null,
+    plain: true,
     sizes: [size(1, 1), size(2, 1), size(2, 2), size(4, 1), size(4, 2), size(4, 4)],
     defaultSize: PLAIN_START.system,
     configSchema: z.object({ view: z.enum(SYSTEM_VIEWS).optional() }),

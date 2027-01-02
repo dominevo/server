@@ -68,6 +68,8 @@ export interface DashboardHost {
   /** Called by each reader when it draws: signing in again replaces the client. */
   readonly useHub: () => DashboardHubReads
   readonly connection: HubConnection
+  /** Which hub this is, the same for as long as it is the same hub: what is kept of one is not said of another. */
+  readonly hubKey: string
   readonly attention: DashboardAttention
   /** The signed-in person; absent when nobody is. What is read is kept under it. */
   readonly personId: string | undefined

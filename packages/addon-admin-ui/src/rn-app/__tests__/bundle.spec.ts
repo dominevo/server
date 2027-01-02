@@ -136,5 +136,10 @@ describe('the tiles, built on their own', () => {
   })
 })
 
-/** The phone downloads and compiles this: a growth past it is a decision, not an accident. */
-const MAX_BYTES = 1_080_000
+/**
+ * The phone downloads and compiles this: a growth past it is a decision, not an accident.
+ * 1,080,000 -> 1,100,000 (planning#1667): the tiles of what needs a hand and of the system filled
+ * the old bound to 999 bytes, and a mark "replaced" that is kept per hub and gives up after a while
+ * (1,081,809 measured) does not fit in them. The room left is for fixes, not for a third tile.
+ */
+const MAX_BYTES = 1_100_000

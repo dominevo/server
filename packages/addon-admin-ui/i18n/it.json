@@ -550,5 +550,8 @@
   "dashboardsApp.demo.filter": "Filtro aria",
   "dashboardsApp.demo.printer": "Stampante",
   "dashboardsApp.demo.toner": "Toner nero",
-  "dashboardsApp.demo.plug": "Presa giardino"
+  "dashboardsApp.demo.plug": "Presa giardino",
+  "dashboardsApp.attention.unconfirmed": "{{item}}, {{device}}: sostituzione non confermata",
+  "dashboardsApp.attention.unconfirmedCount_one": "{{count}} sostituzione non confermata",
+  "dashboardsApp.attention.unconfirmedCount_other": "{{count}} sostituzioni non confermate"
 }

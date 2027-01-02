@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**327 units · 13530 source files · 316 units claimed by at least one document (13489 files).**
+**327 units · 13533 source files · 316 units claimed by at least one document (13492 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-post-analysis/src/notification-center` | 413 | `notification-center` | `architecture/notifications.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, `decisions/adr-1013-one-instance-model.md`, +134 more, 27 ADRs | 2026-12-30 |
 | `packages/addon-pipeline/src/stream-broker` | 381 | `recorder`, `stream-broker` | `architecture/data-planes.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +86 more, 21 ADRs | 2026-12-30 |
 | `packages/types/src/capabilities` | 339 | `capabilities`, `cloud-training`, `secrets` | `architecture/capabilities.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +333 more, 43 ADRs | 2027-01-01 |
-| `packages/addon-admin-ui/src/dashboards` | 325 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +5 more | 2026-12-29 |
+| `packages/addon-admin-ui/src/dashboards` | 326 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +5 more | 2026-12-29 |
 | `packages/addon-admin-ui/src/pages` | 282 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +57 more, 8 ADRs | 2026-12-30 |
 | `packages/addon-media-library/src/rn-app` | 282 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1125-media-library-stands-alone.md`, `architecture/media-cast.md` _(covers)_, +2 more | 2027-01-01 |
 | `packages/addon-post-analysis/src/rn-app` | 257 | — | `decisions/adr-1013-one-instance-model.md`, `design/2026-12-06-shell-app-standard.md` _(covers)_ | — |
@@ -242,6 +242,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-post-analysis/src/durable` | 4 | `post-analysis` | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0642-a-consumable-is-judged-at-each-rules-threshold-and-tanks-notify.md`, `design/2026-08-13-durable-value-tracking-and-runtime-state.md`, +1 more, 1 ADR | 2026-10-03 |
 | `packages/addon-provider-bosch` | 4 | `device-providers` | `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md` | 2026-11-26 |
 | `packages/develop/src/hub-discovery` | 4 | — | `decisions/adr-0839-the-agent-finds-hubs-the-way-the-cli-does-one-shared-mdns-browse-in-develop.md` | — |
+| `packages/develop/src/rn-plugin` | 4 | — | `architecture/native-apps.md` _(covers)_ | 2026-12-28 |
 | `packages/types/src/audit` | 4 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1022-device-transitions-are-recorded-with-their-actor.md`, `decisions/adr-1084-device-transitions-store-commands-and-derive-device-changes.md`, +1 more | — |
 | `packages/types/src/enums` | 4 | `shared-types` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0387-a-new-disk-is-noticed-planned-onto-and-said-out-loud.md`, `decisions/adr-1068-a-category-is-catalogued-or-it-does-not-compile.md` | — |
 | `packages/types/src/logging` | 4 | `logging` | `decisions/adr-0248-channels-are-declared-by-addons-values-stay-in-one-document.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0995-a-debug-watch-is-a-hub-held-window-never-a-stored-value.md` _(covers)_ | — |
@@ -283,7 +284,6 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/desktop/src/product` | 2 | `tooling` | `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, `architecture/desktop-viewer.md` _(covers)_, `decisions/adr-0402-a-certificate-bypass-is-scoped-to-the-role-that-needs-it.md`, +1 more | 2026-12-24 |
 | `packages/develop/src/catalogue` | 2 | — | — | — |
 | `packages/develop/src/examples` | 2 | — | — | — |
-| `packages/develop/src/rn-plugin` | 2 | — | `architecture/native-apps.md` _(covers)_ | 2026-12-28 |
 | `packages/system/src/events` | 2 | `api-surface` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md` | — |
 | `packages/system/src/i18n` | 2 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md` | — |
 | `packages/system/src/notification` | 2 | `notification-center` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md` | — |

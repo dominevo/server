@@ -1,14 +1,14 @@
 /** What needs a hand, on the web: what each size draws, the whole list, and marking as replaced. */
 import { ConfirmDialogProvider } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '../../__fixtures__/in-host'
 import '../../../i18n'
 import { widget } from '../../__fixtures__/documents'
 import { type PageTiles, PageTilesContext } from '../../data/page-tiles'
-import { forgetSent } from '../../data/use-attention'
+import { forgetSent, markSent, REPLACE_CONFIRM_MS } from '../../data/sent-rows'
 import { WidgetTapsContext } from '../Tap'
 import { WidgetCell } from '../WidgetCell'
 
@@ -132,6 +132,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('the widget of what needs a hand', () => {
@@ -263,6 +264,41 @@ describe('the widget of what needs a hand', () => {
       // The row stays, with the word in place of the level and nothing left to press twice.
       expect(await button(/^Air filter, sent/)).toBeTruthy()
       expect(screen.queryByRole('button', { name: CHECK })).toBeNull()
+    })
+
+    it('is not marked by the same device number of another hub', async () => {
+      markSent('https://other.test', 'consumables:9:filter', Date.now())
+      hub.attention.mockResolvedValue(answer({ ...NONE, consumables: family([filter(true)]) }))
+      draw({ show: 'consumables' }, { w: 4, h: 2 })
+
+      expect(await button(CHECK)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /^Air filter, sent/ })).toBeNull()
+    })
+
+    it('goes back to its value when the device did not report in time, says so, and asks again', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      hub.attention.mockResolvedValue(answer({ ...NONE, consumables: family([filter(true)]) }))
+      draw({ show: 'consumables' }, { w: 4, h: 2 })
+      fireEvent.click(await button(CHECK))
+      fireEvent.click(within(await question()).getByRole('button', { name: 'Mark as replaced' }))
+      expect(await button(/^Air filter, sent/)).toBeTruthy()
+
+      await act(() => vi.advanceTimersByTimeAsync(REPLACE_CONFIRM_MS - 1_000))
+      expect(screen.queryByRole('button', { name: /^Air filter, sent/ })).not.toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(1_000))
+
+      expect(
+        await within(face()).findByText('Air filter, Vacuum: replacement not confirmed'),
+      ).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /^Air filter, sent/ })).toBeNull()
+      expect(await button(/^Air filter, 3%/)).toBeTruthy()
+
+      // The same question first, and the hub is asked again.
+      fireEvent.click(await button(CHECK))
+      fireEvent.click(within(await question()).getByRole('button', { name: 'Mark as replaced' }))
+      expect(await button(/^Air filter, sent/)).toBeTruthy()
+      expect(hub.reset).toHaveBeenCalledTimes(2)
+      expect(within(face()).queryByText(/not confirmed/)).toBeNull()
     })
 
     it('keeps the row as it was when the hub does not confirm, and says so in the question', async () => {

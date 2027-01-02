@@ -45,6 +45,8 @@ function useDashboardsChanged(changed: (id: string | undefined) => void): void {
   })
 }
 
+const PAGE_HUB = 'page'
+
 export function AdminDashboardHost({ children }: { readonly children: ReactNode }): ReactNode {
   const personId = useAuth().user?.id
   const { t, i18n } = useTranslation()
@@ -63,6 +65,8 @@ export function AdminDashboardHost({ children }: { readonly children: ReactNode 
     () => ({
       useHub: useTrpcClient,
       connection: pageConnection,
+      // A page talks to the one hub that served it, and what it keeps goes with the page.
+      hubKey: PAGE_HUB,
       attention,
       personId,
       language,

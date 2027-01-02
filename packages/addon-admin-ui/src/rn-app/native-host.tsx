@@ -1,6 +1,6 @@
 /** What the dashboards ask of the app around them, given by the phone app over the viewer's kit. */
 import { LocaleSchema } from '@dominevo/types'
-import { useCapClient, useKitFrameActive, useKitLanguage } from '@dominevo/viewer-kit'
+import { useCapClient, useHubUrl, useKitFrameActive, useKitLanguage } from '@dominevo/viewer-kit'
 import { type ReactNode, useLayoutEffect, useMemo, useState } from 'react'
 import { type DashboardHost, DashboardHostContext } from '../dashboards/data/host'
 import { createHubReads } from './hub-reads'
@@ -11,7 +11,8 @@ import { HOME_WORDS, useWords } from './words'
  * The person key of the data layer. The viewer gives no key of the person, and needs to give none:
  * it remounts the whole app and hands it a new query client when the person or the hub changes, and
  * `useKitStorage` / `useKitPlace` are kept per person. So nothing read for one reaches the next, as
- * long as this app keeps no data in a module variable.
+ * long as this app keeps no data in a module variable. The one it keeps, the rows marked as replaced,
+ * is kept under `hubKey`.
  */
 export const PERSON = 'signed-in'
 
@@ -65,10 +66,12 @@ export function NativeDashboardHost({ children }: NativeDashboardHostProps): Rea
   const seen = useFlag(useKitFrameActive())
   const language = LocaleSchema.safeParse(useKitLanguage().resolved.slice(0, 2)).data ?? 'en'
   const text = useWords()
+  const hubKey = useHubUrl()('/')
   const host = useMemo<DashboardHost>(
     () => ({
       useHub: useHubReads,
       connection: { isConnected: connected.read, subscribe: connected.subscribe },
+      hubKey,
       attention: { isSeen: seen.read, subscribe: seen.subscribe },
       personId: PERSON,
       language,
@@ -81,7 +84,7 @@ export function NativeDashboardHost({ children }: NativeDashboardHostProps): Rea
       useStructureChanges: untold,
       useDashboardsChanged: untold,
     }),
-    [connected, seen, language, text],
+    [connected, seen, hubKey, language, text],
   )
   return <DashboardHostContext.Provider value={host}>{children}</DashboardHostContext.Provider>
 }

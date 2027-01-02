@@ -16,6 +16,11 @@
           "sizes": ["1x1", "2x1", "4x1", "2x2", "2x3", "4x2"]
         },
         {
+          "style": "full",
+          "kind": "light",
+          "sizes": []
+        },
+        {
           "style": "simple",
           "kind": "lamp",
           "sizes": ["1x1", "2x1", "3x1", "4x1"]
@@ -24,6 +29,11 @@
           "style": "control",
           "kind": "lamp",
           "sizes": ["1x1", "2x1", "4x1", "2x2"]
+        },
+        {
+          "style": "full",
+          "kind": "lamp",
+          "sizes": []
         },
         {
           "style": "simple",
@@ -36,6 +46,11 @@
           "sizes": ["1x1", "2x1", "4x1", "2x2", "2x3", "4x2"]
         },
         {
+          "style": "full",
+          "kind": "fan",
+          "sizes": []
+        },
+        {
           "style": "simple",
           "kind": "cover",
           "sizes": ["1x1", "2x1", "3x1", "4x1"]
@@ -44,6 +59,11 @@
           "style": "control",
           "kind": "cover",
           "sizes": ["2x1", "4x1", "2x2", "2x3", "4x2"]
+        },
+        {
+          "style": "full",
+          "kind": "cover",
+          "sizes": []
         },
         {
           "style": "simple",
@@ -61,6 +81,11 @@
           "sizes": ["2x1", "4x1", "2x2", "4x2", "6x2", "6x3"]
         },
         {
+          "style": "full",
+          "kind": "climate",
+          "sizes": []
+        },
+        {
           "style": "simple",
           "kind": "lock",
           "sizes": ["1x1", "2x1", "3x1", "4x1"]
@@ -69,6 +94,16 @@
           "style": "control",
           "kind": "lock",
           "sizes": ["1x1", "2x1", "2x2"]
+        },
+        {
+          "style": "chart",
+          "kind": "lock",
+          "sizes": ["2x1", "4x1", "2x2", "4x2", "6x2", "6x3"]
+        },
+        {
+          "style": "full",
+          "kind": "lock",
+          "sizes": []
         },
         {
           "style": "simple",
@@ -81,9 +116,19 @@
           "sizes": ["2x1", "4x1", "2x2"]
         },
         {
+          "style": "full",
+          "kind": "buttons",
+          "sizes": []
+        },
+        {
           "style": "control",
           "kind": "scene",
           "sizes": ["1x1", "2x1", "2x2"]
+        },
+        {
+          "style": "full",
+          "kind": "scene",
+          "sizes": []
         },
         {
           "style": "simple",
@@ -94,6 +139,11 @@
           "style": "control",
           "kind": "alarm",
           "sizes": ["4x1", "2x2", "4x2"]
+        },
+        {
+          "style": "full",
+          "kind": "alarm",
+          "sizes": []
         },
         {
           "style": "control",
@@ -111,9 +161,19 @@
           "sizes": ["2x1", "4x1", "2x2", "4x2"]
         },
         {
+          "style": "remote",
+          "kind": "player",
+          "sizes": ["1x1", "2x1", "4x1", "2x2", "4x2"]
+        },
+        {
           "style": "image",
           "kind": "player",
           "sizes": ["2x2", "2x3", "4x3", "4x4"]
+        },
+        {
+          "style": "full",
+          "kind": "player",
+          "sizes": []
         },
         {
           "style": "simple",
@@ -126,6 +186,11 @@
           "sizes": ["2x1", "4x1", "2x2", "4x2", "6x2", "6x3"]
         },
         {
+          "style": "full",
+          "kind": "reading",
+          "sizes": []
+        },
+        {
           "style": "simple",
           "kind": "battery",
           "sizes": ["1x1", "2x1", "3x1", "4x1"]
@@ -134,6 +199,26 @@
           "style": "chart",
           "kind": "battery",
           "sizes": ["2x1", "4x1", "2x2"]
+        },
+        {
+          "style": "full",
+          "kind": "battery",
+          "sizes": []
+        },
+        {
+          "style": "simple",
+          "kind": "sensor",
+          "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "chart",
+          "kind": "sensor",
+          "sizes": ["2x1", "4x1", "2x2", "4x2", "6x2", "6x3"]
+        },
+        {
+          "style": "full",
+          "kind": "sensor",
+          "sizes": []
         },
         {
           "style": "simple",
@@ -146,9 +231,24 @@
           "sizes": ["2x2", "2x3", "4x3", "4x4"]
         },
         {
+          "style": "full",
+          "kind": "playing",
+          "sizes": []
+        },
+        {
           "style": "simple",
           "kind": "other",
           "sizes": ["1x1", "2x1", "3x1", "4x1"]
+        },
+        {
+          "style": "chart",
+          "kind": "other",
+          "sizes": ["2x1", "4x1", "2x2", "4x2", "6x2", "6x3"]
+        },
+        {
+          "style": "full",
+          "kind": "other",
+          "sizes": []
         },
         {
           "style": null,
@@ -167,6 +267,11 @@
           "sizes": ["1x1", "2x1", "3x1", "4x1"]
         },
         {
+          "style": "chart",
+          "kind": null,
+          "sizes": ["2x1", "4x1", "2x2", "4x2", "6x2", "6x3"]
+        },
+        {
           "style": "image",
           "kind": null,
           "sizes": ["2x1", "2x2", "4x2", "4x3", "6x3"]
@@ -180,7 +285,7 @@
     },
     {
       "id": "sensor-chart",
-      "placedOnly": false,
+      "placedOnly": true,
       "variants": [
         {
           "style": "simple",
@@ -191,6 +296,11 @@
           "style": "chart",
           "kind": null,
           "sizes": ["2x1", "4x1", "2x2", "4x2", "6x2", "6x3"]
+        },
+        {
+          "style": "full",
+          "kind": null,
+          "sizes": []
         },
         {
           "style": null,
@@ -209,6 +319,11 @@
           "sizes": ["1x1", "2x1", "2x2"]
         },
         {
+          "style": "full",
+          "kind": "scene",
+          "sizes": []
+        },
+        {
           "style": null,
           "kind": null,
           "sizes": ["2x1", "3x1"]
@@ -217,7 +332,7 @@
     },
     {
       "id": "media-player",
-      "placedOnly": false,
+      "placedOnly": true,
       "variants": [
         {
           "style": "simple",
@@ -230,9 +345,19 @@
           "sizes": ["2x1", "4x1", "2x2", "4x2"]
         },
         {
+          "style": "remote",
+          "kind": "player",
+          "sizes": ["1x1", "2x1", "4x1", "2x2", "4x2"]
+        },
+        {
           "style": "image",
           "kind": "player",
           "sizes": ["2x2", "2x3", "4x3", "4x4"]
+        },
+        {
+          "style": "full",
+          "kind": "player",
+          "sizes": []
         },
         {
           "style": null,
@@ -243,7 +368,7 @@
     },
     {
       "id": "device-card",
-      "placedOnly": false,
+      "placedOnly": true,
       "variants": [
         {
           "style": null,
@@ -320,7 +445,7 @@
     },
     {
       "id": "battery",
-      "placedOnly": false,
+      "placedOnly": true,
       "variants": [
         {
           "style": "simple",
@@ -331,6 +456,11 @@
           "style": "chart",
           "kind": null,
           "sizes": ["2x1", "4x1", "2x2"]
+        },
+        {
+          "style": "full",
+          "kind": null,
+          "sizes": []
         },
         {
           "style": null,
@@ -431,6 +561,28 @@
           "style": null,
           "kind": null,
           "sizes": ["4x1", "6x1"]
+        }
+      ]
+    },
+    {
+      "id": "attention",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["1x1", "2x1", "2x2", "4x1", "4x2", "4x4"]
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "placedOnly": false,
+      "variants": [
+        {
+          "style": null,
+          "kind": null,
+          "sizes": ["1x1", "2x1", "2x2", "4x1", "4x2", "4x4"]
         }
       ]
     }

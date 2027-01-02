@@ -96,7 +96,13 @@ function Bar({ bar, track }: BarProps): ReactNode {
             />
           </span>
         ))}
-      <span className="w-10 shrink-0 text-right text-xs tabular-nums text-foreground-muted">
+      {/* Without its track a figure takes only the room of "100%": the name beside it keeps the rest. */}
+      <span
+        className={cn(
+          'shrink-0 text-right text-xs tabular-nums text-foreground-muted',
+          track ? 'w-10' : 'w-9',
+        )}
+      >
         {bar.text}
       </span>
     </span>
@@ -129,7 +135,7 @@ function RowLine({ row, heads, tracks, onDevice }: RowLineProps): ReactNode {
         )}
       </span>
       {row.bars.length > 0 && (
-        <span className={cn('flex items-center gap-3', tracks && 'flex-[2]')}>
+        <span className={cn('flex items-center', tracks ? 'flex-[2] gap-3' : 'gap-2')}>
           {row.bars.map((bar, i) => (
             <Bar key={heads[i] ?? i} bar={bar} track={tracks} />
           ))}
@@ -149,7 +155,11 @@ function RowLine({ row, heads, tracks, onDevice }: RowLineProps): ReactNode {
   )
   if (deviceId === null || onDevice === undefined) {
     return (
-      <div role="group" aria-label={label} className={cn(LINE, 'gap-3 text-sm')}>
+      <div
+        role="group"
+        aria-label={label}
+        className={cn(LINE, tracks ? 'gap-3' : 'gap-2', 'text-sm')}
+      >
         {drawn}
       </div>
     )
@@ -160,7 +170,7 @@ function RowLine({ row, heads, tracks, onDevice }: RowLineProps): ReactNode {
       variant="unstyled"
       onClick={() => onDevice(deviceId)}
       aria-label={label}
-      className={cn(LINE, 'gap-3 text-left text-sm', PRESS)}
+      className={cn(LINE, tracks ? 'gap-3' : 'gap-2', 'text-left text-sm', PRESS)}
     >
       {drawn}
     </Button>
@@ -232,7 +242,7 @@ function Board({ board, wide, onRetry, onDevice }: BoardProps): ReactNode {
     </>
   )
   return (
-    <div className="flex h-full flex-col bg-surface px-4 py-2">
+    <div className={cn('flex h-full flex-col bg-surface py-2', wide ? 'px-4' : 'px-3')}>
       {onRetry === undefined ? (
         <div className={cn(LINE, 'text-sm text-foreground-muted')}>{head}</div>
       ) : (
@@ -261,9 +271,9 @@ function Board({ board, wide, onRetry, onDevice }: BoardProps): ReactNode {
       {board.heads.length > 0 && board.message === null && (
         <div className={cn(LINE, 'items-end gap-3 text-[0.6875rem] text-foreground-muted')}>
           <span className="flex-1" />
-          <span className={cn('flex gap-3', tracks && 'flex-[2]')}>
+          <span className={cn('flex', tracks ? 'flex-[2] gap-3' : 'gap-2')}>
             {board.heads.map((one) => (
-              <span key={one} className={tracks ? 'flex-1' : 'w-10 text-right'}>
+              <span key={one} className={tracks ? 'flex-1' : 'w-9 text-right'}>
                 {one}
               </span>
             ))}
@@ -278,8 +288,9 @@ function Board({ board, wide, onRetry, onDevice }: BoardProps): ReactNode {
       )}
       {board.foot !== null && (
         <div className={cn(LINE, 'gap-3 text-xs text-foreground-muted')}>
-          <span className="shrink-0">{board.foot.text}</span>
-          {board.foot.bar !== null && <Bar bar={board.foot.bar} track />}
+          {/* A narrow tile has no room for a bar beside the words: the figure says it. */}
+          <span className={wide ? 'shrink-0' : 'min-w-0 flex-1 truncate'}>{board.foot.text}</span>
+          {board.foot.bar !== null && <Bar bar={board.foot.bar} track={wide} />}
         </div>
       )}
     </div>

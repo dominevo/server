@@ -550,5 +550,8 @@
   "dashboardsApp.demo.filter": "Air filter",
   "dashboardsApp.demo.printer": "Printer",
   "dashboardsApp.demo.toner": "Black toner",
-  "dashboardsApp.demo.plug": "Garden plug"
+  "dashboardsApp.demo.plug": "Garden plug",
+  "dashboardsApp.attention.unconfirmed": "{{item}}, {{device}}: replacement not confirmed",
+  "dashboardsApp.attention.unconfirmedCount_one": "{{count}} replacement not confirmed",
+  "dashboardsApp.attention.unconfirmedCount_other": "{{count}} replacements not confirmed"
 }

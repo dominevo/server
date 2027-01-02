@@ -17660,7 +17660,10 @@
         "message": "L'hub dice a {{device}} che {{item}} è stato sostituito. La riga resta come inviata finché il dispositivo non riporta il nuovo livello.",
         "confirm": "Segna come sostituito",
         "failed": "{{item}} di {{device}} non è stato segnato come sostituito: l'hub non l'ha confermato. Riprova."
-      }
+      },
+      "unconfirmed": "{{item}}, {{device}}: sostituzione non confermata",
+      "unconfirmedCount_one": "{{count}} sostituzione non confermata",
+      "unconfirmedCount_other": "{{count}} sostituzioni non confermate"
     },
     "system": {
       "system": "Sistema",

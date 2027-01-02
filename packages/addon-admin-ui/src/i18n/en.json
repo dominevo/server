@@ -17638,7 +17638,10 @@
         "message": "The hub tells {{device}} that {{item}} was replaced. The row stays as sent until the device reports the new level.",
         "confirm": "Mark as replaced",
         "failed": "{{item}} of {{device}} was not marked as replaced: the hub did not confirm it. Try again."
-      }
+      },
+      "unconfirmed": "{{item}}, {{device}}: replacement not confirmed",
+      "unconfirmedCount_one": "{{count}} replacement not confirmed",
+      "unconfirmedCount_other": "{{count}} replacements not confirmed"
     },
     "system": {
       "system": "System",

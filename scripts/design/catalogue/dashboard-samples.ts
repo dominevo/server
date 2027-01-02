@@ -32,6 +32,8 @@ const BY_KIND: Readonly<Record<string, Sample>> = {
   player: of(249),
   playing: of(261),
   reading: of(250),
+  // A window that is open or closed.
+  sensor: of(273),
   battery: of(BATTERY_DEVICE),
   // A camera without its picture is a tile, and there is nothing to press on it.
   other: of(259),
@@ -74,6 +76,9 @@ const BY_WIDGET: Readonly<Record<string, Sample>> = {
   room: set({ roomId: 'living' }),
   'room-lights': set({ roomId: 'living' }),
   people: of(231, 232, 233),
+  // Both read the hub and no device of the page: the invented hub of the fixtures answers them.
+  attention: set({}),
+  system: set({}),
 }
 
 /** A device and a camera this person may not see. */

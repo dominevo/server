@@ -114,6 +114,18 @@ describe('the tile of the administrators', () => {
     expect(screen.getAllByRole('progressbar')).toHaveLength(3)
   })
 
+  it.each([
+    'recordings',
+    'storage',
+  ])('in a narrow tile says what is left on the disk in figures, without a sliver of a bar (%s)', async (view) => {
+    host.answers.set('deviceTiles.getRecordingSummary', () => recordingSummary(before()))
+    show(view, { w: 2, h: 2 })
+
+    expect(await said('1.2 TB left')).toBeTruthy()
+    expect(screen.getAllByText('68%').length).toBeGreaterThan(0)
+    expect(screen.queryAllByRole('progressbar')).toHaveLength(0)
+  })
+
   it('says a read that failed was not read: a dash, never a zero and never "all fine"', async () => {
     host.answers.set('deviceTiles.getClusterSummary', () => {
       throw new Error('no answer')

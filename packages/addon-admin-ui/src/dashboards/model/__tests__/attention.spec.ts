@@ -226,11 +226,12 @@ describe('what was not read is never a zero', () => {
     blind(answer({ batteries: family([], { unread: 2 }) }), 'dashboards.attention.unread(2)')
   })
 
-  it('all of it is unknown as soon as one family is', () => {
+  it('all of it keeps the count it knows, marked as not all of it, beside a family that is unknown', () => {
     const read = answer({ batteries: SEVEN, consumables: UNREAD, offline: GONE })
-    expect(face(read, 'all', 1, 1)).toMatchObject({
-      line: 'dashboards.attention.notRead',
-      tone: 'neutral',
+    expect(face(read, 'all', 1, 1)).toMatchObject({ line: '10+', tone: 'danger' })
+    expect(face(read, 'all', 2, 1)).toMatchObject({
+      line: '10+ · dashboards.attention.notRead',
+      tone: 'danger',
     })
     const drawn = face(read, 'all', 4, 1)
     expect(drawn.form === 'counts' && drawn.counts.map(({ count }) => count)).toEqual([
@@ -238,6 +239,31 @@ describe('what was not read is never a zero', () => {
       '–',
       '3',
     ])
+  })
+
+  it('none wrong in one family with some silent does not hide the rows of another', () => {
+    const read = answer({
+      batteries: family([], { unread: 4 }),
+      consumables: family([]),
+      offline: family([row(40, 'Garage')]),
+    })
+    expect(face(read, 'all', 1, 1)).toMatchObject({ line: '1+', tone: 'danger' })
+    expect(face(read, 'all', 2, 1)).toMatchObject({
+      line: '1+ · dashboards.attention.unread(4)',
+      tone: 'danger',
+    })
+  })
+
+  it('all of it is unknown, never fine, when what is known counts nothing and a family is unknown', () => {
+    const read = answer({ batteries: family([]), consumables: UNREAD, offline: family([]) })
+    expect(face(read, 'all', 1, 1)).toMatchObject({
+      line: 'dashboards.attention.notRead',
+      tone: 'neutral',
+    })
+    expect(face(read, 'all', 2, 1)).toMatchObject({
+      line: 'dashboards.attention.notRead',
+      tone: 'neutral',
+    })
   })
 
   it('and nothing wrong among all that told is said, in green', () => {
@@ -274,6 +300,16 @@ describe('mark as replaced', () => {
       ['consumables:20:filter', 'sent', 'dashboards.attention.sent'],
       ['consumables:22:bin', 'offered', 'dashboards.attention.word.full'],
     ])
+  })
+
+  it('a row the device did not confirm in time is as it was, offered again, and said so under the rows', () => {
+    const unconfirmed = new Set(['consumables:20:filter'])
+    const [section] = attentionSections(answer({ consumables: ITEMS }), 'consumables', {
+      ...context,
+      unconfirmed,
+    })
+    expect(section?.rows[0]).toMatchObject({ value: '3%', tone: 'warning', replace: 'offered' })
+    expect(section?.note).toBe('dashboards.attention.unconfirmed(Air filter,Purifier)')
   })
 
   it('never for a battery, whatever its row carries', () => {

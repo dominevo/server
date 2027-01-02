@@ -6,7 +6,7 @@
 import { useCapClient, useConfirm } from '@dominevo/viewer-kit'
 import { type ReactElement, useCallback, useMemo, useState } from 'react'
 import { demoAttention, useDemo } from '../../dashboards/data/demo'
-import { markSent, unmarkSent, useAttention } from '../../dashboards/data/use-attention'
+import { useAttention } from '../../dashboards/data/use-attention'
 import {
   type AttentionRow,
   attentionFace,
@@ -41,6 +41,9 @@ export function AttentionCell(props: PageCellProps): ReactElement {
   const {
     read: told,
     sent,
+    unconfirmed,
+    markSent,
+    unmarkSent,
     retry,
   } = useAttention(show, batteryPercentOf(widget.config['batteryPercent']), !demo)
   const [listed, setListed] = useState(false)
@@ -49,8 +52,8 @@ export function AttentionCell(props: PageCellProps): ReactElement {
     const clock = (at: number): string =>
       new Date(at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
     const read = demo ? { status: 'ok' as const, answer: demoAttention(say, now) } : told
-    return attentionSections(read, show, { say, now, clock, sent })
-  }, [demo, told, show, say, now, locale, sent])
+    return attentionSections(read, show, { say, now, clock, sent, unconfirmed })
+  }, [demo, told, show, say, now, locale, sent, unconfirmed])
   const face = attentionFace(sections, show, { w, h }, say)
   const words = useMemo<AttentionWords>(
     () => ({
@@ -86,7 +89,7 @@ export function AttentionCell(props: PageCellProps): ReactElement {
         setListed(true)
       }
     },
-    [client, confirm, text],
+    [client, confirm, text, markSent, unmarkSent],
   )
   const openList = useCallback(() => {
     // A read that failed is first read again; the list says the same "not read" meanwhile.

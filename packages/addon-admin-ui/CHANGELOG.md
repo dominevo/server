@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboards: a consumable marked as replaced goes back to its value after three minutes without a new level from the device, says the replacement was not confirmed and can be marked again; marks are kept per hub
+- Dashboards: the tile of everything to fix keeps the count it knows, marked with a plus, when one family was not read; the system tile offers no Look tab on the web; in a 2x2 system tile node names are whole and the free space is a figure without a bar
+
 ## [0.1.244] - 2027-01-02
 
 ### Changed

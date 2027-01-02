@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A scan names the globals a hub app's phone bundle uses that a phone's engine does not have (crypto, document, parts of Intl), against a list measured in the viewer app; a spec runs it over every app of this repository
+
 ## [0.1.37] - 2027-01-02
 
 ### Changed

@@ -200,6 +200,9 @@ const GROUPS: readonly (readonly [id: string, title: string, cells: readonly Cel
       cell('attnunb2', 'batteries', [0, 2, 1, 1], NOT_READ),
       cell('attnunc2', 'consumables', [1, 2, 1, 1], NOT_READ),
       cell('attnawa2', 'batteries', [2, 2, 2, 1], ATTENTION_HUB_AWAY),
+      // Two families not read beside one with rows: the count that is known, marked as not all of it.
+      cell('attnpar1', 'all', [0, 3, 1, 1], NOT_READ),
+      cell('attnpar2', 'all', [1, 3, 2, 1], NOT_READ),
     ],
   ],
 ]
