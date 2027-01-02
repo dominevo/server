@@ -21,6 +21,9 @@ function values() {
   return { source, logger, sources, offsets: () => linesOf(logger, OFFSET_LINE) }
 }
 
+/** The kinds of a feed that a stream which asks for none never watches. */
+const NOTHING_ELSE = { watchMotion: () => () => {}, watchSoundWindows: () => () => {} }
+
 const numberOf = (value: unknown): number => (typeof value === 'number' ? value : Number.NaN)
 
 /** Three seconds of a camera whose tracked frames stand 200 ms behind, ten a second. */
@@ -146,7 +149,9 @@ describe('the values of a live stream', () => {
     await watch(withValues, source)
     await watch(without, null)
 
-    expect(withValues.page.texts).toEqual(without.page.texts)
+    // The welcome names `values` where they are at hand; a stream that asks for none is sent none.
+    const besidesWelcome = ({ page }: SessionRig) => page.texts.filter(({ t }) => t !== 'welcome')
+    expect(besidesWelcome(withValues)).toEqual(besidesWelcome(without))
     expect(withValues.page.media.map(({ header }) => header)).toEqual(
       without.page.media.map(({ header }) => header),
     )
@@ -199,6 +204,7 @@ describe('the values of a live stream', () => {
         watchTrackedFrames: () => {
           throw new Error('no feed')
         },
+        ...NOTHING_ELSE,
       },
       offsetLog: new ValueOffsetLog(logger),
     }
@@ -228,6 +234,7 @@ describe('the values of a live stream', () => {
         watchTrackedFrames: () => () => {
           throw new Error('already left')
         },
+        ...NOTHING_ELSE,
       },
       offsetLog: new ValueOffsetLog(logger),
     }

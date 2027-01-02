@@ -1,4 +1,5 @@
 /** One subscription to the tracked frames of the bus, held only while a stream asks. */
+import { EventCategory } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { VALUE_FEED_LINE_EVERY_MS } from '../limits.js'
 import { BusValueFeed, type TrackedFrameMoment } from '../value-feed.js'
@@ -74,11 +75,12 @@ describe('the feed of tracked frames', () => {
     source.tracked(106, { capturedAt: 5 })
     source.other()
 
-    expect(garden.heard).toEqual([
+    expect(garden.heard).toMatchObject([
       { deviceId: 104, capturedAt: 1_700_000_000_123, runnerNodeId: 'agent-7' },
     ])
     expect(gardenToo.heard).toEqual(garden.heard)
-    expect(gate.heard).toEqual([{ deviceId: 105 }])
+    expect(gate.heard).toMatchObject([{ deviceId: 105 }])
+    expect(gate.heard).toHaveLength(1)
   })
 
   it('stops handing frames to a stream that left, while another of the same camera goes on', () => {
@@ -204,5 +206,63 @@ describe('the feed of tracked frames', () => {
     expect(subscribed).toBe(2)
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0]?.[1]?.meta).toEqual({ step: 'unsubscribe', error: 'already gone' })
+  })
+
+  it('holds one subscription per kind, from the first stream that asks for that kind to the last that leaves', () => {
+    const { source, feed: made } = feed()
+    const held = (): readonly number[] =>
+      [
+        EventCategory.PipelineAnalyticsFrameTracked,
+        EventCategory.MotionAnalysis,
+        EventCategory.PipelineAudioInferenceResult,
+      ].map((category) => source.heldFor(category))
+
+    const boxes = made.watchTrackedFrames(104, () => {})
+    expect(held()).toEqual([1, 0, 0])
+    const motion = made.watchMotion(104, () => {})
+    const motionToo = made.watchMotion(105, () => {})
+    const sound = made.watchSoundWindows(104, () => {})
+    expect(held()).toEqual([1, 1, 1])
+    expect(source.subscribed).toBe(3)
+
+    motion()
+    expect(held()).toEqual([1, 1, 1])
+    motionToo()
+    expect(held()).toEqual([1, 0, 1])
+    boxes()
+    sound()
+    expect(held()).toEqual([0, 0, 0])
+    expect(made.isOpen).toBe(false)
+  })
+
+  it('hands motion to the streams of the camera its event comes from, and a window of sound to those of its own', () => {
+    const { source, feed: made } = feed()
+    const motion: unknown[] = []
+    const sound: unknown[] = []
+    made.watchMotion(104, (said) => void motion.push(said))
+    made.watchSoundWindows(104, (said) => void sound.push(said))
+
+    source.motion(104, { capturedAt: 7 })
+    source.motion(105)
+    source.sound(104, { level: { rms: 0.1, dbfs: -20 } })
+    source.sound(105)
+    source.tracked(104)
+
+    expect(motion).toMatchObject([{ deviceId: 104, motion: { detected: false, capturedAt: 7 } }])
+    expect(motion).toHaveLength(1)
+    expect(sound).toMatchObject([{ deviceId: 104, frame: { level: { dbfs: -20 } } }])
+    expect(sound).toHaveLength(1)
+  })
+
+  it('an event of a camera nobody watches is counted and left: the cost says what came and what was used', () => {
+    const { source, feed: made, costs } = feed()
+    const leave = made.watchMotion(104, () => {})
+
+    source.motion(104)
+    source.motion(105)
+    source.motion(106)
+    leave()
+
+    expect(costs()).toEqual([{ subscriptions: 1, openMs: 0, delivered: 3, used: 1 }])
   })
 })

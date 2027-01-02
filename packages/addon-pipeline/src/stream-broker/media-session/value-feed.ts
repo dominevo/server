@@ -1,4 +1,14 @@
-import { EventCategory, errMsg, type IEventBus, type IScopedLogger, isEvent } from '@dominevo/types'
+import {
+  EventCategory,
+  errMsg,
+  type IEventBus,
+  type IScopedLogger,
+  isEvent,
+  type MotionAnalysisPayload,
+  type PipelineAnalyticsFrameTrackedPayload,
+  type PipelineAudioInferenceResultPayload,
+  type SystemEvent,
+} from '@dominevo/types'
 import { VALUE_FEED_LINE_EVERY_MS } from './limits.js'
 
 /** What a stream needs of a tracked frame to place it. */
@@ -9,16 +19,30 @@ export interface TrackedFrameMoment {
   readonly runnerNodeId?: string
 }
 
-export type TrackedFrameListener = (frame: TrackedFrameMoment) => void
+/** A tracked frame as the bus carries it: its moment, and what was found in its picture. */
+export type TrackedFrame = PipelineAnalyticsFrameTrackedPayload
 
-/** The values of cameras, for the streams that show them. */
+/** What the motion analysis said of one picture of a camera. */
+export interface MotionOfCamera {
+  readonly deviceId: number
+  readonly motion: MotionAnalysisPayload
+}
+
+/** One window of the sound of a camera, as it was analysed. */
+export type SoundWindow = PipelineAudioInferenceResultPayload
+
+export type TrackedFrameListener = (frame: TrackedFrame) => void
+export type MotionListener = (motion: MotionOfCamera) => void
+export type SoundWindowListener = (window: SoundWindow) => void
+
+/**
+ * The values of cameras, for the streams that show them. Nothing here throws: a feed that cannot be
+ * had hands over nothing, and what each call returns ends it, and never throws either.
+ */
 export interface ValueFeed {
-  /**
-   * Never throws: a feed that cannot be had hands over nothing.
-   *
-   * @returns ends it, and never throws either.
-   */
   watchTrackedFrames(deviceId: number, listener: TrackedFrameListener): () => void
+  watchMotion(deviceId: number, listener: MotionListener): () => void
+  watchSoundWindows(deviceId: number, listener: SoundWindowListener): () => void
 }
 
 export interface BusValueFeedDeps {
@@ -52,34 +76,41 @@ class Subscription {
   constructor(readonly openedAt: number) {}
 }
 
+/** An event of the bus, as far as a line reads it before it knows that a stream watches its camera. */
+interface Carried<T> {
+  readonly deviceId: number
+  /** The rest of it. Called only for a camera somebody watches. */
+  read(): T
+}
+
+/** What a line needs of the feed it belongs to. */
+interface FeedLineHost {
+  readonly eventBus: Pick<IEventBus, 'subscribe'>
+  now(): number
+  cost(subscription: Subscription): void
+  failed(step: FeedStep, err: unknown): void
+}
+
 /**
- * The tracked frames of the bus, for the streams of this process (planning#1769). The bus delivers
- * every camera's frames to a subscriber, so there is one subscription for all streams, it exists
- * only while a stream asks, and a frame of a camera nobody watches is counted and left before
- * anything but its camera is read.
- *
- * What the subscriptions cost is written as sums, once when the first one ends and then at most
- * every {@link VALUE_FEED_LINE_EVERY_MS}: a page that opens and closes writes no line each time.
- * Nothing that fails here reaches a stream: it is written once per kind of failure.
+ * One kind of event for the streams of this process: one subscription for all of them, held only
+ * while a stream asks for this kind.
  */
-export class BusValueFeed implements ValueFeed {
-  private readonly listeners = new Map<number, ReadonlySet<TrackedFrameListener>>()
+class FeedLine<T> {
+  private readonly listeners = new Map<number, ReadonlySet<(value: T) => void>>()
   private subscription: Subscription | null = null
-  private unsaid: FeedCost = NO_COST
-  private saidAt: number | null = null
-  private readonly failuresSaid = new Set<FeedStep>()
-  private readonly now: () => number
 
-  constructor(private readonly deps: BusValueFeedDeps) {
-    this.now = deps.now ?? (() => performance.now())
-  }
+  constructor(
+    private readonly host: FeedLineHost,
+    private readonly category: EventCategory,
+    /** `null`: not an event of this kind, or one that names no camera. */
+    private readonly carried: (event: SystemEvent) => Carried<T> | null,
+  ) {}
 
-  /** A subscription is held. */
   get isOpen(): boolean {
     return this.subscription !== null
   }
 
-  watchTrackedFrames(deviceId: number, listener: TrackedFrameListener): () => void {
+  watch(deviceId: number, listener: (value: T) => void): () => void {
     this.listeners.set(deviceId, new Set([...(this.listeners.get(deviceId) ?? []), listener]))
     this.subscription ??= this.subscribe()
     let ended = false
@@ -92,46 +123,36 @@ export class BusValueFeed implements ValueFeed {
 
   /** `null`: the bus refused. The streams that ask are kept, and the next one asks the bus again. */
   private subscribe(): Subscription | null {
-    const subscription = new Subscription(this.now())
+    const subscription = new Subscription(this.host.now())
     try {
-      subscription.end = this.deps.eventBus.subscribe(
-        { category: EventCategory.PipelineAnalyticsFrameTracked },
-        (event) => {
-          if (!isEvent(event, EventCategory.PipelineAnalyticsFrameTracked)) return
-          subscription.delivered += 1
-          const listeners = this.listeners.get(event.data.deviceId)
-          if (listeners === undefined) return
-          subscription.used += 1
-          this.hand(event.data, listeners)
-        },
-      )
+      subscription.end = this.host.eventBus.subscribe({ category: this.category }, (event) => {
+        const carried = this.carried(event)
+        if (carried === null) return
+        subscription.delivered += 1
+        const listeners = this.listeners.get(carried.deviceId)
+        if (listeners === undefined) return
+        subscription.used += 1
+        this.hand(carried, listeners)
+      })
       return subscription
     } catch (err) {
-      this.failed('subscribe', err)
+      this.host.failed('subscribe', err)
       return null
     }
   }
 
-  private hand(
-    { deviceId, capturedAt, runnerNodeId }: TrackedFrameMoment,
-    listeners: ReadonlySet<TrackedFrameListener>,
-  ): void {
-    const frame: TrackedFrameMoment = {
-      deviceId,
-      ...(typeof capturedAt === 'number' ? { capturedAt } : {}),
-      ...(typeof runnerNodeId === 'string' ? { runnerNodeId } : {}),
-    }
+  private hand(carried: Carried<T>, listeners: ReadonlySet<(value: T) => void>): void {
     for (const listener of listeners) {
-      // One stream that cannot take a frame does not cost the others theirs.
+      // One stream that cannot take a value does not cost the others theirs.
       try {
-        listener(frame)
+        listener(carried.read())
       } catch (err) {
-        this.failed('listener', err)
+        this.host.failed('listener', err)
       }
     }
   }
 
-  private leave(deviceId: number, listener: TrackedFrameListener): void {
+  private leave(deviceId: number, listener: (value: T) => void): void {
     const left = [...(this.listeners.get(deviceId) ?? [])].filter((other) => other !== listener)
     if (left.length > 0) this.listeners.set(deviceId, new Set(left))
     else this.listeners.delete(deviceId)
@@ -141,9 +162,71 @@ export class BusValueFeed implements ValueFeed {
     try {
       subscription.end()
     } catch (err) {
-      this.failed('unsubscribe', err)
+      this.host.failed('unsubscribe', err)
     }
-    this.cost(subscription)
+    this.host.cost(subscription)
+  }
+}
+
+/**
+ * The values of the bus, for the streams of this process (planning#1769). The bus delivers every
+ * camera's events to a subscriber, so there is one subscription per kind of event for all streams,
+ * it exists only while a stream asks for that kind, and an event of a camera nobody watches is
+ * counted and left before anything but its camera is read.
+ *
+ * What the subscriptions cost is written as sums, once when the first one ends and then at most
+ * every {@link VALUE_FEED_LINE_EVERY_MS}: a page that opens and closes writes no line each time.
+ * Nothing that fails here reaches a stream: it is written once per kind of failure.
+ */
+export class BusValueFeed implements ValueFeed {
+  private unsaid: FeedCost = NO_COST
+  private saidAt: number | null = null
+  private readonly failuresSaid = new Set<FeedStep>()
+  private readonly now: () => number
+  private readonly tracked: FeedLine<TrackedFrame>
+  private readonly motion: FeedLine<MotionOfCamera>
+  private readonly sound: FeedLine<SoundWindow>
+
+  constructor(private readonly deps: BusValueFeedDeps) {
+    this.now = deps.now ?? (() => performance.now())
+    const host: FeedLineHost = {
+      eventBus: deps.eventBus,
+      now: () => this.now(),
+      cost: (subscription) => this.cost(subscription),
+      failed: (step, err) => this.failed(step, err),
+    }
+    this.tracked = new FeedLine(host, EventCategory.PipelineAnalyticsFrameTracked, (event) => {
+      if (!isEvent(event, EventCategory.PipelineAnalyticsFrameTracked)) return null
+      return { deviceId: event.data.deviceId, read: () => event.data }
+    })
+    // The analysis says its camera only as the source of the event.
+    this.motion = new FeedLine(host, EventCategory.MotionAnalysis, (event) => {
+      if (!isEvent(event, EventCategory.MotionAnalysis)) return null
+      const { deviceId } = event.source
+      if (typeof deviceId !== 'number') return null
+      return { deviceId, read: () => ({ deviceId, motion: event.data }) }
+    })
+    this.sound = new FeedLine(host, EventCategory.PipelineAudioInferenceResult, (event) => {
+      if (!isEvent(event, EventCategory.PipelineAudioInferenceResult)) return null
+      return { deviceId: event.data.deviceId, read: () => event.data }
+    })
+  }
+
+  /** A subscription is held. */
+  get isOpen(): boolean {
+    return this.tracked.isOpen || this.motion.isOpen || this.sound.isOpen
+  }
+
+  watchTrackedFrames(deviceId: number, listener: TrackedFrameListener): () => void {
+    return this.tracked.watch(deviceId, listener)
+  }
+
+  watchMotion(deviceId: number, listener: MotionListener): () => void {
+    return this.motion.watch(deviceId, listener)
+  }
+
+  watchSoundWindows(deviceId: number, listener: SoundWindowListener): () => void {
+    return this.sound.watch(deviceId, listener)
   }
 
   private cost(subscription: Subscription): void {

@@ -27,6 +27,7 @@ import { StandStill, type StandStillReason } from './stand-still.js'
 import { StreamLine } from './stream-line.js'
 import { StreamSound } from './stream-sound.js'
 import { type StreamValueSources, StreamValues } from './stream-values.js'
+import type { ValueGrant } from './value-access.js'
 import type { PlacedPicture } from './stream-timeline.js'
 import { type VideoUnit, VideoUnits } from './video-units.js'
 
@@ -55,6 +56,8 @@ export interface LiveStreamContext {
   readonly answers?: number
   /** The values of cameras. Absent: none are placed on this stream. */
   readonly values?: StreamValueSources
+  /** Which kinds of values this stream is given, as the session last answered. Absent: none. */
+  readonly grant?: ValueGrant
 }
 
 /** What the queue and the ledger need to know of a picture besides its bytes. */
@@ -166,11 +169,15 @@ export class LiveStream implements MediaStream {
         ? null
         : new StreamSound({ clock, sound, pictures: this.pictures, line: this.soundLine })
     this.delivery = new DeliveryRecord((at) => context.meter.hasArrived(at), this.openedAt)
-    const { stream, deviceId, values: sources } = context
+    const { stream, deviceId, values: sources, lane, logger, grant } = context
     this.values =
       sources === undefined
         ? null
-        : new StreamValues({ stream, deviceId, clock, sources, pictures: this.pictures })
+        : new StreamValues({
+            ...{ stream, deviceId, clock, sources, lane, logger },
+            pictures: this.pictures,
+            ...(grant === undefined ? {} : { grant }),
+          })
   }
 
   get liveState(): 'loading' | 'live' {

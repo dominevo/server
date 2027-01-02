@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The live protocol has a format for the values of a stream (boxes, motion, sound level and more, each at the time of its picture) and a message that holds automatic quality; nothing is sent until an app asks
 - The hub writes on a media connection whose camera values (boxes, motion, sound level) its caller may read; a client can never supply that header
+- The motion analysis event can say the moment of the picture it was computed on (capturedAt)
 
 ## [0.1.215] - 2027-01-02
 

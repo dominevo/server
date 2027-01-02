@@ -57,7 +57,7 @@ import { StreamLine } from './stream-line.js'
 import { SaidOfStreams, type StreamSaid } from './stream-said.js'
 import { isTalkCommand, StreamTalks, type TalkDesk, type TalkEndCause } from './stream-talks.js'
 import type { StreamValueSources } from './stream-values.js'
-import { judgeValues } from './value-access.js'
+import { judgeValues, ValueGrant } from './value-access.js'
 import {
   type LivePart,
   type LivePlace,
@@ -126,6 +126,8 @@ interface OpenStream {
   readonly media: MediaStream | null
   /** What it shows now: the question a command of it is judged by. */
   readonly showing: MediaReachKind
+  /** The values it asked for, and those it is given now. */
+  readonly grant: ValueGrant
   /** The opener has not answered yet: the place is taken until it does, whoever still waits. */
   readonly opening: boolean
   /** Ends the wait for the opener. */
@@ -318,7 +320,8 @@ export class MediaSession {
     if (message.t === 'setValues') {
       // Only the live pictures of a camera have values.
       if (open.media === null || showing !== 'live') return refuse('command-unsupported')
-      return this.answerValues(stream, open.deviceId, message.values)
+      open.grant.ask(message.values)
+      return this.answerValues(stream, open, true)
     }
     if (open.media?.command(message) !== true) return refuse('command-unsupported')
     if (shows !== 'live') this.talks.end(stream, 'stopped')
@@ -382,6 +385,7 @@ export class MediaSession {
       deviceId: request.camera,
       media: null,
       showing: reachKindOfStart(request.start),
+      grant: new ValueGrant(request.values ?? []),
       opening: true,
       cancelDeadline: () => {},
       abort,
@@ -440,11 +444,15 @@ export class MediaSession {
     const abort = new AbortController()
     const showing = reachKindOfStart(request.start)
     const cancelDeadline = (): void => {}
+    const grant = new ValueGrant(request.values ?? [])
     this.streams.set(stream, {
-      ...{ deviceId, media, showing, opening: false, cancelDeadline, abort, leave },
+      ...{ deviceId, media, showing, grant, opening: false, cancelDeadline, abort, leave },
     })
     this.say({ t: 'state', stream, state: 'loading' })
     // The carrier may break at any message, and then everything is closed by now.
+    if (!this.streams.has(stream)) return
+    // Stored pictures have no values: what was asked is kept for the live ones.
+    this.answerAsked(stream, false)
     if (!this.streams.has(stream)) return
     media.awaitStored()
     if (!this.streams.has(stream)) return
@@ -474,7 +482,15 @@ export class MediaSession {
       soundLine: new SoundLine(sound, request.audio),
       onNotRewritten: (reason) => this.deps.notRewritten.note(camera, reason),
       openLive: (wanted, onWait, signal) => this.deps.live.open(wanted, onWait, signal),
-      startLive: (wanted, opening, place) => this.livePart(wanted, opening, place),
+      startLive: (wanted, opening, place) => {
+        const part = this.livePart(wanted, opening, place)
+        // Live pictures again, or for the first time: what was asked is judged for them.
+        const begin = (): void => {
+          part.begin()
+          this.answerAsked(stream, true)
+        }
+        return { media: part.media, begin }
+      },
       refuseOpen: (refusal, detail) => {
         this.forget(stream)?.media?.close()
         if (detail === null) this.say({ t: 'refused', stream, command: 'open', ...refusal })
@@ -539,15 +555,29 @@ export class MediaSession {
         : this.timelineStream(request).startLive(request, opening)
     this.streams.set(stream, { ...open, media: part.media, cancelDeadline: () => {} })
     part.begin()
-    const asked = request.values ?? []
-    if (asked.length > 0 && this.streams.has(stream)) {
-      this.answerValues(stream, request.camera, asked)
-    }
+    // A stream with recordings was answered when its live pictures began.
+    if (this.deps.recorded === undefined) this.answerAsked(stream, true)
   }
 
-  /** Says which of the kinds a stream asked for it is given, by the stamp of the connection alone. */
-  private answerValues(stream: number, camera: number, asked: readonly string[]): void {
-    const { given, refused } = judgeValues(asked, camera, this.deps.valueReach ?? null)
+  /** Answers what a stream asked for with its `open`, or since. One that asked for nothing is told nothing. */
+  private answerAsked(stream: number, shows: boolean): void {
+    const open = this.streams.get(stream)
+    if (open !== undefined && open.grant.asked.length > 0) this.answerValues(stream, open, shows)
+  }
+
+  /**
+   * Says which of the kinds a stream asked for it is given, by the stamp of the connection alone,
+   * and gives them to its live pictures.
+   *
+   * @param shows `false`: it shows no live picture now, so every kind it may read is `not-available`.
+   */
+  private answerValues(stream: number, open: OpenStream, shows: boolean): void {
+    const { deviceId: camera, grant } = open
+    const reach = this.deps.valueReach ?? null
+    // A hub without the values of cameras sends none, whatever the stamp says.
+    const sends = shows && this.deps.values !== undefined
+    const { given, refused } = judgeValues(grant.asked, camera, reach, sends)
+    grant.give(given)
     this.say({ t: 'values', stream, given: [...given], refused: [...refused] })
     if (refused.length === 0) return
     this.log.info('media stream values refused', {
@@ -564,6 +594,9 @@ export class MediaSession {
   ): void {
     this.say({ t: 'opened', stream, ...opened })
     // The carrier may break at any message, and then everything is closed by now.
+    if (!this.streams.has(stream)) return release()
+    // Sound alone has no picture to place a value on.
+    this.answerAsked(stream, false)
     if (!this.streams.has(stream)) return release()
     const lane = this.scheduler.openLane()
     const say = (message: HubMessage): void => this.say(message)
@@ -674,6 +707,7 @@ export class MediaSession {
     place: Pick<LivePlace, 'lane'> & Partial<Omit<LivePlace, 'signal'>>,
     onCaughtUp: () => void,
   ): LiveStream {
+    const grant = this.streams.get(stream)?.grant
     return new LiveStream({
       stream,
       deviceId,
@@ -686,6 +720,7 @@ export class MediaSession {
       onCaughtUp,
       ...(sound === undefined ? {} : { sound, withSound }),
       ...(this.deps.values === undefined ? {} : { values: this.deps.values }),
+      ...(grant === undefined ? {} : { grant }),
       onNotRewritten: (reason) => this.deps.notRewritten.note(deviceId, reason),
     })
   }
@@ -728,9 +763,10 @@ export class MediaSession {
       if (word === 'recorded') return recorded !== undefined
       if (word === 'clips') return clips !== undefined
       if (word === 'sound-only') return this.deps.live.openSoundOnly !== undefined
-      // Not named yet (D1354): `setValues` is answered, but nothing sends the values it gives, and
+      // Named only where the values of cameras are at hand to be sent (D1354).
+      if (word === 'values') return this.deps.values !== undefined
       // `setAutoHold` is refused as unsupported.
-      if (word === 'values' || word === 'auto-hold') return false
+      if (word === 'auto-hold') return false
       return word === 'talk' ? talk !== undefined : true
     })
   }

@@ -30,7 +30,13 @@ vi.mock('../../session-decode/session-decode-pump.js', () => ({
 
 import PipelineRunnerAddon from '../index.js'
 import type { PipelineRunner } from '../runner.js'
-import type { DecodedFrame, FrameHandle, FrameResult, RunnerCameraConfig } from '@dominevo/types'
+import {
+  type DecodedFrame,
+  EventCategory,
+  type FrameHandle,
+  type FrameResult,
+  type RunnerCameraConfig,
+} from '@dominevo/types'
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -453,6 +459,26 @@ describe('occupancy burst — analyzer-flowing tap (Task 10)', () => {
     expect(reportSpy).toHaveBeenCalledExactlyOnceWith(deviceId, false)
     // The settled tap entry is gone and was never re-armed.
     expect(internals.occupancyTaps.has(deviceId)).toBe(false)
+  })
+
+  it('the motion analysis of a picture says the moment of that picture, and says none when the picture has none', async () => {
+    const { ctx } = makeFakeCtx()
+    const deviceId = 101
+    await bootWithFlowingAnalyzer(ctx, deviceId)
+
+    await internals.runMotionAnalysis(
+      deviceId,
+      makeFrame({ capturedAt: 1_700_000_000_123 }),
+      makeHandle(),
+    )
+    await internals.runMotionAnalysis(deviceId, makeFrame({ timestamp: 1 }), makeHandle({ seq: 2 }))
+
+    const analysed = ctx.eventBus.emit.mock.calls
+      .map(([event]) => event)
+      .filter((event) => event?.category === EventCategory.MotionAnalysis)
+    expect(analysed).toHaveLength(2)
+    expect(analysed[0]?.data).toMatchObject({ capturedAt: 1_700_000_000_123 })
+    expect(analysed[1]?.data).not.toHaveProperty('capturedAt')
   })
 })
 

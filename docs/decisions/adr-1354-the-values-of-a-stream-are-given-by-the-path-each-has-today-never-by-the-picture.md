@@ -42,11 +42,20 @@ value already has outside a stream.
 - On the stream, a kind the caller may not read is answered `not-allowed`, one the hub does not
   produce `not-available`, one it does not know `unknown-kind`.
 
-Sending, when a kind is served: values go through the still lane of the stream, so they never
-delay a live picture or sound. One message is in flight per stream, at least 250 ms after the last,
-4 KB at most, with one slot per kind in which the newest state replaces the waiting one. The hub
-holds one bus subscription per kind, from the first stream that asks to the last that leaves; it
-does not poll and makes no query per viewer. Frames never cross a process boundary for this.
+Sending, when a kind is served: values have a lane of their own on the stream, which leaves only
+when no sound and no picture of any stream waits, so they never delay a live picture or sound. One
+message is in flight per stream, at least 250 ms after the last, 4 KB at most (what does not fit is
+left out whole, lowest score first, and counted), with one slot per kind in which the newest state
+replaces the waiting one. What a message says is decided when it is about to leave. A message has
+one time, so kinds share it only when they were placed at the same one. The hub holds one bus
+subscription per kind, from the first stream that is given it to the last that leaves; it does not
+poll and makes no query per viewer. Frames never cross a process boundary for this.
+
+Boxes come from the tracked frames, motion from the analysis of a picture, and the sound level from
+an analysed window of sound. A level is known only after its window, so its range is moved forward:
+it begins at the newest picture of the stream and lasts one window. A stream that shows no live
+picture (recordings, a clip, sound alone) is answered `not-available` for what it may read, and is
+answered again when live pictures begin.
 
 The welcome names `values` and `auto-hold` only on a hub that serves them.
 
@@ -71,7 +80,17 @@ The welcome names `values` and `auto-hold` only on a hub that serves them.
 - `packages/addon-pipeline/src/stream-broker/media-session/__tests__/values-asked.spec.ts`: the
   answer to `open.values` and `setValues` is judged by the stamp alone; a camera outside it is
   `not-allowed` for every known kind, before whether the hub produces that kind is looked at.
-- `packages/addon-pipeline/src/stream-broker/media-session/__tests__/media-session.spec.ts`: the
-  welcome names neither `values` nor `auto-hold` while nothing sends them, and `setAutoHold` is
-  refused by name.
-- The sending rule has no sender yet and so no test: review only until one exists.
+- `packages/addon-pipeline/src/stream-broker/media-session/__tests__/media-session.spec.ts`: a
+  hub without the values of cameras names neither `values` nor `auto-hold` and gives no kind, and
+  `setAutoHold` is refused by name.
+- `packages/addon-pipeline/src/stream-broker/media-session/__tests__/values-sent.spec.ts`: the
+  sending rule. A message 250 ms after the last at the earliest; the newest state replaces the
+  waiting one; 4 KB with `more`; kinds of one time share a message; a kind that is not given and
+  an event of another camera are never sent; the subscription of a kind is given back by the last
+  stream that leaves, by `setValues []` and by a move to the recordings; a stream that starts in
+  the recordings is answered `not-available` and again after `goLive`; a value that cannot be read
+  is one line for its stream and kind.
+- `packages/addon-pipeline/src/stream-broker/media-session/__tests__/scheduler.spec.ts`: a value
+  that waits leaves after the sound and the pictures of every stream.
+- `packages/addon-pipeline/src/stream-broker/media-session/__tests__/value-feed.spec.ts`: one
+  subscription per kind, and an event of a camera nobody watches is counted and left.

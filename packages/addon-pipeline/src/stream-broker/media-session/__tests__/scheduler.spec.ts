@@ -99,6 +99,26 @@ describe('what leaves next', () => {
     ])
   })
 
+  it('a value that waits leaves after the sound and the pictures of every stream, whenever it was queued', () => {
+    fill()
+    const [valued, other] = [scheduler.openLane(), scheduler.openLane()]
+    valued.value(item(1, 'values'))
+    valued.pictures([item(1, 'video-unit')])
+    other.pictures([item(2, 'video-unit'), item(2, 'video-unit')])
+    other.sound(sound(2))
+    valued.sound(sound(1))
+    expect(left).toEqual([])
+    drain()
+    expect(names()).toEqual([
+      '1 audio-frame',
+      '2 audio-frame',
+      '1 video-unit',
+      '2 video-unit',
+      '2 video-unit',
+      '1 values',
+    ])
+  })
+
   it('one piece per stream in turn, and a small picture does not wait for a big one', () => {
     fill()
     const [big, small] = [scheduler.openLane(), scheduler.openLane()]

@@ -6672,6 +6672,9 @@ export default class PipelineRunnerAddon
           frameWidth: frame.width,
           frameHeight: frame.height,
           analysisMs: result.analysisMs,
+          ...(typeof frame.capturedAt === 'number' && frame.capturedAt > 0
+            ? { capturedAt: frame.capturedAt }
+            : {}),
         }
         const analyzerSource = {
           type: 'device' as const,

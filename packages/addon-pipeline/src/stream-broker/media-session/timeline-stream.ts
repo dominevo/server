@@ -683,6 +683,7 @@ const withoutClosing = (lane: StreamLane<LivePicture>): StreamLane<LivePicture> 
   sound: (item) => lane.sound(item),
   dropSound: () => lane.dropSound(),
   still: (item) => lane.still(item),
+  value: (item) => lane.value(item),
   dropPictures: (keep) => lane.dropPictures(keep),
   dropRest: () => lane.dropRest(),
   close: () => {

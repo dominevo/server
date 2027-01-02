@@ -1,13 +1,20 @@
 /** Which values a stream is given: judged by the stamp of the connection, never by the page. */
 import type { MediaValuesReach } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { specLogger } from '../../__tests__/fixtures/gop-stream.js'
+import { busValueSources } from '../stream-values.js'
 import { HOME, openLive, SessionRig } from './fixtures/session-rig.js'
 import { LOW, SyntheticCamera } from './fixtures/synthetic-camera.js'
+import { TrackedFrameBus } from './fixtures/tracked-frame-bus.js'
 
 const reachOf = (...cameras: readonly number[]): MediaValuesReach => ({ events: new Set(cameras) })
 
+/** The values of cameras are at hand, as on every hub that names `values`. */
 const rigWith = (valueReach?: MediaValuesReach): SessionRig =>
-  new SessionRig('web-socket', HOME, valueReach === undefined ? {} : { valueReach })
+  new SessionRig('web-socket', HOME, {
+    values: busValueSources({ eventBus: new TrackedFrameBus().bus, logger: specLogger() }),
+    ...(valueReach === undefined ? {} : { valueReach }),
+  })
 
 async function opened(rig: SessionRig, stream: number, camera: number, values?: readonly string[]) {
   rig.cameras.set(camera, new SyntheticCamera(rig.clock, LOW, 5))

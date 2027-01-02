@@ -24,7 +24,7 @@ describe('what a page asks', () => {
     ])
   })
 
-  it('values are not sent yet and the hold of automatic quality is refused by name: neither is in the welcome', async () => {
+  it('without the values of cameras none is given, and the hold of automatic quality is refused by name: neither is in the welcome', async () => {
     const rig = rigWith({ streams: 1 })
     await rig.open(1, 101, camera(rig))
     rig.page.say({ t: 'setValues', stream: 1, values: ['boxes'] })

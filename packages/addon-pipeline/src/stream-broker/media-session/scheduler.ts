@@ -37,6 +37,8 @@ interface Lane {
   readonly sound: OutgoingQueue<OutgoingSound>
   readonly pictures: OutgoingQueue<OutgoingPicture>
   readonly stills: OutgoingQueue<Outgoing>
+  /** Behind every picture of every stream: a value that waits is replaced by its sender. */
+  readonly values: OutgoingQueue<Outgoing>
   number: number
 }
 
@@ -141,6 +143,11 @@ export interface StreamLane<P extends OutgoingPicture> {
   dropSound(): readonly OutgoingSound[]
   still(item: Outgoing): void
   /**
+   * Something that leaves only when no sound and no picture of any stream waits. It is not given up
+   * with the rest of a source: its sender decides, when it is about to leave, what it still says.
+   */
+  value(item: Outgoing): void
+  /**
    * Gives waiting pictures up, a half-sent one included: the next picture of the stream replaces it
    * at the reader. @returns those that will not leave whole.
    */
@@ -168,7 +175,7 @@ export interface Filler {
  * deliver in order, so what is handed over can no longer be overtaken: as little as possible is.
  *
  * The order: text; sound; the first picture of a stream that shows nothing yet; stills; then the
- * other pictures, one piece per stream in turn; and filler, when there is none of these.
+ * other pictures, one piece per stream in turn; then values; and filler, when there is none of these.
  */
 export class MediaScheduler {
   private readonly control: string[] = []
@@ -210,6 +217,7 @@ export class MediaScheduler {
       sound: new OutgoingQueue<OutgoingSound>(),
       pictures,
       stills: new OutgoingQueue<Outgoing>(),
+      values: new OutgoingQueue<Outgoing>(),
       number: 0,
     }
     this.lanes = [...this.lanes, lane]
@@ -242,6 +250,7 @@ export class MediaScheduler {
       },
       dropSound: () => lane.sound.shedOldest(() => true),
       still: (item) => push(lane.stills, item),
+      value: (item) => push(lane.values, item),
       dropPictures: (keep) => pictures.clear(keep),
       dropRest: () => {
         lane.sound.clear(() => false)
@@ -304,7 +313,9 @@ export class MediaScheduler {
       }
     }
     const lane = this.lanes.find(({ pictures }) => !isEmpty(pictures))
-    return lane === undefined ? null : { lane, queue: lane.pictures, takesTurn: true }
+    if (lane !== undefined) return { lane, queue: lane.pictures, takesTurn: true }
+    const valued = this.lanes.find(({ values }) => !isEmpty(values))
+    return valued === undefined ? null : { lane: valued, queue: valued.values, takesTurn: false }
   }
 
   private hand(message: string | Uint8Array, bytes: number): boolean {
@@ -314,6 +325,11 @@ export class MediaScheduler {
   }
 }
 
-const queuesOf = (lane: Lane): readonly LaneQueue[] => [lane.sound, lane.pictures, lane.stills]
+const queuesOf = (lane: Lane): readonly LaneQueue[] => [
+  lane.sound,
+  lane.pictures,
+  lane.stills,
+  lane.values,
+]
 const bytesOf = (lane: Lane): number => queuesOf(lane).reduce((sum, queue) => sum + queue.bytes, 0)
 const isEmpty = (queue: LaneQueue): boolean => queue.length === 0

@@ -97,5 +97,23 @@ export const VALUE_OFFSET_LINE_EVERY_MS = 60_000
 /** What the subscription to the values cost is said this often at most, as sums. */
 export const VALUE_FEED_LINE_EVERY_MS = 600_000
 
+/** The values of one stream: a message leaves this long after the last one at the earliest. */
+export const VALUES_SEND_EVERY_MS = 250
+
+/**
+ * One message of values, as UTF-8. What does not fit is left out whole, lowest score first, and
+ * counted in `more`. The protocol allows four times as much.
+ */
+export const VALUES_SEND_MAX_BYTES = 4 * 1024
+
+/** Boxes count for so long without newer ones: a tracker that says five a second may miss two. */
+export const BOXES_HOLD_MS = 800
+
+/** Motion counts for so long without a newer analysis. */
+export const MOTION_HOLD_MS = 1_200
+
+/** A level under this is said as this: silence has no finite level. */
+export const SOUND_LEVEL_FLOOR_DBFS = -120
+
 /** A page introduces itself at once. A connection that did not by then is ended. */
 export const HELLO_MAX_MS = 10_000

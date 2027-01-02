@@ -38,18 +38,20 @@ export interface ValuesAnswer {
  * that is no kind at all is `unknown-kind` for everybody, which says nothing about a camera.
  *
  * @param reach `null`: the hub wrote no whole stamp of values, so this connection reads none.
+ * @param shows `false`: the stream shows no live picture now, so nothing produces a value for it.
  */
 export function judgeValues(
   asked: readonly string[],
   camera: number,
   reach: MediaValuesReach | null,
+  shows = true,
 ): ValuesAnswer {
   const allowed = reach?.events.has(camera) === true
   const kinds = [...new Set(asked)]
   const refusalOf = (kind: string): StreamValueRefusal | null => {
     if (!isStreamValueKind(kind)) return 'unknown-kind'
     if (!allowed) return 'not-allowed'
-    return isServedValueKind(kind) ? null : 'not-available'
+    return shows && isServedValueKind(kind) ? null : 'not-available'
   }
   return {
     given: kinds.filter(isServedValueKind).filter((kind) => refusalOf(kind) === null),
@@ -57,5 +59,44 @@ export function judgeValues(
       const reason = refusalOf(kind)
       return reason === null ? [] : [{ kind, reason }]
     }),
+  }
+}
+
+export type ValueGrantListener = (given: readonly ServedValueKind[]) => void
+
+/**
+ * What one stream asked for and is given now. The session writes it with every answer; the live
+ * pictures of the stream follow it, whichever of them there are at the time.
+ */
+export class ValueGrant {
+  private kinds: readonly ServedValueKind[] = []
+  private listener: ValueGrantListener | null = null
+
+  /** @param asked the kinds of the `open`, until a `setValues` replaces them. */
+  constructor(private wanted: readonly string[] = []) {}
+
+  get asked(): readonly string[] {
+    return this.wanted
+  }
+
+  get given(): readonly ServedValueKind[] {
+    return this.kinds
+  }
+
+  ask(asked: readonly string[]): void {
+    this.wanted = asked
+  }
+
+  give(given: readonly ServedValueKind[]): void {
+    this.kinds = given
+    this.listener?.(given)
+  }
+
+  /** One follower at a time: the newest live pictures of the stream. @returns ends it. */
+  follow(listener: ValueGrantListener): () => void {
+    this.listener = listener
+    return () => {
+      if (this.listener === listener) this.listener = null
+    }
   }
 }

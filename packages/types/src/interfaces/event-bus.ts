@@ -91,6 +91,11 @@ export interface MotionAnalysisPayload {
   frameWidth: number
   frameHeight: number
   analysisMs: number
+  /**
+   * Wall clock (ms) of the node that decoded the picture the analysis ran on, at that picture.
+   * Absent: the picture carried none, and a reader places the result at its newest picture.
+   */
+  capturedAt?: number
   [key: string]: unknown
 }
 
