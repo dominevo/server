@@ -267,6 +267,63 @@ describe('a link that starts from a two-state reading', () => {
     })
   })
 
+  it('a door that opens can turn the light off when it closes again, and the row says so', async () => {
+    const source = becomes(DOOR, 'contact', 'entryOpen', true)
+    stored.current = [
+      instance('door', {
+        targetDeviceId: LAMP,
+        action: { actionId: 'switch.on' },
+        onForSeconds: 60,
+        sources: [source],
+      }),
+    ]
+    show(device(LAMP, 'Lamp'))
+    fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Front door/ }))
+    fireEvent.click(screen.getByTestId('trigger-turn-off'))
+    const readings = screen.getByTestId('trigger-state')
+    const offered = screen.getAllByRole('option').filter((o) => !readings.contains(o))
+    expect(offered.map((o) => o.textContent)).toEqual([
+      'Never',
+      'After a time',
+      'When it closes again',
+    ])
+    fireEvent.click(screen.getByRole('option', { name: 'When it closes again' }))
+    fireEvent.click(save())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getAllByTestId('line').at(-1)?.textContent).toContain('after it closes again')
+    expect(await written(update)).toEqual({
+      targetDeviceId: LAMP,
+      action: { actionId: 'switch.on' },
+      onForSeconds: 60,
+      onForSourceEnds: true,
+      sources: [source],
+    })
+  })
+
+  it('a stored "when it closes again" stays through an edit, and goes with "after a time"', async () => {
+    const source = becomes(DOOR, 'contact', 'entryOpen', true)
+    stored.current = [
+      instance('door', {
+        targetDeviceId: LAMP,
+        action: { actionId: 'switch.on' },
+        onForSeconds: 60,
+        onForSourceEnds: true,
+        sources: [source],
+      }),
+    ]
+    show(device(LAMP, 'Lamp'))
+    fireEvent.click(screen.getByRole('button', { name: /Edit the trigger from .*Front door/ }))
+    expect(screen.getByTestId('trigger-turn-off').textContent).toContain('When it closes again')
+    turnOff('After a time')
+    fireEvent.click(save())
+    expect(await written(update)).toEqual({
+      targetDeviceId: LAMP,
+      action: { actionId: 'switch.on' },
+      onForSeconds: 60,
+      sources: [source],
+    })
+  })
+
   it('a door that already starts one link may start the opposite one', () => {
     stored.current = [
       instance('door', {

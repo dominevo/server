@@ -10,9 +10,9 @@ import {
   LINKED_TRIGGER_TEMPLATE_ID,
   type LinkedTriggerActionParams,
   linkedTriggerActionParamsOf,
-  linkedTriggerActionValues,
   type TemplateInstance,
 } from '@dominevo/types'
+import { linkValues } from './link-values'
 import {
   useCoreBlocksCreate,
   useCoreBlocksDelete,
@@ -53,7 +53,7 @@ export function useWriteLinks(): WriteLinks {
     const block = expandInstance(
       LINKED_TRIGGER_TEMPLATE_ID,
       template.payload,
-      linkedTriggerActionValues(paramsOf(instance)),
+      linkValues(paramsOf(instance)),
       instance.name,
       instance.enabled,
     )

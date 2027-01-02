@@ -17908,6 +17908,17 @@
     "timeHint": "Se è già acceso perché l'ha acceso qualcuno, resta acceso. Se l'ha già acceso questa azione, il tempo riparte. Se il suo stato non si può leggere, viene acceso e si spegne dopo il tempo.",
     "areaHint": "Resta acceso finché ciò che la telecamera rileva è ancora nell'area e si spegne dopo questo tempo da quando l'area è vuota. Se la telecamera non sa dirlo per {{unread}}, si spegne comunque. Non resta mai acceso più di {{max}}.",
     "after": "poi si spegne dopo {{time}}",
-    "afterArea": "si spegne {{time}} dopo che l'area è vuota"
+    "afterArea": "si spegne {{time}} dopo che l'area è vuota",
+    "source": {
+      "motion": "Quando il movimento finisce",
+      "closes": "Quando si richiude",
+      "other": "Quando torna com'era"
+    },
+    "afterSource": {
+      "motion": "si spegne {{time}} dopo che il movimento è finito",
+      "closes": "si spegne {{time}} dopo che si è richiuso",
+      "other": "si spegne {{time}} dopo che è tornato com'era"
+    },
+    "sourceHint": "Resta acceso finché dura ciò che l'ha acceso e si spegne dopo questo tempo da quando finisce. Se non si riesce a leggerlo per {{unread}}, si spegne comunque. Non resta mai acceso più di {{max}}."
   }
 }

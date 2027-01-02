@@ -27,6 +27,7 @@ import {
 import { canTurnOff } from '../../../components/device-do-action/turn-off'
 import { TurnOffField, useTurnOffWords } from '../../../components/device-do-action/TurnOffField'
 import type { AutomationDevice } from '../automation/automation-data'
+import { useSourceEnd } from '../automation/trigger-rows-context'
 import { ArgField, type ScopeVariable } from './ArgField'
 import { BUILD_EXCLUDED_TYPES } from './build-device-filters'
 import { describeCommandTokens, resolvedActionById, type TargetWords } from './command-phrase'
@@ -97,7 +98,7 @@ export function CommandStep({
   const [open, setOpen] = useState(autoOpen && step.actionId === '')
   const named = step.target.kind === 'devices' ? step.target.ids : []
   const missing = useMissingDeviceIds(named)
-  const turnOff = useTurnOffWords()(step.onFor)
+  const turnOff = useTurnOffWords()(step.onFor, useSourceEnd())
   const sentence = describeCommandTokens(step, locale, words, deviceTypeOf(step.target, devices))
   // A missing device is taken out before the picker opens: it can never be picked again.
   const withoutMissing: CommandStepValue =
@@ -216,6 +217,7 @@ export function CommandPickerDialog({
     action === undefined ? {} : (matchCommand([action], step)?.values ?? defaultArgValues(action)),
   )
   const [onFor, setOnFor] = useState(step.onFor)
+  const bySource = useSourceEnd()
   const issue = action === undefined ? null : firstArgIssue(action, values)
   const offable = withTurnOff && action !== undefined && canTurnOff(action.id)
   const ready = draft.target !== null && action !== undefined && issue === null
@@ -279,6 +281,7 @@ export function CommandPickerDialog({
             <TurnOffField
               value={onFor}
               byArea={false}
+              bySource={bySource}
               testId="command-turn-off"
               onChange={setOnFor}
             />

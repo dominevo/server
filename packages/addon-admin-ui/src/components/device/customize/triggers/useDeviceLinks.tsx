@@ -15,7 +15,6 @@ import {
   LINKED_TRIGGER_TEMPLATE_ID,
   type LinkedTriggerActionParams,
   linkedTriggerActionParamsOf,
-  linkedTriggerActionValues,
   type TemplateInstance,
   vocabTextFor,
   vocabularyActionsForDevice,
@@ -46,6 +45,7 @@ import {
   storedLinks,
   withoutSide,
 } from './link-sides'
+import { linkValues } from './link-values'
 import {
   editPickOf,
   newTriggerParams,
@@ -258,7 +258,7 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     fresh: LinkedTriggerActionParams,
     result: TriggerDialogResult,
   ): LinkedTriggerActionParams | null => {
-    const values = linkedTriggerActionValues(fresh)
+    const values = linkValues(fresh)
     const base: TemplateInstance = {
       blockId: '',
       name: '',
@@ -270,7 +270,13 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     const params = withConditions(base, result.deviceId, result)
     return params === null
       ? null
-      : withActionHold(params, result.action, result.onForSeconds, result.onForAreaEmpty)
+      : withActionHold(
+          params,
+          result.action,
+          result.onForSeconds,
+          result.onForAreaEmpty,
+          result.onForSourceEnds,
+        )
   }
 
   /** What an edit stores: the device swapped when it changed, the conditions touched, the limits. */
@@ -282,10 +288,16 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
   ): LinkedTriggerActionParams | null => {
     const moved = withRowSource(instance, from, result.deviceId, fromKind, result.kind)
     if (moved === null) return null
-    const values = linkedTriggerActionValues(moved)
+    const values = linkValues(moved)
     const params = withConditions({ ...instance, values }, result.deviceId, result)
     if (params === null) return null
-    const held = withActionHold(params, result.action, result.onForSeconds, result.onForAreaEmpty)
+    const held = withActionHold(
+      params,
+      result.action,
+      result.onForSeconds,
+      result.onForAreaEmpty,
+      result.onForSourceEnds,
+    )
     return { ...held, targetDeviceId: result.targetDeviceId }
   }
 
@@ -353,7 +365,7 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
       enabled: true,
       updatedAt: 0,
       templateId: LINKED_TRIGGER_TEMPLATE_ID,
-      values: linkedTriggerActionValues(params),
+      values: linkValues(params),
     }
     setDraft((d) => withAdded(d, added))
   }
@@ -453,6 +465,7 @@ export function useDeviceLinks(device: DeviceInfo): DeviceLinks {
     action: row.action,
     onForSeconds: row.onForSeconds,
     onForAreaEmpty: row.onForAreaEmpty,
+    onForSourceEnds: row.onForSourceEnds,
   })
 
   const busy = busyOf.target || busyOf.source

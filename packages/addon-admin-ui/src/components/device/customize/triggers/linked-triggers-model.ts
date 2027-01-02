@@ -8,12 +8,12 @@
  * row removes that device from it.
  */
 import {
+  allTwoStateSources,
   type AutomationWhen,
   type DetectionSubject,
   type LinkedTriggerActionParams,
   type LinkedTriggerSource,
   linkedTriggerActionParamsOf,
-  linkedTriggerActionValues,
   type TemplateActionValue,
   type TemplateInstance,
 } from '@dominevo/types'
@@ -25,7 +25,13 @@ import {
   audioMatchStored,
   DEFAULT_AUDIO_MATCH,
 } from '../../../../pages/build/automation/audio-match-model'
-import { canTurnOff, DEFAULT_ON_FOR_SECONDS } from '../../../device-do-action/turn-off'
+import {
+  canTurnOff,
+  DEFAULT_ON_FOR_SECONDS,
+  type SourceEndWords,
+  sourceEndWordsOf,
+} from '../../../device-do-action/turn-off'
+import { linkValues } from './link-values'
 import { hasAreas, type LinkArea, linkAreaOf, withCameraAreas, withRowZones } from './link-areas'
 import { type StateOrigin, stateOriginOf, stateSourceOf } from './state-origin-model'
 
@@ -69,6 +75,8 @@ export interface TriggerRow {
   readonly onForSeconds: number | null
   /** The time counts from when the area is empty, not from the event. */
   readonly onForAreaEmpty: boolean
+  /** The time counts from when the source is back at rest, not from the event. */
+  readonly onForSourceEnds: boolean
   /** The condition tree that limits when the trigger runs; null: always. It belongs to the whole automation. */
   readonly condition: AutomationWhen | null
   readonly enabled: boolean
@@ -213,6 +221,7 @@ export function triggerRows(instances: readonly TemplateInstance[]): TriggerRows
         action: params.action,
         onForSeconds: params.onForSeconds ?? null,
         onForAreaEmpty: params.onForAreaEmpty === true,
+        onForSourceEnds: params.onForSourceEnds === true,
         condition: params.condition ?? null,
         enabled: instance.enabled,
         flagged: instance.problems !== undefined && instance.problems.length > 0,
@@ -304,6 +313,49 @@ function audioSourceOf(deviceId: number, match: AudioMatch): LinkedTriggerSource
   }
 }
 
+function motionSourceOf(deviceId: number): LinkedTriggerSource {
+  return {
+    kind: 'device-becomes',
+    deviceId,
+    cap: MOTION_CAP,
+    fieldPath: MOTION_FIELD,
+    becomes: true,
+  }
+}
+
+/** How the end of what a stored row fires on is said. */
+export function rowSourceEnd(row: Pick<TriggerRow, 'deviceId' | 'filter'>): SourceEndWords {
+  const { deviceId, filter } = row
+  if (filter.kind === 'motion') return 'motion'
+  if (filter.kind !== 'state') return 'other'
+  return sourceEndWordsOf([stateSourceOf(deviceId, filter.origin)]) ?? 'other'
+}
+
+/**
+ * How the end of what starts the link in the dialog is said, or null when it has no end: the
+ * source as the dialog shows it, with the other sources the stored link keeps. Only a link whose
+ * every source is a two-state reading can be turned off when its source ends.
+ */
+export function dialogSourceEnd(
+  opened: TemplateInstance | null,
+  from: number | null,
+  deviceId: number | null,
+  kind: TriggerSourceKind | null,
+  origin: StateOrigin | null,
+): SourceEndWords | null {
+  if (deviceId === null) return null
+  const own =
+    kind === 'motion'
+      ? motionSourceOf(deviceId)
+      : kind === 'state' && origin !== null
+        ? stateSourceOf(deviceId, origin)
+        : null
+  if (own === null) return null
+  const stored = opened === null ? null : linkedTriggerActionParamsOf(opened.values)
+  const others = stored === null || from === null ? [] : sourcesWithout(stored.sources, from)
+  return sourceEndWordsOf([...others, own])
+}
+
 /** The sources without one device: a camera source keeps its other cameras. */
 function sourcesWithout(
   sources: readonly LinkedTriggerSource[],
@@ -392,7 +444,7 @@ export function withConditions(
 ): LinkedTriggerActionParams | null {
   const asInstance = (params: LinkedTriggerActionParams): TemplateInstance => ({
     ...instance,
-    values: linkedTriggerActionValues(params),
+    values: linkValues(params),
   })
   let params: LinkedTriggerActionParams | null = linkedTriggerActionParamsOf(instance.values)
   if (params !== null && conditions.fired !== null) {
@@ -483,13 +535,7 @@ export function newTriggerParams(
   }
   const source: LinkedTriggerSource =
     sourceKind === 'motion'
-      ? {
-          kind: 'device-becomes',
-          deviceId: sourceDeviceId,
-          cap: MOTION_CAP,
-          fieldPath: MOTION_FIELD,
-          becomes: true,
-        }
+      ? motionSourceOf(sourceDeviceId)
       : sourceKind === 'audio'
         ? audioSourceOf(sourceDeviceId, DEFAULT_AUDIO_MATCH)
         : {
@@ -501,6 +547,10 @@ export function newTriggerParams(
     targetDeviceId,
     action,
     ...(canTurnOff(action.actionId) ? { onForSeconds: DEFAULT_ON_FOR_SECONDS } : {}),
+    // what follows motion goes off when the motion is over, not while it still lasts
+    ...(canTurnOff(action.actionId) && sourceKind === 'motion'
+      ? { onForSourceEnds: true as const }
+      : {}),
     sources: [source],
   }
 }
@@ -629,21 +679,27 @@ export function filterSummary(filter: TriggerFilter): FilterSummary {
 
 /**
  * The parameters with another action and hold: a hold stays only on an action that can be held,
- * and counts from the empty area only while a camera of the link is limited to one.
+ * counts from the empty area only while a camera of the link is limited to one, and from the end
+ * of the source only while every source of the link is a two-state reading.
  */
 export function withActionHold(
   params: LinkedTriggerActionParams,
   action: TemplateActionValue,
   holdSeconds: number | null,
   areaEmpty: boolean,
+  sourceEnds = false,
 ): LinkedTriggerActionParams {
-  const { onForSeconds: _held, onForAreaEmpty: _empty, ...plain } = params
+  const { onForSeconds: _held, onForAreaEmpty: _empty, onForSourceEnds: _ends, ...plain } = params
   if (!canTurnOff(action.actionId) || holdSeconds === null) return { ...plain, action }
+  const untilEmpty = areaEmpty && hasAreas(params)
   return {
     ...plain,
     action,
     onForSeconds: holdSeconds,
-    ...(areaEmpty && hasAreas(params) ? { onForAreaEmpty: true as const } : {}),
+    ...(untilEmpty ? { onForAreaEmpty: true as const } : {}),
+    ...(sourceEnds && !untilEmpty && allTwoStateSources(params.sources)
+      ? { onForSourceEnds: true as const }
+      : {}),
   }
 }
 

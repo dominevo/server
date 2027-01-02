@@ -1,7 +1,7 @@
 import type { OnForSpec } from '@dominevo/types'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { canTurnOff } from '../turn-off'
+import { canTurnOff, sourceEndWordsOf } from '../turn-off'
 import { TurnOffField, type TurnOffFieldProps } from '../TurnOffField'
 
 function mount(value: OnForSpec | undefined, over: Partial<TurnOffFieldProps> = {}) {
@@ -47,6 +47,58 @@ describe('TurnOffField', () => {
     expect(mount({ seconds: 60, whenAreaEmpty: true }).choices()).toContain(
       'When the area is empty',
     )
+  })
+
+  it('the end of the source is offered when a two-state reading starts it, in its own words', () => {
+    const { onChange, choices, pick } = mount({ seconds: 60 }, { bySource: 'motion' })
+    expect(choices()).toEqual(['Never', 'After a time', 'When motion ends'])
+    pick('When motion ends')
+    expect(onChange).toHaveBeenCalledWith({ seconds: 60, whenSourceEnds: true })
+  })
+
+  it.each([
+    ['closes', 'When it closes again'],
+    ['other', 'When it goes back to how it was'],
+  ] as const)('a source that %s is offered as "%s"', (bySource, label) => {
+    expect(mount({ seconds: 60 }, { bySource }).choices()).toEqual([
+      'Never',
+      'After a time',
+      label,
+    ])
+  })
+
+  it('from the end of the source, "after a time" drops the choice and keeps the time', () => {
+    const { onChange, pick } = mount({ seconds: 5, whenSourceEnds: true }, { bySource: 'motion' })
+    expect(screen.getByTestId('off-for-seconds')).toHaveProperty('value', '5')
+    pick('After a time')
+    expect(onChange).toHaveBeenCalledWith({ seconds: 5 })
+  })
+
+  it('an end of the source already stored stays readable where it is not offered', () => {
+    expect(mount({ seconds: 60, whenSourceEnds: true }).choices()).toContain(
+      'When it goes back to how it was',
+    )
+  })
+
+  it('the words of the end follow what the sources are, and only two-state sources have one', () => {
+    const becomes = (cap: string, fieldPath: string, value: boolean | string) => ({
+      kind: 'device-becomes',
+      deviceId: 1,
+      cap,
+      fieldPath,
+      becomes: value,
+    })
+    const motion = becomes('motion', 'detected', true)
+    const door = becomes('contact', 'entryOpen', true)
+    expect(sourceEndWordsOf([motion])).toBe('motion')
+    expect(sourceEndWordsOf([door])).toBe('closes')
+    // a door that closes does not "close again", and a mix has no word of its own
+    expect(sourceEndWordsOf([becomes('contact', 'entryOpen', false)])).toBe('other')
+    expect(sourceEndWordsOf([motion, door])).toBe('other')
+    expect(sourceEndWordsOf([becomes('switch', 'on', true)])).toBe('other')
+    expect(sourceEndWordsOf([])).toBeNull()
+    expect(sourceEndWordsOf([motion, { kind: 'device-fired', deviceId: 2 }])).toBeNull()
+    expect(sourceEndWordsOf([becomes('lock-control', 'state', 'open')])).toBeNull()
   })
 
   it('a time over what the device may be on for is not drafted, and the start fits it', () => {

@@ -27,6 +27,7 @@ export interface StoredLinkAction {
   readonly action: TemplateActionValue
   readonly onForSeconds: number | null
   readonly onForAreaEmpty: boolean
+  readonly onForSourceEnds: boolean
 }
 
 export interface LinkActionInput {
@@ -47,10 +48,13 @@ export interface LinkActionDraft {
   readonly maxOnForSeconds: number
   /** The time counts from when the area is empty. It is stored only while an area limits the link. */
   readonly areaEmpty: boolean
+  /** The time counts from when the source ends. It is stored only while every source has an end. */
+  readonly sourceEnds: boolean
   readonly pickTarget: (deviceId: number | null) => void
   readonly pickAction: (action: TemplateActionValue | null) => void
   readonly pickHold: (seconds: number | null) => void
   readonly pickAreaEmpty: (areaEmpty: boolean) => void
+  readonly pickSourceEnds: (sourceEnds: boolean) => void
 }
 
 export function useLinkAction({
@@ -64,6 +68,7 @@ export function useLinkAction({
   const [actionPicked, setActionPicked] = useState<TemplateActionValue | null | undefined>()
   const [holdPicked, setHoldPicked] = useState<number | null | undefined>()
   const [areaEmptyPicked, setAreaEmptyPicked] = useState<boolean | null>(null)
+  const [sourceEndsPicked, setSourceEndsPicked] = useState<boolean | null>(null)
   const targetId = fixedTargetId ?? targetPicked
   const target = targetId === null ? null : targetOf(targetId)
   const boundCaps = useDevicesBoundCaps(targetId === null ? [] : [targetId])
@@ -97,14 +102,19 @@ export function useLinkAction({
         ? ON_FOR_MAX_SECONDS
         : Math.min(ON_FOR_MAX_SECONDS, switchRunLimitOf(target.type, target.role).maxSeconds),
     areaEmpty: areaEmptyPicked ?? own?.onForAreaEmpty ?? false,
+    // A new link from motion is proposed "when motion ends": the sensor still says motion when a
+    // time counted from the start runs out. A stored link keeps the choice it has.
+    sourceEnds: sourceEndsPicked ?? (own === null ? kind === 'motion' : own.onForSourceEnds),
     pickTarget: (deviceId) => {
       setTargetPicked(deviceId)
       setActionPicked(undefined)
       setHoldPicked(undefined)
       setAreaEmptyPicked(null)
+      setSourceEndsPicked(null)
     },
     pickAction: setActionPicked,
     pickHold: setHoldPicked,
     pickAreaEmpty: setAreaEmptyPicked,
+    pickSourceEnds: setSourceEndsPicked,
   }
 }

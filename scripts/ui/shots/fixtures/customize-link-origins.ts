@@ -76,7 +76,8 @@ const INSTANCES = [
   }),
   link('blk-hall', 'Hall motion sensor → Stove', {
     when: [becomes(422, 'motion', 'detected', true)],
-    onFor: 300,
+    onFor: 5,
+    onForSourceEnds: true,
   }),
   link('blk-area', 'Driveway camera → Stove', {
     when: [

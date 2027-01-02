@@ -1,4 +1,6 @@
 import {
+  type LinkedTriggerActionParams,
+  type LinkedTriggerSource,
   linkedTriggerActionParamsOf,
   linkedTriggerActionValues,
   type TemplateInstance,
@@ -16,6 +18,8 @@ import {
   savedFired,
   dialogMissing,
   withActionHold,
+  dialogSourceEnd,
+  rowSourceEnd,
   filterSummary,
   pickedOf,
   newTriggerParams,
@@ -31,6 +35,7 @@ import {
   withRowSource,
   withoutRow,
 } from '../linked-triggers-model'
+import { linkValues, withSettledWait } from '../link-values'
 
 /** The parameters of a stored instance, which the specs know to be readable. */
 function paramsOf(i: TemplateInstance) {
@@ -85,6 +90,7 @@ describe('triggerRows', () => {
         action: { actionId: 'switch.toggle' },
         onForSeconds: null,
         onForAreaEmpty: false,
+        onForSourceEnds: false,
         area: null,
         condition: null,
         enabled: true,
@@ -492,12 +498,15 @@ describe('on for a time, motion and cameras', () => {
 
   it('a new motion or camera trigger is "on for five minutes"; a button still toggles', () => {
     const on = { actionId: 'switch.on' }
+    // what follows motion goes off when the motion is over (planning#1826)
     expect(newTriggerParams(4, 8, on, 'motion')).toEqual({
       targetDeviceId: 4,
       action: on,
       onForSeconds: 300,
+      onForSourceEnds: true,
       sources: [MOTION],
     })
+    expect(newTriggerParams(4, 9, on, 'camera')).not.toHaveProperty('onForSourceEnds')
     expect(newTriggerParams(4, 9, on, 'camera')?.sources).toEqual([
       { kind: 'detection', deviceIds: [9], subjects: [{ macro: 'person' }] },
     ])
@@ -880,5 +889,112 @@ describe('moving a row to another source device', () => {
         'action',
       ])
     })
+  })
+})
+
+describe('off when the source ends (planning#1826)', () => {
+  const on = { actionId: 'switch.on' }
+  const door: LinkedTriggerSource = {
+    kind: 'device-becomes',
+    deviceId: 9,
+    cap: 'contact',
+    fieldPath: 'entryOpen',
+    becomes: true,
+  }
+  const button: LinkedTriggerSource = { kind: 'device-fired', deviceId: 12 }
+  const MOTION: LinkedTriggerSource = {
+    kind: 'device-becomes',
+    deviceId: 8,
+    cap: 'motion',
+    fieldPath: 'detected',
+    becomes: true,
+  }
+  const link = (
+    sources: readonly LinkedTriggerSource[],
+    ends = true,
+  ): LinkedTriggerActionParams => ({
+    targetDeviceId: 4,
+    action: on,
+    onForSeconds: 5,
+    ...(ends ? { onForSourceEnds: true as const } : {}),
+    sources: [...sources],
+  })
+
+  it('a row reads the choice, and a link stored before it has none', () => {
+    const [row] = triggerRows([instance('m', linkValues(link([MOTION])))]).rows
+    expect(row).toMatchObject({ onForSeconds: 5, onForSourceEnds: true, onForAreaEmpty: false })
+    const [before] = triggerRows([instance('m', linkValues(link([MOTION], false)))]).rows
+    expect(before).toMatchObject({ onForSeconds: 5, onForSourceEnds: false })
+  })
+
+  it('the hold keeps it only on two-state sources, and never beside the empty area', () => {
+    expect(withActionHold(link([MOTION], false), on, 5, false, true)).toMatchObject({
+      onForSeconds: 5,
+      onForSourceEnds: true,
+    })
+    expect(withActionHold(link([MOTION, door]), on, 5, false, true).onForSourceEnds).toBe(true)
+    // the operator chose "after a time": the stored choice goes
+    expect(withActionHold(link([MOTION]), on, 5, false, false)).not.toHaveProperty(
+      'onForSourceEnds',
+    )
+    expect(withActionHold(link([MOTION]), on, null, false, true)).not.toHaveProperty(
+      'onForSourceEnds',
+    )
+    expect(withActionHold(link([MOTION, button], false), on, 5, false, true)).not.toHaveProperty(
+      'onForSourceEnds',
+    )
+    expect(
+      withActionHold(link([MOTION]), { actionId: 'switch.toggle' }, 5, false, true),
+    ).not.toHaveProperty('onForSourceEnds')
+  })
+
+  it('it leaves with the first source that has no end, so the link can still be stored', () => {
+    const mixed = { ...link([MOTION]), sources: [MOTION, button] }
+    expect(() => linkedTriggerActionValues(mixed)).toThrow(/becomes true or false/)
+    expect(withSettledWait(mixed)).not.toHaveProperty('onForSourceEnds')
+    expect(linkValues(mixed)).not.toHaveProperty('onForSourceEnds')
+    expect(linkValues(link([MOTION, door]))).toMatchObject({ onForSourceEnds: true })
+    // the source of a row swapped for a button: the time stays, counted from the start
+    const moved = withRowSource(
+      instance('m', linkValues(link([MOTION]))),
+      8,
+      12,
+      'motion',
+      'emitter',
+    )
+    expect(moved).not.toBeNull()
+    if (moved !== null) expect(linkValues(moved)).toMatchObject({ onFor: 5 })
+    if (moved !== null) expect(linkValues(moved)).not.toHaveProperty('onForSourceEnds')
+  })
+
+  it('the dialog offers it when every source of the link, as it stands, has an end', () => {
+    const origin = { cap: 'contact', field: 'entryOpen', becomes: true }
+    expect(dialogSourceEnd(null, null, 8, 'motion', null)).toBe('motion')
+    expect(dialogSourceEnd(null, null, 9, 'state', origin)).toBe('closes')
+    expect(dialogSourceEnd(null, null, 9, 'state', { ...origin, becomes: false })).toBe('other')
+    // no reading picked yet, another kind of source, no device
+    expect(dialogSourceEnd(null, null, 9, 'state', null)).toBeNull()
+    expect(dialogSourceEnd(null, null, 9, 'camera', null)).toBeNull()
+    expect(dialogSourceEnd(null, null, 12, 'emitter', null)).toBeNull()
+    expect(dialogSourceEnd(null, null, null, 'motion', null)).toBeNull()
+    // the other sources of the stored link count too
+    const shared = instance('s', linkValues(link([MOTION, button], false)))
+    expect(dialogSourceEnd(shared, 8, 8, 'motion', null)).toBeNull()
+    const both = instance('b', linkValues(link([MOTION, door], false)))
+    expect(dialogSourceEnd(both, 8, 8, 'motion', null)).toBe('other')
+    // the row being edited is replaced by what the dialog shows, not counted twice
+    expect(dialogSourceEnd(shared, 12, 9, 'state', origin)).toBe('other')
+  })
+
+  it('a row words the end by its own source', () => {
+    expect(rowSourceEnd({ deviceId: 8, filter: { kind: 'motion' } })).toBe('motion')
+    const origin = { cap: 'contact', field: 'entryOpen', becomes: true }
+    expect(rowSourceEnd({ deviceId: 9, filter: { kind: 'state', origin } })).toBe('closes')
+    expect(
+      rowSourceEnd({
+        deviceId: 9,
+        filter: { kind: 'state', origin: { ...origin, becomes: false } },
+      }),
+    ).toBe('other')
   })
 })

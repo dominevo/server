@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionEditor } from '../../../../pages/build/templates/TemplateActionPicker'
 import { TurnOffField } from '../../../device-do-action/TurnOffField'
+import type { SourceEndWords } from '../../../device-do-action/turn-off'
 import type { AssignmentCandidate } from '../assignments/assignment-candidates'
 import type { Known } from '../known'
 import { SourceSelector } from '../source-selector/SourceSelector'
@@ -21,6 +22,8 @@ export interface LinkActionSectionProps {
   readonly otherSources: number
   /** An area of a camera limits the link, so it can be turned off when the area is empty. */
   readonly byArea: boolean
+  /** Every source of the link is a two-state reading: how its end is said. Null: it has no end. */
+  readonly bySource: SourceEndWords | null
   readonly busy: boolean
 }
 
@@ -29,10 +32,13 @@ export function LinkActionSection({
   targets,
   otherSources,
   byArea,
+  bySource,
   busy,
 }: LinkActionSectionProps): ReactNode {
   const { t } = useTranslation()
   const { target, action, hold, holdable } = draft
+  const untilEmpty = byArea && draft.areaEmpty
+  const untilEnd = !untilEmpty && bySource !== null && draft.sourceEnds
   const commandTarget: ActionTarget = {
     kind: 'devices',
     ids: target === null ? [] : [target.id],
@@ -94,15 +100,21 @@ export function LinkActionSection({
           value={
             hold === null
               ? undefined
-              : { seconds: hold, ...(byArea && draft.areaEmpty ? { whenAreaEmpty: true } : {}) }
+              : {
+                  seconds: hold,
+                  ...(untilEmpty ? { whenAreaEmpty: true } : {}),
+                  ...(untilEnd ? { whenSourceEnds: true } : {}),
+                }
           }
           byArea={byArea}
+          bySource={bySource}
           maxSeconds={draft.maxOnForSeconds}
           disabled={busy}
           testId="trigger-turn-off"
           onChange={(next) => {
             draft.pickHold(next === undefined ? null : onForCeilingSeconds(next))
             draft.pickAreaEmpty(next?.whenAreaEmpty === true)
+            draft.pickSourceEnds(next?.whenSourceEnds === true)
           }}
         />
       )}

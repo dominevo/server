@@ -4,11 +4,8 @@
  * applied, and writes the {@link draftOps} once, when the operator presses Save.
  * Discard is dropping the draft.
  */
-import {
-  type LinkedTriggerActionParams,
-  linkedTriggerActionValues,
-  type TemplateInstance,
-} from '@dominevo/types'
+import { type LinkedTriggerActionParams, type TemplateInstance } from '@dominevo/types'
+import { linkValues } from './link-values'
 import type { RowRemoval } from './linked-triggers-model'
 
 /** Prefix of the block id a not-yet-saved trigger carries. */
@@ -79,7 +76,7 @@ export function withParams(
   instance: TemplateInstance,
   params: LinkedTriggerActionParams,
 ): TriggerDraft {
-  return withInstance(draft, { ...instance, values: linkedTriggerActionValues(params) })
+  return withInstance(draft, { ...instance, values: linkValues(params) })
 }
 
 export function withEnabled(

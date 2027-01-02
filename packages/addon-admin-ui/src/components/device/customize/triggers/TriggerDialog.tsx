@@ -52,6 +52,7 @@ import {
   type DetectionClass,
   defaultKindOf,
   dialogMissing,
+  dialogSourceEnd,
   eventsNeed,
   FIRED_LIST_MAX,
   type FiredPick,
@@ -89,6 +90,7 @@ export interface TriggerDialogInitial {
   readonly action: TemplateActionValue
   readonly onForSeconds: number | null
   readonly onForAreaEmpty: boolean
+  readonly onForSourceEnds: boolean
 }
 
 /**
@@ -104,6 +106,8 @@ export interface TriggerDialogResult extends TriggerConditions {
   readonly onForSeconds: number | null
   /** The time counts from when the area is empty. */
   readonly onForAreaEmpty: boolean
+  /** The time counts from when the source ends. */
+  readonly onForSourceEnds: boolean
 }
 
 /** What a link does together with the links that exist already. */
@@ -235,6 +239,8 @@ export function TriggerDialog({
     kind,
   })
   const { targetId, action } = link
+  const byArea = kind === 'camera' && areaShown.zones.length > 0
+  const bySource = dialogSourceEnd(opened, initial?.deviceId ?? null, deviceId, kind, originShown)
   const missing = dialogMissing({
     deviceId,
     kind,
@@ -264,6 +270,7 @@ export function TriggerDialog({
           action,
           onForSeconds: link.holdable ? link.hold : null,
           onForAreaEmpty: link.areaEmpty,
+          onForSourceEnds: bySource !== null && link.sourceEnds,
         }
   // Whatever the kind of this row: a shared link can start from a state in another one.
   const together = result === null || missing.length > 0 ? APART : togetherOf(result, opened)
@@ -421,7 +428,8 @@ export function TriggerDialog({
             draft={link}
             targets={side === 'source' ? candidates : null}
             otherSources={initial?.otherSources ?? 0}
-            byArea={kind === 'camera' && areaShown.zones.length > 0}
+            byArea={byArea}
+            bySource={bySource}
             busy={busy}
           />
         </DialogBody>

@@ -587,7 +587,7 @@ describe('Triggered by rows', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
-  it('a picked motion sensor becomes "on for five minutes" on its motion', async () => {
+  it('a picked motion sensor becomes "on, off five minutes after the motion ends"', async () => {
     capsOf.current = new Map([
       [5767, ['switch']],
       [13, ['motion']],
@@ -602,6 +602,7 @@ describe('Triggered by rows', () => {
       targetDeviceId: 5767,
       action: { actionId: 'switch.on' },
       onForSeconds: 300,
+      onForSourceEnds: true,
       sources: [
         {
           kind: 'device-becomes',

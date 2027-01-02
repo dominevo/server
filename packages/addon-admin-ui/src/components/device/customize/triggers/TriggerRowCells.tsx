@@ -21,7 +21,7 @@ import type { LinkSideState, TriggerTableLine, TriggerTableRow } from './link-li
 import type { LinkSide } from './link-sides'
 import { linkVocabularyOf } from './link-vocabulary'
 import { canTurnOff } from '../../../device-do-action/turn-off'
-import { filterSummary } from './linked-triggers-model'
+import { filterSummary, rowSourceEnd } from './linked-triggers-model'
 import { TriggerHistory } from './TriggerHistory'
 import { useCameraAreas } from './use-camera-areas'
 
@@ -273,9 +273,14 @@ function TriggerAction({
       {row.onForSeconds !== null && hold && (
         <span className="ml-1 text-foreground-subtle">
           ·{' '}
-          {t(row.onForAreaEmpty && row.area !== null ? 'turnOff.afterArea' : 'turnOff.after', {
-            time: formatSeconds(row.onForSeconds),
-          })}
+          {t(
+            row.onForSourceEnds
+              ? `turnOff.afterSource.${rowSourceEnd(row)}`
+              : row.onForAreaEmpty && row.area !== null
+                ? 'turnOff.afterArea'
+                : 'turnOff.after',
+            { time: formatSeconds(row.onForSeconds) },
+          )}
         </span>
       )}
     </span>
