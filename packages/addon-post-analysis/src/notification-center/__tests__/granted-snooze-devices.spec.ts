@@ -76,6 +76,12 @@ describe('a silence pressed on a list', () => {
     expect(snoozes.list()).toHaveLength(1)
   })
 
+  it('a list that names only devices in danger silences nothing, its rule included', async () => {
+    const { snoozes, host } = await world()
+    await expect(applyGrantedSnooze(host, grant({ deviceIds: [] }))).rejects.toThrow(/danger/)
+    expect(snoozes.list()).toEqual([])
+  })
+
   it('taking the press back ends what it opened and nothing older', async () => {
     const { snoozes, host } = await world()
     const older = await snoozes.create({

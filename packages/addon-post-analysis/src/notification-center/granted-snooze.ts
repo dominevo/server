@@ -60,6 +60,8 @@ export function snoozePersonOf(read: NcSnoozeOwnerRead, grant: NcSnoozeGrant): N
   return others.length === 0 ? { ok: true, userId: only } : { ok: false, reason: 'several-people' }
 }
 
+const SNOOZE_DANGER_COPY = 'This notification is about a danger — nothing was silenced'
+
 export interface GrantedSnoozeHost {
   readonly actionStepsOf: ActionStepsOf
   readonly logger: IScopedLogger
@@ -127,6 +129,10 @@ export async function applyGrantedSnooze(
   const common = { userId, durationMinutes: grant.minutes, global: false, summary: false }
   const classes =
     grant.classes !== undefined && grant.classes.length > 0 ? { classes: grant.classes } : {}
+  // It names devices, all of them in danger: a press on the whole message silences none (D1352).
+  if (grant.deviceIds !== undefined && grant.deviceIds.length === 0) {
+    throw new NcActionRefusedError(SNOOZE_DANGER_COPY)
+  }
   const devices = silencedDevicesOfGrant(grant)
   const opened: NcSnooze[] = []
   if (grant.payloadMatch !== undefined) {

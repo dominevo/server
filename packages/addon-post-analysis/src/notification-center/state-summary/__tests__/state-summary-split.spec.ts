@@ -15,7 +15,7 @@ import { NcTextCatalog } from '../../text-catalog.js'
 import enBundle from '../../texts/en.json' with { type: 'json' }
 import itBundle from '../../texts/it.json' with { type: 'json' }
 import { type NcStateSourcePorts, stateSources } from '../state-sources.js'
-import { collectStateSummary, stateSummaryText } from '../state-summary.js'
+import { collectStateSummary, stateSummaryText, withoutDevices } from '../state-summary.js'
 import {
   NC_STATE_SUMMARY_SECTION_BODY_KEY,
   NC_STATE_SUMMARY_SECTION_TITLE_KEY,
@@ -31,6 +31,7 @@ const WINDOW = { startMs: NOW - 60_000, endMs: NOW }
 
 const DEVICES: Readonly<Record<number, NcDeviceIdentity>> = {
   20: { deviceId: 20, type: DeviceType.Camera, name: 'Front door', isCamera: true },
+  21: { deviceId: 21, type: DeviceType.Camera, name: 'Desk', isCamera: true },
 }
 
 const OFFLINE: NcLivenessRow = {
@@ -118,6 +119,37 @@ describe('state summary split (D698)', () => {
       expect(row.systemEvent?.titleKey).toBe(NC_STATE_SUMMARY_SECTION_TITLE_KEY)
       expect(row.systemEvent?.bodyKey).toBe(NC_STATE_SUMMARY_SECTION_BODY_KEY)
     }
+  })
+
+  it('a section row says how many of ITS items were left out, never the total (D1352)', () => {
+    const DESK: NcLivenessRow = { ...OFFLINE, subject: 'device:21', deviceId: 21 }
+    const summary = withoutDevices(
+      collectStateSummary({
+        rule: RULE,
+        sources: stateSources(ports({ liveness: () => [OFFLINE, DESK] })),
+        nowMs: NOW,
+        isMuted: () => false,
+      }),
+      new Set(),
+      new Set([21]),
+    )
+    const text = stateSummaryText({
+      texts: new NcTextCatalog({ language: 'en' }),
+      summary,
+      nowMs: NOW,
+      timeZone: 'UTC',
+    })
+    const rows = stateSummarySubjects({
+      rule: RULE,
+      summary,
+      text,
+      window: WINDOW,
+      split: 'section',
+    })
+    const bodies = rows.map(({ systemEvent }) => systemEvent?.textParams?.['summaryText'] ?? '')
+    expect(bodies).toHaveLength(2)
+    expect(bodies[0]).toContain('1 more is not listed')
+    expect(bodies[1]).not.toContain('not listed')
   })
 
   it('each section row carries ONLY its section — words, count, and its own variable', () => {

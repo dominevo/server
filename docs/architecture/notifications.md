@@ -2887,8 +2887,10 @@ its meaning as a personal one: it silences its person's own phones, inside a gro
 
 **A silence is asked about the devices a message NAMES, never about the device it is filed under**
 ([D1352](../decisions/adr-1352-a-silence-is-asked-about-the-devices-a-notice-names-and-a-device-leaves-a-rule-through-its-own-list.md)). A list folded from a burst and a scheduled state summary are
-filed under the system device and name their devices in `coveredDeviceIds`; `spokenDevicesOf`
-(`silenced-devices.ts`) reads them.
+filed under the system device. `listedDevices` names every device of the message, one in danger
+marked; `coveredDeviceIds` is there only when the message is about devices alone. `spokenDevicesOf`
+(what the send gate asks about) and `pressedDevicesOf` (what a press covers) read them
+(`silenced-devices.ts`).
 
 - **Before the message is built**, `silencedDevicesOfTarget` / `isRowSilencedForTarget` ask the
   send gate's own decision (`snoozeDecision`) per device, for the target as a whole: a window set
@@ -2896,7 +2898,10 @@ filed under the system device and name their devices in `coveredDeviceIds`; `spo
   (`group-window.ts`) releases a silenced row alone, so the send gate ends it with its reason and
   counts it for the window's digest; the state summary (`state-summary-left-out.ts`) words the
   summary without the device for that recipient. Both say how many were left out
-  (`summary.silenced-left-out`, a remark row no count includes). Everybody else gets the device.
+  (`summary.silenced-left-out`, a remark row no count includes; a per-section row counts its own).
+  Everybody else gets the device. A row that tells of a danger (`isSafetyRow`) is never left out.
+- **An activity digest** (`summary-audiences.ts`) is built without the cameras silenced for the
+  target, exactly as without the ones its person stopped: tiles, counts and the model's frames.
 - **A list with nothing left is not sent**: every row of the burst ends at the send gate as
   `snooze`, and the window logs `group window sends no list: every device of it is silenced`. A
   summary a single reason emptied is queued whole and ended by the send gate; one emptied by a
@@ -2904,10 +2909,11 @@ filed under the system device and name their devices in `coveredDeviceIds`; `spo
   (`state summary not sent: every device of it is stopped or silenced`, per device).
 - **At the send gate** a message that names several devices travels with `deviceIds`
   (`NcDispatcher.snoozeAskOf`): `snoozeCoverage` judges each of them and the message is silenced
-  only when every one is. A window on the system device therefore silences no list.
+  only when every one is. A list that also speaks of a node or a danger is asked about the system
+  device too, so neither that window alone nor its devices' alone silence it.
 - **A pressed "Silence"** opens one device window per device the notification names
-  (`granted-snooze.ts`), never one on the system device; a message that names no device opens a
-  window on its rule. The typed push action answers the ids it opened (`snoozeIds`): taking the
+  (`granted-snooze.ts`), never one on the system device nor on a device in danger; a message that
+  names no device opens a window on its rule, and a list of dangers alone carries no such button. The typed push action answers the ids it opened (`snoozeIds`): taking the
   press back is `cancelSnooze` on exactly those.
 - **A notifier group** is judged as a whole before the message is built: one member's own silence
   never takes a device out of the list the others get. At the send gate a member whose person
@@ -2916,6 +2922,8 @@ filed under the system device and name their devices in `coveredDeviceIds`; `spo
 | Case | What happens |
 | --- | --- |
 | a person silenced one device of a burst | their list is without it and says "1 more is not listed"; the others get it whole |
+| a person silenced one device of a burst of two | the other arrives as its ordinary notice |
+| "Silence" on a list with an offline camera and a danger | the camera alone is silenced |
 | a person silenced every device of a burst | they get nothing; each row ends as `snooze` |
 | a person silenced one device of the evening summary | their summary is without it and says so |
 | "Silence" pressed on a list of three devices | three device windows for that person |
@@ -2943,7 +2951,8 @@ A refusal is typed (`NC_ROW_ACTION_REFUSALS`): `unknown-notification`, `expired`
 rule has no system-event condition), `already-out`, `last-device` (an include list never loses its
 last device: an empty one would mean every device), `rule-changed`, `not-excluded`. Every change goes
 through the provider's `updateRule` with the rule's FULL conditions, so the ownership and family
-checks are the ordinary ones and no other condition is lost. The page "silenced and excluded" reads
+checks are the ordinary ones and no other condition is lost; the stored rule is compared at the write
+(`writeLists`), and a removal that lost the race is planned again. The page "silenced and excluded" reads
 `listSnoozes` and `listMyDeviceStops` for the person, and `listRuleDeviceScopes` for an administrator.
 
 **An alarm rule is exempt, and nobody has to remember to say so.**

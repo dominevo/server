@@ -34,6 +34,7 @@ import type {
 import {
   effectiveMediaPolicyForRule,
   isLinkedSetSubject,
+  NC_UNCLASSED_SUBJECT,
   notifiesOnlyAsStandIn,
   ruleHearsDoorAsAlarm,
 } from './rule-engine.js'
@@ -399,7 +400,7 @@ export function buildEntries(
             ? { eventId: subject.recordId }
             : {}),
         // Fall back to the sensor kind for device events (no detection class).
-        className: subject.classNames[0] ?? subject.sensorKind ?? 'event',
+        className: subject.classNames[0] ?? subject.sensorKind ?? NC_UNCLASSED_SUBJECT,
         ...(subject.label !== undefined ? { label: subject.label } : {}),
         ...(subject.bbox !== undefined ? { bbox: subject.bbox } : {}),
         // Which SENTENCE this row gets — a recognised person and a read

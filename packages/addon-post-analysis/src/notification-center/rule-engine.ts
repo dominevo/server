@@ -227,6 +227,15 @@ export interface NcRuleFireRef {
   readonly confidence?: number
 }
 
+/** The class a queued row carries when its subject has none: a system event, a list, a summary. */
+export const NC_UNCLASSED_SUBJECT = 'event'
+
+/** A device one row of a list names. `danger`: a press on the whole list never silences it. */
+export interface NcListedDevice {
+  readonly deviceId: number
+  readonly danger?: true
+}
+
 /** Normalized infrastructure event frozen through evaluation and delivery. */
 export interface NcSystemEventSubject {
   readonly kind: NcSystemEventKind
@@ -311,6 +320,8 @@ export interface NcSystemEventSubject {
   readonly releasedImages?: readonly NcReleasedImage[]
   /** A state summary only about devices: which ones. A recipient who stopped them all gets none. */
   readonly coveredDeviceIds?: readonly number[]
+  /** Every device a list or a summary names, whatever else it says (D1352). Absent = it names none. */
+  readonly listedDevices?: readonly NcListedDevice[]
   /**
    * `alarm-triggered` only, and only when a RULE's action sequence pressed the
    * button: the rule and the subject that did it.

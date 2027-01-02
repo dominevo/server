@@ -15,7 +15,7 @@ import type { NcSnoozeGrant } from './action-token.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { snoozeChoices, type SnoozeButtonRule } from './action-buttons.js'
 import type { NcOutbox, NcOutboxEntry } from './outbox.js'
-import { spokenDevicesOf } from './silenced-devices.js'
+import { pressedDevicesOf } from './silenced-devices.js'
 import { isSnoozeExempt, type ActionStepsOf } from './snooze-exempt.js'
 
 export interface PushActionsHost {
@@ -44,7 +44,8 @@ function snoozeGrantOf(
   // `entry.payload.subject.className` (both the send path and the grouped close).
   const className = entry.payload.subject.className
   // A list or a summary is silenced on the devices it names (D1352).
-  const spoken = spokenDevicesOf(entry)
+  const named =
+    entry.payload.coveredDeviceIds ?? pressedDevicesOf(entry.payload.subject.systemEvent)
   return {
     kind: 'snooze',
     id: entry.id,
@@ -55,7 +56,7 @@ function snoozeGrantOf(
     minutes,
     ...(className !== undefined ? { classes: [className] } : {}),
     deviceId: entry.deviceId,
-    ...(spoken !== undefined ? { deviceIds: spoken } : {}),
+    ...(named !== undefined ? { deviceIds: named } : {}),
     actionId: `push-snooze-${minutes}`,
     targetId: entry.targetId,
     expiresAt: now,

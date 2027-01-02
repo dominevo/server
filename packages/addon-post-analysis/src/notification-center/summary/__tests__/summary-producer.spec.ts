@@ -1328,6 +1328,20 @@ describe('NcSummaryProducer — a camera a recipient stopped for themselves (pla
     expect(h.published).toEqual([])
   })
 
+  it('a silenced camera leaves the digest the same way (D1352)', async () => {
+    const SILENCED: Readonly<Record<string, readonly number[]>> = {
+      whole: [637],
+      partial: [637],
+    }
+    const { rows } = await produced({
+      silencedDevicesOf: async ({ targetId, deviceIds }) =>
+        new Set(deviceIds.filter((id) => SILENCED[targetId]?.includes(id) === true)),
+    })
+    const covered = Object.fromEntries(rows.map((r) => [r.targetId, r.payload.coveredDeviceIds]))
+    // `partial` stopped one camera and silenced the other: no gate would end a row, so none is made.
+    expect(covered).toEqual({ whole: [636], silent: [636, 637] })
+  })
+
   it('builds one digest when nobody stopped anything', async () => {
     const { h, rows } = await produced({ stoppedDevicesOf: async () => new Set() })
     expect(h.published).toHaveLength(1)

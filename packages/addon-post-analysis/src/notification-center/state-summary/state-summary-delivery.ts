@@ -116,18 +116,21 @@ function namedImages(
 /**
  * The devices a row is about, when it is about devices ALONE (planning#1504): the send gate ends it
  * for a recipient who stopped them all. A row that also says something of a node, or that a section
- * could not be read, names none and is never ended.
+ * could not be read, covers none and is never ended; the devices it names are listed all the same.
  */
 function coveredDevices(
   summary: NcStateSummary,
   only?: NcStateSectionId,
-): Pick<NcSystemEventSubject, 'coveredDeviceIds'> {
+): Pick<NcSystemEventSubject, 'coveredDeviceIds' | 'listedDevices'> {
   const sections = summary.sections.filter(({ id }) => only === undefined || id === only)
   const deviceIds = sections.flatMap(({ items }) => items.map(({ subject }) => subject.deviceId))
   const known = deviceIds.flatMap((id) => id ?? [])
+  if (known.length === 0) return {}
+  const named = [...new Set(known)]
+  const listedDevices = named.map((deviceId) => ({ deviceId }))
   const allRead = sections.every(({ status }) => status === 'read')
-  if (!allRead || known.length === 0 || known.length < deviceIds.length) return {}
-  return { coveredDeviceIds: [...new Set(known)] }
+  if (!allRead || known.length < deviceIds.length) return { listedDevices }
+  return { coveredDeviceIds: named, listedDevices }
 }
 
 /** `null` when the rule has no system-event condition (the guard refuses that). */
@@ -241,7 +244,7 @@ function sectionSubject(
       ...titleKeysOf(NC_STATE_SUMMARY_SECTION_TITLE_KEY, section.updateTitle),
       bodyKey: NC_STATE_SUMMARY_SECTION_BODY_KEY,
       textParams: {
-        summaryText: section.body,
+        summaryText: section.said,
         summaryCount: String(section.count),
         summarySection: section.title,
         item: section.itemNames.join(', '),

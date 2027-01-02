@@ -804,6 +804,10 @@ export class NcStateSummaryService {
     if (singleConsumableOf(summary) !== null) return subject
     if (systemEventDeliveryModesOf(rule).schedule?.verbatim === true) return subject
     const only = stateSummarySectionOf(subject)
+    const silencedCount =
+      only === undefined
+        ? summary.silencedCount
+        : summary.sections.find(({ id }) => id === only)?.silencedCount
     const timeZone = this.deps.scheduleSite?.()?.timeZone
     const texts = this.deps.texts()
     const drawn = drawnContent({
@@ -815,7 +819,7 @@ export class NcStateSummaryService {
           texts,
           nowMs,
           sections: summary.sections.filter(({ id }) => only === undefined || id === only),
-          ...(summary.silencedCount !== undefined ? { silencedCount: summary.silencedCount } : {}),
+          ...(silencedCount !== undefined ? { silencedCount } : {}),
           ...(timeZone !== undefined ? { timeZone } : {}),
           ...(this.deps.resolveName !== undefined ? { resolveName: this.deps.resolveName } : {}),
         }),

@@ -5,7 +5,7 @@
  * Disarm: ask `snoozeCoverage` without `deviceIds` -> the "filed under" cases fail; judge a group
  * on one member -> the group case fails; drop the exemption -> the alarm case fails.
  */
-import type { NcSnooze } from '@dominevo/types'
+import type { NcSnooze, NcSystemEventKind } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import type { NcSnoozeGateInput } from '../dispatcher.js'
@@ -109,6 +109,13 @@ describe('the devices silenced for a target', () => {
     expect([...(await silencedDevicesOfTarget(host(forAll, one(undefined)), query))]).toEqual([7])
   })
 
+  it('a silence pressed on a list, limited to its class, reaches a summary that asks with it', async () => {
+    const pressed = host([window('bob', 5, { classes: ['event'] })], one('bob'))
+    const asked = { ...query, className: 'event' }
+    expect([...(await silencedDevicesOfTarget(pressed, asked))]).toEqual([5])
+    expect((await silencedDevicesOfTarget(pressed, query)).size).toBe(0)
+  })
+
   it('an owner that cannot be read keeps every device', async () => {
     const unread: NcStopRecipients = { known: false, reason: 'directory down' }
     expect((await silencedDevicesOfTarget(host([window('bob', 5)], unread), query)).size).toBe(0)
@@ -121,12 +128,35 @@ describe('the devices silenced for a target', () => {
 })
 
 describe('one row of a burst', () => {
-  const row = { ruleId: 'r1', targetId: 't', deviceId: 5 }
+  const rowOf = (kind: NcSystemEventKind) => ({
+    ruleId: 'r1',
+    targetId: 't',
+    deviceId: 5,
+    payload: {
+      ruleName: 'Devices',
+      delivery: 'system-event' as const,
+      priority: 3,
+      media: 'none' as const,
+      subject: {
+        deviceId: 5,
+        className: 'event',
+        zones: [],
+        timestamp: AT,
+        systemEvent: { kind, subject: 'device:5', deviceId: 5, data: {} },
+      },
+    },
+  })
+  const row = rowOf('device-offline')
   const ask = { ruleId: 'r1', ruleName: 'Devices', deviceId: 5, at: AT }
 
   it('is silenced for the person who silenced its device', async () => {
     expect(await isRowSilencedForTarget(host([window('bob', 5)], one('bob')), row, ask)).toBe(true)
     expect(await isRowSilencedForTarget(host([window('bob', 5)], one('ann')), row, ask)).toBe(false)
+  })
+
+  it('a row that tells of a danger is never left out of a list', async () => {
+    const asked = host([window('bob', 5)], one('bob'))
+    expect(await isRowSilencedForTarget(asked, rowOf('alert-critical'), ask)).toBe(false)
   })
 
   it('a row that announces an intrusion is never silenced', async () => {

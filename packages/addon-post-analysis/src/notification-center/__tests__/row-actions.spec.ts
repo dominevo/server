@@ -5,7 +5,8 @@
  * Disarm: write `{ systemEvent: { kinds, excludeDeviceIds } }` as the patch -> "every other
  * condition survives" fails; drop the `last-device` refusal -> that case fails; drop the
  * `ruleUpdatedAt` comparison -> "an edit in between" fails; skip `rowNamesDevice` -> `not-listed`
- * fails; skip the owner read -> the `not-allowed` case fails.
+ * fails; skip the owner read -> the `not-allowed` case fails; write without comparing the stored
+ * rule -> "two devices at the same moment" loses one.
  */
 import {
   type CapCaller,
@@ -304,6 +305,16 @@ describe('take the device of a row out of its rule', () => {
       ok: false,
       reason: 'not-excluded',
     })
+  })
+
+  it('two devices at the same moment both leave it: neither write undoes the other', async () => {
+    const box = await start()
+    const remove = (deviceId: number) =>
+      box.provider.removeRowDeviceFromRule({ n: box.n, deviceId, caller: ADMIN })
+    const done = await Promise.all([remove(3395), remove(3502)])
+    expect(done.map(({ ok }) => ok)).toEqual([true, true])
+    const { excludeDeviceIds } = (await stored(box)).conditions.systemEvent ?? {}
+    expect(excludeDeviceIds?.toSorted()).toEqual([3395, 3502])
   })
 
   it('a device the delivery does not name is refused', async () => {

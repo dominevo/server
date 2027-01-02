@@ -2016,6 +2016,12 @@ export class NotificationCenter implements NcEventConsumer {
         store: this.summaryRules,
         collector: this.summaryCollector,
         stoppedDevicesOf: (query) => this.stoppedDevicesOf(query),
+        silencedDevicesOf: (query) =>
+          silencedDevicesOfTarget(this.deviceSilenceHost(), {
+            ...query,
+            ruleName: this.summaryRules.get(query.ruleId)?.name ?? query.ruleId,
+            at: this.now(),
+          }),
         ...(summaryAi !== null ? { analyseAi: (input) => summaryAi.analyse(input) } : {}),
         // The SAME durable queue a detection rule uses — the operator's
         // constraint, and the reason there is no summary send path.

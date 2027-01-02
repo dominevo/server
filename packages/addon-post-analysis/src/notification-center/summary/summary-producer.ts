@@ -248,6 +248,8 @@ export interface NcSummaryProducerDeps extends NcSummaryPorts {
   readonly disabledTargetIds?: (ruleId: string) => readonly string[]
   /** The cameras a target's owner stopped for themselves (planning#1504). Absent = none. */
   readonly stoppedDevicesOf?: NcStoppedDevicesOf
+  /** The cameras silenced for a target as a whole (D1352). Absent = none. */
+  readonly silencedDevicesOf?: NcStoppedDevicesOf
   readonly settleMs?: number
   readonly lookbackMs?: number
   readonly tickMs?: number
@@ -698,6 +700,10 @@ export class NcSummaryProducer {
         optedOut: this.deps.disabledTargetIds?.(rule.id) ?? [],
         cameras: [...new Set(filtered.kept.map((candidate) => candidate.deviceId))],
         stoppedDevicesOf: this.deps.stoppedDevicesOf,
+        ...(this.deps.silencedDevicesOf !== undefined
+          ? { silencedDevicesOf: this.deps.silencedDevicesOf }
+          : {}),
+        logger: this.deps.logger,
       })
       const digests: BuiltDigest[] = []
       for (const audience of audiences) {
@@ -815,10 +821,13 @@ export class NcSummaryProducer {
     const kept = matched.filter((candidate) => !audience.without.has(candidate.deviceId))
     const covered = [...new Set(kept.map((candidate) => candidate.deviceId))]
     for (const deviceId of audience.without) {
-      this.deps.logger.info('summary: a camera is left out for recipients who stopped it', {
-        tags: { deviceId },
-        meta: { ruleId: rule.id, targetIds: audience.targets.map((target) => target.targetId) },
-      })
+      this.deps.logger.info(
+        'summary: a camera is left out for recipients who stopped or silenced it',
+        {
+          tags: { deviceId },
+          meta: { ruleId: rule.id, targetIds: audience.targets.map((target) => target.targetId) },
+        },
+      )
     }
     const selection = selectSummaryTiles(kept, { maxTiles: rule.maxTiles, rank: rule.rank })
 

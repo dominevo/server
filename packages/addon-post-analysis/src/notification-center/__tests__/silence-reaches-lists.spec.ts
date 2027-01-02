@@ -127,10 +127,10 @@ async function start(): Promise<Box> {
 }
 
 /** Every device goes offline in one burst; the window closes and the queue drains. */
-async function burst(box: Box): Promise<void> {
+async function burst(box: Box, devices: readonly number[] = DEVICES): Promise<void> {
   box.clock.now = BASE
-  for (const deviceId of DEVICES) box.center.onSystemEvent(liveness(deviceId, false))
-  await vi.waitFor(() => expect(outboxSize(box.world)).toBe(DEVICES.length * PHONES.length), {
+  for (const deviceId of devices) box.center.onSystemEvent(liveness(deviceId, false))
+  await vi.waitFor(() => expect(outboxSize(box.world)).toBe(devices.length * PHONES.length), {
     timeout: 2_000,
   })
   box.clock.now = BASE + 5_000
@@ -170,6 +170,18 @@ describe('a silence reaches the lists of the person who set it', () => {
 
     expect(forPhone(box, 'bob')).toHaveLength(0)
     expect(forPhone(box, 'ann').map(({ title }) => title)).toEqual(['3 devices offline'])
+  })
+
+  it('one device left is an ordinary notice about it, not a list', async () => {
+    const box = await start()
+    await silence(box, 3395)
+    await burst(box, [3395, 3502])
+
+    const [bob, ...more] = forPhone(box, 'bob')
+    expect(more).toEqual([])
+    expect(bob?.body).toContain('3502')
+    expect(bob?.body).not.toContain('not listed')
+    expect(forPhone(box, 'ann').map(({ title }) => title)).toEqual(['2 devices offline'])
   })
 
   it('a window on the device a list is filed under silences no list', async () => {

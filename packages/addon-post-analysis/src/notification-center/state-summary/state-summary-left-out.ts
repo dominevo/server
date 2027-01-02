@@ -9,6 +9,7 @@
  */
 import type { IScopedLogger, NcRule } from '@dominevo/types'
 import type { NcStoppedDevicesOf } from '../my-device-stop-verdict.js'
+import { NC_UNCLASSED_SUBJECT } from '../rule-engine.js'
 import type { NcSilencedDevicesOf } from '../silenced-devices.js'
 import {
   devicesOfSummary,
@@ -96,6 +97,7 @@ async function silencedBy(
           ruleName: rule.name,
           targetId,
           deviceIds,
+          className: NC_UNCLASSED_SUBJECT,
           at: deps.now(),
         }),
       )

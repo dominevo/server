@@ -29,6 +29,7 @@ import { withNotAnswering } from './alarm/alarm-not-answering-text.js'
 import type { NcOutboxEntry } from './outbox.js'
 import {
   NC_SYSTEM_DEVICE_ID,
+  type NcListedDevice,
   type NcRuleSubject,
   type NcSystemEventSubject,
 } from './rule-engine.js'
@@ -61,6 +62,7 @@ import {
 } from './state-summary/state-summary-delivery.js'
 import { isSafetyRow } from './safety-notification.js'
 import { camerasOfRow } from './my-device-stop-verdict.js'
+import { isAlarmIntrusionRow } from './snooze-exempt.js'
 
 export interface GroupWindowSummaryInput {
   readonly rule: NcRule
@@ -93,6 +95,7 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
   const coveredDeviceIds = cameras.some((ids) => ids.length === 0)
     ? undefined
     : [...new Set(cameras.flat())]
+  const listedDevices = listedDevicesOf(input.entries)
   return {
     kind: 'system-event',
     recordId: groupWindowRecordId(input.rule.id, input.targetId, input.openedAt),
@@ -107,6 +110,7 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
       ...(safety ? { safety: true as const } : {}),
       ...(concerns.length > 0 ? { concerns } : {}),
       ...(coveredDeviceIds !== undefined ? { coveredDeviceIds } : {}),
+      ...(listedDevices.length > 0 ? { listedDevices } : {}),
       subject: `group-window:${input.rule.id}:${input.targetId}`,
       ...titleKeysOf(title?.titleKey ?? NC_STATE_SUMMARY_TITLE_KEY, built.updateTitle),
       bodyKey: NC_STATE_SUMMARY_BODY_KEY,
@@ -132,6 +136,22 @@ export function groupWindowSubject(input: GroupWindowSummaryInput): NcRuleSubjec
       },
     },
   }
+}
+
+/** Every device the burst names, once: in danger when any row about it tells of one. */
+function listedDevicesOf(entries: readonly NcOutboxEntry[]): readonly NcListedDevice[] {
+  const danger = new Map<number, boolean>()
+  for (const entry of entries) {
+    const inDanger = isSafetyRow(entry) || isAlarmIntrusionRow(entry)
+    const own = entry.payload.subject.systemEvent?.deviceId ?? entry.deviceId
+    for (const deviceId of [own, ...camerasOfRow(entry)]) {
+      if (deviceId === NC_SYSTEM_DEVICE_ID) continue
+      danger.set(deviceId, danger.get(deviceId) === true || inDanger)
+    }
+  }
+  return [...danger].map(([deviceId, inDanger]) =>
+    inDanger ? { deviceId, danger: true as const } : { deviceId },
+  )
 }
 
 /** The same burst drawn: its state sections, then what is in none of them under the rule's name. */

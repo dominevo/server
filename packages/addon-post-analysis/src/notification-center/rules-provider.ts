@@ -375,6 +375,105 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     (caller: { readonly userId: string } | undefined): MayReadRow =>
     (row) =>
       mayReadDelivery(row, caller?.userId ?? null, ruleOf)
+  /**
+   * THE edit of a rule: every guard, then the write. `mayReplace` is asked about the rule as it is
+   * stored at the write itself, after every await: it throws to refuse.
+   */
+  const editRule = async (
+    { ruleId, patch, clear, caller }: Parameters<INotificationRulesProvider['updateRule']>[0],
+    mayReplace: (stored: NcRule) => void = () => undefined,
+  ): Promise<{ readonly rule: NcRule }> => {
+    if (patch.targets !== undefined) {
+      await host.validateTargetRefs(patch.targets.map((t) => t.targetId))
+    }
+    if (patch.actions !== undefined) await host.refreshActions()
+    // One authority for the addressee invariant (shared with nc.updateRule).
+    const existing = host.rules.get(ruleId)
+    assertPatchKeepsAddressee(existing, patch, clear ?? [])
+    // ...and for the D637 family invariant, judged on the MERGED rule.
+    guardPatchFamily(existing, patch, { logger: host.logger, by: caller.userId, ruleId })
+    guardPatchSensorTransition(existing, patch, {
+      logger: host.logger,
+      by: caller.userId,
+      ruleId,
+    })
+    guardPatchSensorDwell(existing, patch, {
+      logger: host.logger,
+      by: caller.userId,
+      ruleId,
+      ...(host.actionStepsOf !== undefined ? { actionStepsOf: host.actionStepsOf } : {}),
+    })
+    guardPatchDetectionAudio(existing, patch, {
+      logger: host.logger,
+      by: caller.userId,
+      ruleId,
+    })
+    guardPatchPackageDelivery(existing, patch, {
+      logger: host.logger,
+      by: caller.userId,
+      ruleId,
+    })
+    // D692: the MERGED rule, `clear` included (shared with nc.updateRule).
+    guardPatchGrouping(existing, patch, clear ?? [], {
+      logger: host.logger,
+      by: caller.userId,
+      ruleId,
+    })
+    guardPatchReplaces(
+      existing ?? undefined,
+      patch,
+      clear ?? [],
+      { logger: host.logger, by: caller.userId, ruleId },
+      host.rules.list(),
+      mayNameFor(caller, host.rules.list()),
+    )
+    guardPatchMedia(existing, patch, { logger: host.logger, by: caller.userId, ruleId })
+    guardPatchDevicesExclude(existing, patch, {
+      logger: host.logger,
+      by: caller.userId,
+      ruleId,
+    })
+    await guardPatchDeviceCompat(existing, patch, {
+      logger: host.logger,
+      by: caller.userId,
+      ruleId,
+      listDeviceIdsByCaps: host.deps.listDeviceIdsByCaps,
+      sampler: host.deviceCompatWarnSampler,
+    })
+    await guardPatchServiceValue(
+      // without what is dropped below
+      { existing, patch: { ...patch, disabledTargetIds: undefined }, clear: clear ?? [] },
+      { logger: host.logger, by: caller.userId, ruleId, serviceValues: host.serviceValues },
+    )
+    guardPatchSystemEventDelivery(existing, patch, clear ?? [], {
+      logger: host.logger,
+      by: caller.userId,
+      ruleId,
+    })
+    // Strip the persisted-only `disabledTargetIds` from an admin patch: the
+    // per-target opt-out set is toggled ONLY via the owner-checked
+    // `setRuleTargetEnabled` path, so a stale full-object patch (which the
+    // widened NcRulePatchSchema now accepts for the store-internal path)
+    // must never clobber it. Restores the structural persisted-only
+    // guarantee (A3 MEDIUM-1).
+    const { disabledTargetIds: _optOut, ...safePatch } = patch
+    const updated = await host.rules.update(ruleId, safePatch, clear ?? [], (stored) => {
+      mayReplace(stored)
+      assertServiceGateOwner(
+        { existing: stored, patch: safePatch, clear: clear ?? [] },
+        caller.userId,
+      )
+    })
+    host.logger.info('notification rule updated', {
+      meta: {
+        ruleId,
+        by: caller.userId,
+        ...(clear && clear.length > 0 ? { cleared: clear } : {}),
+      },
+    })
+    return { rule: updated }
+  }
+
   const provider: INotificationRulesProvider = {
     listRules: async () => ({ rules: [...host.rules.list()] }),
     listServiceMentions: async (input) => {
@@ -453,96 +552,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       })
       return { rule: created }
     },
-    updateRule: async ({ ruleId, patch, clear, caller }) => {
-      if (patch.targets !== undefined) {
-        await host.validateTargetRefs(patch.targets.map((t) => t.targetId))
-      }
-      if (patch.actions !== undefined) await host.refreshActions()
-      // One authority for the addressee invariant (shared with nc.updateRule).
-      const existing = host.rules.get(ruleId)
-      assertPatchKeepsAddressee(existing, patch, clear ?? [])
-      // ...and for the D637 family invariant, judged on the MERGED rule.
-      guardPatchFamily(existing, patch, { logger: host.logger, by: caller.userId, ruleId })
-      guardPatchSensorTransition(existing, patch, {
-        logger: host.logger,
-        by: caller.userId,
-        ruleId,
-      })
-      guardPatchSensorDwell(existing, patch, {
-        logger: host.logger,
-        by: caller.userId,
-        ruleId,
-        ...(host.actionStepsOf !== undefined ? { actionStepsOf: host.actionStepsOf } : {}),
-      })
-      guardPatchDetectionAudio(existing, patch, {
-        logger: host.logger,
-        by: caller.userId,
-        ruleId,
-      })
-      guardPatchPackageDelivery(existing, patch, {
-        logger: host.logger,
-        by: caller.userId,
-        ruleId,
-      })
-      // D692: the MERGED rule, `clear` included (shared with nc.updateRule).
-      guardPatchGrouping(existing, patch, clear ?? [], {
-        logger: host.logger,
-        by: caller.userId,
-        ruleId,
-      })
-      guardPatchReplaces(
-        existing ?? undefined,
-        patch,
-        clear ?? [],
-        { logger: host.logger, by: caller.userId, ruleId },
-        host.rules.list(),
-        mayNameFor(caller, host.rules.list()),
-      )
-      guardPatchMedia(existing, patch, { logger: host.logger, by: caller.userId, ruleId })
-      guardPatchDevicesExclude(existing, patch, {
-        logger: host.logger,
-        by: caller.userId,
-        ruleId,
-      })
-      await guardPatchDeviceCompat(existing, patch, {
-        logger: host.logger,
-        by: caller.userId,
-        ruleId,
-        listDeviceIdsByCaps: host.deps.listDeviceIdsByCaps,
-        sampler: host.deviceCompatWarnSampler,
-      })
-      await guardPatchServiceValue(
-        // without what is dropped below
-        { existing, patch: { ...patch, disabledTargetIds: undefined }, clear: clear ?? [] },
-        { logger: host.logger, by: caller.userId, ruleId, serviceValues: host.serviceValues },
-      )
-      guardPatchSystemEventDelivery(existing, patch, clear ?? [], {
-        logger: host.logger,
-        by: caller.userId,
-        ruleId,
-      })
-      // Strip the persisted-only `disabledTargetIds` from an admin patch: the
-      // per-target opt-out set is toggled ONLY via the owner-checked
-      // `setRuleTargetEnabled` path, so a stale full-object patch (which the
-      // widened NcRulePatchSchema now accepts for the store-internal path)
-      // must never clobber it. Restores the structural persisted-only
-      // guarantee (A3 MEDIUM-1).
-      const { disabledTargetIds: _optOut, ...safePatch } = patch
-      const updated = await host.rules.update(ruleId, safePatch, clear ?? [], (stored) =>
-        assertServiceGateOwner(
-          { existing: stored, patch: safePatch, clear: clear ?? [] },
-          caller.userId,
-        ),
-      )
-      host.logger.info('notification rule updated', {
-        meta: {
-          ruleId,
-          by: caller.userId,
-          ...(clear && clear.length > 0 ? { cleared: clear } : {}),
-        },
-      })
-      return { rule: updated }
-    },
+    updateRule: (input) => editRule(input),
     deleteRule: async ({ ruleId }) => {
       await host.rules.delete(ruleId)
       await host.stateSummary.forgetRule(ruleId)
@@ -768,7 +778,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     createSnooze: async ({ snooze, caller }) => ({
       snooze: await host.createSnooze(snooze, requireCapCaller('createSnooze', caller)),
     }),
-    ...rowActionMethods(host, (input) => provider.updateRule(input)),
+    ...rowActionMethods(host, editRule),
     cancelSnooze: async ({ snoozeId, caller }) => {
       await host.cancelSnooze(snoozeId, requireCapCaller('cancelSnooze', caller))
       return { success: true }

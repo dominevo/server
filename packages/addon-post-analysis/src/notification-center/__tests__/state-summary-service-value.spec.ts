@@ -126,6 +126,22 @@ const said = (rule: NcRule) =>
     ({ message, extras }) => /state summary/.test(message) && extras?.meta?.['ruleId'] === rule.id,
   )
 
+describe('a scheduled summary and a silence, through the real centre (D1352)', () => {
+  it('leaves the silenced device out and says so', async () => {
+    await twoLow()
+    const rule = await houseRule()
+    await opened.made.createSnooze(
+      { scope: 'device', deviceId: 1, durationMinutes: 300, global: true, summary: false },
+      ROOT,
+    )
+    await due(rule)
+    const row = JSON.stringify(rowsOf(rule))
+    expect(row).toContain('Pier')
+    expect(row).not.toContain('Buoy')
+    expect(row).toContain('not listed')
+  })
+})
+
 describe('a scheduled summary reads the service value when it is sent', () => {
   it('true: it is sent', async () => {
     await twoLow()

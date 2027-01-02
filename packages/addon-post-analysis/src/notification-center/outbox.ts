@@ -79,7 +79,12 @@ import {
 import type { ReviewJudged } from './review-set.js'
 import type { NcRuleAiLanguage, NcRuleAiShape } from './rule-ai.js'
 import type { NcLinkedMedia } from './linked-camera-media.js'
-import type { NcPackagePhase, NcRuleFireRef, NcSensorDwellFact } from './rule-engine.js'
+import type {
+  NcListedDevice,
+  NcPackagePhase,
+  NcRuleFireRef,
+  NcSensorDwellFact,
+} from './rule-engine.js'
 import { type MayReadRow, type OwnedRow, storedOwnedRow } from './readable-history.js'
 import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
 import {
@@ -914,6 +919,8 @@ export interface NcOutboxPayload {
       readonly releasedImages?: readonly NcReleasedImage[]
       /** A state summary only about devices: which ones (planning#1504). */
       readonly coveredDeviceIds?: readonly number[]
+      /** Every device a list or a summary names (D1352) — see `NcSystemEventSubject`. */
+      readonly listedDevices?: readonly NcListedDevice[]
       /** Delivered without a sound; read back by a burst built from this row. */
       readonly silent?: true
       /** It names a failure: worded by the catalogue, never by the rule's template. */

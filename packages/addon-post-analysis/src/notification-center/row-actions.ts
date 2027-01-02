@@ -37,7 +37,6 @@ import type { NcDeliveryIndex } from './delivery-index.js'
 import type { NcSnoozeOwnerRead } from './dispatcher.js'
 import type { NcOutbox, NcOutboxEntry } from './outbox.js'
 import type { NcRuleStore } from './rule-store.js'
-import { spokenDevicesOf } from './silenced-devices.js'
 import { type ActionStepsOf, isAlarmIntrusionRow, isSnoozeExempt } from './snooze-exempt.js'
 import type { NcSnoozeStore } from './snooze-store.js'
 
@@ -50,10 +49,49 @@ export interface RowActionsHost {
   readonly snoozes: Pick<NcSnoozeStore, 'create'>
   readonly actionStepsOf?: ActionStepsOf
   snoozeOwnerOf(targetId: string): Promise<NcSnoozeOwnerRead>
-  /** The provider's own rule edit: every guard of `updateRule` runs. */
-  updateRule(input: NcRuleUpdateInput & { readonly caller: CapCaller }): Promise<{
-    readonly rule: NcRule
-  }>
+  /**
+   * The provider's own rule edit: every guard of `updateRule` runs. `mayReplace` is asked about the
+   * rule stored at the moment of the write, and throws to refuse it.
+   */
+  updateRule(
+    input: NcRuleUpdateInput & { readonly caller: CapCaller },
+    mayReplace: (stored: NcRule) => void,
+  ): Promise<{ readonly rule: NcRule }>
+}
+
+/** The rule was written between the read a change was planned on and the write of that change. */
+class RuleMovedError extends Error {
+  override readonly name = 'RuleMovedError'
+}
+
+/** How many times a change is planned again on a rule others are writing, before it is refused. */
+const PLAN_TRIES = 5
+
+/**
+ * Write the two device lists of `rule`, planned on it as read; `null` = it was written since, and
+ * nothing was changed: the patch carries every condition, so it would undo the other edit.
+ */
+async function writeLists(
+  host: RowActionsHost,
+  rule: NcRule,
+  lists: RuleDeviceLists,
+  caller: CapCaller,
+): Promise<NcRule | null> {
+  const planned = JSON.stringify(rule.conditions)
+  try {
+    const written = await host.updateRule(
+      { ruleId: rule.id, patch: { conditions: conditionsWith(rule, lists) }, caller },
+      (stored) => {
+        if (stored.updatedAt !== rule.updatedAt || JSON.stringify(stored.conditions) !== planned) {
+          throw new RuleMovedError(`notification rule written meanwhile: ${rule.id}`)
+        }
+      },
+    )
+    return written.rule
+  } catch (err) {
+    if (err instanceof RuleMovedError) return null
+    throw err
+  }
 }
 
 interface Refused {
@@ -67,12 +105,11 @@ type RowRead = { readonly ok: true; readonly entry: NcOutboxEntry } | Refused
 
 /** Does the delivery name this device? A list names its devices; a single notice is about one. */
 function rowNamesDevice(entry: NcOutboxEntry, deviceId: number): boolean {
-  const spoken = spokenDevicesOf(entry)
-  if (spoken !== undefined) return spoken.includes(deviceId)
   const system = entry.payload.subject.systemEvent
-  if (entry.deviceId === deviceId || system?.deviceId === deviceId) return true
-  // A summary that is not only about devices keeps no list of them: its rows are taken at their word.
-  return system?.data['stateSummary'] === true
+  if (system?.listedDevices?.some((listed) => listed.deviceId === deviceId) === true) return true
+  const covered = entry.payload.coveredDeviceIds ?? system?.coveredDeviceIds
+  if (covered !== undefined) return covered.includes(deviceId)
+  return entry.deviceId === deviceId || system?.deviceId === deviceId
 }
 
 async function rowOf(host: RowActionsHost, input: NcRowDeviceInput): Promise<RowRead> {
@@ -270,16 +307,32 @@ export async function removeRowDeviceFromRule(
   const action = 'remove-from-rule'
   const row = await rowOf(host, input)
   if (!row.ok) return logRefusal(host, action, input, caller, row.reason)
-  const plan = planRemoval(host.rules.get(row.entry.ruleId), input.deviceId)
-  if (!plan.ok) return logRefusal(host, action, input, caller, plan.reason, row.entry.ruleId)
-  const { rule } = await host.updateRule({
-    ruleId: plan.rule.id,
-    patch: { conditions: conditionsWith(plan.rule, plan.lists) },
-    caller,
-  })
+  const { ruleId } = row.entry
+  for (let tries = 0; tries < PLAN_TRIES; tries += 1) {
+    const plan = planRemoval(host.rules.get(ruleId), input.deviceId)
+    if (!plan.ok) return logRefusal(host, action, input, caller, plan.reason, ruleId)
+    const rule = await writeLists(host, plan.rule, plan.lists, caller)
+    if (rule !== null) return removedFrom(host, input, caller, { plan, rule, entry: row.entry })
+  }
+  return logRefusal(host, action, input, caller, 'rule-changed', ruleId)
+}
+
+interface WrittenRemoval {
+  readonly plan: PlannedRemoval
+  /** The rule as the removal left it. */
+  readonly rule: NcRule
+  readonly entry: NcOutboxEntry
+}
+
+function removedFrom(
+  host: RowActionsHost,
+  input: NcRowDeviceInput,
+  caller: CapCaller,
+  { plan, rule, entry }: WrittenRemoval,
+): NcRowDeviceRemovalResult {
   host.logger.info('a device was taken out of a rule from a list row', {
     tags: { deviceId: input.deviceId },
-    meta: { ruleId: rule.id, change: plan.change, by: caller.userId, deliveryId: row.entry.id },
+    meta: { ruleId: rule.id, change: plan.change, by: caller.userId, deliveryId: entry.id },
   })
   return {
     ok: true,
@@ -330,11 +383,8 @@ export async function undoRuleDeviceChange(
   if (lists === null) return refuse('unsupported-rule')
   // Only the rule the change left: an edit in between is never overwritten.
   if (rule.updatedAt !== undo.ruleUpdatedAt) return refuse('rule-changed')
-  await host.updateRule({
-    ruleId: rule.id,
-    patch: { conditions: conditionsWith(rule, listsBefore(lists, undo)) },
-    caller,
-  })
+  const written = await writeLists(host, rule, listsBefore(lists, undo), caller)
+  if (written === null) return refuse('rule-changed')
   host.logger.info('a device was put back into a rule', {
     tags: { deviceId: undo.deviceId },
     meta: { ruleId: rule.id, change: undo.change, by: caller.userId },
@@ -355,26 +405,22 @@ export async function restoreRuleDevice(
     })
     return refused(reason)
   }
-  const rule = host.rules.get(input.ruleId)
-  if (rule === null) return refuse('rule-gone')
-  const lists = listsOf(rule)
-  if (lists === null) return refuse('unsupported-rule')
-  if (!lists.excluded.includes(input.deviceId)) return refuse('not-excluded')
-  await host.updateRule({
-    ruleId: rule.id,
-    patch: {
-      conditions: conditionsWith(rule, {
-        included: lists.included,
-        excluded: lists.excluded.filter((id) => id !== input.deviceId),
-      }),
-    },
-    caller,
-  })
-  host.logger.info('a rule speaks of a device again', {
-    tags: { deviceId: input.deviceId },
-    meta: { ruleId: rule.id, by: caller.userId },
-  })
-  return { ok: true, ruleId: rule.id }
+  for (let tries = 0; tries < PLAN_TRIES; tries += 1) {
+    const rule = host.rules.get(input.ruleId)
+    if (rule === null) return refuse('rule-gone')
+    const lists = listsOf(rule)
+    if (lists === null) return refuse('unsupported-rule')
+    if (!lists.excluded.includes(input.deviceId)) return refuse('not-excluded')
+    const excluded = lists.excluded.filter((id) => id !== input.deviceId)
+    const written = await writeLists(host, rule, { included: lists.included, excluded }, caller)
+    if (written === null) continue
+    host.logger.info('a rule speaks of a device again', {
+      tags: { deviceId: input.deviceId },
+      meta: { ruleId: rule.id, by: caller.userId },
+    })
+    return { ok: true, ruleId: rule.id }
+  }
+  return refuse('rule-changed')
 }
 
 /** The rules of system events that do not speak of every device. */

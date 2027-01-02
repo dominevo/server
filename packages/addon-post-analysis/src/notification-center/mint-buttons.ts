@@ -31,6 +31,7 @@ import type { NcMintButtonsInput, NcOutboxSystemEvent } from './dispatcher.js'
 import type { NcActionCatalog } from './rule-actions.js'
 import { NcRuleStore } from './rule-store.js'
 import { buildServerUpdateButtons, serverUpdateButtonRefusal } from './server-update-buttons.js'
+import { pressedDevicesOf } from './silenced-devices.js'
 import { NcTextCatalog } from './text-catalog.js'
 import {
   AlarmStandingSchema,
@@ -428,9 +429,11 @@ export async function mintButtons(
   //    the whole rule. ORDER IS DELIBERATE: notifiers keep the first
   //    `maxActions` buttons, so subject buttons (shortest window first) come
   //    before the rule-wide ones and a tight budget keeps the per-subject ones.
+  // A list that names only devices in danger offers no silence: its rows do, one by one (D1352).
+  const pressed = pressedDevicesOf(input.systemEvent)
   const snoozeSubject = addonSnoozeSubject(host.addonEventKinds, input.systemEvent)
   const snoozeFor = (scope: 'rule' | 'subject', subject: NcSnoozeSubject | undefined) =>
-    input.ownerUserId === undefined || stored === null
+    input.ownerUserId === undefined || stored === null || pressed?.length === 0
       ? []
       : buildSnoozeButtons({
           rule: stored,
@@ -459,10 +462,7 @@ export async function mintButtons(
                     : {}),
                 deviceId: input.deviceId,
                 // A list or a summary: the devices it names, so the press silences them (D1352).
-                ...(input.systemEvent?.coveredDeviceIds !== undefined &&
-                input.systemEvent.coveredDeviceIds.length > 0
-                  ? { deviceIds: input.systemEvent.coveredDeviceIds }
-                  : {}),
+                ...(pressed !== undefined ? { deviceIds: pressed } : {}),
                 actionId,
                 targetId: input.targetId,
                 expiresAt,

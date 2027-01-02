@@ -16,15 +16,41 @@ import type { IScopedLogger } from '@dominevo/types'
 import type { NcSnoozeGateInput } from './dispatcher.js'
 import type { NcStopRecipients } from './my-device-stop-verdict.js'
 import type { NcOutboxEntry } from './outbox.js'
+import type { NcSystemEventSubject } from './rule-engine.js'
+import { isSafetyRow } from './safety-notification.js'
 import type { NcSnoozeAsk } from './snooze-at-send.js'
 import { snoozeCoverage, type NcSnoozeVerdict } from './snooze-verdict.js'
 
-/** The devices a message filed under another device speaks for; `undefined` = its own `deviceId`. */
+/**
+ * The devices a message filed under another device speaks for; `undefined` = its own `deviceId`.
+ * A list that also says something of no device (a node, a danger) speaks for where it is filed
+ * too: a silence of every device it names does not cover the rest of it.
+ */
 export function spokenDevicesOf(
-  row: Pick<NcOutboxEntry, 'payload'>,
+  row: Pick<NcOutboxEntry, 'payload' | 'deviceId'>,
 ): readonly number[] | undefined {
-  const covered = row.payload.coveredDeviceIds ?? row.payload.subject.systemEvent?.coveredDeviceIds
-  return covered !== undefined && covered.length > 0 ? covered : undefined
+  const { systemEvent } = row.payload.subject
+  const covered = row.payload.coveredDeviceIds ?? systemEvent?.coveredDeviceIds
+  if (covered !== undefined && covered.length > 0) return covered
+  const listed = systemEvent?.listedDevices ?? []
+  return listed.length > 0
+    ? [...new Set([...listed.map(({ deviceId }) => deviceId), row.deviceId])]
+    : undefined
+}
+
+/**
+ * The devices a silence pressed on the WHOLE message covers; `undefined` = the message names none.
+ * Empty = it names only devices in danger, which one press on a list never silences.
+ */
+export function pressedDevicesOf(
+  system: NcSystemEventSubject | undefined,
+): readonly number[] | undefined {
+  const covered = system?.coveredDeviceIds
+  if (covered !== undefined && covered.length > 0) return covered
+  const listed = system?.listedDevices ?? []
+  if (listed.length === 0) return undefined
+  const inDanger = new Set(listed.flatMap(({ deviceId, danger }) => (danger ? [deviceId] : [])))
+  return listed.map(({ deviceId }) => deviceId).filter((deviceId) => !inDanger.has(deviceId))
 }
 
 export interface NcDeviceSilenceHost {
@@ -42,6 +68,8 @@ export interface NcDeviceSilenceQuery {
   readonly ruleName: string
   readonly targetId: string
   readonly deviceIds: readonly number[]
+  /** The class the message's row will carry, so a window limited to classes answers as at the send. */
+  readonly className?: string
   readonly at: number
 }
 
@@ -91,20 +119,24 @@ export async function silencedDevicesOfTarget(
   const asked = [...new Set(query.deviceIds)]
   if (asked.length === 0 || !host.anyWindow()) return NONE
   const owners = await ownersOf(host, { ...query, deviceIds: asked })
-  const { ruleId, ruleName, targetId, at } = query
+  const { ruleId, ruleName, targetId, className, at } = query
+  const classed = className === undefined ? {} : { className }
   const silenced = asked.filter((deviceId) =>
-    coveredFor(host, { ruleId, ruleName, deviceId, at }, targetId, owners),
+    coveredFor(host, { ruleId, ruleName, deviceId, ...classed, at }, targetId, owners),
   )
   return silenced.length === 0 ? NONE : new Set(silenced)
 }
 
-/** `ask` is what the send gate would be asked about this very row (`NcDispatcher.snoozeAskOf`). */
+/**
+ * `ask` is what the send gate would be asked about this very row (`NcDispatcher.snoozeAskOf`). A
+ * row that tells of a danger is never left out of a list, as a person's own stop never does it.
+ */
 export async function isRowSilencedForTarget(
   host: NcDeviceSilenceHost,
-  row: Pick<NcOutboxEntry, 'ruleId' | 'targetId' | 'deviceId'>,
+  row: Pick<NcOutboxEntry, 'ruleId' | 'targetId' | 'deviceId' | 'payload'>,
   ask: NcSnoozeAsk,
 ): Promise<boolean> {
-  if (!host.anyWindow()) return false
+  if (!host.anyWindow() || isSafetyRow(row)) return false
   const owners = await ownersOf(host, { ...row, deviceIds: ask.deviceIds ?? [row.deviceId] })
   return coveredFor(host, ask, row.targetId, owners)
 }

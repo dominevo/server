@@ -57,6 +57,8 @@ export interface NcStateSectionResult {
   readonly items: readonly NcStateItem[]
   /** Why it is unavailable. */
   readonly reason?: string
+  /** Items of this section left out because the recipient silenced the device. Absent = none. */
+  readonly silencedCount?: number
 }
 
 /** Why an item the state held is not in the summary. */
@@ -189,14 +191,19 @@ export function withoutDevices(
 ): NcStateSummary {
   const isOut = (deviceId: number | undefined): boolean =>
     stopped.has(deviceId ?? -1) || silenced.has(deviceId ?? -1)
-  const items = summary.sections.flatMap((section) => section.items)
-  const silencedCount = items.filter(
-    ({ subject }) => !stopped.has(subject.deviceId ?? -1) && silenced.has(subject.deviceId ?? -1),
-  ).length
-  const sections = summary.sections.map((section) => ({
-    ...section,
-    items: section.items.filter(({ subject }) => !isOut(subject.deviceId)),
-  }))
+  const silencedIn = (items: readonly NcStateItem[]): number =>
+    items.filter(
+      ({ subject }) => !stopped.has(subject.deviceId ?? -1) && silenced.has(subject.deviceId ?? -1),
+    ).length
+  const silencedCount = silencedIn(summary.sections.flatMap(({ items }) => items))
+  const sections = summary.sections.map((section) => {
+    const own = silencedIn(section.items)
+    return {
+      ...section,
+      items: section.items.filter(({ subject }) => !isOut(subject.deviceId)),
+      ...(own > 0 ? { silencedCount: own } : {}),
+    }
+  })
   return {
     ...summary,
     sections,
@@ -250,6 +257,8 @@ export interface NcStateSectionText {
    * heading the row's title already carries; the "unavailable" sentence as is.
    */
   readonly body: string
+  /** The body with how many of its items were left out for the recipient's silence (D1352). */
+  readonly said: string
   /** Items in the section — `0` for an unavailable one. */
   readonly count: number
   readonly status: NcStateSectionResult['status']
@@ -512,6 +521,7 @@ export function stateSummaryText(input: NcStateSummaryTextInput): NcStateSummary
       title: sectionTitle(input, section),
       text: words.block,
       body: words.body,
+      said: withSilencedNote(input.texts, words.body, section.silencedCount),
       count: section.items.length,
       status: section.status,
       itemNames: words.itemNames,
@@ -560,8 +570,9 @@ function combinedText(
 function singleSummaryText(input: NcStateSummaryTextInput, item: NcStateItem): NcStateSummaryText {
   const { sentence, itemName } = singleWords(input, item, input.single ?? { pinned: false })
   const itemNames = itemName.length > 0 ? [itemName] : []
+  const own = input.summary.sections.find(({ id }) => id === 'consumables')
   return {
-    text: sentence,
+    text: withSilencedNote(input.texts, sentence, input.summary.silencedCount),
     count: 1,
     // Every section of the summary has its variable, empty but the one that speaks.
     sectionVars: {
@@ -577,6 +588,7 @@ function singleSummaryText(input: NcStateSummaryTextInput, item: NcStateItem): N
         title: input.texts.text({ key: 'summary.section.consumables' }),
         text: sentence,
         body: sentence,
+        said: withSilencedNote(input.texts, sentence, own?.silencedCount),
         count: 1,
         status: 'read',
         itemNames,
