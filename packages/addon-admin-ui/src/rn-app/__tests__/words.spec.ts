@@ -62,3 +62,26 @@ describe.each([
     expect(app['dashboardsApp.command.commandFailed']).toBe(tile.commandFailed)
   })
 })
+
+/**
+ * A cluster tile two cells wide gives a node's name what its state leaves: the name gives way, never
+ * the state. "spento da 5 h" left "Gar…" of "Garage"; the state of a node that is off is therefore
+ * kept as short as the English one, in the app and on the web page.
+ */
+describe('the state of a node that is off', () => {
+  const since = '5 h'
+  const said = (text: string): string => text.replace('{{since}}', since)
+
+  it.each([
+    ['the app', itCatalog['dashboardsApp.system.offSince'], en['dashboardsApp.system.offSince']],
+    ['the web page', webIt.dashboards.system.offSince, webEn.dashboards.system.offSince],
+  ])('is no longer in Italian than in English, in %s', (_where, italian, english) => {
+    expect(said(italian)).toContain(since)
+    expect(said(italian).length).toBeLessThanOrEqual(said(english).length)
+  })
+
+  it('says the same on both clients', () => {
+    expect(itCatalog['dashboardsApp.system.offSince']).toBe(webIt.dashboards.system.offSince)
+    expect(itCatalog['dashboardsApp.system.off']).toBe(webIt.dashboards.system.off)
+  })
+})

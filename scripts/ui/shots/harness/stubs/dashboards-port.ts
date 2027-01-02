@@ -11,6 +11,8 @@ import {
   DEMO_TABLET,
   DEMO_USAGE,
 } from '@admin/dashboards/__fixtures__/demo-home'
+import { DEMO_ATTENTION } from '@admin/dashboards/__fixtures__/demo-attention'
+import { DEMO_SYSTEM } from '@admin/dashboards/__fixtures__/demo-system'
 import { DEMO_EXTRAS } from '@admin/dashboards/__fixtures__/demo-extras'
 import { DEMO_LARGE } from '@admin/dashboards/__fixtures__/demo-large'
 import { completeHome } from '@admin/dashboards/__fixtures__/demo-complete'
@@ -56,6 +58,8 @@ const HOMES: ReadonlyMap<string | null, typeof DEMO_HOME> = new Map([
   ['readings', DEMO_READINGS],
   ['rooms', DEMO_ROOMS],
   ['extras', DEMO_EXTRAS],
+  ['attention', DEMO_ATTENTION],
+  ['system', DEMO_SYSTEM],
 ])
 
 /** Every device whose whole card has a sample, or those of `of`. */

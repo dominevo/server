@@ -5,8 +5,16 @@ import { FormField, ScopeList, Select, Textarea, TIMEZONES } from '@dominevo/ui-
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCalendars } from '../data/use-calendars'
+import {
+  ATTENTION_SHOWS,
+  attentionShowOf,
+  BATTERY_CHOICES,
+  batteryPercentOf,
+  showsBatteries,
+} from '../model/attention'
 import type { GridSize } from '../model/layout'
 import type { StyleSubject } from '../model/style-sizes'
+import { SYSTEM_VIEWS, systemViewOf } from '../model/system'
 import { listSetting, textSetting } from '../widgets/widget-props'
 import { HomePlaceField } from './PeopleFields'
 import { PlaceField } from './PlaceField'
@@ -134,6 +142,65 @@ function CalendarsField({ widget, onChange }: WidgetFieldsProps): ReactNode {
   )
 }
 
+/** What needs a hand: which family, and under what a battery is low. A default is not stored. */
+function AttentionFields({ widget, onChange }: WidgetFieldsProps): ReactNode {
+  const { t } = useTranslation()
+  const show = attentionShowOf(widget.config['show'])
+  const percent = batteryPercentOf(widget.config['batteryPercent'])
+  // A threshold set elsewhere that is none of the offered ones is shown, and kept.
+  const percents = [...new Set([...BATTERY_CHOICES, ...(percent === undefined ? [] : [percent])])]
+  const showLabel = t('dashboards.edit.settings.show')
+  const percentLabel = t('dashboards.edit.settings.batteryPercent')
+  return (
+    <>
+      <FormField label={showLabel}>
+        <Select
+          aria-label={showLabel}
+          value={show}
+          onChange={({ target }) => onChange('show', target.value === 'all' ? '' : target.value)}
+          options={ATTENTION_SHOWS.map((value) => ({
+            value,
+            label: t(`dashboards.attention.${value}`),
+          }))}
+        />
+      </FormField>
+      {showsBatteries(show) && (
+        <FormField label={percentLabel}>
+          <Select
+            aria-label={percentLabel}
+            value={percent === undefined ? '' : String(percent)}
+            onChange={({ target }) =>
+              onChange('batteryPercent', target.value === '' ? '' : Number(target.value))
+            }
+            options={[
+              { value: '', label: t('dashboards.edit.settings.asNotifications') },
+              ...percents
+                .sort((a, b) => a - b)
+                .map((one) => ({ value: String(one), label: `${one}%` })),
+            ]}
+          />
+        </FormField>
+      )}
+    </>
+  )
+}
+
+/** The tile of the administrators: which of its views. */
+function SystemViewField({ widget, onChange }: WidgetFieldsProps): ReactNode {
+  const { t } = useTranslation()
+  const label = t('dashboards.edit.settings.show')
+  return (
+    <FormField label={label}>
+      <Select
+        aria-label={label}
+        value={systemViewOf(widget.config['view'])}
+        onChange={({ target }) => onChange('view', target.value === 'system' ? '' : target.value)}
+        options={SYSTEM_VIEWS.map((value) => ({ value, label: t(`dashboards.system.${value}`) }))}
+      />
+    </FormField>
+  )
+}
+
 /** Characters: the whole document has a bound in bytes. */
 const NOTE_LENGTH = 4000
 
@@ -162,6 +229,10 @@ export function WidgetFields(props: WidgetFieldsProps): ReactNode {
       return <ZoneField {...props} />
     case 'note':
       return <TextField {...props} />
+    case 'attention':
+      return <AttentionFields {...props} />
+    case 'system':
+      return <SystemViewField {...props} />
     default:
       return null
   }

@@ -16750,7 +16750,9 @@
       "energy": "Energia",
       "room-lights": "Luci di una stanza",
       "room": "Stanza",
-      "people": "Persone in casa"
+      "people": "Persone in casa",
+      "attention": "Da sistemare",
+      "system": "Sistema"
     },
     "tile": {
       "device": "Dispositivo",
@@ -16945,6 +16947,14 @@
         "people": {
           "title": "Persone in casa",
           "description": "Chi è in casa, e da quando qualcuno è fuori"
+        },
+        "attention": {
+          "title": "Da sistemare",
+          "description": "Batterie scariche, consumabili da sostituire e dispositivi scollegati"
+        },
+        "system": {
+          "title": "Sistema",
+          "description": "Nodi, registrazioni, spazio e cosa va guardato, per gli amministratori"
         }
       },
       "settings": {
@@ -16994,7 +17004,10 @@
         "oneCamera": "Scegli almeno una telecamera.",
         "line": "Riga sotto l'icona",
         "lineValue": "Valore",
-        "lineName": "Nome"
+        "lineName": "Nome",
+        "show": "Mostra",
+        "batteryPercent": "Batteria scarica sotto",
+        "asNotifications": "Come le notifiche"
       },
       "problem": {
         "title": "Le modifiche non sono state salvate",
@@ -17598,6 +17611,110 @@
       "home": "Home",
       "refused": "Il telecomando non ha inviato questo tasto.",
       "unknown": "Questo tasto potrebbe non essere stato inviato."
+    },
+    "attention": {
+      "batteries": "Batterie",
+      "consumables": "Consumabili",
+      "offline": "Scollegati",
+      "all": "Da sistemare",
+      "batteriesLabel": "batterie",
+      "consumablesLabel": "consum.",
+      "offlineLabel": "scollegati",
+      "batteriesShort": "Batterie",
+      "consumablesShort": "Consum.",
+      "offlineShort": "Scollegati",
+      "allShort": "Da fare",
+      "batteriesCount_one": "{{count}} scarica",
+      "batteriesCount_other": "{{count}} scariche",
+      "consumablesCount_one": "{{count}} da fare",
+      "consumablesCount_other": "{{count}} da fare",
+      "days_one": "{{count}} g",
+      "days_other": "{{count}} g",
+      "hours_one": "{{count}} h",
+      "hours_other": "{{count}} h",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "fine": "A posto",
+      "more_one": "{{count}} altro",
+      "more_other": "altri {{count}}",
+      "notRead": "Non lette",
+      "notReadSince": "Non lette dalle {{time}}",
+      "reading": "Lettura…",
+      "sent": "inviato",
+      "unread_one": "{{count}} non letto",
+      "unread_other": "{{count}} non letti",
+      "word": {
+        "low": "basso",
+        "critical": "critico",
+        "empty": "vuoto",
+        "full": "pieno",
+        "replace": "da cambiare",
+        "offline": "scollegato",
+        "waiting": "in attesa",
+        "failed": "fallito"
+      },
+      "openList": "Apri l'elenco",
+      "replace": {
+        "label": "Segna {{item}} come sostituito",
+        "title": "Segnare {{item}} come sostituito?",
+        "message": "L'hub dice a {{device}} che {{item}} è stato sostituito. La riga resta come inviata finché il dispositivo non riporta il nuovo livello.",
+        "confirm": "Segna come sostituito",
+        "failed": "{{item}} di {{device}} non è stato segnato come sostituito: l'hub non l'ha confermato. Riprova."
+      }
+    },
+    "system": {
+      "system": "Sistema",
+      "cluster": "Cluster",
+      "recordings": "Registrazioni",
+      "storage": "Spazio",
+      "systemShort": "Sistema",
+      "clusterShort": "Cluster",
+      "recordingsShort": "Registra",
+      "storageShort": "Spazio",
+      "toSee_one": "{{count}} da vedere",
+      "toSee_other": "{{count}} da vedere",
+      "notRead": "Non letto",
+      "notReadSince": "Non letto dalle {{time}}",
+      "adminOnly": "Solo per gli amministratori",
+      "part": {
+        "batteries": "batterie",
+        "consumables": "consum.",
+        "offline": "scollegati",
+        "nodesDown_one": "nodo giù",
+        "nodesDown_other": "nodi giù",
+        "updates": "aggiorn.",
+        "storage": "spazio"
+      },
+      "of": "{{count}} su {{total}}",
+      "on": "{{count}} su {{total}} accesi",
+      "off": "giù",
+      "offSince": "giù da {{since}}",
+      "stopped": "ferma",
+      "stoppedSince": "ferma da {{since}}",
+      "days_one": "{{count}} giorno",
+      "days_other": "{{count}} giorni",
+      "left": "Restano {{size}}",
+      "used": "{{percent}}% usato",
+      "diskNotRead": "Disco non letto",
+      "ofShort": "{{count}}/{{total}}",
+      "adminOnlyShort": "Solo admin"
+    },
+    "demo": {
+      "door": "Porta cantina",
+      "window": "Sensore finestra",
+      "remote": "Telecomando",
+      "purifier": "Purificatore",
+      "filter": "Filtro aria",
+      "printer": "Stampante",
+      "toner": "Toner nero",
+      "plug": "Presa giardino",
+      "study": "Studio",
+      "garage": "Garage",
+      "garden": "Giardino",
+      "entrance": "Ingresso",
+      "gate": "Cancello",
+      "footage": "Filmati",
+      "events": "Immagini degli eventi"
     }
   },
   "apps": {

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The app the viewer downloads is about a fifth smaller: its bundle no longer carries white space
+
 ## [0.1.25] - 2027-01-01
 
 ### Added

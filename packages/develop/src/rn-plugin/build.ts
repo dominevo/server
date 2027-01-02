@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { transformSync } from '@babel/core'
 import type { AppBuildManifest } from '@dominevo/types/node'
-import { build, type Metafile, type Plugin } from 'esbuild'
+import { build, type Metafile, type Plugin, transformSync as packSync } from 'esbuild'
 
 /**
  * Babel resolves a plugin NAME from the directory being built, not from this package: an addon repo that
@@ -125,7 +125,17 @@ function lowerBlockScoping(file: string): void {
   if (result === null || result.code === null || result.code === undefined) {
     throw new Error(`block-scoping transform produced no output for ${file}`)
   }
-  writeFileSync(file, result.code)
+  writeFileSync(file, withoutWhiteSpace(result.code))
+}
+
+/**
+ * The phone downloads and compiles every byte, and indentation is about a fifth of a bundle. Only the
+ * white space goes, and it goes LAST, because the block-scoping pass prints the code again: every name
+ * stays as written, so an error on the phone still names its function (its place is a column of a long
+ * line, no longer a line). Shortening names or rewriting syntax is not done here.
+ */
+function withoutWhiteSpace(code: string): string {
+  return packSync(code, { loader: 'js', minifyWhitespace: true, legalComments: 'none' }).code
 }
 
 const hostModuleOf = (path: string): string | undefined =>

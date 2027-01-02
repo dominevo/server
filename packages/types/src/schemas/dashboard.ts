@@ -163,6 +163,8 @@ export const CoreWidgetIdSchema = z.enum([
   'room',
   'room-lights',
   'people',
+  'attention',
+  'system',
 ])
 export type CoreWidgetId = z.infer<typeof CoreWidgetIdSchema>
 
@@ -465,6 +467,8 @@ export const CORE_WIDGET_ACCESS: Readonly<Record<CoreWidgetId, DashboardAccessLe
   room: 'view',
   'room-lights': 'view',
   people: 'view',
+  attention: 'view',
+  system: 'view',
 }
 
 export interface DashboardDeviceUse {

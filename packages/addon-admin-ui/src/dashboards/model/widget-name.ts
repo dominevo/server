@@ -33,6 +33,8 @@ export const CORE_WIDGET_DEVICES: Readonly<Record<CoreWidgetId, WidgetDeviceCoun
   people: 'none',
   clock: 'none',
   note: 'none',
+  attention: 'none',
+  system: 'none',
 }
 
 /** `null` for a widget of an addon, and for a core widget from a newer hub. */

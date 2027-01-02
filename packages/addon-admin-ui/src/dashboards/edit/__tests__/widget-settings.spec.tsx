@@ -3,7 +3,7 @@ import type { DeviceTile } from '@dominevo/types'
 import type { DashboardPage } from '@dominevo/types/client'
 import { ConfirmDialogProvider, type DeviceScopeListProps } from '@dominevo/ui-library'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -183,21 +183,39 @@ describe('the look', () => {
   })
 })
 
+const pick = (name: string, choice: string): void => {
+  fireEvent.click(screen.getByRole('combobox', { name }))
+  fireEvent.click(screen.getByRole('option', { name: choice }))
+}
+
 describe('a widget of no device', () => {
-  function open(widgetId: string, config: Record<string, unknown> = {}) {
+  function open(widgetId: string, config: Record<string, unknown> = {}, size = { w: 4, h: 1 }) {
     const onDone = vi.fn<(change: WidgetChange) => void>()
+    const nothing = (): void => undefined
     draw(
-      <WidgetSettings
-        widget={widget('one00001', widgetId, [], config)}
-        name="One"
-        ownName="One"
-        pages={[]}
-        size={{ w: 4, h: 1 }}
-        columns={12}
-        editing={EDITING}
-        onDone={onDone}
-        onClose={() => undefined}
-      />,
+      // The page the editor stands on: the tile drawn beside its settings asks it for its device.
+      <PageTilesContext.Provider
+        value={{
+          tileOf: () => ({ status: 'pending' }),
+          stale: false,
+          connected: true,
+          reload: nothing,
+          replace: nothing,
+          settle: nothing,
+        }}
+      >
+        <WidgetSettings
+          widget={widget('one00001', widgetId, [], config)}
+          name="One"
+          ownName="One"
+          pages={[]}
+          size={size}
+          columns={12}
+          editing={EDITING}
+          onDone={onDone}
+          onClose={() => undefined}
+        />
+      </PageTilesContext.Provider>,
     )
     return () => {
       fireEvent.click(screen.getByRole('button', { name: 'Done' }))
@@ -236,6 +254,44 @@ describe('a widget of no device', () => {
     expect(open('clock', { timeZone: 'Moon/Crater' })()?.config).toEqual({
       timeZone: 'Moon/Crater',
     })
+  })
+  it('asks what a tile of what needs a hand shows and under what a battery is low', () => {
+    const done = open('attention', { kept: 1 })
+    pick('Show', 'Batteries')
+    pick('Battery low under', '30%')
+    expect(done()?.config).toEqual({ kept: 1, show: 'batteries', batteryPercent: 30 })
+    cleanup()
+    // What is the default is not stored, and a threshold means nothing where no battery is shown.
+    const back = open('attention', { show: 'batteries', batteryPercent: 30 })
+    pick('Battery low under', 'As the notifications')
+    pick('Show', 'To fix')
+    expect(back()?.config).toEqual({})
+    pick('Show', 'Offline')
+    expect(screen.queryByRole('combobox', { name: 'Battery low under' })).toBeNull()
+  })
+  it('keeps a battery threshold this version does not offer', () => {
+    const done = open('attention', { batteryPercent: 17 })
+    expect(
+      screen.getByRole<HTMLButtonElement>('combobox', { name: 'Battery low under' }).value,
+    ).toBe('17')
+    expect(done()?.config).toEqual({ batteryPercent: 17 })
+  })
+  it('asks which view the tile of the system shows', () => {
+    const done = open('system')
+    pick('Show', 'Recordings')
+    expect(done()?.config).toEqual({ view: 'recordings' })
+  })
+  it('draws both from an invented house while they are set: nothing of the home is read for it', () => {
+    open('attention', {}, { w: 4, h: 2 })
+    const drawn = within(screen.getByRole('region', { name: /Preview/ }))
+    expect(drawn.getAllByText('Cellar door').length).toBeGreaterThan(0)
+    pick('Show', 'Offline')
+    expect(drawn.queryByText('Cellar door')).toBeNull()
+    expect(drawn.getAllByText('Garden plug').length).toBeGreaterThan(0)
+    cleanup()
+    open('system', { view: 'cluster' }, { w: 4, h: 2 })
+    const nodes = within(screen.getByRole('region', { name: /Preview/ }))
+    expect(nodes.getAllByText('Study').length).toBeGreaterThan(0)
   })
   it('has a colour for its icon only when it draws one, without a word about states', () => {
     open('agenda')

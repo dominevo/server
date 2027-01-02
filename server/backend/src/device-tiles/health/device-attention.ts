@@ -33,6 +33,8 @@ export interface AttentionInput {
   /** `null` = the house could not be read. */
   readonly fleet: AttentionFleet | null
   readonly sees: (deviceId: number) => boolean
+  /** The person may mark a consumable as replaced: only they are told which ones can be. */
+  readonly mayReset?: boolean | undefined
   /** The open episodes and the cluster's threshold; `null` = they could not be read. */
   readonly standing: NcStandingState | null
   readonly families: readonly DeviceAttentionFamilyId[]
@@ -76,6 +78,7 @@ const ItemSchema = z.object({
   level: z.number().nullable().catch(null),
   status: z.string().nullish().catch(null),
   kind: z.string().optional().catch(undefined),
+  resettable: z.boolean().optional().catch(undefined),
 })
 type Item = z.infer<typeof ItemSchema>
 const ItemsSchema = z.object({ items: z.array(z.unknown()) })
@@ -235,6 +238,9 @@ function consumablesOf(fleet: AttentionFleet, input: AttentionInput): JudgedFami
         item: {
           key: item.key,
           name: widgetText(keyedLabelText(item.label, item, input.lookup)),
+          ...(input.mayReset === true && item.resettable !== undefined
+            ? { resettable: item.resettable }
+            : {}),
         },
         level: item.level === null ? null : percent(item.level),
         word: verdict === 'full' ? 'full' : lowWord(item),

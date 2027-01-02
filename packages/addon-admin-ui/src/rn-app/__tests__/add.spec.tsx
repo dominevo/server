@@ -3,7 +3,7 @@
  * see, drawn as the tile it would be, several at once, at the end of the section and in the draft only.
  */
 import type { TileSections } from '@dominevo/types'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { camera, lampOff, playerPlaying } from '../../dashboards/__fixtures__/tiles'
 import { deviceWidgetOf } from '../../dashboards/model/device-start'
@@ -19,7 +19,7 @@ import { fittedScale } from '../edit/add/FittedTiles'
 import { listedSizeOf, listedStartOf } from '../edit/add/listed-start'
 import { scaleOfTile } from '../edit/sizes'
 import { open } from './command-screen'
-import { host, resetHost } from './host-stubs/viewer-kit'
+import { change, host, resetHost } from './host-stubs/viewer-kit'
 
 beforeEach(() => resetHost())
 afterEach(cleanup)
@@ -327,5 +327,108 @@ describe('the Add sheet', () => {
     await waitFor(() => expect(hub.updates).toHaveLength(1))
     const [page] = Reflect.get(Object(hub.updates[0]), 'pages')
     expect(page.sections[0].widgets.at(-1)).toMatchObject({ widgetId: 'clock', devices: [] })
+  })
+
+  it('offers what needs a hand drawn from an invented house: the hub is asked nothing for it', async () => {
+    await adding(serve())
+    chip('Widgets')
+    const offered = await screen.findByTestId('add-widget-attention')
+    expect(within(offered).getByText('Cellar door')).toBeTruthy()
+    expect(within(offered).getByText('4%')).toBeTruthy()
+    expect(host.calls).not.toContain('deviceTiles.getDeviceAttention')
+  })
+
+  it('offers the tile of the system to an administrator only', async () => {
+    await adding(serve())
+    chip('Widgets')
+    await screen.findByTestId('add-widget-attention')
+    expect(screen.queryByTestId('add-widget-system')).toBeNull()
+    cleanup()
+    resetHost()
+    const hub = serve()
+    await adding(hub)
+    act(() => change({ admin: true }))
+    chip('Widgets')
+    const offered = await screen.findByTestId('add-widget-system')
+    // The invented summary: a count for each part, and no read of the hub.
+    expect(within(offered).getByLabelText('batteries, 3')).toBeTruthy()
+    expect(host.calls).not.toContain('deviceTiles.getSystemSummary')
+    fireEvent.click(offered)
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 tile' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(hub.updates).toHaveLength(1))
+    const [page] = Reflect.get(Object(hub.updates[0]), 'pages')
+    expect(page.sections[0].widgets.at(-1)).toMatchObject({ widgetId: 'system', devices: [] })
+  })
+})
+
+describe('the settings of a tile', () => {
+  /** Adds the widget offered under `id`, chooses it on the page and opens its settings. */
+  async function settingsOf(id: string): Promise<HTMLElement> {
+    fireEvent.click(await screen.findByTestId(`add-widget-${id}`))
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 tile' }))
+    await waitFor(() => expect(screen.queryByTestId('add-sheet')).toBeNull())
+    const tiles = screen.getAllByTestId(/^arrange-/)
+    const added = tiles.at(-1)
+    if (added === undefined) throw new Error('nothing was added')
+    fireEvent.click(added)
+    fireEvent.click(
+      within(await screen.findByTestId('selection-bar')).getByRole('button', { name: 'Settings' }),
+    )
+    return screen.findByTestId('settings-sheet')
+  }
+  const lastWidget = (hub: Hub): unknown => {
+    const [page] = Reflect.get(Object(hub.updates[0]), 'pages')
+    return page.sections[0].widgets.at(-1)
+  }
+
+  it('sets what a tile of what needs a hand shows and under what a battery is low', async () => {
+    const hub = serve()
+    await adding(hub)
+    chip('Widgets')
+    const sheet = await settingsOf('attention')
+    expect(within(sheet).getByRole('button', { name: 'To fix', pressed: true })).toBeTruthy()
+    expect(
+      within(sheet).getByRole('button', { name: 'As the notifications', pressed: true }),
+    ).toBeTruthy()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Batteries' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: '30%' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(hub.updates).toHaveLength(1))
+    expect(lastWidget(hub)).toMatchObject({
+      widgetId: 'attention',
+      config: { show: 'batteries', batteryPercent: 30 },
+    })
+  })
+
+  it('asks no threshold of a tile that shows no battery', async () => {
+    await adding(serve())
+    chip('Widgets')
+    const sheet = await settingsOf('attention')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Offline' }))
+    expect(within(sheet).queryByRole('button', { name: '30%' })).toBeNull()
+  })
+
+  it('sets which view the tile of the system shows', async () => {
+    const hub = serve()
+    await adding(hub)
+    act(() => change({ admin: true }))
+    chip('Widgets')
+    const sheet = await settingsOf('system')
+    expect(within(sheet).getByRole('button', { name: 'System', pressed: true })).toBeTruthy()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Recordings' }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(hub.updates).toHaveLength(1))
+    expect(lastWidget(hub)).toMatchObject({ widgetId: 'system', config: { view: 'recordings' } })
+  })
+
+  it('offers no settings for a tile that has none', async () => {
+    await adding(serve())
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByTestId('arrange-widlamp1'))
+    const bar = within(await screen.findByTestId('selection-bar'))
+    expect(bar.queryByRole('button', { name: 'Settings' })).toBeNull()
   })
 })

@@ -88,6 +88,30 @@ export function createHubReads(client: KitCapClient): DashboardHubReads {
       getTiles: read(client, 'deviceTiles', 'getTiles', tiles.getTiles.output),
       listSections: read(client, 'deviceTiles', 'listSections', tiles.listSections.output),
       resolveWidgets: read(client, 'deviceTiles', 'resolveWidgets', tiles.resolveWidgets.output),
+      getDeviceAttention: read(
+        client,
+        'deviceTiles',
+        'getDeviceAttention',
+        tiles.getDeviceAttention.output,
+      ),
+      getSystemSummary: read(
+        client,
+        'deviceTiles',
+        'getSystemSummary',
+        tiles.getSystemSummary.output,
+      ),
+      getClusterSummary: read(
+        client,
+        'deviceTiles',
+        'getClusterSummary',
+        tiles.getClusterSummary.output,
+      ),
+      getRecordingSummary: read(
+        client,
+        'deviceTiles',
+        'getRecordingSummary',
+        tiles.getRecordingSummary.output,
+      ),
     },
     places: { list: read(client, 'places', 'list', placesCapability.methods.list.output) },
     deviceManager: {

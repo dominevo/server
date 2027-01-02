@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dashboards app, arranging in a browser: letting go of a tile's corner with the mouse no longer lets the chosen tile go
+- Dashboards: a tile of what needs a hand (low batteries, consumables, devices offline, or all together) at every size, with the whole list behind its title; an administrator marks a consumable as replaced from it
+- The app the viewer downloads is about a fifth smaller: its bundle no longer carries white space
+- Dashboards on the web: an administrator marks a consumable as replaced from the tile of what needs a hand or from its list; the row says sent until the device reports its new level
+- Dashboards: a System tile for administrators, on the phone and on the web - the summary of the system, the nodes of the cluster with their processor and memory, the recordings of each camera with what is left on the disk, or the storage. What was not read is a dash, never a zero; a person who is no administrator reads that the tile is not for them.
+- Dashboards: a tile that could not be read says since when, in the person's own clock, where the last good read is known; a small tile says only that it was not read.
+- Dashboards: the tiles To fix and System are offered in the Add sheet of the phone (System to administrators only) drawn from an invented house, and both are set on the phone and on the web: what to show, under what a battery is low, which view of the system
+
 ## [0.1.242] - 2027-01-01
 
 ### Added

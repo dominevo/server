@@ -3,6 +3,7 @@ import { type DeviceSearchRequires, DeviceType } from '@dominevo/types'
 import type { CoreWidgetId } from '@dominevo/types/client'
 import type { WidgetMetadataEntry, WidgetRegistry } from '@dominevo/ui-library'
 import {
+  Activity,
   BatteryMedium,
   Calculator,
   CalendarDays,
@@ -21,6 +22,7 @@ import {
   Sofa,
   StickyNote,
   Users,
+  Wrench,
   Zap,
 } from 'lucide-react'
 import type { GridSize } from '../model/layout'
@@ -113,6 +115,8 @@ export const CORE_OFFERS: readonly CoreOffer[] = [
   { source: 'core', id: 'room', icon: Sofa, needsRoom: true },
   { source: 'core', id: 'room-lights', icon: Lamp, needsRoom: true },
   { source: 'core', id: 'people', icon: Users },
+  { source: 'core', id: 'attention', icon: Wrench },
+  { source: 'core', id: 'system', icon: Activity, adminOnly: true },
   { source: 'core', id: 'clock', icon: Clock },
   { source: 'core', id: 'note', icon: StickyNote },
 ]

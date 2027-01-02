@@ -1,4 +1,14 @@
 /** The tiles and the history of the demo dashboards; the dashboards are in `stubs/dashboards-port.ts`. */
+import {
+  type DemoAttentionInput,
+  demoAttention,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-attention'
+import {
+  clusterSummary,
+  recordingSummary,
+  systemFine,
+  systemSummary,
+} from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/system-answers'
 import { demoAnswerOf } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-auto'
 import { DEMO_TILES } from '../../../../packages/addon-admin-ui/src/dashboards/__fixtures__/demo-home'
 import {
@@ -96,6 +106,17 @@ const HOUR_MS = 3_600_000
 /** A bathroom: a shower in the middle of the day. */
 const damp = (t: number, from: number): number =>
   50 + 28 * Math.exp(-(((t - from) / HOUR_MS - 12) ** 2) / 9)
+
+/**
+ * `?dashboards=system`: what the hub tells the tile of the administrators. `&sys=refused`: a
+ * person who is no administrator; `&sys=away`: no answer; `&sys=fine`: nothing to see.
+ */
+function systemTold<T>(fine: (now: number) => T, usual: (now: number) => T): unknown {
+  const wanted = new URLSearchParams(window.location.search).get('sys')
+  if (wanted === 'refused') return { status: 'refused', reason: 'not-admin' }
+  if (wanted === 'away') return { __error: 'no answer' }
+  return (wanted === 'fine' ? fine : usual)(Date.now())
+}
 
 /** What the sensors of the large readings measure (`?dashboards=readings`). */
 const DAMP = new Set([171, 179])
@@ -596,6 +617,12 @@ export default defineFixtures({
     'addonWidgets.listWidgets': listWidgets,
     'addons.list': addonNames,
     'deviceTiles.getTiles': getTiles,
+    'deviceTiles.getDeviceAttention': (input: DemoAttentionInput) =>
+      demoAttention(input, Date.now()),
+    'consumables.reset': () => ({ success: true }),
+    'deviceTiles.getSystemSummary': () => systemTold(systemFine, systemSummary),
+    'deviceTiles.getClusterSummary': () => systemTold(clusterSummary, clusterSummary),
+    'deviceTiles.getRecordingSummary': () => systemTold(recordingSummary, recordingSummary),
     // `?auto=old`: a hub that does not know the question; `?auto=failed`: no answer;
     // `?auto=stale`: one answer, and none after it.
     'deviceTiles.resolveWidgets': ({ items }: { readonly items: readonly ResolveWidgetItem[] }) => {

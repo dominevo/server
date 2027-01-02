@@ -144,6 +144,55 @@ describe('consumables', () => {
   })
 })
 
+describe('a consumable that can be marked as replaced', () => {
+  const devices: TestDevice[] = [
+    {
+      id: 1,
+      name: 'Vacuum',
+      slices: consumables(
+        { key: 'filter', level: 3, resettable: true },
+        { key: 'brush', level: 4, resettable: false },
+        { key: 'mop', level: 5 },
+        { key: 'odd', level: 6, resettable: 'yes' },
+      ),
+    },
+    { id: 2, name: 'Door', slices: battery(2) },
+  ]
+  const told = async (options: WorldOptions) => {
+    const { families } = await ask({ ...options, devices })
+    return read(families.consumables).rows.map(({ item }) => [item?.key, item?.resettable])
+  }
+
+  it('tells an administrator what the device says, and nothing where it says nothing', async () => {
+    expect(await told({})).toEqual([
+      ['filter', true],
+      ['brush', false],
+      ['mop', undefined],
+      ['odd', undefined],
+    ])
+  })
+
+  it('tells nobody else: the key is not in the answer at all', async () => {
+    expect(await told({ sees: [1, 2] })).toEqual([
+      ['filter', undefined],
+      ['brush', undefined],
+      ['mop', undefined],
+      ['odd', undefined],
+    ])
+    expect(JSON.stringify(await ask({ devices, sees: [1, 2] }))).not.toContain('resettable')
+  })
+
+  it('never gives one to a battery', async () => {
+    const { families } = await ask({ devices })
+    expect(read(families.batteries).rows.map(({ item }) => item)).toEqual([null])
+  })
+
+  it('is not told in the summary of the system', async () => {
+    const { provider, caller } = world({ devices })
+    expect(JSON.stringify(await provider.getSystemSummary({ caller }))).not.toContain('resettable')
+  })
+})
+
 describe('devices offline', () => {
   it('counts an outage that held, the longest first; an unknown one apart', async () => {
     const devices: TestDevice[] = [

@@ -234,6 +234,37 @@ describe('buildRnPlugin', () => {
     }
   })
 
+  it('carries no indentation and no blank line, and keeps every name it was written with', async () => {
+    await buildRnPlugin({ entry: ENTRY, outDir })
+    const src = readFileSync(join(outDir, 'index.native.js'), 'utf8')
+    // The phone downloads and compiles every byte: the white space is a fifth of an unminified bundle.
+    expect(src).not.toMatch(/^[ \t]+\S/m)
+    expect(src).not.toMatch(/\n\s*\n/)
+    // Names stay, so an error on the phone still says which function threw.
+    expect(src).toMatch(/function Root\(/)
+    expect(src).toMatch(/\bgreet\b/)
+    expect(src).toMatch(/\bhostApi\b/)
+  })
+
+  it('an error thrown in the built bundle still names the functions it went through', async () => {
+    await buildRnPlugin({ entry: join(__dirname, 'fixtures', 'throwing-entry.ts'), outDir })
+    for (const target of ['native', 'web']) {
+      const src = readFileSync(join(outDir, `index.${target}.js`), 'utf8')
+      const mod: { exports: { askTheMeter?: (value: number) => number } } = { exports: {} }
+      new Function('require', 'module', 'exports', src)(() => ({}), mod, mod.exports)
+      let stack = ''
+      try {
+        mod.exports.askTheMeter?.(2)
+      } catch (error) {
+        stack = error instanceof Error ? (error.stack ?? '') : ''
+      }
+      // The bundle is a few long lines: the place is a column, the names are what a person reads.
+      expect(stack).toContain('the meter is away')
+      expect(stack).toMatch(/at readTheMeter\b/)
+      expect(stack).toMatch(/at (Object\.)?askTheMeter\b/)
+    }
+  })
+
   it('has no let/const declaration: the phone runtime does not implement block scoping', async () => {
     await buildRnPlugin({ entry: ENTRY, outDir })
     const src = readFileSync(join(outDir, 'index.native.js'), 'utf8')

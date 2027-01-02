@@ -12,6 +12,8 @@ export const PLAIN_START = {
   agenda: { w: 4, h: 3 },
   people: { w: 4, h: 1 },
   clock: { w: 4, h: 1 },
+  attention: { w: 2, h: 2 },
+  system: { w: 4, h: 2 },
 } as const satisfies Partial<Record<CoreWidgetId, GridSize>>
 
 export type PlainWidgetId = keyof typeof PLAIN_START

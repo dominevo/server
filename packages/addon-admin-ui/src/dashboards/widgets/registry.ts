@@ -2,10 +2,13 @@
 import { type CoreWidgetId, CoreWidgetIdSchema, type DashboardWidget } from '@dominevo/types/client'
 import type { ComponentType } from 'react'
 import { z } from 'zod'
+import { ATTENTION_SHOWS } from '../model/attention'
 import type { GridSize } from '../model/layout'
+import { SYSTEM_VIEWS } from '../model/system'
 import { CORE_WIDGET_DEVICES } from '../model/widget-name'
 import { PLAIN_START } from '../model/widget-start'
 import { AgendaWidget } from './AgendaWidget'
+import { AttentionWidget } from './AttentionWidget'
 import { AutoListWidget } from './AutoListWidget'
 import { BatteryWidget } from './BatteryWidget'
 import { CameraEventsWidget } from './CameraEventsWidget'
@@ -23,6 +26,7 @@ import { RoomLightsWidget } from './RoomLightsWidget'
 import { RoomWidget } from './RoomWidget'
 import { SceneButtonWidget } from './SceneButtonWidget'
 import { SensorChartWidget } from './SensorChartWidget'
+import { SystemWidget } from './SystemWidget'
 import { WeatherWidget } from './WeatherWidget'
 import type { SizedWidgetProps } from './widget-props'
 
@@ -243,6 +247,30 @@ export const CORE_WIDGETS: Readonly<Record<CoreWidgetId, CoreWidgetDefinition>> 
     sizes: [size(2, 1), size(4, 1), size(4, 2), size(6, 1)],
     defaultSize: size(4, 1),
     configSchema: z.object({ ...TITLE, text: z.string().optional() }),
+  },
+  attention: {
+    component: AttentionWidget,
+    devices: CORE_WIDGET_DEVICES['attention'],
+    usualTap: 'own',
+    named: false,
+    icon: null,
+    sizes: [size(1, 1), size(2, 1), size(2, 2), size(4, 1), size(4, 2), size(4, 4)],
+    defaultSize: PLAIN_START.attention,
+    configSchema: z.object({
+      ...TITLE,
+      show: z.enum(ATTENTION_SHOWS).optional(),
+      batteryPercent: z.number().int().min(1).max(99).optional(),
+    }),
+  },
+  system: {
+    component: SystemWidget,
+    devices: CORE_WIDGET_DEVICES['system'],
+    usualTap: 'own',
+    named: false,
+    icon: null,
+    sizes: [size(1, 1), size(2, 1), size(2, 2), size(4, 1), size(4, 2), size(4, 4)],
+    defaultSize: PLAIN_START.system,
+    configSchema: z.object({ view: z.enum(SYSTEM_VIEWS).optional() }),
   },
 }
 

@@ -14,7 +14,7 @@ declare module 'react-native' {
     readonly flexShrink?: number
     readonly flexDirection?: 'row' | 'column'
     readonly flexWrap?: 'wrap' | 'nowrap'
-    readonly alignItems?: 'center' | 'flex-start' | 'flex-end' | 'stretch'
+    readonly alignItems?: 'center' | 'flex-start' | 'flex-end' | 'stretch' | 'baseline'
     readonly alignSelf?: 'center' | 'flex-start' | 'flex-end' | 'stretch'
     readonly justifyContent?: 'center' | 'flex-start' | 'flex-end' | 'space-between'
     readonly gap?: number
@@ -79,6 +79,7 @@ declare module 'react-native' {
       | 'text'
       | 'image'
       | 'adjustable'
+      | 'progressbar'
     readonly accessibilityLiveRegion?: 'polite'
     readonly accessibilityLabel?: string
     readonly accessibilityState?: {
@@ -86,6 +87,11 @@ declare module 'react-native' {
       readonly checked?: boolean
       readonly disabled?: boolean
       readonly expanded?: boolean
+    }
+    readonly accessibilityValue?: {
+      readonly min?: number
+      readonly max?: number
+      readonly now?: number
     }
     readonly onLayout?: (event: LayoutChangeEvent) => void
     readonly accessibilityActions?: readonly { readonly name: string; readonly label: string }[]
@@ -102,7 +108,13 @@ declare module 'react-native' {
   }
   export interface PressEvent {
     /** From the left edge of what was touched. */
-    readonly nativeEvent: { readonly locationX?: number; readonly offsetX?: number }
+    readonly nativeEvent: {
+      readonly locationX?: number
+      readonly offsetX?: number
+      /** From the corner of the page. */
+      readonly pageX?: number
+      readonly pageY?: number
+    }
   }
   export interface PressableProps extends ViewProps {
     readonly onPress?: (event?: PressEvent) => void
@@ -110,6 +122,8 @@ declare module 'react-native' {
     /** A finger down on it, and lifted from it or slid off. */
     readonly onPressIn?: () => void
     readonly onPressOut?: () => void
+    /** Where a press begins, with a mouse too: a browser tells it, a phone may not. */
+    readonly onPointerDown?: (event: PressEvent) => void
     readonly disabled?: boolean
     readonly hitSlop?: number
   }

@@ -64,8 +64,8 @@ export const withStyle = (
 export function withSetting(
   config: DashboardWidget['config'],
   key: string,
-  value: string | readonly string[],
+  value: string | number | readonly string[],
 ): DashboardWidget['config'] {
   const { [key]: _old, ...others } = config
-  return value.length === 0 ? others : { ...others, [key]: value }
+  return typeof value !== 'number' && value.length === 0 ? others : { ...others, [key]: value }
 }

@@ -151,13 +151,15 @@ export function healthReads(deps: HealthReadsDeps): HealthReads {
     getDeviceAttention: async (input) => {
       const [house, open] = await Promise.all([fleet(), standing()])
       // The rights are read after the house: what was taken away meanwhile is not shown.
-      const { sees } = await deps.reader(input.caller.userId)
+      const { sees, isAdmin } = await deps.reader(input.caller.userId)
       const now = clock.now()
       return {
         ...freshnessAt(now),
         families: deviceAttention({
           fleet: house,
           sees,
+          // The role the person has now, as for the reads of an administrator: never the claim.
+          mayReset: isAdmin && input.caller.shareView !== true,
           standing: open,
           families: input.families ?? DEVICE_ATTENTION_FAMILIES,
           batteryPercent: input.batteryPercent,

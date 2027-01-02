@@ -17,7 +17,16 @@ type Client = System['trpcClient']
  * without the method, a read rejects: `callFailureOf` and `isNotOnThisHub` say which it was.
  */
 export interface DashboardHubReads {
-  readonly deviceTiles: Pick<Client['deviceTiles'], 'getTiles' | 'listSections' | 'resolveWidgets'>
+  readonly deviceTiles: Pick<
+    Client['deviceTiles'],
+    | 'getTiles'
+    | 'listSections'
+    | 'resolveWidgets'
+    | 'getDeviceAttention'
+    | 'getSystemSummary'
+    | 'getClusterSummary'
+    | 'getRecordingSummary'
+  >
   readonly places: Pick<Client['places'], 'list'>
   readonly deviceManager: Pick<Client['deviceManager'], 'listAll'>
   readonly calendarsRead: Pick<Client['calendarsRead'], 'listCalendars' | 'listEvents'>

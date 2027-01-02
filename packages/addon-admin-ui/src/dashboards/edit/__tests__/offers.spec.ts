@@ -1,5 +1,7 @@
 import { CoreWidgetIdSchema } from '@dominevo/types/client'
 import { expect, it } from 'vitest'
+import en from '../../../i18n/en.json'
+import italian from '../../../i18n/it.json'
 import { CORE_OFFERS, coreOfferOf, needsDevice, needsStyle, offersFor, sizeOf } from '../offers'
 
 it('offers every core widget, and to who is not an admin only what the hub gives them', () => {
@@ -15,7 +17,10 @@ it('offers every core widget, and to who is not an admin only what the hub gives
     'device-card',
     'auto-list',
     'computed-value',
+    // What only an administrator may read.
+    'system',
   ])
+  expect(offersFor(true).map(({ id }) => id)).toContain('system')
 })
 
 it.each([
@@ -42,4 +47,21 @@ it.each([
   const offer = coreOfferOf(id)
   expect(offer).toMatchObject({ id, placedOnly: true })
   expect(offer && sizeOf(offer)).toBeDefined()
+})
+
+/**
+ * The Add panel reads a title and a description per offer by its id. An offer without them was listed
+ * under its raw keys (`dashboards.edit.offer.attention.title`): the tile itself had its words.
+ */
+it.each([
+  ['en', en],
+  ['it', italian],
+] as const)('has a title and a description for everything the Add panel lists, in %s', (_language, catalogue) => {
+  const words: Readonly<
+    Record<string, { readonly title?: string; readonly description?: string }>
+  > = catalogue.dashboards.edit.offer
+  for (const { id } of offersFor(true)) {
+    expect(words[id]?.title, `${id}: title`).toMatch(/\S/)
+    expect(words[id]?.description, `${id}: description`).toMatch(/\S/)
+  }
 })

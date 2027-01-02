@@ -36,6 +36,7 @@ import { PageBackground } from '../page/PageBackground'
 import { useWords } from '../words'
 import { AddSheet } from './add/AddSheet'
 import type { Arranging } from './ArrangeGrid'
+import { isCanvasTap, type PressPoint, pressPointOf } from './canvas-tap'
 import { EditHeader, type PageNavigation } from './EditHeader'
 import { SaveProblemNote } from './SaveProblemNote'
 import {
@@ -85,6 +86,7 @@ export function EditDashboard(props: EditDashboardProps): ReactElement {
   // The name is changed on the page itself, in the place of its tiles; the rest opens over them.
   const inPlace = open !== null && IN_PLACE.has(open)
   const ending = useRef<InPlaceEnd | null>(null)
+  const pressedAt = useRef<PressPoint | null>(null)
   const drafted = useRef(editor.draft)
   useEffect(() => {
     drafted.current = editor.draft
@@ -210,7 +212,20 @@ export function EditDashboard(props: EditDashboardProps): ReactElement {
             testID="edit-canvas"
             accessible={false}
             // Not while something of the tile is open: a tap in it or beside it is not a tap on the page.
-            onPress={open === null ? () => select(null) : undefined}
+            onPointerDown={({ nativeEvent }) => {
+              pressedAt.current = pressPointOf(nativeEvent)
+            }}
+            onPress={
+              open === null
+                ? (event) => {
+                    const began = pressedAt.current
+                    pressedAt.current = null
+                    const ended = event === undefined ? null : pressPointOf(event.nativeEvent)
+                    // A stretch or a carry let go with a mouse is no tap on the page.
+                    if (isCanvasTap(began, ended)) select(null)
+                  }
+                : undefined
+            }
             style={{ flexGrow: 1, padding: spacing.lg, gap: spacing.lg }}
           >
             <DashboardPageView

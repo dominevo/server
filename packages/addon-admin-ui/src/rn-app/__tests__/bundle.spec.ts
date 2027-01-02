@@ -137,4 +137,4 @@ describe('the tiles, built on their own', () => {
 })
 
 /** The phone downloads and compiles this: a growth past it is a decision, not an accident. */
-const MAX_BYTES = 1_280_000
+const MAX_BYTES = 1_080_000

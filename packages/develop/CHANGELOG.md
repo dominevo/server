@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- build-rn-plugin strips the white space from an app's bundle (about a fifth smaller to download and compile); every name stays, so an error still names its function
+
 ## [0.1.36] - 2027-01-01
 
 ### Added

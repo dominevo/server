@@ -28,6 +28,7 @@ import { CellRowsContext } from '../tiles/grid'
 import { useOpenCamera } from '../use-open-camera'
 import { useWords } from '../words'
 import { AgendaCell } from './AgendaCell'
+import { AttentionCell } from './AttentionCell'
 import { AutoListCell } from './AutoListCell'
 import { BatteryCell } from './BatteryCell'
 import { ClockCell } from './ClockCell'
@@ -37,6 +38,7 @@ import { EnergyCell } from './EnergyCell'
 import { EventsCell } from './EventsCell'
 import { NoteCell } from './NoteCell'
 import { PeopleCell } from './PeopleCell'
+import { SystemCell } from './SystemCell'
 import { TileView } from './TileView'
 import { useDayTrend } from './use-day-trend'
 import { usePlaying } from './use-playing'
@@ -219,6 +221,7 @@ const same = (a: PageCellProps, b: PageCellProps): boolean =>
 /** The widgets that have something of their own beside the tiles. */
 const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
   agenda: AgendaCell,
+  attention: AttentionCell,
   'auto-list': AutoListCell,
   battery: BatteryCell,
   'camera-events': EventsCell,
@@ -228,6 +231,7 @@ const OWN: Readonly<Record<string, (props: PageCellProps) => ReactElement>> = {
   energy: EnergyCell,
   note: NoteCell,
   people: PeopleCell,
+  system: SystemCell,
   weather: WeatherCell,
 }
 

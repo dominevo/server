@@ -9,6 +9,7 @@ import { autoWidgetOf, type DashboardWidget, secondDeviceOf } from '@dominevo/ty
 import { FormField, Select } from '@dominevo/ui-library'
 import { type ReactNode, useContext, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import { DemoContext } from '../data/demo'
 import { PageTilesContext } from '../data/page-tiles'
 import type { WidgetOptions, WidgetSecond } from '../model/draft'
 import type { GridSize } from '../model/layout'
@@ -123,6 +124,9 @@ function SizeNote({ from, to, waiting }: SizeNoteProps): ReactNode {
     </p>
   )
 }
+
+/** The widgets of no device whose settings change what they draw: shown while they are set. */
+const DRAWN_INVENTED: ReadonlySet<string> = new Set(['attention', 'system'])
 
 export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
   const { widget, name, size, columns, editing, onDone, onClose } = props
@@ -276,6 +280,19 @@ export function WidgetSettings(props: WidgetSettingsProps): ReactNode {
       onClose={onClose}
       waiting={drafted.waiting}
       unfinished={incomplete ? 'content' : unfinished}
+      {...(!styling &&
+        DRAWN_INVENTED.has(widget.widgetId) && {
+          // What it could say, from an invented house: the person's own is read on the page.
+          preview: (
+            <DemoContext.Provider value={true}>
+              <StylePreview
+                widget={{ ...drawn, config: change.config, look: change.options.look }}
+                size={cells}
+                cellPx={props.styling?.cellPx ?? null}
+              />
+            </DemoContext.Provider>
+          ),
+        })}
       {...(styling && {
         preview: (
           <StylePreview

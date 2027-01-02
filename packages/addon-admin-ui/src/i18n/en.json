@@ -16728,7 +16728,9 @@
       "energy": "Energy",
       "room-lights": "Lights of a room",
       "room": "Room",
-      "people": "People at home"
+      "people": "People at home",
+      "attention": "To fix",
+      "system": "System"
     },
     "tile": {
       "device": "Device",
@@ -16923,6 +16925,14 @@
         "people": {
           "title": "People at home",
           "description": "Who is at home, and since when somebody is out"
+        },
+        "attention": {
+          "title": "To fix",
+          "description": "Low batteries, consumables to replace and devices that are offline"
+        },
+        "system": {
+          "title": "System",
+          "description": "Nodes, recordings, storage and what needs a look, for administrators"
         }
       },
       "settings": {
@@ -16972,7 +16982,10 @@
         "oneCamera": "Choose at least one camera.",
         "line": "Line under the icon",
         "lineValue": "Value",
-        "lineName": "Name"
+        "lineName": "Name",
+        "show": "Show",
+        "batteryPercent": "Battery low under",
+        "asNotifications": "As the notifications"
       },
       "problem": {
         "title": "The changes were not saved",
@@ -17576,6 +17589,110 @@
       "home": "Home",
       "refused": "The remote did not send this key.",
       "unknown": "This key may not have been sent."
+    },
+    "attention": {
+      "batteries": "Batteries",
+      "consumables": "Consumables",
+      "offline": "Offline",
+      "all": "To fix",
+      "batteriesLabel": "batteries",
+      "consumablesLabel": "consum.",
+      "offlineLabel": "offline",
+      "batteriesShort": "Batteries",
+      "consumablesShort": "Consum.",
+      "offlineShort": "Offline",
+      "allShort": "To fix",
+      "batteriesCount_one": "{{count}} low",
+      "batteriesCount_other": "{{count}} low",
+      "consumablesCount_one": "{{count}} to do",
+      "consumablesCount_other": "{{count}} to do",
+      "days_one": "{{count}} d",
+      "days_other": "{{count}} d",
+      "hours_one": "{{count}} h",
+      "hours_other": "{{count}} h",
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "fine": "All fine",
+      "more_one": "{{count}} more",
+      "more_other": "{{count}} more",
+      "notRead": "Not read",
+      "notReadSince": "Not read since {{time}}",
+      "reading": "Reading…",
+      "sent": "sent",
+      "unread_one": "{{count}} not read",
+      "unread_other": "{{count}} not read",
+      "word": {
+        "low": "low",
+        "critical": "critical",
+        "empty": "empty",
+        "full": "full",
+        "replace": "replace",
+        "offline": "offline",
+        "waiting": "waiting",
+        "failed": "failed"
+      },
+      "openList": "Open the list",
+      "replace": {
+        "label": "Mark {{item}} as replaced",
+        "title": "Mark {{item}} as replaced?",
+        "message": "The hub tells {{device}} that {{item}} was replaced. The row stays as sent until the device reports the new level.",
+        "confirm": "Mark as replaced",
+        "failed": "{{item}} of {{device}} was not marked as replaced: the hub did not confirm it. Try again."
+      }
+    },
+    "system": {
+      "system": "System",
+      "cluster": "Cluster",
+      "recordings": "Recordings",
+      "storage": "Storage",
+      "systemShort": "System",
+      "clusterShort": "Cluster",
+      "recordingsShort": "Record.",
+      "storageShort": "Storage",
+      "toSee_one": "{{count}} to see",
+      "toSee_other": "{{count}} to see",
+      "notRead": "Not read",
+      "notReadSince": "Not read since {{time}}",
+      "adminOnly": "Only for administrators",
+      "part": {
+        "batteries": "batteries",
+        "consumables": "consum.",
+        "offline": "offline",
+        "nodesDown_one": "node off",
+        "nodesDown_other": "nodes off",
+        "updates": "updates",
+        "storage": "storage"
+      },
+      "of": "{{count}} of {{total}}",
+      "on": "{{count}} of {{total}} on",
+      "off": "off",
+      "offSince": "off for {{since}}",
+      "stopped": "stopped",
+      "stoppedSince": "stopped for {{since}}",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "left": "{{size}} left",
+      "used": "{{percent}}% used",
+      "diskNotRead": "Disk not read",
+      "ofShort": "{{count}}/{{total}}",
+      "adminOnlyShort": "Admins only"
+    },
+    "demo": {
+      "door": "Cellar door",
+      "window": "Window sensor",
+      "remote": "Remote",
+      "purifier": "Purifier",
+      "filter": "Air filter",
+      "printer": "Printer",
+      "toner": "Black toner",
+      "plug": "Garden plug",
+      "study": "Study",
+      "garage": "Garage",
+      "garden": "Garden",
+      "entrance": "Entrance",
+      "gate": "Gate",
+      "footage": "Footage",
+      "events": "Event pictures"
     }
   },
   "apps": {

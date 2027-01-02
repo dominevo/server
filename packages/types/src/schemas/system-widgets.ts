@@ -54,7 +54,15 @@ export const SystemWidgetStateSchema = z.enum(['fine', 'attention', 'unknown'])
 export type SystemWidgetState = z.infer<typeof SystemWidgetStateSchema>
 
 /** The consumable a row is about. */
-const ConsumableRefSchema = z.object({ key: z.string(), name: TextSchema })
+const ConsumableRefSchema = z.object({
+  key: z.string(),
+  name: TextSchema,
+  /**
+   * Whether `consumables.reset` means something for it, as the device says. Told to an
+   * administrator alone, who alone may call it; absent = not told, which is never a yes.
+   */
+  resettable: z.boolean().optional(),
+})
 
 export const DeviceAttentionRowSchema = z.object({
   deviceId: DeviceIdSchema,

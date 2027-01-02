@@ -4,9 +4,10 @@
  * draft only. Nothing here commands a device, and a style is chosen afterwards, on the tile.
  */
 import type { DashboardWidget } from '@dominevo/types/client'
-import { FilterChips, Icon, SearchField, useKitTheme } from '@dominevo/viewer-kit'
+import { FilterChips, Icon, SearchField, useKitIsAdmin, useKitTheme } from '@dominevo/viewer-kit'
 import { type ReactElement, type ReactNode, useMemo, useRef, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
+import { DemoContext } from '../../../dashboards/data/demo'
 import { useRooms } from '../../../dashboards/data/rooms'
 import { useWidgetTiles } from '../../../dashboards/data/widget-tiles'
 import { deviceWidgetOf } from '../../../dashboards/model/device-start'
@@ -32,7 +33,7 @@ import {
 import { FittedTiles } from './FittedTiles'
 import { listedSizeOf, listedStartOf } from './listed-start'
 import { useCandidateNames } from './use-candidate-names'
-import { type OfferedWidgetId, WIDGET_OFFERS } from './widget-offers'
+import { type OfferedWidgetId, widgetOffersFor } from './widget-offers'
 
 type Scope = 'room' | 'house' | 'widgets'
 
@@ -116,6 +117,7 @@ function Choice({ label, chosen, onPress, testID, children }: ChoiceProps): Reac
 export function AddSheet({ page, sectionId, edit, onClose }: AddSheetProps): ReactElement {
   const { colors, spacing, radius, typography } = useKitTheme()
   const text = useWords()
+  const isAdmin = useKitIsAdmin()
   const section = page.sections.find(({ id }) => id === sectionId)
   const placed = page.layout.sections.find(({ id }) => id === sectionId)
   const columns = placed?.w ?? page.columns
@@ -288,7 +290,10 @@ export function AddSheet({ page, sectionId, edit, onClose }: AddSheetProps): Rea
   }
 
   const widgets = (): ReactNode => {
-    const named = WIDGET_OFFERS.map((id) => ({ id, name: text(`dashboardsApp.add.widget.${id}`) }))
+    const named = widgetOffersFor(isAdmin).map((id) => ({
+      id,
+      name: text(`dashboardsApp.add.widget.${id}`),
+    }))
     const kinds = matching(named, ({ name }) => name, query)
     if (kinds.length === 0) {
       return <Text style={quiet}>{text('dashboardsApp.add.noMatch', { query: query.trim() })}</Text>
@@ -308,7 +313,10 @@ export function AddSheet({ page, sectionId, edit, onClose }: AddSheetProps): Rea
               chosen={isChosen(key)}
               onPress={() => toggle({ key, widget, size })}
             >
-              <TilePreview page={page} widget={widget} size={size} />
+              {/* What it could say, from an invented house: it is not on the page yet. */}
+              <DemoContext.Provider value={true}>
+                <TilePreview page={page} widget={widget} size={size} />
+              </DemoContext.Provider>
             </Choice>
           )
         })}

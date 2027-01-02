@@ -16,6 +16,7 @@ import type { DraftEdit } from '../../dashboards/model/draft'
 import { canHaveStyle } from '../../dashboards/model/style-sizes'
 import type { CellSteps } from '../page/place'
 import { TileNameInPlace } from './TileNameInPlace'
+import { hasSettings, TileSettingsSheet } from './TileSettingsSheet'
 import { TileStyleSheet } from './TileStyleSheet'
 import { TileWhenSheet } from './TileWhenSheet'
 
@@ -54,10 +55,11 @@ export type InPlaceEnd = () => void
 
 export type TileSheet = (props: TileSheetProps) => ReactElement | null
 
-export type TileSheetKind = 'style' | 'name' | 'when'
+export type TileSheetKind = 'style' | 'settings' | 'name' | 'when'
 
 export const TILE_SHEETS: Readonly<Record<TileSheetKind, TileSheet | null>> = {
   style: TileStyleSheet,
+  settings: TileSettingsSheet,
   name: TileNameInPlace,
   when: TileWhenSheet,
 }
@@ -68,6 +70,7 @@ export const IN_PLACE: ReadonlySet<TileSheetKind> = new Set<TileSheetKind>(['nam
 /** The icon of each entry, by the viewer's names. */
 const ICONS: Readonly<Record<TileSheetKind, string>> = {
   style: 'star',
+  settings: 'settings',
   name: 'pencil',
   when: 'eye',
 }
@@ -75,7 +78,9 @@ const ICONS: Readonly<Record<TileSheetKind, string>> = {
 /** A sheet with nothing to choose for a widget is not offered for it. */
 const OFFERED: Readonly<Record<TileSheetKind, (widget: DashboardWidget) => boolean>> = {
   style: canHaveStyle,
-  name: () => true,
+  settings: hasSettings,
+  // The tile of the system draws no name of its own.
+  name: (widget) => widget.widgetId !== 'system',
   when: () => true,
 }
 
@@ -88,7 +93,7 @@ export interface TileActionsOptions {
   readonly onRemove: () => void
 }
 
-const KINDS: readonly TileSheetKind[] = ['style', 'name', 'when']
+const KINDS: readonly TileSheetKind[] = ['style', 'settings', 'name', 'when']
 
 export function tileActions(options: TileActionsOptions): readonly SelectionBarAction[] {
   const { widget, sheets, text, onSheet, onRemove } = options
