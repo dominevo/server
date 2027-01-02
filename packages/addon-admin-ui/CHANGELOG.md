@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.245] - 2027-01-02
+
 ### Added
 
 - "Turn off" on a link or an automation step offers "When motion ends" (or "When it closes again") when a two-state source starts it; new motion links start with it

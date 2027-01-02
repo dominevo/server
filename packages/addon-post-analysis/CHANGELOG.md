@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.138] - 2027-01-02
+
 ### Added
 
 - A row of a notification list can silence its device for the reader (one day or seven), and an administrator can take the device out of the rule, with a preview and an undo

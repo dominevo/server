@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.141] - 2027-01-02
+
 ### Added
 
 - The API catalogue lists the notification row actions (silence a row's device, take a device out of a rule)
